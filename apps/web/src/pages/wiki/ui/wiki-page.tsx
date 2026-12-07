@@ -14,6 +14,7 @@ import { BookOpenText, FilePlus2, History, Image, Pencil } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments } from "@/entities/attachment";
+import { usePermissions } from "@/entities/project";
 import { useWikiPages, useWikiRevisions, wikiNs } from "@/entities/wiki-page";
 import { WikiPageForm } from "@/features/edit-wiki-page";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
@@ -31,6 +32,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
   const [selectedId, setSelectedId] = useQueryState("wiki");
   // Reading is the default; editing and creating are modes in the URL so they survive a reload.
   const [mode, setMode] = useQueryState("mode", parseAsStringLiteral(modes).withDefault("view"));
+  const { canEdit } = usePermissions(projectId);
   const [historyOpen, setHistoryOpen] = useState(false);
   const page = pages.find((item) => item.id === selectedId) ?? pages[0] ?? null;
   const revisions = useWikiRevisions(page?.id ?? null);
@@ -47,15 +49,17 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
           title={t("pages")}
           meta={t("pageCount", { count: pages.length })}
         >
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={<FilePlus2 />}
-            fullWidth={true}
-            onClick={() => void setMode("new")}
-          >
-            {t("newPage")}
-          </Button>
+          {canEdit && (
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<FilePlus2 />}
+              fullWidth={true}
+              onClick={() => void setMode("new")}
+            >
+              {t("newPage")}
+            </Button>
+          )}
           <NavList label={t("pages")}>
             {pages.map((item) => (
               <NavListItem
@@ -100,9 +104,11 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
                 >
                   {`${t("history")} ${revisions.length}`}
                 </Button>
-                <Button variant="secondary" size="sm" icon={<Pencil />} onClick={() => void setMode("edit")}>
-                  {commonT("edit")}
-                </Button>
+                {canEdit && (
+                  <Button variant="secondary" size="sm" icon={<Pencil />} onClick={() => void setMode("edit")}>
+                    {commonT("edit")}
+                  </Button>
+                )}
               </Inline>
             }
           >

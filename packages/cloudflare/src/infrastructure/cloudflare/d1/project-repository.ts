@@ -87,7 +87,7 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
         ),
         env.DB.prepare(
           `INSERT INTO project_members (project_id, user_id, role)
-           VALUES (?, ?, 'owner')`,
+           VALUES (?, ?, 'admin')`,
         ).bind(project.id, ownerUserId),
         ...defaultTaskStatusStatements(envWithDb, project.id),
       ]);

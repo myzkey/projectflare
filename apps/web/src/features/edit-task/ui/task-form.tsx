@@ -2,6 +2,7 @@ import { Button, Field, FieldRow, Form, Inline, Input, MarkdownEditor, Panel, Se
 import { ArrowLeft, Pencil, Plus, Save } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useMemo } from "react";
+import { AssigneeOptions } from "@/entities/member";
 import {
   flattenTasks,
   priorities,
@@ -33,7 +34,6 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const blocked = useMemo(() => selfAndDescendants(task, tasks), [task, tasks]);
   const suggestions = {
     categories: useMemo(() => uniqueTaskValues(tasks, "category_name"), [tasks]),
-    assignees: useMemo(() => uniqueTaskValues(tasks, "assignee_name"), [tasks]),
     milestones: useMemo(() => uniqueTaskValues(tasks, "milestone_name"), [tasks]),
   };
   const cancel = () => window.history.back();
@@ -96,7 +96,12 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </FieldRow>
           <FieldRow>
             <Field label={taskT("field.assignee")}>
-              <Input name="assigneeName" list="task-assignees" defaultValue={task?.assignee_name ?? ""} />
+              <Select name="assigneeUserId" defaultValue={task?.assignee_user_id ?? ""}>
+                <AssigneeOptions
+                  projectId={props.projectId}
+                  current={task && { id: task.assignee_user_id, name: task.assignee_name }}
+                />
+              </Select>
             </Field>
             <Field label={taskT("field.category")}>
               <Input name="categoryName" list="task-categories" defaultValue={task?.category_name ?? ""} />
@@ -136,7 +141,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
               <Input name="progress" type="number" min={0} max={100} step={5} defaultValue={task?.progress ?? 0} />
             </Field>
           </FieldRow>
-          {(["categories", "assignees", "milestones"] as const).map((key) => (
+          {(["categories", "milestones"] as const).map((key) => (
             <datalist key={key} id={`task-${key}`}>
               {suggestions[key].map((name) => (
                 <option key={name} value={name} />

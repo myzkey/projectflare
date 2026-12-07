@@ -1,5 +1,6 @@
 import {
   Badge,
+  BottomBar,
   Button,
   ChipList,
   EmptyState,
@@ -10,14 +11,15 @@ import {
   Panel,
   ProgressBar,
   PropertyGrid,
+  Section,
   Stack,
-  StickyBar,
   Text,
   TextButton,
 } from "@projectflare/ui";
 import { ArrowLeft, Image, ListTree, MessageSquare, Pencil, Plus } from "lucide-react";
 import { AttachmentGrid, attachmentNs, useAttachments } from "@/entities/attachment";
 import { CommentBody, commentNs, useComments } from "@/entities/comment";
+import { usePermissions } from "@/entities/project";
 import { DueDate, taskNs, useTaskClassifier, useTasks } from "@/entities/task";
 import { CommentForm } from "@/features/add-comment";
 import { PrioritySelect } from "@/features/change-task-priority";
@@ -28,8 +30,8 @@ import { taskDetailNs } from "../i18n";
 
 /**
  * One task, laid out like an issue page: its labels, dates and status on top, then the title,
- * the description with a sheet of properties, subtasks, comments and media.
- * The comment box stays at the bottom while scrolling.
+ * the description with a sheet of properties and the attached media, subtasks and comments.
+ * The comment box is fixed to the bottom of the screen.
  */
 export function TaskDetail(props: {
   projectId: string | null;
@@ -49,6 +51,7 @@ export function TaskDetail(props: {
   const { tasks, isPending } = useTasks(props.projectId);
   const { dueState } = useTaskClassifier(props.projectId);
   const task = tasks.find((candidate) => candidate.id === props.taskId) ?? null;
+  const { canEdit } = usePermissions(props.projectId);
   const { comments, hasMore, loadMore } = useComments(task?.id ?? null);
   const attachments = useAttachments({ kind: "task", id: task?.id ?? null });
   const page = props.layout !== "drawer";
@@ -106,9 +109,11 @@ export function TaskDetail(props: {
           ) : (
             <span />
           )}
-          <Button variant="secondary" size="sm" icon={<Pencil />} onClick={props.onEdit}>
-            {commonT("edit")}
-          </Button>
+          {canEdit && (
+            <Button variant="secondary" size="sm" icon={<Pencil />} onClick={props.onEdit}>
+              {commonT("edit")}
+            </Button>
+          )}
         </Inline>
       </Stack>
 
@@ -134,6 +139,11 @@ export function TaskDetail(props: {
             },
           ]}
         />
+        {attachments.length > 0 && (
+          <Section icon={<Image />} title={attachmentT("title")} meta={String(attachments.length)}>
+            <AttachmentGrid attachments={attachments} />
+          </Section>
+        )}
       </Panel>
 
       <Panel
@@ -141,9 +151,11 @@ export function TaskDetail(props: {
         title={taskT("subtasks")}
         meta={String(children.length)}
         actions={
-          <Button variant="secondary" size="sm" icon={<Plus />} onClick={props.onAddSubtask}>
-            {t("addSubtask")}
-          </Button>
+          canEdit && (
+            <Button variant="secondary" size="sm" icon={<Plus />} onClick={props.onAddSubtask}>
+              {t("addSubtask")}
+            </Button>
+          )
         }
       >
         {children.length ? (
@@ -186,15 +198,12 @@ export function TaskDetail(props: {
           )}
           {hasMore && <TextButton onClick={loadMore}>{commentT("showMore")}</TextButton>}
         </Stack>
-        <StickyBar aboveBottomNav={page}>
-          <CommentForm taskId={task.id} projectId={props.projectId} />
-        </StickyBar>
       </Panel>
-
-      {attachments.length > 0 && (
-        <Panel icon={<Image />} title={attachmentT("title")} meta={String(attachments.length)}>
-          <AttachmentGrid attachments={attachments} insertTarget="body" />
-        </Panel>
+      {/* In the drawer, the drawer's footer holds the comment box (see TaskDrawer). */}
+      {page && canEdit && (
+        <BottomBar>
+          <CommentForm task={task} />
+        </BottomBar>
       )}
     </Stack>
   );

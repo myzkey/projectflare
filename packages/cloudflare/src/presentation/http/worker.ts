@@ -8,6 +8,7 @@ import {
   createGitHubRepositoryUseCase,
   listGitHubRepositoriesUseCase,
 } from "../../../../core/src/application/usecases/manage-github-repositories";
+import { assignableUserIdUseCase } from "../../../../core/src/application/usecases/manage-members";
 import {
   createNotificationChannelUseCase,
   listNotificationChannelsUseCase,
@@ -23,6 +24,7 @@ import {
   listPluginCatalogUseCase,
   setPluginEnabledUseCase,
 } from "../../../../core/src/application/usecases/manage-plugins";
+import { updateProfileUseCase } from "../../../../core/src/application/usecases/manage-profile";
 import {
   createProjectUseCase,
   createWorkspaceUseCase,
@@ -72,22 +74,21 @@ import { createAttachmentUseCasePorts } from "../../infrastructure/cloudflare/d1
 import { createGenericWebhookPorts } from "../../infrastructure/cloudflare/d1/generic-webhook-adapter";
 import { createGitHubRepositoryUseCasePorts } from "../../infrastructure/cloudflare/d1/github-repository";
 import { createGitHubSyncPorts } from "../../infrastructure/cloudflare/d1/github-sync-adapter";
+import { createD1MemberRepository } from "../../infrastructure/cloudflare/d1/member-repository";
 import { createNotificationUseCasePorts } from "../../infrastructure/cloudflare/d1/notification-repository";
 import { createPluginRepository } from "../../infrastructure/cloudflare/d1/plugin-repository";
 import { createProjectUseCasePorts } from "../../infrastructure/cloudflare/d1/project-repository";
 import { createTaskCollaborationUseCasePorts } from "../../infrastructure/cloudflare/d1/task-collaboration-repository";
-import {
-  resolveTaskAssigneeId,
-  resolveTaskCategoryId,
-  resolveTaskMilestoneId,
-} from "../../infrastructure/cloudflare/d1/task-metadata";
+import { resolveTaskCategoryId, resolveTaskMilestoneId } from "../../infrastructure/cloudflare/d1/task-metadata";
 import { createTaskUseCasePorts } from "../../infrastructure/cloudflare/d1/task-repository";
+import { createUserUseCasePorts } from "../../infrastructure/cloudflare/d1/user-repository";
 import { createWebhookEndpointUseCasePorts } from "../../infrastructure/cloudflare/d1/webhook-endpoint-repository";
 import { createWikiUseCasePorts } from "../../infrastructure/cloudflare/d1/wiki-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { getOrCreateAccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import { createPluginCatalog, createPluginRuntime } from "../../infrastructure/cloudflare/plugins/builtin";
 import { renderApp } from "../ui/app";
+import { authorizeApiRoute, createRequestAccess, isPublicApiRoute, type RequestAccess } from "./access-control";
 import {
   demoComments,
   demoDependencies,
@@ -99,6 +100,7 @@ import {
   demoWikiRevisions,
   demoWorkspaces,
 } from "./demo-data";
+import { routeMembers } from "./member-routes";
 import { htmlResponse, json, jsonError } from "./responses";
 import type { TaskComment } from "./types";
 
@@ -115,12 +117,21 @@ export default {
         if (path === "/") return htmlResponse(renderApp());
       }
       if (path === "/api/health") return json({ ok: true, service: "projectflare" });
-      if (path === "/api/me") return json(await getOrCreateAccessUser(request, env));
+      const access = isPublicApiRoute(request.method, path)
+        ? null
+        : createRequestAccess(env, await getOrCreateAccessUser(request, env));
+      if (access) await authorizeApiRoute(request.method, path, access);
+      if (path === "/api/me") {
+        if (request.method === "PATCH") await updateMe(request, env, access as RequestAccess);
+        return json(await getMe(env, access as RequestAccess));
+      }
+      const memberRoute = access && (await routeMembers(request, env, path, access));
+      if (memberRoute) return memberRoute;
       if (path === "/api/plugins/catalog" && request.method === "GET") {
         return json(await listPluginCatalogUseCase(createPluginPorts(env)));
       }
       if (path === "/api/workspaces") {
-        if (request.method === "GET") return json(await listWorkspaces(env));
+        if (request.method === "GET") return json(await listWorkspaces(env, access as RequestAccess));
         if (request.method === "POST") return json(await createWorkspace(request, env), 201);
       }
       if (path.match(/^\/api\/workspaces\/[^/]+\/plugins$/)) {
@@ -147,7 +158,7 @@ export default {
       }
       if (path.match(/^\/api\/workspaces\/[^/]+\/projects$/)) {
         const workspaceId = path.split("/")[3];
-        if (request.method === "GET") return json(await listProjects(env, workspaceId));
+        if (request.method === "GET") return json(await listProjects(env, access as RequestAccess, workspaceId));
         if (request.method === "POST") return json(await createProject(request, env, workspaceId), 201);
       }
       if (path.match(/^\/api\/workspaces\/[^/]+\/github\/repositories$/)) {
@@ -155,10 +166,10 @@ export default {
         if (request.method === "GET") return json(await listGitHubRepositories(env, workspaceId));
         if (request.method === "POST") return json(await createGitHubRepository(request, env, workspaceId), 201);
       }
-      if (path === "/api/projects") return json(await listProjects(env));
+      if (path === "/api/projects") return json(await listProjects(env, access as RequestAccess));
       if (path.match(/^\/api\/projects\/[^/]+$/)) {
         const projectId = path.split("/")[3];
-        if (request.method === "GET") return json(await getProject(env, projectId));
+        if (request.method === "GET") return json(await getProject(env, access as RequestAccess, projectId));
         if (request.method === "PATCH") return json(await updateProject(request, env, projectId));
       }
       if (path.match(/^\/api\/projects\/[^/]+\/github\/events$/) && request.method === "GET") {
@@ -275,9 +286,14 @@ export default {
   },
 };
 
-async function listWorkspaces(env: Env) {
+/** The organizations the user belongs to, each with the user's role there (my_role). */
+async function listWorkspaces(env: Env, access: RequestAccess) {
   const workspaces = await listWorkspacesUseCase(createProjectUseCasePorts(env));
-  return workspaces.length ? workspaces : demoWorkspaces();
+  if (!env.DB || !workspaces.length) return demoWorkspaces().map((workspace) => ({ ...workspace, my_role: "owner" }));
+  const withRoles = await Promise.all(
+    workspaces.map(async (workspace) => ({ ...workspace, my_role: await access.workspaceRole(workspace.id) })),
+  );
+  return withRoles.filter((workspace) => workspace.my_role);
 }
 
 async function createWorkspace(request: Request, env: Env) {
@@ -352,20 +368,44 @@ function pluginCapabilitiesFrom(value: string[] | undefined): PluginCapability[]
   return (value ?? []).filter((capability): capability is PluginCapability => typeof capability === "string");
 }
 
-async function listProjects(env: Env, workspaceId?: string) {
+/** The projects the user can open, each with the user's role there (my_role). */
+async function listProjects(env: Env, access: RequestAccess, workspaceId?: string) {
   const projects = await listProjectsUseCase({ workspaceId }, createProjectUseCasePorts(env));
   const fallback = workspaceId
     ? demoProjects().filter((project) => project.workspace_id === workspaceId)
     : demoProjects();
-  return projects.length ? projects : fallback;
+  if (!projects.length) return fallback.map((project) => ({ ...project, my_role: "admin" }));
+  return Promise.all(
+    (await access.visibleProjects(projects)).map(async (project) => ({
+      ...project,
+      my_role: await access.projectRole(project.id),
+    })),
+  );
 }
 
-async function getProject(env: Env, projectId: string) {
-  return (
+async function getProject(env: Env, access: RequestAccess, projectId: string) {
+  const project =
     (await getProjectUseCase(projectId, createProjectUseCasePorts(env))) ??
-    demoProjects().find((project) => project.id === projectId) ??
-    null
+    demoProjects().find((candidate) => candidate.id === projectId) ??
+    null;
+  return project && { ...project, my_role: env.DB ? await access.projectRole(projectId) : "admin" };
+}
+
+/** The signed-in user and the organizations they belong to (empty when they have not been invited yet). */
+async function getMe(env: Env, access: RequestAccess) {
+  const workspaces = await listWorkspaces(env, access);
+  return { ...access.user, workspaces: workspaces.map((workspace) => ({ id: workspace.id, role: workspace.my_role })) };
+}
+
+/** Changes the signed-in user's own profile (only the name: the email belongs to Cloudflare Access). */
+async function updateMe(request: Request, env: Env, access: RequestAccess) {
+  if (!env.DB) throw new ApplicationError("database_required", 503);
+  const { name } = await updateProfileUseCase(
+    access.user.id,
+    await request.json<{ name?: unknown }>(),
+    createUserUseCasePorts(env),
   );
+  access.user.name = name;
 }
 
 async function createProject(request: Request, env: Env, workspaceId: string) {
@@ -612,6 +652,12 @@ async function listWikiRevisions(env: Env, pageId: string) {
   return revisions.length ? revisions : demoWikiRevisions(pageId);
 }
 
+function assignableUserId(env: Env, projectId: string, userId: string | null | undefined) {
+  // Demo mode (no database) has no members to check against.
+  if (!env.DB) return userId || null;
+  return assignableUserIdUseCase(projectId, userId, { members: createD1MemberRepository(env) });
+}
+
 async function createTask(request: Request, env: Env, projectId: string) {
   const body = await request.json<
     Partial<Task> & {
@@ -624,8 +670,7 @@ async function createTask(request: Request, env: Env, projectId: string) {
       milestone_name?: string;
       milestoneDueOn?: string;
       milestone_due_on?: string;
-      assigneeName?: string;
-      assignee_name?: string;
+      assigneeUserId?: string | null;
       tags?: string | string[];
     }
   >();
@@ -639,8 +684,8 @@ async function createTask(request: Request, env: Env, projectId: string) {
       body.milestoneName ?? body.milestone_name,
       body.milestoneDueOn ?? body.milestone_due_on,
     ));
-  const assigneeUserId =
-    body.assignee_user_id || (await resolveTaskAssigneeId(env, body.assigneeName ?? body.assignee_name));
+  // The assignee is a project member, given by id.
+  const assigneeUserId = await assignableUserId(env, projectId, body.assigneeUserId);
   const task = await createProjectTaskUseCase(
     {
       projectId,
@@ -690,8 +735,7 @@ async function createTask(request: Request, env: Env, projectId: string) {
 async function updateTask(request: Request, env: Env, taskId: string) {
   const body = await request.json<
     Partial<Task> & {
-      assigneeName?: string;
-      assignee_name?: string;
+      assigneeUserId?: string | null;
       startsOn?: string | null;
       dueOn?: string | null;
       categoryId?: string | null;
@@ -708,18 +752,17 @@ async function updateTask(request: Request, env: Env, taskId: string) {
 
   if (!env.DB) return { id: taskId, status: allowedStatus, progress };
 
-  const assigneeUserId =
-    Object.hasOwn(body, "assigneeName") || Object.hasOwn(body, "assignee_name")
-      ? await resolveTaskAssigneeId(env, body.assigneeName ?? body.assignee_name)
-      : body.assignee_user_id;
   // Category and milestone can also be given by name, as when creating a task; an empty name clears them.
   const hasCategoryName = Object.hasOwn(body, "categoryName");
   const hasMilestoneName = Object.hasOwn(body, "milestoneName");
+  const hasAssignee = Object.hasOwn(body, "assigneeUserId");
   const projectId =
-    hasCategoryName || hasMilestoneName
+    hasCategoryName || hasMilestoneName || hasAssignee
       ? (await env.DB.prepare("SELECT project_id FROM tasks WHERE id = ?").bind(taskId).first<{ project_id: string }>())
           ?.project_id
       : undefined;
+  // The assignee is a project member, given by id; null unassigns.
+  const assigneeUserId = hasAssignee && projectId ? await assignableUserId(env, projectId, body.assigneeUserId) : null;
   const categoryByName =
     projectId && hasCategoryName ? await resolveTaskCategoryId(env, projectId, body.categoryName ?? undefined) : null;
   const milestoneByName =
@@ -731,13 +774,10 @@ async function updateTask(request: Request, env: Env, taskId: string) {
     description: body.description,
     status: body.status,
     priority: body.priority,
-    ...(Object.hasOwn(body, "assignee_user_id") ||
-    Object.hasOwn(body, "assigneeName") ||
-    Object.hasOwn(body, "assignee_name")
-      ? { assigneeUserId }
-      : {}),
-    startsOn: body.startsOn ?? body.starts_on,
-    dueOn: body.dueOn ?? body.due_on,
+    ...(hasAssignee ? { assigneeUserId } : {}),
+    // A date given as null clears it; a date left out keeps it.
+    startsOn: Object.hasOwn(body, "startsOn") ? body.startsOn : body.starts_on,
+    dueOn: Object.hasOwn(body, "dueOn") ? body.dueOn : body.due_on,
     progress: body.progress,
     ...(Object.hasOwn(body, "categoryId") || Object.hasOwn(body, "category_id")
       ? { categoryId: body.categoryId ?? body.category_id }
@@ -850,7 +890,7 @@ async function attachmentContent(env: Env, attachmentId: string) {
     headers: {
       "content-type": content.contentType,
       "content-length": String(content.byteSize),
-      "cache-control": "public, max-age=31536000, immutable",
+      "cache-control": "private, max-age=31536000, immutable",
       "content-disposition": `inline; filename="${content.attachment.filename.replaceAll('"', "")}"`,
     },
   });

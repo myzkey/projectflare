@@ -21,7 +21,8 @@ test("creates a task and adds a comment", async ({ page }) => {
   await expect(page).toHaveURL(/\/tasks\/new$/);
   await page.getByLabel("Task title").fill(taskTitle);
   await page.getByLabel("Description", { exact: true }).fill("Created by Playwright");
-  await page.getByLabel("Assignee").fill("E2E Owner");
+  // The assignee is one of the project's members (locally, you).
+  await page.getByLabel("Assignee").selectOption({ label: "local" });
   await page.getByLabel("Category").fill("QA");
   await page.getByLabel("Tags").fill("playwright, smoke");
   await page.getByLabel("Milestone").fill("E2E Milestone");
@@ -32,7 +33,7 @@ test("creates a task and adds a comment", async ({ page }) => {
 
   const taskRow = page.getByRole("row").filter({ hasText: taskTitle });
   await expect(taskRow).toBeVisible();
-  await expect(taskRow).toContainText("E2E Owner");
+  await expect(taskRow).toContainText("local");
   await expect(taskRow).toContainText("#playwright");
   await expect(taskRow).toContainText("E2E Milestone");
 
@@ -78,32 +79,34 @@ test("creates a task and adds a comment", async ({ page }) => {
   ).toBeVisible();
   await page.getByRole("button", { name: "Tasks", exact: true }).click();
   await taskRow.getByRole("button", { name: taskTitle }).click();
+  // The list opens the task in a drawer; "Open page" goes to its own page.
+  await expect(page).toHaveURL(/\/tasks\?task=/);
+  await page.getByRole("dialog", { name: taskTitle }).getByRole("button", { name: "Open page" }).click();
   await expect(page.getByRole("heading", { name: taskTitle, exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/projects\/[^/]+\/tasks\/[^/]+$/);
 
   await page.getByLabel("Write a comment").fill(commentBody);
-  await comments.getByRole("button", { name: "Send comment" }).click();
+  await page.getByRole("button", { name: "Send comment" }).click();
 
   await expect(page.getByText(commentBody)).toBeVisible();
 
   // Attach from the comment box: the file is uploaded and its Markdown goes into the comment.
-  await comments.locator('input[type="file"]').setInputFiles({
+  await page.locator('form:has(input[name="body"]) input[type="file"]').setInputFiles({
     name: "task-image.png",
     mimeType: "image/png",
     buffer: Buffer.from([137, 80, 78, 71]),
   });
   await expect(media.getByRole("article").filter({ hasText: "task-image.png" }).first()).toBeVisible();
   await expect(page.getByLabel("Write a comment")).toContainText("task-image.png");
-  await comments.getByRole("button", { name: "Send comment" }).click();
+  await page.getByRole("button", { name: "Send comment" }).click();
   await expect(comments.getByRole("article").getByRole("img", { name: "task-image.png" }).first()).toBeVisible();
 
   await pasteMedia(page, page.getByLabel("Write a comment"), "pasted-task.png");
   const pastedTaskAttachment = media.getByRole("article").filter({ hasText: "pasted-task.png" }).first();
   await expect(pastedTaskAttachment).toBeVisible();
-  await pastedTaskAttachment.getByRole("button", { name: "Insert" }).click();
   await expect(page.getByLabel("Write a comment")).toContainText("pasted-task.png");
-  await expect(comments.locator("input[name='body']")).toHaveValue(/pasted-task\.png/);
-  await comments.getByRole("button", { name: "Send comment" }).click();
+  await expect(page.locator("input[name='body']")).toHaveValue(/pasted-task\.png/);
+  await page.getByRole("button", { name: "Send comment" }).click();
   await expect(comments.getByRole("article").getByRole("img", { name: "pasted-task.png" }).first()).toBeVisible();
 });
 
@@ -200,6 +203,9 @@ test("shows plugins and invokes the sample plugin route", async ({ page }) => {
 });
 
 test("switches locale to Japanese and Arabic RTL", async ({ page }) => {
+  // The language is in the personal settings, opened from the signed-in card in the sidebar.
+  await page.getByRole("button", { name: "Personal settings" }).click();
+  await expect(page).toHaveURL(/\/account$/);
   await page.getByLabel("Language").selectOption("ja");
 
   await expect(page.getByRole("button", { name: "概要" })).toBeVisible();

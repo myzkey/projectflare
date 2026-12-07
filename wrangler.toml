@@ -22,3 +22,11 @@ queue = "projectflare-events"
 
 [[queues.consumers]]
 queue = "projectflare-events"
+
+# Invitation emails through Cloudflare Email Service (optional; see docs/deployment.md).
+# Without them, the invite form shows the link to share by hand.
+# [[send_email]]
+# name = "EMAIL"
+#
+# [vars]
+# INVITE_FROM_EMAIL = "invites@example.com"

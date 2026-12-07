@@ -45,3 +45,28 @@ export function useCreateProject() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: projectListKey(workspace?.id ?? null) }),
   });
 }
+
+/** Renames the organization or changes its URL name; the session (which holds it) reloads. */
+/** Renames the signed-in user; names shown elsewhere (members, assignees, comments) reload too. */
+export function useUpdateProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string }) => api.updateMe(body),
+    // The profile form shows its own message.
+    meta: { handlesError: true },
+    onSuccess: (me) => {
+      queryClient.setQueryData<{ me: unknown; workspace: unknown }>(["session"], (current) =>
+        current ? { ...current, me } : current,
+      );
+      return queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== "session" });
+    },
+  });
+}
+
+export function useUpdateWorkspace(workspaceId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string; slug: string }) => api.updateWorkspace(workspaceId ?? "", body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["session"] }),
+  });
+}

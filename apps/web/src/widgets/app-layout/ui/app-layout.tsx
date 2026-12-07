@@ -17,10 +17,9 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, RadioTower, Sparkles } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { projectNs, useCurrentProject, useProjects, useSession } from "@/entities/project";
+import { projectNs, useCurrentProject, usePermissions, useProjects, useSession } from "@/entities/project";
 import { projectKey } from "@/entities/task";
 import { CreateProjectDialog } from "@/features/create-project";
-import { LocaleSelect } from "@/features/switch-locale";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { notify, useNotice } from "@/shared/lib";
 import { applyServiceWorkerUpdate, type ServiceWorkerUpdateEvent } from "@/shared/lib/pwa";
@@ -66,6 +65,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { offline, update } = useConnectivity();
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const projectId = project?.id ?? route.projectId;
+  const permissions = usePermissions(projectId);
+  // Integrations hold secrets and settings: project admins only. The rest of the project is open to its members.
+  const visibleViews = navigationViews.filter((view) => view !== "integrations" || permissions.canManage);
   const isActive = (view: NavigationView) => route.view === view || (taskViews.has(route.view) && view === "tasks");
   const go = (view: NavigationView) => navigate({ view, projectId, taskId: null });
 
@@ -74,6 +76,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <AppShell
         menuLabel={commonT("menu")}
         closeMenuLabel={commonT("closeMenu")}
+        collapseLabel={t("collapseSidebar")}
+        expandLabel={t("expandSidebar")}
         location={`${route.view}:${route.projectId ?? ""}:${route.taskId ?? ""}`}
         bottomNav={bottomViews.map((view) => (
           <BottomNavItem
@@ -87,7 +91,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         brand={<Brand name="ProjectFlare" tagline={workspace?.name ?? t("noWorkspace")} />}
         nav={
           <NavMenu label="Primary">
-            {navigationViews.map((view) => (
+            {visibleViews.map((view) => (
               <NavItem
                 key={view}
                 icon={<NavIcon view={view} />}
@@ -102,7 +106,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <NavSection
             title={t("nav.projects")}
             action={
-              <NavSectionAction label={projectT("new")} icon={<Plus />} onClick={() => setCreateProjectOpen(true)} />
+              permissions.isWorkspaceAdmin && (
+                <NavSectionAction label={projectT("new")} icon={<Plus />} onClick={() => setCreateProjectOpen(true)} />
+              )
             }
           >
             {projects.map((item) => (
@@ -110,20 +116,42 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 key={item.id}
                 icon={<Avatar name={item.name} size="sm" />}
                 label={item.name}
-                active={route.view !== "projects" && item.id === project?.id}
+                active={!["projects", "settings", "account"].includes(route.view) && item.id === project?.id}
                 onClick={() => navigate({ view: "overview", projectId: item.id, taskId: null })}
               />
             ))}
           </NavSection>
         }
-        footer={<UserCard caption={t("signedIn")} name={me?.name} detail={me?.email} />}
+        footer={
+          <UserCard
+            caption={t("signedIn")}
+            name={me?.name}
+            detail={me?.email}
+            label={t("account")}
+            active={route.view === "account"}
+            onClick={() => navigate({ view: "account", projectId, taskId: null })}
+          />
+        }
       >
         <PageHeader
-          title={route.view === "projects" ? projectT("title") : (project?.name ?? t("noProject"))}
-          leading={route.view !== "projects" && project ? <Avatar name={project.name} /> : undefined}
+          title={
+            route.view === "projects"
+              ? projectT("title")
+              : route.view === "account"
+                ? t("account")
+                : route.view === "settings"
+                  ? (workspace?.name ?? t("nav.settings"))
+                  : (project?.name ?? t("noProject"))
+          }
+          leading={
+            route.view === "account" ? undefined : route.view === "settings" && workspace ? (
+              <Avatar name={workspace.name} />
+            ) : route.view !== "projects" && project ? (
+              <Avatar name={project.name} />
+            ) : undefined
+          }
           actions={
             <>
-              <LocaleSelect />
               <Badge size="md" icon={<Sparkles />}>
                 {project?.github_repository_url ? t("githubLinked") : t("ready")}
               </Badge>
@@ -132,13 +160,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 icon={<RadioTower />}
                 onClick={() => void queryClient.invalidateQueries({ queryKey: projectKey(projectId) })}
               />
-              <Button
-                icon={<Plus />}
-                disabled={!project}
-                onClick={() => navigate({ view: "newTask", projectId, taskId: null })}
-              >
-                {t("newTask")}
-              </Button>
+              {permissions.canEdit && (
+                <Button
+                  icon={<Plus />}
+                  disabled={!project}
+                  onClick={() => navigate({ view: "newTask", projectId, taskId: null })}
+                >
+                  {t("newTask")}
+                </Button>
+              )}
             </>
           }
         />

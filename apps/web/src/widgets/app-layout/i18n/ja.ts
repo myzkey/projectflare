@@ -1,10 +1,13 @@
 export const layoutJa = {
+  account: "個人設定",
   signedIn: "サインイン中",
   noWorkspace: "ワークスペースなし",
   githubLinked: "GitHub 連携済み",
   ready: "準備完了",
   noProject: "プロジェクトを作成",
   newTask: "新規タスク",
+  collapseSidebar: "サイドバーを縮める",
+  expandSidebar: "サイドバーを広げる",
   nav: {
     projects: "プロジェクト",
     overview: "概要",
@@ -14,6 +17,8 @@ export const layoutJa = {
     wiki: "Wiki",
     integrations: "連携",
     plugins: "プラグイン",
+    members: "メンバー",
+    settings: "組織設定",
   },
   pwa: {
     offline: "オフラインです。再接続後に最新データを取得します。",

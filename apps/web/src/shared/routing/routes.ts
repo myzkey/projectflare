@@ -10,26 +10,34 @@ export const navigationViews = [
   "wiki",
   "integrations",
   "plugins",
+  "members",
+  "settings",
 ] as const;
 export type NavigationView = (typeof navigationViews)[number];
 
 /** A page of the app: the navigation pages, plus the pages of one task. */
-export type View = NavigationView | "task" | "newTask" | "editTask";
+export type View = NavigationView | "task" | "newTask" | "editTask" | "invite" | "account";
 
 export type Route = {
   view: View;
   /** The project in the path; null on the projects list, or on "/" before a project is picked. */
   projectId: string | null;
   taskId: string | null;
+  /** The invitation token on /invite/:token. */
+  token?: string;
 };
 
-const segments: Record<Exclude<View, "projects" | "overview" | "task" | "newTask" | "editTask">, string> = {
+const segments: Record<
+  Exclude<View, "projects" | "overview" | "task" | "newTask" | "editTask" | "settings" | "invite" | "account">,
+  string
+> = {
   tasks: "tasks",
   board: "board",
   plan: "gantt",
   wiki: "wiki",
   integrations: "integrations",
   plugins: "plugins",
+  members: "members",
 };
 const viewBySegment = new Map(Object.entries(segments).map(([view, segment]) => [segment, view as View]));
 
@@ -40,9 +48,16 @@ const viewBySegment = new Map(Object.entries(segments).map(([view, segment]) => 
  * /projects/:projectId/tasks/new         → new task
  * /projects/:projectId/tasks/:taskId     → task detail
  * /projects/:projectId/tasks/:taskId/edit → edit task
+ * /projects/:projectId/members           → project members
+ * /settings                              → organization settings
+ * /account                               → the signed-in person's own settings
+ * /invite/:token                         → accept an invitation
  */
 export function parseRoute(pathname: string): Route {
   const parts = pathname.split("/").filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === "settings") return { view: "settings", projectId: null, taskId: null };
+  if (parts[0] === "account") return { view: "account", projectId: null, taskId: null };
+  if (parts[0] === "invite" && parts[1]) return { view: "invite", projectId: null, taskId: null, token: parts[1] };
   if (parts[0] !== "projects") return { view: "overview", projectId: null, taskId: null };
   const [, projectId = null, segment, taskId = null, action] = parts;
   if (!projectId) return { view: "projects", projectId: null, taskId: null };
@@ -54,6 +69,9 @@ export function parseRoute(pathname: string): Route {
 }
 
 export function routePath(route: Route) {
+  if (route.view === "settings") return "/settings";
+  if (route.view === "account") return "/account";
+  if (route.view === "invite") return `/invite/${encodeURIComponent(route.token ?? "")}`;
   if (route.view === "projects" || !route.projectId) return "/projects";
   const base = `/projects/${encodeURIComponent(route.projectId)}`;
   if (route.view === "overview") return base;

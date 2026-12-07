@@ -6,7 +6,8 @@ export type TaskFormValues = {
   description: string;
   status: string;
   priority: string;
-  assigneeName: string;
+  /** A project member's id, or null for unassigned. */
+  assigneeUserId: string | null;
   categoryName: string;
   milestoneName: string;
   parentTaskId: string;
@@ -24,7 +25,7 @@ export function readTaskForm(form: HTMLFormElement): TaskFormValues {
     description: String(data.get("description") ?? ""),
     status: text("status"),
     priority: text("priority"),
-    assigneeName: text("assigneeName"),
+    assigneeUserId: text("assigneeUserId") || null,
     categoryName: text("categoryName"),
     milestoneName: text("milestoneName"),
     parentTaskId: text("parentTaskId"),

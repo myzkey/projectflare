@@ -58,12 +58,21 @@ export function BoardColumn({ title, color, count, onDropItem, children }: Board
 }
 
 /** Wraps a card so it can be dragged to another <BoardColumn>. */
-export function BoardItem({ id, children }: { id: string; children: ReactNode }) {
+/** A card on the board; it can be dragged to another column unless `draggable` is false (e.g. read-only users). */
+export function BoardItem({
+  id,
+  children,
+  draggable = true,
+}: {
+  id: string;
+  children: ReactNode;
+  draggable?: boolean;
+}) {
   const [dragging, setDragging] = useState(false);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: dragging is a mouse shortcut; the card's own controls stay usable
     <div
-      draggable={true}
+      draggable={draggable}
       className={cn("cursor-grab active:cursor-grabbing", dragging && "opacity-40")}
       onDragStart={(event) => {
         event.dataTransfer.setData(ITEM_TYPE, id);

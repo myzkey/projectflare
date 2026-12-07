@@ -14,6 +14,7 @@ import { GanttChart as GanttIcon, Link2 } from "lucide-react";
 import { parseAsBoolean, parseAsStringLiteral, useQueryState } from "nuqs";
 import { useMemo, useState } from "react";
 import { useDependencies } from "@/entities/dependency";
+import { usePermissions } from "@/entities/project";
 import {
   flattenTasks,
   statusColor,
@@ -36,6 +37,7 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
   const classifier = useTaskClassifier(props.projectId);
   const dependencies = useDependencies(props.projectId);
   const updateTask = useUpdateTask(props.projectId);
+  const { canEdit } = usePermissions(props.projectId);
   const [dependenciesOpen, setDependenciesOpen] = useState(false);
   const [scale, setScale] = useQueryState("scale", parseAsStringLiteral(scales).withDefault("day"));
   const [showUndated, setShowUndated] = useQueryState("undated", parseAsBoolean.withDefault(false));
@@ -85,6 +87,7 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
             <Button
               variant="secondary"
               size="sm"
+              disabled={!canEdit}
               icon={<Link2 />}
               compactLabel={true}
               onClick={() => setDependenciesOpen(true)}
@@ -104,10 +107,14 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
             todayLabel={t("today")}
             undatedLabel={t("undated")}
             onRowClick={props.onOpenTask}
-            onRowChange={(id, dates) => {
-              const task = tasks.find((candidate) => candidate.id === id);
-              if (task) updateTask.mutate({ task, patch: { starts_on: dates.start, due_on: dates.end } });
-            }}
+            onRowChange={
+              canEdit
+                ? (id, dates) => {
+                    const task = tasks.find((candidate) => candidate.id === id);
+                    if (task) updateTask.mutate({ task, patch: { starts_on: dates.start, due_on: dates.end } });
+                  }
+                : undefined
+            }
             dragHint={t("dragHint")}
           />
         ) : (

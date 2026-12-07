@@ -26,6 +26,7 @@ ProjectFlare is not trying to replace Jira, Linear, Notion, Redmine, or OpenProj
 ## Features
 
 - Manage workspaces and projects from a Cloudflare-hosted admin UI
+- Invite people by email (Cloudflare Email Service) and give them organization roles (owner, admin, member) and per-project roles (admin, editor, viewer), enforced on every API route
 - Create tasks with status, priority, assignee, category, tags, milestone, dates, progress, and parent task
 - Manage project-specific task statuses with color, order, and done/archive semantics
 - Track nested tasks, dependencies, status metrics, kanban-style boards, and a simple gantt-style planning view
@@ -108,7 +109,6 @@ Example:
   "source": "stripe",
   "priority": "urgent",
   "dueDate": "2026-06-18",
-  "assignee": "ops@example.com",
   "labels": ["support", "billing"],
   "externalUrl": "https://example.com/cases/123"
 }

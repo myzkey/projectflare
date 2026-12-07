@@ -9,7 +9,12 @@ export function createQueryClient() {
   const report = (error: unknown) => notify.error(error);
   return new QueryClient({
     queryCache: new QueryCache({ onError: report }),
-    mutationCache: new MutationCache({ onError: report }),
+    // A mutation with meta.handlesError shows its own, more specific message.
+    mutationCache: new MutationCache({
+      onError: (error, _variables, _context, mutation) => {
+        if (!mutation.meta?.handlesError) report(error);
+      },
+    }),
     defaultOptions: {
       queries: { retry: false, refetchOnWindowFocus: false, staleTime: 10_000 },
       mutations: { retry: false },

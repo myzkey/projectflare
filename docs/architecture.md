@@ -232,6 +232,27 @@ The editor UI uses Lexical for rich editing, Markdown shortcuts, history, links,
 Attachment cards dispatch Markdown snippets to the target Lexical editor through `INSERT_MARKDOWN_SNIPPET_COMMAND`, keeping uploaded media insertion as Markdown text rather than a storage-specific editor node.
 Comment and wiki editors also listen for pasted or dropped image/video files, upload them through the same attachment API, refresh the attachment list, and dispatch the returned Markdown snippets into the current editor.
 
+## Members And Permissions
+
+```txt
+packages/core/src/domain/access.ts                       # roles and the rules between them (pure)
+packages/core/src/ports/members.ts                       # MemberRepository and InvitationMailer ports
+packages/core/src/application/usecases/manage-members.ts # members, project members, invitations, sign-in admission
+packages/cloudflare/src/infrastructure/cloudflare/d1/member-repository.ts  # D1 adapter
+packages/cloudflare/src/infrastructure/cloudflare/mail/invitation-mailer.ts # Email Service adapter
+packages/core/src/ports/users.ts                          # UserRepository: sign-in records, own profile
+packages/core/src/application/usecases/manage-profile.ts  # renaming yourself
+packages/cloudflare/src/infrastructure/cloudflare/d1/user-repository.ts    # D1 adapter
+packages/cloudflare/src/presentation/http/access-control.ts # who may call each /api route
+packages/cloudflare/src/presentation/http/member-routes.ts  # HTTP for members and invitations
+```
+
+- The router signs the user in, then `authorizeApiRoute` checks the route's rule before any handler runs. Routes are deny-by-default: a route without a rule answers 404.
+- A project is invisible (404) to people outside it; a role that is too low gets 403.
+- A user's name is set from Cloudflare Access when they first sign in; after that it is theirs to change on `/account` (`PATCH /api/me`), and later sign-ins keep it.
+- Finer rules (only owners touch owners, keep one owner, a project admin may invite only into their project) live in the use cases, so they hold for any caller.
+- Project and workspace responses carry `my_role`, which the web app uses (`usePermissions` in `entities/project`) to hide what the server would refuse.
+
 ## Refactoring Rule
 
 When adding or changing behavior:

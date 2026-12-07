@@ -6,11 +6,12 @@ import { App } from "@/app/app";
 
 const responses: Record<string, unknown> = {
   "/api/me": { id: "usr_1", name: "Local User", email: "local@example.com", group: null },
-  "/api/workspaces": [{ id: "ws_demo", name: "Demo Workspace", slug: "demo" }],
+  "/api/workspaces": [{ id: "ws_demo", name: "Demo Workspace", slug: "demo", my_role: "owner" }],
   "/api/workspaces/ws_demo/projects": [
     {
       id: "prj_1",
       workspace_id: "ws_demo",
+      my_role: "admin",
       name: "Cloudflare Native MVP",
       description: "A real project dashboard",
       status: "active",
@@ -158,6 +159,47 @@ const responses: Record<string, unknown> = {
   "/api/wiki/wiki_1/revisions": [],
 };
 
+/** Per-test replacements for the mocked API responses. */
+let overrides: Record<string, unknown> = {};
+
+const people = {
+  "/api/workspaces/ws_demo/members": [
+    { user_id: "usr_1", email: "local@example.com", name: "Local User", role: "owner", created_at: "2026-06-01" },
+    { user_id: "usr_2", email: "dev@example.com", name: "Dev", role: "member", created_at: "2026-06-02" },
+  ],
+  "/api/workspaces/ws_demo/invitations": [
+    {
+      id: "inv_1",
+      workspace_id: "ws_demo",
+      email: "new@example.com",
+      role: "member",
+      project_id: null,
+      project_role: null,
+      invited_by_name: "Local User",
+      expires_at: "2026-12-15T00:00:00.000Z",
+      created_at: "2026-12-08T00:00:00.000Z",
+    },
+  ],
+  "/api/projects/prj_1/members": [
+    {
+      user_id: "usr_1",
+      email: "local@example.com",
+      name: "Local User",
+      role: "admin",
+      workspace_role: "owner",
+      created_at: "2026-06-01",
+    },
+    {
+      user_id: "usr_2",
+      email: "dev@example.com",
+      name: "Dev",
+      role: "viewer",
+      workspace_role: "member",
+      created_at: "2026-06-02",
+    },
+  ],
+};
+
 describe("React app", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -174,7 +216,7 @@ describe("React app", () => {
             headers: { "content-type": "application/json" },
           });
         }
-        const body = responses[url];
+        const body = overrides[url] ?? responses[url as keyof typeof responses];
         if (!body) {
           return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
         }
@@ -184,6 +226,7 @@ describe("React app", () => {
   });
 
   afterEach(() => {
+    overrides = {};
     cleanup();
     window.history.replaceState(null, "", "/");
     vi.unstubAllGlobals();
@@ -191,6 +234,7 @@ describe("React app", () => {
   });
 
   it("renders the project dashboard from API data", async () => {
+    overrides = people;
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
@@ -206,12 +250,41 @@ describe("React app", () => {
     expect(screen.getByLabelText("Assignee")).toBeTruthy();
     expect(screen.getByLabelText("Category")).toBeTruthy();
     fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Tasks/ }));
+    // The list opens a task in a drawer from the side; "Open page" goes to its own page.
     fireEvent.click(screen.getByRole("button", { name: /^Design React shell/ }));
+    const drawer = await screen.findByRole("dialog", { name: "Design React shell" });
+    await waitFor(() => expect(window.location.search).toContain("task=tsk_1"));
+    expect(window.location.pathname).toBe("/projects/prj_1/tasks");
+    fireEvent.click(within(drawer).getByRole("button", { name: "Open page" }));
     expect(await screen.findByRole("heading", { name: "Design React shell" })).toBeTruthy();
     expect(window.location.pathname).toBe("/projects/prj_1/tasks/tsk_1");
     expect(screen.getByRole("region", { name: "Comments" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Subtasks" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Details" })).toBeTruthy();
+    // Like Backlog, the comment box also changes the status and due date; only changed fields are sent.
+    const composer = screen.getByRole("button", { name: "Send comment" }).closest("form") as HTMLFormElement;
+    fireEvent.change(within(composer).getByRole("combobox", { name: "Status" }), { target: { value: "done" } });
+    fireEvent.change(within(composer).getByLabelText("Due"), { target: { value: "2026-12-24" } });
+    fireEvent.click(within(composer).getByRole("button", { name: "Send comment" }));
+    await waitFor(() => {
+      const patch = vi
+        .mocked(fetch)
+        .mock.calls.find(([url, init]) => String(url).endsWith("/api/tasks/tsk_1") && init?.method === "PATCH");
+      expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ status: "done", dueOn: "2026-12-24" });
+    });
+    // The assignee is picked from the project's members and sent by id.
+    vi.mocked(fetch).mockClear();
+    const assignee = within(composer).getByRole("combobox", { name: "Assignee" });
+    await waitFor(() => expect(within(assignee).getByRole("option", { name: "Dev" })).toBeTruthy());
+    fireEvent.change(assignee, { target: { value: "usr_2" } });
+    fireEvent.click(within(composer).getByRole("button", { name: "Send comment" }));
+    await waitFor(() => {
+      const patch = vi
+        .mocked(fetch)
+        .mock.calls.find(([url, init]) => String(url).endsWith("/api/tasks/tsk_1") && init?.method === "PATCH");
+      expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({ assigneeUserId: "usr_2" });
+    });
+    vi.mocked(fetch).mockClear();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(window.location.pathname).toBe("/projects/prj_1/tasks/tsk_1/edit");
     const title = screen.getByRole("textbox", { name: "Task title" }) as HTMLInputElement;
@@ -422,18 +495,42 @@ describe("React app", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "ja" } });
+    // The language is a personal setting: the signed-in card in the sidebar opens them.
+    fireEvent.click(screen.getByRole("button", { name: "Personal settings" }));
+    fireEvent.change(await screen.findByRole("combobox", { name: "Language" }), { target: { value: "ja" } });
 
     expect(within(screen.getByRole("navigation", { name: "Primary" })).getByText("概要")).toBeTruthy();
     expect(within(screen.getByRole("navigation", { name: "Primary" })).getByText("タスク一覧")).toBeTruthy();
     expect(document.documentElement.lang).toBe("ja");
   });
 
+  it("lets people rename themselves in their personal settings", async () => {
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Personal settings" }));
+    expect(window.location.pathname).toBe("/account");
+    const form = await screen.findByRole("form", { name: "Profile" });
+    expect(within(form).getByRole("textbox", { name: "Email" })).toHaveProperty("readOnly", true);
+    fireEvent.change(within(form).getByRole("textbox", { name: "Display name" }), { target: { value: "  Ada  " } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      const patch = vi
+        .mocked(fetch)
+        .mock.calls.find(([url, init]) => String(url).endsWith("/api/me") && init?.method === "PATCH");
+      expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ name: "  Ada  " });
+    });
+    // Where they belong, with their role.
+    expect(screen.getByRole("list", { name: "Projects" })).toBeTruthy();
+  });
+
   it("supports RTL locales", async () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "ar" } });
+    // The language is a personal setting: the signed-in card in the sidebar opens them.
+    fireEvent.click(screen.getByRole("button", { name: "Personal settings" }));
+    fireEvent.change(await screen.findByRole("combobox", { name: "Language" }), { target: { value: "ar" } });
 
     expect(within(screen.getByRole("navigation", { name: "Primary" })).getByText("نظرة عامة")).toBeTruthy();
     expect(document.documentElement.lang).toBe("ar");
@@ -452,5 +549,64 @@ describe("React app", () => {
     fireEvent.click(screen.getByRole("button", { name: /Run status/ }));
 
     expect(await screen.findByText(/projectflare-demo-plugin/)).toBeTruthy();
+  });
+
+  it("hides editing from project viewers", async () => {
+    overrides = {
+      "/api/workspaces": [{ id: "ws_demo", name: "Demo Workspace", slug: "demo", my_role: "member" }],
+      "/api/workspaces/ws_demo/projects": (responses["/api/workspaces/ws_demo/projects"] as object[]).map(
+        (project) => ({
+          ...project,
+          my_role: "viewer",
+        }),
+      ),
+    };
+    window.history.replaceState(null, "", "/projects/prj_1/tasks/tsk_1");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Design React shell" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send comment" })).toBeNull();
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveProperty("disabled", true);
+    // Integrations hold secrets: project admins only.
+    expect(within(screen.getByRole("navigation", { name: "Primary" })).queryByText("Integrations")).toBeNull();
+  });
+
+  it("tells people outside every organization to ask for an invitation", async () => {
+    overrides = { "/api/workspaces": [] };
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "You're not in an organization yet" })).toBeTruthy();
+  });
+
+  it("manages organization members and invitations", async () => {
+    overrides = people;
+    window.history.replaceState(null, "", "/settings?tab=members");
+    render(<App />);
+
+    const list = await screen.findByRole("list", { name: "Organization members" });
+    expect(await within(list).findByRole("listitem", { name: "Dev" })).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Role: Dev" }), { target: { value: "admin" } });
+    await waitFor(() =>
+      expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+        "/api/workspaces/ws_demo/members/usr_2",
+        expect.objectContaining({ method: "PATCH", body: JSON.stringify({ role: "admin" }) }),
+      ),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Invitations" }));
+    expect(await screen.findByRole("listitem", { name: "new@example.com" })).toBeTruthy();
+  });
+
+  it("lists project members with their roles", async () => {
+    overrides = people;
+    window.history.replaceState(null, "", "/projects/prj_1/members");
+    render(<App />);
+
+    const list = await screen.findByRole("list", { name: "Project members" });
+    expect(await within(list).findByRole("listitem", { name: "Dev" })).toBeTruthy();
+    // The organization owner is an admin through the organization, so their project role is not editable.
+    expect(within(list).getByText("Organization Owner")).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Project role: Dev" })).toHaveProperty("value", "viewer");
   });
 });

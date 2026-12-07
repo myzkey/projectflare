@@ -11,6 +11,7 @@ const palette = [
 const sizeClass = {
   sm: "size-5 rounded text-[10px]",
   md: "size-9 rounded-lg text-sm",
+  lg: "size-12 rounded-xl text-lg",
 } as const;
 
 export type AvatarProps = {

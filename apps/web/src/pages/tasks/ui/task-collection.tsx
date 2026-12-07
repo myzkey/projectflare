@@ -2,6 +2,7 @@ import { Button, EmptyState, Inline, Input, Pagination, Panel } from "@projectfl
 import { Columns3, ListChecks, Settings2 } from "lucide-react";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import { useMemo, useState } from "react";
+import { usePermissions } from "@/entities/project";
 import {
   collapseTaskRows,
   countTasks,
@@ -51,6 +52,7 @@ export function TaskCollection(props: {
   const [query, setQuery] = useQueryState("q", parseAsString.withDefault(""));
   const [pageParam, setPageParam] = useQueryState("page", parseAsInteger.withDefault(1));
   const [statusSettingsOpen, setStatusSettingsOpen] = useState(false);
+  const { canManage } = usePermissions(props.projectId);
   const searchedTasks = useMemo(() => tasks.filter((task) => matchesQuery(task, query.trim())), [tasks, query]);
   const counts = useMemo(() => countTasks(searchedTasks, classifier.matches), [searchedTasks, classifier]);
   const filteredTasks = useMemo(
@@ -86,15 +88,17 @@ export function TaskCollection(props: {
       title={props.view === "list" ? taskT("tasks") : t("board")}
       meta={taskT("count", { count: tasks.length })}
       actions={
-        <Button
-          variant="secondary"
-          size="sm"
-          icon={<Settings2 />}
-          compactLabel={true}
-          onClick={() => setStatusSettingsOpen(true)}
-        >
-          {statusesT("title")}
-        </Button>
+        canManage && (
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Settings2 />}
+            compactLabel={true}
+            onClick={() => setStatusSettingsOpen(true)}
+          >
+            {statusesT("title")}
+          </Button>
+        )
       }
     >
       <Inline justify="between" gap="md" wrap={true}>

@@ -9,6 +9,7 @@ import {
   ProgressBar,
   Text,
 } from "@projectflare/ui";
+import { usePermissions } from "@/entities/project";
 import {
   DueDate,
   TaskChips,
@@ -33,6 +34,7 @@ export function TaskBoard(props: {
   const statusLabel = useStatusLabel();
   const { dueState } = useTaskClassifier(props.projectId);
   const updateTask = useUpdateTask(props.projectId);
+  const { canEdit } = usePermissions(props.projectId);
 
   return (
     <Board>
@@ -45,6 +47,7 @@ export function TaskBoard(props: {
             color={status.color}
             count={tasks.length}
             onDropItem={(id) => {
+              if (!canEdit) return;
               const task = props.tasks.find((candidate) => candidate.id === id);
               if (!task || task.status === status.id) return;
               // The API completes a task moved into a done status; show that right away too.
@@ -55,7 +58,7 @@ export function TaskBoard(props: {
             }}
           >
             {tasks.map((task) => (
-              <BoardItem key={task.id} id={task.id}>
+              <BoardItem key={task.id} id={task.id} draggable={canEdit}>
                 <Card density="compact" tone={props.selectedTaskId === task.id ? "selected" : "default"}>
                   <CardTitleButton onClick={() => props.onOpenTask(task.id)}>{task.title}</CardTitleButton>
                   <TaskChips task={task} hideAssignee={true} />

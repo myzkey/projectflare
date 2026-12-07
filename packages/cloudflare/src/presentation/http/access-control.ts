@@ -1,0 +1,202 @@
+import {
+  effectiveProjectRole,
+  hasProjectRole,
+  isWorkspaceAdmin,
+  type ProjectRole,
+  type WorkspaceRole,
+} from "../../../../core/src/domain/access";
+import { ApplicationError } from "../../../../core/src/domain/errors";
+import type { ProjectResourceKind } from "../../../../core/src/ports/members";
+import { createD1MemberRepository } from "../../infrastructure/cloudflare/d1/member-repository";
+import type { Env } from "../../infrastructure/cloudflare/env";
+import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
+
+/** What the signed-in user may do. Every /api route checks it before doing anything (see `authorizeApiRoute`). */
+export type RequestAccess = {
+  user: AccessUser;
+  workspaceRole(workspaceId: string): Promise<WorkspaceRole | null>;
+  /** The user's role in the project; throws 404 when the project does not exist and 403 when the role is too low. */
+  requireProject(projectId: string, required: ProjectRole): Promise<ProjectRole>;
+  projectRole(projectId: string): Promise<ProjectRole | null>;
+  /** Like requireProject, for the project that a task, wiki page, attachment or notification belongs to. */
+  requireResource(kind: ProjectResourceKind, id: string, required: ProjectRole): Promise<void>;
+  requireWorkspace(workspaceId: string, admin?: boolean): Promise<WorkspaceRole>;
+  /** Keeps the projects the user can open. */
+  visibleProjects<T extends { id: string; workspace_id: string }>(projects: T[]): Promise<T[]>;
+  isAdminSomewhere(): Promise<boolean>;
+};
+
+export function createRequestAccess(env: Env, user: AccessUser): RequestAccess {
+  const members = createD1MemberRepository(env);
+  const workspaceRoles = new Map<string, Promise<WorkspaceRole | null>>();
+  const projectRoles = new Map<string, Promise<{ role: ProjectRole | null } | null>>();
+
+  const workspaceRole = (workspaceId: string) => {
+    if (!workspaceRoles.has(workspaceId))
+      workspaceRoles.set(workspaceId, members.findWorkspaceRole(workspaceId, user.id));
+    return workspaceRoles.get(workspaceId) as Promise<WorkspaceRole | null>;
+  };
+  const projectAccess = (projectId: string) => {
+    if (!projectRoles.has(projectId)) {
+      projectRoles.set(
+        projectId,
+        members
+          .findProjectAccess(projectId, user.id)
+          .then((access) => (access ? { role: effectiveProjectRole(access.workspaceRole, access.projectRole) } : null)),
+      );
+    }
+    return projectRoles.get(projectId) as Promise<{ role: ProjectRole | null } | null>;
+  };
+
+  const requireProject = async (projectId: string, required: ProjectRole): Promise<ProjectRole> => {
+    // Demo data (no D1) has projects that are not in the database: everything is open there.
+    if (!env.DB) return "admin";
+    const access = await projectAccess(projectId);
+    // Someone outside the project does not learn that it exists.
+    if (!access?.role) throw new ApplicationError("project_not_found", 404);
+    if (!hasProjectRole(access.role, required)) throw new ApplicationError("forbidden", 403);
+    return access.role;
+  };
+
+  return {
+    user,
+    workspaceRole,
+    projectRole: async (projectId) => (await projectAccess(projectId))?.role ?? null,
+    requireProject,
+    requireResource: async (kind, id, required) => {
+      if (!env.DB) return;
+      const projectId = await members.findProjectIdOf(kind, id);
+      if (!projectId) throw new ApplicationError("not_found", 404);
+      await requireProject(projectId, required);
+    },
+    requireWorkspace: async (workspaceId, admin = false) => {
+      const role = await workspaceRole(workspaceId);
+      if (!role) throw new ApplicationError("workspace_not_found", 404);
+      if (admin && !isWorkspaceAdmin(role)) throw new ApplicationError("forbidden", 403);
+      return role;
+    },
+    visibleProjects: async (projects) => {
+      if (!env.DB) return projects;
+      const roles = new Map((await members.listUserWorkspaceRoles(user.id)).map((row) => [row.workspace_id, row.role]));
+      const memberOf = new Set(await members.listUserProjectIds(user.id));
+      return projects.filter((project) => {
+        const role = roles.get(project.workspace_id);
+        return isWorkspaceAdmin(role) || (role && memberOf.has(project.id));
+      });
+    },
+    isAdminSomewhere: async () =>
+      !env.DB || (await members.listUserWorkspaceRoles(user.id)).some((row) => isWorkspaceAdmin(row.role)),
+  };
+}
+
+type Check = (access: RequestAccess, params: string[]) => Promise<unknown>;
+
+const anyone: Check = async () => undefined;
+const workspaceMember: Check = (access, [workspaceId]) => access.requireWorkspace(workspaceId);
+const workspaceAdmin: Check = (access, [workspaceId]) => access.requireWorkspace(workspaceId, true);
+const project =
+  (required: ProjectRole): Check =>
+  (access, [projectId]) =>
+    access.requireProject(projectId, required);
+const via =
+  (kind: ProjectResourceKind, required: ProjectRole): Check =>
+  (access, [id]) =>
+    access.requireResource(kind, id, required);
+const adminSomewhere: Check = async (access) => {
+  if (!(await access.isAdminSomewhere())) throw new ApplicationError("forbidden", 403);
+};
+
+const seg = "([^/]+)";
+/**
+ * Who may call each route. A route missing here is refused, so a new endpoint must say who may use it.
+ * Member and invitation routes check the finer rules (owners, last owner) in their use cases.
+ */
+const rules: [method: string, pattern: string, check: Check][] = [
+  ["GET", "/api/me", anyone],
+  // Everyone may rename themselves, even before joining an organization.
+  ["PATCH", "/api/me", anyone],
+  ["GET", "/api/plugins/catalog", anyone],
+  ["GET", "/api/workspaces", anyone],
+  ["POST", "/api/workspaces", adminSomewhere],
+  ["GET", `/api/workspaces/${seg}`, workspaceMember],
+  ["PATCH", `/api/workspaces/${seg}`, workspaceAdmin],
+  ["GET", `/api/workspaces/${seg}/members`, workspaceMember],
+  ["PATCH", `/api/workspaces/${seg}/members/${seg}`, workspaceAdmin],
+  ["DELETE", `/api/workspaces/${seg}/members/${seg}`, workspaceAdmin],
+  ["GET", `/api/workspaces/${seg}/invitations`, workspaceAdmin],
+  // Project admins may invite into their project; the use case checks that.
+  ["POST", `/api/workspaces/${seg}/invitations`, workspaceMember],
+  ["POST", `/api/invitations/${seg}/resend`, anyone],
+  ["DELETE", `/api/invitations/${seg}`, anyone],
+  ["GET", `/api/invite/${seg}`, anyone],
+  ["POST", `/api/invite/${seg}/accept`, anyone],
+  ["GET", `/api/workspaces/${seg}/plugins`, workspaceMember],
+  ["POST", `/api/workspaces/${seg}/plugins`, workspaceAdmin],
+  ["PATCH", `/api/workspaces/${seg}/plugins/${seg}`, workspaceAdmin],
+  ["GET", `/api/workspaces/${seg}/plugins/${seg}/routes/${seg}`, workspaceMember],
+  ["POST", `/api/workspaces/${seg}/plugins/${seg}/routes/${seg}`, workspaceMember],
+  ["GET", `/api/workspaces/${seg}/projects`, workspaceMember],
+  ["POST", `/api/workspaces/${seg}/projects`, workspaceAdmin],
+  ["GET", `/api/workspaces/${seg}/github/repositories`, workspaceMember],
+  ["POST", `/api/workspaces/${seg}/github/repositories`, workspaceAdmin],
+  ["GET", "/api/projects", anyone],
+  ["GET", `/api/projects/${seg}`, project("viewer")],
+  ["PATCH", `/api/projects/${seg}`, project("admin")],
+  ["GET", `/api/projects/${seg}/members`, project("viewer")],
+  ["POST", `/api/projects/${seg}/members`, project("admin")],
+  ["PATCH", `/api/projects/${seg}/members/${seg}`, project("admin")],
+  ["DELETE", `/api/projects/${seg}/members/${seg}`, project("admin")],
+  ["GET", `/api/projects/${seg}/github/events`, project("viewer")],
+  ["GET", `/api/projects/${seg}/webhook-endpoints`, project("admin")],
+  ["POST", `/api/projects/${seg}/webhook-endpoints`, project("admin")],
+  ["GET", `/api/projects/${seg}/notification-channels`, project("admin")],
+  ["POST", `/api/projects/${seg}/notification-channels`, project("admin")],
+  ["GET", `/api/projects/${seg}/notifications`, project("viewer")],
+  ["GET", `/api/projects/${seg}/tasks`, project("viewer")],
+  ["POST", `/api/projects/${seg}/tasks`, project("editor")],
+  ["GET", `/api/projects/${seg}/statuses`, project("viewer")],
+  ["POST", `/api/projects/${seg}/statuses`, project("admin")],
+  ["PATCH", `/api/projects/${seg}/statuses/${seg}`, project("admin")],
+  ["GET", `/api/projects/${seg}/dependencies`, project("viewer")],
+  ["GET", `/api/projects/${seg}/wiki`, project("viewer")],
+  ["POST", `/api/projects/${seg}/wiki`, project("editor")],
+  ["PATCH", `/api/tasks/${seg}`, via("task", "editor")],
+  ["GET", `/api/tasks/${seg}/dependencies`, via("task", "viewer")],
+  ["POST", `/api/tasks/${seg}/dependencies`, via("task", "editor")],
+  ["GET", `/api/tasks/${seg}/comments`, via("task", "viewer")],
+  ["POST", `/api/tasks/${seg}/comments`, via("task", "editor")],
+  ["GET", `/api/tasks/${seg}/attachments`, via("task", "viewer")],
+  ["POST", `/api/tasks/${seg}/attachments`, via("task", "editor")],
+  ["GET", `/api/wiki/${seg}`, via("wiki_page", "viewer")],
+  ["PATCH", `/api/wiki/${seg}`, via("wiki_page", "editor")],
+  ["GET", `/api/wiki/${seg}/revisions`, via("wiki_page", "viewer")],
+  ["GET", `/api/wiki/${seg}/attachments`, via("wiki_page", "viewer")],
+  ["POST", `/api/wiki/${seg}/attachments`, via("wiki_page", "editor")],
+  ["GET", `/api/attachments/${seg}/content`, via("attachment", "viewer")],
+  ["PATCH", `/api/notifications/${seg}`, via("notification", "viewer")],
+];
+
+const compiled = rules.map(([method, pattern, check]) => ({ method, regex: new RegExp(`^${pattern}$`), check }));
+
+/** Routes that do not use the signed-in user: they check a signature or token of their own. */
+export function isPublicApiRoute(method: string, path: string) {
+  return (
+    path === "/api/health" ||
+    (method === "POST" && path === "/api/github/webhook") ||
+    (method === "POST" && /^\/api\/webhooks\/generic\/[^/]+$/.test(path))
+  );
+}
+
+/** Throws unless the user may call the route; a route with no rule is refused. */
+export async function authorizeApiRoute(method: string, path: string, access: RequestAccess) {
+  for (const rule of compiled) {
+    if (rule.method !== method) continue;
+    const match = rule.regex.exec(path);
+    if (!match) continue;
+    await rule.check(access, match.slice(1).map(decodeURIComponent));
+    return;
+  }
+  throw new ApplicationError("not_found", 404);
+}
+
+export const authorizationRules = rules.map(([method, pattern]) => ({ method, pattern }));
