@@ -3,19 +3,20 @@
 @source "./";
 
 @theme {
+  /* Monochrome base: the accent is near-black; colour is kept for meaning (status, overdue). */
   --font-sans:
     Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
     "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
-  --color-brand-50: var(--color-orange-50);
-  --color-brand-100: var(--color-orange-100);
-  --color-brand-200: var(--color-orange-200);
-  --color-brand-300: var(--color-orange-300);
-  --color-brand-400: var(--color-orange-400);
-  --color-brand-500: var(--color-orange-500);
-  --color-brand-600: var(--color-orange-600);
-  --color-brand-700: var(--color-orange-700);
+  --color-brand-50: var(--color-zinc-100);
+  --color-brand-100: var(--color-zinc-200);
+  --color-brand-200: var(--color-zinc-300);
+  --color-brand-300: var(--color-zinc-400);
+  --color-brand-400: var(--color-zinc-600);
+  --color-brand-500: var(--color-zinc-900);
+  --color-brand-600: var(--color-zinc-900);
+  --color-brand-700: var(--color-zinc-950);
 }
 
 @layer base {

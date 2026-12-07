@@ -1,6 +1,6 @@
 import type { Messages } from "@projectflare/admin";
 import { FilterTabs } from "@projectflare/ui";
-import { type TaskFilter, taskFilters } from "./task-filters";
+import { type TaskFilter, taskFilters } from "@/shared/tasks/task-filters";
 
 export function TaskFilterTabs(props: {
   value: TaskFilter;

@@ -73,6 +73,33 @@ function toSnakeCase(key: string): string {
   return key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 }
 
+/** Identifies the last item already shown; the server returns items older than it. */
+export type PageCursor = { createdAt: string; id: string };
+
+function pageQuery(limit: number, before?: PageCursor | null) {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (before) {
+    params.set("before", before.createdAt);
+    params.set("beforeId", before.id);
+  }
+  return params.toString();
+}
+
+export type Page<T> = { items: T[]; hasMore: boolean };
+
+/**
+ * Loads one page of a newest-first list. It asks for one extra item to know whether more remain.
+ * Pass the last item already shown to get the page after it.
+ */
+export async function loadPage<T extends { id: string; created_at: string }>(
+  fetchPage: (limit: number, before: PageCursor | null) => Promise<T[]>,
+  pageSize: number,
+  after?: T | null,
+): Promise<Page<T>> {
+  const items = await fetchPage(pageSize + 1, after ? { createdAt: after.created_at, id: after.id } : null);
+  return { items: items.slice(0, pageSize), hasMore: items.length > pageSize };
+}
+
 export const api = {
   me: () => requestJson<AccessUser>("/api/me"),
   workspaces: () => requestJson<Workspace[]>("/api/workspaces"),
@@ -90,7 +117,8 @@ export const api = {
   projectDependencies: (projectId: string) => requestJson<TaskDependency[]>(`/api/projects/${projectId}/dependencies`),
   createDependency: (taskId: string, dependsOnTaskId: string) =>
     postJson<TaskDependency>(`/api/tasks/${taskId}/dependencies`, { dependsOnTaskId }),
-  comments: (taskId: string, limit = 20) => requestJson<TaskComment[]>(`/api/tasks/${taskId}/comments?limit=${limit}`),
+  comments: (taskId: string, limit = 20, before?: PageCursor | null) =>
+    requestJson<TaskComment[]>(`/api/tasks/${taskId}/comments?${pageQuery(limit, before)}`),
   createComment: (taskId: string, body: string) => postJson<TaskComment>(`/api/tasks/${taskId}/comments`, { body }),
   taskAttachments: (taskId: string) => requestJson<Attachment[]>(`/api/tasks/${taskId}/attachments`),
   uploadTaskAttachment: (taskId: string, body: FormData) =>
@@ -117,7 +145,8 @@ export const api = {
     requestJson<NotificationChannel[]>(`/api/projects/${projectId}/notification-channels`),
   createNotificationChannel: (projectId: string, body: unknown) =>
     postJson<NotificationChannel>(`/api/projects/${projectId}/notification-channels`, body),
-  notifications: (projectId: string) => requestJson<Notification[]>(`/api/projects/${projectId}/notifications`),
+  notifications: (projectId: string, limit = 30, before?: PageCursor | null) =>
+    requestJson<Notification[]>(`/api/projects/${projectId}/notifications?${pageQuery(limit, before)}`),
   pluginCatalog: () => requestJson<PluginDescriptor[]>("/api/plugins/catalog"),
   installedPlugins: (workspaceId: string) => requestJson<InstalledPlugin[]>(`/api/workspaces/${workspaceId}/plugins`),
   installPlugin: (workspaceId: string, body: unknown) =>

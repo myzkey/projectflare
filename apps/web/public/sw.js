@@ -1,4 +1,4 @@
-const VERSION = "projectflare-v1";
+const VERSION = "projectflare-v2";
 const APP_SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const SHELL_ASSETS = [

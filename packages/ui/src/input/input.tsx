@@ -4,6 +4,8 @@ import { fieldClass } from "../lib/tokens";
 
 const widthClass = {
   full: "w-full",
+  /** A search box or other field sitting in a toolbar. */
+  medium: "w-full sm:w-64",
   short: "w-14 shrink-0 px-2 text-center",
 } as const;
 

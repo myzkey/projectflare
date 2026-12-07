@@ -22,12 +22,14 @@ import {
   detectInitialLocale,
   dictionaries,
   type Locale,
+  loadPage,
   localeDirections,
   localeNames,
   supportedLocales,
 } from "@projectflare/admin";
 import {
   AppShell,
+  Avatar,
   Badge,
   Brand,
   Button,
@@ -36,31 +38,51 @@ import {
   LoadingScreen,
   NavItem,
   NavMenu,
+  NavSection,
+  NavSectionAction,
   PageHeader,
-  TabAction,
-  TabBar,
-  TabItem,
   Toast,
   UserCard,
 } from "@projectflare/ui";
 import { Plus, RadioTower, Sparkles } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { enableHistorySync, NuqsAdapter } from "nuqs/adapters/react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Integrations } from "@/features/integrations/integrations";
-import { CreateTaskDialog } from "@/features/overview/create-task-dialog";
 import { Overview } from "@/features/overview/overview";
 import { Plan } from "@/features/plan/plan";
 import { Plugins } from "@/features/plugins/plugins";
+import { useProjectSummaries } from "@/features/projects/project-summaries";
+import { Projects } from "@/features/projects/projects";
+import { CreateTaskDialog } from "@/features/tasks/create-task-dialog";
+import { TaskDetail } from "@/features/tasks/task-detail";
+import { Tasks } from "@/features/tasks/tasks";
 import { Wiki } from "@/features/wiki/wiki";
 import { applyServiceWorkerUpdate, type ServiceWorkerUpdateEvent } from "@/pwa";
+import { createTaskClassifier, type TaskFilter, taskFilters } from "@/shared/tasks/task-filters";
 import { CreateProjectDialog } from "./create-project-dialog";
+import { navigate, parseRoute, useRoute, type View } from "./routes";
 import { type AppTab, tabIcon } from "./tab-icon";
 
-const tabs = ["overview", "plan", "wiki", "integrations", "plugins"] as const;
+/** Pages in the sidebar. The task detail page ("task") is reached from a task, not from the sidebar. */
+const tabs = ["projects", "overview", "tasks", "board", "plan", "wiki", "integrations", "plugins"] as const;
 type Tab = AppTab;
-const initialCommentLimit = 20;
-const expandedCommentLimit = 50;
+const commentPageSize = 20;
+const notificationPageSize = 20;
 
+// Lets nuqs notice the path changes made by navigate().
+enableHistorySync();
+
+/** Screen state (page, project, open task, filters) lives in the URL so it survives reloads and can be shared. */
 export function App() {
+  return (
+    <NuqsAdapter>
+      <AppContent />
+    </NuqsAdapter>
+  );
+}
+
+function AppContent() {
   const [locale, setLocale] = useState<Locale>(() => detectInitialLocale());
   const [me, setMe] = useState<AccessUser | null>(null);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -70,7 +92,8 @@ export function App() {
   const [taskStatuses, setTaskStatuses] = useState<TaskStatusDefinition[]>([]);
   const [dependencies, setDependencies] = useState<TaskDependency[]>([]);
   const [comments, setComments] = useState<TaskComment[]>([]);
-  const [commentLimit, setCommentLimit] = useState(initialCommentLimit);
+  const [hasMoreComments, setHasMoreComments] = useState(false);
+  const [hasMoreNotifications, setHasMoreNotifications] = useState(false);
   const [taskAttachments, setTaskAttachments] = useState<Attachment[]>([]);
   const [wikiPages, setWikiPages] = useState<WikiPage[]>([]);
   const [wikiRevisions, setWikiRevisions] = useState<WikiRevision[]>([]);
@@ -83,9 +106,12 @@ export function App() {
   const [pluginCatalog, setPluginCatalog] = useState<PluginDescriptor[]>([]);
   const [installedPlugins, setInstalledPlugins] = useState<InstalledPlugin[]>([]);
   const [pluginRouteResult, setPluginRouteResult] = useState<string | null>(null);
-  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-  const [selectedWikiPageId, setSelectedWikiPageId] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("overview");
+  // The page, project and task are in the path; the rest of the screen state is in the query (nuqs).
+  const route = useRoute();
+  const tab = route.view;
+  const projectId = route.projectId;
+  const selectedTaskId = route.taskId;
+  const [selectedWikiPageId, setSelectedWikiPageId] = useQueryState("wiki");
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -94,7 +120,26 @@ export function App() {
 
   const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? tasks[0] ?? null;
   const selectedWikiPage = wikiPages.find((page) => page.id === selectedWikiPageId) ?? wikiPages[0] ?? null;
-  const selectedTaskIdForLoad = selectedTask?.id ?? null;
+  const taskDetailOpen = tab === "task" && Boolean(selectedTaskId && selectedTask?.id === selectedTaskId);
+  const selectedTaskIdForLoad = taskDetailOpen ? selectedTaskId : null;
+  const projectSummaries = useProjectSummaries(projects, tab === "projects", tasks);
+  const [taskFilter, setTaskFilter] = useQueryState("filter", parseAsStringLiteral(taskFilters).withDefault("all"));
+  const currentProjectId = project?.id ?? projectId;
+  const setTab = useCallback(
+    (view: View, search?: string) => navigate({ view, projectId: currentProjectId, taskId: null }, { search }),
+    [currentProjectId],
+  );
+  const closeTaskDetail = useCallback(() => setTab("tasks"), [setTab]);
+  const taskClassifier = useMemo(() => createTaskClassifier(taskStatuses), [taskStatuses]);
+
+  function openTask(id: string) {
+    navigate({ view: "task", projectId: currentProjectId, taskId: id });
+    window.scrollTo({ top: 0 });
+  }
+
+  function openTasks(filter: TaskFilter) {
+    setTab("tasks", filter === "all" ? "" : `?filter=${filter}`);
+  }
   const selectedWikiPageIdForLoad = selectedWikiPage?.id ?? null;
   const messages = dictionaries[locale];
   const [createTaskOpen, setCreateTaskOpen] = useState(false);
@@ -136,22 +181,23 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    setCommentLimit(initialCommentLimit);
-  }, [selectedTaskIdForLoad]);
-
-  useEffect(() => {
     if (!selectedTaskIdForLoad) {
       setComments([]);
       setTaskAttachments([]);
       return;
     }
-    void Promise.all([api.comments(selectedTaskIdForLoad, commentLimit), api.taskAttachments(selectedTaskIdForLoad)])
-      .then(([nextComments, nextAttachments]) => {
-        setComments(nextComments);
+    const taskId = selectedTaskIdForLoad;
+    void Promise.all([
+      loadPage((limit, before) => api.comments(taskId, limit, before), commentPageSize),
+      api.taskAttachments(taskId),
+    ])
+      .then(([commentPage, nextAttachments]) => {
+        setComments(commentPage.items);
+        setHasMoreComments(commentPage.hasMore);
         setTaskAttachments(nextAttachments);
       })
       .catch((caught) => setError(caught instanceof Error ? caught.message : messages.overview.unknown));
-  }, [selectedTaskIdForLoad, commentLimit, messages.overview.unknown]);
+  }, [selectedTaskIdForLoad, messages.overview.unknown]);
 
   useEffect(() => {
     if (!selectedWikiPageIdForLoad) {
@@ -194,8 +240,13 @@ export function App() {
         setProjects(nextProjects);
         setPluginCatalog(nextCatalog);
         setInstalledPlugins(nextInstalledPlugins);
-        const firstProject = nextProjects[0] ?? null;
+        const firstProject = nextProjects.find((item) => item.id === projectId) ?? nextProjects[0] ?? null;
         setProject(firstProject);
+        // "/" (or an unknown project) goes to the project's own address, keeping the page.
+        const current = parseRoute(window.location.pathname);
+        if (firstProject && current.view !== "projects" && current.projectId !== firstProject.id) {
+          navigate({ ...current, projectId: firstProject.id }, { replace: true, search: window.location.search });
+        }
         if (firstProject) await refreshProject(firstWorkspace.id, firstProject);
       }
       setLoading(false);
@@ -223,7 +274,7 @@ export function App() {
       api.githubEvents(currentProject.id),
       api.webhookEndpoints(currentProject.id),
       api.notificationChannels(currentProject.id),
-      api.notifications(currentProject.id),
+      loadNotificationPage(currentProject.id),
     ]);
 
     setTaskStatuses(nextStatuses);
@@ -234,23 +285,25 @@ export function App() {
     setGitHubEvents(nextEvents);
     setWebhookEndpoints(nextEndpoints);
     setNotificationChannels(nextChannels);
-    setNotifications(nextNotifications);
-    setSelectedTaskId((current) =>
-      current && nextTasks.some((task) => task.id === current) ? current : (nextTasks[0]?.id ?? null),
-    );
-    setSelectedWikiPageId((current) =>
-      current && nextWiki.some((page) => page.id === current) ? current : (nextWiki[0]?.id ?? null),
-    );
+    setNotifications(nextNotifications.items);
+    setHasMoreNotifications(nextNotifications.hasMore);
+    void setSelectedWikiPageId((current) => (current && nextWiki.some((page) => page.id === current) ? current : null));
     setInstalledPlugins(await api.installedPlugins(workspaceId));
   }
 
-  async function selectProject(projectId: string) {
-    const nextProject = projects.find((item) => item.id === projectId) ?? null;
-    setProject(nextProject);
-    setSelectedTaskId(null);
-    setSelectedWikiPageId(null);
-    if (workspace && nextProject) await run(async () => refreshProject(workspace.id, nextProject));
+  function openProject(nextProjectId: string) {
+    navigate({ view: "overview", projectId: nextProjectId, taskId: null });
   }
+
+  // Loads the project named in the URL, also when it changes through back/forward navigation.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refreshProject and run are recreated every render
+  useEffect(() => {
+    if (!workspace || !projectId || projectId === project?.id) return;
+    const nextProject = projects.find((item) => item.id === projectId);
+    if (!nextProject) return;
+    setProject(nextProject);
+    void run(async () => refreshProject(workspace.id, nextProject));
+  }, [projectId, projects, workspace, project?.id]);
 
   async function createProject(event: FormEvent<HTMLFormElement>): Promise<boolean> {
     event.preventDefault();
@@ -264,7 +317,10 @@ export function App() {
       setProjects(nextProjects);
       const nextProject = nextProjects.at(-1) ?? nextProjects[0] ?? null;
       setProject(nextProject);
-      if (nextProject) await refreshProject(workspace.id, nextProject);
+      if (nextProject) {
+        await refreshProject(workspace.id, nextProject);
+        navigate({ view: "overview", projectId: nextProject.id, taskId: null });
+      }
     });
   }
 
@@ -277,7 +333,7 @@ export function App() {
       await api.createTask(project.id, body);
       form.reset();
       await refreshProject();
-      setTab("overview");
+      setTab("tasks");
     });
   }
 
@@ -321,12 +377,45 @@ export function App() {
     await run(async () => {
       await api.createComment(selectedTask.id, body);
       form.reset();
-      setComments(await api.comments(selectedTask.id, commentLimit));
+      const [commentPage, notificationPage] = await Promise.all([
+        loadPage((limit, before) => api.comments(selectedTask.id, limit, before), commentPageSize),
+        project ? loadNotificationPage(project.id) : Promise.resolve(null),
+      ]);
+      setComments(commentPage.items);
+      setHasMoreComments(commentPage.hasMore);
+      if (notificationPage) {
+        setNotifications(notificationPage.items);
+        setHasMoreNotifications(notificationPage.hasMore);
+      }
     });
   }
 
-  async function showMoreComments() {
-    setCommentLimit(expandedCommentLimit);
+  async function loadMoreComments() {
+    if (!selectedTask) return;
+    const taskId = selectedTask.id;
+    await run(async () => {
+      const page = await loadPage(
+        (limit, before) => api.comments(taskId, limit, before),
+        commentPageSize,
+        comments.at(-1),
+      );
+      setComments((current) => appendUnique(current, page.items));
+      setHasMoreComments(page.hasMore);
+    });
+  }
+
+  function loadNotificationPage(projectId: string, after?: Notification | null) {
+    return loadPage((limit, before) => api.notifications(projectId, limit, before), notificationPageSize, after);
+  }
+
+  async function loadMoreNotifications() {
+    if (!project) return;
+    const projectId = project.id;
+    await run(async () => {
+      const page = await loadNotificationPage(projectId, notifications.at(-1));
+      setNotifications((current) => appendUnique(current, page.items));
+      setHasMoreNotifications(page.hasMore);
+    });
   }
 
   async function uploadTaskAttachment(event: FormEvent<HTMLFormElement>) {
@@ -362,7 +451,11 @@ export function App() {
   async function createDependency(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget).entries());
-    if (!data.task_id || !data.dependsOnTaskId || data.task_id === data.dependsOnTaskId) return;
+    if (!data.task_id || !data.dependsOnTaskId) return;
+    if (data.task_id === data.dependsOnTaskId) {
+      setError(messages.plan.sameTask);
+      return;
+    }
     await run(async () => {
       await api.createDependency(String(data.task_id), String(data.dependsOnTaskId));
       await refreshProject();
@@ -491,7 +584,7 @@ export function App() {
   return (
     <>
       <AppShell
-        brand={<Brand name="ProjectFlare" tagline={messages.appSubtitle} />}
+        brand={<Brand name="ProjectFlare" tagline={workspace?.name ?? messages.noWorkspace} />}
         nav={
           <NavMenu label="Primary">
             {tabs.map((item) => (
@@ -499,18 +592,39 @@ export function App() {
                 key={item}
                 icon={tabIcon(item)}
                 label={messages.tabs[item]}
-                active={tab === item}
+                active={tab === item || (tab === "task" && item === "tasks")}
                 onClick={() => setTab(item)}
               />
             ))}
           </NavMenu>
         }
+        sections={
+          <NavSection
+            title={messages.tabs.projects}
+            action={
+              <NavSectionAction
+                label={messages.overview.newProject}
+                icon={<Plus />}
+                onClick={() => setCreateProjectOpen(true)}
+              />
+            }
+          >
+            {projects.map((item) => (
+              <NavItem
+                key={item.id}
+                icon={<Avatar name={item.name} size="sm" />}
+                label={item.name}
+                active={tab !== "projects" && item.id === project?.id}
+                onClick={() => openProject(item.id)}
+              />
+            ))}
+          </NavSection>
+        }
         footer={<UserCard caption={messages.signedIn} name={me?.name} detail={me?.email} />}
       >
         <PageHeader
-          eyebrow={workspace?.name ?? messages.noWorkspace}
-          title={project?.name ?? messages.createProjectTitle}
-          description={project?.description ?? messages.projectFallback}
+          title={tab === "projects" ? messages.projects.title : (project?.name ?? messages.createProjectTitle)}
+          leading={tab !== "projects" && project ? <Avatar name={project.name} /> : undefined}
           actions={
             <>
               <InlineSelect
@@ -563,45 +677,82 @@ export function App() {
           </Toast>
         )}
 
-        <TabBar
-          trailing={
-            <TabAction
-              label={messages.overview.newProject}
-              icon={<Plus />}
-              onClick={() => setCreateProjectOpen(true)}
-            />
-          }
-        >
-          {projects.map((item) => (
-            <TabItem key={item.id} active={item.id === project?.id} onClick={() => void selectProject(item.id)}>
-              {item.name}
-            </TabItem>
-          ))}
-        </TabBar>
+        {tab === "projects" && (
+          <Projects
+            projects={projects}
+            currentProjectId={project?.id ?? null}
+            summaries={projectSummaries}
+            onOpenProject={openProject}
+            onCreateProject={() => setCreateProjectOpen(true)}
+            messages={messages}
+            locale={locale}
+          />
+        )}
 
         {tab === "overview" && (
           <Overview
             tasks={tasks}
             statuses={taskStatuses}
-            selectedTask={selectedTask}
+            notifications={notifications}
+            hasMoreNotifications={hasMoreNotifications}
+            onLoadMoreNotifications={loadMoreNotifications}
+            onOpenTask={openTask}
+            onOpenTasks={openTasks}
+            onSaveTask={saveTask}
+            messages={messages}
+            locale={locale}
+          />
+        )}
+
+        {tab === "task" && (
+          <TaskDetail
+            task={taskDetailOpen ? selectedTask : null}
+            tasks={tasks}
+            statuses={taskStatuses}
+            dueState={taskClassifier.dueState}
             comments={comments}
             attachments={taskAttachments}
-            onSelectTask={setSelectedTaskId}
+            onBack={closeTaskDetail}
+            onOpenTask={openTask}
             onSaveTask={saveTask}
-            onCreateStatus={createTaskStatus}
-            onSaveStatus={saveTaskStatus}
             onCreateComment={createComment}
-            commentLimit={commentLimit}
-            canLoadMoreComments={commentLimit < expandedCommentLimit && comments.length >= commentLimit}
-            onLoadMoreComments={showMoreComments}
+            hasMoreComments={hasMoreComments}
+            onLoadMoreComments={loadMoreComments}
             onUploadAttachment={uploadTaskAttachment}
             onUploadAttachmentFiles={uploadTaskAttachmentFiles}
             messages={messages}
             locale={locale}
           />
         )}
+
+        {(tab === "tasks" || tab === "board") && (
+          <Tasks
+            key={tab}
+            view={tab === "tasks" ? "list" : "board"}
+            tasks={tasks}
+            statuses={taskStatuses}
+            highlightedTask={taskDetailOpen ? selectedTask : null}
+            filter={taskFilter}
+            onFilterChange={setTaskFilter}
+            onOpenTask={openTask}
+            onSaveTask={saveTask}
+            onCreateStatus={createTaskStatus}
+            onSaveStatus={saveTaskStatus}
+            messages={messages}
+            locale={locale}
+          />
+        )}
         {tab === "plan" && (
-          <Plan tasks={tasks} dependencies={dependencies} onCreateDependency={createDependency} messages={messages} />
+          <Plan
+            tasks={tasks}
+            statuses={taskStatuses}
+            dependencies={dependencies}
+            onCreateDependency={createDependency}
+            onSaveTask={saveTask}
+            onOpenTask={openTask}
+            messages={messages}
+            locale={locale}
+          />
         )}
         {tab === "wiki" && (
           <Wiki
@@ -626,6 +777,8 @@ export function App() {
             webhookEndpoints={webhookEndpoints}
             notificationChannels={notificationChannels}
             notifications={notifications}
+            hasMoreNotifications={hasMoreNotifications}
+            onLoadMoreNotifications={loadMoreNotifications}
             onCreateGitHubRepository={createGitHubRepository}
             onCreateWebhookEndpoint={createWebhookEndpoint}
             onCreateNotificationChannel={createNotificationChannel}
@@ -662,4 +815,9 @@ export function App() {
       />
     </>
   );
+}
+
+function appendUnique<T extends { id: string }>(current: T[], next: T[]) {
+  const seen = new Set(current.map((item) => item.id));
+  return [...current, ...next.filter((item) => !seen.has(item.id))];
 }

@@ -188,8 +188,8 @@ The MCP descriptors intentionally live in core because they are a product contra
 React admin UI:
 
 ```txt
-apps/web/src/app/                    # app shell: data loading, tab state, event wiring, toasts
-apps/web/src/features/<tab>/         # one folder per tab (overview, plan, wiki, integrations, plugins)
+apps/web/src/app/                    # app shell: data loading, routing, event wiring, toasts
+apps/web/src/features/<page>/        # one folder per page (projects, overview, tasks, plan, wiki, integrations, plugins)
 apps/web/src/shared/markdown-editor/ # Lexical editor that imports/exports Markdown
 apps/web/src/shared/attachments/     # attachment grid and cards shared by tasks and wiki
 packages/ui/src/<component>/         # The only place Tailwind is written: layout, typography, controls, shell, editor
@@ -204,6 +204,13 @@ Tailwind CSS v4 is an implementation detail of `@projectflare/ui`. The theme tok
 - E2E tests select by role and accessible name (`row`, `region`, `article`), not by CSS classes.
 
 Components are colocated with the feature that uses them, file names are kebab-case (enforced by Biome), and imports use the `@/` alias for `apps/web/src` and the `@projectflare/ui` / `@projectflare/admin` workspace packages.
+
+Screen state lives in the URL so pages can be reloaded, shared and navigated with back/forward:
+
+- The page, project and task are in the path (`apps/web/src/app/routes.ts`): `/projects`, `/projects/:projectId` (overview), `/projects/:projectId/{tasks,board,gantt,wiki,integrations,plugins}` and `/projects/:projectId/tasks/:taskId` (task detail). The Worker serves `index.html` for these paths (`not_found_handling = "single-page-application"`).
+- Per-page state (task filter, search, page number, Gantt scale, integrations tab, selected wiki page) is in the query string through [nuqs](https://nuqs.dev). Moving to another page drops it.
+
+Comments and notifications load in pages from newest to oldest. The client asks for one more item than it shows to know whether "Load more" is needed, and continues with `?before=<created_at>&beforeId=<id>` (a keyset cursor, so new items do not shift the pages).
 
 API responses are camelCase at the HTTP boundary. The admin client adapts them back into the current UI model while the D1 adapters keep snake_case close to SQL.
 

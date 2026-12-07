@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
 
@@ -166,7 +166,7 @@ describe("React app", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const path = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
-        const url = path.startsWith("http") ? new URL(path).pathname : path;
+        const url = (path.startsWith("http") ? new URL(path).pathname : path).split("?")[0];
         const body = responses[url];
         if (!body) {
           return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
@@ -178,6 +178,7 @@ describe("React app", () => {
 
   afterEach(() => {
     cleanup();
+    window.history.replaceState(null, "", "/");
     vi.unstubAllGlobals();
     localStorage.clear();
   });
@@ -186,7 +187,9 @@ describe("React app", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
-    expect((await screen.findAllByText("Design React shell")).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByRole("region", { name: "Recent updates" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Tasks/ }));
+    expect(await screen.findByText("Design React shell")).toBeTruthy();
     expect(screen.getAllByText("Local User").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("#react")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "New task" }));
@@ -196,11 +199,133 @@ describe("React app", () => {
     expect(screen.getByPlaceholderText("Category")).toBeTruthy();
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Design React shell/ }));
+    expect(await screen.findByRole("region", { name: "Design React shell" })).toBeTruthy();
+    expect(window.location.pathname).toBe("/projects/prj_1/tasks/tsk_1");
+    expect(screen.getByRole("region", { name: "Comments" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Media" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Details" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back to tasks" }));
+    expect(window.location.pathname).toBe("/projects/prj_1/tasks");
     fireEvent.click(screen.getByRole("button", { name: /Integrations/ }));
+    expect(screen.getByRole("region", { name: "Linked repositories" })).toBeTruthy();
+    expect(screen.queryByPlaceholderText("Slack Incoming Webhook URL")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
     expect(screen.getByPlaceholderText("Slack Incoming Webhook URL")).toBeTruthy();
     expect(screen.getByDisplayValue("slack")).toBeTruthy();
     expect(screen.getByText("Demo Workspace")).toBeTruthy();
     expect(screen.getByText("Overview")).toBeTruthy();
+  });
+
+  it("searches tasks on the task list page", async () => {
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Tasks/ }));
+    expect(await screen.findByText("Wire child tasks")).toBeTruthy();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search tasks" }), { target: { value: "react" } });
+    expect(screen.getByText("Design React shell")).toBeTruthy();
+    expect(screen.queryByText("Wire child tasks")).toBeNull();
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search tasks" }), { target: { value: "nothing-matches" } });
+    expect(screen.getByText("No tasks match.")).toBeTruthy();
+  });
+
+  it("pages through long task lists", async () => {
+    const original = responses["/api/projects/prj_1/tasks"];
+    const base = (original as Array<Record<string, unknown>>)[1];
+    responses["/api/projects/prj_1/tasks"] = Array.from({ length: 120 }, (_, index) => ({
+      ...base,
+      id: `tsk_page_${index}`,
+      title: `Paged task ${index + 1}`,
+      parent_task_id: null,
+    }));
+    try {
+      render(<App />);
+      expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
+      fireEvent.click(
+        within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Tasks/ }),
+      );
+
+      expect(await screen.findByText("1–50 of 120")).toBeTruthy();
+      expect(screen.getByText("Paged task 50")).toBeTruthy();
+      expect(screen.queryByText("Paged task 51")).toBeNull();
+
+      const pages = screen.getByRole("navigation", { name: "Task pages" });
+      fireEvent.click(within(pages).getByRole("button", { name: "3" }));
+      expect(screen.getByText("101–120 of 120")).toBeTruthy();
+      expect(screen.getByText("Paged task 120")).toBeTruthy();
+      expect(within(pages).getByRole("button", { name: "Next page" })).toHaveProperty("disabled", true);
+
+      fireEvent.change(screen.getByRole("searchbox", { name: "Search tasks" }), { target: { value: "11" } });
+      expect(screen.getByText("1–11 of 11")).toBeTruthy();
+      expect(screen.queryByRole("navigation", { name: "Task pages" })).toBeNull();
+    } finally {
+      responses["/api/projects/prj_1/tasks"] = original;
+    }
+  });
+
+  it("shows scheduled tasks on the Gantt chart", async () => {
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Gantt/ }));
+
+    const chart = await screen.findByRole("figure", { name: "Gantt chart" });
+    expect(screen.getByText("1 of 2 scheduled")).toBeTruthy();
+    expect(within(chart).getByRole("button", { name: "Design React shell" })).toBeTruthy();
+    expect(within(chart).queryByRole("button", { name: "Wire child tasks" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show unscheduled" }));
+    expect(within(chart).getByRole("button", { name: "Wire child tasks" })).toBeTruthy();
+    expect(within(chart).getByText("No dates")).toBeTruthy();
+
+    fireEvent.click(within(chart).getByRole("button", { name: "Design React shell" }));
+    expect(await screen.findByRole("region", { name: "Design React shell" })).toBeTruthy();
+  });
+
+  it("moves a Gantt bar with the keyboard and saves the new dates", async () => {
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Gantt/ }));
+    const chart = await screen.findByRole("figure", { name: "Gantt chart" });
+    const bar = within(chart).getByRole("button", { name: /^Design React shell: / });
+    fireEvent.keyDown(bar, { key: "ArrowRight" });
+
+    await waitFor(() => {
+      const patch = vi
+        .mocked(fetch)
+        .mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PATCH");
+      expect(patch).toBeTruthy();
+      const body = JSON.parse(String((patch?.[1] as RequestInit).body));
+      expect(Object.keys(body)).toEqual(expect.arrayContaining(["startsOn", "dueOn"]));
+    });
+  });
+
+  it("shows tasks as a board on their own page", async () => {
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Board/ }));
+    expect(await screen.findByRole("region", { name: "Todo" })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Pagination" })).toBeNull();
+  });
+
+  it("lists projects with task progress", async () => {
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Projects/ }),
+    );
+
+    expect(await screen.findByRole("heading", { name: "Projects", level: 1 })).toBeTruthy();
+    expect(await screen.findByText("0/2 done")).toBeTruthy();
+    expect(screen.getByText("2 open")).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("article")).getByRole("button", { name: "Cloudflare Native MVP" }));
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP", level: 1 })).toBeTruthy();
   });
 
   it("switches the UI language to Japanese", async () => {
@@ -210,7 +335,7 @@ describe("React app", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "ja" } });
 
     expect(screen.getByText("概要")).toBeTruthy();
-    expect(screen.getByText("タスク")).toBeTruthy();
+    expect(screen.getByText("タスク一覧")).toBeTruthy();
     expect(document.documentElement.lang).toBe("ja");
   });
 

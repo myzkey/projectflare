@@ -37,7 +37,7 @@ describe("task collaboration use cases", () => {
     const comments = await listTaskCommentsUseCase({ taskId: "task_1" }, ports);
 
     expect(comments).toHaveLength(20);
-    expect(ports.collaboration.listComments).toHaveBeenCalledWith("task_1", { limit: 20 });
+    expect(ports.collaboration.listComments).toHaveBeenCalledWith("task_1", { limit: 20, before: null });
   });
 
   it("caps requested comment listing at 50 entries", async () => {
@@ -46,6 +46,6 @@ describe("task collaboration use cases", () => {
     const comments = await listTaskCommentsUseCase({ taskId: "task_1", limit: 100 }, ports);
 
     expect(comments).toHaveLength(50);
-    expect(ports.collaboration.listComments).toHaveBeenCalledWith("task_1", { limit: 50 });
+    expect(ports.collaboration.listComments).toHaveBeenCalledWith("task_1", { limit: 50, before: null });
   });
 });

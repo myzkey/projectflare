@@ -1,5 +1,6 @@
 import type { Messages, Task, TaskStatus, TaskStatusDefinition } from "@projectflare/admin";
 import { PillSelect } from "@projectflare/ui";
+import { statusLabel } from "@/shared/tasks/status-label";
 import { statusColor } from "./task-tree";
 
 export function StatusSelect(props: {
@@ -17,7 +18,7 @@ export function StatusSelect(props: {
     >
       {props.statuses.map((status) => (
         <option key={status.id} value={status.id}>
-          {status.name || props.messages.status[status.id]}
+          {statusLabel(status, props.messages)}
         </option>
       ))}
     </PillSelect>

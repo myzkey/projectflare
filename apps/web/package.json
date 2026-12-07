@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@projectflare/admin": "workspace:*",
-    "@projectflare/ui": "workspace:*"
+    "@projectflare/ui": "workspace:*",
+    "nuqs": "^2.10.3"
   }
 }

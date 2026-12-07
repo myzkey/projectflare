@@ -12,11 +12,11 @@ import {
   TableRow,
   Text,
 } from "@projectflare/ui";
+import type { DueState } from "@/shared/tasks/task-filters";
 import { DueDate } from "./due-date";
 import { PrioritySelect } from "./priority-select";
 import { StatusSelect } from "./status-select";
 import { TaskChips } from "./task-chips";
-import type { DueState } from "./task-filters";
 import { statusColor } from "./task-tree";
 
 export function TaskList(props: {

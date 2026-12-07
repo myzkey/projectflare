@@ -1,202 +1,119 @@
-import type { Attachment, Locale, Messages, Task, TaskComment, TaskStatusDefinition } from "@projectflare/admin";
+import type { Locale, Messages, Notification, Task, TaskStatusDefinition } from "@projectflare/admin";
+import { BarList, Button, CardGrid, EmptyState, Panel, SplitLayout, StatCard } from "@projectflare/ui";
 import {
-  Button,
-  Form,
-  IconButton,
-  Inline,
-  Input,
-  ListItem,
-  MarkdownEditor,
-  Panel,
-  SegmentedControl,
-  SegmentedItem,
-  SplitLayout,
-  Stack,
-  Text,
-  TextButton,
-} from "@projectflare/ui";
-import { CheckCircle2, Columns3, Image, MessageSquare, Send, Settings2 } from "lucide-react";
-import { type FormEvent, useMemo, useState } from "react";
-import { AttachmentGrid } from "@/shared/attachments/attachment-grid";
-import { formatDate } from "@/shared/format-date";
-import { CommentBody } from "./comment-body";
-import { StatusSettingsDialog } from "./status-settings-dialog";
-import { TaskBoard } from "./task-board";
-import { TaskFilterTabs } from "./task-filter-tabs";
-import { countTasks, createTaskClassifier, type TaskFilter } from "./task-filters";
-import { TaskList } from "./task-list";
-import { flattenTasks } from "./task-tree";
+  Activity,
+  AlarmClock,
+  CheckCircle2,
+  CircleDot,
+  Flame,
+  ListChecks,
+  PieChart,
+  TriangleAlert,
+} from "lucide-react";
+import { type ReactNode, useMemo } from "react";
+import { TaskList } from "@/features/tasks/task-list";
+import { statusLabel } from "@/shared/tasks/status-label";
+import { countTasks, createTaskClassifier, type TaskFilter } from "@/shared/tasks/task-filters";
+import { ActivityFeed } from "./activity-feed";
+
+const attentionLimit = 8;
 
 export function Overview(props: {
   tasks: Task[];
   statuses: TaskStatusDefinition[];
-  selectedTask: Task | null;
-  comments: TaskComment[];
-  attachments: Attachment[];
-  onSelectTask(id: string): void;
+  notifications: Notification[];
+  hasMoreNotifications: boolean;
+  onLoadMoreNotifications(): Promise<void>;
+  onOpenTask(id: string): void;
+  onOpenTasks(filter: TaskFilter): void;
   onSaveTask(task: Task, patch: Partial<Task>): Promise<void>;
-  onCreateStatus(event: FormEvent<HTMLFormElement>): Promise<void>;
-  onSaveStatus(status: TaskStatusDefinition, patch: Partial<TaskStatusDefinition>): Promise<void>;
-  onCreateComment(event: FormEvent<HTMLFormElement>): Promise<void>;
-  commentLimit: number;
-  canLoadMoreComments: boolean;
-  onLoadMoreComments(): Promise<void>;
-  onUploadAttachment(event: FormEvent<HTMLFormElement>): Promise<void>;
-  onUploadAttachmentFiles(files: File[]): Promise<string[]>;
   messages: Messages;
   locale: Locale;
 }) {
-  const [taskView, setTaskView] = useState<"list" | "board">("list");
-  const [filter, setFilter] = useState<TaskFilter>("all");
-  const [statusSettingsOpen, setStatusSettingsOpen] = useState(false);
   const classifier = useMemo(() => createTaskClassifier(props.statuses), [props.statuses]);
   const counts = useMemo(() => countTasks(props.tasks, classifier.matches), [props.tasks, classifier]);
-  const filteredTasks = useMemo(
-    () => props.tasks.filter(classifier.matches[filter]),
-    [props.tasks, classifier, filter],
+  const attention = useMemo(
+    () =>
+      props.tasks
+        .filter((task) => classifier.matches.overdue(task) || classifier.matches.dueSoon(task))
+        .sort((a, b) => (a.due_on ?? "").localeCompare(b.due_on ?? ""))
+        .slice(0, attentionLimit)
+        .map((task) => ({ task, depth: 0 })),
+    [props.tasks, classifier],
   );
-  const visibleTasks = useMemo(() => flattenTasks(filteredTasks), [filteredTasks]);
+  const byStatus = useMemo(
+    () =>
+      props.statuses
+        .filter((status) => !status.is_archived)
+        .map((status) => ({
+          label: statusLabel(status, props.messages),
+          color: status.color,
+          value: props.tasks.filter((task) => task.status === status.id).length,
+        })),
+    [props.statuses, props.tasks, props.messages],
+  );
+
+  const stat = (filter: TaskFilter, label: string, icon: ReactNode, tone?: "danger" | "warning" | "success") => (
+    <StatCard
+      key={filter}
+      label={label}
+      value={counts[filter]}
+      icon={icon}
+      tone={tone}
+      onClick={() => props.onOpenTasks(filter)}
+    />
+  );
 
   return (
     <SplitLayout
-      sideBySideFrom="xl"
-      stickyAside={true}
       aside={
-        <>
-          <Panel
-            icon={<MessageSquare />}
-            title={props.messages.overview.comments}
-            meta={
-              props.selectedTask
-                ? props.messages.overview.latestComments(props.comments.length, props.commentLimit)
-                : props.messages.overview.noTask
-            }
-          >
-            <Stack gap="sm">
-              {props.comments.length ? (
-                props.comments.map((comment) => (
-                  <ListItem
-                    key={comment.id}
-                    title={comment.author_name || props.messages.overview.unknown}
-                    meta={formatDate(comment.created_at, props.locale)}
-                  >
-                    <CommentBody
-                      body={comment.body}
-                      moreLabel={props.messages.overview.expandComment}
-                      lessLabel={props.messages.overview.collapseComment}
-                    />
-                  </ListItem>
-                ))
-              ) : (
-                <Text as="p" tone="muted">
-                  {props.messages.overview.emptyComments}
-                </Text>
-              )}
-              {props.canLoadMoreComments && (
-                <TextButton onClick={() => void props.onLoadMoreComments()}>
-                  {props.messages.overview.showMoreComments}
-                </TextButton>
-              )}
-            </Stack>
-            <Form layout="row" onSubmit={(event) => void props.onCreateComment(event)}>
-              <MarkdownEditor
-                name="body"
-                placeholder={props.messages.overview.writeComment}
-                ariaLabel={props.messages.overview.writeComment}
-                size="sm"
-                onUploadFiles={props.onUploadAttachmentFiles}
-              />
-              <IconButton type="submit" variant="primary" label={props.messages.overview.sendComment} icon={<Send />} />
-            </Form>
-          </Panel>
-
-          <Panel
-            icon={<Image />}
-            title={props.messages.overview.attachments}
-            meta={props.selectedTask?.title ?? props.messages.overview.noTask}
-          >
-            <AttachmentGrid
-              attachments={props.attachments}
-              emptyLabel={props.messages.overview.emptyMedia}
-              insertTarget="body"
-              insertLabel={props.messages.overview.insertMedia}
-            />
-            <Form onSubmit={(event) => void props.onUploadAttachment(event)}>
-              <Input
-                name="file"
-                type="file"
-                accept="image/*,video/*"
-                aria-label={props.messages.overview.mediaFile}
-                required
-              />
-              <Button type="submit" icon={<Image />} fullWidth={true}>
-                {props.messages.overview.uploadMedia}
-              </Button>
-            </Form>
-          </Panel>
-        </>
+        <Panel icon={<Activity />} title={props.messages.overview.activity}>
+          <ActivityFeed
+            notifications={props.notifications}
+            hasMore={props.hasMoreNotifications}
+            onLoadMore={props.onLoadMoreNotifications}
+            messages={props.messages}
+            locale={props.locale}
+          />
+        </Panel>
       }
     >
+      <CardGrid size="stats">
+        {stat("all", props.messages.overview.filterAll, <ListChecks />)}
+        {stat("open", props.messages.metrics.open, <CircleDot />)}
+        {stat("dueSoon", props.messages.overview.filterDueSoon, <AlarmClock />, "warning")}
+        {stat("overdue", props.messages.metrics.overdue, <Flame />, "danger")}
+        {stat("done", props.messages.metrics.done, <CheckCircle2 />, "success")}
+      </CardGrid>
+
       <Panel
-        icon={<CheckCircle2 />}
-        title={props.messages.overview.tasks}
-        meta={props.messages.overview.taskCount(props.tasks.length)}
+        icon={<TriangleAlert />}
+        title={props.messages.overview.attention}
         actions={
-          <Inline gap="sm">
-            <SegmentedControl label={props.messages.overview.taskView}>
-              <SegmentedItem icon={<CheckCircle2 />} active={taskView === "list"} onClick={() => setTaskView("list")}>
-                {props.messages.overview.listView}
-              </SegmentedItem>
-              <SegmentedItem icon={<Columns3 />} active={taskView === "board"} onClick={() => setTaskView("board")}>
-                {props.messages.overview.boardView}
-              </SegmentedItem>
-            </SegmentedControl>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<Settings2 />}
-              compactLabel={true}
-              onClick={() => setStatusSettingsOpen(true)}
-            >
-              {props.messages.overview.statuses}
-            </Button>
-          </Inline>
+          <Button variant="ghost" size="sm" onClick={() => props.onOpenTasks("all")}>
+            {props.messages.overview.viewAll}
+          </Button>
         }
       >
-        <TaskFilterTabs value={filter} counts={counts} onChange={setFilter} messages={props.messages} />
-        {taskView === "list" ? (
+        {attention.length ? (
           <TaskList
-            tasks={visibleTasks}
+            tasks={attention}
             statuses={props.statuses}
-            selectedTask={props.selectedTask}
+            selectedTask={null}
             dueState={classifier.dueState}
-            onSelectTask={props.onSelectTask}
+            onSelectTask={props.onOpenTask}
             onSaveTask={props.onSaveTask}
             messages={props.messages}
             locale={props.locale}
           />
         ) : (
-          <TaskBoard
-            tasks={filteredTasks}
-            statuses={props.statuses}
-            selectedTask={props.selectedTask}
-            dueState={classifier.dueState}
-            onSelectTask={props.onSelectTask}
-            onSaveTask={props.onSaveTask}
-            messages={props.messages}
-            locale={props.locale}
-          />
+          <EmptyState>{props.messages.overview.emptyAttention}</EmptyState>
         )}
       </Panel>
 
-      <StatusSettingsDialog
-        open={statusSettingsOpen}
-        onClose={() => setStatusSettingsOpen(false)}
-        statuses={props.statuses}
-        onCreateStatus={props.onCreateStatus}
-        onSaveStatus={props.onSaveStatus}
-        messages={props.messages}
-      />
+      <Panel icon={<PieChart />} title={props.messages.overview.byStatus}>
+        <BarList items={byStatus} label={props.messages.overview.byStatus} />
+      </Panel>
     </SplitLayout>
   );
 }

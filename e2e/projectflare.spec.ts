@@ -38,14 +38,20 @@ test("creates a task and adds a comment", async ({ page }) => {
   await page.getByRole("button", { name: "Add task" }).click();
 
   await expect(page.getByRole("row").filter({ hasText: childTitle })).toBeVisible();
-  await taskRow.getByRole("button", { name: taskTitle }).click();
+  await page.getByRole("button", { name: "Overview", exact: true }).click();
+  await expect(page.getByRole("feed", { name: "Recent updates" })).toContainText(taskTitle);
+  await page.getByRole("button", { name: "Tasks", exact: true }).click();
 
-  await page.getByRole("button", { name: "Board" }).click();
+  await page.getByRole("button", { name: "Board", exact: true }).click();
+  await expect(page).toHaveURL(/\/projects\/[^/]+\/board$/);
   await expect(page.getByRole("region", { name: "Todo", exact: true })).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Todo", exact: true }).getByRole("article").filter({ hasText: taskTitle }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "List", exact: true }).click();
+  await page.getByRole("button", { name: "Tasks", exact: true }).click();
+  await taskRow.getByRole("button", { name: taskTitle }).click();
+  await expect(page.getByRole("region", { name: taskTitle })).toBeVisible();
+  await expect(page).toHaveURL(/\/projects\/[^/]+\/tasks\/[^/]+$/);
 
   await page.getByLabel("Write a comment").fill(commentBody);
   await comments.getByRole("button", { name: "Send comment" }).click();
@@ -117,6 +123,7 @@ test("creates a generic webhook endpoint from integrations", async ({ page }) =>
   const channelName = `E2E Slack ${Date.now()}`;
 
   await page.getByRole("button", { name: "Integrations", exact: true }).click();
+  await page.getByRole("button", { name: "Webhooks", exact: true }).click();
   await page.getByPlaceholder("Endpoint name").fill(endpointName);
   await page.getByPlaceholder("source").fill("playwright");
   await page.getByRole("button", { name: "Create endpoint" }).click();
@@ -124,13 +131,14 @@ test("creates a generic webhook endpoint from integrations", async ({ page }) =>
   await expect(page.getByText(endpointName)).toBeVisible();
   await expect(page.getByText(/New token:/)).toBeVisible();
 
+  await page.getByRole("button", { name: "Notifications", exact: true }).click();
   await page.getByPlaceholder("Channel name").fill(channelName);
   await page.getByPlaceholder("Slack Incoming Webhook URL").fill("https://hooks.slack.com/services/T000/B000/XXXX");
   await page.getByRole("button", { name: "Add channel" }).click();
 
   await expect(page.getByText(channelName)).toBeVisible();
   await expect(
-    page.getByRole("region", { name: "Notifications" }).getByRole("article").filter({ hasText: channelName }),
+    page.getByRole("region", { name: "Channels" }).getByRole("article").filter({ hasText: channelName }),
   ).toContainText("slack");
 });
 

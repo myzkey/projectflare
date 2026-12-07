@@ -33,7 +33,7 @@ export type Messages = {
   githubLinked: string;
   ready: string;
   dismiss: string;
-  tabs: Record<"overview" | "plan" | "wiki" | "integrations" | "plugins", string>;
+  tabs: Record<"projects" | "overview" | "tasks" | "board" | "plan" | "wiki" | "integrations" | "plugins", string>;
   status: Record<TaskStatus, string>;
   priority: Record<TaskPriority, string>;
   metrics: {
@@ -97,6 +97,27 @@ export type Messages = {
     columnDue: string;
     sendComment: string;
     refresh: string;
+    activity: string;
+    emptyActivity: string;
+    today: string;
+    yesterday: string;
+    searchTasks: string;
+    noMatches: string;
+    attention: string;
+    emptyAttention: string;
+    byStatus: string;
+    viewAll: string;
+    pagination: string;
+    previousPage: string;
+    nextPage: string;
+    pageSummary: (from: number, to: number, total: number) => string;
+    loadMore: string;
+    details: string;
+    startDate: string;
+    subtasks: string;
+    backToTasks: string;
+    taskNotFound: string;
+    commentCount: (count: number) => string;
   };
   plan: {
     timeline: string;
@@ -106,6 +127,21 @@ export type Messages = {
     linkTasks: string;
     before: string;
     needs: string;
+    gantt: string;
+    scale: string;
+    scaleDay: string;
+    scaleWeek: string;
+    scaleMonth: string;
+    today: string;
+    showUndated: string;
+    undated: string;
+    emptyGantt: string;
+    datedCount: (dated: number, total: number) => string;
+    predecessor: string;
+    successor: string;
+    dependencyHint: string;
+    sameTask: string;
+    dragHint: string;
   };
   wiki: {
     pages: string;
@@ -145,6 +181,18 @@ export type Messages = {
     addChannel: string;
     newToken: (token: string, endpoint: string) => string;
     hidden: string;
+    sections: string;
+    webhooks: string;
+    repositories: string;
+    events: string;
+    endpoints: string;
+    channels: string;
+    history: string;
+    emptyRepositories: string;
+    emptyEvents: string;
+    emptyEndpoints: string;
+    emptyChannels: string;
+    emptyHistory: string;
   };
   plugins: {
     catalog: string;
@@ -173,6 +221,31 @@ export type Messages = {
     offline: string;
     updateAvailable: string;
     updateNow: string;
+  };
+  projects: {
+    title: string;
+    count: (count: number) => string;
+    progress: string;
+    taskSummary: (done: number, total: number) => string;
+    openTasks: (count: number) => string;
+    overdueTasks: (count: number) => string;
+    noPeriod: string;
+    current: string;
+    status: Record<string, string>;
+  };
+  events: {
+    taskCreated: string;
+    taskCreatedBody: (task: string) => string;
+    commentAdded: string;
+    commentAddedBody: (author: string, task: string) => string;
+    webhookTaskCreated: string;
+    webhookTaskCreatedBody: (task: string, source: string) => string;
+    webhookCreatedTask: (source: string) => string;
+    githubIssueUpdated: string;
+    githubIssueSynced: string;
+    githubCommentSynced: string;
+    githubPullRequestUpdated: string;
+    taskMoved: (task: string, status: string) => string;
   };
 };
 
@@ -235,8 +308,11 @@ const en: Messages = {
   ready: "Ready",
   dismiss: "Dismiss",
   tabs: {
+    projects: "Projects",
     overview: "Overview",
-    plan: "Plan",
+    tasks: "Tasks",
+    board: "Board",
+    plan: "Gantt",
     wiki: "Wiki",
     integrations: "Integrations",
     plugins: "Plugins",
@@ -315,6 +391,27 @@ const en: Messages = {
     columnDue: "Due",
     sendComment: "Send comment",
     refresh: "Refresh",
+    activity: "Recent updates",
+    emptyActivity: "No updates yet.",
+    today: "Today",
+    yesterday: "Yesterday",
+    searchTasks: "Search tasks",
+    noMatches: "No tasks match.",
+    attention: "Needs attention",
+    emptyAttention: "Nothing overdue or due soon.",
+    byStatus: "By status",
+    viewAll: "View all",
+    pagination: "Task pages",
+    previousPage: "Previous page",
+    nextPage: "Next page",
+    pageSummary: (from, to, total) => `${from}–${to} of ${total}`,
+    loadMore: "Load more",
+    details: "Details",
+    startDate: "Start",
+    subtasks: "Subtasks",
+    backToTasks: "Back to tasks",
+    taskNotFound: "This task was not found in the current project.",
+    commentCount: (count) => `${count} comments`,
   },
   plan: {
     timeline: "Timeline",
@@ -324,6 +421,21 @@ const en: Messages = {
     linkTasks: "Link tasks",
     before: "before",
     needs: "needs",
+    gantt: "Gantt chart",
+    scale: "Scale",
+    scaleDay: "Day",
+    scaleWeek: "Week",
+    scaleMonth: "Month",
+    today: "Today",
+    showUndated: "Show unscheduled",
+    undated: "No dates",
+    emptyGantt: "No scheduled tasks yet. Set a start or due date to see a task here.",
+    datedCount: (dated, total) => `${dated} of ${total} scheduled`,
+    predecessor: "Do first",
+    successor: "Then start",
+    dependencyHint: "The second task starts after the first one is finished.",
+    sameTask: "Pick two different tasks.",
+    dragHint: "Drag a bar to move it, or its edges to change the start or due date.",
   },
   wiki: {
     pages: "Pages",
@@ -363,6 +475,18 @@ const en: Messages = {
     addChannel: "Add channel",
     newToken: (token, endpoint) => `New token: ${token} / ${endpoint}`,
     hidden: "hidden",
+    sections: "Integration type",
+    webhooks: "Webhooks",
+    repositories: "Linked repositories",
+    events: "Recent events",
+    endpoints: "Endpoints",
+    channels: "Channels",
+    history: "History",
+    emptyRepositories: "No repositories linked yet.",
+    emptyEvents: "No GitHub events received yet.",
+    emptyEndpoints: "No endpoints yet.",
+    emptyChannels: "No channels yet.",
+    emptyHistory: "No notifications yet.",
   },
   plugins: {
     catalog: "Plugin Catalog",
@@ -391,6 +515,31 @@ const en: Messages = {
     offline: "Offline. Live data will refresh after reconnecting.",
     updateAvailable: "A new version is available.",
     updateNow: "Update",
+  },
+  projects: {
+    title: "Projects",
+    count: (count) => `${count} projects`,
+    progress: "Progress",
+    taskSummary: (done, total) => `${done}/${total} done`,
+    openTasks: (count) => `${count} open`,
+    overdueTasks: (count) => `${count} overdue`,
+    noPeriod: "No schedule",
+    current: "Current",
+    status: { active: "Active", paused: "Paused", archived: "Archived", completed: "Completed" },
+  },
+  events: {
+    taskCreated: "Task created",
+    taskCreatedBody: (task) => `${task} was created.`,
+    commentAdded: "Task comment added",
+    commentAddedBody: (author, task) => `${author} commented on ${task}.`,
+    webhookTaskCreated: "Webhook task created",
+    webhookTaskCreatedBody: (task, source) => `${task} was created from ${source}.`,
+    webhookCreatedTask: (source) => `A ${source} webhook created a task.`,
+    githubIssueUpdated: "GitHub issue updated",
+    githubIssueSynced: "GitHub issue synced",
+    githubCommentSynced: "GitHub comment synced",
+    githubPullRequestUpdated: "GitHub PR updated linked task",
+    taskMoved: (task, status) => `${task} moved to ${status}.`,
   },
 };
 
@@ -1173,7 +1322,16 @@ const overrides: Partial<Record<Exclude<Locale, "en">, MessageOverrides>> = {
     githubLinked: "GitHub 連携済み",
     ready: "準備完了",
     dismiss: "閉じる",
-    tabs: { overview: "概要", plan: "計画", wiki: "Wiki", integrations: "連携", plugins: "プラグイン" },
+    tabs: {
+      projects: "プロジェクト",
+      overview: "概要",
+      tasks: "タスク一覧",
+      board: "ボード",
+      plan: "ガントチャート",
+      wiki: "Wiki",
+      integrations: "連携",
+      plugins: "プラグイン",
+    },
     status: { todo: "未着手", in_progress: "進行中", review: "レビュー", done: "完了", archived: "アーカイブ" },
     priority: { low: "低", medium: "中", high: "高", urgent: "緊急" },
     metrics: { open: "未完了", review: "レビュー", done: "完了", overdue: "期限超過" },
@@ -1189,6 +1347,27 @@ const overrides: Partial<Record<Exclude<Locale, "en">, MessageOverrides>> = {
       columnDue: "期限日",
       sendComment: "コメントを送信",
       refresh: "再読み込み",
+      activity: "最近の更新",
+      emptyActivity: "まだ更新はありません。",
+      today: "今日",
+      yesterday: "昨日",
+      searchTasks: "タスクを検索",
+      noMatches: "条件に合うタスクはありません。",
+      attention: "対応が必要なタスク",
+      emptyAttention: "期限切れ・期限間近のタスクはありません。",
+      byStatus: "ステータス別",
+      viewAll: "すべて表示",
+      pagination: "タスクのページ",
+      previousPage: "前のページ",
+      nextPage: "次のページ",
+      pageSummary: (from, to, total) => `${total} 件中 ${from}–${to} 件`,
+      loadMore: "さらに読み込む",
+      details: "詳細",
+      startDate: "開始日",
+      subtasks: "子タスク",
+      backToTasks: "タスク一覧に戻る",
+      taskNotFound: "このプロジェクトにそのタスクは見つかりませんでした。",
+      commentCount: (count) => `${count} 件`,
       tasks: "タスク",
       taskCount: (count) => `${count} 件`,
       taskView: "タスク表示",
@@ -1241,6 +1420,21 @@ const overrides: Partial<Record<Exclude<Locale, "en">, MessageOverrides>> = {
       linkTasks: "タスクをリンク",
       before: "先行",
       needs: "必要",
+      gantt: "ガントチャート",
+      scale: "表示単位",
+      scaleDay: "日",
+      scaleWeek: "週",
+      scaleMonth: "月",
+      today: "今日",
+      showUndated: "期間未設定も表示",
+      undated: "期間未設定",
+      emptyGantt: "期間が設定されたタスクはありません。開始日か期限日を設定すると表示されます。",
+      datedCount: (dated, total) => `${total} 件中 ${dated} 件に期間あり`,
+      predecessor: "先に終わらせるタスク",
+      successor: "その後に始めるタスク",
+      dependencyHint: "1つ目のタスクが終わってから、2つ目のタスクを始めます。",
+      sameTask: "別々のタスクを選んでください。",
+      dragHint: "バーをドラッグすると期間を移動、両端をドラッグすると開始日・期限日を変更できます。",
     },
     wiki: {
       pages: "ページ",
@@ -1276,6 +1470,18 @@ const overrides: Partial<Record<Exclude<Locale, "en">, MessageOverrides>> = {
       addChannel: "チャンネルを追加",
       newToken: (token, endpoint) => `新しい token: ${token} / ${endpoint}`,
       hidden: "非表示",
+      sections: "連携の種類",
+      webhooks: "Webhook",
+      repositories: "連携中のリポジトリ",
+      events: "最近のイベント",
+      endpoints: "エンドポイント",
+      channels: "通知チャンネル",
+      history: "通知履歴",
+      emptyRepositories: "連携中のリポジトリはありません。",
+      emptyEvents: "GitHub イベントはまだ届いていません。",
+      emptyEndpoints: "エンドポイントはまだありません。",
+      emptyChannels: "通知チャンネルはまだありません。",
+      emptyHistory: "通知はまだありません。",
     },
     plugins: {
       catalog: "プラグインカタログ",
@@ -1302,6 +1508,31 @@ const overrides: Partial<Record<Exclude<Locale, "en">, MessageOverrides>> = {
       offline: "オフラインです。再接続後に最新データを取得します。",
       updateAvailable: "新しいバージョンがあります。",
       updateNow: "更新",
+    },
+    projects: {
+      title: "プロジェクト一覧",
+      count: (count) => `${count} 件`,
+      progress: "進捗",
+      taskSummary: (done, total) => `${done}/${total} 完了`,
+      openTasks: (count) => `未完了 ${count}`,
+      overdueTasks: (count) => `期限超過 ${count}`,
+      noPeriod: "期間未設定",
+      current: "表示中",
+      status: { active: "進行中", paused: "一時停止", archived: "アーカイブ", completed: "完了" },
+    },
+    events: {
+      taskCreated: "タスクを作成",
+      taskCreatedBody: (task) => `「${task}」を作成しました。`,
+      commentAdded: "コメントを追加",
+      commentAddedBody: (author, task) => `${author} さんが「${task}」にコメントしました。`,
+      webhookTaskCreated: "Webhook からタスクを作成",
+      webhookTaskCreatedBody: (task, source) => `${source} から「${task}」を作成しました。`,
+      webhookCreatedTask: (source) => `${source} の Webhook がタスクを作成しました。`,
+      githubIssueUpdated: "GitHub Issue を更新",
+      githubIssueSynced: "GitHub Issue を同期",
+      githubCommentSynced: "GitHub コメントを同期",
+      githubPullRequestUpdated: "GitHub PR がタスクを更新",
+      taskMoved: (task, status) => `「${task}」を${status}に移動しました。`,
     },
   },
   ko: {
@@ -2067,6 +2298,8 @@ function mergeMessages(base: Messages, override: MessageOverrides | undefined): 
     plugins: { ...base.plugins, ...override.plugins },
     language: { ...base.language, ...override.language },
     pwa: { ...base.pwa, ...override.pwa },
+    projects: { ...base.projects, ...override.projects },
+    events: { ...base.events, ...override.events },
   };
 }
 

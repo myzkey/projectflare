@@ -1,6 +1,7 @@
 import { ApplicationError } from "../../domain/errors";
 import type { Notification, NotificationChannel } from "../../domain/notification";
 import type { NotificationUseCasePorts, ProjectNotificationInput } from "../../ports/notifications";
+import type { Cursor } from "../../ports/pagination";
 
 export async function listNotificationChannelsUseCase(
   projectId: string,
@@ -40,8 +41,10 @@ export async function listNotificationsUseCase(
   projectId: string,
   ports: NotificationUseCasePorts,
   limit = 30,
+  before: Cursor | null = null,
 ): Promise<Notification[]> {
-  return ports.notifications.listNotifications(projectId, limit);
+  const pageSize = Number.isFinite(limit) ? Math.min(Math.max(Math.floor(limit), 1), 100) : 30;
+  return ports.notifications.listNotifications(projectId, pageSize, before);
 }
 
 export async function markNotificationReadUseCase(

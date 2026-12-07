@@ -47,17 +47,35 @@ export function CardTitleButton({ children, onClick }: { children: ReactNode; on
 
 export type CardHeaderProps = {
   title: string;
+  leading?: ReactNode;
+  /** Make the title a button, e.g. to open the item. */
+  onClick?(): void;
   /** A short identifier shown under the title, such as an ID and version. */
   subtitle?: string;
   trailing?: ReactNode;
 };
 
-export function CardHeader({ title, subtitle, trailing }: CardHeaderProps) {
+export function CardHeader({ title, subtitle, trailing, leading, onClick }: CardHeaderProps) {
   return (
     <header className="flex items-start justify-between gap-3">
-      <div className="min-w-0">
-        <h3 className="truncate text-[15px] font-semibold">{title}</h3>
-        {subtitle && <small className="block truncate font-mono text-xs text-zinc-500">{subtitle}</small>}
+      <div className="flex min-w-0 items-center gap-3">
+        {leading}
+        <div className="min-w-0">
+          <h3 className="truncate text-[15px] font-semibold">
+            {onClick ? (
+              <button
+                type="button"
+                className="max-w-full cursor-pointer truncate text-start hover:text-brand-700"
+                onClick={onClick}
+              >
+                {title}
+              </button>
+            ) : (
+              title
+            )}
+          </h3>
+          {subtitle && <small className="block truncate font-mono text-xs text-zinc-500">{subtitle}</small>}
+        </div>
       </div>
       {trailing}
     </header>

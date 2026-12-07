@@ -1,10 +1,11 @@
 import type { TaskComment, TaskDependency } from "../domain/task-collaboration";
+import type { Cursor } from "./pagination";
 
 export type TaskCollaborationRepository = {
   listProjectDependencies(projectId: string): Promise<TaskDependency[]>;
   listTaskDependencies(taskId: string): Promise<TaskDependency[]>;
   createDependency(dependency: TaskDependency): Promise<void>;
-  listComments(taskId: string, options: { limit: number }): Promise<TaskComment[]>;
+  listComments(taskId: string, options: { limit: number; before?: Cursor | null }): Promise<TaskComment[]>;
   createComment(comment: TaskComment): Promise<void>;
   findTaskNotificationTarget(taskId: string): Promise<{ project_id: string; title: string } | null>;
 };

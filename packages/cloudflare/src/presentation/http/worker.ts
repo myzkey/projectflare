@@ -177,7 +177,7 @@ export default {
       }
       if (path.match(/^\/api\/projects\/[^/]+\/notifications$/) && request.method === "GET") {
         const projectId = path.split("/")[3];
-        return json(await listNotifications(env, projectId));
+        return json(await listNotifications(request, env, projectId));
       }
       if (path.match(/^\/api\/projects\/[^/]+\/tasks$/)) {
         const projectId = path.split("/")[3];
@@ -499,8 +499,9 @@ async function createNotificationChannel(request: Request, env: Env, projectId: 
   );
 }
 
-async function listNotifications(env: Env, projectId: string) {
-  return listNotificationsUseCase(projectId, createNotificationUseCasePorts(env));
+async function listNotifications(request: Request, env: Env, projectId: string) {
+  const limit = Number(new URL(request.url).searchParams.get("limit") ?? "30");
+  return listNotificationsUseCase(projectId, createNotificationUseCasePorts(env), limit, cursorFrom(request));
 }
 
 async function markNotificationRead(env: Env, notificationId: string) {
@@ -760,10 +761,20 @@ async function createTaskDependency(request: Request, env: Env, taskId: string) 
   );
 }
 
+/** `?before=<created_at>&beforeId=<id>` asks for items older than that one (newest first). */
+function cursorFrom(request: Request) {
+  const params = new URL(request.url).searchParams;
+  const createdAt = params.get("before");
+  const id = params.get("beforeId");
+  return createdAt && id ? { createdAt, id } : null;
+}
+
 async function listTaskComments(request: Request, env: Env, taskId: string) {
   const limit = Number(new URL(request.url).searchParams.get("limit") ?? "20");
-  const comments = await listTaskCommentsUseCase({ taskId, limit }, createTaskCollaborationUseCasePorts(env));
-  return comments.length ? comments : demoComments(taskId).slice(0, Math.min(Math.max(limit || 20, 1), 50));
+  const before = cursorFrom(request);
+  const comments = await listTaskCommentsUseCase({ taskId, limit, before }, createTaskCollaborationUseCasePorts(env));
+  if (comments.length || before) return comments;
+  return demoComments(taskId).slice(0, Math.min(Math.max(limit || 20, 1), 50));
 }
 
 async function createTaskComment(request: Request, env: Env, taskId: string) {

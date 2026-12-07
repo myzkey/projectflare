@@ -1,9 +1,10 @@
 import type { Locale, Messages, Task, TaskStatusDefinition } from "@projectflare/admin";
 import { Board, BoardColumn, Card, CardTitleButton, EmptyState, Inline, ProgressBar, Text } from "@projectflare/ui";
+import { statusLabel } from "@/shared/tasks/status-label";
+import type { DueState } from "@/shared/tasks/task-filters";
 import { DueDate } from "./due-date";
 import { StatusSelect } from "./status-select";
 import { TaskChips } from "./task-chips";
-import type { DueState } from "./task-filters";
 
 export function TaskBoard(props: {
   tasks: Task[];
@@ -20,7 +21,12 @@ export function TaskBoard(props: {
       {props.statuses.map((status) => {
         const tasks = props.tasks.filter((task) => task.status === status.id);
         return (
-          <BoardColumn key={status.id} title={status.name} color={status.color} count={tasks.length}>
+          <BoardColumn
+            key={status.id}
+            title={statusLabel(status, props.messages)}
+            color={status.color}
+            count={tasks.length}
+          >
             {tasks.map((task) => (
               <Card key={task.id} density="compact" tone={props.selectedTask?.id === task.id ? "selected" : "default"}>
                 <CardTitleButton onClick={() => props.onSelectTask(task.id)}>{task.title}</CardTitleButton>

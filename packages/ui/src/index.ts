@@ -1,7 +1,9 @@
 // Layout
-export { AppShell, Brand, NavItem, NavMenu, UserCard } from "./app-shell/app-shell";
+export { AppShell, Brand, NavItem, NavMenu, NavSection, NavSectionAction, UserCard } from "./app-shell/app-shell";
+export { Avatar } from "./avatar/avatar";
 // Surfaces and data display
 export { Badge } from "./badge/badge";
+export { BarList, type BarListItem } from "./bar-list/bar-list";
 export { Board, BoardColumn } from "./board/board";
 // Actions and form controls
 export { Button, type ButtonSize, type ButtonVariant } from "./button/button";
@@ -14,9 +16,12 @@ export { DescriptionList } from "./description-list/description-list";
 export { Dialog } from "./dialog/dialog";
 export { Divider } from "./divider/divider";
 export { EmptyState } from "./empty-state/empty-state";
+export { Feed, FeedGroup, FeedItem } from "./feed/feed";
+export { Field } from "./field/field";
 export { FieldRow } from "./field-row/field-row";
 export { type FilterTabItem, FilterTabs } from "./filter-tabs/filter-tabs";
 export { Form } from "./form/form";
+export { Gantt, type GanttLink, type GanttRow, type GanttScale } from "./gantt/gantt";
 // Typography and icons
 export { Heading } from "./heading/heading";
 export { Icon } from "./icon/icon";
@@ -35,13 +40,17 @@ export { MetaItem } from "./meta-item/meta-item";
 export { NavLayout } from "./nav-layout/nav-layout";
 export { NavList, NavListItem } from "./nav-list/nav-list";
 export { PageHeader } from "./page-header/page-header";
+export { Pagination } from "./pagination/pagination";
 export { Panel } from "./panel/panel";
 export { PillSelect } from "./pill-select/pill-select";
 export { ProgressBar } from "./progress-bar/progress-bar";
+export { Relation } from "./relation/relation";
+export { Section } from "./section/section";
 export { SegmentedControl, SegmentedItem } from "./segmented-control/segmented-control";
 export { Select } from "./select/select";
 export { SplitLayout } from "./split-layout/split-layout";
 export { Stack } from "./stack/stack";
+export { StatCard } from "./stat-card/stat-card";
 export { TabAction, TabBar, TabItem } from "./tab-bar/tab-bar";
 export {
   RowTitle,
@@ -55,5 +64,4 @@ export {
 } from "./table/table";
 export { Text } from "./text/text";
 export { TextButton } from "./text-button/text-button";
-export { Timeline, TimelineRow } from "./timeline/timeline";
 export { Toast } from "./toast/toast";

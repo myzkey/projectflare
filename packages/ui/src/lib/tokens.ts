@@ -19,7 +19,7 @@ export const toneTextClass: Record<Tone, string> = {
   success: "text-green-600",
   warning: "text-amber-600",
   danger: "text-red-600",
-  info: "text-sky-500",
+  info: "text-zinc-500",
 };
 
 export const fieldClass =

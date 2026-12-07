@@ -2,7 +2,7 @@ import type { Locale } from "@projectflare/admin";
 import { Icon, Inline, TablePlaceholder, Text } from "@projectflare/ui";
 import { Flame } from "lucide-react";
 import { formatShortDate } from "@/shared/format-date";
-import type { DueState } from "./task-filters";
+import type { DueState } from "@/shared/tasks/task-filters";
 
 const dueTone = {
   overdue: "danger",
