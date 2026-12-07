@@ -31,8 +31,10 @@ import {
   AppShell,
   Avatar,
   Badge,
+  BottomNavItem,
   Brand,
   Button,
+  Drawer,
   IconButton,
   InlineSelect,
   LoadingScreen,
@@ -44,7 +46,7 @@ import {
   Toast,
   UserCard,
 } from "@projectflare/ui";
-import { Plus, RadioTower, Sparkles } from "lucide-react";
+import { Maximize2, Plus, RadioTower, Sparkles } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { enableHistorySync, NuqsAdapter } from "nuqs/adapters/react";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
@@ -54,8 +56,8 @@ import { Plan } from "@/features/plan/plan";
 import { Plugins } from "@/features/plugins/plugins";
 import { useProjectSummaries } from "@/features/projects/project-summaries";
 import { Projects } from "@/features/projects/projects";
-import { CreateTaskDialog } from "@/features/tasks/create-task-dialog";
 import { TaskDetail } from "@/features/tasks/task-detail";
+import { TaskForm, type TaskFormValues } from "@/features/tasks/task-form";
 import { Tasks } from "@/features/tasks/tasks";
 import { Wiki } from "@/features/wiki/wiki";
 import { applyServiceWorkerUpdate, type ServiceWorkerUpdateEvent } from "@/pwa";
@@ -65,6 +67,10 @@ import { navigate, parseRoute, useRoute, type View } from "./routes";
 import { type AppTab, tabIcon } from "./tab-icon";
 
 /** Pages in the sidebar. The task detail page ("task") is reached from a task, not from the sidebar. */
+/** The main pages, also shown in the bottom tab bar on small screens. The rest are in the menu. */
+const bottomTabs = ["overview", "tasks", "board", "plan"] as const;
+/** Task pages that belong under "Tasks" in the navigation. */
+const taskViews = new Set<string>(["task", "newTask", "editTask"]);
 const tabs = ["projects", "overview", "tasks", "board", "plan", "wiki", "integrations", "plugins"] as const;
 type Tab = AppTab;
 const commentPageSize = 20;
@@ -110,7 +116,10 @@ function AppContent() {
   const route = useRoute();
   const tab = route.view;
   const projectId = route.projectId;
-  const selectedTaskId = route.taskId;
+  // On the board a task opens in a side drawer (?task=…); elsewhere it has its own page.
+  const [peekTaskId, setPeekTaskId] = useQueryState("task", { history: "push" });
+  const peeking = tab === "board" && Boolean(peekTaskId);
+  const selectedTaskId = route.taskId ?? (peeking ? peekTaskId : null);
   const [selectedWikiPageId, setSelectedWikiPageId] = useQueryState("wiki");
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
@@ -120,7 +129,7 @@ function AppContent() {
 
   const selectedTask = tasks.find((task) => task.id === selectedTaskId) ?? tasks[0] ?? null;
   const selectedWikiPage = wikiPages.find((page) => page.id === selectedWikiPageId) ?? wikiPages[0] ?? null;
-  const taskDetailOpen = tab === "task" && Boolean(selectedTaskId && selectedTask?.id === selectedTaskId);
+  const taskDetailOpen = (tab === "task" || peeking) && Boolean(selectedTaskId && selectedTask?.id === selectedTaskId);
   const selectedTaskIdForLoad = taskDetailOpen ? selectedTaskId : null;
   const projectSummaries = useProjectSummaries(projects, tab === "projects", tasks);
   const [taskFilter, setTaskFilter] = useQueryState("filter", parseAsStringLiteral(taskFilters).withDefault("all"));
@@ -130,6 +139,7 @@ function AppContent() {
     [currentProjectId],
   );
   const closeTaskDetail = useCallback(() => setTab("tasks"), [setTab]);
+  const closeTaskDrawer = useCallback(() => void setPeekTaskId(null), [setPeekTaskId]);
   const taskClassifier = useMemo(() => createTaskClassifier(taskStatuses), [taskStatuses]);
 
   function openTask(id: string) {
@@ -142,9 +152,7 @@ function AppContent() {
   }
   const selectedWikiPageIdForLoad = selectedWikiPage?.id ?? null;
   const messages = dictionaries[locale];
-  const [createTaskOpen, setCreateTaskOpen] = useState(false);
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
-  const closeCreateTask = useCallback(() => setCreateTaskOpen(false), []);
   const closeCreateProject = useCallback(() => setCreateProjectOpen(false), []);
 
   useEffect(() => {
@@ -324,24 +332,31 @@ function AppContent() {
     });
   }
 
-  async function createTask(event: FormEvent<HTMLFormElement>): Promise<boolean> {
-    event.preventDefault();
-    if (!project) return false;
-    const form = event.currentTarget;
-    const body = Object.fromEntries(new FormData(form).entries());
-    return run(async () => {
-      await api.createTask(project.id, body);
-      form.reset();
+  /** Creates a task, or updates `existing`, then shows its detail page. */
+  async function submitTask(values: TaskFormValues, existing: Task | null) {
+    if (!project) return;
+    const projectIdForTask = project.id;
+    await run(async () => {
+      const saved = existing
+        ? await api.updateTask(existing.id, values)
+        : await api.createTask(projectIdForTask, values);
       await refreshProject();
-      setTab("tasks");
+      navigate(
+        { view: "task", projectId: projectIdForTask, taskId: existing?.id ?? saved.id },
+        { replace: Boolean(existing) },
+      );
     });
   }
 
   async function saveTask(task: Task, patch: Partial<Task>) {
-    await run(async () => {
+    // Show the change right away (e.g. a card dropped on another board column); roll back if saving fails.
+    const previous = tasks;
+    setTasks((current) => current.map((item) => (item.id === task.id ? { ...item, ...patch } : item)));
+    const saved = await run(async () => {
       await api.updateTask(task.id, patch);
       await refreshProject();
     });
+    if (!saved) setTasks(previous);
   }
 
   async function createTaskStatus(event: FormEvent<HTMLFormElement>) {
@@ -418,18 +433,6 @@ function AppContent() {
     });
   }
 
-  async function uploadTaskAttachment(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedTask) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    await run(async () => {
-      await api.uploadTaskAttachment(selectedTask.id, data);
-      form.reset();
-      setTaskAttachments(await api.taskAttachments(selectedTask.id));
-    });
-  }
-
   async function uploadTaskAttachmentFiles(files: File[]): Promise<string[]> {
     if (!selectedTask) return [];
     try {
@@ -462,27 +465,14 @@ function AppContent() {
     });
   }
 
-  async function saveWiki(event: FormEvent<HTMLFormElement>) {
+  async function saveWiki(event: FormEvent<HTMLFormElement>, pageId: string | null): Promise<boolean> {
     event.preventDefault();
-    if (!project) return;
+    if (!project) return false;
     const body = Object.fromEntries(new FormData(event.currentTarget).entries());
-    await run(async () => {
-      const saved = await api.saveWikiPage(project.id, selectedWikiPage?.id ?? null, body);
-      setSelectedWikiPageId(saved.id);
+    return run(async () => {
+      const saved = await api.saveWikiPage(project.id, pageId, body);
+      await setSelectedWikiPageId(saved.id);
       await refreshProject();
-    });
-  }
-
-  async function uploadWikiAttachment(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selectedWikiPage) return;
-    const form = event.currentTarget;
-    const data = new FormData(form);
-    await run(async () => {
-      const attachment = await api.uploadWikiAttachment(selectedWikiPage.id, data);
-      form.reset();
-      setWikiAttachments(await api.wikiAttachments(selectedWikiPage.id));
-      setNotice(attachment.markdown);
     });
   }
 
@@ -584,6 +574,18 @@ function AppContent() {
   return (
     <>
       <AppShell
+        menuLabel={messages.menu}
+        closeMenuLabel={messages.closeMenu}
+        location={`${tab}:${projectId ?? ""}:${selectedTaskId ?? ""}`}
+        bottomNav={bottomTabs.map((item) => (
+          <BottomNavItem
+            key={item}
+            icon={tabIcon(item)}
+            label={messages.tabs[item]}
+            active={tab === item || (taskViews.has(tab) && item === "tasks")}
+            onClick={() => setTab(item)}
+          />
+        ))}
         brand={<Brand name="ProjectFlare" tagline={workspace?.name ?? messages.noWorkspace} />}
         nav={
           <NavMenu label="Primary">
@@ -592,7 +594,7 @@ function AppContent() {
                 key={item}
                 icon={tabIcon(item)}
                 label={messages.tabs[item]}
-                active={tab === item || (tab === "task" && item === "tasks")}
+                active={tab === item || (taskViews.has(tab) && item === "tasks")}
                 onClick={() => setTab(item)}
               />
             ))}
@@ -646,7 +648,7 @@ function AppContent() {
                 icon={<RadioTower />}
                 onClick={() => void run(async () => refreshProject())}
               />
-              <Button icon={<Plus />} disabled={!project} onClick={() => setCreateTaskOpen(true)}>
+              <Button icon={<Plus />} disabled={!project} onClick={() => setTab("newTask")}>
                 {messages.overview.newTask}
               </Button>
             </>
@@ -704,6 +706,19 @@ function AppContent() {
           />
         )}
 
+        {(tab === "newTask" || tab === "editTask") && (
+          <TaskForm
+            task={tab === "editTask" ? (tasks.find((task) => task.id === selectedTaskId) ?? null) : null}
+            tasks={tasks}
+            statuses={taskStatuses}
+            onSubmit={(values) =>
+              submitTask(values, tab === "editTask" ? (tasks.find((task) => task.id === selectedTaskId) ?? null) : null)
+            }
+            onCancel={() => window.history.back()}
+            messages={messages}
+          />
+        )}
+
         {tab === "task" && (
           <TaskDetail
             task={taskDetailOpen ? selectedTask : null}
@@ -713,12 +728,18 @@ function AppContent() {
             comments={comments}
             attachments={taskAttachments}
             onBack={closeTaskDetail}
+            onEdit={() => navigate({ view: "editTask", projectId: currentProjectId, taskId: selectedTaskId })}
+            onAddSubtask={() =>
+              navigate(
+                { view: "newTask", projectId: currentProjectId, taskId: null },
+                { search: `?parent=${selectedTaskId}` },
+              )
+            }
             onOpenTask={openTask}
             onSaveTask={saveTask}
             onCreateComment={createComment}
             hasMoreComments={hasMoreComments}
             onLoadMoreComments={loadMoreComments}
-            onUploadAttachment={uploadTaskAttachment}
             onUploadAttachmentFiles={uploadTaskAttachmentFiles}
             messages={messages}
             locale={locale}
@@ -734,7 +755,7 @@ function AppContent() {
             highlightedTask={taskDetailOpen ? selectedTask : null}
             filter={taskFilter}
             onFilterChange={setTaskFilter}
-            onOpenTask={openTask}
+            onOpenTask={(id) => (tab === "board" ? void setPeekTaskId(id) : openTask(id))}
             onSaveTask={saveTask}
             onCreateStatus={createTaskStatus}
             onSaveStatus={saveTaskStatus}
@@ -762,7 +783,6 @@ function AppContent() {
             attachments={wikiAttachments}
             onSelectPage={setSelectedWikiPageId}
             onSaveWiki={saveWiki}
-            onUploadAttachment={uploadWikiAttachment}
             onUploadAttachmentFiles={uploadWikiAttachmentFiles}
             messages={messages}
             locale={locale}
@@ -798,15 +818,51 @@ function AppContent() {
             locale={locale}
           />
         )}
+        <Drawer
+          open={peeking && taskDetailOpen}
+          onClose={closeTaskDrawer}
+          title={selectedTask?.title ?? ""}
+          closeLabel={messages.dismiss}
+          actions={
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Maximize2 />}
+              compactLabel={true}
+              onClick={() => selectedTaskId && openTask(selectedTaskId)}
+            >
+              {messages.overview.openPage}
+            </Button>
+          }
+        >
+          <TaskDetail
+            layout="drawer"
+            task={selectedTask}
+            tasks={tasks}
+            statuses={taskStatuses}
+            dueState={taskClassifier.dueState}
+            comments={comments}
+            attachments={taskAttachments}
+            onBack={() => void setPeekTaskId(null)}
+            onEdit={() => navigate({ view: "editTask", projectId: currentProjectId, taskId: selectedTaskId })}
+            onAddSubtask={() =>
+              navigate(
+                { view: "newTask", projectId: currentProjectId, taskId: null },
+                { search: `?parent=${selectedTaskId}` },
+              )
+            }
+            onOpenTask={(id) => void setPeekTaskId(id)}
+            onSaveTask={saveTask}
+            onCreateComment={createComment}
+            hasMoreComments={hasMoreComments}
+            onLoadMoreComments={loadMoreComments}
+            onUploadAttachmentFiles={uploadTaskAttachmentFiles}
+            messages={messages}
+            locale={locale}
+          />
+        </Drawer>
       </AppShell>
 
-      <CreateTaskDialog
-        open={createTaskOpen}
-        onClose={closeCreateTask}
-        tasks={tasks}
-        onCreateTask={createTask}
-        messages={messages}
-      />
       <CreateProjectDialog
         open={createProjectOpen}
         onClose={closeCreateProject}

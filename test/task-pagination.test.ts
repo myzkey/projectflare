@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flattenTasks, paginateTaskRows } from "@/features/tasks/task-tree";
+import { collapseTaskRows, flattenTasks, paginateTaskRows, withChildCounts } from "@/features/tasks/task-tree";
 import type { Task } from "../packages/admin/src";
 
 function task(id: string, parent: string | null = null): Task {
@@ -70,5 +70,33 @@ describe("paginateTaskRows", () => {
 
   it("returns no pages for no rows", () => {
     expect(paginateTaskRows([], 50)).toEqual([]);
+  });
+});
+
+describe("collapsing child tasks", () => {
+  const rows = withChildCounts(
+    flattenTasks([task("a"), task("a1", "a"), task("a1x", "a1"), task("a2", "a"), task("b")]),
+  );
+
+  it("counts direct children", () => {
+    expect(rows.map((row) => [row.task.id, row.childCount])).toEqual([
+      ["a", 2],
+      ["a1", 1],
+      ["a1x", 0],
+      ["a2", 0],
+      ["b", 0],
+    ]);
+  });
+
+  it("hides everything under a collapsed parent", () => {
+    expect(collapseTaskRows(rows, new Set()).map((row) => row.task.id)).toEqual(["a", "b"]);
+    expect(collapseTaskRows(rows, new Set(["a"])).map((row) => row.task.id)).toEqual(["a", "a1", "a2", "b"]);
+    expect(collapseTaskRows(rows, new Set(["a", "a1"])).map((row) => row.task.id)).toEqual([
+      "a",
+      "a1",
+      "a1x",
+      "a2",
+      "b",
+    ]);
   });
 });

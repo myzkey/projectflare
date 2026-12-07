@@ -1,29 +1,135 @@
-import type { ReactNode } from "react";
+import { Menu, X } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { cn } from "../lib/cn";
 
 export type AppShellProps = {
   brand: ReactNode;
   nav: ReactNode;
-  /** Extra sidebar content under the navigation, such as <NavSection>. Large screens only. */
+  /** Extra sidebar content under the navigation, such as <NavSection>. */
   sections?: ReactNode;
   footer?: ReactNode;
+  /** Small screens: the main pages as a tab bar at the bottom, made of <BottomNavItem>. A menu button is added at its end. */
+  bottomNav?: ReactNode;
+  /** Accessible names of the menu buttons on small screens. */
+  menuLabel: string;
+  closeMenuLabel: string;
+  /** Identifies the current page (e.g. its path). The drawer closes when it changes. */
+  location?: string;
   children: ReactNode;
 };
 
-/** Sidebar on large screens, a sticky top bar with scrollable navigation on small ones. */
-export function AppShell({ brand, nav, sections, footer, children }: AppShellProps) {
+/**
+ * Large screens: a sidebar. Small screens: a top bar whose hamburger button opens the sidebar as a drawer,
+ * and an optional tab bar at the bottom like a native app.
+ */
+export function AppShell({
+  brand,
+  nav,
+  sections,
+  footer,
+  bottomNav,
+  menuLabel,
+  closeMenuLabel,
+  location,
+  children,
+}: AppShellProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: closing is the point of watching the location
+  useEffect(() => setMenuOpen(false), [location]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [menuOpen]);
+
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
-      <aside className="sticky top-0 z-20 flex flex-col border-b border-zinc-200 bg-white/85 px-3 pt-3 backdrop-blur-md lg:h-screen lg:border-e lg:border-b-0 lg:bg-zinc-50/80 lg:py-5">
-        <div className="px-2 lg:mb-6">{brand}</div>
-        {nav}
-        {sections && <div className="hidden min-h-0 flex-1 flex-col lg:flex">{sections}</div>}
-        {footer && (
-          <div className="mt-auto hidden min-w-0 shrink-0 border-t border-zinc-200 px-2 pt-4 lg:block">{footer}</div>
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-zinc-200 bg-white/85 px-2 backdrop-blur-md lg:hidden">
+        <button
+          type="button"
+          aria-label={menuLabel}
+          aria-expanded={menuOpen}
+          className="inline-flex size-10 cursor-pointer items-center justify-center rounded-md text-zinc-700 transition hover:bg-zinc-100 [&_svg]:size-5"
+          onClick={() => setMenuOpen(true)}
+        >
+          <Menu />
+        </button>
+        <div className="min-w-0">{brand}</div>
+      </header>
+
+      {menuOpen && (
+        <button
+          type="button"
+          aria-label={closeMenuLabel}
+          tabIndex={-1}
+          className="fixed inset-0 z-30 cursor-default bg-zinc-950/30 backdrop-blur-[1px] lg:hidden"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+      <aside
+        className={cn(
+          "fixed inset-y-0 start-0 z-40 flex w-72 max-w-[85vw] flex-col overflow-y-auto border-e border-zinc-200 bg-zinc-50 px-3 py-5 shadow-xl transition-transform duration-200",
+          "lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:max-w-none lg:translate-x-0 lg:overflow-visible lg:bg-zinc-50/80 lg:shadow-none",
+          !menuOpen && "max-lg:invisible max-lg:-translate-x-full max-lg:rtl:translate-x-full",
         )}
+      >
+        <div className="mb-6 flex items-center justify-between gap-2 px-2">
+          {brand}
+          <button
+            type="button"
+            aria-label={closeMenuLabel}
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-zinc-500 hover:bg-zinc-200/60 lg:hidden [&_svg]:size-4"
+            onClick={() => setMenuOpen(false)}
+          >
+            <X />
+          </button>
+        </div>
+        {nav}
+        {sections && <div className="flex min-h-0 flex-1 flex-col">{sections}</div>}
+        {footer && <div className="mt-auto min-w-0 shrink-0 border-t border-zinc-200 px-2 pt-4">{footer}</div>}
       </aside>
-      <main className="mx-auto w-full max-w-[1440px] min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-6">{children}</main>
+
+      <main
+        className={cn(
+          "mx-auto w-full max-w-[1440px] min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-6",
+          bottomNav && "pb-24 lg:pb-6",
+        )}
+      >
+        {children}
+      </main>
+
+      {bottomNav && (
+        <nav
+          aria-label={menuLabel}
+          className="fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col border-t border-zinc-200 bg-white/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+        >
+          {bottomNav}
+          <BottomNavItem icon={<Menu />} label={menuLabel} active={menuOpen} onClick={() => setMenuOpen(true)} />
+        </nav>
+      )}
     </div>
+  );
+}
+
+/** A tab of the bottom bar on small screens. */
+export function BottomNavItem(props: { icon: ReactNode; label: string; active: boolean; onClick(): void }) {
+  return (
+    <button
+      type="button"
+      aria-current={props.active ? "page" : undefined}
+      className={cn(
+        "flex h-14 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium text-zinc-500 transition [&_svg]:size-5",
+        props.active && "text-zinc-950",
+      )}
+      onClick={props.onClick}
+    >
+      {props.icon}
+      <span className="max-w-full truncate px-1">{props.label}</span>
+    </button>
   );
 }
 
@@ -44,10 +150,7 @@ export function Brand({ name, tagline }: { name: string; tagline?: string }) {
 
 export function NavMenu({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <nav
-      aria-label={label}
-      className="-mx-3 mt-2 flex gap-1 overflow-x-auto px-3 pb-2 lg:mx-0 lg:mt-0 lg:grid lg:gap-0.5 lg:overflow-visible lg:px-0 lg:pb-0"
-    >
+    <nav aria-label={label} className="grid gap-0.5">
       {children}
     </nav>
   );
@@ -80,7 +183,7 @@ export function UserCard(props: { caption: string; name?: string; detail?: strin
   );
 }
 
-/** A titled group of navigation items, shown on large screens only. */
+/** A titled group of navigation items in the sidebar. */
 export function NavSection(props: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="mt-6 grid min-h-0 grid-rows-[auto_minmax(0,1fr)]">

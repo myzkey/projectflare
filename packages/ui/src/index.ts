@@ -1,10 +1,19 @@
 // Layout
-export { AppShell, Brand, NavItem, NavMenu, NavSection, NavSectionAction, UserCard } from "./app-shell/app-shell";
+export {
+  AppShell,
+  BottomNavItem,
+  Brand,
+  NavItem,
+  NavMenu,
+  NavSection,
+  NavSectionAction,
+  UserCard,
+} from "./app-shell/app-shell";
 export { Avatar } from "./avatar/avatar";
 // Surfaces and data display
 export { Badge } from "./badge/badge";
 export { BarList, type BarListItem } from "./bar-list/bar-list";
-export { Board, BoardColumn } from "./board/board";
+export { Board, BoardColumn, BoardItem } from "./board/board";
 // Actions and form controls
 export { Button, type ButtonSize, type ButtonVariant } from "./button/button";
 export { Card, CardHeader, CardTitleButton } from "./card/card";
@@ -15,10 +24,12 @@ export { CodeBlock } from "./code-block/code-block";
 export { DescriptionList } from "./description-list/description-list";
 export { Dialog } from "./dialog/dialog";
 export { Divider } from "./divider/divider";
+export { Drawer } from "./drawer/drawer";
 export { EmptyState } from "./empty-state/empty-state";
 export { Feed, FeedGroup, FeedItem } from "./feed/feed";
 export { Field } from "./field/field";
 export { FieldRow } from "./field-row/field-row";
+export { FileButton } from "./file-button/file-button";
 export { type FilterTabItem, FilterTabs } from "./filter-tabs/filter-tabs";
 export { Form } from "./form/form";
 export { Gantt, type GanttLink, type GanttRow, type GanttScale } from "./gantt/gantt";
@@ -35,6 +46,7 @@ export { LoadingScreen } from "./loading-screen/loading-screen";
 // Rich text
 export { insertMarkdownSnippet } from "./markdown-editor/insert-markdown-snippet";
 export { LazyMarkdownEditor as MarkdownEditor } from "./markdown-editor/lazy-markdown-editor";
+export { MarkdownView } from "./markdown-view/markdown-view";
 export { MediaCard } from "./media-card/media-card";
 export { MetaItem } from "./meta-item/meta-item";
 export { NavLayout } from "./nav-layout/nav-layout";
@@ -44,6 +56,7 @@ export { Pagination } from "./pagination/pagination";
 export { Panel } from "./panel/panel";
 export { PillSelect } from "./pill-select/pill-select";
 export { ProgressBar } from "./progress-bar/progress-bar";
+export { PropertyGrid } from "./property-grid/property-grid";
 export { Relation } from "./relation/relation";
 export { Section } from "./section/section";
 export { SegmentedControl, SegmentedItem } from "./segmented-control/segmented-control";
@@ -51,6 +64,7 @@ export { Select } from "./select/select";
 export { SplitLayout } from "./split-layout/split-layout";
 export { Stack } from "./stack/stack";
 export { StatCard } from "./stat-card/stat-card";
+export { StickyBar } from "./sticky-bar/sticky-bar";
 export { TabAction, TabBar, TabItem } from "./tab-bar/tab-bar";
 export {
   RowTitle,

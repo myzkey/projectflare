@@ -649,7 +649,7 @@ async function createTask(request: Request, env: Env, projectId: string) {
       status: body.status,
       priority: body.priority,
       assigneeUserId,
-      startsOn: body.starts_on,
+      startsOn: body.starts_on ?? (body as { startsOn?: string }).startsOn,
       dueOn: body.due_on || body.dueOn || body.dueDate,
       progress: body.progress,
       parentTaskId: body.parent_task_id ?? body.parentTaskId,
@@ -696,6 +696,8 @@ async function updateTask(request: Request, env: Env, taskId: string) {
       dueOn?: string | null;
       categoryId?: string | null;
       milestoneId?: string | null;
+      categoryName?: string | null;
+      milestoneName?: string | null;
       parentTaskId?: string | null;
       tags?: string | string[];
     }
@@ -710,6 +712,20 @@ async function updateTask(request: Request, env: Env, taskId: string) {
     Object.hasOwn(body, "assigneeName") || Object.hasOwn(body, "assignee_name")
       ? await resolveTaskAssigneeId(env, body.assigneeName ?? body.assignee_name)
       : body.assignee_user_id;
+  // Category and milestone can also be given by name, as when creating a task; an empty name clears them.
+  const hasCategoryName = Object.hasOwn(body, "categoryName");
+  const hasMilestoneName = Object.hasOwn(body, "milestoneName");
+  const projectId =
+    hasCategoryName || hasMilestoneName
+      ? (await env.DB.prepare("SELECT project_id FROM tasks WHERE id = ?").bind(taskId).first<{ project_id: string }>())
+          ?.project_id
+      : undefined;
+  const categoryByName =
+    projectId && hasCategoryName ? await resolveTaskCategoryId(env, projectId, body.categoryName ?? undefined) : null;
+  const milestoneByName =
+    projectId && hasMilestoneName
+      ? await resolveTaskMilestoneId(env, projectId, body.milestoneName ?? undefined, undefined)
+      : null;
   const patch = {
     title: body.title,
     description: body.description,
@@ -725,10 +741,14 @@ async function updateTask(request: Request, env: Env, taskId: string) {
     progress: body.progress,
     ...(Object.hasOwn(body, "categoryId") || Object.hasOwn(body, "category_id")
       ? { categoryId: body.categoryId ?? body.category_id }
-      : {}),
+      : hasCategoryName
+        ? { categoryId: categoryByName }
+        : {}),
     ...(Object.hasOwn(body, "milestoneId") || Object.hasOwn(body, "milestone_id")
       ? { milestoneId: body.milestoneId ?? body.milestone_id }
-      : {}),
+      : hasMilestoneName
+        ? { milestoneId: milestoneByName }
+        : {}),
     ...(Object.hasOwn(body, "tags") ? { tags: body.tags } : {}),
     ...(Object.hasOwn(body, "parentTaskId") || Object.hasOwn(body, "parent_task_id")
       ? { parentTaskId: body.parentTaskId ?? body.parent_task_id }

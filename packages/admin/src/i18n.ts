@@ -33,6 +33,8 @@ export type Messages = {
   githubLinked: string;
   ready: string;
   dismiss: string;
+  menu: string;
+  closeMenu: string;
   tabs: Record<"projects" | "overview" | "tasks" | "board" | "plan" | "wiki" | "integrations" | "plugins", string>;
   status: Record<TaskStatus, string>;
   priority: Record<TaskPriority, string>;
@@ -96,6 +98,15 @@ export type Messages = {
     columnProgress: string;
     columnDue: string;
     sendComment: string;
+    attachMedia: string;
+    editTask: string;
+    openPage: string;
+    addSubtask: string;
+    noSubtasks: string;
+    edit: string;
+    save: string;
+    cancel: string;
+    toggleSubtasks: (count: number, expanded: boolean) => string;
     refresh: string;
     activity: string;
     emptyActivity: string;
@@ -125,6 +136,7 @@ export type Messages = {
     dependencies: string;
     planningLinks: string;
     linkTasks: string;
+    emptyDependencies: string;
     before: string;
     needs: string;
     gantt: string;
@@ -161,6 +173,11 @@ export type Messages = {
     copyMarkdown: string;
     emptyMedia: string;
     insertMedia: string;
+    lastEdited: (author: string, date: string) => string;
+    noRevisions: string;
+    newPage: string;
+    editPage: string;
+    emptyPage: string;
   };
   integrations: {
     eventCount: (count: number) => string;
@@ -307,6 +324,8 @@ const en: Messages = {
   githubLinked: "GitHub linked",
   ready: "Ready",
   dismiss: "Dismiss",
+  menu: "Menu",
+  closeMenu: "Close menu",
   tabs: {
     projects: "Projects",
     overview: "Overview",
@@ -365,7 +384,7 @@ const en: Messages = {
     collapseComment: "Show less",
     noTask: "No task",
     unknown: "Unknown",
-    emptyComments: "Select a task and add the first note.",
+    emptyComments: "No comments yet.",
     writeComment: "Write a comment",
     attachments: "Media",
     mediaFile: "Image or video file",
@@ -390,6 +409,15 @@ const en: Messages = {
     columnProgress: "Progress",
     columnDue: "Due",
     sendComment: "Send comment",
+    attachMedia: "Attach image or video",
+    editTask: "Edit task",
+    openPage: "Open page",
+    addSubtask: "Add subtask",
+    noSubtasks: "No subtasks.",
+    edit: "Edit",
+    save: "Save",
+    cancel: "Cancel",
+    toggleSubtasks: (count, expanded) => (expanded ? "Hide subtasks" : `Show ${count} subtasks`),
     refresh: "Refresh",
     activity: "Recent updates",
     emptyActivity: "No updates yet.",
@@ -415,6 +443,7 @@ const en: Messages = {
   },
   plan: {
     timeline: "Timeline",
+    emptyDependencies: "No dependencies yet.",
     dependencyCount: (count) => `${count} dependencies`,
     dependencies: "Dependencies",
     planningLinks: "planning links",
@@ -447,7 +476,12 @@ const en: Messages = {
     markdownBody: "Markdown body",
     savePage: "Save page",
     revisions: "Revisions",
-    history: "history",
+    history: "History",
+    lastEdited: (author, date) => `Last edited by ${author} · ${date}`,
+    noRevisions: "No revisions yet.",
+    newPage: "New page",
+    editPage: "Edit page",
+    emptyPage: "This page is empty. Use Edit to write it.",
     unknown: "Unknown",
     attachments: "Media",
     mediaFile: "Image or video file",
@@ -1322,6 +1356,8 @@ const overrides: Partial<Record<Exclude<Locale, "en">, MessageOverrides>> = {
     githubLinked: "GitHub 連携済み",
     ready: "準備完了",
     dismiss: "閉じる",
+    menu: "メニュー",
+    closeMenu: "メニューを閉じる",
     tabs: {
       projects: "プロジェクト",
       overview: "概要",
@@ -1346,6 +1382,15 @@ const overrides: Partial<Record<Exclude<Locale, "en">, MessageOverrides>> = {
       columnProgress: "進捗",
       columnDue: "期限日",
       sendComment: "コメントを送信",
+      attachMedia: "画像・動画を添付",
+      editTask: "タスクを編集",
+      openPage: "ページで開く",
+      addSubtask: "子タスクを追加",
+      noSubtasks: "子タスクはありません。",
+      edit: "編集",
+      save: "保存",
+      cancel: "キャンセル",
+      toggleSubtasks: (count, expanded) => (expanded ? "子タスクを隠す" : `子タスク ${count} 件を表示`),
       refresh: "再読み込み",
       activity: "最近の更新",
       emptyActivity: "まだ更新はありません。",
@@ -1396,7 +1441,7 @@ const overrides: Partial<Record<Exclude<Locale, "en">, MessageOverrides>> = {
       collapseComment: "閉じる",
       noTask: "タスク未選択",
       unknown: "不明",
-      emptyComments: "タスクを選択して最初のコメントを追加してください。",
+      emptyComments: "まだコメントはありません。",
       writeComment: "コメントを書く",
       attachments: "メディア",
       mediaFile: "画像または動画ファイル",
@@ -1414,6 +1459,7 @@ const overrides: Partial<Record<Exclude<Locale, "en">, MessageOverrides>> = {
     },
     plan: {
       timeline: "タイムライン",
+      emptyDependencies: "依存関係はまだありません。",
       dependencyCount: (count) => `${count} 件の依存関係`,
       dependencies: "依存関係",
       planningLinks: "計画リンク",
@@ -1447,6 +1493,11 @@ const overrides: Partial<Record<Exclude<Locale, "en">, MessageOverrides>> = {
       savePage: "ページを保存",
       revisions: "更新履歴",
       history: "履歴",
+      lastEdited: (author, date) => `${date} に ${author} が更新`,
+      noRevisions: "まだ履歴はありません。",
+      newPage: "新規ページ",
+      editPage: "ページを編集",
+      emptyPage: "このページはまだ空です。「編集」から書けます。",
       unknown: "不明",
       attachments: "メディア",
       mediaFile: "画像または動画ファイル",

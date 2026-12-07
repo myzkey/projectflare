@@ -146,15 +146,22 @@ export async function updateTaskUseCase(
     });
   }
 
+  const status = normalizeStatus(input.status, statuses) ?? existing.status;
+  // Moving a task into a done status completes it, unless the update sets the progress itself.
+  const becameDone =
+    status !== existing.status && Boolean(statuses.find((candidate) => candidate.id === status)?.is_done);
+  const progress = input.progress ?? (becameDone ? 100 : existing.progress);
+
   await ports.tasks.update(taskId, {
     title: input.title?.trim() || existing.title,
     description: input.description ?? existing.description,
-    status: normalizeStatus(input.status, statuses) ?? existing.status,
+    status,
     priority: input.priority ? normalizePriority(input.priority) : existing.priority,
     assignee_user_id: hasAssigneeUpdate ? normalizeOptionalId(input.assigneeUserId) : existing.assignee_user_id,
-    starts_on: input.startsOn ?? existing.starts_on,
-    due_on: input.dueOn ?? existing.due_on,
-    progress: clampProgress(input.progress ?? existing.progress),
+    // undefined keeps a date; null or "" clears it.
+    starts_on: input.startsOn === undefined ? existing.starts_on : input.startsOn || null,
+    due_on: input.dueOn === undefined ? existing.due_on : input.dueOn || null,
+    progress: clampProgress(progress),
     parent_task_id: parentTaskId,
     category_id: hasCategoryUpdate ? normalizeOptionalId(input.categoryId) : existing.category_id,
     milestone_id: hasMilestoneUpdate ? normalizeOptionalId(input.milestoneId) : existing.milestone_id,

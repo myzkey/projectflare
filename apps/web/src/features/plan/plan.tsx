@@ -3,25 +3,20 @@ import {
   Button,
   CheckboxField,
   EmptyState,
-  Field,
-  Form,
   Gantt,
   type GanttRow,
   type GanttScale,
   Inline,
   Panel,
-  Relation,
   SegmentedControl,
   SegmentedItem,
-  Select,
-  Stack,
-  Text,
 } from "@projectflare/ui";
 import { GanttChart, Link2 } from "lucide-react";
 import { parseAsBoolean, parseAsStringLiteral, useQueryState } from "nuqs";
-import { type FormEvent, useMemo } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 import { flattenTasks, statusColor } from "@/features/tasks/task-tree";
 import { createTaskClassifier } from "@/shared/tasks/task-filters";
+import { DependencyDialog } from "./dependency-dialog";
 
 const scales = ["day", "week", "month"] as const satisfies readonly GanttScale[];
 
@@ -35,6 +30,7 @@ export function Plan(props: {
   messages: Messages;
   locale: Locale;
 }) {
+  const [dependenciesOpen, setDependenciesOpen] = useState(false);
   const [scale, setScale] = useQueryState("scale", parseAsStringLiteral(scales).withDefault("day"));
   const [showUndated, setShowUndated] = useQueryState("undated", parseAsBoolean.withDefault(false));
   const classifier = useMemo(() => createTaskClassifier(props.statuses), [props.statuses]);
@@ -67,7 +63,7 @@ export function Plan(props: {
   };
 
   return (
-    <Stack gap="lg">
+    <>
       <Panel
         icon={<GanttChart />}
         title={props.messages.plan.gantt}
@@ -86,6 +82,15 @@ export function Plan(props: {
                 </SegmentedItem>
               ))}
             </SegmentedControl>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<Link2 />}
+              compactLabel={true}
+              onClick={() => setDependenciesOpen(true)}
+            >
+              {`${props.messages.plan.dependencies} ${props.dependencies.length}`}
+            </Button>
           </Inline>
         }
       >
@@ -110,50 +115,14 @@ export function Plan(props: {
         )}
       </Panel>
 
-      <Panel
-        icon={<Link2 />}
-        title={props.messages.plan.dependencies}
-        meta={props.messages.plan.dependencyCount(props.dependencies.length)}
-      >
-        <Text as="p" size="sm" tone="muted">
-          {props.messages.plan.dependencyHint}
-        </Text>
-        <Form layout="row" align="end" onSubmit={(event) => void props.onCreateDependency(event)}>
-          <Field label={props.messages.plan.predecessor}>
-            <Select name="dependsOnTaskId">
-              {props.tasks.map((task) => (
-                <option key={task.id} value={task.id}>
-                  {task.title}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={props.messages.plan.successor}>
-            <Select name="task_id">
-              {props.tasks.map((task) => (
-                <option key={task.id} value={task.id}>
-                  {task.title}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Button type="submit" icon={<Link2 />}>
-            {props.messages.plan.linkTasks}
-          </Button>
-        </Form>
-        <Stack gap="sm">
-          {props.dependencies.map((dependency) => (
-            <Relation
-              key={`${dependency.task_id}-${dependency.depends_on_task_id}`}
-              from={{
-                label: props.messages.plan.predecessor,
-                value: dependency.depends_on_title || dependency.depends_on_task_id,
-              }}
-              to={{ label: props.messages.plan.successor, value: dependency.task_title || dependency.task_id }}
-            />
-          ))}
-        </Stack>
-      </Panel>
-    </Stack>
+      <DependencyDialog
+        open={dependenciesOpen}
+        onClose={() => setDependenciesOpen(false)}
+        tasks={props.tasks}
+        dependencies={props.dependencies}
+        onCreateDependency={props.onCreateDependency}
+        messages={props.messages}
+      />
+    </>
   );
 }

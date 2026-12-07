@@ -39,7 +39,7 @@ export function Dialog(props: {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto p-4 sm:items-center sm:p-6">
+    <div className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:items-center sm:p-6">
       <button
         type="button"
         tabIndex={-1}
@@ -52,7 +52,11 @@ export function Dialog(props: {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={cn("relative w-full rounded-xl bg-white shadow-2xl ring-1 ring-zinc-200", sizes[props.size ?? "md"])}
+        // The header stays in view; long content scrolls inside the dialog.
+        className={cn(
+          "relative grid max-h-[calc(100dvh-2rem)] w-full grid-rows-[auto_minmax(0,1fr)] rounded-xl bg-white shadow-2xl ring-1 ring-zinc-200 sm:max-h-[calc(100dvh-3rem)]",
+          sizes[props.size ?? "md"],
+        )}
       >
         <header className="flex items-center justify-between gap-3 border-b border-zinc-200 px-5 py-3.5">
           <h2 id={titleId} className="text-[15px] font-semibold">
@@ -61,13 +65,13 @@ export function Dialog(props: {
           <button
             type="button"
             aria-label={props.closeLabel}
-            className="inline-flex size-8 items-center justify-center rounded-md text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
             onClick={onClose}
           >
             <X size={18} />
           </button>
         </header>
-        <div className="px-5 py-4">{props.children}</div>
+        <div className="overflow-y-auto overscroll-contain px-5 py-4">{props.children}</div>
       </div>
     </div>
   );

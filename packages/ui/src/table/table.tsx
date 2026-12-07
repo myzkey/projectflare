@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { cn } from "../lib/cn";
 
@@ -115,22 +116,47 @@ export function RowTitle(props: {
   depth?: number;
   active?: boolean;
   onClick(): void;
+  /** For a row with child rows: a button that shows or hides them. */
+  toggle?: { expanded: boolean; count: number; label: string; onToggle(): void };
   children?: ReactNode;
 }) {
   const depth = props.depth ?? 0;
   return (
-    <button
-      type="button"
-      className="grid w-full min-w-0 cursor-pointer gap-1 text-start"
-      style={{ paddingInlineStart: depth * 18 }}
-      onClick={props.onClick}
-    >
-      <span className={cn("truncate font-medium text-zinc-900 hover:text-brand-700", props.active && "text-brand-700")}>
-        {depth > 0 && <span className="me-1 text-zinc-300">└</span>}
-        {props.title}
-      </span>
-      {props.children}
-    </button>
+    <div className="flex min-w-0 items-start gap-1" style={{ paddingInlineStart: depth * 20 }}>
+      {props.toggle ? (
+        <button
+          type="button"
+          aria-expanded={props.toggle.expanded}
+          aria-label={props.toggle.label}
+          title={props.toggle.label}
+          className="-ms-1 inline-flex h-5 shrink-0 cursor-pointer items-center gap-0.5 rounded px-0.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+          onClick={props.toggle.onToggle}
+        >
+          <ChevronRight
+            aria-hidden
+            className={cn(
+              "size-4 transition-transform rtl:-scale-x-100",
+              props.toggle.expanded && "rotate-90 rtl:rotate-90",
+            )}
+          />
+          <span className="min-w-3 text-[11px] font-medium tabular-nums">{props.toggle.count}</span>
+        </button>
+      ) : (
+        depth > 0 && (
+          <span aria-hidden className="h-5 shrink-0 text-zinc-300">
+            └
+          </span>
+        )
+      )}
+      <button type="button" className="grid min-w-0 flex-1 cursor-pointer gap-1 text-start" onClick={props.onClick}>
+        <span
+          className={cn("truncate font-medium text-zinc-900 hover:text-brand-700", props.active && "text-brand-700")}
+        >
+          {props.title}
+        </span>
+        {props.children}
+      </button>
+    </div>
   );
 }
 

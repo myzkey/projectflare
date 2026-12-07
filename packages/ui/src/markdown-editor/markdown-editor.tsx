@@ -143,17 +143,19 @@ function syncMarkdownState(editor: LexicalEditor, onMarkdownChange: (markdown: s
   editor.getEditorState().read(() => onMarkdownChange($convertToMarkdownString(TRANSFORMERS)));
 }
 
+/**
+ * Adds the snippet (e.g. an image link) as its own paragraph after the block the caret is in,
+ * so it never splits a heading or a list item.
+ */
 function insertMarkdownText(markdown: string) {
-  const selection = $getSelection();
-  const snippet = `\n${markdown}\n`;
-  if ($isRangeSelection(selection)) {
-    selection.insertText(snippet);
-    return;
-  }
-
   const paragraph = $createParagraphNode();
   paragraph.append($createTextNode(markdown));
-  $getRoot().append(paragraph);
+
+  const selection = $getSelection();
+  const block = $isRangeSelection(selection) ? selection.anchor.getNode().getTopLevelElement() : null;
+  if (block) block.insertAfter(paragraph);
+  else $getRoot().append(paragraph);
+  paragraph.selectEnd();
 }
 
 function MediaPastePlugin(props: {

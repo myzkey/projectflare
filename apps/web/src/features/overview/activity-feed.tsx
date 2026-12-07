@@ -2,7 +2,8 @@ import type { Locale, Messages, Notification } from "@projectflare/admin";
 import { EmptyState, Feed, FeedGroup, FeedItem, TextButton } from "@projectflare/ui";
 import { Bell, GitPullRequest, MessageSquare, Plus, RadioTower } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { formatShortDate, formatTime, localDayKey } from "@/shared/format-date";
+import { formatTime } from "@/shared/format-date";
+import { groupByDay } from "@/shared/group-by-day";
 import { localizeNotification } from "@/shared/notifications/localize-notification";
 
 type Appearance = { icon: ReactNode; tone: ComponentProps<typeof FeedItem>["tone"] };
@@ -26,25 +27,11 @@ export function ActivityFeed(props: {
 }) {
   if (!props.notifications.length) return <EmptyState>{props.messages.overview.emptyActivity}</EmptyState>;
 
-  const today = localDayKey(new Date());
-  const yesterday = localDayKey(new Date(Date.now() - 86_400_000));
-  const groups = new Map<string, Notification[]>();
-  for (const notification of [...props.notifications].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
-    const day = localDayKey(notification.created_at);
-    groups.set(day, [...(groups.get(day) ?? []), notification]);
-  }
-
-  const dayLabel = (day: string) => {
-    if (day === today) return props.messages.overview.today;
-    if (day === yesterday) return props.messages.overview.yesterday;
-    return formatShortDate(day, props.locale);
-  };
-
   return (
     <Feed label={props.messages.overview.activity}>
-      {[...groups].map(([day, items]) => (
-        <FeedGroup key={day} label={dayLabel(day)}>
-          {items.map((notification) => {
+      {groupByDay(props.notifications, props.messages, props.locale).map((group) => (
+        <FeedGroup key={group.key} label={group.label}>
+          {group.items.map((notification) => {
             const { icon, tone } = appearance(notification);
             const text = localizeNotification(notification, props.messages);
             return (

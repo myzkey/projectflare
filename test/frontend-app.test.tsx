@@ -164,9 +164,16 @@ describe("React app", () => {
     localStorage.setItem("projectflare.locale", "en");
     vi.stubGlobal(
       "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const path = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
         const url = (path.startsWith("http") ? new URL(path).pathname : path).split("?")[0];
+        // Updates echo the patch back, like the API does with the saved task.
+        if (init?.method === "PATCH") {
+          const patch = JSON.parse(String(init.body ?? "{}"));
+          return new Response(JSON.stringify({ id: url.split("/").pop(), ...patch }), {
+            headers: { "content-type": "application/json" },
+          });
+        }
         const body = responses[url];
         if (!body) {
           return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
@@ -193,18 +200,31 @@ describe("React app", () => {
     expect(screen.getAllByText("Local User").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("#react")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "New task" }));
-    expect(screen.getByRole("dialog", { name: "New task" })).toBeTruthy();
+    expect(window.location.pathname).toBe("/projects/prj_1/tasks/new");
+    expect(screen.getByRole("region", { name: "New task" })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Parent task" })).toBeTruthy();
-    expect(screen.getByPlaceholderText("Assignee")).toBeTruthy();
-    expect(screen.getByPlaceholderText("Category")).toBeTruthy();
-    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("Assignee")).toBeTruthy();
+    expect(screen.getByLabelText("Category")).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Tasks/ }));
     fireEvent.click(screen.getByRole("button", { name: /^Design React shell/ }));
-    expect(await screen.findByRole("region", { name: "Design React shell" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Design React shell" })).toBeTruthy();
     expect(window.location.pathname).toBe("/projects/prj_1/tasks/tsk_1");
     expect(screen.getByRole("region", { name: "Comments" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Media" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Subtasks" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Details" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(window.location.pathname).toBe("/projects/prj_1/tasks/tsk_1/edit");
+    const title = screen.getByRole("textbox", { name: "Task title" }) as HTMLInputElement;
+    expect(title.value).toBe("Design React shell");
+    fireEvent.change(title, { target: { value: "Design React shell v2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      const patch = vi
+        .mocked(fetch)
+        .mock.calls.find(([url, init]) => String(url).endsWith("/api/tasks/tsk_1") && init?.method === "PATCH");
+      expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({ title: "Design React shell v2" });
+    });
+    await waitFor(() => expect(window.location.pathname).toBe("/projects/prj_1/tasks/tsk_1"));
     fireEvent.click(screen.getByRole("button", { name: "Back to tasks" }));
     expect(window.location.pathname).toBe("/projects/prj_1/tasks");
     fireEvent.click(screen.getByRole("button", { name: /Integrations/ }));
@@ -213,8 +233,8 @@ describe("React app", () => {
     fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
     expect(screen.getByPlaceholderText("Slack Incoming Webhook URL")).toBeTruthy();
     expect(screen.getByDisplayValue("slack")).toBeTruthy();
-    expect(screen.getByText("Demo Workspace")).toBeTruthy();
-    expect(screen.getByText("Overview")).toBeTruthy();
+    expect(screen.getAllByText("Demo Workspace").length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("navigation", { name: "Primary" })).getByText("Overview")).toBeTruthy();
   });
 
   it("searches tasks on the task list page", async () => {
@@ -222,7 +242,15 @@ describe("React app", () => {
 
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
     fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Tasks/ }));
-    expect(await screen.findByText("Wire child tasks")).toBeTruthy();
+    expect(await screen.findByText("Design React shell")).toBeTruthy();
+    // Child tasks are folded under their parent until expanded.
+    expect(screen.queryByText("Wire child tasks")).toBeNull();
+    const toggle = screen.getByRole("button", { name: "Show 1 subtasks" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(screen.getByText("Wire child tasks")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hide subtasks" }));
+    expect(screen.queryByText("Wire child tasks")).toBeNull();
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search tasks" }), { target: { value: "react" } });
     expect(screen.getByText("Design React shell")).toBeTruthy();
@@ -281,8 +309,14 @@ describe("React app", () => {
     expect(within(chart).getByRole("button", { name: "Wire child tasks" })).toBeTruthy();
     expect(within(chart).getByText("No dates")).toBeTruthy();
 
+    fireEvent.click(screen.getByRole("button", { name: /^Dependencies/ }));
+    const dependencyDialog = screen.getByRole("dialog", { name: "Dependencies" });
+    expect(within(dependencyDialog).getByRole("combobox", { name: "Do first" })).toBeTruthy();
+    expect(within(dependencyDialog).getByRole("combobox", { name: "Then start" })).toBeTruthy();
+    fireEvent.click(within(dependencyDialog).getByRole("button", { name: "Dismiss" }));
+
     fireEvent.click(within(chart).getByRole("button", { name: "Design React shell" }));
-    expect(await screen.findByRole("region", { name: "Design React shell" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Design React shell" })).toBeTruthy();
   });
 
   it("moves a Gantt bar with the keyboard and saves the new dates", async () => {
@@ -311,6 +345,65 @@ describe("React app", () => {
     fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Board/ }));
     expect(await screen.findByRole("region", { name: "Todo" })).toBeTruthy();
     expect(screen.queryByRole("navigation", { name: "Pagination" })).toBeNull();
+
+    // Dropping a card on another column moves the task there.
+    const store = new Map<string, string>();
+    const dataTransfer = {
+      types: [] as string[],
+      setData(type: string, value: string) {
+        store.set(type, value);
+        this.types.push(type);
+      },
+      getData: (type: string) => store.get(type) ?? "",
+      dropEffect: "",
+      effectAllowed: "",
+    };
+    const card = within(screen.getByRole("region", { name: "In Progress" })).getByRole("article");
+    fireEvent.dragStart(card, { dataTransfer });
+    fireEvent.dragOver(screen.getByRole("region", { name: "Done" }), { dataTransfer });
+    fireEvent.drop(screen.getByRole("region", { name: "Done" }), { dataTransfer });
+    expect(
+      within(screen.getByRole("region", { name: "Done" })).getByRole("button", { name: "Design React shell" }),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+        "/api/tasks/tsk_1",
+        expect.objectContaining({ method: "PATCH", body: JSON.stringify({ status: "done", progress: 100 }) }),
+      ),
+    );
+    // The mocked API still returns the old status, so the card goes back once the project reloads.
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("region", { name: "In Progress" })).getByRole("button", { name: "Design React shell" }),
+      ).toBeTruthy(),
+    );
+
+    // A task opens in a drawer from the side, keeping the board in place.
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "In Progress" })).getByRole("button", { name: "Design React shell" }),
+    );
+    const drawer = await screen.findByRole("dialog", { name: "Design React shell" });
+    expect(window.location.pathname).toBe("/projects/prj_1/board");
+    await waitFor(() => expect(window.location.search).toContain("task=tsk_1"));
+    expect(within(drawer).getByRole("region", { name: "Comments" })).toBeTruthy();
+    fireEvent.click(within(drawer).getAllByRole("button", { name: "Dismiss" })[0]);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("offers a menu and a bottom tab bar for small screens", async () => {
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
+    const openMenu = screen.getAllByRole("button", { name: "Menu" })[0];
+    expect(openMenu.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(openMenu);
+    expect(openMenu.getAttribute("aria-expanded")).toBe("true");
+
+    const bottomBar = screen.getByRole("navigation", { name: "Menu" });
+    fireEvent.click(within(bottomBar).getByRole("button", { name: "Gantt" }));
+    expect(window.location.pathname).toBe("/projects/prj_1/gantt");
+    // Going to another page closes the menu.
+    expect(openMenu.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("lists projects with task progress", async () => {
@@ -334,8 +427,8 @@ describe("React app", () => {
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
     fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "ja" } });
 
-    expect(screen.getByText("概要")).toBeTruthy();
-    expect(screen.getByText("タスク一覧")).toBeTruthy();
+    expect(within(screen.getByRole("navigation", { name: "Primary" })).getByText("概要")).toBeTruthy();
+    expect(within(screen.getByRole("navigation", { name: "Primary" })).getByText("タスク一覧")).toBeTruthy();
     expect(document.documentElement.lang).toBe("ja");
   });
 
@@ -345,7 +438,7 @@ describe("React app", () => {
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
     fireEvent.change(screen.getByRole("combobox", { name: "Language" }), { target: { value: "ar" } });
 
-    expect(screen.getByText("نظرة عامة")).toBeTruthy();
+    expect(within(screen.getByRole("navigation", { name: "Primary" })).getByText("نظرة عامة")).toBeTruthy();
     expect(document.documentElement.lang).toBe("ar");
     expect(document.documentElement.dir).toBe("rtl");
   });

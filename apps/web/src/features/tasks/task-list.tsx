@@ -17,10 +17,13 @@ import { DueDate } from "./due-date";
 import { PrioritySelect } from "./priority-select";
 import { StatusSelect } from "./status-select";
 import { TaskChips } from "./task-chips";
-import { statusColor } from "./task-tree";
+import { statusColor, type TaskRow } from "./task-tree";
 
 export function TaskList(props: {
-  tasks: Array<{ task: Task; depth: number }>;
+  tasks: TaskRow[];
+  /** Parents whose children are shown; null when every row is shown and no toggles are needed. */
+  expanded?: ReadonlySet<string> | null;
+  onToggle?(id: string): void;
   statuses: TaskStatusDefinition[];
   selectedTask: Task | null;
   dueState(task: Task): DueState;
@@ -48,7 +51,8 @@ export function TaskList(props: {
         <TableHeaderCell width="xs">{props.messages.overview.columnDue}</TableHeaderCell>
       </TableHead>
       <TableBody>
-        {props.tasks.map(({ task, depth }) => {
+        {props.tasks.map(({ task, depth, childCount = 0 }) => {
+          const expanded = props.expanded?.has(task.id) ?? false;
           const selected = props.selectedTask?.id === task.id;
           return (
             <TableRow key={task.id} selected={selected} accentColor={statusColor(task, props.statuses)}>
@@ -58,6 +62,16 @@ export function TaskList(props: {
                   depth={depth}
                   active={selected}
                   onClick={() => props.onSelectTask(task.id)}
+                  toggle={
+                    childCount > 0 && props.expanded && props.onToggle
+                      ? {
+                          expanded,
+                          count: childCount,
+                          label: props.messages.overview.toggleSubtasks(childCount, expanded),
+                          onToggle: () => props.onToggle?.(task.id),
+                        }
+                      : undefined
+                  }
                 >
                   <TaskChips task={task} hideAssignee={true} />
                 </RowTitle>

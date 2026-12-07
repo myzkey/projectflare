@@ -8,7 +8,7 @@ import { StatusSettingsDialog } from "./status-settings-dialog";
 import { TaskBoard } from "./task-board";
 import { TaskFilterTabs } from "./task-filter-tabs";
 import { TaskList } from "./task-list";
-import { flattenTasks, paginateTaskRows } from "./task-tree";
+import { collapseTaskRows, flattenTasks, paginateTaskRows, withChildCounts } from "./task-tree";
 
 export const taskPageSize = 50;
 
@@ -53,7 +53,19 @@ export function Tasks(props: {
     () => searchedTasks.filter(classifier.matches[props.filter]),
     [searchedTasks, classifier, props.filter],
   );
-  const visibleTasks = useMemo(() => flattenTasks(filteredTasks), [filteredTasks]);
+  const treeRows = useMemo(() => withChildCounts(flattenTasks(filteredTasks)), [filteredTasks]);
+  // Child tasks are folded under their parent; a search shows every match.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const visibleTasks = useMemo(
+    () => (query.trim() ? treeRows : collapseTaskRows(treeRows, expanded)),
+    [treeRows, expanded, query],
+  );
+  const toggleTask = (id: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const pages = useMemo(() => paginateTaskRows(visibleTasks, taskPageSize), [visibleTasks]);
 
   const page = Math.min(Math.max(pageParam, 1), Math.max(pages.length, 1));
@@ -110,6 +122,8 @@ export function Tasks(props: {
         <>
           <TaskList
             tasks={pageRows}
+            expanded={query.trim() ? null : expanded}
+            onToggle={toggleTask}
             statuses={props.statuses}
             selectedTask={props.highlightedTask}
             dueState={classifier.dueState}
@@ -138,8 +152,8 @@ export function Tasks(props: {
           statuses={props.statuses}
           selectedTask={props.highlightedTask}
           dueState={classifier.dueState}
-          onSelectTask={props.onOpenTask}
           onSaveTask={props.onSaveTask}
+          onSelectTask={props.onOpenTask}
           messages={props.messages}
           locale={props.locale}
         />

@@ -1,4 +1,4 @@
-import { Text, TextButton } from "@projectflare/ui";
+import { MarkdownView, TextButton } from "@projectflare/ui";
 import { useState } from "react";
 
 export function CommentBody(props: { body: string; moreLabel: string; lessLabel: string }) {
@@ -9,9 +9,7 @@ export function CommentBody(props: { body: string; moreLabel: string; lessLabel:
 
   return (
     <>
-      <Text as="p" preserveLines={true}>
-        {text}
-      </Text>
+      <MarkdownView markdown={text} />
       {shouldTruncate && (
         <TextButton onClick={() => setExpanded((current) => !current)}>
           {expanded ? props.lessLabel : props.moreLabel}

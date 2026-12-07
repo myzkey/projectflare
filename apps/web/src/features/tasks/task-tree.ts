@@ -4,7 +4,7 @@ export function uniqueTaskValues(tasks: Task[], key: "assignee_name" | "category
   return [...new Set(tasks.map((task) => task[key]?.trim()).filter((value): value is string => Boolean(value)))];
 }
 
-export type TaskRow = { task: Task; depth: number };
+export type TaskRow = { task: Task; depth: number; childCount?: number };
 
 /**
  * Orders tasks as a tree: each parent is followed by its children.
@@ -71,4 +71,30 @@ export function paginateTaskRows(rows: TaskRow[], pageSize: number): TaskRow[][]
 
 export function statusColor(task: Task, statuses: TaskStatusDefinition[]) {
   return statuses.find((status) => status.id === task.status)?.color ?? "#64748b";
+}
+
+/** Counts each row's direct children in tree-ordered rows. */
+export function withChildCounts(rows: TaskRow[]): TaskRow[] {
+  const counts = new Map<string, number>();
+  rows.forEach((row, index) => {
+    let count = 0;
+    for (let next = index + 1; next < rows.length && rows[next].depth > row.depth; next += 1) {
+      if (rows[next].depth === row.depth + 1) count += 1;
+    }
+    counts.set(row.task.id, count);
+  });
+  return rows.map((row) => ({ ...row, childCount: counts.get(row.task.id) ?? 0 }));
+}
+
+/** Drops the rows under every task whose id is not in `expanded`. */
+export function collapseTaskRows(rows: TaskRow[], expanded: ReadonlySet<string>): TaskRow[] {
+  const visible: TaskRow[] = [];
+  let hiddenBelow: number | null = null;
+  for (const row of rows) {
+    if (hiddenBelow !== null && row.depth > hiddenBelow) continue;
+    hiddenBelow = null;
+    visible.push(row);
+    if (!expanded.has(row.task.id)) hiddenBelow = row.depth;
+  }
+  return visible;
 }
