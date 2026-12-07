@@ -86,6 +86,17 @@ export type Messages = {
     newStatus: string;
     doneStatus: string;
     emptyStatus: string;
+    newTask: string;
+    newProject: string;
+    filterAll: string;
+    filterDueSoon: string;
+    columnTitle: string;
+    columnPriority: string;
+    columnStatus: string;
+    columnProgress: string;
+    columnDue: string;
+    sendComment: string;
+    refresh: string;
   };
   plan: {
     timeline: string;
@@ -293,6 +304,17 @@ const en: Messages = {
     newStatus: "New status",
     doneStatus: "Done",
     emptyStatus: "No tasks",
+    newTask: "New task",
+    newProject: "New project",
+    filterAll: "All",
+    filterDueSoon: "Due in 4 days",
+    columnTitle: "Title",
+    columnPriority: "Priority",
+    columnStatus: "Status",
+    columnProgress: "Progress",
+    columnDue: "Due",
+    sendComment: "Send comment",
+    refresh: "Refresh",
   },
   plan: {
     timeline: "Timeline",
@@ -1156,6 +1178,17 @@ const overrides: Partial<Record<Exclude<Locale, "en">, MessageOverrides>> = {
     priority: { low: "低", medium: "中", high: "高", urgent: "緊急" },
     metrics: { open: "未完了", review: "レビュー", done: "完了", overdue: "期限超過" },
     overview: {
+      newTask: "新規タスク",
+      newProject: "新規プロジェクト",
+      filterAll: "すべて",
+      filterDueSoon: "4日以内",
+      columnTitle: "件名",
+      columnPriority: "優先度",
+      columnStatus: "状態",
+      columnProgress: "進捗",
+      columnDue: "期限日",
+      sendComment: "コメントを送信",
+      refresh: "再読み込み",
       tasks: "タスク",
       taskCount: (count) => `${count} 件`,
       taskView: "タスク表示",

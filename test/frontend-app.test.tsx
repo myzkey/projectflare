@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { App } from "../apps/web/src/App";
+import { App } from "@/app/app";
 
 const responses: Record<string, unknown> = {
   "/api/me": { id: "usr_1", name: "Local User", email: "local@example.com", group: null },
@@ -187,11 +187,15 @@ describe("React app", () => {
 
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
     expect((await screen.findAllByText("Design React shell")).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByRole("combobox", { name: "Parent task" })).toBeTruthy();
-    expect(screen.getByPlaceholderText("Assignee")).toBeTruthy();
     expect(screen.getAllByText("Local User").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("#react")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "New task" }));
+    expect(screen.getByRole("dialog", { name: "New task" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Parent task" })).toBeTruthy();
+    expect(screen.getByPlaceholderText("Assignee")).toBeTruthy();
     expect(screen.getByPlaceholderText("Category")).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Integrations/ }));
     expect(screen.getByPlaceholderText("Slack Incoming Webhook URL")).toBeTruthy();
     expect(screen.getByDisplayValue("slack")).toBeTruthy();

@@ -1,8 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./App";
+import { App } from "@/app/app";
 import { registerProjectFlareServiceWorker } from "./pwa";
-import "./styles.css";
+import "@projectflare/ui/styles.css";
 
 const root = document.getElementById("root");
 

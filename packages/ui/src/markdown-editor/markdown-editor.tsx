@@ -1,6 +1,6 @@
-import { $createCodeNode, CodeNode } from "@lexical/code";
-import { AutoLinkNode, LinkNode, TOGGLE_LINK_COMMAND } from "@lexical/link";
-import { INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND, ListItemNode, ListNode } from "@lexical/list";
+import { CodeNode } from "@lexical/code";
+import { AutoLinkNode, LinkNode } from "@lexical/link";
+import { ListItemNode, ListNode } from "@lexical/list";
 import { $convertFromMarkdownString, $convertToMarkdownString, TRANSFORMERS } from "@lexical/markdown";
 import { AutoLinkPlugin } from "@lexical/react/LexicalAutoLinkPlugin";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
@@ -13,8 +13,7 @@ import { ListPlugin } from "@lexical/react/LexicalListPlugin";
 import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin";
 import { OnChangePlugin } from "@lexical/react/LexicalOnChangePlugin";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
-import { $createHeadingNode, $createQuoteNode, HeadingNode, QuoteNode } from "@lexical/rich-text";
-import { $setBlocksType } from "@lexical/selection";
+import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import {
   $createParagraphNode,
   $createTextNode,
@@ -23,11 +22,13 @@ import {
   $isRangeSelection,
   COMMAND_PRIORITY_EDITOR,
   createCommand,
-  FORMAT_TEXT_COMMAND,
   type LexicalEditor,
 } from "lexical";
-import { Bold, Code, Heading2, Italic, Link, List, ListOrdered, Quote } from "lucide-react";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { type EditorSize, editorInputClass, editorShellClass } from "./editor-styles";
+import { editorTheme } from "./editor-theme";
+import { EditorToolbar } from "./editor-toolbar";
+import { INSERT_MARKDOWN_EVENT } from "./insert-markdown-snippet";
 
 export const INSERT_MARKDOWN_SNIPPET_COMMAND = createCommand<string>("INSERT_MARKDOWN_SNIPPET_COMMAND");
 
@@ -45,34 +46,12 @@ const autoLinkMatchers = [
   },
 ];
 
-const theme = {
-  paragraph: "pf-editor-paragraph",
-  quote: "pf-editor-quote",
-  heading: {
-    h1: "pf-editor-heading h1",
-    h2: "pf-editor-heading h2",
-    h3: "pf-editor-heading h3",
-  },
-  list: {
-    ul: "pf-editor-list",
-    ol: "pf-editor-list",
-    listitem: "pf-editor-listitem",
-  },
-  text: {
-    bold: "pf-editor-bold",
-    italic: "pf-editor-italic",
-    code: "pf-editor-inline-code",
-  },
-  code: "pf-editor-code",
-  link: "pf-editor-link",
-};
-
 export function MarkdownEditor(props: {
   name: string;
   value?: string | null;
   placeholder: string;
   ariaLabel: string;
-  compact?: boolean;
+  size?: EditorSize;
   onUploadFiles?: (files: File[]) => Promise<string[]>;
 }) {
   const initialMarkdown = props.value ?? "";
@@ -80,7 +59,7 @@ export function MarkdownEditor(props: {
   const initialConfig = useMemo(
     () => ({
       namespace: `ProjectFlareMarkdownEditor-${props.name}`,
-      theme,
+      theme: editorTheme,
       nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, CodeNode, LinkNode, AutoLinkNode],
       onError: (error: Error) => {
         throw error;
@@ -91,17 +70,21 @@ export function MarkdownEditor(props: {
   );
 
   return (
-    <div className={props.compact ? "markdown-editor compact" : "markdown-editor"}>
+    <div className={editorShellClass}>
       <input type="hidden" name={props.name} value={markdown} />
       <LexicalComposer initialConfig={initialConfig}>
         <EditorToolbar />
         <RichTextPlugin
           contentEditable={
             <ContentEditable
-              className="markdown-editor-input"
+              className={editorInputClass(props.size)}
               aria-label={props.ariaLabel}
               aria-placeholder={props.placeholder}
-              placeholder={<div className="markdown-editor-placeholder">{props.placeholder}</div>}
+              placeholder={
+                <div className="pointer-events-none absolute top-[2.85rem] start-3 text-zinc-400">
+                  {props.placeholder}
+                </div>
+              }
             />
           }
           ErrorBoundary={LexicalErrorBoundary}
@@ -127,78 +110,6 @@ export function MarkdownEditor(props: {
 
 export default MarkdownEditor;
 
-function EditorToolbar() {
-  const [editor] = useLexicalComposerContext();
-
-  return (
-    <div className="markdown-editor-toolbar" role="toolbar" aria-label="Markdown tools">
-      <ToolbarButton label="Bold" onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "bold")}>
-        <Bold size={15} />
-      </ToolbarButton>
-      <ToolbarButton label="Italic" onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "italic")}>
-        <Italic size={15} />
-      </ToolbarButton>
-      <ToolbarButton label="Inline code" onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "code")}>
-        <Code size={15} />
-      </ToolbarButton>
-      <ToolbarButton label="Heading" onClick={() => setBlock(editor, "heading")}>
-        <Heading2 size={15} />
-      </ToolbarButton>
-      <ToolbarButton label="Quote" onClick={() => setBlock(editor, "quote")}>
-        <Quote size={15} />
-      </ToolbarButton>
-      <ToolbarButton label="Code block" onClick={() => setBlock(editor, "code")}>
-        <Code size={15} />
-      </ToolbarButton>
-      <ToolbarButton
-        label="Bullet list"
-        onClick={() => editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined)}
-      >
-        <List size={15} />
-      </ToolbarButton>
-      <ToolbarButton
-        label="Numbered list"
-        onClick={() => editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND, undefined)}
-      >
-        <ListOrdered size={15} />
-      </ToolbarButton>
-      <ToolbarButton
-        label="Link"
-        onClick={() => {
-          const url = window.prompt("URL");
-          if (url !== null) editor.dispatchCommand(TOGGLE_LINK_COMMAND, url.trim() || null);
-        }}
-      >
-        <Link size={15} />
-      </ToolbarButton>
-    </div>
-  );
-}
-
-function ToolbarButton(props: { label: string; onClick(): void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-label={props.label}
-      title={props.label}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={props.onClick}
-    >
-      {props.children}
-    </button>
-  );
-}
-
-function setBlock(editor: LexicalEditor, block: "heading" | "quote" | "code") {
-  editor.update(() => {
-    const selection = $getSelection();
-    if (!$isRangeSelection(selection)) return;
-    if (block === "heading") $setBlocksType(selection, () => $createHeadingNode("h2"));
-    if (block === "quote") $setBlocksType(selection, () => $createQuoteNode());
-    if (block === "code") $setBlocksType(selection, () => $createCodeNode());
-  });
-}
-
 function MarkdownSnippetPlugin(props: { name: string; onMarkdownChange(markdown: string): void }) {
   const [editor] = useLexicalComposerContext();
 
@@ -221,8 +132,8 @@ function MarkdownSnippetPlugin(props: { name: string; onMarkdownChange(markdown:
       if (!detail?.markdown || detail.target !== props.name) return;
       editor.dispatchCommand(INSERT_MARKDOWN_SNIPPET_COMMAND, detail.markdown);
     };
-    window.addEventListener("projectflare:insert-markdown", insert);
-    return () => window.removeEventListener("projectflare:insert-markdown", insert);
+    window.addEventListener(INSERT_MARKDOWN_EVENT, insert);
+    return () => window.removeEventListener(INSERT_MARKDOWN_EVENT, insert);
   }, [editor, props.name]);
 
   return null;
@@ -291,7 +202,7 @@ function MediaPastePlugin(props: {
       root.removeEventListener("drop", onDrop);
       root.removeEventListener("dragover", onDragOver);
     };
-  }, [editor, props.onUploadFiles]);
+  }, [editor, props.onUploadFiles, props.onMarkdownChange]);
 
   return null;
 }

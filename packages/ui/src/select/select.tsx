@@ -1,0 +1,9 @@
+import type { ComponentProps } from "react";
+import { cn } from "../lib/cn";
+import { fieldClass } from "../lib/tokens";
+
+export type SelectProps = Omit<ComponentProps<"select">, "className" | "style">;
+
+export function Select(props: SelectProps) {
+  return <select className={cn(fieldClass, "select-chevron h-9 cursor-pointer pe-8")} {...props} />;
+}

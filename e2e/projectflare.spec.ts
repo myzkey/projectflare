@@ -14,7 +14,10 @@ test("creates a task and adds a comment", async ({ page }) => {
   const taskTitle = `E2E task ${stamp}`;
   const childTitle = `E2E child ${stamp}`;
   const commentBody = `E2E comment ${stamp}`;
+  const comments = page.getByRole("region", { name: "Comments" });
+  const media = page.getByRole("region", { name: "Media" });
 
+  await page.getByRole("button", { name: "New task" }).click();
   await page.getByPlaceholder("Task title").fill(taskTitle);
   await page.getByLabel("Description", { exact: true }).fill("Created by Playwright");
   await page.getByPlaceholder("Assignee").fill("E2E Owner");
@@ -23,26 +26,29 @@ test("creates a task and adds a comment", async ({ page }) => {
   await page.getByPlaceholder("Milestone").fill("E2E Milestone");
   await page.getByRole("button", { name: "Add task" }).click();
 
-  const taskRow = page.locator(".task-row").filter({ hasText: taskTitle });
+  const taskRow = page.getByRole("row").filter({ hasText: taskTitle });
   await expect(taskRow).toBeVisible();
   await expect(taskRow).toContainText("E2E Owner");
   await expect(taskRow).toContainText("#playwright");
   await expect(taskRow).toContainText("E2E Milestone");
 
+  await page.getByRole("button", { name: "New task" }).click();
   await page.getByPlaceholder("Task title").fill(childTitle);
   await page.getByLabel("Parent task").selectOption({ label: taskTitle });
   await page.getByRole("button", { name: "Add task" }).click();
 
-  await expect(page.locator(".task-row").filter({ hasText: childTitle })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: childTitle })).toBeVisible();
   await taskRow.getByRole("button", { name: taskTitle }).click();
 
   await page.getByRole("button", { name: "Board" }).click();
-  await expect(page.locator(".board-column").filter({ hasText: "Todo" }).first()).toBeVisible();
-  await expect(page.locator(".board-card").filter({ hasText: taskTitle }).first()).toBeVisible();
+  await expect(page.getByRole("region", { name: "Todo", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Todo", exact: true }).getByRole("article").filter({ hasText: taskTitle }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "List", exact: true }).click();
 
   await page.getByLabel("Write a comment").fill(commentBody);
-  await page.locator(".comment-panel .inline-form button[type='submit']").click();
+  await comments.getByRole("button", { name: "Send comment" }).click();
 
   await expect(page.getByText(commentBody)).toBeVisible();
 
@@ -52,20 +58,20 @@ test("creates a task and adds a comment", async ({ page }) => {
     buffer: Buffer.from([137, 80, 78, 71]),
   });
   await page.getByRole("button", { name: "Upload media" }).click();
-  const taskAttachment = page.locator(".attachment-card").filter({ hasText: "task-image.png" }).first();
+  const taskAttachment = media.getByRole("article").filter({ hasText: "task-image.png" }).first();
   await expect(taskAttachment).toBeVisible();
   await taskAttachment.getByRole("button", { name: "Insert" }).click();
-  await page.locator(".comment-panel .inline-form button[type='submit']").click();
-  await expect(page.locator(".comment").filter({ hasText: "task-image.png" }).first()).toBeVisible();
+  await comments.getByRole("button", { name: "Send comment" }).click();
+  await expect(comments.getByRole("article").filter({ hasText: "task-image.png" }).first()).toBeVisible();
 
   await pasteMedia(page, page.getByLabel("Write a comment"), "pasted-task.png");
-  const pastedTaskAttachment = page.locator(".attachment-card").filter({ hasText: "pasted-task.png" }).first();
+  const pastedTaskAttachment = media.getByRole("article").filter({ hasText: "pasted-task.png" }).first();
   await expect(pastedTaskAttachment).toBeVisible();
   await pastedTaskAttachment.getByRole("button", { name: "Insert" }).click();
   await expect(page.getByLabel("Write a comment")).toContainText("pasted-task.png");
-  await expect(page.locator(".comment-panel input[name='body']")).toHaveValue(/pasted-task\.png/);
-  await page.locator(".comment-panel .inline-form button[type='submit']").click();
-  await expect(page.locator(".comment").filter({ hasText: "pasted-task.png" }).first()).toBeVisible();
+  await expect(comments.locator("input[name='body']")).toHaveValue(/pasted-task\.png/);
+  await comments.getByRole("button", { name: "Send comment" }).click();
+  await expect(comments.getByRole("article").filter({ hasText: "pasted-task.png" }).first()).toBeVisible();
 });
 
 test("updates task status and saves wiki content", async ({ page }) => {
@@ -73,10 +79,12 @@ test("updates task status and saves wiki content", async ({ page }) => {
   const taskTitle = `E2E status ${stamp}`;
   const wikiTitle = `E2E Wiki ${stamp}`;
   const wikiSlug = `e2e-wiki-${stamp}`;
+  const media = page.getByRole("region", { name: "Media" });
 
+  await page.getByRole("button", { name: "New task" }).click();
   await page.getByPlaceholder("Task title").fill(taskTitle);
   await page.getByRole("button", { name: "Add task" }).click();
-  const taskRow = page.locator(".task-row").filter({ hasText: taskTitle });
+  const taskRow = page.getByRole("row").filter({ hasText: taskTitle });
   await taskRow.getByRole("combobox").first().selectOption("review");
   await expect(taskRow.getByRole("combobox").first()).toHaveValue("review");
 
@@ -94,13 +102,13 @@ test("updates task status and saves wiki content", async ({ page }) => {
     buffer: Buffer.from([137, 80, 78, 71]),
   });
   await page.getByRole("button", { name: "Upload media" }).click();
-  const wikiAttachment = page.locator(".attachment-card").filter({ hasText: "wiki-image.png" }).first();
+  const wikiAttachment = media.getByRole("article").filter({ hasText: "wiki-image.png" }).first();
   await expect(wikiAttachment).toBeVisible();
   await wikiAttachment.getByRole("button", { name: "Insert" }).click();
   await expect(page.getByLabel("Markdown body")).toContainText("wiki-image.png");
 
   await pasteMedia(page, page.getByLabel("Markdown body"), "pasted-wiki.png");
-  await expect(page.locator(".attachment-card").filter({ hasText: "pasted-wiki.png" }).first()).toBeVisible();
+  await expect(media.getByRole("article").filter({ hasText: "pasted-wiki.png" }).first()).toBeVisible();
   await expect(page.getByLabel("Markdown body")).toContainText("pasted-wiki.png");
 });
 
@@ -121,7 +129,9 @@ test("creates a generic webhook endpoint from integrations", async ({ page }) =>
   await page.getByRole("button", { name: "Add channel" }).click();
 
   await expect(page.getByText(channelName)).toBeVisible();
-  await expect(page.locator(".event-list article").filter({ hasText: channelName })).toContainText("slack");
+  await expect(
+    page.getByRole("region", { name: "Notifications" }).getByRole("article").filter({ hasText: channelName }),
+  ).toContainText("slack");
 });
 
 test("shows plugins and invokes the sample plugin route", async ({ page }) => {
@@ -132,8 +142,8 @@ test("shows plugins and invokes the sample plugin route", async ({ page }) => {
 
   await page.getByRole("button", { name: "Run status" }).click();
 
-  await expect(page.locator(".route-console")).toContainText("projectflare-demo-plugin");
-  await expect(page.locator(".route-console")).toContainText("prj_launch");
+  await expect(page.getByRole("region", { name: "Route result" })).toContainText("projectflare-demo-plugin");
+  await expect(page.getByRole("region", { name: "Route result" })).toContainText("prj_launch");
 
   await page.getByRole("button", { name: "Disable" }).click();
   await expect(page.getByRole("button", { name: "Enable" })).toBeVisible();

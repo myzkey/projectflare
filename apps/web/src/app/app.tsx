@@ -1,14 +1,3 @@
-import { Loader2, RadioTower, Sparkles } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useState } from "react";
-import { api } from "../../../packages/admin/src/api";
-import {
-  detectInitialLocale,
-  dictionaries,
-  type Locale,
-  localeDirections,
-  localeNames,
-  supportedLocales,
-} from "../../../packages/admin/src/i18n";
 import type {
   AccessUser,
   Attachment,
@@ -27,10 +16,44 @@ import type {
   WikiPage,
   WikiRevision,
   Workspace,
-} from "../../../packages/admin/src/types";
-import { type AppTab, tabIcon } from "./components";
-import { applyServiceWorkerUpdate, type ServiceWorkerUpdateEvent } from "./pwa";
-import { Integrations, Overview, Plan, Plugins, Wiki } from "./views";
+} from "@projectflare/admin";
+import {
+  api,
+  detectInitialLocale,
+  dictionaries,
+  type Locale,
+  localeDirections,
+  localeNames,
+  supportedLocales,
+} from "@projectflare/admin";
+import {
+  AppShell,
+  Badge,
+  Brand,
+  Button,
+  IconButton,
+  InlineSelect,
+  LoadingScreen,
+  NavItem,
+  NavMenu,
+  PageHeader,
+  TabAction,
+  TabBar,
+  TabItem,
+  Toast,
+  UserCard,
+} from "@projectflare/ui";
+import { Plus, RadioTower, Sparkles } from "lucide-react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { Integrations } from "@/features/integrations/integrations";
+import { CreateTaskDialog } from "@/features/overview/create-task-dialog";
+import { Overview } from "@/features/overview/overview";
+import { Plan } from "@/features/plan/plan";
+import { Plugins } from "@/features/plugins/plugins";
+import { Wiki } from "@/features/wiki/wiki";
+import { applyServiceWorkerUpdate, type ServiceWorkerUpdateEvent } from "@/pwa";
+import { CreateProjectDialog } from "./create-project-dialog";
+import { type AppTab, tabIcon } from "./tab-icon";
 
 const tabs = ["overview", "plan", "wiki", "integrations", "plugins"] as const;
 type Tab = AppTab;
@@ -74,19 +97,10 @@ export function App() {
   const selectedTaskIdForLoad = selectedTask?.id ?? null;
   const selectedWikiPageIdForLoad = selectedWikiPage?.id ?? null;
   const messages = dictionaries[locale];
-
-  const stats = useMemo(() => {
-    const doneStatuses = new Set(taskStatuses.filter((status) => status.is_done).map((status) => status.id));
-    const archivedStatuses = new Set(taskStatuses.filter((status) => status.is_archived).map((status) => status.id));
-    const reviewStatus = taskStatuses.find((status) => status.id === "review" || /review/i.test(status.name));
-    const open = tasks.filter((task) => !doneStatuses.has(task.status) && !archivedStatuses.has(task.status)).length;
-    const review = tasks.filter((task) => task.status === reviewStatus?.id).length;
-    const done = tasks.filter((task) => doneStatuses.has(task.status)).length;
-    const overdue = tasks.filter(
-      (task) => task.due_on && !doneStatuses.has(task.status) && new Date(task.due_on) < new Date(),
-    ).length;
-    return { open, review, done, overdue };
-  }, [tasks, taskStatuses]);
+  const [createTaskOpen, setCreateTaskOpen] = useState(false);
+  const [createProjectOpen, setCreateProjectOpen] = useState(false);
+  const closeCreateTask = useCallback(() => setCreateTaskOpen(false), []);
+  const closeCreateProject = useCallback(() => setCreateProjectOpen(false), []);
 
   useEffect(() => {
     void boot();
@@ -153,12 +167,14 @@ export function App() {
       .catch((caught) => setError(caught instanceof Error ? caught.message : messages.overview.unknown));
   }, [selectedWikiPageIdForLoad, messages.overview.unknown]);
 
-  async function run(action: () => Promise<void>) {
+  async function run(action: () => Promise<void>): Promise<boolean> {
     try {
       setError(null);
       await action();
+      return true;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : messages.overview.unknown);
+      return false;
     }
   }
 
@@ -236,12 +252,12 @@ export function App() {
     if (workspace && nextProject) await run(async () => refreshProject(workspace.id, nextProject));
   }
 
-  async function createProject(event: FormEvent<HTMLFormElement>) {
+  async function createProject(event: FormEvent<HTMLFormElement>): Promise<boolean> {
     event.preventDefault();
-    if (!workspace) return;
+    if (!workspace) return false;
     const form = event.currentTarget;
     const body = Object.fromEntries(new FormData(form).entries());
-    await run(async () => {
+    return run(async () => {
       await api.createProject(workspace.id, body);
       form.reset();
       const nextProjects = await api.projects(workspace.id);
@@ -252,15 +268,16 @@ export function App() {
     });
   }
 
-  async function createTask(event: FormEvent<HTMLFormElement>) {
+  async function createTask(event: FormEvent<HTMLFormElement>): Promise<boolean> {
     event.preventDefault();
-    if (!project) return;
+    if (!project) return false;
     const form = event.currentTarget;
     const body = Object.fromEntries(new FormData(form).entries());
-    await run(async () => {
+    return run(async () => {
       await api.createTask(project.id, body);
       form.reset();
       await refreshProject();
+      setTab("overview");
     });
   }
 
@@ -468,53 +485,36 @@ export function App() {
   }
 
   if (loading) {
-    return (
-      <main className="loading-screen">
-        <Loader2 className="spin" size={32} />
-        <span>{messages.loading}</span>
-      </main>
-    );
+    return <LoadingScreen label={messages.loading} />;
   }
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand-mark">
-          <span className="flare-block" />
-          <div>
-            <strong>ProjectFlare</strong>
-            <small>{messages.appSubtitle}</small>
-          </div>
-        </div>
-
-        <nav className="nav-tabs" aria-label="Primary">
-          {tabs.map((item) => (
-            <button key={item} type="button" className={tab === item ? "active" : ""} onClick={() => setTab(item)}>
-              {tabIcon(item)}
-              <span>{messages.tabs[item]}</span>
-            </button>
-          ))}
-        </nav>
-
-        <section className="user-strip">
-          <small>{messages.signedIn}</small>
-          <strong>{me?.name}</strong>
-          <span>{me?.email}</span>
-        </section>
-      </aside>
-
-      <main className="workspace">
-        <header className="topbar">
-          <div>
-            <small>{workspace?.name ?? messages.noWorkspace}</small>
-            <h1>{project?.name ?? messages.createProjectTitle}</h1>
-            <p>{project?.description ?? messages.projectFallback}</p>
-          </div>
-          <div className="top-actions">
-            <label className="language-picker">
-              <span>{messages.language.label}</span>
-              <select
-                aria-label={messages.language.label}
+    <>
+      <AppShell
+        brand={<Brand name="ProjectFlare" tagline={messages.appSubtitle} />}
+        nav={
+          <NavMenu label="Primary">
+            {tabs.map((item) => (
+              <NavItem
+                key={item}
+                icon={tabIcon(item)}
+                label={messages.tabs[item]}
+                active={tab === item}
+                onClick={() => setTab(item)}
+              />
+            ))}
+          </NavMenu>
+        }
+        footer={<UserCard caption={messages.signedIn} name={me?.name} detail={me?.email} />}
+      >
+        <PageHeader
+          eyebrow={workspace?.name ?? messages.noWorkspace}
+          title={project?.name ?? messages.createProjectTitle}
+          description={project?.description ?? messages.projectFallback}
+          actions={
+            <>
+              <InlineSelect
+                label={messages.language.label}
                 value={locale}
                 onChange={(event) => setLocale(event.currentTarget.value as Locale)}
               >
@@ -523,58 +523,64 @@ export function App() {
                     {localeNames[localeOption]}
                   </option>
                 ))}
-              </select>
-            </label>
-            <span className="signal">
-              <Sparkles size={16} />
-              {project?.github_repository_url ? messages.githubLinked : messages.ready}
-            </span>
-            <button type="button" className="icon-button" onClick={() => void run(async () => refreshProject())}>
-              <RadioTower size={18} />
-            </button>
-          </div>
-        </header>
+              </InlineSelect>
+              <Badge size="md" icon={<Sparkles />}>
+                {project?.github_repository_url ? messages.githubLinked : messages.ready}
+              </Badge>
+              <IconButton
+                label={messages.overview.refresh}
+                icon={<RadioTower />}
+                onClick={() => void run(async () => refreshProject())}
+              />
+              <Button icon={<Plus />} disabled={!project} onClick={() => setCreateTaskOpen(true)}>
+                {messages.overview.newTask}
+              </Button>
+            </>
+          }
+        />
 
         {isOffline && (
-          <div className="toast warning" role="status">
+          <Toast tone="warning" live={true}>
             {messages.pwa.offline}
-          </div>
+          </Toast>
         )}
 
         {serviceWorkerUpdate && (
-          <div className="toast" role="status">
+          <Toast
+            live={true}
+            action={{ label: messages.pwa.updateNow, onClick: () => applyServiceWorkerUpdate(serviceWorkerUpdate) }}
+          >
             {messages.pwa.updateAvailable}
-            <button type="button" onClick={() => applyServiceWorkerUpdate(serviceWorkerUpdate)}>
-              {messages.pwa.updateNow}
-            </button>
-          </div>
+          </Toast>
         )}
 
         {(error || notice) && (
-          <div className={error ? "toast error" : "toast"}>
+          <Toast
+            tone={error ? "error" : "success"}
+            action={{ label: messages.dismiss, onClick: () => (error ? setError(null) : setNotice(null)) }}
+          >
             {error ?? notice}
-            <button type="button" onClick={() => (error ? setError(null) : setNotice(null))}>
-              {messages.dismiss}
-            </button>
-          </div>
+          </Toast>
         )}
 
-        <div className="project-switcher">
+        <TabBar
+          trailing={
+            <TabAction
+              label={messages.overview.newProject}
+              icon={<Plus />}
+              onClick={() => setCreateProjectOpen(true)}
+            />
+          }
+        >
           {projects.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={item.id === project?.id ? "active" : ""}
-              onClick={() => void selectProject(item.id)}
-            >
+            <TabItem key={item.id} active={item.id === project?.id} onClick={() => void selectProject(item.id)}>
               {item.name}
-            </button>
+            </TabItem>
           ))}
-        </div>
+        </TabBar>
 
         {tab === "overview" && (
           <Overview
-            stats={stats}
             tasks={tasks}
             statuses={taskStatuses}
             selectedTask={selectedTask}
@@ -584,8 +590,6 @@ export function App() {
             onSaveTask={saveTask}
             onCreateStatus={createTaskStatus}
             onSaveStatus={saveTaskStatus}
-            onCreateTask={createTask}
-            onCreateProject={createProject}
             onCreateComment={createComment}
             commentLimit={commentLimit}
             canLoadMoreComments={commentLimit < expandedCommentLimit && comments.length >= commentLimit}
@@ -641,7 +645,21 @@ export function App() {
             locale={locale}
           />
         )}
-      </main>
-    </div>
+      </AppShell>
+
+      <CreateTaskDialog
+        open={createTaskOpen}
+        onClose={closeCreateTask}
+        tasks={tasks}
+        onCreateTask={createTask}
+        messages={messages}
+      />
+      <CreateProjectDialog
+        open={createProjectOpen}
+        onClose={closeCreateProject}
+        onCreateProject={createProject}
+        messages={messages}
+      />
+    </>
   );
 }

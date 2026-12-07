@@ -1,0 +1,97 @@
+import type { Locale, Messages, Task, TaskStatusDefinition } from "@projectflare/admin";
+import {
+  EmptyState,
+  ProgressBar,
+  RowTitle,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeaderCell,
+  TablePlaceholder,
+  TableRow,
+  Text,
+} from "@projectflare/ui";
+import { DueDate } from "./due-date";
+import { PrioritySelect } from "./priority-select";
+import { StatusSelect } from "./status-select";
+import { TaskChips } from "./task-chips";
+import type { DueState } from "./task-filters";
+import { statusColor } from "./task-tree";
+
+export function TaskList(props: {
+  tasks: Array<{ task: Task; depth: number }>;
+  statuses: TaskStatusDefinition[];
+  selectedTask: Task | null;
+  dueState(task: Task): DueState;
+  onSelectTask(id: string): void;
+  onSaveTask(task: Task, patch: Partial<Task>): Promise<void>;
+  messages: Messages;
+  locale: Locale;
+}) {
+  if (!props.tasks.length) return <EmptyState>{props.messages.overview.emptyStatus}</EmptyState>;
+
+  return (
+    <Table label={props.messages.overview.tasks}>
+      <TableHead>
+        <TableHeaderCell primary={true}>{props.messages.overview.columnTitle}</TableHeaderCell>
+        <TableHeaderCell width="sm">{props.messages.overview.columnStatus}</TableHeaderCell>
+        <TableHeaderCell width="xs" hideWhenNarrow="sm">
+          {props.messages.overview.columnPriority}
+        </TableHeaderCell>
+        <TableHeaderCell width="md" hideWhenNarrow="sm">
+          {props.messages.overview.assignee}
+        </TableHeaderCell>
+        <TableHeaderCell width="xs" hideWhenNarrow="md">
+          {props.messages.overview.columnProgress}
+        </TableHeaderCell>
+        <TableHeaderCell width="xs">{props.messages.overview.columnDue}</TableHeaderCell>
+      </TableHead>
+      <TableBody>
+        {props.tasks.map(({ task, depth }) => {
+          const selected = props.selectedTask?.id === task.id;
+          return (
+            <TableRow key={task.id} selected={selected} accentColor={statusColor(task, props.statuses)}>
+              <TableCell primary={true}>
+                <RowTitle
+                  title={task.title}
+                  depth={depth}
+                  active={selected}
+                  onClick={() => props.onSelectTask(task.id)}
+                >
+                  <TaskChips task={task} hideAssignee={true} />
+                </RowTitle>
+              </TableCell>
+              <TableCell>
+                <StatusSelect
+                  task={task}
+                  statuses={props.statuses}
+                  onSaveTask={props.onSaveTask}
+                  messages={props.messages}
+                />
+              </TableCell>
+              <TableCell tight={true} hideWhenNarrow="sm">
+                <PrioritySelect task={task} onSaveTask={props.onSaveTask} messages={props.messages} />
+              </TableCell>
+              <TableCell hideWhenNarrow="sm">
+                {task.assignee_name ? (
+                  <Text size="sm" tone="muted" truncate={true}>
+                    {task.assignee_name}
+                  </Text>
+                ) : (
+                  <TablePlaceholder />
+                )}
+              </TableCell>
+              <TableCell hideWhenNarrow="md">
+                <ProgressBar value={task.progress} />
+              </TableCell>
+              <TableCell>
+                <DueDate value={task.due_on} state={props.dueState(task)} locale={props.locale} />
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}

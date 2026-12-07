@@ -188,12 +188,22 @@ The MCP descriptors intentionally live in core because they are a product contra
 React admin UI:
 
 ```txt
-apps/web/src/App.tsx          # data loading, route/tab state, event wiring
-apps/web/src/views.tsx        # Overview, Plan, Wiki, Integrations, Plugins
-apps/web/src/MarkdownEditor.tsx # Lexical editor that imports/exports Markdown
-apps/web/src/components.tsx   # shared presentational primitives
-packages/admin/src/*          # API client, DTO types, locale catalogs
+apps/web/src/app/                    # app shell: data loading, tab state, event wiring, toasts
+apps/web/src/features/<tab>/         # one folder per tab (overview, plan, wiki, integrations, plugins)
+apps/web/src/shared/markdown-editor/ # Lexical editor that imports/exports Markdown
+apps/web/src/shared/attachments/     # attachment grid and cards shared by tasks and wiki
+packages/ui/src/<component>/         # The only place Tailwind is written: layout, typography, controls, shell, editor
+packages/admin/src/*                 # API client, DTO types, locale catalogs
 ```
+
+Tailwind CSS v4 is an implementation detail of `@projectflare/ui`. The theme tokens live in `packages/ui/src/styles.css`, which the app imports as `@projectflare/ui/styles.css`.
+
+- `apps/web` never writes `className`, `style` or Tailwind classes. It composes `@projectflare/ui` components and passes meaning-based props only (`variant`, `size`, `tone`, `gap`, `layout`, ...).
+- UI components accept no `className` or arbitrary values. When a screen needs a new look, add a prop or a component to `packages/ui` instead of styling in the app.
+- `test/ui-boundary.test.ts` fails if styling leaks into `apps/web/src`.
+- E2E tests select by role and accessible name (`row`, `region`, `article`), not by CSS classes.
+
+Components are colocated with the feature that uses them, file names are kebab-case (enforced by Biome), and imports use the `@/` alias for `apps/web/src` and the `@projectflare/ui` / `@projectflare/admin` workspace packages.
 
 API responses are camelCase at the HTTP boundary. The admin client adapts them back into the current UI model while the D1 adapters keep snake_case close to SQL.
 
@@ -214,5 +224,4 @@ When adding or changing behavior:
 
 ## Next Extraction Targets
 
-- Optional: split `apps/web/src/views.tsx` into per-tab files once each view grows further
 - Optional: move remaining GitHub event lookup and webhook signature receipt details behind smaller ports
