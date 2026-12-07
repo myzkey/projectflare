@@ -47,17 +47,25 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
         .bind(channel.id, channel.project_id, channel.name, channel.channel_type, channel.target_url, channel.enabled)
         .run();
     },
-    listNotifications: async (projectId, limit) => {
+    listNotifications: async (projectId, limit, before) => {
       if (!env.DB) return [];
 
       const { results } = await env.DB.prepare(
         `SELECT *
          FROM notifications
          WHERE project_id = ?
-         ORDER BY created_at DESC
+           AND (? IS NULL OR created_at < ? OR (created_at = ? AND id < ?))
+         ORDER BY created_at DESC, id DESC
          LIMIT ?`,
       )
-        .bind(projectId, limit)
+        .bind(
+          projectId,
+          before?.createdAt ?? null,
+          before?.createdAt ?? null,
+          before?.createdAt ?? null,
+          before?.id ?? null,
+          limit,
+        )
         .all<Notification>();
 
       return results;

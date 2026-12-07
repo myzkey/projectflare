@@ -1,0 +1,16 @@
+export const ganttJa = {
+  title: "ガントチャート",
+  scale: {
+    label: "表示単位",
+    day: "日",
+    week: "週",
+    month: "月",
+  },
+  today: "今日",
+  showUndated: "期間未設定も表示",
+  undated: "期間未設定",
+  empty: "期間が設定されたタスクはありません。開始日か期限日を設定すると表示されます。",
+  datedCount: "{{total}} 件中 {{dated}} 件に期間あり",
+  dragHint: "バーをドラッグすると期間を移動、両端をドラッグすると開始日・期限日を変更できます。",
+  dependencies: "依存関係",
+} as const;

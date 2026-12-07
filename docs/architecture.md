@@ -185,21 +185,73 @@ packages/core/src/mcp-api/schema.ts
 
 The MCP descriptors intentionally live in core because they are a product contract, not an implementation detail of the Cloudflare Worker.
 
-React admin UI:
+React admin UI, laid out with [Feature-Sliced Design](https://feature-sliced.design):
 
 ```txt
-apps/web/src/App.tsx          # data loading, route/tab state, event wiring
-apps/web/src/views.tsx        # Overview, Plan, Wiki, Integrations, Plugins
-apps/web/src/MarkdownEditor.tsx # Lexical editor that imports/exports Markdown
-apps/web/src/components.tsx   # shared presentational primitives
-packages/admin/src/*          # API client, DTO types, locale catalogs
+apps/web/src/app/        # providers (TanStack Query, i18next, nuqs) and the router
+apps/web/src/pages/      # one slice per page: projects, overview, tasks (list + board), task, plan, wiki, integrations, plugins
+apps/web/src/widgets/    # composed blocks: app-layout, task-list, task-board, task-detail, activity-feed, gantt-chart
+apps/web/src/features/   # user actions: change-task-status, edit-task, add-comment, link-tasks, edit-wiki-page, ...
+apps/web/src/entities/   # business data: task, project, comment, attachment, notification, wiki-page, dependency, integration, plugin
+apps/web/src/shared/     # api (client + query client), i18n (typed adapter), routing, lib (dates, toast, pwa)
+packages/ui/src/<component>/  # The only place Tailwind is written: layout, typography, controls, shell, editor
+packages/admin/src/*          # API client and DTO types
 ```
+
+- A layer imports only from the layers below it (`app → pages → widgets → features → entities → shared`), and another slice only through its `index.ts`. Entities that need each other use `entities/<slice>/@x/<consumer>.ts`. `test/architecture.test.ts` checks these rules.
+- Each slice owns its server state as TanStack Query hooks in `api/` (`useTasks`, `useUpdateTask`, ...). Everything loaded for a project has a key starting with `["projects", projectId]`, so a mutation reloads the project with one invalidation. Failed requests show in the app's toast (`shared/lib/notify.ts`).
+- Moving a task (status, priority, dates, board drag) updates the cache first and rolls back if the request fails.
+
+Translations follow a typed i18next design:
+
+- Each slice that shows text has `i18n/ja.ts`, `i18n/en.ts`, `i18n/other-locales.ts` and an `index.ts` that declares its namespace with `defineNamespace` (e.g. `entities/task/i18n` → `taskNs`). There is no central catalog; `shared/i18n/common` holds the words every slice uses.
+- Japanese is the source of truth (`as const`). English is checked with `satisfies TranslationOf<typeof taskJa>`, so a missing or extra key fails the type check. The other 16 locales translate what they can (`OtherLocaleTranslations`) and fall back to English.
+- Components call `useAppTranslation(taskNs)`; only `shared/i18n` talks to i18next. Keys are typed dotted paths (`t("field.title")`), and a text with `{{variables}}` requires them (`t("count", { count })`). Use another namespace's words with a second hook (`const { t: commonT } = useAppTranslation(commonNs)`).
+- Plurals use i18next suffixes on top of the Japanese key (`count_one` in English). `test/i18n-resources.test.ts` checks that every locale uses Japanese's keys and the same `{{variables}}`.
+- The language is detected from the saved choice or the browser, saved in `localStorage` (`projectflare.locale`), and sets `<html lang dir>` for RTL languages.
+
+Tailwind CSS v4 is an implementation detail of `@projectflare/ui`. The theme tokens live in `packages/ui/src/styles.css`, which the app imports as `@projectflare/ui/styles.css`.
+
+- `apps/web` never writes `className`, `style` or Tailwind classes. It composes `@projectflare/ui` components and passes meaning-based props only (`variant`, `size`, `tone`, `gap`, `layout`, ...).
+- UI components accept no `className` or arbitrary values. When a screen needs a new look, add a prop or a component to `packages/ui` instead of styling in the app.
+- `test/ui-boundary.test.ts` fails if styling leaks into `apps/web/src`.
+- E2E tests select by role and accessible name (`row`, `region`, `article`), not by CSS classes.
+
+Components are colocated in the slice that uses them, file names are kebab-case (enforced by Biome), and imports use the `@/` alias for `apps/web/src` and the `@projectflare/ui` / `@projectflare/admin` workspace packages.
+
+Screen state lives in the URL so pages can be reloaded, shared and navigated with back/forward:
+
+- The page, project and task are in the path (`apps/web/src/shared/routing/routes.ts`): `/projects`, `/projects/:projectId` (overview), `/projects/:projectId/{tasks,board,gantt,wiki,integrations,plugins}` and `/projects/:projectId/tasks/:taskId` (task detail). The Worker serves `index.html` for these paths (`not_found_handling = "single-page-application"`).
+- Per-page state (task filter, search, page number, Gantt scale, integrations tab, selected wiki page, the task open in the board's drawer) is in the query string through [nuqs](https://nuqs.dev). Moving to another page drops it.
+
+Comments and notifications load in pages from newest to oldest. The client asks for one more item than it shows to know whether "Load more" is needed, and continues with `?before=<created_at>&beforeId=<id>` (a keyset cursor, so new items do not shift the pages).
 
 API responses are camelCase at the HTTP boundary. The admin client adapts them back into the current UI model while the D1 adapters keep snake_case close to SQL.
 
 The editor UI uses Lexical for rich editing, Markdown shortcuts, history, links, lists, quotes, headings, and code blocks. Persistence stays Markdown-first so D1 records and webhook/API payloads remain portable text.
 Attachment cards dispatch Markdown snippets to the target Lexical editor through `INSERT_MARKDOWN_SNIPPET_COMMAND`, keeping uploaded media insertion as Markdown text rather than a storage-specific editor node.
 Comment and wiki editors also listen for pasted or dropped image/video files, upload them through the same attachment API, refresh the attachment list, and dispatch the returned Markdown snippets into the current editor.
+
+## Members And Permissions
+
+```txt
+packages/core/src/domain/access.ts                       # roles and the rules between them (pure)
+packages/core/src/ports/members.ts                       # MemberRepository and InvitationMailer ports
+packages/core/src/application/usecases/manage-members.ts # members, project members, invitations, sign-in admission
+packages/cloudflare/src/infrastructure/cloudflare/d1/member-repository.ts  # D1 adapter
+packages/cloudflare/src/infrastructure/cloudflare/mail/invitation-mailer.ts # Email Service adapter
+packages/core/src/ports/users.ts                          # UserRepository: sign-in records, own profile
+packages/core/src/application/usecases/manage-profile.ts  # renaming yourself
+packages/cloudflare/src/infrastructure/cloudflare/d1/user-repository.ts    # D1 adapter
+packages/cloudflare/src/presentation/http/access-control.ts # who may call each /api route
+packages/cloudflare/src/presentation/http/member-routes.ts  # HTTP for members and invitations
+```
+
+- The router signs the user in, then `authorizeApiRoute` checks the route's rule before any handler runs. Routes are deny-by-default: a route without a rule answers 404.
+- A project is invisible (404) to people outside it; a role that is too low gets 403.
+- A user's name is set from Cloudflare Access when they first sign in; after that it is theirs to change on `/account` (`PATCH /api/me`), and later sign-ins keep it.
+- Finer rules (only owners touch owners, keep one owner, a project admin may invite only into their project) live in the use cases, so they hold for any caller.
+- Project and workspace responses carry `my_role`, which the web app uses (`usePermissions` in `entities/project`) to hide what the server would refuse.
 
 ## Refactoring Rule
 
@@ -214,5 +266,4 @@ When adding or changing behavior:
 
 ## Next Extraction Targets
 
-- Optional: split `apps/web/src/views.tsx` into per-tab files once each view grows further
 - Optional: move remaining GitHub event lookup and webhook signature receipt details behind smaller ports

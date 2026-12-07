@@ -41,21 +41,3 @@ export async function resolveTaskMilestoneId(
     .run();
   return id;
 }
-
-export async function resolveTaskAssigneeId(env: Env, nameOrEmail: string | null | undefined): Promise<string | null> {
-  const normalized = nameOrEmail?.trim();
-  if (!normalized || !env.DB) return null;
-
-  const existing = await env.DB.prepare(
-    "SELECT id FROM users WHERE email = ? OR name = ? ORDER BY created_at ASC LIMIT 1",
-  )
-    .bind(normalized, normalized)
-    .first<{ id: string }>();
-  if (existing) return existing.id;
-
-  const email = normalized.includes("@") ? normalized : `${slugify(normalized)}@projectflare.local`;
-  const name = normalized.includes("@") ? normalized.split("@")[0] : normalized;
-  const id = stableId("usr", email);
-  await env.DB.prepare("INSERT OR IGNORE INTO users (id, email, name) VALUES (?, ?, ?)").bind(id, email, name).run();
-  return id;
-}

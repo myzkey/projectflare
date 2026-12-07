@@ -1,14 +1,76 @@
+export type WorkspaceRole = "owner" | "admin" | "member";
+export type ProjectRole = "admin" | "editor" | "viewer";
+
 export type AccessUser = {
   id: string;
   email: string;
   name: string;
   group: string | null;
+  /** The organizations the user belongs to; empty until someone invites them. */
+  workspaces?: { id: string; role: WorkspaceRole }[];
 };
 
 export type Workspace = {
   id: string;
   name: string;
   slug: string;
+  /** The signed-in user's role in this organization. */
+  my_role?: WorkspaceRole | null;
+};
+
+export type WorkspaceMember = {
+  user_id: string;
+  email: string;
+  name: string | null;
+  role: WorkspaceRole;
+  created_at: string;
+};
+
+export type ProjectMember = {
+  user_id: string;
+  email: string;
+  name: string | null;
+  role: ProjectRole;
+  workspace_role: WorkspaceRole;
+  created_at: string;
+};
+
+export type Invitation = {
+  id: string;
+  workspace_id: string;
+  workspace_name?: string;
+  email: string;
+  role: "admin" | "member";
+  project_id: string | null;
+  project_name?: string | null;
+  project_role: ProjectRole | null;
+  invited_by_name?: string | null;
+  expires_at: string;
+  created_at: string;
+};
+
+export type InvitationResult = {
+  /** "added": the person was already in the organization and joined the project directly. */
+  status: "invited" | "added";
+  invitation: Invitation | null;
+  /** The link to share by hand when the email was not sent. */
+  invite_url: string | null;
+  email_sent: boolean;
+};
+
+export type InvitationPreview = Pick<
+  Invitation,
+  | "workspace_name"
+  | "project_name"
+  | "email"
+  | "role"
+  | "project_role"
+  | "invited_by_name"
+  | "expires_at"
+  | "project_id"
+> & {
+  /** The signed-in user already joined with this invitation (signing in accepts it). */
+  joined: boolean;
 };
 
 export type Project = {
@@ -21,6 +83,8 @@ export type Project = {
   starts_on: string | null;
   due_on: string | null;
   github_repository_url: string | null;
+  /** The signed-in user's role in this project (organization admins are admins everywhere). */
+  my_role?: ProjectRole | null;
 };
 
 export type TaskStatus = string;

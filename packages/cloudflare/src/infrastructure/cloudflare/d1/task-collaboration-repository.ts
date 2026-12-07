@@ -59,10 +59,18 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
          FROM task_comments c
          LEFT JOIN users u ON u.id = c.author_user_id
          WHERE c.task_id = ?
-         ORDER BY c.created_at DESC
+           AND (? IS NULL OR c.created_at < ? OR (c.created_at = ? AND c.id < ?))
+         ORDER BY c.created_at DESC, c.id DESC
          LIMIT ?`,
       )
-        .bind(taskId, options.limit)
+        .bind(
+          taskId,
+          options.before?.createdAt ?? null,
+          options.before?.createdAt ?? null,
+          options.before?.createdAt ?? null,
+          options.before?.id ?? null,
+          options.limit,
+        )
         .all<TaskComment>();
       return results;
     },

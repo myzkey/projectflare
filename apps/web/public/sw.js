@@ -1,12 +1,15 @@
-const VERSION = "projectflare-v1";
+const VERSION = "projectflare-v3";
 const APP_SHELL_CACHE = `${VERSION}-shell`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 const SHELL_ASSETS = [
   "/",
   "/site.webmanifest",
+  "/favicon.ico",
+  "/favicon.svg",
   "/favicon.png",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/icons/icon-maskable-512.png",
   "/icons/apple-touch-icon.png",
 ];
 

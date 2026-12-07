@@ -1,0 +1,16 @@
+export const wikiJa = {
+  pages: "ページ",
+  pageCount: "{{count}} ページ",
+  revisionCount: "{{count}} 件の履歴",
+  pageTitle: "ページタイトル",
+  slug: "スラッグ",
+  markdownBody: "Markdown 本文",
+  savePage: "ページを保存",
+  revisions: "更新履歴",
+  history: "履歴",
+  lastEdited: "{{date}} に {{author}} が更新",
+  noRevisions: "まだ履歴はありません。",
+  newPage: "新規ページ",
+  editPage: "ページを編集",
+  emptyPage: "このページはまだ空です。「編集」から書けます。",
+} as const;

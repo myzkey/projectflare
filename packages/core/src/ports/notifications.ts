@@ -1,4 +1,5 @@
 import type { Notification, NotificationChannel } from "../domain/notification";
+import type { Cursor } from "./pagination";
 
 export type ProjectNotificationInput = {
   title: string;
@@ -9,7 +10,7 @@ export type ProjectNotificationInput = {
 export type NotificationRepository = {
   listChannels(projectId: string): Promise<NotificationChannel[]>;
   createChannel(channel: NotificationChannel): Promise<void>;
-  listNotifications(projectId: string, limit: number): Promise<Notification[]>;
+  listNotifications(projectId: string, limit: number, before?: Cursor | null): Promise<Notification[]>;
   createNotification(notification: Notification): Promise<void>;
   markRead(notificationId: string): Promise<void>;
 };

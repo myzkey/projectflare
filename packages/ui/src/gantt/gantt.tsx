@@ -1,0 +1,423 @@
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { cn } from "../lib/cn";
+import { dateOf, dayNumber, dayWidth, type GanttScale, headerRows, todayNumber, visibleRange } from "./gantt-scale";
+
+export type { GanttScale } from "./gantt-scale";
+
+export type GanttRow = {
+  id: string;
+  label: string;
+  /** Nesting level, for indenting child tasks. */
+  depth?: number;
+  /** YYYY-MM-DD. */
+  start?: string | null;
+  /** YYYY-MM-DD, inclusive. */
+  end?: string | null;
+  /** 0–100. */
+  progress?: number;
+  /** Any CSS color for the bar. */
+  color?: string;
+  /** Emphasize the bar, e.g. when overdue. */
+  alert?: boolean;
+};
+
+/** "to" cannot start before "from" ends. */
+export type GanttLink = { from: string; to: string };
+
+export type GanttProps = {
+  label: string;
+  rows: GanttRow[];
+  links?: GanttLink[];
+  scale?: GanttScale;
+  /** BCP 47 locale for date labels. */
+  locale: string;
+  todayLabel: string;
+  undatedLabel: string;
+  onRowClick?(id: string): void;
+  /**
+   * Makes bars draggable: drag a bar to move it, or its edges to change the start or end.
+   * Called once on drop with the new YYYY-MM-DD dates (null keeps a date unset).
+   */
+  onRowChange?(id: string, dates: { start: string | null; end: string | null }): void;
+  /** Accessible description of how to drag bars. */
+  dragHint?: string;
+};
+
+type DragMode = "move" | "start" | "end";
+type Drag = { id: string; mode: DragMode; pointerId: number; originX: number; delta: number; moved: boolean };
+
+const isoDate = (day: number) => dateOf(day).toISOString().slice(0, 10);
+
+/** The bar's days after moving `mode` by `delta` days. */
+function shifted(from: number, to: number, mode: DragMode, delta: number) {
+  if (mode === "move") return { from: from + delta, to: to + delta };
+  if (mode === "start") return { from: Math.min(from + delta, to), to };
+  return { from, to: Math.max(to + delta, from) };
+}
+
+/** Width of the task-name column: narrower when the chart itself is narrow. */
+const labelWidths = { wide: 240, narrow: 150 };
+const narrowBelow = 640;
+const rowHeight = 40;
+const barInset = 11;
+
+type Placed = { row: GanttRow; index: number; from: number; to: number } | { row: GanttRow; index: number };
+
+export function Gantt({
+  label,
+  rows,
+  links = [],
+  scale = "day",
+  locale,
+  todayLabel,
+  undatedLabel,
+  onRowClick,
+  onRowChange,
+  dragHint,
+}: GanttProps) {
+  const hintId = useId();
+  const [drag, setDrag] = useState<Drag | null>(null);
+  // Dates dropped but not yet confirmed by new rows, so bars do not jump back while saving.
+  const [pending, setPending] = useState<Record<string, { from: number; to: number }>>({});
+  // biome-ignore lint/correctness/useExhaustiveDependencies: new rows from the server replace pending dates
+  useEffect(() => setPending({}), [rows]);
+  const scrollRef = useRef<HTMLElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  const labelWidth = narrow ? labelWidths.narrow : labelWidths.wide;
+
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => setNarrow(entry.contentRect.width < narrowBelow));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const markerId = useId();
+  const today = todayNumber();
+  const unit = dayWidth[scale];
+
+  const basePlaced = useMemo<Placed[]>(
+    () =>
+      rows.map((row, index) => {
+        const start = row.start ? dayNumber(row.start) : null;
+        const end = row.end ? dayNumber(row.end) : null;
+        if (start === null && end === null) return { row, index };
+        const from = start ?? (end as number);
+        const to = Math.max(from, end ?? from);
+        return { row, index, from, to };
+      }),
+    [rows],
+  );
+  const placed = useMemo<Placed[]>(
+    () =>
+      basePlaced.map((item) => {
+        if (!("from" in item)) return item;
+        if (drag?.id === item.row.id) return { ...item, ...shifted(item.from, item.to, drag.mode, drag.delta) };
+        const saved = pending[item.row.id];
+        return saved ? { ...item, ...saved } : item;
+      }),
+    [basePlaced, drag, pending],
+  );
+
+  const range = useMemo(
+    () =>
+      visibleRange(
+        basePlaced.flatMap((item) => ("from" in item ? [item.from, item.to] : [])),
+        today,
+        scale,
+      ),
+    [basePlaced, today, scale],
+  );
+  const header = useMemo(() => headerRows(range.start, range.length, scale, locale), [range, scale, locale]);
+  const timelineWidth = range.length * unit;
+  const x = (day: number) => (day - range.start) * unit;
+  const todayX = x(today) + unit / 2;
+
+  // When the chart opens or the scale changes, show today if it falls within the scheduled work,
+  // otherwise the start of the earliest task.
+  const scheduled = basePlaced.flatMap((item) => ("from" in item ? [item.from, item.to] : []));
+  const firstDay = scheduled.length ? Math.min(...scheduled) : today;
+  const lastDay = scheduled.length ? Math.max(...scheduled) : today;
+  const focusX = today >= firstDay && today <= lastDay ? todayX : x(firstDay);
+  const focusRatio = focusX === todayX ? 1 / 3 : 0;
+  useEffect(() => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const target = Math.max(0, focusX - (element.clientWidth - labelWidth) * focusRatio - 2 * unit);
+    const rtl = getComputedStyle(element).direction === "rtl";
+    element.scrollLeft = rtl ? -target : target;
+  }, [focusX, focusRatio, labelWidth, unit]);
+
+  const rtl = () => (scrollRef.current ? getComputedStyle(scrollRef.current).direction === "rtl" : false);
+
+  const commit = (item: Placed, mode: DragMode, delta: number) => {
+    if (!("from" in item) || !onRowChange || delta === 0) return;
+    const next = shifted(item.from, item.to, mode, delta);
+    setPending((current) => ({ ...current, [item.row.id]: next }));
+    onRowChange(item.row.id, {
+      start: item.row.start ? isoDate(next.from) : null,
+      end: item.row.end ? isoDate(next.to) : null,
+    });
+  };
+
+  const startDrag = (event: PointerEvent<HTMLElement>, item: Placed) => {
+    if (!onRowChange || event.button !== 0) return;
+    const edge = (event.target as HTMLElement).dataset.edge as DragMode | undefined;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setDrag({
+      id: item.row.id,
+      mode: edge ?? "move",
+      pointerId: event.pointerId,
+      originX: event.clientX,
+      delta: 0,
+      moved: false,
+    });
+  };
+
+  const moveDrag = (event: PointerEvent<HTMLElement>) => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = (event.clientX - drag.originX) * (rtl() ? -1 : 1);
+    const delta = Math.round(dx / unit);
+    const moved = drag.moved || Math.abs(dx) > 3;
+    if (delta !== drag.delta || moved !== drag.moved) setDrag({ ...drag, delta, moved });
+  };
+
+  const endDrag = (event: PointerEvent<HTMLElement>, item: Placed) => {
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    setDrag(null);
+    const base = basePlaced[item.index];
+    if (drag.moved) commit(base, drag.mode, drag.delta);
+    else onRowClick?.(item.row.id);
+  };
+
+  const keyDrag = (event: KeyboardEvent<HTMLElement>, item: Placed) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onRowClick?.(item.row.id);
+      return;
+    }
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    const forward = (event.key === "ArrowRight") !== rtl();
+    commit(placed[item.index], event.shiftKey ? "end" : "move", forward ? 1 : -1);
+  };
+
+  const byId = new Map(placed.map((item) => [item.row.id, item]));
+  const arrows = links.flatMap((link) => {
+    const from = byId.get(link.from);
+    const to = byId.get(link.to);
+    if (!from || !to || !("from" in from) || !("from" in to)) return [];
+    const x1 = x(from.to + 1);
+    const y1 = from.index * rowHeight + rowHeight / 2;
+    const x2 = x(to.from);
+    const y2 = to.index * rowHeight + rowHeight / 2;
+    const elbow =
+      x2 - x1 >= 16 ? `H ${x2 - 8}` : `h 8 V ${y1 + (y2 > y1 ? rowHeight / 2 : -rowHeight / 2)} H ${x2 - 8}`;
+    return [{ key: `${link.from}-${link.to}`, d: `M ${x1} ${y1} ${elbow} V ${y2} H ${x2 - 1}` }];
+  });
+
+  const gridLines = header.bottom.map((segment) => segment.offset * unit);
+  const weekends = scale === "day" ? header.bottom.filter((segment) => segment.weekend) : [];
+
+  return (
+    <figure
+      aria-label={label}
+      ref={scrollRef}
+      className="relative m-0 max-h-[70vh] overflow-auto rounded-lg border border-zinc-200 bg-white"
+    >
+      <div className="relative" style={{ width: labelWidth + timelineWidth }}>
+        {/* Header */}
+        <div className="sticky top-0 z-20 flex border-b border-zinc-200 bg-zinc-50">
+          <div
+            className="sticky start-0 z-10 shrink-0 border-e border-zinc-200 bg-zinc-50"
+            style={{ width: labelWidth }}
+          />
+          <div className="relative h-14 shrink-0" style={{ width: timelineWidth }}>
+            {header.top.map((segment) => (
+              <span
+                key={segment.key}
+                className="absolute top-0 flex h-7 items-center truncate border-s border-zinc-200 px-2 text-xs font-medium text-zinc-700"
+                style={{ insetInlineStart: segment.offset * unit, width: segment.span * unit }}
+              >
+                {segment.label}
+              </span>
+            ))}
+            {header.bottom.map((segment) => (
+              <span
+                key={segment.key}
+                className={cn(
+                  "absolute bottom-0 flex h-7 items-center justify-center truncate border-s border-t border-zinc-200 text-[11px] text-zinc-500 tabular-nums",
+                  segment.weekend && "bg-zinc-100/80 text-zinc-400",
+                )}
+                style={{ insetInlineStart: segment.offset * unit, width: segment.span * unit }}
+              >
+                {segment.span * unit >= 18 ? segment.label : ""}
+              </span>
+            ))}
+            <span
+              className="absolute bottom-0.5 z-10 -translate-x-1/2 rounded-full bg-brand-500 px-1.5 text-[10px] leading-4 font-semibold text-white rtl:translate-x-1/2"
+              style={{ insetInlineStart: todayX }}
+            >
+              {todayLabel}
+            </span>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="relative">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0"
+            style={{ insetInlineStart: labelWidth, width: timelineWidth }}
+          >
+            {weekends.map((segment) => (
+              <span
+                key={segment.key}
+                className="absolute inset-y-0 bg-zinc-50"
+                style={{ insetInlineStart: segment.offset * unit, width: segment.span * unit }}
+              />
+            ))}
+            {gridLines.map((offset) => (
+              <span key={offset} className="absolute inset-y-0 w-px bg-zinc-100" style={{ insetInlineStart: offset }} />
+            ))}
+            <span className="absolute inset-y-0 w-0.5 bg-brand-500/60" style={{ insetInlineStart: todayX - 1 }} />
+            <svg
+              aria-hidden="true"
+              className="absolute inset-0 overflow-visible rtl:-scale-x-100"
+              width={timelineWidth}
+              height={rows.length * rowHeight}
+            >
+              <defs>
+                <marker
+                  id={markerId}
+                  viewBox="0 0 8 8"
+                  refX="7"
+                  refY="4"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto"
+                >
+                  <path d="M0,0 L8,4 L0,8 z" className="fill-zinc-400" />
+                </marker>
+              </defs>
+              {arrows.map((arrow) => (
+                <path
+                  key={arrow.key}
+                  d={arrow.d}
+                  className="fill-none stroke-zinc-400"
+                  strokeWidth={1.25}
+                  markerEnd={`url(#${markerId})`}
+                />
+              ))}
+            </svg>
+          </div>
+
+          <ol>
+            {placed.map((item) => {
+              const dated = "from" in item;
+              const progress = Math.max(0, Math.min(100, item.row.progress ?? 0));
+              const color = item.row.color ?? "var(--color-brand-500)";
+              const milestone = !(item.row.start && item.row.end);
+              return (
+                <li key={item.row.id} className="group/row flex hover:bg-zinc-50/60" style={{ height: rowHeight }}>
+                  <div
+                    className="sticky start-0 z-10 flex shrink-0 items-center gap-2 border-e border-b border-zinc-100 border-e-zinc-200 bg-white pe-3 group-last/row:border-b-0"
+                    style={{ width: labelWidth, paddingInlineStart: 12 + (item.row.depth ?? 0) * 14 }}
+                  >
+                    {onRowClick ? (
+                      <button
+                        type="button"
+                        className="min-w-0 cursor-pointer truncate text-start text-[13px] font-medium text-zinc-800 hover:text-brand-700"
+                        onClick={() => onRowClick(item.row.id)}
+                      >
+                        {item.row.label}
+                      </button>
+                    ) : (
+                      <span className="min-w-0 truncate text-[13px] font-medium text-zinc-800">{item.row.label}</span>
+                    )}
+                    {!dated && <small className="ms-auto shrink-0 text-[11px] text-zinc-400">{undatedLabel}</small>}
+                  </div>
+                  <div
+                    className="relative shrink-0 border-b border-zinc-100 group-last/row:border-b-0"
+                    style={{ width: timelineWidth }}
+                  >
+                    {"from" in item && (
+                      <button
+                        type="button"
+                        aria-label={`${item.row.label}: ${isoDate(item.from)} – ${isoDate(item.to)}`}
+                        aria-describedby={onRowChange && dragHint ? hintId : undefined}
+                        title={`${item.row.label} (${isoDate(item.from)} – ${isoDate(item.to)}, ${progress}%)`}
+                        className={cn(
+                          "group/bar absolute touch-none outline-none focus-visible:ring-3 focus-visible:ring-brand-500/40",
+                          onRowChange ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+                          drag?.id === item.row.id && "z-10 opacity-90 shadow-md",
+                          milestone
+                            ? "size-3 rotate-45 rounded-[2px] bg-(--bar) shadow-xs"
+                            : "overflow-hidden rounded-md bg-[color-mix(in_oklab,var(--bar)_30%,white)] shadow-xs ring-1 ring-[color-mix(in_oklab,var(--bar)_45%,white)] ring-inset",
+                          item.row.alert && "ring-2 ring-red-500",
+                        )}
+                        style={
+                          milestone
+                            ? ({
+                                "--bar": color,
+                                insetInlineStart: x(item.from) + unit / 2 - 6,
+                                top: rowHeight / 2 - 6,
+                              } as CSSProperties)
+                            : ({
+                                "--bar": color,
+                                insetInlineStart: x(item.from) + 1,
+                                width: Math.max(unit, (item.to - item.from + 1) * unit) - 2,
+                                top: barInset,
+                                bottom: barInset,
+                              } as CSSProperties)
+                        }
+                        onPointerDown={(event) => startDrag(event, item)}
+                        onPointerMove={moveDrag}
+                        onPointerUp={(event) => endDrag(event, item)}
+                        onPointerCancel={() => setDrag(null)}
+                        onKeyDown={(event) => keyDrag(event, item)}
+                      >
+                        {!milestone && (
+                          <span
+                            className="pointer-events-none block h-full bg-(--bar)"
+                            style={{ width: `${progress}%` }}
+                          />
+                        )}
+                        {!milestone && onRowChange && (
+                          <>
+                            <span
+                              data-edge="start"
+                              className="absolute inset-y-0 start-0 w-2 cursor-ew-resize opacity-0 group-hover/bar:bg-black/15 group-hover/bar:opacity-100"
+                            />
+                            <span
+                              data-edge="end"
+                              className="absolute inset-y-0 end-0 w-2 cursor-ew-resize opacity-0 group-hover/bar:bg-black/15 group-hover/bar:opacity-100"
+                            />
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </div>
+      {onRowChange && dragHint && (
+        <p id={hintId} className="sr-only">
+          {dragHint}
+        </p>
+      )}
+    </figure>
+  );
+}

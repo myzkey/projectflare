@@ -1,5 +1,6 @@
 import { ApplicationError } from "../../domain/errors";
 import type { TaskComment, TaskDependency } from "../../domain/task-collaboration";
+import type { Cursor } from "../../ports/pagination";
 import type { TaskCollaborationUseCasePorts } from "../../ports/task-collaboration";
 
 export async function listProjectDependenciesUseCase(
@@ -35,11 +36,11 @@ export async function createTaskDependencyUseCase(
 }
 
 export async function listTaskCommentsUseCase(
-  input: { taskId: string; limit?: number | null },
+  input: { taskId: string; limit?: number | null; before?: Cursor | null },
   ports: TaskCollaborationUseCasePorts,
 ): Promise<TaskComment[]> {
   const limit = normalizeCommentLimit(input.limit);
-  return ports.collaboration.listComments(input.taskId, { limit });
+  return ports.collaboration.listComments(input.taskId, { limit, before: input.before ?? null });
 }
 
 function normalizeCommentLimit(limit?: number | null) {
