@@ -72,8 +72,8 @@ export function AppShell({
       )}
       <aside
         className={cn(
-          "fixed inset-y-0 start-0 z-40 flex w-72 max-w-[85vw] flex-col overflow-y-auto border-e border-zinc-200 bg-zinc-50 px-3 py-5 shadow-xl transition-transform duration-200",
-          "lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:max-w-none lg:translate-x-0 lg:overflow-visible lg:bg-zinc-50/80 lg:shadow-none",
+          "fixed inset-y-0 start-0 z-40 flex w-72 max-w-[85vw] flex-col overflow-y-auto border-e border-zinc-200 bg-white px-3 py-5 shadow-xl transition-transform duration-200",
+          "lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:max-w-none lg:translate-x-0 lg:overflow-visible lg:bg-white lg:shadow-none",
           !menuOpen && "max-lg:invisible max-lg:-translate-x-full max-lg:rtl:translate-x-full",
         )}
       >
@@ -163,7 +163,7 @@ export function NavItem(props: { icon: ReactNode; label: string; active: boolean
       aria-current={props.active ? "page" : undefined}
       className={cn(
         "flex h-9 min-w-0 shrink-0 cursor-pointer items-center gap-2.5 rounded-md px-2.5 font-medium whitespace-nowrap text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900 [&_svg]:size-4 [&_svg]:text-zinc-400",
-        props.active && "bg-white text-zinc-900 shadow-xs ring-1 ring-zinc-200 hover:bg-white [&_svg]:text-brand-600",
+        props.active && "bg-zinc-100 text-zinc-950 hover:bg-zinc-100 [&_svg]:text-zinc-900",
       )}
       onClick={props.onClick}
     >

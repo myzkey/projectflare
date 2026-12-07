@@ -39,7 +39,7 @@ export function Drawer({ open, onClose, title, closeLabel, actions, children }: 
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="absolute inset-y-0 end-0 grid w-full max-w-2xl animate-[drawer-in_180ms_ease-out] grid-rows-[auto_minmax(0,1fr)] border-s border-zinc-200 bg-zinc-50 shadow-2xl rtl:animate-[drawer-in-rtl_180ms_ease-out]"
+        className="absolute inset-y-0 end-0 grid w-full max-w-2xl animate-[drawer-in_180ms_ease-out] grid-rows-[auto_minmax(0,1fr)] border-s border-zinc-200 bg-white shadow-2xl rtl:animate-[drawer-in-rtl_180ms_ease-out]"
       >
         <header className="flex min-w-0 items-center gap-3 border-b border-zinc-200 bg-white px-5 py-3">
           <h2 id={titleId} className="min-w-0 flex-1 truncate text-[15px] font-semibold">

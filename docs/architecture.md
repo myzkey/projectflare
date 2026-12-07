@@ -185,16 +185,30 @@ packages/core/src/mcp-api/schema.ts
 
 The MCP descriptors intentionally live in core because they are a product contract, not an implementation detail of the Cloudflare Worker.
 
-React admin UI:
+React admin UI, laid out with [Feature-Sliced Design](https://feature-sliced.design):
 
 ```txt
-apps/web/src/app/                    # app shell: data loading, routing, event wiring, toasts
-apps/web/src/features/<page>/        # one folder per page (projects, overview, tasks, plan, wiki, integrations, plugins)
-apps/web/src/shared/markdown-editor/ # Lexical editor that imports/exports Markdown
-apps/web/src/shared/attachments/     # attachment grid and cards shared by tasks and wiki
-packages/ui/src/<component>/         # The only place Tailwind is written: layout, typography, controls, shell, editor
-packages/admin/src/*                 # API client, DTO types, locale catalogs
+apps/web/src/app/        # providers (TanStack Query, i18next, nuqs) and the router
+apps/web/src/pages/      # one slice per page: projects, overview, tasks (list + board), task, plan, wiki, integrations, plugins
+apps/web/src/widgets/    # composed blocks: app-layout, task-list, task-board, task-detail, activity-feed, gantt-chart
+apps/web/src/features/   # user actions: change-task-status, edit-task, add-comment, link-tasks, edit-wiki-page, ...
+apps/web/src/entities/   # business data: task, project, comment, attachment, notification, wiki-page, dependency, integration, plugin
+apps/web/src/shared/     # api (client + query client), i18n (typed adapter), routing, lib (dates, toast, pwa)
+packages/ui/src/<component>/  # The only place Tailwind is written: layout, typography, controls, shell, editor
+packages/admin/src/*          # API client and DTO types
 ```
+
+- A layer imports only from the layers below it (`app → pages → widgets → features → entities → shared`), and another slice only through its `index.ts`. Entities that need each other use `entities/<slice>/@x/<consumer>.ts`. `test/architecture.test.ts` checks these rules.
+- Each slice owns its server state as TanStack Query hooks in `api/` (`useTasks`, `useUpdateTask`, ...). Everything loaded for a project has a key starting with `["projects", projectId]`, so a mutation reloads the project with one invalidation. Failed requests show in the app's toast (`shared/lib/notify.ts`).
+- Moving a task (status, priority, dates, board drag) updates the cache first and rolls back if the request fails.
+
+Translations follow a typed i18next design:
+
+- Each slice that shows text has `i18n/ja.ts`, `i18n/en.ts`, `i18n/other-locales.ts` and an `index.ts` that declares its namespace with `defineNamespace` (e.g. `entities/task/i18n` → `taskNs`). There is no central catalog; `shared/i18n/common` holds the words every slice uses.
+- Japanese is the source of truth (`as const`). English is checked with `satisfies TranslationOf<typeof taskJa>`, so a missing or extra key fails the type check. The other 16 locales translate what they can (`OtherLocaleTranslations`) and fall back to English.
+- Components call `useAppTranslation(taskNs)`; only `shared/i18n` talks to i18next. Keys are typed dotted paths (`t("field.title")`), and a text with `{{variables}}` requires them (`t("count", { count })`). Use another namespace's words with a second hook (`const { t: commonT } = useAppTranslation(commonNs)`).
+- Plurals use i18next suffixes on top of the Japanese key (`count_one` in English). `test/i18n-resources.test.ts` checks that every locale uses Japanese's keys and the same `{{variables}}`.
+- The language is detected from the saved choice or the browser, saved in `localStorage` (`projectflare.locale`), and sets `<html lang dir>` for RTL languages.
 
 Tailwind CSS v4 is an implementation detail of `@projectflare/ui`. The theme tokens live in `packages/ui/src/styles.css`, which the app imports as `@projectflare/ui/styles.css`.
 
@@ -203,12 +217,12 @@ Tailwind CSS v4 is an implementation detail of `@projectflare/ui`. The theme tok
 - `test/ui-boundary.test.ts` fails if styling leaks into `apps/web/src`.
 - E2E tests select by role and accessible name (`row`, `region`, `article`), not by CSS classes.
 
-Components are colocated with the feature that uses them, file names are kebab-case (enforced by Biome), and imports use the `@/` alias for `apps/web/src` and the `@projectflare/ui` / `@projectflare/admin` workspace packages.
+Components are colocated in the slice that uses them, file names are kebab-case (enforced by Biome), and imports use the `@/` alias for `apps/web/src` and the `@projectflare/ui` / `@projectflare/admin` workspace packages.
 
 Screen state lives in the URL so pages can be reloaded, shared and navigated with back/forward:
 
-- The page, project and task are in the path (`apps/web/src/app/routes.ts`): `/projects`, `/projects/:projectId` (overview), `/projects/:projectId/{tasks,board,gantt,wiki,integrations,plugins}` and `/projects/:projectId/tasks/:taskId` (task detail). The Worker serves `index.html` for these paths (`not_found_handling = "single-page-application"`).
-- Per-page state (task filter, search, page number, Gantt scale, integrations tab, selected wiki page) is in the query string through [nuqs](https://nuqs.dev). Moving to another page drops it.
+- The page, project and task are in the path (`apps/web/src/shared/routing/routes.ts`): `/projects`, `/projects/:projectId` (overview), `/projects/:projectId/{tasks,board,gantt,wiki,integrations,plugins}` and `/projects/:projectId/tasks/:taskId` (task detail). The Worker serves `index.html` for these paths (`not_found_handling = "single-page-application"`).
+- Per-page state (task filter, search, page number, Gantt scale, integrations tab, selected wiki page, the task open in the board's drawer) is in the query string through [nuqs](https://nuqs.dev). Moving to another page drops it.
 
 Comments and notifications load in pages from newest to oldest. The client asks for one more item than it shows to know whether "Load more" is needed, and continues with `?before=<created_at>&beforeId=<id>` (a keyset cursor, so new items do not shift the pages).
 

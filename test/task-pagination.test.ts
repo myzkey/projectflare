@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collapseTaskRows, flattenTasks, paginateTaskRows, withChildCounts } from "@/features/tasks/task-tree";
+import { collapseTaskRows, flattenTasks, paginateTaskRows, withChildCounts } from "@/entities/task";
 import type { Task } from "../packages/admin/src";
 
 function task(id: string, parent: string | null = null): Task {

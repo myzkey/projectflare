@@ -1,0 +1,38 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, type WikiPage, type WikiRevision } from "@/shared/api";
+
+const noPages: WikiPage[] = [];
+const noRevisions: WikiRevision[] = [];
+export const wikiKey = (projectId: string | null) => ["projects", projectId, "wiki"] as const;
+
+export function useWikiPages(projectId: string | null) {
+  const query = useQuery({
+    queryKey: wikiKey(projectId),
+    queryFn: () => api.wikiPages(projectId ?? ""),
+    enabled: Boolean(projectId),
+  });
+  return query.data ?? noPages;
+}
+
+export function useWikiRevisions(pageId: string | null) {
+  const query = useQuery({
+    queryKey: ["wiki", pageId, "revisions"],
+    queryFn: () => api.wikiRevisions(pageId ?? ""),
+    enabled: Boolean(pageId),
+  });
+  return query.data ?? noRevisions;
+}
+
+/** Creates a page (no id) or saves a new revision of one; resolves to the saved page. */
+export function useSaveWikiPage(projectId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ pageId, body }: { pageId: string | null; body: Record<string, unknown> }) =>
+      api.saveWikiPage(projectId ?? "", pageId, body),
+    onSuccess: (page) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: wikiKey(projectId) }),
+        queryClient.invalidateQueries({ queryKey: ["wiki", page.id, "revisions"] }),
+      ]),
+  });
+}

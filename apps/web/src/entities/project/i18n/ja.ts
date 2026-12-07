@@ -1,0 +1,21 @@
+export const projectJa = {
+  title: "プロジェクト一覧",
+  count: "{{count}} 件",
+  progress: "進捗",
+  taskSummary: "{{done}}/{{total}} 完了",
+  openTasks: "未完了 {{count}}",
+  overdueTasks: "期限超過 {{count}}",
+  noPeriod: "期間未設定",
+  current: "表示中",
+  status: {
+    active: "進行中",
+    paused: "一時停止",
+    archived: "アーカイブ",
+    completed: "完了",
+  },
+  fallbackDescription: "タスク、ノート、Webhook、進行シグナルを 1 つの Worker にまとめます。",
+  "new": "新規プロジェクト",
+  name: "新しいプロジェクト名",
+  description: "短い説明",
+  create: "プロジェクトを追加",
+} as const;

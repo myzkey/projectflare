@@ -1,6 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
-import { localizeNotification } from "../apps/web/src/shared/notifications/localize-notification";
-import { dictionaries, loadPage, type Notification } from "../packages/admin/src";
+import { localizeNotification } from "@/entities/notification";
+import { notificationJa } from "@/entities/notification/i18n/ja";
+import { taskEn } from "@/entities/task/i18n/en";
+import { taskJa } from "@/entities/task/i18n/ja";
+import type { Translate } from "@/shared/i18n";
+import { loadPage, type Notification } from "../packages/admin/src";
+
+// A minimal `t` over the Japanese resource, as i18next would interpolate it.
+const t = ((key: string, values: Record<string, string> = {}) => {
+  const text = key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], notificationJa);
+  return String(text).replace(/\{\{(\w+)\}\}/g, (_, name: string) => values[name] ?? "");
+}) as Translate<typeof notificationJa>;
+const localizeStatus = (english: string) => {
+  const id = Object.entries(taskEn.status).find(([, value]) => value === english)?.[0] as keyof typeof taskJa.status;
+  return id ? taskJa.status[id] : english;
+};
+const localize = (item: Notification) => localizeNotification(item, t, localizeStatus);
 
 const notification = (title: string, body: string): Notification =>
   ({
@@ -15,21 +30,20 @@ const notification = (title: string, body: string): Notification =>
 
 describe("localizeNotification", () => {
   it("translates the server's English templates", () => {
-    expect(localizeNotification(notification("Task created", "Ship docs was created."), dictionaries.ja)).toEqual({
+    expect(localize(notification("Task created", "Ship docs was created."))).toEqual({
       title: "タスクを作成",
       body: "「Ship docs」を作成しました。",
     });
-    expect(
-      localizeNotification(notification("Task comment added", "Aki commented on Ship docs."), dictionaries.ja).body,
-    ).toBe("Aki さんが「Ship docs」にコメントしました。");
-    expect(
-      localizeNotification(notification("GitHub PR updated linked task", "Ship docs moved to Review."), dictionaries.ja)
-        .body,
-    ).toBe("「Ship docs」をレビューに移動しました。");
+    expect(localize(notification("Task comment added", "Aki commented on Ship docs.")).body).toBe(
+      "Aki さんが「Ship docs」にコメントしました。",
+    );
+    expect(localize(notification("GitHub PR updated linked task", "Ship docs moved to Review.")).body).toBe(
+      "「Ship docs」をレビューに移動しました。",
+    );
   });
 
   it("keeps text it does not recognise", () => {
-    expect(localizeNotification(notification("Custom", "Hello"), dictionaries.ja)).toEqual({
+    expect(localize(notification("Custom", "Hello"))).toEqual({
       title: "Custom",
       body: "Hello",
     });

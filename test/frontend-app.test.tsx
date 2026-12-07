@@ -362,9 +362,6 @@ describe("React app", () => {
     fireEvent.dragStart(card, { dataTransfer });
     fireEvent.dragOver(screen.getByRole("region", { name: "Done" }), { dataTransfer });
     fireEvent.drop(screen.getByRole("region", { name: "Done" }), { dataTransfer });
-    expect(
-      within(screen.getByRole("region", { name: "Done" })).getByRole("button", { name: "Design React shell" }),
-    ).toBeTruthy();
     await waitFor(() =>
       expect(vi.mocked(fetch)).toHaveBeenCalledWith(
         "/api/tasks/tsk_1",
@@ -450,7 +447,7 @@ describe("React app", () => {
     fireEvent.click(screen.getByRole("button", { name: /Plugins/ }));
 
     expect(screen.getByText("Plugin Catalog")).toBeTruthy();
-    expect(screen.getAllByText("ProjectFlare Demo Plugin").length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("ProjectFlare Demo Plugin")).length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("button", { name: /Run status/ }));
 

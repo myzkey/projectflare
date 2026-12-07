@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRoute, routePath } from "../apps/web/src/app/routes";
+import { parseRoute, routePath } from "../apps/web/src/shared/routing";
 
 describe("routes", () => {
   it.each([
