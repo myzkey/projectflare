@@ -17,7 +17,7 @@ export const projectEn = {
     completed: "Completed",
   },
   fallbackDescription: "Tasks, notes, webhooks, and delivery signals in one Worker.",
-  "new": "New project",
+  new: "New project",
   name: "New project name",
   description: "Short description",
   create: "Add project",

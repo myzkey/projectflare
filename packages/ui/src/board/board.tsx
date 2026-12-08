@@ -23,6 +23,8 @@ export function BoardColumn({ title, color, count, onDropItem, children }: Board
   const accepts = (event: DragEvent) => Boolean(onDropItem) && event.dataTransfer.types.includes(ITEM_TYPE);
 
   return (
+    // A drop target for dragged cards; changing the status is also possible from each card's own controls.
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
     <section
       aria-label={title}
       className={cn(
@@ -70,7 +72,6 @@ export function BoardItem({
 }) {
   const [dragging, setDragging] = useState(false);
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: dragging is a mouse shortcut; the card's own controls stay usable
     <div
       draggable={draggable}
       className={cn("cursor-grab active:cursor-grabbing", dragging && "opacity-40")}

@@ -32,7 +32,7 @@ export function AppRouter() {
   useEffect(() => {
     if (isPending || projectless || known || !fallback) return;
     navigate({ ...route, projectId: fallback.id }, { replace: true, search: window.location.search });
-  }, [isPending, route, known, fallback]);
+  }, [isPending, projectless, route, known, fallback]);
 
   // The invitation page works before the user is in any organization.
   if (route.view === "invite" && route.token)

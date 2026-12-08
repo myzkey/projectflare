@@ -5,7 +5,7 @@
     "module": "ES2022",
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
-    "types": ["@cloudflare/workers-types"],
+    "types": ["@cloudflare/workers-types", "vite/client"],
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
@@ -14,13 +14,5 @@
       "@/*": ["./apps/web/src/*"]
     }
   },
-  "include": [
-    "packages/**/*.ts",
-    "packages/**/*.tsx",
-    "apps/**/*.ts",
-    "apps/**/*.tsx",
-    "test/**/*.ts",
-    "test/**/*.tsx",
-    "vitest.config.ts"
-  ]
+  "include": ["packages/**/*.ts", "packages/**/*.tsx", "apps/**/*.ts", "apps/**/*.tsx"]
 }

@@ -4,6 +4,6 @@ export const taskStatusesJa = {
   name: "ステータス名",
   color: "ステータス色",
   position: "並び順",
-  "new": "新しいステータス",
+  new: "新しいステータス",
   done: "完了扱い",
 } as const;

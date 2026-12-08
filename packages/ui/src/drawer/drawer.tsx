@@ -38,6 +38,8 @@ export function Drawer({ open, onClose, title, closeLabel, actions, footer, chil
         onClick={onClose}
       />
       <div
+        // A div rather than <dialog>: open state, focus and Escape are managed here.
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

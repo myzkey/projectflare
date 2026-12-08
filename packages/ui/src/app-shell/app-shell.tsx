@@ -49,7 +49,8 @@ export function AppShell({
       // Storage may be unavailable (private mode); the choice then lasts for this visit only.
     }
   };
-  // biome-ignore lint/correctness/useExhaustiveDependencies: closing is the point of watching the location
+  // Closing is the point of watching the location.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps, react/set-state-in-effect
   useEffect(() => setMenuOpen(false), [location]);
 
   useEffect(() => {

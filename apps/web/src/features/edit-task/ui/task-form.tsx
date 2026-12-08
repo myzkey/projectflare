@@ -144,6 +144,8 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           {(["categories", "milestones"] as const).map((key) => (
             <datalist key={key} id={`task-${key}`}>
               {suggestions[key].map((name) => (
+                // A suggestion for the input; the browser shows its value.
+                // oxlint-disable-next-line jsx-a11y/control-has-associated-label
                 <option key={name} value={name} />
               ))}
             </datalist>

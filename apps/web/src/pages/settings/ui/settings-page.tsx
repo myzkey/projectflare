@@ -168,7 +168,6 @@ function WorkspaceMembers({ workspaceId }: { workspaceId: string | null }) {
                         label={`${memberT("remove")}: ${name}`}
                         icon={<UserMinus />}
                         onClick={() => {
-                          // biome-ignore lint/suspicious/noAlert: removing someone needs a confirmation
                           if (!window.confirm(t("removeConfirm", { name }))) return;
                           remove.mutate(member.user_id, { onSuccess: () => notify.success(t("removed", { name })) });
                         }}
