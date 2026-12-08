@@ -217,7 +217,7 @@ Tailwind CSS v4 is an implementation detail of `@projectflare/ui`. The theme tok
 - `test/ui-boundary.test.ts` fails if styling leaks into `apps/web/src`.
 - E2E tests select by role and accessible name (`row`, `region`, `article`), not by CSS classes.
 
-Components are colocated in the slice that uses them, file names are kebab-case (enforced by Biome), and imports use the `@/` alias for `apps/web/src` and the `@projectflare/ui` / `@projectflare/admin` workspace packages.
+Components are colocated in the slice that uses them, file names are kebab-case (enforced by oxlint), and imports use the `@/` alias for `apps/web/src` and the `@projectflare/ui` / `@projectflare/admin` workspace packages.
 
 Screen state lives in the URL so pages can be reloaded, shared and navigated with back/forward:
 

@@ -70,17 +70,17 @@ Make sure your Access policy also lets the invited people sign in (for example, 
 
 Roles:
 
-| Organization role | Can |
-| --- | --- |
-| Owner | Everything, including making or removing owners. An organization always keeps one owner. |
-| Admin | Organization settings, invitations, members, and every project (as project admin). |
-| Member | Only the projects they are added to, with a project role. |
+| Organization role | Can                                                                                      |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| Owner             | Everything, including making or removing owners. An organization always keeps one owner. |
+| Admin             | Organization settings, invitations, members, and every project (as project admin).       |
+| Member            | Only the projects they are added to, with a project role.                                |
 
-| Project role | Can |
-| --- | --- |
-| Admin | Project members, statuses, webhooks, notification channels, project settings. |
-| Editor | Create and edit tasks, comments, wiki pages and attachments. |
-| Viewer | Read only. |
+| Project role | Can                                                                           |
+| ------------ | ----------------------------------------------------------------------------- |
+| Admin        | Project members, statuses, webhooks, notification channels, project settings. |
+| Editor       | Create and edit tasks, comments, wiki pages and attachments.                  |
+| Viewer       | Read only.                                                                    |
 
 Every `/api` route declares the role it needs in `packages/cloudflare/src/presentation/http/access-control.ts`; a route without a rule is refused, and `test/access-control.test.ts` fails if one is missing.
 

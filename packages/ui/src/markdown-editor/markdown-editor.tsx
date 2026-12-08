@@ -1,7 +1,7 @@
 import { CodeNode } from "@lexical/code";
 import { AutoLinkNode, LinkNode } from "@lexical/link";
 import { ListItemNode, ListNode } from "@lexical/list";
-import { $convertFromMarkdownString, $convertToMarkdownString, TRANSFORMERS } from "@lexical/markdown";
+import { $convertFromMarkdownString, $convertToMarkdownString } from "@lexical/markdown";
 import { AutoLinkPlugin } from "@lexical/react/LexicalAutoLinkPlugin";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
@@ -16,7 +16,6 @@ import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import {
   $createParagraphNode,
-  $createTextNode,
   $getRoot,
   $getSelection,
   $isRangeSelection,
@@ -29,6 +28,7 @@ import { type EditorSize, editorInputClass, editorShellClass } from "./editor-st
 import { editorTheme } from "./editor-theme";
 import { EditorToolbar } from "./editor-toolbar";
 import { INSERT_MARKDOWN_EVENT } from "./insert-markdown-snippet";
+import { $createRawMarkdownNode, markdownTransformers, RawMarkdownNode } from "./raw-markdown-node";
 
 export const INSERT_MARKDOWN_SNIPPET_COMMAND = createCommand<string>("INSERT_MARKDOWN_SNIPPET_COMMAND");
 
@@ -60,11 +60,11 @@ export function MarkdownEditor(props: {
     () => ({
       namespace: `ProjectFlareMarkdownEditor-${props.name}`,
       theme: editorTheme,
-      nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, CodeNode, LinkNode, AutoLinkNode],
+      nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, CodeNode, LinkNode, AutoLinkNode, RawMarkdownNode],
       onError: (error: Error) => {
         throw error;
       },
-      editorState: () => $convertFromMarkdownString(initialMarkdown, TRANSFORMERS),
+      editorState: () => $convertFromMarkdownString(initialMarkdown, markdownTransformers),
     }),
     [initialMarkdown, props.name],
   );
@@ -93,11 +93,11 @@ export function MarkdownEditor(props: {
         <ListPlugin />
         <LinkPlugin />
         <AutoLinkPlugin matchers={autoLinkMatchers} />
-        <MarkdownShortcutPlugin transformers={TRANSFORMERS} />
+        <MarkdownShortcutPlugin transformers={markdownTransformers} />
         <OnChangePlugin
           ignoreSelectionChange={true}
           onChange={(editorState) => {
-            editorState.read(() => setMarkdown($convertToMarkdownString(TRANSFORMERS)));
+            editorState.read(() => setMarkdown($convertToMarkdownString(markdownTransformers)));
           }}
         />
         <MarkdownSnippetPlugin name={props.name} onMarkdownChange={setMarkdown} />
@@ -140,7 +140,7 @@ function MarkdownSnippetPlugin(props: { name: string; onMarkdownChange(markdown:
 }
 
 function syncMarkdownState(editor: LexicalEditor, onMarkdownChange: (markdown: string) => void) {
-  editor.getEditorState().read(() => onMarkdownChange($convertToMarkdownString(TRANSFORMERS)));
+  editor.getEditorState().read(() => onMarkdownChange($convertToMarkdownString(markdownTransformers)));
 }
 
 /**
@@ -149,7 +149,7 @@ function syncMarkdownState(editor: LexicalEditor, onMarkdownChange: (markdown: s
  */
 function insertMarkdownText(markdown: string) {
   const paragraph = $createParagraphNode();
-  paragraph.append($createTextNode(markdown));
+  paragraph.append($createRawMarkdownNode(markdown));
 
   const selection = $getSelection();
   const block = $isRangeSelection(selection) ? selection.anchor.getNode().getTopLevelElement() : null;
@@ -164,16 +164,17 @@ function MediaPastePlugin(props: {
 }) {
   const [editor] = useLexicalComposerContext();
 
+  const { onUploadFiles, onMarkdownChange } = props;
   useEffect(() => {
-    if (!props.onUploadFiles) return;
+    if (!onUploadFiles) return;
     const root = editor.getRootElement();
     if (!root) return;
 
     const uploadAndInsert = async (files: File[]) => {
-      const markdownSnippets = await props.onUploadFiles?.(files);
+      const markdownSnippets = await onUploadFiles?.(files);
       for (const markdown of markdownSnippets ?? []) {
         editor.update(() => insertMarkdownText(markdown), {
-          onUpdate: () => syncMarkdownState(editor, props.onMarkdownChange),
+          onUpdate: () => syncMarkdownState(editor, onMarkdownChange),
         });
       }
     };
@@ -204,7 +205,7 @@ function MediaPastePlugin(props: {
       root.removeEventListener("drop", onDrop);
       root.removeEventListener("dragover", onDragOver);
     };
-  }, [editor, props.onUploadFiles, props.onMarkdownChange]);
+  }, [editor, onUploadFiles, onMarkdownChange]);
 
   return null;
 }
@@ -242,7 +243,7 @@ function FormResetPlugin(props: { markdown: string; onReset(markdown: string): v
       window.setTimeout(() => {
         editor.update(() => {
           $getRoot().clear();
-          $convertFromMarkdownString(props.markdown, TRANSFORMERS);
+          $convertFromMarkdownString(props.markdown, markdownTransformers);
         });
         props.onReset(props.markdown);
       }, 0);

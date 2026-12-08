@@ -7,7 +7,7 @@ export const taskStatusesEn = {
   name: "Status name",
   color: "Status color",
   position: "Position",
-  "new": "New status",
+  new: "New status",
   done: "Done",
   count_one: "{{count}} status",
 } as const satisfies TranslationOf<typeof taskStatusesJa>;

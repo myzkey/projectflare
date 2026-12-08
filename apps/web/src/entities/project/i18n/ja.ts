@@ -14,7 +14,7 @@ export const projectJa = {
     completed: "完了",
   },
   fallbackDescription: "タスク、ノート、Webhook、進行シグナルを 1 つの Worker にまとめます。",
-  "new": "新規プロジェクト",
+  new: "新規プロジェクト",
   name: "新しいプロジェクト名",
   description: "短い説明",
   create: "プロジェクトを追加",

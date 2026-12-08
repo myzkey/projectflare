@@ -406,7 +406,7 @@ describe("React app", () => {
         .mocked(fetch)
         .mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PATCH");
       expect(patch).toBeTruthy();
-      const body = JSON.parse(String((patch?.[1] as RequestInit).body));
+      const body = JSON.parse(String((patch?.[1] as RequestInit | undefined)?.body));
       expect(Object.keys(body)).toEqual(expect.arrayContaining(["startsOn", "dueOn"]));
     });
   });

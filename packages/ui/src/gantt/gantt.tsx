@@ -88,7 +88,8 @@ export function Gantt({
   const [drag, setDrag] = useState<Drag | null>(null);
   // Dates dropped but not yet confirmed by new rows, so bars do not jump back while saving.
   const [pending, setPending] = useState<Record<string, { from: number; to: number }>>({});
-  // biome-ignore lint/correctness/useExhaustiveDependencies: new rows from the server replace pending dates
+  // New rows from the server replace the pending dates.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps, react/set-state-in-effect
   useEffect(() => setPending({}), [rows]);
   const scrollRef = useRef<HTMLElement>(null);
   const [narrow, setNarrow] = useState(false);
