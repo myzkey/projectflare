@@ -85,6 +85,8 @@ export function TableCell(props: {
   primary?: boolean;
   hideWhenNarrow?: HideWhenNarrow;
   tight?: boolean;
+  /** The full text, shown as a tooltip when the cell's content is cut short. */
+  title?: string;
 }) {
   if (props.primary) {
     return (
@@ -99,6 +101,7 @@ export function TableCell(props: {
   }
   return (
     <td
+      title={props.title}
       className={cn(
         "max-w-32 py-2.5 text-[13px] whitespace-nowrap text-zinc-600",
         props.tight ? "px-1.5" : "px-2 @xl:px-3",
@@ -150,6 +153,7 @@ export function RowTitle(props: {
       )}
       <button type="button" className="grid min-w-0 flex-1 cursor-pointer gap-1 text-start" onClick={props.onClick}>
         <span
+          title={props.title}
           className={cn("truncate font-medium text-zinc-900 hover:text-brand-700", props.active && "text-brand-700")}
         >
           {props.title}

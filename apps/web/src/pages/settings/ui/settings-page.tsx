@@ -16,7 +16,7 @@ import {
   Text,
 } from "@projectflare/ui";
 import { Building2, MailPlus, RotateCw, Trash2, UserMinus, Users } from "lucide-react";
-import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import {
   memberNs,
   useChangeWorkspaceRole,
@@ -32,6 +32,7 @@ import { InviteButton } from "@/features/invite-member";
 import type { WorkspaceRole } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatDate, notify } from "@/shared/lib";
+import { navigate } from "@/shared/routing";
 import { settingsNs } from "../i18n";
 
 const tabs = ["general", "members", "invitations"] as const;
@@ -108,6 +109,8 @@ function WorkspaceMembers({ workspaceId }: { workspaceId: string | null }) {
   // Only owners make or unmake owners; the server checks it too.
   const canEdit = (role: WorkspaceRole) => isWorkspaceAdmin && (role !== "owner" || workspaceRole === "owner");
   const choices = workspaceRoles.filter((role) => role !== "owner" || workspaceRole === "owner");
+  // ?invite= opens the invite form at once; ?invite=<project id> with that project chosen (from a project's page).
+  const [invite, setInvite] = useQueryState("invite", parseAsString);
 
   return (
     <Stack gap="md">
@@ -115,7 +118,15 @@ function WorkspaceMembers({ workspaceId }: { workspaceId: string | null }) {
         icon={<Users />}
         title={t("members")}
         meta={String(members.length)}
-        actions={isWorkspaceAdmin && <InviteButton workspaceId={workspaceId} canChooseRole={true} />}
+        actions={
+          isWorkspaceAdmin && (
+            <InviteButton
+              workspaceId={workspaceId}
+              openFor={invite === null ? null : { projectId: invite || null }}
+              onClose={() => void setInvite(null)}
+            />
+          )
+        }
       >
         <Text size="sm" tone="subtle">
           {t("membersHelp")}
@@ -128,6 +139,7 @@ function WorkspaceMembers({ workspaceId }: { workspaceId: string | null }) {
                 key={member.user_id}
                 name={name}
                 detail={member.email}
+                onOpen={() => navigate({ view: "member", projectId: null, taskId: null, userId: member.user_id })}
                 badges={
                   <>
                     {member.user_id === me?.id && <Badge>{memberT("you")}</Badge>}

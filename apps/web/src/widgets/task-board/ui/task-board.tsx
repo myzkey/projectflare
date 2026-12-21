@@ -19,10 +19,15 @@ import {
   useTaskStatuses,
   useUpdateTask,
 } from "@/entities/task";
+import { editTaskNs } from "@/features/edit-task";
 import type { Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
+import { navigate } from "@/shared/routing";
 
-/** Tasks in a column per status; dragging a card to another column changes its status. */
+/**
+ * Tasks in a column per status; dragging a card to another column changes its status.
+ * Editors can add a task from a column, which opens the new-task page with that status chosen.
+ */
 export function TaskBoard(props: {
   projectId: string | null;
   tasks: Task[];
@@ -30,6 +35,7 @@ export function TaskBoard(props: {
   onOpenTask(id: string): void;
 }) {
   const { t } = useAppTranslation(taskNs);
+  const { t: editT } = useAppTranslation(editTaskNs);
   const statuses = useTaskStatuses(props.projectId);
   const statusLabel = useStatusLabel();
   const { dueState } = useTaskClassifier(props.projectId);
@@ -46,6 +52,16 @@ export function TaskBoard(props: {
             title={statusLabel(status)}
             color={status.color}
             count={tasks.length}
+            addLabel={editT("create")}
+            onAdd={
+              canEdit
+                ? () =>
+                    navigate(
+                      { view: "newTask", projectId: props.projectId, taskId: null },
+                      { search: `?status=${encodeURIComponent(status.id)}` },
+                    )
+                : undefined
+            }
             onDropItem={(id) => {
               if (!canEdit) return;
               const task = props.tasks.find((candidate) => candidate.id === id);
@@ -63,7 +79,7 @@ export function TaskBoard(props: {
                   <CardTitleButton onClick={() => props.onOpenTask(task.id)}>{task.title}</CardTitleButton>
                   <TaskChips task={task} hideAssignee={true} />
                   <Inline justify="between">
-                    <Text size="xs" tone="muted" truncate={true}>
+                    <Text size="xs" tone="muted" truncate={true} title={task.assignee_name || undefined}>
                       {task.assignee_name || "—"}
                     </Text>
                     <DueDate value={task.due_on} state={dueState(task)} />

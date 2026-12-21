@@ -14,7 +14,20 @@ export const memberKeys = {
   workspace: (workspaceId: string | null) => [...workspaceKey(workspaceId), "members"] as const,
   invitations: (workspaceId: string | null) => [...workspaceKey(workspaceId), "invitations"] as const,
   project: (projectId: string | null) => ["projects", projectId, "members"] as const,
+  profile: (workspaceId: string | null, userId: string | null) =>
+    [...workspaceKey(workspaceId), "members", userId] as const,
 };
+
+/** One person of the organization, with the projects they are in. */
+export function useMemberProfile(workspaceId: string | null, userId: string | null) {
+  const query = useQuery({
+    queryKey: memberKeys.profile(workspaceId, userId),
+    queryFn: () => api.workspaceMember(workspaceId ?? "", userId ?? ""),
+    enabled: Boolean(workspaceId && userId),
+    retry: false,
+  });
+  return { profile: query.data ?? null, isPending: query.isPending, error: query.error };
+}
 
 export function useWorkspaceMembers(workspaceId: string | null) {
   const query = useQuery({

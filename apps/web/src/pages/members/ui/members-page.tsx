@@ -3,7 +3,7 @@ import {
   Button,
   EmptyState,
   Form,
-  IconButton,
+  Inline,
   Panel,
   PersonList,
   PersonRow,
@@ -13,7 +13,7 @@ import {
   TabItem,
   Text,
 } from "@projectflare/ui";
-import { ShieldCheck, UserMinus, UserPlus, Users } from "lucide-react";
+import { MailPlus, ShieldCheck, UserMinus, UserPlus, Users } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import {
   memberNs,
@@ -24,17 +24,17 @@ import {
   useWorkspaceMembers,
 } from "@/entities/member";
 import { isWorkspaceAdmin, usePermissions, useSession } from "@/entities/project";
-import { InviteButton } from "@/features/invite-member";
 import type { ProjectRole } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
+import { navigate } from "@/shared/routing";
 import { projectMembersNs } from "../i18n";
 
 const tabs = ["members", "add", "roles"] as const;
 
 /**
- * Who is in the project and with which role (?tab=). Project admins add, change and remove people,
- * and invite new ones.
+ * Who is in the project and with which role (?tab=). Project admins add people who are in the organization,
+ * change their roles and remove them; bringing new people into the organization is its admins' (settings page).
  */
 export function MembersPage({ projectId }: { projectId: string | null }) {
   const { t } = useAppTranslation(projectMembersNs);
@@ -66,19 +66,14 @@ export function MembersPage({ projectId }: { projectId: string | null }) {
 function ProjectMembers({ projectId }: { projectId: string | null }) {
   const { t } = useAppTranslation(projectMembersNs);
   const { t: memberT } = useAppTranslation(memberNs);
-  const { me, workspace } = useSession();
+  const { me } = useSession();
   const { canManage } = usePermissions(projectId);
   const { members } = useProjectMembers(projectId);
   const setMember = useSetProjectMember(projectId);
   const remove = useRemoveProjectMember(projectId);
 
   return (
-    <Panel
-      icon={<Users />}
-      title={t("title")}
-      meta={String(members.length)}
-      actions={canManage && <InviteButton workspaceId={workspace?.id ?? null} projectId={projectId} />}
-    >
+    <Panel icon={<Users />} title={t("title")} meta={String(members.length)}>
       <Text size="sm" tone="subtle">
         {t("help")}
       </Text>
@@ -93,6 +88,7 @@ function ProjectMembers({ projectId }: { projectId: string | null }) {
               key={member.user_id}
               name={name}
               detail={member.email}
+              onOpen={() => navigate({ view: "member", projectId: null, taskId: null, userId: member.user_id })}
               badges={
                 <>
                   {member.user_id === me?.id && <Badge>{memberT("you")}</Badge>}
@@ -122,14 +118,19 @@ function ProjectMembers({ projectId }: { projectId: string | null }) {
                         </option>
                       ))}
                     </Select>
-                    <IconButton
-                      label={`${memberT("remove")}: ${name}`}
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       icon={<UserMinus />}
+                      aria-label={`${memberT("remove")}: ${name}`}
+                      title={t("removeHint", { name })}
                       onClick={() => {
                         if (!window.confirm(t("removeConfirm", { name }))) return;
                         remove.mutate(member.user_id, { onSuccess: () => notify.success(t("removed", { name })) });
                       }}
-                    />
+                    >
+                      {memberT("remove")}
+                    </Button>
                   </>
                 )
               }
@@ -169,6 +170,30 @@ function AddMembers({ projectId, memberIds }: { projectId: string | null; member
   const { members } = useWorkspaceMembers(workspace?.id ?? null);
   const setMember = useSetProjectMember(projectId);
   const candidates = members.filter((member) => !memberIds.has(member.user_id));
+  const { isWorkspaceAdmin: canInvite } = usePermissions(projectId);
+  // Someone not in the organization yet: its admins invite them (straight into this project), others ask them.
+  const outside = (
+    <Inline gap="sm" wrap={true}>
+      <Text size="sm" tone="subtle">
+        {t(canInvite ? "notInOrganization" : "askAdmin")}
+      </Text>
+      {canInvite && (
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<MailPlus />}
+          onClick={() =>
+            navigate(
+              { view: "settings", projectId, taskId: null },
+              { search: `?tab=members&invite=${projectId ?? ""}` },
+            )
+          }
+        >
+          {t("inviteToOrganization")}
+        </Button>
+      )}
+    </Inline>
+  );
 
   return (
     <Panel icon={<UserPlus />} title={t("add")}>
@@ -214,6 +239,7 @@ function AddMembers({ projectId, memberIds }: { projectId: string | null; member
           </Button>
         </Form>
       )}
+      {outside}
     </Panel>
   );
 }

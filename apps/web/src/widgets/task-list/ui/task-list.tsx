@@ -87,7 +87,7 @@ export function TaskList(props: {
               <TableCell tight={true} hideWhenNarrow="sm">
                 <PrioritySelect task={task} />
               </TableCell>
-              <TableCell hideWhenNarrow="sm">
+              <TableCell hideWhenNarrow="sm" title={task.assignee_name || undefined}>
                 {task.assignee_name ? (
                   <Text size="sm" tone="muted" truncate={true}>
                     {task.assignee_name}

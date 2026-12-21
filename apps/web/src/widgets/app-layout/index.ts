@@ -1,1 +1,1 @@
-export { AppLayout } from "./ui/app-layout";
+export { AppLayout, type HeaderAction } from "./ui/app-layout";

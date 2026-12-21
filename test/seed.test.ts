@@ -47,6 +47,44 @@ describe("demo seed", () => {
     ).toBe(0);
   });
 
+  it("gives every task a history that flow metrics can read", () => {
+    // The first migration's sample tasks are kept as they are, without history.
+    const firstMigrationTasks = "'tsk_schema', 'tsk_ui', 'tsk_webhooks', 'tsk_mcp'";
+    const db = migratedDatabase();
+    db.exec(buildSeedSql(new Date("2026-12-08T00:00:00Z")));
+
+    expect(
+      count(
+        db,
+        `SELECT COUNT(*) AS count FROM tasks t WHERE t.source = 'seed' AND t.id NOT IN (${firstMigrationTasks}) AND NOT EXISTS (SELECT 1 FROM task_events e WHERE e.task_id = t.id AND e.field = 'created')`,
+      ),
+    ).toBe(0);
+    // Done tasks were completed, at the time of their last status change.
+    expect(
+      count(
+        db,
+        `SELECT COUNT(*) AS count FROM tasks t WHERE t.source = 'seed' AND t.status = 'done' AND (t.completed_at IS NULL
+           OR t.completed_at <> (SELECT MAX(occurred_at) FROM task_events e WHERE e.task_id = t.id AND e.field = 'status'))`,
+      ),
+    ).toBe(0);
+    // A task's status history ends at its status, and never goes back in time.
+    const tasks = db
+      .prepare(`SELECT id, status FROM tasks WHERE source = 'seed' AND id NOT IN (${firstMigrationTasks})`)
+      .all() as {
+      id: string;
+      status: string;
+    }[];
+    for (const task of tasks) {
+      const steps = db
+        .prepare(
+          "SELECT new_value_json, occurred_at FROM task_events WHERE task_id = ? AND field = 'status' ORDER BY rowid",
+        )
+        .all(task.id) as { new_value_json: string; occurred_at: string }[];
+      expect(steps.at(-1) ? JSON.parse(steps.at(-1)!.new_value_json) : "todo").toBe(task.status);
+      expect(steps.map((step) => step.occurred_at)).toEqual(steps.map((step) => step.occurred_at).sort());
+    }
+  });
+
   it("can run twice without changing anything", () => {
     const db = migratedDatabase();
     const seed = buildSeedSql(new Date("2026-12-08T00:00:00Z"));

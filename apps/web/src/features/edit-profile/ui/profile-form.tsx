@@ -1,4 +1,4 @@
-import { Avatar, Button, Field, Form, Inline, Input, Panel, Stack, Text } from "@projectflare/ui";
+import { Avatar, Button, Field, Form, Inline, Input, Panel, Stack, StaticField, Text } from "@projectflare/ui";
 import { UserRound } from "lucide-react";
 import { useState } from "react";
 import { useSession, useUpdateProfile } from "@/entities/project";
@@ -55,14 +55,10 @@ export function ProfileForm() {
         <Text size="xs" tone="subtle">
           {t("nameHint")}
         </Text>
-        <Field label={t("email")}>
-          <Input name="email" type="email" readOnly={true} value={me?.email ?? ""} />
-        </Field>
-        <Text size="xs" tone="subtle">
-          {t("emailHint")}
-        </Text>
+        {/* The email comes from Cloudflare Access and cannot be changed here: plain text, not a field. */}
+        <StaticField label={t("email")} value={me?.email ?? ""} hint={t("emailHint")} />
         <div>
-          <Button type="submit" disabled={update.isPending || !name.trim() || name.trim() === me?.name}>
+          <Button type="submit" disabled={update.isPending || !name.trim() || name.trim() === (me?.name ?? "").trim()}>
             {commonT("save")}
           </Button>
         </div>

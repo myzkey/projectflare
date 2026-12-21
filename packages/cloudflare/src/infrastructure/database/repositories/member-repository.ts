@@ -157,6 +157,42 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .orderBy("wm.user_id")
         .execute()) as WorkspaceMember[];
     },
+    listMemberProjects: async (workspaceId, userId) => {
+      if (!enabled) return [];
+      const rows = await db()
+        .selectFrom("projects as p")
+        .leftJoin("project_members as pm", (join) =>
+          join.onRef("pm.project_id", "=", "p.id").on("pm.user_id", "=", userId),
+        )
+        .select((eb) => [
+          "p.id as project_id",
+          "p.name",
+          "p.slug",
+          "pm.role",
+          eb
+            .selectFrom("tasks as t")
+            .innerJoin("task_statuses as s", (join) =>
+              join.onRef("s.project_id", "=", "t.project_id").onRef("s.id", "=", "t.status"),
+            )
+            .select((count) => count.fn.countAll().as("count"))
+            .whereRef("t.project_id", "=", "p.id")
+            .where("t.assignee_user_id", "=", userId)
+            .where("s.is_done", "=", 0)
+            .as("open_task_count"),
+        ])
+        .where("p.workspace_id", "=", workspaceId)
+        .orderBy("p.name")
+        .orderBy("p.id")
+        .execute();
+      return rows.map((row) => ({
+        project_id: row.project_id,
+        name: row.name,
+        slug: row.slug,
+        role: (row.role as ProjectRole | null) ?? null,
+        // Postgres counts come back as strings.
+        open_task_count: Number(row.open_task_count ?? 0),
+      }));
+    },
     findWorkspaceMember: async (workspaceId, userId) =>
       enabled
         ? (((await workspaceMembers()

@@ -2,14 +2,25 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type Ref,
   useEffect,
   useId,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
 } from "react";
 import { cn } from "../lib/cn";
-import { dateOf, dayNumber, dayWidth, type GanttScale, headerRows, todayNumber, visibleRange } from "./gantt-scale";
+import {
+  dateOf,
+  dayNumber,
+  dayWidth,
+  fitScale,
+  type GanttScale,
+  headerRows,
+  todayNumber,
+  visibleRange,
+} from "./gantt-scale";
 
 export type { GanttScale } from "./gantt-scale";
 
@@ -28,6 +39,14 @@ export type GanttRow = {
   color?: string;
   /** Emphasize the bar, e.g. when overdue. */
   alert?: boolean;
+};
+
+/** Moves the chart's view; get it through the `ref` prop. */
+export type GanttHandle = {
+  /** Scrolls so that today is in view. */
+  showToday(): void;
+  /** Switches to the finest scale that shows every scheduled row (through `onScaleChange`) and scrolls to the start. */
+  fitAll(): void;
 };
 
 /** "to" cannot start before "from" ends. */
@@ -50,6 +69,11 @@ export type GanttProps = {
   onRowChange?(id: string, dates: { start: string | null; end: string | null }): void;
   /** Accessible description of how to drag bars. */
   dragHint?: string;
+  /** Called when the chart picks a scale itself: on `fitAll()`, and on open with `autoFit`. */
+  onScaleChange?(scale: GanttScale): void;
+  /** On open, pick the scale that fits every scheduled row (e.g. when the person has not chosen one). */
+  autoFit?: boolean;
+  ref?: Ref<GanttHandle>;
 };
 
 type DragMode = "move" | "start" | "end";
@@ -83,6 +107,9 @@ export function Gantt({
   onRowClick,
   onRowChange,
   dragHint,
+  onScaleChange,
+  autoFit = false,
+  ref,
 }: GanttProps) {
   const hintId = useId();
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -143,20 +170,43 @@ export function Gantt({
   const x = (day: number) => (day - range.start) * unit;
   const todayX = x(today) + unit / 2;
 
-  // When the chart opens or the scale changes, show today if it falls within the scheduled work,
-  // otherwise the start of the earliest task.
+  // The chart opens at the earliest scheduled row, so no work is hidden before the view; showToday() and
+  // fitAll() move it. The scale changing keeps the same focus.
   const scheduled = basePlaced.flatMap((item) => ("from" in item ? [item.from, item.to] : []));
   const firstDay = scheduled.length ? Math.min(...scheduled) : today;
-  const lastDay = scheduled.length ? Math.max(...scheduled) : today;
-  const focusX = today >= firstDay && today <= lastDay ? todayX : x(firstDay);
-  const focusRatio = focusX === todayX ? 1 / 3 : 0;
+  const [focus, setFocus] = useState<{ to: "start" | "today"; request: number }>({ to: "start", request: 0 });
+  const focusX = focus.to === "today" ? todayX : x(firstDay);
+  const focusRatio = focus.to === "today" ? 1 / 3 : 0;
+  // Only a new focus, scale or label width scrolls; rows changing (e.g. after a drag) keep the view in place.
   useEffect(() => {
     const element = scrollRef.current;
     if (!element) return;
     const target = Math.max(0, focusX - (element.clientWidth - labelWidth) * focusRatio - 2 * unit);
     const rtl = getComputedStyle(element).direction === "rtl";
     element.scrollLeft = rtl ? -target : target;
-  }, [focusX, focusRatio, labelWidth, unit]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus, labelWidth, unit]);
+
+  const fittedScale = () => {
+    const element = scrollRef.current;
+    if (!element?.clientWidth) return null;
+    return fitScale(scheduled, today, element.clientWidth - labelWidth);
+  };
+  useImperativeHandle(ref, () => ({
+    showToday: () => setFocus((current) => ({ to: "today", request: current.request + 1 })),
+    fitAll: () => {
+      const fitted = fittedScale();
+      if (fitted && fitted !== scale) onScaleChange?.(fitted);
+      setFocus((current) => ({ to: "start", request: current.request + 1 }));
+    },
+  }));
+  // Fit once on open when asked to.
+  useEffect(() => {
+    if (!autoFit || !onScaleChange) return;
+    const fitted = fittedScale();
+    if (fitted && fitted !== scale) onScaleChange(fitted);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const rtl = () => (scrollRef.current ? getComputedStyle(scrollRef.current).direction === "rtl" : false);
 
@@ -243,15 +293,24 @@ export function Gantt({
             style={{ width: labelWidth }}
           />
           <div className="relative h-14 shrink-0" style={{ width: timelineWidth }}>
-            {header.top.map((segment) => (
-              <span
-                key={segment.key}
-                className="absolute top-0 flex h-7 items-center truncate border-s border-zinc-200 px-2 text-xs font-medium text-zinc-700"
-                style={{ insetInlineStart: segment.offset * unit, width: segment.span * unit }}
-              >
-                {segment.label}
-              </span>
-            ))}
+            {header.top.map((segment) => {
+              const width = segment.span * unit;
+              // A narrow segment shows the short label, or none; the full one is its tooltip.
+              const text = width >= 84 || !segment.shortLabel ? segment.label : width >= 32 ? segment.shortLabel : "";
+              return (
+                <span
+                  key={segment.key}
+                  title={segment.label}
+                  className="absolute top-0 flex h-7 items-center border-s border-zinc-200 text-xs font-medium text-zinc-700"
+                  style={{ insetInlineStart: segment.offset * unit, width }}
+                >
+                  {/* Sticks beside the name column, so a long month's label stays in view while scrolling. */}
+                  <span className="sticky max-w-full min-w-0 truncate px-2" style={{ insetInlineStart: labelWidth }}>
+                    {text}
+                  </span>
+                </span>
+              );
+            })}
             {header.bottom.map((segment) => (
               <span
                 key={segment.key}
@@ -337,13 +396,16 @@ export function Gantt({
                     {onRowClick ? (
                       <button
                         type="button"
+                        title={item.row.label}
                         className="min-w-0 cursor-pointer truncate text-start text-[13px] font-medium text-zinc-800 hover:text-brand-700"
                         onClick={() => onRowClick(item.row.id)}
                       >
                         {item.row.label}
                       </button>
                     ) : (
-                      <span className="min-w-0 truncate text-[13px] font-medium text-zinc-800">{item.row.label}</span>
+                      <span title={item.row.label} className="min-w-0 truncate text-[13px] font-medium text-zinc-800">
+                        {item.row.label}
+                      </span>
                     )}
                     {!dated && <small className="ms-auto shrink-0 text-[11px] text-zinc-400">{undatedLabel}</small>}
                   </div>

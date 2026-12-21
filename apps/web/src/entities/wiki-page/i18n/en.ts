@@ -7,6 +7,8 @@ export const wikiEn = {
   revisionCount: "{{count}} revisions",
   pageTitle: "Page title",
   slug: "slug",
+  advanced: "Advanced settings",
+  slugHint: "A short name used in the page's URL. Left empty, it is made from the title.",
   markdownBody: "Markdown body",
   savePage: "Save page",
   revisions: "Revisions",

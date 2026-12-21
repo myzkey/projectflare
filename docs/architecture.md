@@ -250,7 +250,7 @@ packages/cloudflare/src/presentation/http/member-routes.ts  # HTTP for members a
 - The router signs the user in, then `authorizeApiRoute` checks the route's rule before any handler runs. Routes are deny-by-default: a route without a rule answers 404.
 - A project is invisible (404) to people outside it; a role that is too low gets 403.
 - A user's name is set from Cloudflare Access when they first sign in; after that it is theirs to change on `/account` (`PATCH /api/me`), and later sign-ins keep it.
-- Finer rules (only owners touch owners, keep one owner, a project admin may invite only into their project) live in the use cases, so they hold for any caller.
+- Finer rules (only owners touch owners, keep one owner, only organization admins invite people into the organization) live in the use cases, so they hold for any caller.
 - Project and workspace responses carry `my_role`, which the web app uses (`usePermissions` in `entities/project`) to hide what the server would refuse.
 
 ## Refactoring Rule

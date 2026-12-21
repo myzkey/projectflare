@@ -145,11 +145,12 @@ const rules: [method: string, pattern: string, check: Check][] = [
   ["GET", `/api/workspaces/${seg}`, workspaceMember],
   ["PATCH", `/api/workspaces/${seg}`, workspaceAdmin],
   ["GET", `/api/workspaces/${seg}/members`, workspaceMember],
+  ["GET", `/api/workspaces/${seg}/members/${seg}`, workspaceMember],
   ["PATCH", `/api/workspaces/${seg}/members/${seg}`, workspaceAdmin],
   ["DELETE", `/api/workspaces/${seg}/members/${seg}`, workspaceAdmin],
   ["GET", `/api/workspaces/${seg}/invitations`, workspaceAdmin],
   // Project admins may invite into their project; the use case checks that.
-  ["POST", `/api/workspaces/${seg}/invitations`, workspaceMember],
+  ["POST", `/api/workspaces/${seg}/invitations`, workspaceAdmin],
   ["POST", `/api/invitations/${seg}/resend`, anyone],
   ["DELETE", `/api/invitations/${seg}`, anyone],
   ["GET", `/api/invite/${seg}`, anyone],

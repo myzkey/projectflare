@@ -1,6 +1,10 @@
 import type {
   AccessUser,
   ApiToken,
+  AutomationRule,
+  AutomationRun,
+  ProjectMetrics,
+  TaskEvent,
   CreatedApiToken,
   Attachment,
   GitHubEvent,
@@ -24,6 +28,7 @@ import type {
   WikiRevision,
   Workspace,
   WorkspaceMember,
+  MemberProfile,
   WorkspaceRole,
 } from "./types";
 
@@ -137,6 +142,8 @@ export const api = {
   updateWorkspace: (workspaceId: string, body: { name: string }) =>
     patchJson<Workspace>(`/api/workspaces/${workspaceId}`, body),
   workspaceMembers: (workspaceId: string) => requestJson<WorkspaceMember[]>(`/api/workspaces/${workspaceId}/members`),
+  workspaceMember: (workspaceId: string, userId: string) =>
+    requestJson<MemberProfile>(`/api/workspaces/${workspaceId}/members/${encodeURIComponent(userId)}`),
   changeWorkspaceRole: (workspaceId: string, userId: string, role: WorkspaceRole) =>
     patchJson<WorkspaceMember>(`/api/workspaces/${workspaceId}/members/${encodeURIComponent(userId)}`, { role }),
   removeWorkspaceMember: (workspaceId: string, userId: string) =>
@@ -168,6 +175,21 @@ export const api = {
   tasks: (projectId: string) => requestJson<Task[]>(`/api/projects/${projectId}/tasks`),
   createTask: (projectId: string, body: unknown) => postJson<Task>(`/api/projects/${projectId}/tasks`, body),
   updateTask: (taskId: string, body: unknown) => patchJson<Task>(`/api/tasks/${taskId}`, body),
+  taskHistory: (taskId: string, limit = 50, before?: string | null) =>
+    requestJson<TaskEvent[]>(
+      `/api/tasks/${taskId}/history?${new URLSearchParams({ limit: String(limit), ...(before ? { before } : {}) })}`,
+    ),
+  projectMetrics: (projectId: string, days = 30) =>
+    requestJson<ProjectMetrics>(`/api/projects/${projectId}/metrics?days=${days}`),
+  automations: (projectId: string) => requestJson<AutomationRule[]>(`/api/projects/${projectId}/automations`),
+  createAutomation: (projectId: string, body: Omit<AutomationRule, "id" | "project_id">) =>
+    postJson<AutomationRule>(`/api/projects/${projectId}/automations`, body),
+  updateAutomation: (projectId: string, ruleId: string, body: Omit<AutomationRule, "id" | "project_id">) =>
+    patchJson<AutomationRule>(`/api/projects/${projectId}/automations/${encodeURIComponent(ruleId)}`, body),
+  deleteAutomation: (projectId: string, ruleId: string) =>
+    deleteJson<{ ok: true }>(`/api/projects/${projectId}/automations/${encodeURIComponent(ruleId)}`),
+  automationRuns: (projectId: string, limit = 50) =>
+    requestJson<AutomationRun[]>(`/api/projects/${projectId}/automation-runs?limit=${limit}`),
   taskStatuses: (projectId: string) => requestJson<TaskStatusDefinition[]>(`/api/projects/${projectId}/statuses`),
   createTaskStatus: (projectId: string, body: unknown) =>
     postJson<TaskStatusDefinition>(`/api/projects/${projectId}/statuses`, body),

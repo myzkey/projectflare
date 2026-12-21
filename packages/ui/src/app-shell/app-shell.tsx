@@ -5,6 +5,8 @@ import { cn } from "../lib/cn";
 
 export type AppShellProps = {
   brand: ReactNode;
+  /** Above the navigation: what the navigation is about, such as a <Switcher> of projects. */
+  switcher?: ReactNode;
   nav: ReactNode;
   /** Extra sidebar content under the navigation, such as <NavSection>. */
   sections?: ReactNode;
@@ -28,6 +30,7 @@ export type AppShellProps = {
  */
 export function AppShell({
   brand,
+  switcher,
   nav,
   sections,
   footer,
@@ -93,7 +96,7 @@ export function AppShell({
       <aside
         className={cn(
           "fixed inset-y-0 start-0 z-40 flex w-72 max-w-[85vw] flex-col overflow-y-auto border-e border-zinc-200 bg-white px-3 py-5 shadow-xl transition-transform duration-200",
-          "lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-auto lg:max-w-none lg:translate-x-0 lg:overflow-visible lg:bg-white lg:shadow-none",
+          "lg:sticky lg:top-0 lg:z-30 lg:h-screen lg:w-auto lg:max-w-none lg:translate-x-0 lg:overflow-visible lg:bg-white lg:shadow-none",
           "lg:group-data-[sidebar=collapsed]/shell:px-2",
           !menuOpen && "max-lg:invisible max-lg:-translate-x-full max-lg:rtl:translate-x-full",
         )}
@@ -121,6 +124,7 @@ export function AppShell({
             <X />
           </button>
         </div>
+        {switcher}
         {nav}
         {sections && <div className="flex min-h-0 flex-1 flex-col">{sections}</div>}
         {footer && <div className="mt-auto min-w-0 shrink-0 border-t border-zinc-200 pt-3">{footer}</div>}

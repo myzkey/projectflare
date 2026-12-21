@@ -2,8 +2,8 @@ import {
   Button,
   Dialog,
   DiffView,
+  Disclosure,
   Field,
-  FieldRow,
   FileButton,
   Form,
   Inline,
@@ -17,7 +17,7 @@ import {
 import { FilePlus2, Paperclip, Pencil, Save } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments, useUploadAttachments } from "@/entities/attachment";
-import { useSaveWikiPage, wikiNs } from "@/entities/wiki-page";
+import { stripLeadingTitle, useSaveWikiPage, wikiNs } from "@/entities/wiki-page";
 import { ApiError, type WikiPage } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import {
@@ -69,12 +69,15 @@ export function WikiPageForm(props: {
   const upload = useUploadAttachments(owner);
   const savePage = useSaveWikiPage(props.projectId);
   const draftKey = page ? `wiki:${page.id}` : `wiki:new:${props.projectId ?? ""}`;
+  // The title field is the page's title: a body that opens with the same H1 is edited without it, so the title
+  // is not shown twice. Saving then stores the body without that line.
+  const pageMarkdown = page ? stripLeadingTitle(page.body_markdown, page.title) : "";
 
   const formRef = useRef<HTMLFormElement | null>(null);
   const [title, setTitle] = useState(page?.title ?? "");
-  const [initialMarkdown, setInitialMarkdown] = useState(page?.body_markdown ?? "");
+  const [initialMarkdown, setInitialMarkdown] = useState(pageMarkdown);
   const [editorKey, setEditorKey] = useState(0);
-  const markdown = useRef(page?.body_markdown ?? "");
+  const markdown = useRef(pageMarkdown);
   const baseRevision = useRef<number | null>(page?.revision ?? null);
   const dirty = useRef(false);
   const [recovery, setRecovery] = useState<{ draft: Draft; conflict: boolean } | null>(null);
@@ -91,7 +94,7 @@ export function WikiPageForm(props: {
       if (cancelled || !draft) return;
       const state = draftRecovery(draft, {
         title: page?.title ?? "",
-        markdown: page?.body_markdown ?? "",
+        markdown: pageMarkdown,
         revision: page?.revision ?? null,
       });
       if (state === "discard") void discardDraft(drafts(), draftKey);
@@ -100,7 +103,7 @@ export function WikiPageForm(props: {
     return () => {
       cancelled = true;
     };
-  }, [draftKey, page?.title, page?.body_markdown, page?.revision]);
+  }, [draftKey, page?.title, pageMarkdown, page?.revision]);
 
   // Autosave to IndexedDB while typing; a synchronous copy when the page is hidden or unloaded.
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -191,11 +194,12 @@ export function WikiPageForm(props: {
                   // Keep the edit safe before anything else.
                   void drafts().put(currentDraft());
                   const current = (error.details.current ?? {}) as { title?: string; body_markdown?: string };
+                  const currentMarkdown = stripLeadingTitle(current.body_markdown ?? "", current.title ?? "");
                   setConflict({
                     currentRevision: Number(error.details.current_revision),
                     title: current.title ?? "",
-                    markdown: current.body_markdown ?? "",
-                    lines: diffLines(current.body_markdown ?? "", markdown.current),
+                    markdown: currentMarkdown,
+                    lines: diffLines(currentMarkdown, markdown.current),
                   });
                   return;
                 }
@@ -205,23 +209,27 @@ export function WikiPageForm(props: {
           );
         }}
       >
-        <FieldRow layout="wide-start">
-          <Field label={t("pageTitle")}>
-            <Input
-              name="title"
-              value={title}
-              onChange={(event) => {
-                setTitle(event.currentTarget.value);
-                titleRef.current = event.currentTarget.value;
-                changed();
-              }}
-              required
-            />
-          </Field>
+        <Field label={t("pageTitle")}>
+          <Input
+            name="title"
+            value={title}
+            onChange={(event) => {
+              setTitle(event.currentTarget.value);
+              titleRef.current = event.currentTarget.value;
+              changed();
+            }}
+            required
+          />
+        </Field>
+        {/* The slug is rarely changed: it waits behind a disclosure. Closed, its input is still sent with the form. */}
+        <Disclosure summary={t("advanced")}>
           <Field label={t("slug")}>
             <Input name="slug" defaultValue={page?.slug ?? ""} placeholder="getting-started" />
           </Field>
-        </FieldRow>
+          <Text size="xs" tone="subtle">
+            {t("slugHint")}
+          </Text>
+        </Disclosure>
         <MarkdownEditor
           key={editorKey}
           name={editorName}

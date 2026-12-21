@@ -29,6 +29,9 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const saveTask = useSaveTask(props.projectId);
   // "Add subtask" opens this page with ?parent=<task id>.
   const [parentParam] = useQueryState("parent");
+  // "Add task" on a board column opens it with ?status=<status id>.
+  const [statusParam] = useQueryState("status");
+  const initialStatus = statuses.some((status) => status.id === statusParam) ? statusParam : statuses[0]?.id;
   const task = props.taskId ? (tasks.find((candidate) => candidate.id === props.taskId) ?? null) : null;
   const rows = useMemo(() => flattenTasks(tasks), [tasks]);
   const blocked = useMemo(() => selfAndDescendants(task, tasks), [task, tasks]);
@@ -76,7 +79,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </Field>
           <FieldRow>
             <Field label={taskT("field.status")}>
-              <Select name="status" defaultValue={task?.status ?? statuses[0]?.id}>
+              <Select name="status" defaultValue={task?.status ?? initialStatus ?? undefined}>
                 {statuses.map((status) => (
                   <option key={status.id} value={status.id}>
                     {statusLabel(status)}

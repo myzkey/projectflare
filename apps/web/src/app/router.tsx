@@ -5,6 +5,7 @@ import { AccountPage } from "@/pages/account";
 import { NewProjectPage } from "@/pages/new-project";
 import { IntegrationsPage } from "@/pages/integrations";
 import { InvitePage, NoAccessPage } from "@/pages/join";
+import { MemberPage } from "@/pages/member";
 import { MembersPage } from "@/pages/members";
 import { OverviewPage } from "@/pages/overview";
 import { PlanPage } from "@/pages/plan";
@@ -14,8 +15,20 @@ import { TaskFormPage, TaskPage } from "@/pages/task";
 import { BoardPage, TasksPage } from "@/pages/tasks";
 import { WikiPage } from "@/pages/wiki";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { navigate, useRoute } from "@/shared/routing";
-import { AppLayout } from "@/widgets/app-layout";
+import { navigate, useRoute, type View } from "@/shared/routing";
+import { AppLayout, type HeaderAction } from "@/widgets/app-layout";
+
+/**
+ * The main button in each page's header. Task pages offer "New task"; the others have their own actions
+ * in the page (the wiki's "New page", the members' "Invite by email") or none, so the header stays empty there.
+ */
+const headerActions: Partial<Record<View, HeaderAction>> = {
+  overview: "newTask",
+  tasks: "newTask",
+  board: "newTask",
+  plan: "newTask",
+  task: "newTask",
+};
 
 /** Picks the page from the path. "/" and unknown projects go to the project opened last (or the first), keeping the page. */
 export function AppRouter() {
@@ -28,7 +41,11 @@ export function AppRouter() {
   const fallback = useCurrentProject();
 
   const projectless =
-    route.view === "settings" || route.view === "invite" || route.view === "account" || route.view === "newProject";
+    route.view === "settings" ||
+    route.view === "member" ||
+    route.view === "invite" ||
+    route.view === "account" ||
+    route.view === "newProject";
 
   useEffect(() => {
     if (isPending || projectless || !fallback) return;
@@ -45,8 +62,9 @@ export function AppRouter() {
 
   const projectId = known ? route.projectId : null;
   return (
-    <AppLayout>
+    <AppLayout headerAction={headerActions[route.view]}>
       {route.view === "settings" && <SettingsPage />}
+      {route.view === "member" && route.userId && <MemberPage userId={route.userId} />}
       {route.view === "account" && <AccountPage />}
       {route.view === "newProject" && <NewProjectPage />}
       {projectId && (

@@ -4,6 +4,8 @@ export const wikiJa = {
   revisionCount: "{{count}} 件の履歴",
   pageTitle: "ページタイトル",
   slug: "スラッグ",
+  advanced: "詳細設定",
+  slugHint: "ページの URL に使う短い名前です。空のときはタイトルから作られます。",
   markdownBody: "Markdown 本文",
   savePage: "ページを保存",
   revisions: "更新履歴",

@@ -12,13 +12,14 @@ import {
   PersonRow,
   Select,
   Stack,
+  StaticField,
   Text,
 } from "@projectflare/ui";
-import { KeyRound } from "lucide-react";
+import { Copy, KeyRound, Plus } from "lucide-react";
 import { useState } from "react";
 import { useProjects, useSession } from "@/entities/project";
 import type { ApiToken } from "@/shared/api";
-import { useAppTranslation, useLocale } from "@/shared/i18n";
+import { commonNs, useAppTranslation, useLocale } from "@/shared/i18n";
 import { formatDate, notify } from "@/shared/lib";
 import { useApiTokens, useCreateApiToken, useRevokeApiToken } from "../api/api-token-queries";
 import { manageApiTokensNs } from "../i18n";
@@ -32,6 +33,8 @@ export function ApiTokensPanel() {
   const workspaceId = workspace?.id ?? null;
   const { tokens } = useApiTokens(workspaceId);
   const [created, setCreated] = useState<string | null>(null);
+  // The form opens on demand, so the panel leads with the endpoint and the tokens already issued.
+  const [creating, setCreating] = useState(false);
   const endpoint = `${window.location.origin}/mcp`;
 
   return (
@@ -39,21 +42,64 @@ export function ApiTokensPanel() {
       <Text size="sm" tone="subtle">
         {t("help")}
       </Text>
-      <Field label={t("endpoint")}>
-        <Input readOnly={true} value={endpoint} />
-      </Field>
+      <Endpoint url={endpoint} />
       {created ? (
         <CreatedToken token={created} endpoint={endpoint} onDone={() => setCreated(null)} />
+      ) : creating ? (
+        <CreateTokenForm
+          workspaceId={workspaceId}
+          onCreated={(token) => {
+            setCreating(false);
+            setCreated(token);
+          }}
+          onCancel={() => setCreating(false)}
+        />
       ) : (
-        <CreateTokenForm workspaceId={workspaceId} onCreated={setCreated} />
+        <div>
+          <Button icon={<Plus />} onClick={() => setCreating(true)}>
+            {t("create")}
+          </Button>
+        </div>
       )}
       <TokenList workspaceId={workspaceId} tokens={tokens} />
     </Panel>
   );
 }
 
-function CreateTokenForm({ workspaceId, onCreated }: { workspaceId: string | null; onCreated(token: string): void }) {
+/** The MCP endpoint as text to copy, not a field to edit. */
+function Endpoint({ url }: { url: string }) {
   const { t } = useAppTranslation(manageApiTokensNs);
+  return (
+    <StaticField
+      label={t("endpoint")}
+      value={url}
+      mono={true}
+      action={
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<Copy />}
+          aria-label={`${t("copy")}: ${t("endpoint")}`}
+          onClick={() => void navigator.clipboard?.writeText(url).then(() => notify.success(t("copied")))}
+        >
+          {t("copy")}
+        </Button>
+      }
+    />
+  );
+}
+
+function CreateTokenForm({
+  workspaceId,
+  onCreated,
+  onCancel,
+}: {
+  workspaceId: string | null;
+  onCreated(token: string): void;
+  onCancel(): void;
+}) {
+  const { t } = useAppTranslation(manageApiTokensNs);
+  const { t: commonT } = useAppTranslation(commonNs);
   const { projects } = useProjects();
   const create = useCreateApiToken(workspaceId);
   const [name, setName] = useState("");
@@ -130,11 +176,14 @@ function CreateTokenForm({ workspaceId, onCreated }: { workspaceId: string | nul
             ))}
         </Stack>
       </Field>
-      <div>
-        <Button type="submit" disabled={create.isPending}>
+      <Inline gap="sm">
+        <Button type="submit" disabled={create.isPending || !name.trim()}>
           {t("create")}
         </Button>
-      </div>
+        <Button variant="secondary" onClick={onCancel}>
+          {commonT("cancel")}
+        </Button>
+      </Inline>
     </Form>
   );
 }

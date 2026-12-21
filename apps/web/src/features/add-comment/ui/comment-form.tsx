@@ -65,9 +65,12 @@ export function CommentForm({ task }: { task: Task }) {
         form.reset();
         createComment.mutate(body, { onError: () => insertMarkdownSnippet(editorName, body) });
       }}
-      // Remounted when the task changes, so the fields show its current values again.
+      // Remounted when the task changes, so the fields show its current values again; and when the statuses
+      // arrive: a select drawn before its options exist would show (and send) the first status instead.
       fields={
-        <Fragment key={`${task.id}-${task.status}-${task.priority}-${task.assignee_user_id}-${task.due_on}`}>
+        <Fragment
+          key={`${task.id}-${task.status}-${task.priority}-${task.assignee_user_id}-${task.due_on}-${statuses.length}`}
+        >
           <InlineSelect label={taskT("field.status")} name="status" defaultValue={task.status}>
             {statuses.map((status) => (
               <option key={status.id} value={status.id}>

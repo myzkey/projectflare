@@ -62,7 +62,7 @@ Set `ACCESS_TEAM_DOMAIN` (e.g. `acme.cloudflareaccess.com`) and `ACCESS_AUD` (th
 ProjectFlare is invite-only. Access decides who can reach the Worker; ProjectFlare decides what each signed-in person can see:
 
 - The first person to sign in to a fresh installation becomes the owner of the organization.
-- Everyone else needs an invitation. Owners and admins invite people from **Organization → Members**, and project admins invite people into their project from the project's **Members** page.
+- Everyone else needs an invitation. Owners and admins invite people from **Organization → Members** (optionally straight into a project). Project admins then add organization members to their project from the project's **Members** page.
 - An invitation is accepted when the invited email signs in, by the link or not. Invitations expire after 7 days and can be resent or revoked.
 - Someone who signs in without an invitation sees a page asking them to get one.
 

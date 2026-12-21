@@ -6,6 +6,8 @@ export type FilterTabItem<T extends string> = {
   count: number;
   /** Highlight the count when it needs attention. */
   alert?: boolean;
+  /** A longer explanation, shown as a tooltip. */
+  description?: string;
 };
 
 export type FilterTabsProps<T extends string> = {
@@ -26,6 +28,7 @@ export function FilterTabs<T extends string>({ label, value, items, onChange }: 
             type="button"
             role="tab"
             aria-selected={active}
+            title={item.description}
             className={cn(
               "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium whitespace-nowrap text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900",
               active && "bg-zinc-900 text-white hover:bg-zinc-900 hover:text-white",

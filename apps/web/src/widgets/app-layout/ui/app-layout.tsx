@@ -6,10 +6,9 @@ import {
   Button,
   NavItem,
   NavMenu,
-  NavSection,
-  NavSectionAction,
   PageHeader,
   Stack,
+  Switcher,
   Toast,
   UserCard,
 } from "@projectflare/ui";
@@ -47,8 +46,14 @@ function useConnectivity() {
   return { offline, update };
 }
 
-/** The frame of every page: navigation, the project header, and messages. */
-export function AppLayout({ children }: { children: ReactNode }) {
+/** The primary button at the end of the page header. Each page picks its own; most have none. */
+export type HeaderAction = "newTask";
+
+/**
+ * The frame of every page: navigation, the project header, and messages.
+ * `headerAction` is the page's main action in the header (none by default).
+ */
+export function AppLayout({ headerAction, children }: { headerAction?: HeaderAction; children: ReactNode }) {
   const { t } = useAppTranslation(layoutNs);
   const { t: commonT } = useAppTranslation(commonNs);
   const { t: projectT } = useAppTranslation(projectNs);
@@ -66,8 +71,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
     (view) => view !== "settings" && (view !== "integrations" || permissions.canManage),
   );
   const isActive = (view: NavigationView) => route.view === view || (taskViews.has(route.view) && view === "tasks");
-  // Pages outside a project: no project is highlighted, and there is no "New task".
-  const pageOutsideProject = route.view === "settings" || route.view === "account" || route.view === "newProject";
+  // Pages outside a project (organization, personal settings, a new project): the project switcher shows none, and
+  // the project's pages are not offered, so it is clear the page belongs to the organization.
+  const organizationPage = route.view === "settings" || route.view === "member";
+  const pageOutsideProject = organizationPage || route.view === "account" || route.view === "newProject";
   const go = (view: NavigationView) => navigate({ view, projectId, taskId: null });
 
   return (
@@ -78,52 +85,49 @@ export function AppLayout({ children }: { children: ReactNode }) {
         collapseLabel={t("collapseSidebar")}
         expandLabel={t("expandSidebar")}
         location={`${route.view}:${route.projectId ?? ""}:${route.taskId ?? ""}`}
-        bottomNav={bottomViews.map((view) => (
-          <BottomNavItem
-            key={view}
-            icon={<NavIcon view={view} />}
-            label={t(`nav.${view}`)}
-            active={isActive(view)}
-            onClick={() => go(view)}
-          />
-        ))}
-        brand={<Brand name="ProjectFlare" tagline={workspace?.name ?? t("noWorkspace")} />}
-        nav={
-          <NavMenu label="Primary">
-            {visibleViews.map((view) => (
-              <NavItem
-                key={view}
-                icon={<NavIcon view={view} />}
-                label={t(`nav.${view}`)}
-                active={isActive(view)}
-                onClick={() => go(view)}
-              />
-            ))}
-          </NavMenu>
+        bottomNav={
+          !pageOutsideProject &&
+          bottomViews.map((view) => (
+            <BottomNavItem
+              key={view}
+              icon={<NavIcon view={view} />}
+              label={t(`nav.${view}`)}
+              active={isActive(view)}
+              onClick={() => go(view)}
+            />
+          ))
         }
-        sections={
-          <NavSection
-            title={t("nav.projects")}
+        brand={<Brand name="ProjectFlare" tagline={workspace?.name ?? t("noWorkspace")} />}
+        switcher={
+          <Switcher
+            label={t("nav.projects")}
+            items={projects}
+            currentId={pageOutsideProject ? null : (project?.id ?? null)}
+            placeholder={t("selectProject")}
+            searchLabel={t("searchProjects")}
+            emptyLabel={t("noMatchingProjects")}
+            onSelect={(id) => navigate({ view: "overview", projectId: id, taskId: null })}
             action={
-              permissions.isWorkspaceAdmin && (
-                <NavSectionAction
-                  label={projectT("new")}
-                  icon={<Plus />}
-                  onClick={() => navigate({ view: "newProject", projectId, taskId: null })}
-                />
-              )
+              permissions.isWorkspaceAdmin
+                ? { label: projectT("new"), onClick: () => navigate({ view: "newProject", projectId, taskId: null }) }
+                : undefined
             }
-          >
-            {projects.map((item) => (
-              <NavItem
-                key={item.id}
-                icon={<Avatar name={item.name} size="sm" />}
-                label={item.name}
-                active={!pageOutsideProject && item.id === project?.id}
-                onClick={() => navigate({ view: "overview", projectId: item.id, taskId: null })}
-              />
-            ))}
-          </NavSection>
+          />
+        }
+        nav={
+          !pageOutsideProject && (
+            <NavMenu label="Primary">
+              {visibleViews.map((view) => (
+                <NavItem
+                  key={view}
+                  icon={<NavIcon view={view} />}
+                  label={t(`nav.${view}`)}
+                  active={isActive(view)}
+                  onClick={() => go(view)}
+                />
+              ))}
+            </NavMenu>
+          )
         }
         footer={
           <Stack gap="sm">
@@ -131,7 +135,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <NavItem
                 icon={<NavIcon view="settings" />}
                 label={t("nav.settings")}
-                active={route.view === "settings"}
+                active={organizationPage}
                 onClick={() => go("settings")}
               />
             </NavMenu>
@@ -152,19 +156,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
               ? t("account")
               : route.view === "newProject"
                 ? projectT("new")
-                : route.view === "settings"
+                : organizationPage
                   ? (workspace?.name ?? t("nav.settings"))
                   : (project?.name ?? t("noProject"))
           }
           leading={
-            route.view === "account" || route.view === "newProject" ? undefined : route.view === "settings" &&
-              workspace ? (
+            route.view === "account" || route.view === "newProject" ? undefined : organizationPage && workspace ? (
               <Avatar name={workspace.name} />
             ) : project ? (
               <Avatar name={project.name} />
             ) : undefined
           }
           actions={
+            headerAction === "newTask" &&
             permissions.canEdit &&
             !pageOutsideProject && (
               <Button

@@ -18,8 +18,9 @@ export const taskJa = {
     done: "完了",
     overdue: "期限超過",
     all: "すべて",
-    dueSoon: "4日以内",
+    dueSoon: "期限間近",
   },
+  dueSoonHint: "{{days}} 日以内に期限が来るタスク",
   tasks: "タスク",
   count: "{{count}} 件",
   field: {

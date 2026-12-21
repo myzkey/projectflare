@@ -27,11 +27,14 @@ import { StatusSelect } from "@/features/change-task-status";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatDate, formatShortDate } from "@/shared/lib";
 import { taskDetailNs } from "../i18n";
+import { TaskDependenciesPanel } from "./task-dependencies-panel";
+import { TaskHistoryPanel } from "./task-history-panel";
 
 /**
  * One task, laid out like an issue page: its labels, dates and status on top, then the title,
  * the description with a sheet of properties and the attached media, subtasks and comments.
- * The comment box is fixed to the bottom of the screen.
+ * The comment box is fixed to the bottom of the screen. Editors change status, priority, assignee and due date
+ * there (with or without a comment), so the values above are shown, not edited, to keep one place for each.
  */
 export function TaskDetail(props: {
   projectId: string | null;
@@ -98,7 +101,7 @@ export function TaskDetail(props: {
               </Text>
               <DueDate value={task.due_on} state={dueState(task)} />
             </Inline>
-            <StatusSelect task={task} />
+            <StatusSelect task={task} readOnly={true} />
           </Inline>
         </Inline>
         <Inline justify="between" gap="sm">
@@ -128,7 +131,7 @@ export function TaskDetail(props: {
         {task.tags.length > 0 && <ChipList items={task.tags.map((tag) => `#${tag}`)} />}
         <PropertyGrid
           items={[
-            { label: taskT("field.priority"), value: <PrioritySelect task={task} /> },
+            { label: taskT("field.priority"), value: <PrioritySelect task={task} readOnly={true} /> },
             { label: taskT("field.assignee"), value: task.assignee_name || "—" },
             { label: taskT("field.category"), value: task.category_name || "—" },
             { label: taskT("field.milestone"), value: task.milestone_name || "—" },
@@ -179,6 +182,8 @@ export function TaskDetail(props: {
         )}
       </Panel>
 
+      <TaskDependenciesPanel task={task} onOpenTask={props.onOpenTask} />
+
       <Panel icon={<MessageSquare />} title={commentT("title")} meta={commentT("count", { count: comments.length })}>
         <Stack gap="sm">
           {comments.length ? (
@@ -199,6 +204,7 @@ export function TaskDetail(props: {
           {hasMore && <TextButton onClick={loadMore}>{commentT("showMore")}</TextButton>}
         </Stack>
       </Panel>
+      <TaskHistoryPanel task={task} />
       {/* In the drawer, the drawer's footer holds the comment box (see TaskDrawer). */}
       {page && canEdit && (
         <BottomBar>

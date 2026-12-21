@@ -25,8 +25,10 @@ export { CodeBlock } from "./code-block/code-block";
 export { Composer } from "./composer/composer";
 export { DescriptionList } from "./description-list/description-list";
 export { Dialog } from "./dialog/dialog";
+export { Disclosure } from "./disclosure/disclosure";
 export { DiffView, type DiffViewLine } from "./diff-view/diff-view";
 export { Divider } from "./divider/divider";
+export { DocumentPanel } from "./document-panel/document-panel";
 export { Drawer } from "./drawer/drawer";
 export { EmptyState } from "./empty-state/empty-state";
 export { Feed, FeedGroup, FeedItem } from "./feed/feed";
@@ -36,7 +38,7 @@ export { FileButton } from "./file-button/file-button";
 export { type FilterTabItem, FilterTabs } from "./filter-tabs/filter-tabs";
 export { FocusScreen } from "./focus-screen/focus-screen";
 export { Form } from "./form/form";
-export { Gantt, type GanttLink, type GanttRow, type GanttScale } from "./gantt/gantt";
+export { Gantt, type GanttHandle, type GanttLink, type GanttRow, type GanttScale } from "./gantt/gantt";
 // Typography and icons
 export { Heading } from "./heading/heading";
 export { Icon } from "./icon/icon";
@@ -60,7 +62,7 @@ export { PageHeader } from "./page-header/page-header";
 export { Pagination } from "./pagination/pagination";
 export { Panel } from "./panel/panel";
 export { PersonList, PersonRow } from "./person-list/person-list";
-export { PillSelect } from "./pill-select/pill-select";
+export { Pill, PillSelect } from "./pill-select/pill-select";
 export { ProgressBar } from "./progress-bar/progress-bar";
 export { PropertyGrid } from "./property-grid/property-grid";
 export { Relation } from "./relation/relation";
@@ -70,6 +72,7 @@ export { Select } from "./select/select";
 export { SplitLayout } from "./split-layout/split-layout";
 export { Stack } from "./stack/stack";
 export { StatCard } from "./stat-card/stat-card";
+export { StaticField } from "./static-field/static-field";
 export { TabAction, TabBar, TabItem } from "./tab-bar/tab-bar";
 export {
   RowTitle,
@@ -84,3 +87,9 @@ export {
 export { Text } from "./text/text";
 export { TextButton } from "./text-button/text-button";
 export { Toast } from "./toast/toast";
+export { ColumnChart, type ColumnChartItem } from "./column-chart/column-chart";
+export { ItemList, ItemRow } from "./item-list/item-list";
+export { MeterList, type MeterListItem } from "./meter-list/meter-list";
+export { MetricTile } from "./metric-tile/metric-tile";
+export { Switch } from "./switch/switch";
+export { Switcher, type SwitcherItem, type SwitcherProps } from "./switcher/switcher";

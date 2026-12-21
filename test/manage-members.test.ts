@@ -4,6 +4,7 @@ import {
   admitSignedInUserUseCase,
   assignableUserIdUseCase,
   changeWorkspaceRoleUseCase,
+  getWorkspaceMemberUseCase,
   inviteMemberUseCase,
   previewInvitationUseCase,
   removeWorkspaceMemberUseCase,
@@ -65,6 +66,10 @@ function createPorts(
       findProjectIdOf: async () => "prj_1",
       listUserProjectIds: async (userId) => (projectMembers.has(userId) ? ["prj_1"] : []),
       listWorkspaceMembers: async () => [],
+      listMemberProjects: async (_workspaceId, userId) => [
+        { project_id: "prj_1", name: "One", slug: "one", role: projectMembers.get(userId) ?? null, open_task_count: 2 },
+        { project_id: "prj_2", name: "Two", slug: "two", role: null, open_task_count: 0 },
+      ],
       findWorkspaceMember: async (_workspaceId, userId) =>
         workspaceMembers.has(userId)
           ? {
@@ -116,6 +121,7 @@ function createPorts(
 const owner = { id: "usr_owner", name: "Owner" };
 const admin = { id: "usr_admin", name: "Admin" };
 const member = { id: "usr_member", name: "Member" };
+const newcomer = { id: "usr_new", name: "New" };
 const context = { baseUrl: "https://flare.example.com" };
 
 describe("access rules", () => {
@@ -189,25 +195,52 @@ describe("invitations", () => {
     );
   });
 
-  it("lets a project admin invite people into their project as members", async () => {
+  it("shows a member's projects, without revealing projects the viewer is not in", async () => {
+    const { ports } = createPorts({
+      members: { usr_owner: "owner", usr_admin: "admin", usr_member: "member", usr_new: "member" },
+      projectMembers: { usr_member: "editor" },
+    });
+    const profile = await getWorkspaceMemberUseCase("ws_1", "usr_member", admin, ports);
+    expect(profile.member.role).toBe("member");
+    expect(profile.projects).toEqual([
+      { project_id: "prj_1", name: "One", slug: "one", role: "editor", via_workspace: false, open_task_count: 2 },
+    ]);
+    // Organization admins are admins of every project, through the organization.
+    const ofAdmin = await getWorkspaceMemberUseCase("ws_1", "usr_admin", admin, ports);
+    expect(ofAdmin.projects.map((project) => [project.project_id, project.role, project.via_workspace])).toEqual([
+      ["prj_1", "admin", true],
+      ["prj_2", "admin", true],
+    ]);
+    // A plain member sees only the projects they are in themselves (here: none).
+    expect((await getWorkspaceMemberUseCase("ws_1", "usr_admin", newcomer, ports)).projects).toEqual([]);
+    await expect(getWorkspaceMemberUseCase("ws_1", "usr_gone", admin, ports)).rejects.toMatchObject({
+      code: "member_not_found",
+    });
+    await expect(
+      getWorkspaceMemberUseCase("ws_1", "usr_member", { id: "usr_outsider", name: null }, ports),
+    ).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("leaves invitations to organization admins, even for a project admin's own project", async () => {
     const { ports } = createPorts({ projectMembers: { usr_member: "admin" } });
-    const result = await inviteMemberUseCase(
-      "ws_1",
-      { email: "x@example.com", projectId: "prj_1", projectRole: "viewer" },
-      member,
-      context,
-      ports,
-    );
-    expect(result.invitation).toMatchObject({ role: "member", project_id: "prj_1", project_role: "viewer" });
     await expect(
       inviteMemberUseCase(
         "ws_1",
-        { email: "y@example.com", role: "admin", projectId: "prj_1" },
+        { email: "x@example.com", projectId: "prj_1", projectRole: "viewer" },
         member,
         context,
         ports,
       ),
     ).rejects.toMatchObject({ code: "forbidden" });
+    // An organization admin invites into the organization and a project in one step.
+    const result = await inviteMemberUseCase(
+      "ws_1",
+      { email: "x@example.com", projectId: "prj_1", projectRole: "viewer" },
+      admin,
+      context,
+      ports,
+    );
+    expect(result.invitation).toMatchObject({ role: "member", project_id: "prj_1", project_role: "viewer" });
   });
 
   it("adds an existing organization member straight to the project instead of inviting them", async () => {

@@ -25,6 +25,20 @@ export type WorkspaceMember = {
   created_at: string;
 };
 
+/** One person of the organization: their role, and the projects they are in (among those the viewer can see). */
+export type MemberProfile = {
+  member: WorkspaceMember;
+  projects: {
+    project_id: string;
+    name: string;
+    slug: string;
+    role: ProjectRole;
+    /** An organization admin, so an admin of every project. */
+    via_workspace: boolean;
+    open_task_count: number;
+  }[];
+};
+
 export type ProjectMember = {
   user_id: string;
   email: string;
@@ -282,3 +296,75 @@ export type ApiToken = {
 };
 
 export type CreatedApiToken = { token: string; api_token: ApiToken };
+
+/** One recorded change of a task field ("created" for the creation). */
+export type TaskEvent = {
+  id: string;
+  task_id: string;
+  project_id: string;
+  field: string;
+  old_value: unknown;
+  new_value: unknown;
+  actor_user_id: string | null;
+  actor_name?: string | null;
+  actor_type: "user" | "token" | "system" | "automation";
+  source: "ui" | "api" | "mcp" | "webhook" | "automation" | "import";
+  operation_id: string;
+  automation_depth: number;
+  occurred_at: string;
+};
+
+export type ProjectMetrics = {
+  days: number;
+  since: string;
+  completed_count: number;
+  median_lead_time_hours: number | null;
+  median_cycle_time_hours: number | null;
+  rework_count: number;
+  hours_in_status: Record<string, number>;
+  throughput: { date: string; completed: number }[];
+};
+
+export type AutomationTrigger =
+  | { type: "task.created" }
+  | { type: "task.status_changed"; from?: string; to?: string }
+  | { type: "task.field_changed"; field: string }
+  | { type: "task.overdue" };
+
+export type AutomationCondition = {
+  field: "status" | "priority" | "assignee_user_id" | "category_id" | "milestone_id" | "tags" | "due_on";
+  op: "eq" | "neq" | "in" | "empty" | "not_empty" | "contains";
+  value?: string | string[] | null;
+};
+
+export type AutomationAction =
+  | { type: "set_status"; status: string }
+  | { type: "assign"; user_id: string | null }
+  | { type: "set_priority"; priority: string }
+  | { type: "set_due"; in_days: number }
+  | { type: "notify"; title: string; body: string }
+  | { type: "webhook"; url: string };
+
+export type AutomationRule = {
+  id: string;
+  project_id: string;
+  name: string;
+  enabled: boolean;
+  trigger: AutomationTrigger;
+  conditions: AutomationCondition[];
+  actions: AutomationAction[];
+  cascade: boolean;
+};
+
+export type AutomationRun = {
+  id: string;
+  rule_id: string;
+  rule_name: string;
+  task_id: string | null;
+  trigger_key: string;
+  status: "running" | "succeeded" | "failed" | "skipped";
+  attempts: number;
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+};
