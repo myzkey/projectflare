@@ -27,6 +27,12 @@ export type Env = {
   ACCESS_TEAM_DOMAIN?: string;
   /** The Application Audience (AUD) tag of the Access application in front of this Worker. */
   ACCESS_AUD?: string;
+  /**
+   * "true" trusts the identity headers Cloudflare Access adds without verifying its JWT. Only for a Worker that can
+   * be reached solely through Access; otherwise anyone can send the headers. Without it and without
+   * ACCESS_TEAM_DOMAIN and ACCESS_AUD, nobody can sign in (the app shows how to set Access up).
+   */
+  ACCESS_TRUST_HEADERS?: string;
   /** The deployed version, set by the deploy script (`git describe`), shown by /api/health. */
   APP_VERSION?: string;
   /** The build id (commit), compared by scripts/cloudflare/verify.ts with what was just deployed. */
@@ -51,6 +57,14 @@ export type EmailSendMessage = {
 };
 
 /** True only when the operator opted in to development behaviour (local user, webhooks without secrets). */
+/** How the Worker learns who signs in: a verified Access JWT, trusted Access headers, or not set up yet. */
+export function accessMode(
+  env: Pick<Env, "ACCESS_TEAM_DOMAIN" | "ACCESS_AUD" | "ACCESS_TRUST_HEADERS">,
+): "jwt" | "headers" | "unconfigured" {
+  if (env.ACCESS_TEAM_DOMAIN?.trim() && env.ACCESS_AUD?.trim()) return "jwt";
+  return env.ACCESS_TRUST_HEADERS?.trim() === "true" ? "headers" : "unconfigured";
+}
+
 export function isDevelopmentMode(env: Pick<Env, "AUTH_MODE">): boolean {
   return env.AUTH_MODE === "development";
 }

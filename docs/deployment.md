@@ -1,8 +1,8 @@
 # Deployment
 
-ProjectFlare follows a Wrangler-first deployment shape. Cloudflare resource bindings are declared in `wrangler.toml`, and the app is built and deployed through `pnpm deploy`.
+ProjectFlare follows a Wrangler-first deployment shape. Cloudflare resource bindings are declared in `wrangler.toml`, and the app is built and deployed through `pnpm run deploy` (the same as `pnpm deploy:cloudflare`).
 
-To deploy from the browser only (Fork + Workers Builds, automatic updates), follow [setup-browser.md](setup-browser.md). `pnpm deploy:cloudflare` does the same from a terminal: it finds or creates D1, R2 and the Queue, generates the Wrangler config, migrates, deploys and checks `/api/health` (see [operations.md](operations.md)). The manual steps below remain available.
+The quickest way is the **Deploy to Cloudflare** button in the README; to deploy from the browser only (button or Fork + Workers Builds, automatic updates), follow [setup-browser.md](setup-browser.md). `pnpm deploy:cloudflare` does the same from a terminal: it finds or creates D1, R2 and the Queue, generates the Wrangler config, migrates, deploys and checks `/api/health` (see [operations.md](operations.md)). The manual steps below remain available.
 
 The default OSS flow intentionally does not require Terraform or a setup shell script. Use the Cloudflare dashboard or Wrangler CLI for one-time account resources such as D1, R2, Queues, Access, and secrets.
 
@@ -44,8 +44,10 @@ Apply remote D1 migrations and deploy:
 
 ```sh
 pnpm db:migrate
-pnpm deploy
+pnpm run deploy
 ```
+
+(`pnpm deploy` without `run` is pnpm's own command, not this script.)
 
 ## Cloudflare Access
 
@@ -53,7 +55,9 @@ Put the Worker behind Cloudflare Access for authenticated use.
 
 Requests that do not come through Access are refused with `401 unauthenticated`.
 
-Set `ACCESS_TEAM_DOMAIN` (e.g. `acme.cloudflareaccess.com`) and `ACCESS_AUD` (the application's AUD tag) as Worker variables to verify the `Cf-Access-Jwt-Assertion` token against Access's signing keys. This is recommended: without them ProjectFlare trusts the `CF-Access-Authenticated-User-Email` header, which anyone can send if the Worker is also reachable outside Access (for example on its `workers.dev` hostname).
+Set `ACCESS_TEAM_DOMAIN` (e.g. `acme.cloudflareaccess.com`) and `ACCESS_AUD` (the application's AUD tag) as Worker variables to verify the `Cf-Access-Jwt-Assertion` token against Access's signing keys.
+
+Until they are set, nobody can sign in: the API answers `401 access_not_configured`, the app shows how to set Access up, and `/api/health` reports `"access": "unconfigured"`. A Worker fresh from the deploy button is reachable on its `workers.dev` hostname without Access, where anyone could send the `CF-Access-Authenticated-User-Email` header, so it is not trusted by default. Only if the Worker can be reached solely through Access may you set `ACCESS_TRUST_HEADERS=true` to trust that header without verifying the JWT (deployments made before this change relied on it and need the variable, or better the two above).
 
 `AUTH_MODE` must stay unset on a deployed Worker. `AUTH_MODE=development` signs in every request without Access as the owner, and is meant only for `wrangler dev` and tests.
 

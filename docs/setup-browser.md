@@ -3,6 +3,26 @@
 This guide installs ProjectFlare with only a GitHub account and a Cloudflare account. Nothing runs on your computer.
 Updates arrive automatically from the upstream repository (see [Updates](#updates)).
 
+## Quick Start: The Deploy Button
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/myzkey/projectflare)
+
+The button copies ProjectFlare into a new repository in your GitHub account, creates the D1 database, R2 bucket and
+Queue (you can rename them), and connects the repository to Workers Builds, which builds, applies the migrations,
+deploys and checks `/api/health`. Every later push to its `main` branch deploys again.
+
+Then:
+
+1. Open the Worker's URL. It says Cloudflare Access is not set up yet: nobody can sign in until it is, because the
+   `workers.dev` address is public. Follow [step 3](#3-protect-it-with-cloudflare-access).
+2. Sign in. The first person to sign in becomes the organization's owner.
+3. Enable the update workflow once under the new repository's **Actions** tab (see [Updates](#updates)).
+
+If the build fails, open **Workers & Pages → your Worker → Deployments** and read the build log; the most common cause
+is a build token without D1 permission (see the note at the end of step 2).
+
+Steps 1 and 2 below are the same setup by hand, from a fork, for those who prefer it.
+
 ## 1. Fork
 
 Open <https://github.com/myzkey/projectflare> and press **Fork**. Keep the default branch `main`.
@@ -44,7 +64,7 @@ Each deploy then:
 
 **Zero Trust → Access → Applications → Add an application → Self-hosted**, for the Worker's hostname. Add a policy that allows your team (for example your email domain).
 
-Then, so that the Worker verifies the Access token instead of trusting a header, add two **variables** to the Worker (**Settings → Variables and Secrets**):
+Then add two **variables** to the Worker (**Settings → Variables and Secrets**), so that it verifies the Access token. Until they are set, nobody can sign in and the app shows these steps:
 
 - `ACCESS_TEAM_DOMAIN`: your team domain, e.g. `acme.cloudflareaccess.com`
 - `ACCESS_AUD`: the application's **Application Audience (AUD) Tag**
@@ -64,7 +84,9 @@ In **Settings → Variables and Secrets**, add as **Secret**:
 Your fork contains `.github/workflows/sync-upstream.yml`. Enable it once under the fork's **Actions** tab.
 
 - Every day it checks the upstream repository. **stable** follows the latest release, **edge** the main branch. Choose with the repository variable `PROJECTFLARE_UPDATE_CHANNEL` (**Settings → Secrets and variables → Actions → Variables**).
+- **stable** follows `main` until the upstream repository publishes its first release.
 - When your fork has no changes of its own, it fast-forwards `main`, and Workers Builds deploys the update.
+- A repository made by the deploy button has a history of its own and its resource ids in `wrangler.toml`: the update is applied as one new commit with the upstream files, keeping your `wrangler.toml` and `.github/workflows`. If an update changes `wrangler.toml` itself, an issue asks you to copy that change by hand.
 - When your fork has its own commits, it opens a pull request instead of overwriting them.
 - When an update changes the workflows themselves, or anything fails, it opens an issue. Your running app is not touched.
 

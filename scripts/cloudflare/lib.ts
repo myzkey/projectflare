@@ -13,6 +13,8 @@ export type DeploySettings = {
   hyperdriveName: string;
   /** An existing Hyperdrive config to use instead of finding or creating one by name. */
   hyperdriveId: string | null;
+  /** A D1 database id already in wrangler.toml (the deploy button writes the one it created), used as is. */
+  d1Id: string | null;
   r2Bucket: string;
   queueName: string;
   route: string | null;
@@ -20,18 +22,42 @@ export type DeploySettings = {
   url: string | null;
 };
 
-/** Settings from PROJECTFLARE_* variables (Workers Builds "Build variables", or the shell), with the defaults. */
-export function readSettings(env: Record<string, string | undefined>): DeploySettings {
+/**
+ * The names and ids in a wrangler.toml. The committed one has the defaults; a repository made by the
+ * "Deploy to Cloudflare" button has the names chosen there and the ids of the resources it created.
+ */
+export function wranglerDefaults(template: string) {
+  const field = (key: string) => template.match(new RegExp(`^${key}\\s*=\\s*"([^"]*)"`, "m"))?.[1]?.trim() || null;
+  const d1Id = field("database_id");
+  return {
+    workerName: field("name"),
+    d1Name: field("database_name"),
+    d1Id: isUuid(d1Id) ? d1Id : null,
+    r2Bucket: field("bucket_name"),
+    queueName: field("queue"),
+  };
+}
+
+/**
+ * Settings from PROJECTFLARE_* variables (Workers Builds "Build variables", or the shell); without them, the names
+ * and ids in wrangler.toml; then the defaults.
+ */
+export function readSettings(env: Record<string, string | undefined>, template = ""): DeploySettings {
   const value = (name: string) => env[`PROJECTFLARE_${name}`]?.trim() || null;
   const channel = value("UPDATE_CHANNEL");
+  const fromConfig = wranglerDefaults(template);
+  const d1Name = value("D1_NAME");
+  const explicitD1Id = value("D1_ID");
   return {
-    workerName: value("WORKER_NAME") ?? "projectflare",
+    workerName: value("WORKER_NAME") ?? fromConfig.workerName ?? "projectflare",
     database: value("DATABASE") === "postgres" ? "postgres" : "d1",
-    d1Name: value("D1_NAME") ?? "projectflare",
+    d1Name: d1Name ?? fromConfig.d1Name ?? "projectflare",
     hyperdriveName: value("HYPERDRIVE_NAME") ?? "projectflare",
     hyperdriveId: value("HYPERDRIVE_ID"),
-    r2Bucket: value("R2_BUCKET") ?? "projectflare-files",
-    queueName: value("QUEUE_NAME") ?? "projectflare-events",
+    // A database named by a variable is looked up by that name, not taken from wrangler.toml.
+    d1Id: isUuid(explicitD1Id) ? explicitD1Id : d1Name ? null : fromConfig.d1Id,
+    r2Bucket: value("R2_BUCKET") ?? fromConfig.r2Bucket ?? "projectflare-files",
+    queueName: value("QUEUE_NAME") ?? fromConfig.queueName ?? "projectflare-events",
     route: value("ROUTE"),
     channel: channel === "edge" ? "edge" : "stable",
     url: value("URL"),

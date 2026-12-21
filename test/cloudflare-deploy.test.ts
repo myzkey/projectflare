@@ -25,6 +25,7 @@ describe("deploy settings", () => {
       d1Name: "projectflare",
       hyperdriveName: "projectflare",
       hyperdriveId: null,
+      d1Id: null,
       r2Bucket: "projectflare-files",
       queueName: "projectflare-events",
       route: null,
@@ -37,6 +38,30 @@ describe("deploy settings", () => {
     const settings = readSettings({ PROJECTFLARE_WORKER_NAME: "pm", PROJECTFLARE_UPDATE_CHANNEL: "nightly" });
     expect(settings).toMatchObject({ workerName: "pm", channel: "stable" });
     expect(readSettings({ PROJECTFLARE_UPDATE_CHANNEL: "edge" }).channel).toBe("edge");
+  });
+
+  it("follows the names and ids the deploy button wrote into wrangler.toml", () => {
+    const button = template
+      .replace('name = "projectflare"', 'name = "team-pm"')
+      .replace('database_name = "projectflare"', 'database_name = "team-pm-db"')
+      .replace(/database_id = ".*"/, `database_id = "${d1Id}"`)
+      .replace('bucket_name = "projectflare-files"', 'bucket_name = "team-pm-files"')
+      .replaceAll('queue = "projectflare-events"', 'queue = "team-pm-events"');
+
+    expect(readSettings({}, button)).toMatchObject({
+      workerName: "team-pm",
+      d1Name: "team-pm-db",
+      d1Id,
+      r2Bucket: "team-pm-files",
+      queueName: "team-pm-events",
+    });
+    // The committed template's placeholder id is not an id; variables still win.
+    expect(readSettings({}, template)).toMatchObject({ workerName: "projectflare", d1Id: null });
+    expect(readSettings({ PROJECTFLARE_D1_NAME: "other", PROJECTFLARE_WORKER_NAME: "pm" }, button)).toMatchObject({
+      workerName: "pm",
+      d1Name: "other",
+      d1Id: null,
+    });
   });
 });
 

@@ -8,7 +8,7 @@
     "dev": "pnpm build && wrangler dev --var AUTH_MODE:development",
     "dev:ui": "vite --host 127.0.0.1",
     "build": "vite build",
-    "deploy": "pnpm build && wrangler deploy",
+    "deploy": "node scripts/cloudflare/deploy.ts deploy",
     "deploy:cloudflare": "node scripts/cloudflare/deploy.ts deploy",
     "cf": "node scripts/cloudflare/deploy.ts",
     "verify:deployment": "node scripts/cloudflare/verify.ts",
@@ -69,5 +69,18 @@
   "engines": {
     "node": ">=26.14.0"
   },
-  "packageManager": "pnpm@12.26.0"
+  "packageManager": "pnpm@12.26.0",
+  "cloudflare": {
+    "bindings": {
+      "DB": {
+        "description": "The D1 database for projects, tasks, the wiki and members. Migrations are applied on every deploy."
+      },
+      "FILES": {
+        "description": "The R2 bucket for images and videos attached to tasks and wiki pages."
+      },
+      "PROJECTFLARE_QUEUE": {
+        "description": "The Queue for incoming webhooks, notifications and automation rules."
+      }
+    }
+  }
 }
