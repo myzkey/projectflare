@@ -1,16 +1,21 @@
 import {
+  Avatar,
   Button,
   CheckboxField,
   Gantt,
+  type GanttColumn,
   type GanttHandle,
+  GanttLegend,
   type GanttRow,
   type GanttScale,
+  IdLabel,
   Inline,
-  Panel,
   SegmentedControl,
   SegmentedItem,
+  Stack,
+  Text,
 } from "@projectflare/ui";
-import { CalendarDays, GanttChart as GanttIcon, Link2, Maximize2 } from "lucide-react";
+import { CalendarDays, Link2, Maximize2 } from "lucide-react";
 import { parseAsBoolean, parseAsStringLiteral, useQueryState } from "nuqs";
 import { useMemo, useRef, useState } from "react";
 import { useDependencies } from "@/entities/dependency";
@@ -18,6 +23,7 @@ import { usePermissions } from "@/entities/project";
 import {
   flattenTasks,
   statusColor,
+  useStatusLabel,
   useTaskClassifier,
   useTaskStatuses,
   useTasks,
@@ -25,6 +31,7 @@ import {
 } from "@/entities/task";
 import { DependencyDialog } from "@/features/link-tasks";
 import { useAppTranslation } from "@/shared/i18n";
+import { formatShortDate } from "@/shared/lib";
 import { ganttNs } from "../i18n";
 
 const scales = ["day", "week", "month"] as const satisfies readonly GanttScale[];
@@ -34,6 +41,7 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
   const { t, locale } = useAppTranslation(ganttNs);
   const { tasks } = useTasks(props.projectId);
   const statuses = useTaskStatuses(props.projectId);
+  const statusLabel = useStatusLabel();
   const classifier = useTaskClassifier(props.projectId);
   const dependencies = useDependencies(props.projectId);
   const updateTask = useUpdateTask(props.projectId);
@@ -46,6 +54,14 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
   const [showUndated, setShowUndated] = useQueryState("undated", parseAsBoolean.withDefault(false));
   const datedCount = tasks.filter((task) => task.starts_on || task.due_on).length;
 
+  const columns = useMemo<GanttColumn[]>(
+    () => [
+      { key: "assignee", header: "", width: 24 },
+      { key: "start", header: t("columns.start"), width: 64, align: "end" },
+      { key: "due", header: t("columns.due"), width: 64, align: "end" },
+    ],
+    [t],
+  );
   const rows = useMemo<GanttRow[]>(
     () =>
       flattenTasks(showUndated ? tasks : tasks.filter((task) => task.starts_on || task.due_on)).map(
@@ -58,28 +74,44 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
           progress: classifier.matches.done(task) ? 100 : task.progress,
           color: statusColor(task, statuses),
           alert: classifier.dueState(task) === "overdue",
+          prefix: task.task_key ? <IdLabel>{task.task_key}</IdLabel> : undefined,
+          cells: {
+            assignee: task.assignee_name ? <Avatar name={task.assignee_name} size="sm" /> : null,
+            start: task.starts_on ? formatShortDate(task.starts_on, locale) : null,
+            due: task.due_on ? formatShortDate(task.due_on, locale) : null,
+          },
         }),
       ),
-    [tasks, statuses, showUndated, classifier],
+    [tasks, statuses, showUndated, classifier, locale],
   );
   const links = useMemo(
     () => dependencies.map((dependency) => ({ from: dependency.depends_on_task_id, to: dependency.task_id })),
     [dependencies],
   );
+  const legend = [
+    ...statuses
+      .filter((status) => !status.is_archived)
+      .sort((a, b) => a.position - b.position)
+      .map((status) => ({ key: status.id, label: statusLabel(status), kind: "bar" as const, color: status.color })),
+    { key: "today", label: t("today"), kind: "today" as const },
+    ...(scale === "month" ? [] : [{ key: "weekend", label: t("weekend"), kind: "weekend" as const }]),
+  ];
 
   return (
     <>
-      <Panel
-        icon={<GanttIcon />}
-        title={t("title")}
-        meta={t("datedCount", { dated: datedCount, total: tasks.length })}
-        actions={
+      <Stack gap="md">
+        <Inline gap="md" justify="between" wrap={true}>
           <Inline gap="md" wrap={true}>
+            <Text size="sm" tone="muted" numeric={true}>
+              {t("datedCount", { dated: datedCount, total: tasks.length })}
+            </Text>
             <CheckboxField
               label={t("showUndated")}
               checked={showUndated}
               onChange={(event) => setShowUndated(event.currentTarget.checked)}
             />
+          </Inline>
+          <Inline gap="sm" wrap={true}>
             <SegmentedControl label={t("scale.label")}>
               {scales.map((value) => (
                 <SegmentedItem key={value} active={scale === value} onClick={() => setScale(value)}>
@@ -88,7 +120,7 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
               ))}
             </SegmentedControl>
             {rows.length > 0 && (
-              <Inline gap="sm">
+              <>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -109,7 +141,7 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
                 >
                   {t("showToday")}
                 </Button>
-              </Inline>
+              </>
             )}
             <Button
               variant="secondary"
@@ -122,8 +154,7 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
               {`${t("dependencies")} ${dependencies.length}`}
             </Button>
           </Inline>
-        }
-      >
+        </Inline>
         <Gantt
           ref={ganttRef}
           label={t("title")}
@@ -133,6 +164,8 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
           locale={locale}
           todayLabel={t("today")}
           undatedLabel={t("undated")}
+          nameHeader={t("columns.task")}
+          columns={columns}
           emptyLabel={t("empty")}
           onRowClick={props.onOpenTask}
           onRowChange={
@@ -147,7 +180,8 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
           onScaleChange={(next) => void setScale(next)}
           autoFit={scaleParam === null}
         />
-      </Panel>
+        <GanttLegend label={t("legend")} items={legend} />
+      </Stack>
 
       <DependencyDialog
         projectId={props.projectId}

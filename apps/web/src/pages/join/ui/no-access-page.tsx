@@ -13,11 +13,9 @@ export function NoAccessPage({ email }: { email: string | null }) {
           {t("signedInAs", { email })}
         </Text>
       )}
-      <div>
-        <Button variant="secondary" onClick={() => window.location.reload()}>
-          {t("reload")}
-        </Button>
-      </div>
+      <Button variant="secondary" fullWidth={true} onClick={() => window.location.reload()}>
+        {t("reload")}
+      </Button>
     </FocusScreen>
   );
 }

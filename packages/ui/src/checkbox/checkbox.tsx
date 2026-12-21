@@ -6,8 +6,8 @@ export type CheckboxFieldProps = Omit<ComponentProps<"input">, "className" | "st
 
 export function CheckboxField({ label, ...props }: CheckboxFieldProps) {
   return (
-    <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-xs whitespace-nowrap text-zinc-500">
-      <input type="checkbox" className="size-4 cursor-pointer accent-brand-600" {...props} />
+    <label className="inline-flex min-h-7 shrink-0 cursor-pointer items-center gap-2 text-base whitespace-nowrap text-fg has-disabled:cursor-not-allowed has-disabled:opacity-60">
+      <input type="checkbox" className="size-[15px] shrink-0 cursor-pointer accent-ink" {...props} />
       {label}
     </label>
   );

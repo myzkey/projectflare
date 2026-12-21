@@ -18,11 +18,12 @@ export function Input({ width = "full", ...props }: InputProps) {
     <input
       className={cn(
         fieldClass,
-        "h-9",
+        "h-8",
+        props.type !== "file" && props.type !== "color" && "read-only:bg-bg read-only:text-fg-muted",
         widthClass[width],
         props.type === "color" && "w-10 shrink-0 cursor-pointer p-1",
         props.type === "file" &&
-          "h-auto cursor-pointer p-1 file:me-3 file:cursor-pointer file:rounded file:border-0 file:bg-zinc-100 file:px-2.5 file:py-1 file:text-sm file:font-medium file:text-zinc-700 hover:file:bg-zinc-200",
+          "h-auto cursor-pointer p-1 file:me-3 file:cursor-pointer file:rounded file:border-0 file:bg-subtle file:px-2.5 file:py-0.5 file:text-sm file:font-medium file:text-fg-muted hover:file:bg-muted",
       )}
       {...props}
     />

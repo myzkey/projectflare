@@ -26,14 +26,14 @@ function visiblePages(page: number, pageCount: number): Array<number | { gapBefo
 }
 
 const itemClass =
-  "inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-md px-2 text-[13px] font-medium text-zinc-600 tabular-nums transition hover:bg-zinc-100 hover:text-zinc-900 disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 rtl:[&_svg]:-scale-x-100";
+  "inline-flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-md px-2 text-base font-medium text-fg-muted tabular-nums transition hover:bg-todo-bg hover:text-fg disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-4 rtl:[&_svg]:-scale-x-100";
 
 export function Pagination({ page, pageCount, onChange, label, previousLabel, nextLabel, summary }: PaginationProps) {
-  if (pageCount <= 1) return summary ? <p className="text-xs text-zinc-500 tabular-nums">{summary}</p> : null;
+  if (pageCount <= 1) return summary ? <p className="text-sm text-fg-subtle tabular-nums">{summary}</p> : null;
 
   return (
     <nav aria-label={label} className="flex flex-wrap items-center justify-between gap-3">
-      {summary && <p className="text-xs text-zinc-500 tabular-nums">{summary}</p>}
+      {summary && <p className="text-sm text-fg-subtle tabular-nums">{summary}</p>}
       <ol className="ms-auto flex items-center gap-0.5">
         <li>
           <button
@@ -49,7 +49,7 @@ export function Pagination({ page, pageCount, onChange, label, previousLabel, ne
         </li>
         {visiblePages(page, pageCount).map((value) =>
           typeof value === "object" ? (
-            <li key={`gap-${value.gapBefore}`} aria-hidden className="px-1 text-zinc-400">
+            <li key={`gap-${value.gapBefore}`} aria-hidden className="px-1 text-fg-subtle">
               …
             </li>
           ) : (
@@ -57,7 +57,7 @@ export function Pagination({ page, pageCount, onChange, label, previousLabel, ne
               <button
                 type="button"
                 aria-current={value === page ? "page" : undefined}
-                className={cn(itemClass, value === page && "bg-zinc-900 text-white hover:bg-zinc-900 hover:text-white")}
+                className={cn(itemClass, value === page && "bg-muted text-fg hover:bg-muted hover:text-fg")}
                 onClick={() => onChange(value)}
               >
                 {value}

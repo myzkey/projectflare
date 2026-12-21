@@ -1,12 +1,14 @@
 import {
   Button,
   EmptyState,
+  Field,
   Form,
   Input,
-  ListItem,
+  ItemList,
+  ItemRow,
+  PageColumn,
   Panel,
   Select,
-  Stack,
   TabBar,
   TabItem,
   Text,
@@ -70,7 +72,7 @@ export function IntegrationsPage({ projectId }: { projectId: string | null }) {
   };
 
   return (
-    <Stack gap="md">
+    <PageColumn width="wide">
       <TabBar>
         {sections.map((value) => (
           <TabItem key={value} active={section === value} onClick={() => setSection(value)}>
@@ -84,36 +86,44 @@ export function IntegrationsPage({ projectId }: { projectId: string | null }) {
           <Panel icon={<GitPullRequest />} title={t("repositories")} meta={String(repositories.length)}>
             <Form
               layout="row"
+              align="end"
+              aria-label={t("linkRepository")}
               onSubmit={submit((body, options) => linkRepository.mutate({ ...body, project_id: projectId }, options))}
             >
-              <Input name="owner" placeholder={t("owner")} aria-label={t("owner")} required />
-              <Input name="name" placeholder={t("repo")} aria-label={t("repo")} required />
-              <Input name="repositoryUrl" placeholder={t("repositoryUrl")} aria-label={t("repositoryUrl")} required />
+              <Field label={t("owner")}>
+                <Input name="owner" required />
+              </Field>
+              <Field label={t("repo")}>
+                <Input name="name" required />
+              </Field>
+              <Field label={t("repositoryUrl")}>
+                <Input name="repositoryUrl" type="url" placeholder="https://github.com/…" required />
+              </Field>
               <Button type="submit" icon={<GitPullRequest />}>
                 {t("linkRepository")}
               </Button>
             </Form>
             {repositories.length ? (
-              <Stack gap="sm">
+              <ItemList label={t("repositories")}>
                 {repositories.map((repo) => (
-                  <ListItem key={repo.id} title={`${repo.owner}/${repo.name}`} meta={repo.repository_url} />
+                  <ItemRow key={repo.id} title={`${repo.owner}/${repo.name}`} description={repo.repository_url} />
                 ))}
-              </Stack>
+              </ItemList>
             ) : (
-              <EmptyState>{t("emptyRepositories")}</EmptyState>
+              <EmptyState icon={<GitPullRequest />}>{t("emptyRepositories")}</EmptyState>
             )}
           </Panel>
           <Panel icon={<History />} title={t("events")} meta={t("eventCount", { count: events.length })}>
             {events.length ? (
-              <Stack gap="sm">
+              <ItemList label={t("events")}>
                 {events.map((event) => (
-                  <ListItem
+                  <ItemRow
                     key={event.id}
                     title={event.event_type}
-                    meta={`${event.status} / ${formatDate(event.created_at, locale)}`}
+                    description={`${event.status} · ${formatDate(event.created_at, locale)}`}
                   />
                 ))}
-              </Stack>
+              </ItemList>
             ) : (
               <EmptyState>{t("emptyEvents")}</EmptyState>
             )}
@@ -125,6 +135,8 @@ export function IntegrationsPage({ projectId }: { projectId: string | null }) {
         <Panel icon={<RadioTower />} title={t("endpoints")} meta={t("endpointCount", { count: endpoints.length })}>
           <Form
             layout="row"
+            align="end"
+            aria-label={t("createEndpoint")}
             onSubmit={submit((body, options) =>
               createEndpoint.mutate(body, {
                 onSuccess: (endpoint) => {
@@ -139,35 +151,41 @@ export function IntegrationsPage({ projectId }: { projectId: string | null }) {
               }),
             )}
           >
-            <Input name="name" placeholder={t("endpointName")} aria-label={t("endpointName")} required />
-            <Input name="source" placeholder={t("source")} aria-label={t("source")} />
-            <Select name="defaultPriority" defaultValue="medium" aria-label={taskT("field.priority")}>
-              {priorities.map((priority) => (
-                <option key={priority} value={priority}>
-                  {taskT(`priority.${priority}`)}
-                </option>
-              ))}
-            </Select>
+            <Field label={t("endpointName")}>
+              <Input name="name" required />
+            </Field>
+            <Field label={t("source")}>
+              <Input name="source" />
+            </Field>
+            <Field label={taskT("field.priority")}>
+              <Select name="defaultPriority" defaultValue="medium">
+                {priorities.map((priority) => (
+                  <option key={priority} value={priority}>
+                    {taskT(`priority.${priority}`)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             <Button type="submit" icon={<RadioTower />}>
               {t("createEndpoint")}
             </Button>
           </Form>
           {endpoints.length ? (
-            <Stack gap="sm">
+            <ItemList label={t("endpoints")}>
               {endpoints.map((endpoint) => (
-                <ListItem
+                <ItemRow
                   key={endpoint.id}
                   title={endpoint.name}
-                  meta={
-                    <Text size="xs" tone="muted" mono={true}>
+                  description={
+                    <Text size="xs" tone="subtle" mono={true} breakAnywhere={true}>
                       {`${location.origin}/api/webhooks/generic/${endpoint.id}`}
                     </Text>
                   }
                 />
               ))}
-            </Stack>
+            </ItemList>
           ) : (
-            <EmptyState>{t("emptyEndpoints")}</EmptyState>
+            <EmptyState icon={<RadioTower />}>{t("emptyEndpoints")}</EmptyState>
           )}
         </Panel>
       )}
@@ -175,30 +193,41 @@ export function IntegrationsPage({ projectId }: { projectId: string | null }) {
       {section === "notifications" && (
         <>
           <Panel icon={<Bell />} title={t("channels")} meta={String(channels.length)}>
-            <Form layout="row" onSubmit={submit((body, options) => createChannel.mutate(body, options))}>
-              <Input name="name" placeholder={t("channelName")} aria-label={t("channelName")} required />
-              <Select name="channel_type" defaultValue="slack" aria-label={t("channelName")}>
-                <option value="slack">slack</option>
-                <option value="webhook">webhook</option>
-                <option value="lark">lark</option>
-              </Select>
-              <Input name="target_url" placeholder={t("slackWebhookUrl")} aria-label={t("targetUrl")} required />
+            <Form
+              layout="row"
+              align="end"
+              aria-label={t("addChannel")}
+              onSubmit={submit((body, options) => createChannel.mutate(body, options))}
+            >
+              <Field label={t("channelName")}>
+                <Input name="name" required />
+              </Field>
+              <Field label={t("channelType")}>
+                <Select name="channel_type" defaultValue="slack">
+                  <option value="slack">Slack</option>
+                  <option value="webhook">Webhook</option>
+                  <option value="lark">Lark</option>
+                </Select>
+              </Field>
+              <Field label={t("targetUrl")}>
+                <Input name="target_url" placeholder={t("slackWebhookUrl")} required />
+              </Field>
               <Button type="submit" icon={<Bell />}>
                 {t("addChannel")}
               </Button>
             </Form>
             {channels.length ? (
-              <Stack gap="sm">
+              <ItemList label={t("channels")}>
                 {channels.map((channel) => (
-                  <ListItem
+                  <ItemRow
                     key={channel.id}
                     title={channel.name}
-                    meta={`${channel.channel_type} / ${channel.target_url}`}
+                    description={`${channel.channel_type} · ${channel.target_url}`}
                   />
                 ))}
-              </Stack>
+              </ItemList>
             ) : (
-              <EmptyState>{t("emptyChannels")}</EmptyState>
+              <EmptyState icon={<Bell />}>{t("emptyChannels")}</EmptyState>
             )}
           </Panel>
           <Panel
@@ -207,21 +236,26 @@ export function IntegrationsPage({ projectId }: { projectId: string | null }) {
             meta={t("unreadCount", { count: notifications.filter((item) => !item.read_at).length })}
           >
             {notifications.length ? (
-              <Stack gap="sm">
-                {notifications.map((notification) => {
-                  const text = localize(notification);
-                  return (
-                    <ListItem
-                      key={notification.id}
-                      title={text.title}
-                      meta={`${notification.source} / ${formatDate(notification.created_at, locale)}`}
-                    >
-                      {text.body}
-                    </ListItem>
-                  );
-                })}
+              <>
+                <ItemList label={t("history")}>
+                  {notifications.map((notification) => {
+                    const text = localize(notification);
+                    return (
+                      <ItemRow
+                        key={notification.id}
+                        title={text.title}
+                        description={
+                          <>
+                            <span>{`${notification.source} · ${formatDate(notification.created_at, locale)}`}</span>
+                            {text.body && <Text size="sm">{text.body}</Text>}
+                          </>
+                        }
+                      />
+                    );
+                  })}
+                </ItemList>
                 {hasMore && <TextButton onClick={loadMore}>{commonT("loadMore")}</TextButton>}
-              </Stack>
+              </>
             ) : (
               <EmptyState>{t("emptyHistory")}</EmptyState>
             )}
@@ -230,6 +264,6 @@ export function IntegrationsPage({ projectId }: { projectId: string | null }) {
       )}
 
       {section === "automations" && <AutomationsPanel projectId={projectId} />}
-    </Stack>
+    </PageColumn>
   );
 }

@@ -26,7 +26,14 @@ export {
   type TaskEventField,
   type TaskEventLabels,
 } from "./model/task-event";
-export { type DueGroup, dueGroups, groupTasksByDue } from "./model/due-groups";
+export {
+  type DueGroup,
+  dueGroupOf,
+  dueGroups,
+  dueThisWeek,
+  groupTasksByDue,
+  groupTasksByProject,
+} from "./model/due-groups";
 export { priorities } from "./model/task-priorities";
 export {
   collapseTaskRows,

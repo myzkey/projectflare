@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 
 const levelClass = {
-  1: "text-xl font-semibold tracking-tight text-balance sm:text-2xl",
-  2: "text-sm font-semibold",
-  3: "text-[15px] font-semibold",
+  1: "text-xl font-semibold text-balance text-fg sm:text-2xl",
+  2: "text-base font-semibold text-fg",
+  3: "text-md font-semibold text-fg",
 } as const;
 
 export type HeadingProps = {

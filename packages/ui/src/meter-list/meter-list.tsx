@@ -19,19 +19,17 @@ export function MeterList({ items, label }: { items: MeterListItem[]; label?: st
           aria-label={`${item.label}: ${item.display}`}
           className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_minmax(3.5rem,auto)] items-center gap-3"
         >
-          <span className="flex min-w-0 items-center gap-2 text-[13px] text-zinc-700" title={item.label}>
-            <span className="size-2 shrink-0 rounded-full" style={{ background: item.color }} />
+          <span className="flex min-w-0 items-center gap-2 text-sm text-fg" title={item.label}>
+            <span className="size-2 shrink-0 rounded-[2px]" style={{ background: item.color }} />
             <span className="truncate">{item.label}</span>
           </span>
-          <span className="h-2 overflow-hidden rounded-full bg-zinc-100">
+          <span className="h-1.5 overflow-hidden rounded-full bg-muted">
             <span
               className="block h-full rounded-full transition-[width]"
               style={{ width: `${(item.value / max) * 100}%`, background: item.color }}
             />
           </span>
-          <span className="text-end text-[13px] font-medium whitespace-nowrap text-zinc-700 tabular-nums">
-            {item.display}
-          </span>
+          <span className="text-end text-sm whitespace-nowrap text-fg-muted tabular-nums">{item.display}</span>
         </li>
       ))}
     </ul>

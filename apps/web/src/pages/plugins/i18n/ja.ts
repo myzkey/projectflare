@@ -17,4 +17,5 @@ export const pluginsJa = {
   hookCount: "{{count}} hook",
   routeCount: "{{count}} route",
   storageCount: "{{count}} storage",
+  noneInstalled: "インストールしたプラグインはここに表示されます。",
 } as const;

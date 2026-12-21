@@ -1,69 +1,154 @@
 import { $createCodeNode } from "@lexical/code";
 import { TOGGLE_LINK_COMMAND } from "@lexical/link";
-import { INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND } from "@lexical/list";
+import { INSERT_CHECK_LIST_COMMAND, INSERT_ORDERED_LIST_COMMAND, INSERT_UNORDERED_LIST_COMMAND } from "@lexical/list";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { $createHeadingNode, $createQuoteNode } from "@lexical/rich-text";
 import { $setBlocksType } from "@lexical/selection";
 import { $getSelection, $isRangeSelection, FORMAT_TEXT_COMMAND, type LexicalEditor } from "lexical";
-import { Bold, Code, Heading2, Italic, Link, List, ListOrdered, Quote } from "lucide-react";
+import { Bold, Code, Heading2, Italic, Link, List, ListChecks, ListOrdered, Quote, SquareCode } from "lucide-react";
 import type { ReactNode } from "react";
-import { editorToolbarClass } from "./editor-styles";
+import { cn } from "../lib/cn";
+import { type EditorVariant, editorToolbarClass } from "./editor-styles";
 
-export function EditorToolbar() {
+/** Names of the toolbar and its buttons (also their tooltips). English unless given. */
+export type MarkdownToolbarLabels = {
+  toolbar: string;
+  heading: string;
+  bold: string;
+  italic: string;
+  inlineCode: string;
+  bulletList: string;
+  numberedList: string;
+  checkList: string;
+  quote: string;
+  codeBlock: string;
+  link: string;
+  /** The prompt asking for a link's address. */
+  linkPrompt: string;
+};
+
+export const defaultToolbarLabels: MarkdownToolbarLabels = {
+  toolbar: "Markdown tools",
+  heading: "Heading",
+  bold: "Bold",
+  italic: "Italic",
+  inlineCode: "Inline code",
+  bulletList: "Bullet list",
+  numberedList: "Numbered list",
+  checkList: "Checklist",
+  quote: "Quote",
+  codeBlock: "Code block",
+  link: "Link",
+  linkPrompt: "URL",
+};
+
+export function EditorToolbar(props: {
+  variant?: EditorVariant;
+  labels?: Partial<MarkdownToolbarLabels>;
+  /** More tools after the formatting buttons, e.g. an image upload button. */
+  extra?: ReactNode;
+  /** Controls at the far end, e.g. Cancel and Save. */
+  end?: ReactNode;
+  /** Formatting is off, e.g. while a preview is shown. */
+  disabled?: boolean;
+}) {
   const [editor] = useLexicalComposerContext();
+  const labels = { ...defaultToolbarLabels, ...props.labels };
+  const disabled = props.disabled ?? false;
+  const document = props.variant === "document";
 
   return (
-    <div className={editorToolbarClass} role="toolbar" aria-label="Markdown tools">
-      <ToolbarButton label="Bold" onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "bold")}>
-        <Bold size={15} />
-      </ToolbarButton>
-      <ToolbarButton label="Italic" onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "italic")}>
-        <Italic size={15} />
-      </ToolbarButton>
-      <ToolbarButton label="Inline code" onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "code")}>
-        <Code size={15} />
-      </ToolbarButton>
-      <ToolbarButton label="Heading" onClick={() => setBlock(editor, "heading")}>
-        <Heading2 size={15} />
-      </ToolbarButton>
-      <ToolbarButton label="Quote" onClick={() => setBlock(editor, "quote")}>
-        <Quote size={15} />
-      </ToolbarButton>
-      <ToolbarButton label="Code block" onClick={() => setBlock(editor, "code")}>
-        <Code size={15} />
-      </ToolbarButton>
-      <ToolbarButton
-        label="Bullet list"
-        onClick={() => editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined)}
-      >
-        <List size={15} />
-      </ToolbarButton>
-      <ToolbarButton
-        label="Numbered list"
-        onClick={() => editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND, undefined)}
-      >
-        <ListOrdered size={15} />
-      </ToolbarButton>
-      <ToolbarButton
-        label="Link"
-        onClick={() => {
-          const url = window.prompt("URL");
-          if (url !== null) editor.dispatchCommand(TOGGLE_LINK_COMMAND, url.trim() || null);
-        }}
-      >
-        <Link size={15} />
-      </ToolbarButton>
+    <div className={editorToolbarClass(props.variant)}>
+      <div role="toolbar" aria-label={labels.toolbar} className="flex min-w-0 shrink-0 items-center gap-0.5">
+        <ToolbarButton label={labels.heading} disabled={disabled} onClick={() => setBlock(editor, "heading")}>
+          <Heading2 />
+        </ToolbarButton>
+        <Separator />
+        <ToolbarButton
+          label={labels.bold}
+          disabled={disabled}
+          onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "bold")}
+        >
+          <Bold />
+        </ToolbarButton>
+        <ToolbarButton
+          label={labels.italic}
+          disabled={disabled}
+          onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "italic")}
+        >
+          <Italic />
+        </ToolbarButton>
+        <ToolbarButton
+          label={labels.inlineCode}
+          disabled={disabled}
+          onClick={() => editor.dispatchCommand(FORMAT_TEXT_COMMAND, "code")}
+        >
+          <Code />
+        </ToolbarButton>
+        <Separator />
+        <ToolbarButton
+          label={labels.bulletList}
+          disabled={disabled}
+          onClick={() => editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND, undefined)}
+        >
+          <List />
+        </ToolbarButton>
+        <ToolbarButton
+          label={labels.numberedList}
+          disabled={disabled}
+          onClick={() => editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND, undefined)}
+        >
+          <ListOrdered />
+        </ToolbarButton>
+        <ToolbarButton
+          label={labels.checkList}
+          disabled={disabled}
+          onClick={() => editor.dispatchCommand(INSERT_CHECK_LIST_COMMAND, undefined)}
+        >
+          <ListChecks />
+        </ToolbarButton>
+        <ToolbarButton label={labels.quote} disabled={disabled} onClick={() => setBlock(editor, "quote")}>
+          <Quote />
+        </ToolbarButton>
+        <ToolbarButton label={labels.codeBlock} disabled={disabled} onClick={() => setBlock(editor, "code")}>
+          <SquareCode />
+        </ToolbarButton>
+        <ToolbarButton
+          label={labels.link}
+          disabled={disabled}
+          onClick={() => {
+            const url = window.prompt(labels.linkPrompt);
+            if (url !== null) editor.dispatchCommand(TOGGLE_LINK_COMMAND, url.trim() || null);
+          }}
+        >
+          <Link />
+        </ToolbarButton>
+        {props.extra && (
+          <>
+            <Separator />
+            {props.extra}
+          </>
+        )}
+      </div>
+      {props.end && (
+        <div className={cn("ms-auto flex min-w-0 flex-wrap items-center gap-2.5", document && "ps-2")}>{props.end}</div>
+      )}
     </div>
   );
 }
 
-function ToolbarButton(props: { label: string; onClick(): void; children: ReactNode }) {
+function Separator() {
+  return <span aria-hidden="true" className="mx-1 h-[18px] w-px shrink-0 bg-line" />;
+}
+
+function ToolbarButton(props: { label: string; disabled: boolean; onClick(): void; children: ReactNode }) {
   return (
     <button
       type="button"
       aria-label={props.label}
       title={props.label}
-      className="inline-flex size-7 shrink-0 items-center justify-center rounded text-zinc-500 transition hover:bg-zinc-200/60 hover:text-zinc-900"
+      disabled={props.disabled}
+      className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-muted transition hover:bg-todo-bg hover:text-fg disabled:pointer-events-none disabled:opacity-40 [&_svg]:size-[15px]"
       onMouseDown={(event) => event.preventDefault()}
       onClick={props.onClick}
     >

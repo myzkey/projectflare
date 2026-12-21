@@ -10,12 +10,22 @@ export type FileButtonProps = {
   accept?: string;
   multiple?: boolean;
   variant?: ButtonVariant;
+  /** sm: 28px, for toolbars. */
+  size?: "sm" | "md";
   /** Receives the picked files; the button is disabled until the returned promise settles. */
   onFiles(files: File[]): Promise<unknown> | void;
 };
 
 /** An icon button that opens the file picker. */
-export function FileButton({ label, icon, accept, multiple = true, variant = "secondary", onFiles }: FileButtonProps) {
+export function FileButton({
+  label,
+  icon,
+  accept,
+  multiple = true,
+  variant = "secondary",
+  size = "md",
+  onFiles,
+}: FileButtonProps) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -30,8 +40,8 @@ export function FileButton({ label, icon, accept, multiple = true, variant = "se
         className={cn(
           buttonBaseClass,
           buttonVariantClass[variant],
-          "size-9 p-0 [&_svg]:size-4",
-          busy && "animate-pulse",
+          size === "sm" ? "size-7 p-0 [&_svg]:size-4" : "size-8 p-0 [&_svg]:size-4",
+          busy && "animate-pulse motion-reduce:animate-none",
         )}
         onClick={() => input.current?.click()}
       >

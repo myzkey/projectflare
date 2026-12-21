@@ -5,12 +5,13 @@ import {
   CardHeader,
   ChipList,
   CodeBlock,
+  EmptyState,
   Inline,
-  ListItem,
+  ItemList,
+  ItemRow,
   MetaItem,
   Panel,
   SplitLayout,
-  Stack,
   Text,
 } from "@projectflare/ui";
 import { PlugZap, Plus, Power, RadioTower, Save, ShieldCheck } from "lucide-react";
@@ -45,15 +46,20 @@ export function PluginsPage({ projectId }: { projectId: string | null }) {
     <SplitLayout
       aside={
         <Panel icon={<ShieldCheck />} title={t("installedPlugins")} meta={t("enabledCount", { count: enabledCount })}>
-          <Stack gap="sm">
-            {installed.map((plugin) => (
-              <ListItem
-                key={plugin.plugin_id}
-                title={plugin.descriptor?.name ?? plugin.plugin_id}
-                meta={`${plugin.enabled ? t("enabled") : t("disabled")} / ${formatDate(plugin.updated_at, locale)}`}
-              />
-            ))}
-          </Stack>
+          {installed.length ? (
+            <ItemList label={t("installedPlugins")}>
+              {installed.map((plugin) => (
+                <ItemRow
+                  key={plugin.plugin_id}
+                  title={plugin.descriptor?.name ?? plugin.plugin_id}
+                  dimmed={!plugin.enabled}
+                  description={`${plugin.enabled ? t("enabled") : t("disabled")} · ${formatDate(plugin.updated_at, locale)}`}
+                />
+              ))}
+            </ItemList>
+          ) : (
+            <EmptyState>{t("noneInstalled")}</EmptyState>
+          )}
           <CodeBlock label={t("routeResult")}>{routeResult ?? t("noRouteResult")}</CodeBlock>
         </Panel>
       }
@@ -85,7 +91,7 @@ export function PluginsPage({ projectId }: { projectId: string | null }) {
                     <>
                       <Button
                         size="sm"
-                        variant={current.enabled ? "danger" : "secondary"}
+                        variant="secondary"
                         icon={<Power />}
                         onClick={() => setEnabled.mutate({ plugin: current, enabled: !current.enabled })}
                       >
@@ -94,6 +100,7 @@ export function PluginsPage({ projectId }: { projectId: string | null }) {
                       {plugin.routes?.some((route) => route.name === "status" && route.method === "POST") && (
                         <Button
                           size="sm"
+                          variant="secondary"
                           icon={<RadioTower />}
                           onClick={() =>
                             invokeStatus.mutate(current, {
@@ -106,7 +113,7 @@ export function PluginsPage({ projectId }: { projectId: string | null }) {
                       )}
                     </>
                   ) : (
-                    <Button size="sm" icon={<Plus />} onClick={() => install.mutate(plugin)}>
+                    <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => install.mutate(plugin)}>
                       {t("install")}
                     </Button>
                   )}

@@ -3,6 +3,7 @@ import { AutoLinkNode, LinkNode } from "@lexical/link";
 import { ListItemNode, ListNode } from "@lexical/list";
 import { $convertFromMarkdownString, $convertToMarkdownString } from "@lexical/markdown";
 import { AutoLinkPlugin } from "@lexical/react/LexicalAutoLinkPlugin";
+import { CheckListPlugin } from "@lexical/react/LexicalCheckListPlugin";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
@@ -23,10 +24,17 @@ import {
   createCommand,
   type LexicalEditor,
 } from "lexical";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { type EditorSize, editorInputClass, editorShellClass } from "./editor-styles";
-import { editorTheme } from "./editor-theme";
-import { EditorToolbar } from "./editor-toolbar";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { cn } from "../lib/cn";
+import {
+  type EditorSize,
+  type EditorVariant,
+  editorInputClass,
+  editorPlaceholderClass,
+  editorShellClass,
+} from "./editor-styles";
+import { documentEditorTheme, editorTheme } from "./editor-theme";
+import { EditorToolbar, type MarkdownToolbarLabels } from "./editor-toolbar";
 import { INSERT_MARKDOWN_EVENT } from "./insert-markdown-snippet";
 import { $createRawMarkdownNode, markdownTransformers, RawMarkdownNode } from "./raw-markdown-node";
 
@@ -46,16 +54,35 @@ const autoLinkMatchers = [
   },
 ];
 
-export function MarkdownEditor(props: {
+export type MarkdownEditorProps = {
   name: string;
   value?: string | null;
   placeholder: string;
   ariaLabel: string;
+  /** For the field variant: sm one-line composer, md short description, lg full document. */
   size?: EditorSize;
+  /** field (default): a bordered box in a form. document: the page is the editor, with the toolbar on top. */
+  variant?: EditorVariant;
+  /** Names of the toolbar buttons, in the reader's language. */
+  toolbarLabels?: Partial<MarkdownToolbarLabels>;
+  /** More tools after the formatting buttons, e.g. an image upload button. */
+  toolbarExtra?: ReactNode;
+  /** Controls at the end of the toolbar, e.g. Cancel and Save. */
+  toolbarEnd?: ReactNode;
+  /** Above the text and under the toolbar, e.g. the document's title field. */
+  header?: ReactNode;
+  /** Shown in place of the text while set, e.g. the rendered Markdown; formatting is off meanwhile. */
+  preview?: ReactNode;
+  /** Under the text, e.g. the document's attachments. */
+  footer?: ReactNode;
   onUploadFiles?: (files: File[]) => Promise<string[]>;
   /** Called with the Markdown after each change (for drafts); the form still submits the hidden input. */
   onMarkdownChange?: (markdown: string) => void;
-}) {
+};
+
+export function MarkdownEditor(props: MarkdownEditorProps) {
+  const variant = props.variant ?? "field";
+  const previewing = props.preview !== undefined && props.preview !== null && props.preview !== false;
   const initialMarkdown = props.value ?? "";
   const [markdown, setMarkdown] = useState(initialMarkdown);
   const onMarkdownChange = useRef(props.onMarkdownChange);
@@ -68,38 +95,63 @@ export function MarkdownEditor(props: {
   const initialConfig = useMemo(
     () => ({
       namespace: `ProjectFlareMarkdownEditor-${props.name}`,
-      theme: editorTheme,
+      theme: variant === "document" ? documentEditorTheme : editorTheme,
       nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode, CodeNode, LinkNode, AutoLinkNode, RawMarkdownNode],
       onError: (error: Error) => {
         throw error;
       },
       editorState: () => $convertFromMarkdownString(initialMarkdown, markdownTransformers),
     }),
-    [initialMarkdown, props.name],
+    [initialMarkdown, props.name, variant],
+  );
+
+  const editable = (
+    <div className={cn("relative min-w-0", previewing && "hidden")}>
+      <RichTextPlugin
+        contentEditable={
+          <ContentEditable
+            className={editorInputClass(props.size, variant)}
+            aria-label={props.ariaLabel}
+            aria-placeholder={props.placeholder}
+            placeholder={<div className={editorPlaceholderClass(props.size, variant)}>{props.placeholder}</div>}
+          />
+        }
+        ErrorBoundary={LexicalErrorBoundary}
+      />
+    </div>
   );
 
   return (
-    <div className={editorShellClass}>
+    <div className={editorShellClass(variant)}>
       <input type="hidden" name={props.name} value={markdown} />
       <LexicalComposer initialConfig={initialConfig}>
-        <EditorToolbar />
-        <RichTextPlugin
-          contentEditable={
-            <ContentEditable
-              className={editorInputClass(props.size)}
-              aria-label={props.ariaLabel}
-              aria-placeholder={props.placeholder}
-              placeholder={
-                <div className="pointer-events-none absolute top-[2.85rem] start-3 text-zinc-400">
-                  {props.placeholder}
-                </div>
-              }
-            />
-          }
-          ErrorBoundary={LexicalErrorBoundary}
+        <EditorToolbar
+          variant={variant}
+          labels={props.toolbarLabels}
+          extra={props.toolbarExtra}
+          end={props.toolbarEnd}
+          disabled={previewing}
         />
+        {variant === "document" ? (
+          <div className="min-w-0 px-5 pt-6 sm:px-12 sm:pt-7">
+            <div className="mx-auto grid max-w-[720px] min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
+              {props.header}
+              {editable}
+              {previewing && props.preview}
+              {props.footer}
+            </div>
+          </div>
+        ) : (
+          <>
+            {props.header}
+            {editable}
+            {previewing && props.preview}
+            {props.footer}
+          </>
+        )}
         <HistoryPlugin />
         <ListPlugin />
+        <CheckListPlugin />
         <LinkPlugin />
         <AutoLinkPlugin matchers={autoLinkMatchers} />
         <MarkdownShortcutPlugin transformers={markdownTransformers} />

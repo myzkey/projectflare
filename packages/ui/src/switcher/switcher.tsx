@@ -83,7 +83,7 @@ export function Switcher(props: SwitcherProps) {
 
   const name = current?.name ?? props.placeholder;
   const entryClass =
-    "flex h-9 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 text-start text-[13px] font-medium text-zinc-700 outline-none hover:bg-zinc-100 focus-visible:bg-zinc-100 [&_svg]:size-4";
+    "flex h-9 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-md px-2 text-start text-base font-medium text-zinc-700 outline-none hover:bg-zinc-100 focus-visible:bg-zinc-100 [&_svg]:size-4";
 
   return (
     <div ref={rootRef} className="relative mb-4">
@@ -114,8 +114,8 @@ export function Switcher(props: SwitcherProps) {
           <span aria-hidden className="size-6 shrink-0 rounded-md border border-dashed border-zinc-300" />
         )}
         <span className="grid min-w-0 flex-1 lg:group-data-[sidebar=collapsed]/shell:sr-only">
-          <small className="text-[11px] leading-tight text-zinc-500">{props.label}</small>
-          <strong className={cn("truncate text-[13px] leading-tight font-semibold", !current && "text-zinc-500")}>
+          <small className="text-xs leading-tight text-zinc-500">{props.label}</small>
+          <strong className={cn("truncate text-base leading-tight font-semibold", !current && "text-zinc-500")}>
             {name}
           </strong>
         </span>
@@ -146,7 +146,7 @@ export function Switcher(props: SwitcherProps) {
                 value={query}
                 placeholder={props.searchLabel}
                 aria-label={props.searchLabel}
-                className="min-w-0 flex-1 bg-transparent text-[13px] text-zinc-900 outline-none placeholder:text-zinc-400"
+                className="min-w-0 flex-1 bg-transparent text-base text-zinc-900 outline-none placeholder:text-zinc-400"
                 onChange={(event) => setQuery(event.currentTarget.value)}
                 onKeyDown={(event) => {
                   const first = items[0];
@@ -184,7 +184,7 @@ export function Switcher(props: SwitcherProps) {
               );
             })}
             {!items.length && props.emptyLabel && (
-              <p className="px-2 py-2 text-[13px] text-zinc-500">{props.emptyLabel}</p>
+              <p className="px-2 py-2 text-base text-zinc-500">{props.emptyLabel}</p>
             )}
           </div>
           {props.action ? (

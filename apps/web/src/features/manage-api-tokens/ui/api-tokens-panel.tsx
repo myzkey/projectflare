@@ -3,13 +3,16 @@ import {
   Button,
   CheckboxField,
   CodeBlock,
+  EmptyState,
   Field,
+  FieldRow,
+  Fieldset,
   Form,
   Inline,
   Input,
+  ItemList,
+  ItemRow,
   Panel,
-  PersonList,
-  PersonRow,
   Select,
   Stack,
   StaticField,
@@ -56,7 +59,7 @@ export function ApiTokensPanel() {
         />
       ) : (
         <div>
-          <Button icon={<Plus />} onClick={() => setCreating(true)}>
+          <Button variant="secondary" icon={<Plus />} onClick={() => setCreating(true)}>
             {t("create")}
           </Button>
         </div>
@@ -136,7 +139,7 @@ function CreateTokenForm({
           onChange={(event) => setName(event.currentTarget.value)}
         />
       </Field>
-      <Inline gap="sm">
+      <FieldRow>
         <Field label={t("access")}>
           <Select value={access} onChange={(event) => setAccess(event.currentTarget.value as "read" | "write")}>
             <option value="read">{t("accessRead")}</option>
@@ -152,36 +155,34 @@ function CreateTokenForm({
             ))}
           </Select>
         </Field>
-      </Inline>
-      <Field label={t("projects")}>
-        <Stack gap="xs">
-          <CheckboxField
-            label={t("allProjects")}
-            checked={allProjects}
-            onChange={(event) => setAllProjects(event.currentTarget.checked)}
-          />
-          {!allProjects &&
-            projects.map((project) => (
-              <CheckboxField
-                key={project.id}
-                label={project.name}
-                checked={chosen.includes(project.id)}
-                onChange={(event) => {
-                  const checked = event.currentTarget.checked;
-                  setChosen((current) =>
-                    checked ? [...current, project.id] : current.filter((id) => id !== project.id),
-                  );
-                }}
-              />
-            ))}
-        </Stack>
-      </Field>
-      <Inline gap="sm">
-        <Button type="submit" disabled={create.isPending || !name.trim()}>
-          {t("create")}
-        </Button>
+      </FieldRow>
+      <Fieldset legend={t("projects")}>
+        <CheckboxField
+          label={t("allProjects")}
+          checked={allProjects}
+          onChange={(event) => setAllProjects(event.currentTarget.checked)}
+        />
+        {!allProjects &&
+          projects.map((project) => (
+            <CheckboxField
+              key={project.id}
+              label={project.name}
+              checked={chosen.includes(project.id)}
+              onChange={(event) => {
+                const checked = event.currentTarget.checked;
+                setChosen((current) =>
+                  checked ? [...current, project.id] : current.filter((id) => id !== project.id),
+                );
+              }}
+            />
+          ))}
+      </Fieldset>
+      <Inline gap="sm" justify="end">
         <Button variant="secondary" onClick={onCancel}>
           {commonT("cancel")}
+        </Button>
+        <Button type="submit" disabled={create.isPending || !name.trim()}>
+          {t("create")}
         </Button>
       </Inline>
     </Form>
@@ -222,23 +223,18 @@ function TokenList({ workspaceId, tokens }: { workspaceId: string | null; tokens
   const revoke = useRevokeApiToken(workspaceId);
   const [now] = useState(() => Date.now());
   const date = (value: string) => formatDate(value, locale);
-  if (!tokens.length) {
-    return (
-      <Text size="sm" tone="subtle">
-        {t("empty")}
-      </Text>
-    );
-  }
+  if (!tokens.length) return <EmptyState>{t("empty")}</EmptyState>;
   return (
-    <PersonList label={t("title")}>
+    <ItemList label={t("title")}>
       {tokens.map((token) => {
         const expired = Date.parse(token.expires_at) <= now;
         const active = !token.revoked_at && !expired;
         return (
-          <PersonRow
+          <ItemRow
             key={token.id}
-            name={token.name}
-            detail={`${token.token_prefix}… · ${t("expires", { date: date(token.expires_at) })} · ${
+            title={token.name}
+            dimmed={!active}
+            description={`${token.token_prefix}… · ${t("expires", { date: date(token.expires_at) })} · ${
               token.last_used_at ? t("lastUsed", { date: date(token.last_used_at) }) : t("neverUsed")
             }`}
             badges={
@@ -252,7 +248,7 @@ function TokenList({ workspaceId, tokens }: { workspaceId: string | null; tokens
               active && (
                 <Button
                   size="sm"
-                  variant="secondary"
+                  variant="danger"
                   disabled={revoke.isPending}
                   onClick={() => {
                     if (!window.confirm(t("revokeConfirm", { name: token.name }))) return;
@@ -269,6 +265,6 @@ function TokenList({ workspaceId, tokens }: { workspaceId: string | null; tokens
           />
         );
       })}
-    </PersonList>
+    </ItemList>
   );
 }

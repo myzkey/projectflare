@@ -1,4 +1,4 @@
-import { Button, Inline, Panel, Stack, Text, TextButton } from "@projectflare/ui";
+import { Button, Inline, Section, Stack, Text, TextButton } from "@projectflare/ui";
 import { Link2 } from "lucide-react";
 import { useState } from "react";
 import { useDependencies } from "@/entities/dependency";
@@ -10,7 +10,7 @@ import { useAppTranslation } from "@/shared/i18n";
 import { taskDetailNs } from "../i18n";
 
 /** The tasks this one waits for, and the tasks waiting for it. */
-export function TaskDependenciesPanel(props: { task: Task; onOpenTask(id: string): void }) {
+export function TaskDependencies(props: { task: Task; onOpenTask(id: string): void }) {
   const { t } = useAppTranslation(taskDetailNs);
   const { tasks } = useTasks(props.task.project_id);
   const { dueState } = useTaskClassifier(props.task.project_id);
@@ -39,20 +39,24 @@ export function TaskDependenciesPanel(props: { task: Task; onOpenTask(id: string
       </Stack>
     );
 
+  const count = waitsFor.length + blocks.length;
+  // Read-only and nothing to show: the section would only say so.
+  if (!count && !canEdit) return null;
+
   return (
-    <Panel
-      icon={<Link2 />}
+    <Section
       title={t("dependencies")}
-      meta={String(waitsFor.length + blocks.length)}
-      actions={
-        canEdit && (
-          <Button variant="secondary" size="sm" icon={<Link2 />} onClick={() => setEditing(true)}>
+      meta={
+        canEdit ? (
+          <Button variant="ghost" size="sm" icon={<Link2 />} onClick={() => setEditing(true)}>
             {t("editDependencies")}
           </Button>
+        ) : (
+          String(count)
         )
       }
     >
-      {waitsFor.length + blocks.length ? (
+      {count ? (
         <Stack gap="sm">
           {group(t("waitsFor"), waitsFor)}
           {group(t("blocks"), blocks)}
@@ -63,6 +67,6 @@ export function TaskDependenciesPanel(props: { task: Task; onOpenTask(id: string
         </Text>
       )}
       <DependencyDialog projectId={props.task.project_id} open={editing} onClose={() => setEditing(false)} />
-    </Panel>
+    </Section>
   );
 }

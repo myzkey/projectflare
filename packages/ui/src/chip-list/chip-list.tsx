@@ -15,10 +15,8 @@ export function ChipList({ items, mono = false, label }: ChipListProps) {
         <li
           key={item}
           className={cn(
-            "inline-flex max-w-full items-center truncate bg-zinc-100 text-zinc-600",
-            mono
-              ? "rounded px-1.5 py-0.5 font-mono text-[11.5px] text-zinc-700"
-              : "rounded-full px-2 text-[11.5px] leading-5",
+            "inline-flex max-w-full items-center truncate border border-line bg-subtle text-fg-muted",
+            mono ? "h-5 rounded px-1.5 font-mono text-xs leading-[18px]" : "h-5 rounded px-1.5 text-xs leading-[18px]",
           )}
         >
           {item}

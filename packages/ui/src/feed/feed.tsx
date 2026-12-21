@@ -13,18 +13,18 @@ export function Feed({ children, label }: { children: ReactNode; label: string }
 export function FeedGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1">
-      <h3 className="sticky top-0 text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">{label}</h3>
+      <h3 className="sticky top-0 bg-surface text-xs font-medium text-fg-subtle">{label}</h3>
       <ol className="grid min-w-0 grid-cols-[minmax(0,1fr)]">{children}</ol>
     </section>
   );
 }
 
 const toneClass = {
-  neutral: "bg-zinc-100 text-zinc-500",
-  brand: "bg-brand-50 text-brand-600",
-  success: "bg-green-50 text-green-600",
-  info: "bg-zinc-100 text-zinc-600",
-  warning: "bg-amber-50 text-amber-600",
+  neutral: "bg-todo-bg text-todo",
+  brand: "bg-accent-bg text-accent",
+  success: "bg-done-bg text-done",
+  info: "bg-doing-bg text-doing",
+  warning: "bg-hold-bg text-hold",
 } as const;
 
 export type FeedItemProps = {
@@ -40,11 +40,10 @@ export type FeedItemProps = {
 
 export function FeedItem({ icon, title, meta, children, tone = "neutral", unread = false }: FeedItemProps) {
   return (
-    <li className="group relative grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2.5 py-2">
-      <span aria-hidden className="absolute start-[0.8125rem] top-9 bottom-0 w-px bg-zinc-200 group-last:hidden" />
+    <li className="group relative grid min-w-0 grid-cols-[22px_minmax(0,1fr)] gap-x-2.5 border-t border-line-soft py-2.5 first:border-t-0">
       <span
         className={cn(
-          "relative flex size-7 items-center justify-center rounded-full [&_svg]:size-3.5",
+          "relative flex size-[22px] items-center justify-center rounded-full [&_svg]:size-3",
           toneClass[tone],
         )}
       >
@@ -52,11 +51,11 @@ export function FeedItem({ icon, title, meta, children, tone = "neutral", unread
       </span>
       <article className="grid min-w-0 gap-0.5 pt-0.5">
         <header className="flex min-w-0 items-baseline gap-2">
-          <strong className="min-w-0 flex-1 truncate text-[13px] font-medium text-zinc-900">{title}</strong>
-          {unread && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-brand-500" />}
-          {meta && <small className="shrink-0 text-[11.5px] text-zinc-400 tabular-nums">{meta}</small>}
+          <strong className="min-w-0 flex-1 truncate text-sm font-semibold text-fg">{title}</strong>
+          {unread && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-focus" />}
+          {meta && <small className="shrink-0 text-xs text-fg-subtle tabular-nums">{meta}</small>}
         </header>
-        {children && <p className="line-clamp-2 text-[12.5px] leading-snug text-zinc-500">{children}</p>}
+        {children && <p className="line-clamp-2 text-sm text-fg-muted">{children}</p>}
       </article>
     </li>
   );

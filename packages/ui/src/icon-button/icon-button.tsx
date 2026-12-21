@@ -4,7 +4,7 @@ import { cn } from "../lib/cn";
 
 const sizeClass = {
   sm: "size-7 [&_svg]:size-4",
-  md: "size-9 [&_svg]:size-4",
+  md: "size-8 [&_svg]:size-4",
 } as const;
 
 export type IconButtonProps = Omit<ComponentProps<"button">, "className" | "style" | "children" | "aria-label"> & {

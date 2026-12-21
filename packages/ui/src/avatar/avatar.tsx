@@ -1,17 +1,12 @@
 import { cn } from "../lib/cn";
 
-const palette = [
-  "bg-zinc-900 text-white",
-  "bg-zinc-200 text-zinc-800",
-  "bg-zinc-700 text-white",
-  "bg-zinc-100 text-zinc-700 ring-1 ring-zinc-300 ring-inset",
-  "bg-zinc-500 text-white",
-];
+/** Muted tones of like lightness, all with white initials. */
+const palette = ["bg-[#3f5e8c]", "bg-[#8c5a3f]", "bg-[#4e7a5a]", "bg-[#7a4e7a]", "bg-[#5a6470]", "bg-[#80663a]"];
 
 const sizeClass = {
-  sm: "size-5 rounded text-[10px]",
-  md: "size-9 rounded-lg text-sm",
-  lg: "size-12 rounded-xl text-lg",
+  sm: "size-[22px] rounded-full text-[10px]",
+  md: "size-7 rounded-full text-xs",
+  lg: "size-12 rounded-full text-lg",
 } as const;
 
 export type AvatarProps = {
@@ -23,12 +18,20 @@ export type AvatarProps = {
 export function Avatar({ name, size = "md" }: AvatarProps) {
   let hash = 0;
   for (const char of name) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) >>> 0;
-  const initial = [...name.trim()][0]?.toUpperCase() ?? "?";
+  // Latin names show two initials (Mia Chen → MC); others the first character (山田 太郎 → 山).
+  const words = name.trim().split(/\s+/);
+  const latin = /^[A-Za-z]/.test(words[0] ?? "");
+  const initial = latin
+    ? words
+        .slice(0, 2)
+        .map((word) => word[0]?.toUpperCase())
+        .join("")
+    : ([...name.trim()][0]?.toUpperCase() ?? "?");
   return (
     <span
       aria-hidden
       className={cn(
-        "inline-flex shrink-0 items-center justify-center font-semibold",
+        "inline-flex shrink-0 items-center justify-center leading-none font-semibold text-white",
         sizeClass[size],
         palette[hash % palette.length],
       )}

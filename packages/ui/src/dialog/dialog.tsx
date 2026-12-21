@@ -3,8 +3,8 @@ import { type ReactNode, useEffect, useId, useRef } from "react";
 import { cn } from "../lib/cn";
 
 const sizes = {
-  md: "max-w-lg",
-  lg: "max-w-2xl",
+  md: "max-w-[480px]",
+  lg: "max-w-[720px]",
 } as const;
 
 export function Dialog(props: {
@@ -44,7 +44,7 @@ export function Dialog(props: {
         type="button"
         tabIndex={-1}
         aria-label={props.closeLabel}
-        className="fixed inset-0 cursor-default bg-zinc-950/40 backdrop-blur-[2px]"
+        className="fixed inset-0 cursor-default bg-ink/30"
         onClick={onClose}
       />
       <div
@@ -56,24 +56,24 @@ export function Dialog(props: {
         aria-labelledby={titleId}
         // The header stays in view; long content scrolls inside the dialog.
         className={cn(
-          "relative grid max-h-[calc(100dvh-2rem)] w-full grid-rows-[auto_minmax(0,1fr)] rounded-xl bg-white shadow-2xl ring-1 ring-zinc-200 sm:max-h-[calc(100dvh-3rem)]",
+          "relative grid max-h-[calc(100dvh-2rem)] w-full grid-rows-[auto_minmax(0,1fr)] rounded-xl border border-line bg-surface shadow-panel sm:max-h-[calc(100dvh-3rem)]",
           sizes[props.size ?? "md"],
         )}
       >
-        <header className="flex items-center justify-between gap-3 border-b border-zinc-200 px-5 py-3.5">
-          <h2 id={titleId} className="text-[15px] font-semibold">
+        <header className="flex min-w-0 items-center justify-between gap-3 border-b border-line py-2.5 ps-5 pe-3">
+          <h2 id={titleId} className="min-w-0 truncate text-md font-semibold text-fg">
             {props.title}
           </h2>
           <button
             type="button"
             aria-label={props.closeLabel}
-            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition hover:bg-todo-bg hover:text-fg"
             onClick={onClose}
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </header>
-        <div className="overflow-y-auto overscroll-contain px-5 py-4">{props.children}</div>
+        <div className="overflow-y-auto overscroll-contain px-5 pt-4 pb-5">{props.children}</div>
       </div>
     </div>
   );

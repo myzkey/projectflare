@@ -1,4 +1,10 @@
 export const taskDetailJa = {
+  copyLink: "リンクをコピー",
+  linkCopied: "リンクをコピーしました",
+  subtasksDone: "{{total}} 件中 {{done}} 件完了",
+  subtaskTitle: "子タスクの件名",
+  links: "リンク",
+  attachments: "添付",
   details: "詳細",
   backToTasks: "タスク一覧に戻る",
   notFound: "このプロジェクトにそのタスクは見つかりませんでした。",

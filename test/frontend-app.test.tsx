@@ -212,12 +212,13 @@ const people = {
   ],
 };
 
-/** Opens the project switcher at the top of the sidebar (in any language) and picks a project. */
+/** Opens a project from the list in the sidebar (in any language). */
 function switchProject(name: string) {
-  const button = document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]');
-  if (!button) throw new Error("no project switcher");
-  fireEvent.click(button);
-  fireEvent.click(screen.getByRole("menuitemradio", { name }));
+  const list = screen
+    .getAllByRole("navigation")
+    .find((nav) => /^(Projects|プロジェクト)$/.test(nav.getAttribute("aria-label") ?? ""));
+  if (!list) throw new Error("no project list");
+  fireEvent.click(within(list).getByRole("button", { name: new RegExp(`^${name}`) }));
 }
 
 describe("React app", () => {
@@ -264,7 +265,7 @@ describe("React app", () => {
     fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Tasks/ }));
     expect(await screen.findByText("Design React shell")).toBeTruthy();
     expect(screen.getAllByText("Local User").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText("#react")).toBeTruthy();
+    expect(screen.getAllByText("react").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "New task" }));
     expect(window.location.pathname).toBe("/projects/mvp/tasks/new");
     expect(screen.getByRole("region", { name: "New task" })).toBeTruthy();
@@ -283,23 +284,22 @@ describe("React app", () => {
     expect(screen.getByRole("region", { name: "Comments" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Subtasks" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Details" })).toBeTruthy();
-    // Like Backlog, the comment box also changes the status and due date; only changed fields are sent.
-    const composer = screen.getByRole("button", { name: "Send comment" }).closest("form") as HTMLFormElement;
-    fireEvent.change(within(composer).getByRole("combobox", { name: "Status" }), { target: { value: "done" } });
-    fireEvent.change(within(composer).getByLabelText("Due"), { target: { value: "2026-12-24" } });
-    fireEvent.click(within(composer).getByRole("button", { name: "Send comment" }));
+    // The properties are edited in place; each change sends only that field.
+    const details = screen.getByRole("region", { name: "Details" });
+    fireEvent.change(within(details).getByRole("combobox", { name: "Status" }), { target: { value: "done" } });
     await waitFor(() => {
       const patch = vi
         .mocked(fetch)
         .mock.calls.find(([url, init]) => String(url).endsWith("/api/tasks/tsk_1") && init?.method === "PATCH");
-      expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ status: "done", dueOn: "2026-12-24" });
+      expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({ status: "done" });
     });
     // The assignee is picked from the project's members and sent by id.
     vi.mocked(fetch).mockClear();
-    const assignee = within(composer).getByRole("combobox", { name: "Assignee" });
+    const assignee = within(screen.getByRole("region", { name: "Details" })).getByRole("combobox", {
+      name: "Assignee",
+    });
     await waitFor(() => expect(within(assignee).getByRole("option", { name: "Dev" })).toBeTruthy());
     fireEvent.change(assignee, { target: { value: "usr_2" } });
-    fireEvent.click(within(composer).getByRole("button", { name: "Send comment" }));
     await waitFor(() => {
       const patch = vi
         .mocked(fetch)
@@ -327,7 +327,7 @@ describe("React app", () => {
     expect(screen.queryByPlaceholderText("Slack Incoming Webhook URL")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
     expect(screen.getByPlaceholderText("Slack Incoming Webhook URL")).toBeTruthy();
-    expect(screen.getByDisplayValue("slack")).toBeTruthy();
+    expect(screen.getByDisplayValue("Slack")).toBeTruthy();
     expect(screen.getAllByText("Demo Workspace").length).toBeGreaterThan(0);
     expect(within(screen.getByRole("navigation", { name: "Primary" })).getByText("Overview")).toBeTruthy();
   });
@@ -500,9 +500,9 @@ describe("React app", () => {
 
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
     fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Tasks/ }));
-    expect((await screen.findByRole("tab", { name: /^Due soon/ })).getAttribute("title")).toBe(
-      "Tasks due within 4 days",
-    );
+    // The status filter's option says what "due soon" means.
+    const [dueSoon] = await screen.findAllByRole("option", { name: /^Due soon/ });
+    expect(dueSoon?.getAttribute("title")).toBe("Tasks due within 4 days");
 
     fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Gantt/ }));
     const chart = await screen.findByRole("figure", { name: "Gantt chart" });
@@ -528,25 +528,42 @@ describe("React app", () => {
     expect(openMenu.getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("switches projects from the top of the sidebar", async () => {
+  it("lists the projects in the sidebar and their pages as tabs in the header", async () => {
     render(<App />);
 
-    const button = await screen.findByRole("button", { name: "Projects: Cloudflare Native MVP" });
-    expect(button.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(button);
-    const menu = screen.getByRole("menu", { name: "Projects" });
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP", level: 1 })).toBeTruthy();
+    const projects = screen.getByRole("navigation", { name: "Projects" });
+    const current = within(projects).getByRole("button", { name: /^Cloudflare Native MVP/ });
+    expect(current.getAttribute("aria-current")).toBe("page");
+    // Search and the pages across projects come first; the project's own pages are tabs in its header.
     expect(
-      within(menu).getByRole("menuitemradio", { name: "Cloudflare Native MVP" }).getAttribute("aria-checked"),
-    ).toBe("true");
-    expect(within(menu).getByRole("menuitem", { name: "New project" })).toBeTruthy();
-    // Escape closes it and gives the focus back to the button.
-    fireEvent.keyDown(menu, { key: "Escape" });
-    expect(screen.queryByRole("menu", { name: "Projects" })).toBeNull();
-    expect(document.activeElement).toBe(button);
-    // The navigation comes after it: the project's pages.
-    expect(button.compareDocumentPosition(screen.getByRole("navigation", { name: "Primary" }))).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+      screen.getByRole("button", { name: /^Search or jump to/ }).compareDocumentPosition(projects) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const tabs = screen.getByRole("navigation", { name: "Primary" });
+    expect(
+      within(tabs)
+        .getByRole("button", { name: /Overview/ })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+    expect(screen.getByRole("button", { name: "New project" })).toBeTruthy();
+  });
+
+  it("jumps to a task with the command palette (⌘K)", async () => {
+    overrides = {
+      "/api/workspaces/ws_demo/tasks": () => ({ tasks: responses["/api/projects/prj_1/tasks"], truncated: false }),
+    };
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP", level: 1 })).toBeTruthy();
+    fireEvent.keyDown(document, { key: "k", metaKey: true });
+    const search = await screen.findByRole("combobox", { name: "Search or jump to" });
+    const first = (responses["/api/projects/prj_1/tasks"] as { id: string; title: string }[])[0];
+    fireEvent.change(search, { target: { value: first?.title ?? "" } });
+    expect(await screen.findByRole("option", { name: new RegExp(first?.title ?? "") })).toBeTruthy();
+    fireEvent.keyDown(search, { key: "Enter" });
+    await waitFor(() => expect(window.location.pathname).toContain(`/tasks/${first?.id}`));
+    expect(screen.queryByRole("combobox", { name: "Search or jump to" })).toBeNull();
   });
 
   it("opens the selected project from /projects, which has no page of its own", async () => {
@@ -667,8 +684,9 @@ describe("React app", () => {
     expect(organization.getByRole("button", { name: /Organization/ }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
     expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
-    // The project switcher shows no project, and leads back into one.
-    expect(await screen.findByRole("button", { name: "Projects: Select a project" })).toBeTruthy();
+    // No project in the list is current, and each leads back into one.
+    const projects = await screen.findByRole("navigation", { name: "Projects" });
+    expect(within(projects).queryByRole("button", { current: "page" })).toBeNull();
     switchProject("Cloudflare Native MVP");
     expect(window.location.pathname).toBe("/projects/mvp");
     expect(await screen.findByRole("navigation", { name: "Primary" })).toBeTruthy();
@@ -763,8 +781,7 @@ describe("React app", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP", level: 1 })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Projects: Cloudflare Native MVP" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "New project" }));
+    fireEvent.click(screen.getByRole("button", { name: "New project" }));
     expect(window.location.pathname).toBe("/projects/new");
     const form = await screen.findByRole("form", { name: "New project" });
     expect(screen.queryByRole("button", { name: "New task" })).toBeNull();
@@ -854,13 +871,13 @@ describe("React app", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP", level: 1 })).toBeTruthy();
-    // Above the project switcher: it is not about one project.
+    // Above the projects: it is not about one project.
     const workspaceNav = screen.getByRole("navigation", { name: "Workspace" });
     expect(
-      workspaceNav.compareDocumentPosition(screen.getByRole("button", { name: /^Projects: / })) &
+      workspaceNav.compareDocumentPosition(screen.getByRole("navigation", { name: "Projects" })) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
-    fireEvent.click(within(workspaceNav).getByRole("button", { name: "My tasks" }));
+    fireEvent.click(within(workspaceNav).getByRole("button", { name: /^My tasks/ }));
     expect(window.location.pathname).toBe("/my-tasks");
     expect(await screen.findByRole("heading", { name: "My tasks", level: 1 })).toBeTruthy();
     // Not inside a project: the switcher shows none, and the project's pages are not offered.

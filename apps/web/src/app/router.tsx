@@ -2,6 +2,7 @@ import { LoadingScreen } from "@projectflare/ui";
 import { useEffect } from "react";
 import { useCurrentProject, useProjects, useSession } from "@/entities/project";
 import { AccountPage } from "@/pages/account";
+import { InboxPage } from "@/pages/inbox";
 import { NewProjectPage } from "@/pages/new-project";
 import { IntegrationsPage } from "@/pages/integrations";
 import { InvitePage, NoAccessPage } from "@/pages/join";
@@ -47,6 +48,7 @@ export function AppRouter() {
     route.view === "member" ||
     route.view === "myTasks" ||
     route.view === "roadmap" ||
+    route.view === "inbox" ||
     route.view === "invite" ||
     route.view === "account" ||
     route.view === "newProject";
@@ -69,6 +71,7 @@ export function AppRouter() {
     <AppLayout headerAction={headerActions[route.view]}>
       {route.view === "myTasks" && <MyTasksPage />}
       {route.view === "roadmap" && <RoadmapPage />}
+      {route.view === "inbox" && <InboxPage />}
       {route.view === "settings" && <SettingsPage />}
       {route.view === "member" && route.userId && <MemberPage userId={route.userId} />}
       {route.view === "account" && <AccountPage />}

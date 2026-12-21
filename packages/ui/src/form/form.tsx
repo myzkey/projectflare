@@ -9,11 +9,12 @@ export type FormProps = {
   layout?: "stack" | "row";
   /** For row layout: line controls up by their top (default) or bottom edge, e.g. when fields have labels above. */
   align?: "start" | "end";
+  /** Default: 12px between stacked fields, 8px in a row. */
   gap?: Space;
   "aria-label"?: string;
 };
 
-export function Form({ children, onSubmit, layout = "stack", align = "start", gap = "sm", ...rest }: FormProps) {
+export function Form({ children, onSubmit, layout = "stack", align = "start", gap, ...rest }: FormProps) {
   return (
     <form
       aria-label={rest["aria-label"]}
@@ -22,7 +23,7 @@ export function Form({ children, onSubmit, layout = "stack", align = "start", ga
         layout === "row"
           ? "flex min-w-0 flex-wrap [&>:not(button)]:min-w-0 [&>:not(button)]:flex-1 [&>:not(button)]:basis-40 [&>input[type=color]]:flex-none [&>input[type=color]]:basis-auto"
           : "grid min-w-0 grid-cols-[minmax(0,1fr)]",
-        gapClass[gap],
+        gapClass[gap ?? (layout === "row" ? "sm" : "md")],
       )}
       onSubmit={onSubmit}
     >

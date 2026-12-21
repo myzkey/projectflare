@@ -30,7 +30,7 @@ export function FilterTabs<T extends string>({ label, value, items, onChange }: 
             aria-selected={active}
             title={item.description}
             className={cn(
-              "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium whitespace-nowrap text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900",
+              "inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-base font-medium whitespace-nowrap text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900",
               active && "bg-zinc-900 text-white hover:bg-zinc-900 hover:text-white",
             )}
             onClick={() => onChange(item.value)}
@@ -38,7 +38,7 @@ export function FilterTabs<T extends string>({ label, value, items, onChange }: 
             {item.label}
             <span
               className={cn(
-                "min-w-5 rounded-full bg-zinc-200/70 px-1.5 text-center text-[11px] leading-[18px] text-zinc-600 tabular-nums",
+                "min-w-5 rounded-full bg-zinc-200/70 px-1.5 text-center text-xs leading-[18px] text-zinc-600 tabular-nums",
                 active && "bg-white/20 text-white",
                 item.alert && !active && "bg-red-100 text-red-700",
               )}

@@ -1,4 +1,4 @@
-import { Badge, Button, Field, Panel, PersonList, PersonRow, Select, Stack, Text } from "@projectflare/ui";
+import { Badge, Button, Field, PageColumn, Panel, PersonList, PersonRow, Select, Text } from "@projectflare/ui";
 import { Building2, Languages } from "lucide-react";
 import { memberNs } from "@/entities/member";
 import { useProjects, useSession } from "@/entities/project";
@@ -11,12 +11,12 @@ import { accountNs } from "../i18n";
 /** The signed-in person's own settings: their name, the app's language, where they belong, and API tokens. */
 export function AccountPage() {
   return (
-    <Stack gap="md">
+    <PageColumn>
       <ProfileForm />
       <DisplaySettings />
       <Memberships />
       <ApiTokensPanel />
-    </Stack>
+    </PageColumn>
   );
 }
 
@@ -25,7 +25,7 @@ function DisplaySettings() {
   const { locale, setLocale } = useLocale();
   return (
     <Panel icon={<Languages />} title={t("display")}>
-      <Field label={t("language")}>
+      <Field label={t("language")} hint={t("languageHint")}>
         <Select
           value={locale}
           onChange={(event) => {
@@ -40,9 +40,6 @@ function DisplaySettings() {
           ))}
         </Select>
       </Field>
-      <Text size="xs" tone="subtle">
-        {t("languageHint")}
-      </Text>
     </Panel>
   );
 }

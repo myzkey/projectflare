@@ -12,15 +12,15 @@ export const gapClass: Record<Space, string> = {
 export type Tone = "default" | "muted" | "subtle" | "brand" | "success" | "warning" | "danger" | "info";
 
 export const toneTextClass: Record<Tone, string> = {
-  default: "text-zinc-900",
-  muted: "text-zinc-500",
-  subtle: "text-zinc-400",
-  brand: "text-brand-600",
-  success: "text-green-600",
-  warning: "text-amber-600",
-  danger: "text-red-600",
-  info: "text-zinc-500",
+  default: "text-fg",
+  muted: "text-fg-muted",
+  subtle: "text-fg-subtle",
+  brand: "text-accent",
+  success: "text-done",
+  warning: "text-hold",
+  danger: "text-danger",
+  info: "text-doing",
 };
 
 export const fieldClass =
-  "block w-full min-w-0 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-900 shadow-xs outline-none transition placeholder:text-zinc-400 hover:border-zinc-400 focus:border-brand-500 focus:ring-3 focus:ring-brand-500/15 disabled:cursor-not-allowed disabled:opacity-60";
+  "block w-full min-w-0 rounded-md border border-control bg-surface px-2.5 py-1.5 text-base text-fg outline-none transition placeholder:text-zinc-400 hover:border-line-strong focus:border-focus focus:outline-2 focus:-outline-offset-1 focus:outline-focus disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger aria-invalid:hover:border-danger group-data-invalid/field:border-danger group-data-invalid/field:hover:border-danger";

@@ -19,4 +19,11 @@ export const ganttEn = {
   datedCount: "{{dated}} of {{total}} scheduled",
   dragHint: "Drag a bar to move it, or its edges to change the start or due date.",
   dependencies: "Dependencies",
+  columns: {
+    task: "Task",
+    start: "Start",
+    due: "Due",
+  },
+  legend: "Legend",
+  weekend: "Weekend",
 } as const satisfies TranslationOf<typeof ganttJa>;

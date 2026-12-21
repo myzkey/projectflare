@@ -25,7 +25,8 @@ export type View =
   | "account"
   | "member"
   | "myTasks"
-  | "roadmap";
+  | "roadmap"
+  | "inbox";
 
 export type Route = {
   view: View;
@@ -56,6 +57,7 @@ const segments: Record<
     | "member"
     | "myTasks"
     | "roadmap"
+    | "inbox"
   >,
   string
 > = {
@@ -96,6 +98,7 @@ export function registerProjectSlugs(projects: readonly { id: string; slug: stri
  * /projects/:slug/members                → project members
  * /my-tasks                              → tasks across the projects (the signed-in person's by default)
  * /roadmap                               → every project on one timeline
+ * /inbox                                 → the signed-in person's notifications
  * /settings                              → organization settings
  * /settings/members/:userId              → one person of the organization
  * /account                               → the signed-in person's own settings
@@ -109,6 +112,7 @@ export function parseRoute(pathname: string): Route {
   if (parts[0] === "account") return { view: "account", projectId: null, taskId: null };
   if (parts[0] === "my-tasks") return { view: "myTasks", projectId: null, taskId: null };
   if (parts[0] === "roadmap") return { view: "roadmap", projectId: null, taskId: null };
+  if (parts[0] === "inbox") return { view: "inbox", projectId: null, taskId: null };
   if (parts[0] === "invite" && parts[1]) return { view: "invite", projectId: null, taskId: null, token: parts[1] };
   if (parts[0] !== "projects") return { view: "overview", projectId: null, taskId: null };
   const [, slug = null, segment, taskId = null, action] = parts;
@@ -129,6 +133,7 @@ export function routePath(route: Route) {
   if (route.view === "account") return "/account";
   if (route.view === "myTasks") return "/my-tasks";
   if (route.view === "roadmap") return "/roadmap";
+  if (route.view === "inbox") return "/inbox";
   if (route.view === "newProject") return "/projects/new";
   if (route.view === "invite") return `/invite/${encodeURIComponent(route.token ?? "")}`;
   if (!route.projectId) return "/";

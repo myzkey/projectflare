@@ -1,2 +1,2 @@
 export { taskDetailNs } from "./i18n";
-export { TaskDetail } from "./ui/task-detail";
+export { TaskDetail, TaskDetailPanel } from "./ui/task-detail";

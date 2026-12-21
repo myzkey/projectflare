@@ -143,3 +143,16 @@ export function headerRows(start: number, length: number, scale: GanttScale, loc
     }),
   };
 }
+
+/** Runs of Saturdays and Sundays in the range, as day offsets from its start, for shading the timeline. */
+export function weekendSpans(start: number, length: number): { offset: number; length: number }[] {
+  const spans: { offset: number; length: number }[] = [];
+  for (let offset = 0; offset < length; offset++) {
+    const weekday = dateOf(start + offset).getUTCDay();
+    if (weekday !== 0 && weekday !== 6) continue;
+    const last = spans.at(-1);
+    if (last && last.offset + last.length === offset) last.length++;
+    else spans.push({ offset, length: 1 });
+  }
+  return spans;
+}

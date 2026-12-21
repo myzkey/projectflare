@@ -48,8 +48,8 @@ export function AutomationsPanel({ projectId }: { projectId: string | null }) {
           </ItemList>
         ) : (
           !isPending && (
-            <EmptyState>
-              {t("empty")} {t("emptyHelp")}
+            <EmptyState icon={<Zap />} title={t("empty")}>
+              {t("emptyHelp")}
             </EmptyState>
           )
         )}

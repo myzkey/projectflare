@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { dateOf, dayNumber, fitScale, headerRows, visibleRange } from "../packages/ui/src/gantt/gantt-scale";
+import {
+  dateOf,
+  dayNumber,
+  fitScale,
+  headerRows,
+  visibleRange,
+  weekendSpans,
+} from "../packages/ui/src/gantt/gantt-scale";
 
 const iso = (day: number) => dateOf(day).toISOString().slice(0, 10);
 
@@ -65,5 +72,16 @@ describe("gantt scale", () => {
     const rows = headerRows(dayNumber("2026-12-30"), 4, "day", "en");
     expect(rows.top.map((segment) => segment.shortLabel)).toEqual(["Dec", "Jan"]);
     expect(rows.top[0].label).toContain("2026");
+  });
+});
+
+describe("gantt weekends", () => {
+  it("finds runs of Saturdays and Sundays in the range", () => {
+    // 2026-12-21 is a Monday.
+    expect(weekendSpans(dayNumber("2026-12-21"), 14)).toEqual([
+      { offset: 5, length: 2 },
+      { offset: 12, length: 2 },
+    ]);
+    expect(weekendSpans(dayNumber("2026-12-27"), 2)).toEqual([{ offset: 0, length: 1 }]);
   });
 });

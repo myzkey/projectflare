@@ -1,36 +1,50 @@
 import {
   Button,
   Gantt,
+  type GanttColumn,
   type GanttHandle,
+  GanttLegend,
   type GanttRow,
   type GanttScale,
+  IdLabel,
   Inline,
-  Panel,
+  Pill,
   SegmentedControl,
   SegmentedItem,
+  Stack,
+  Swatch,
   Text,
   Toast,
 } from "@projectflare/ui";
-import { CalendarDays, ChevronsDownUp, ChevronsUpDown, GanttChart as GanttIcon, Maximize2 } from "lucide-react";
+import { CalendarDays, ChevronsDownUp, ChevronsUpDown, Maximize2 } from "lucide-react";
 import { parseAsArrayOf, parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { useMemo, useRef } from "react";
-import { useProjects, useSession } from "@/entities/project";
+import { projectColor, useProjects, useSession } from "@/entities/project";
 import { useWorkspaceTasks } from "@/entities/task";
 import { useAppTranslation } from "@/shared/i18n";
+import { formatShortDate } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { ganttNs } from "@/widgets/gantt-chart";
 import { roadmapNs } from "../i18n";
-import { roadmapRows } from "../model/roadmap-rows";
+import { type ProjectState, roadmapRows } from "../model/roadmap-rows";
 
 const scales = ["day", "week", "month"] as const satisfies readonly GanttScale[];
+const stateColors: Record<ProjectState, string> = {
+  done: "var(--color-todo)",
+  late: "var(--color-danger)",
+  atRisk: "var(--color-hold)",
+  notStarted: "var(--color-todo)",
+  onTrack: "var(--color-done)",
+};
 const localToday = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 };
 
 /**
- * Every project the person can see on one timeline (?scale=), each spanning its dates with its share of tasks
- * done; a project opens (?open=) to show its milestones and scheduled tasks, which open the task.
+ * Every project the person can see on one timeline (?scale=), each in its colour spanning its dates with its
+ * share of tasks done and where it stands; a project opens (?open=) to show its milestones and scheduled tasks,
+ * which open the task.
  */
 export function RoadmapPage() {
   const { t } = useAppTranslation(roadmapNs);
@@ -51,22 +65,58 @@ export function RoadmapPage() {
     () => projects.filter((project) => !workspace || project.workspace_id === workspace.id),
     [projects, workspace],
   );
-  const rows = useMemo(() => roadmapRows(visible, tasks, new Set(open), localToday()), [visible, tasks, open]);
+  const rows = useMemo(
+    () => roadmapRows(visible, tasks, new Set(open), localToday(), projectColor),
+    [visible, tasks, open],
+  );
+  const columns = useMemo<GanttColumn[]>(
+    () => [
+      { key: "state", header: t("columns.state"), width: 92 },
+      { key: "progress", header: t("columns.progress"), width: 48, align: "end" },
+    ],
+    [t],
+  );
   const ganttRows = useMemo<GanttRow[]>(
     () =>
-      rows.map((row) => ({
-        id: row.id,
-        label: row.label,
-        depth: row.depth,
-        start: row.start,
-        end: row.end,
-        progress: row.progress,
-        color: row.color,
-        alert: row.alert,
-        expanded: row.expanded,
-        strong: row.kind === "project",
-      })),
-    [rows],
+      rows.map((row) => {
+        const range =
+          row.start && row.end
+            ? `${formatShortDate(row.start, locale)} – ${formatShortDate(row.end, locale)}`
+            : row.end
+              ? formatShortDate(row.end, locale)
+              : "";
+        return {
+          id: row.id,
+          label: row.label,
+          depth: row.depth,
+          start: row.start,
+          end: row.end,
+          progress: row.progress,
+          color: row.color,
+          alert: row.alert,
+          expanded: row.expanded,
+          strong: row.kind === "project",
+          kind: row.kind === "project" ? "summary" : row.kind === "milestone" ? "milestone" : "task",
+          done: row.done,
+          caption: row.kind === "project" && range ? range : undefined,
+          prefix:
+            row.kind === "project" ? (
+              <Swatch color={projectColor(row.projectId)} />
+            ) : row.taskKey ? (
+              <IdLabel>{row.taskKey}</IdLabel>
+            ) : undefined,
+          cells:
+            row.kind === "project"
+              ? {
+                  state: row.state && <Pill color={stateColors[row.state]}>{t(`state.${row.state}`)}</Pill>,
+                  progress: `${row.progress}%`,
+                }
+              : row.kind === "milestone"
+                ? { progress: range }
+                : undefined,
+        };
+      }),
+    [rows, locale, t],
   );
   const allOpen = visible.length > 0 && visible.every((project) => open.includes(project.id));
 
@@ -83,12 +133,12 @@ export function RoadmapPage() {
   };
 
   return (
-    <Panel
-      icon={<GanttIcon />}
-      title={t("title")}
-      meta={t("projectCount", { count: visible.length })}
-      actions={
-        <Inline gap="md" wrap={true}>
+    <Stack gap="md">
+      <Inline gap="md" justify="between" wrap={true}>
+        <Text size="sm" tone="muted" numeric={true}>
+          {t("projectCount", { count: visible.length })}
+        </Text>
+        <Inline gap="sm" wrap={true}>
           <SegmentedControl label={ganttT("scale.label")}>
             {scales.map((value) => (
               <SegmentedItem key={value} active={scale === value} onClick={() => void setScale(value)}>
@@ -96,42 +146,36 @@ export function RoadmapPage() {
               </SegmentedItem>
             ))}
           </SegmentedControl>
-          <Inline gap="sm">
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={allOpen ? <ChevronsDownUp /> : <ChevronsUpDown />}
-              compactLabel={true}
-              onClick={() => void setOpen(allOpen ? null : visible.map((project) => project.id))}
-            >
-              {allOpen ? t("collapseAll") : t("expandAll")}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<Maximize2 />}
-              compactLabel={true}
-              title={ganttT("fitAllHint")}
-              onClick={() => ganttRef.current?.fitAll()}
-            >
-              {ganttT("fitAll")}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<CalendarDays />}
-              compactLabel={true}
-              onClick={() => ganttRef.current?.showToday()}
-            >
-              {ganttT("showToday")}
-            </Button>
-          </Inline>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={allOpen ? <ChevronsDownUp /> : <ChevronsUpDown />}
+            compactLabel={true}
+            onClick={() => void setOpen(allOpen ? null : visible.map((project) => project.id))}
+          >
+            {allOpen ? t("collapseAll") : t("expandAll")}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Maximize2 />}
+            compactLabel={true}
+            title={ganttT("fitAllHint")}
+            onClick={() => ganttRef.current?.fitAll()}
+          >
+            {ganttT("fitAll")}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<CalendarDays />}
+            compactLabel={true}
+            onClick={() => ganttRef.current?.showToday()}
+          >
+            {ganttT("showToday")}
+          </Button>
         </Inline>
-      }
-    >
-      <Text size="sm" tone="subtle">
-        {t("help")}
-      </Text>
+      </Inline>
       {truncated && (
         <Toast tone="warning" live={true}>
           {t("truncated")}
@@ -145,12 +189,23 @@ export function RoadmapPage() {
         locale={locale}
         todayLabel={ganttT("today")}
         undatedLabel={t("unscheduled")}
+        nameHeader={t("columns.project")}
+        columns={columns}
         emptyLabel={t("noProjects")}
         onRowClick={onRowClick}
         onScaleChange={(next) => void setScale(next)}
         autoFit={scaleParam === null}
         openAt="today"
       />
-    </Panel>
+      <GanttLegend
+        label={t("legend.label")}
+        items={[
+          { key: "progress", label: t("legend.progress"), kind: "summary", color: "var(--color-project-blue)" },
+          { key: "milestone", label: t("legend.milestone"), kind: "milestone" },
+          { key: "today", label: ganttT("today"), kind: "today" },
+          ...(scale === "month" ? [] : [{ key: "weekend", label: ganttT("weekend"), kind: "weekend" as const }]),
+        ]}
+      />
+    </Stack>
   );
 }

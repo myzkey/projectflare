@@ -2,14 +2,14 @@ import type { ReactNode } from "react";
 import { cn } from "../lib/cn";
 
 const toneClass = {
-  default: "border-zinc-200 hover:border-zinc-300",
-  selected: "border-brand-500 ring-3 ring-brand-500/15",
-  success: "border-green-200 ring-3 ring-green-600/8",
+  default: "border-line",
+  selected: "border-ink ring-1 ring-ink",
+  success: "border-[#cfe6d5] ring-1 ring-[#cfe6d5]",
 } as const;
 
 const densityClass = {
-  compact: "gap-2 p-2.5 rounded-lg",
-  regular: "gap-3 p-4 rounded-xl",
+  compact: "gap-2 px-3 py-2.5 rounded-lg",
+  regular: "gap-3 p-4 rounded-lg",
 } as const;
 
 export type CardProps = {
@@ -22,7 +22,7 @@ export function Card({ children, tone = "default", density = "regular" }: CardPr
   return (
     <article
       className={cn(
-        "grid min-w-0 grid-cols-[minmax(0,1fr)] border bg-white shadow-xs transition",
+        "grid min-w-0 grid-cols-[minmax(0,1fr)] border bg-surface shadow-[0_1px_0_rgb(28_28_26/0.03)] transition",
         toneClass[tone],
         densityClass[density],
       )}
@@ -37,7 +37,7 @@ export function CardTitleButton({ children, onClick }: { children: ReactNode; on
   return (
     <button
       type="button"
-      className="cursor-pointer text-start font-medium text-zinc-900 hover:text-brand-700"
+      className="cursor-pointer text-start font-medium text-fg underline-offset-2 hover:underline"
       onClick={onClick}
     >
       {children}
@@ -61,11 +61,11 @@ export function CardHeader({ title, subtitle, trailing, leading, onClick }: Card
       <div className="flex min-w-0 items-center gap-3">
         {leading}
         <div className="min-w-0">
-          <h3 className="truncate text-[15px] font-semibold">
+          <h3 className="truncate text-base font-semibold text-fg">
             {onClick ? (
               <button
                 type="button"
-                className="max-w-full cursor-pointer truncate text-start hover:text-brand-700"
+                className="max-w-full cursor-pointer truncate text-start underline-offset-2 hover:underline"
                 onClick={onClick}
               >
                 {title}
@@ -74,7 +74,7 @@ export function CardHeader({ title, subtitle, trailing, leading, onClick }: Card
               title
             )}
           </h3>
-          {subtitle && <small className="block truncate font-mono text-xs text-zinc-500">{subtitle}</small>}
+          {subtitle && <small className="block truncate font-mono text-xs text-fg-subtle">{subtitle}</small>}
         </div>
       </div>
       {trailing}
