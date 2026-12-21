@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { workspaceTasksKey } from "./workspace-task-queries";
 import { api, type Task, type TaskStatusDefinition } from "@/shared/api";
 import { createTaskClassifier } from "../model/task-filters";
 
@@ -55,7 +56,10 @@ export function useUpdateTask(projectId: string | null) {
       return { previous };
     },
     onError: (_error, _variables, context) => queryClient.setQueryData(key, context?.previous),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: projectKey(projectId) }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: workspaceTasksKey });
+      return queryClient.invalidateQueries({ queryKey: projectKey(projectId) });
+    },
   });
 }
 
@@ -65,6 +69,9 @@ export function useSaveTask(projectId: string | null) {
   return useMutation({
     mutationFn: ({ taskId, values }: { taskId: string | null; values: Record<string, unknown> }) =>
       taskId ? api.updateTask(taskId, values) : api.createTask(projectId ?? "", values),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKey(projectId) }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: workspaceTasksKey });
+      return queryClient.invalidateQueries({ queryKey: projectKey(projectId) });
+    },
   });
 }

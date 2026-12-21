@@ -23,6 +23,30 @@ export async function listProjectTasksUseCase(projectId: string, ports: TaskUseC
   return ports.tasks.listByProjectId(projectId);
 }
 
+const defaultWorkspaceTaskLimit = 300;
+const maxWorkspaceTaskLimit = 1000;
+
+/**
+ * Tasks across the projects a person can see (the caller passes those), for "my tasks" and other cross-project
+ * views: one person's or anyone's, open or all. `truncated` says there were more than `limit`.
+ */
+export async function listWorkspaceTasksUseCase(
+  input: { projectIds: string[]; assigneeUserId: string | null; openOnly: boolean; limit?: unknown },
+  ports: TaskUseCasePorts,
+): Promise<{ tasks: Task[]; truncated: boolean }> {
+  const limit = Math.min(
+    Math.max(Math.trunc(Number(input.limit) || defaultWorkspaceTaskLimit), 1),
+    maxWorkspaceTaskLimit,
+  );
+  if (!input.projectIds.length) return { tasks: [], truncated: false };
+  const tasks = await ports.tasks.listByProjectIds(input.projectIds, {
+    assigneeUserId: input.assigneeUserId,
+    openOnly: input.openOnly,
+    limit: limit + 1,
+  });
+  return { tasks: tasks.slice(0, limit), truncated: tasks.length > limit };
+}
+
 export async function listTaskStatusesUseCase(
   projectId: string,
   ports: TaskUseCasePorts,

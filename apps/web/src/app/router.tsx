@@ -6,6 +6,8 @@ import { NewProjectPage } from "@/pages/new-project";
 import { IntegrationsPage } from "@/pages/integrations";
 import { InvitePage, NoAccessPage } from "@/pages/join";
 import { MemberPage } from "@/pages/member";
+import { MyTasksPage } from "@/pages/my-tasks";
+import { RoadmapPage } from "@/pages/roadmap";
 import { MembersPage } from "@/pages/members";
 import { OverviewPage } from "@/pages/overview";
 import { PlanPage } from "@/pages/plan";
@@ -43,6 +45,8 @@ export function AppRouter() {
   const projectless =
     route.view === "settings" ||
     route.view === "member" ||
+    route.view === "myTasks" ||
+    route.view === "roadmap" ||
     route.view === "invite" ||
     route.view === "account" ||
     route.view === "newProject";
@@ -63,6 +67,8 @@ export function AppRouter() {
   const projectId = known ? route.projectId : null;
   return (
     <AppLayout headerAction={headerActions[route.view]}>
+      {route.view === "myTasks" && <MyTasksPage />}
+      {route.view === "roadmap" && <RoadmapPage />}
       {route.view === "settings" && <SettingsPage />}
       {route.view === "member" && route.userId && <MemberPage userId={route.userId} />}
       {route.view === "account" && <AccountPage />}

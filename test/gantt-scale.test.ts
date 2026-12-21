@@ -27,6 +27,17 @@ describe("gantt scale", () => {
     expect(iso(range.end)).toBe("2026-07-31");
   });
 
+  it("stretches a short range to fill the chart's width, in whole units", () => {
+    const today = dayNumber("2026-06-10");
+    // 400 days asked for: the range runs on past what the work needs, to the end of a month.
+    const range = visibleRange([today], today, "month", 400);
+    expect(iso(range.start)).toBe("2026-05-01");
+    expect(range.length).toBeGreaterThanOrEqual(400);
+    expect(iso(range.end)).toBe("2027-06-30");
+    // A range already long enough is left as it is.
+    expect(visibleRange([today], today, "month", 10)).toEqual(visibleRange([today], today, "month"));
+  });
+
   it("labels days, marks weekends and groups them by month", () => {
     const start = dayNumber("2026-06-29");
     const rows = headerRows(start, 4, "day", "en");

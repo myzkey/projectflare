@@ -60,6 +60,22 @@ export function createD1TaskRepository(env: Env): TaskRepository {
 
       return results.map(taskFromRow);
     },
+    listByProjectIds: async (projectIds, filter) => {
+      if (!hasDatabase(env) || !projectIds.length) return [];
+      let query = tasks().where("t.project_id", "in", projectIds);
+      if (filter.assigneeUserId) query = query.where("t.assignee_user_id", "=", filter.assigneeUserId);
+      // A status that is no longer defined counts as open, as on the board.
+      if (filter.openOnly) query = query.where((eb) => eb.or([eb("s.is_done", "is", null), eb("s.is_done", "=", 0)]));
+      const results = (await query
+        .orderBy(sqlQuery`COALESCE(t.due_on, '9999-12-31')`, "asc")
+        .orderBy("t.project_id", "asc")
+        .orderBy(sqlQuery`COALESCE(s.position, 999)`, "asc")
+        .orderBy("t.created_at", "asc")
+        .orderBy("t.id", "asc")
+        .limit(filter.limit)
+        .execute()) as TaskRow[];
+      return results.map(taskFromRow);
+    },
     findById: async (id) => {
       if (!hasDatabase(env)) return null;
       const row = (await tasks().where("t.id", "=", id).executeTakeFirst()) as TaskRow | undefined;

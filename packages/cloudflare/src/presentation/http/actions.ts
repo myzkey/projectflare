@@ -17,6 +17,7 @@ import {
 import {
   createTaskWithHistoryUseCase,
   listProjectTasksUseCase,
+  listWorkspaceTasksUseCase,
   updateTaskWithHistoryUseCase,
 } from "../../../../core/src/application/usecases/manage-tasks";
 import {
@@ -78,6 +79,29 @@ export async function getProject(env: Env, access: RequestAccess, projectId: str
 export async function listTasks(env: Env, projectId: string) {
   const tasks = await listProjectTasksUseCase(projectId, createTaskUseCasePorts(env));
   return tasks.length ? tasks : demoTasks().filter((task) => task.project_id === projectId);
+}
+
+/**
+ * Tasks across the organization's projects that the caller can see. `assignee`: "me" (default), "any", or a
+ * person's id; `status`: "open" (default) or "all"; `limit` up to 1000.
+ */
+export async function listWorkspaceTasks(request: Request, env: Env, access: RequestAccess, workspaceId: string) {
+  const params = new URL(request.url).searchParams;
+  const projects = await listProjects(env, access, workspaceId);
+  const assignee = params.get("assignee") || "me";
+  const result = await listWorkspaceTasksUseCase(
+    {
+      projectIds: projects.map((project) => project.id),
+      assigneeUserId: assignee === "any" ? null : assignee === "me" ? access.user.id : assignee,
+      openOnly: params.get("status") !== "all",
+      limit: params.get("limit"),
+    },
+    createTaskUseCasePorts(env),
+  );
+  if (hasDatabase(env)) return result;
+  // Demo mode (no database): the sample tasks, as for a project.
+  const ids = new Set(projects.map((project) => project.id));
+  return { tasks: demoTasks().filter((task) => ids.has(task.project_id)), truncated: false };
 }
 
 export function assignableUserId(env: Env, projectId: string, userId: string | null | undefined) {

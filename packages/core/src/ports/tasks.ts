@@ -53,8 +53,20 @@ export type TaskUpdatePatch = {
   completed_at?: string | null;
 };
 
+/** Which tasks of several projects to list (see listWorkspaceTasksUseCase). */
+export type TaskListFilter = {
+  /** Only tasks assigned to this person; null: anyone's (assigned or not). */
+  assigneeUserId: string | null;
+  /** Leave out tasks in a done status. */
+  openOnly: boolean;
+  /** At most this many (the caller asks for one more, to tell whether more exist). */
+  limit: number;
+};
+
 export type TaskRepository = {
   listByProjectId(projectId: string): Promise<Task[]>;
+  /** Tasks of these projects, soonest due first (no due date last). */
+  listByProjectIds(projectIds: string[], filter: TaskListFilter): Promise<Task[]>;
   findById(id: string): Promise<Task | null>;
   /** Writes the task and its history events together (one transaction). */
   create(task: Task, events?: TaskEvent[]): Promise<void>;

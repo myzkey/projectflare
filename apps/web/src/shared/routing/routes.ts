@@ -15,7 +15,17 @@ export const navigationViews = [
 export type NavigationView = (typeof navigationViews)[number];
 
 /** A page of the app: the navigation pages, the pages of one task, and the pages outside a project. */
-export type View = NavigationView | "task" | "newTask" | "editTask" | "newProject" | "invite" | "account" | "member";
+export type View =
+  | NavigationView
+  | "task"
+  | "newTask"
+  | "editTask"
+  | "newProject"
+  | "invite"
+  | "account"
+  | "member"
+  | "myTasks"
+  | "roadmap";
 
 export type Route = {
   view: View;
@@ -35,7 +45,17 @@ export type Route = {
 const segments: Record<
   Exclude<
     View,
-    "overview" | "task" | "newTask" | "editTask" | "newProject" | "settings" | "invite" | "account" | "member"
+    | "overview"
+    | "task"
+    | "newTask"
+    | "editTask"
+    | "newProject"
+    | "settings"
+    | "invite"
+    | "account"
+    | "member"
+    | "myTasks"
+    | "roadmap"
   >,
   string
 > = {
@@ -74,6 +94,8 @@ export function registerProjectSlugs(projects: readonly { id: string; slug: stri
  * /projects/:slug/tasks/:taskId          → task detail
  * /projects/:slug/tasks/:taskId/edit     → edit task
  * /projects/:slug/members                → project members
+ * /my-tasks                              → tasks across the projects (the signed-in person's by default)
+ * /roadmap                               → every project on one timeline
  * /settings                              → organization settings
  * /settings/members/:userId              → one person of the organization
  * /account                               → the signed-in person's own settings
@@ -85,6 +107,8 @@ export function parseRoute(pathname: string): Route {
     return { view: "member", projectId: null, taskId: null, userId: parts[2] };
   if (parts[0] === "settings") return { view: "settings", projectId: null, taskId: null };
   if (parts[0] === "account") return { view: "account", projectId: null, taskId: null };
+  if (parts[0] === "my-tasks") return { view: "myTasks", projectId: null, taskId: null };
+  if (parts[0] === "roadmap") return { view: "roadmap", projectId: null, taskId: null };
   if (parts[0] === "invite" && parts[1]) return { view: "invite", projectId: null, taskId: null, token: parts[1] };
   if (parts[0] !== "projects") return { view: "overview", projectId: null, taskId: null };
   const [, slug = null, segment, taskId = null, action] = parts;
@@ -103,6 +127,8 @@ export function routePath(route: Route) {
   if (route.view === "settings") return "/settings";
   if (route.view === "member") return `/settings/members/${encodeURIComponent(route.userId ?? "")}`;
   if (route.view === "account") return "/account";
+  if (route.view === "myTasks") return "/my-tasks";
+  if (route.view === "roadmap") return "/roadmap";
   if (route.view === "newProject") return "/projects/new";
   if (route.view === "invite") return `/invite/${encodeURIComponent(route.token ?? "")}`;
   if (!route.projectId) return "/";
