@@ -228,7 +228,6 @@ const rules = {
   "GET /api/wiki/:pageId/attachments": via("wiki_page", "viewer"),
   "POST /api/wiki/:pageId/attachments": via("wiki_page", "editor"),
   "GET /api/attachments/:attachmentId/content": via("attachment", "viewer"),
-  "PATCH /api/notifications/:notificationId": via("notification", "viewer"),
 } satisfies Record<string, Check>;
 
 export type ApiRoute = keyof typeof rules;

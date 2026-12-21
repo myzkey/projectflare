@@ -12,7 +12,6 @@ import {
   createNotificationChannelUseCase,
   listNotificationChannelsUseCase,
   listNotificationsUseCase,
-  markNotificationReadUseCase,
 } from "@projectflare/core/application/usecases/manage-notifications";
 import {
   installPluginUseCase,
@@ -238,8 +237,6 @@ export const coreRoutes = {
   "POST /api/wiki/:pageId/attachments": async ({ request, env, params }) =>
     json(await uploadAttachment(request, env, "wiki_page", params.pageId), 201),
   "GET /api/attachments/:attachmentId/content": async ({ env, params }) => attachmentContent(env, params.attachmentId),
-  "PATCH /api/notifications/:notificationId": async ({ env, params }) =>
-    json(await markNotificationRead(env, params.notificationId)),
 } satisfies RouteHandlers;
 
 /** The handler of every route in the access table: the compiler checks that none is missing. */
@@ -510,10 +507,6 @@ async function sendNotification(request: Request, env: Env, projectId: string) {
 async function listNotifications(request: Request, env: Env, projectId: string) {
   const limit = Number(new URL(request.url).searchParams.get("limit") ?? "30");
   return listNotificationsUseCase(projectId, createNotificationUseCasePorts(env), limit, cursorFrom(request));
-}
-
-async function markNotificationRead(env: Env, notificationId: string) {
-  return markNotificationReadUseCase(notificationId, createNotificationUseCasePorts(env));
 }
 
 async function listTaskStatuses(env: Env, projectId: string) {

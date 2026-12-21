@@ -51,7 +51,6 @@ const resourceTables = {
   task: "tasks",
   wiki_page: "wiki_pages",
   attachment: "attachments",
-  notification: "notifications",
 } as const satisfies Record<ProjectResourceKind, keyof Database>;
 
 /** Without a database (demo mode) everybody is the owner of everything, as before members existed. */

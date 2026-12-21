@@ -40,7 +40,6 @@ export function ActivityFeed({ projectId }: { projectId: string | null }) {
                 tone={tone}
                 title={text.title}
                 meta={formatTime(notification.created_at, locale)}
-                unread={!notification.read_at}
               >
                 {text.body}
               </FeedItem>

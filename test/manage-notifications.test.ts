@@ -27,7 +27,6 @@ function createPorts(channels: NotificationChannel[] = []) {
       createNotification: vi.fn(async (notification) => {
         notifications.push(notification);
       }),
-      markRead: vi.fn(async () => {}),
     },
     delivery: {
       send: vi.fn(async (channel, input) => {

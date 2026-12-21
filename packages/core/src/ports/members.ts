@@ -59,7 +59,7 @@ export type ProjectAccess = {
   projectRole: ProjectRole | null;
 };
 
-export type ProjectResourceKind = "task" | "wiki_page" | "attachment" | "notification";
+export type ProjectResourceKind = "task" | "wiki_page" | "attachment";
 
 export type MemberRepository = {
   findWorkspace(workspaceId: string): Promise<Workspace | null>;

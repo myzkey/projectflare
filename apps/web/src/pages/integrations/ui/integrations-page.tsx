@@ -230,11 +230,7 @@ export function IntegrationsPage({ projectId }: { projectId: string | null }) {
               <EmptyState icon={<Bell />}>{t("emptyChannels")}</EmptyState>
             )}
           </Panel>
-          <Panel
-            icon={<History />}
-            title={t("history")}
-            meta={t("unreadCount", { count: notifications.filter((item) => !item.read_at).length })}
-          >
+          <Panel icon={<History />} title={t("history")}>
             {notifications.length ? (
               <>
                 <ItemList label={t("history")}>

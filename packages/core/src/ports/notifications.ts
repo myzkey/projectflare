@@ -12,7 +12,6 @@ export type NotificationRepository = {
   createChannel(channel: NotificationChannel): Promise<void>;
   listNotifications(projectId: string, limit: number, before?: Cursor | null): Promise<Notification[]>;
   createNotification(notification: Notification): Promise<void>;
-  markRead(notificationId: string): Promise<void>;
 };
 
 export type NotificationDelivery = {

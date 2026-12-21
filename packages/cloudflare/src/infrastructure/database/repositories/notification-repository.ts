@@ -5,7 +5,7 @@ import type {
   NotificationUseCasePorts,
   ProjectNotificationInput,
 } from "@projectflare/core/ports/notifications";
-import { database, hasDatabase, sqlNow } from "../database";
+import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createNotificationDelivery } from "../../cloudflare/notifications/delivery";
 
@@ -77,11 +77,6 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
           source: notification.source,
         })
         .execute();
-    },
-    markRead: async (notificationId) => {
-      if (!hasDatabase(env)) return;
-
-      await db().updateTable("notifications").set({ read_at: sqlNow() }).where("id", "=", notificationId).execute();
     },
   };
 }
