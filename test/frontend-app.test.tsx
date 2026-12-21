@@ -273,8 +273,9 @@ describe("React app", () => {
     expect(screen.getByLabelText("Assignee")).toBeTruthy();
     expect(screen.getByLabelText("Category")).toBeTruthy();
     fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Tasks/ }));
-    // The list opens a task in a drawer from the side; "Open page" goes to its own page.
-    fireEvent.click(screen.getByRole("button", { name: /^Design React shell/ }));
+    // A click on a task's row opens it in a drawer from the side; "Open page" goes to its own page.
+    const row = (await screen.findByRole("link", { name: /^Design React shell/ })).closest("tr") as HTMLElement;
+    fireEvent.click(row.querySelectorAll("td")[1] as HTMLElement);
     const drawer = await screen.findByRole("dialog", { name: "Design React shell" });
     await waitFor(() => expect(window.location.search).toContain("task=tsk_1"));
     expect(window.location.pathname).toBe("/projects/mvp/tasks");
@@ -322,7 +323,9 @@ describe("React app", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/tasks/tsk_1"));
     fireEvent.click(screen.getByRole("button", { name: "Back to tasks" }));
     expect(window.location.pathname).toBe("/projects/mvp/tasks");
-    fireEvent.click(screen.getByRole("button", { name: /Integrations/ }));
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Integrations/ }),
+    );
     expect(screen.getByRole("region", { name: "Linked repositories" })).toBeTruthy();
     expect(screen.queryByPlaceholderText("Slack Incoming Webhook URL")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Notifications" }));
@@ -365,9 +368,11 @@ describe("React app", () => {
     render(<App />);
 
     const list = await screen.findByRole("navigation", { name: "Projects" });
+    // The projects themselves, not their chevrons or their pages.
     const names = () =>
       within(list)
         .getAllByRole("button")
+        .filter((item) => item.getAttribute("draggable") === "true")
         .map((item) => item.getAttribute("title"));
     await waitFor(() => expect(names()[1]).toBe("Second Project"));
     const second = within(list).getByRole("button", { name: /^Second Project/ });
@@ -376,6 +381,11 @@ describe("React app", () => {
 
     await waitFor(() => expect(names()[0]).toBe("Second Project"));
     expect(JSON.parse(localStorage.getItem("projectflare.project-order.ws_demo") ?? "[]")).toEqual(["prj_2", "prj_1"]);
+    // One project is open at a time: opening another closes the current one.
+    expect(within(list).getByRole("group", { name: "Cloudflare Native MVP pages" })).toBeTruthy();
+    fireEvent.click(within(list).getByRole("button", { name: "Show the pages of Second Project" }));
+    expect(within(list).getByRole("group", { name: "Second Project pages" })).toBeTruthy();
+    expect(within(list).queryByRole("group", { name: "Cloudflare Native MVP pages" })).toBeNull();
   });
 
   it("searches tasks on the task list page", async () => {
@@ -581,8 +591,27 @@ describe("React app", () => {
 
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP", level: 1 })).toBeTruthy();
     const projects = screen.getByRole("navigation", { name: "Projects" });
-    const current = within(projects).getByRole("button", { name: /^Cloudflare Native MVP/ });
-    expect(current.getAttribute("aria-current")).toBe("page");
+    // The current project is open in the sidebar, with its pages under it; the page shown is marked.
+    expect(
+      within(projects)
+        .getByRole("button", { name: "Hide the pages of Cloudflare Native MVP" })
+        .getAttribute("aria-expanded"),
+    ).toBe("true");
+    const pages = within(projects).getByRole("group", { name: "Cloudflare Native MVP pages" });
+    expect(within(pages).getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(within(pages).getByRole("button", { name: "Board" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/board"));
+    // Closing it keeps it closed, and marks the project itself as the current one.
+    fireEvent.click(within(projects).getByRole("button", { name: "Hide the pages of Cloudflare Native MVP" }));
+    expect(within(projects).queryByRole("group", { name: "Cloudflare Native MVP pages" })).toBeNull();
+    expect(
+      within(projects)
+        .getByRole("button", { name: /^Cloudflare Native MVP/ })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+    // Clicking the project opens it again.
+    fireEvent.click(within(projects).getByRole("button", { name: /^Cloudflare Native MVP/ }));
+    expect(within(projects).getByRole("group", { name: "Cloudflare Native MVP pages" })).toBeTruthy();
     // Search and the pages across projects come first; the project's own pages are tabs in its header.
     expect(
       screen.getByRole("button", { name: /^Search or jump to/ }).compareDocumentPosition(projects) &
@@ -688,7 +717,9 @@ describe("React app", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Plugins/ }));
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Plugins/ }),
+    );
 
     expect(screen.getByText("Plugin Catalog")).toBeTruthy();
     expect((await screen.findAllByText("ProjectFlare Demo Plugin")).length).toBeGreaterThan(0);

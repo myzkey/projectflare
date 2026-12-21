@@ -17,7 +17,12 @@ export function useTaskSort() {
   return useQueryState("sort", parseAsStringLiteral(taskSorts).withDefault("default"));
 }
 
-/** What the list is grouped by, kept in the URL (?group=). */
+/** Whether the list is sorted last first (?dir=desc). */
+export function useTaskSortDescending() {
+  return useQueryState("dir", parseAsStringLiteral(["desc"] as const));
+}
+
+/** What the list is grouped by, kept in the URL (?group=). By default it is one plain list. */
 export function useTaskGrouping() {
-  return useQueryState("group", parseAsStringLiteral(taskGroupings).withDefault("status"));
+  return useQueryState("group", parseAsStringLiteral(taskGroupings).withDefault("none"));
 }

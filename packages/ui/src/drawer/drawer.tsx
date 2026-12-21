@@ -34,7 +34,7 @@ export function Drawer({ open, onClose, title, closeLabel, actions, footer, chil
         type="button"
         tabIndex={-1}
         aria-label={closeLabel}
-        className="absolute inset-0 cursor-default bg-ink/20"
+        className="absolute inset-0 animate-fade-in cursor-default bg-ink/20"
         onClick={onClose}
       />
       <div
@@ -43,7 +43,7 @@ export function Drawer({ open, onClose, title, closeLabel, actions, footer, chil
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="absolute inset-y-0 end-0 grid w-full max-w-2xl animate-[drawer-in_180ms_ease-out] grid-rows-[auto_minmax(0,1fr)_auto] border-s border-line bg-surface shadow-panel rtl:animate-[drawer-in-rtl_180ms_ease-out]"
+        className="absolute inset-y-0 end-0 grid w-full max-w-2xl animate-slide-in-end grid-rows-[auto_minmax(0,1fr)_auto] border-s border-line bg-surface shadow-panel rtl:animate-slide-in-start"
       >
         <header className="flex min-w-0 items-center gap-2 border-b border-line bg-surface py-2.5 ps-5 pe-3">
           <h2 id={titleId} className="min-w-0 flex-1 truncate text-md font-semibold text-fg">

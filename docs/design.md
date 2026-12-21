@@ -1,6 +1,6 @@
 # Design
 
-ProjectFlare's look: ink and warm greys carry the interface, colour only tells states and projects apart, and
+ProjectFlare's look: ink and cool greys carry the interface, colour only tells states and projects apart, and
 orange is kept for the brand mark, focus and "today". Dense by default: 13px body text, 36px table rows, 32px
 controls.
 
@@ -12,21 +12,22 @@ Pages in `apps/web` never style anything themselves: they compose `@projectflare
 
 | Token (Tailwind name)                            | Value                                 | Use                                          |
 | ------------------------------------------------ | ------------------------------------- | -------------------------------------------- |
-| `bg`                                             | #F7F7F5                               | page background, table headers               |
+| `bg`                                             | #F6F7F9                               | page background, table headers               |
 | `surface`                                        | #FFFFFF                               | panels, tables, cards, inputs                |
-| `subtle`                                         | #F2F2EF                               | sidebar, tags                                |
-| `muted`                                          | #EAEAE6                               | active navigation item, progress tracks      |
-| `hover` / `selected`                             | #F4F4F1 / #EEF1F6                     | hovered button / selected row                |
-| `line` / `line-soft` / `line-strong` / `control` | #E3E3DE / #EDEDE9 / #CFCFC8 / #DADAD4 | borders; row dividers; strong; input borders |
-| `fg` / `fg-muted` / `fg-subtle`                  | #1C1C1A / #52524D / #6B6B65           | text, three steps (all ≥ 4.5:1)              |
-| `ink`                                            | #1C1C1A                               | the one primary button, active tab line      |
+| `sidebar`                                        | #FFFFFF                               | the sidebar (white, like the header)         |
+| `subtle`                                         | #F1F3F5                               | tags                                         |
+| `muted`                                          | #E9ECEF                               | active navigation item, progress tracks      |
+| `hover` / `selected`                             | #F3F5F7 / #EEF1F6                     | hovered button / selected row                |
+| `line` / `line-soft` / `line-strong` / `control` | #E2E5E9 / #ECEFF2 / #CED2D8 / #D8DCE1 | borders; row dividers; strong; input borders |
+| `fg` / `fg-muted` / `fg-subtle`                  | #1B1D21 / #50545C / #636871           | text, three steps (all ≥ 4.5:1)              |
+| `ink`                                            | #1B1D21                               | the one primary button, active tab line      |
 | `accent` / `accent-bg`                           | #C2410C / #FFF3EB                     | text-safe orange (due today), its tint       |
 | `focus`                                          | #F97316                               | focus ring, the today line, the brand flame  |
 | `danger` / `danger-bg`                           | #B42318 / #FDEDEB                     | overdue, errors, high and urgent priority    |
 | `todo` `doing` `review` `done` `hold` (+ `-bg`)  |                                       | state chips: text on tint                    |
 | `project-blue` … `project-green`                 | six of like lightness                 | projects (see `projectColor(id)`)            |
 
-The zinc scale is remapped to the warm greys, so older classes follow the palette too; prefer the names above in
+The zinc scale is remapped to the cool greys, so older classes follow the palette too; prefer the names above in
 new code.
 
 ## Type
@@ -48,6 +49,26 @@ Inter, then Noto Sans JP; JetBrains Mono for keys (PF-142). `tabular-nums` for f
 4px steps. Page padding 24px; panel padding 16px; table cells 12px across. Radii: 4px tags and kbd, 6px buttons
 and inputs (`rounded-md`), 8px cards and tables (`rounded-lg`), 10px panels, 12px dialogs (`rounded-xl`).
 Controls: 32px (`h-8`), small 28px (`h-7`); chips 22px; table rows 36px, header 32px.
+
+## Motion
+
+Calm and quick to answer: one curve, `--ease-smooth` (`cubic-bezier(0.22, 1, 0.36, 1)`), starts fast and settles
+slowly. Hover and state changes take 200ms (the default of `transition`). Things that appear take longer and only
+come in; they leave at once:
+
+| What                                 | Animation                               | Time  |
+| ------------------------------------ | --------------------------------------- | ----- |
+| Backdrops                            | `animate-fade-in`                       | 240ms |
+| Dialogs, search, centred sheets      | `animate-pop-in` (fade, from 97% size)  | 280ms |
+| Sheets on phones                     | `animate-sheet-up`                      | 360ms |
+| Drawers and side sheets              | `animate-slide-in-end` / `-start` (RTL) | 340ms |
+| A page that opens (`PageTransition`) | `animate-page-in` (fade only)           | 260ms |
+| A list that opens (sidebar project)  | `animate-reveal`                        | 240ms |
+| Notices (`Toast`)                    | `animate-rise-in`                       | 300ms |
+| Progress bars filling                | `transition-[width] duration-500`       | 500ms |
+
+Pages only fade: a transform would move the fixed drawers inside them while it runs. With
+`prefers-reduced-motion: reduce` every animation and transition is cut to nothing.
 
 ## Rules
 

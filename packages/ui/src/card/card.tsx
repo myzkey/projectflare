@@ -10,6 +10,8 @@ const toneClass = {
 const densityClass = {
   compact: "gap-2 px-3 py-2.5 rounded-lg",
   regular: "gap-3 p-4 rounded-lg",
+  /** A page's main block, e.g. a task's body: more room inside, less on phones. */
+  roomy: "gap-5 p-6 rounded-[10px] max-md:p-4",
 } as const;
 
 export type CardProps = {

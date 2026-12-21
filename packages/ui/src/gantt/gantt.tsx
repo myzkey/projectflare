@@ -527,13 +527,13 @@ function GanttTimeline({
               return (
                 <li
                   key={item.row.id}
-                  className={cn("group/row flex", sub ? "bg-[#fcfcfb]" : "hover:bg-[#fafaf8]")}
+                  className={cn("group/row flex", sub ? "bg-[#fbfcfd]" : "hover:bg-[#f9fafb]")}
                   style={{ height }}
                 >
                   <div
                     className={cn(
                       "sticky start-0 z-10 flex shrink-0 items-center gap-2 border-e border-b border-line-soft border-e-line pe-3 group-last/row:border-b-0",
-                      sub ? "bg-[#fcfcfb]" : "bg-surface",
+                      sub ? "bg-[#fbfcfd]" : "bg-surface",
                     )}
                     style={{ width: labelWidth, paddingInlineStart: 12 + (item.row.depth ?? 0) * 14 }}
                   >

@@ -3,6 +3,8 @@ export {
   AppShell,
   BottomNavItem,
   Brand,
+  NavGroup,
+  PageTransition,
   NavItem,
   NavMenu,
   NavSection,
@@ -73,6 +75,7 @@ export { ProgressBar } from "./progress-bar/progress-bar";
 export { PropertyGrid } from "./property-grid/property-grid";
 export { Relation } from "./relation/relation";
 export { Section } from "./section/section";
+export { SelectionBar } from "./selection-bar/selection-bar";
 export { SegmentedControl, SegmentedItem } from "./segmented-control/segmented-control";
 export { Select } from "./select/select";
 export { SplitLayout } from "./split-layout/split-layout";
@@ -92,7 +95,7 @@ export {
 } from "./table/table";
 export { Text } from "./text/text";
 export { TextButton } from "./text-button/text-button";
-export { Toast } from "./toast/toast";
+export { Toast, ToastRegion } from "./toast/toast";
 export { ColumnChart, type ColumnChartItem } from "./column-chart/column-chart";
 export { ItemList, ItemRow } from "./item-list/item-list";
 export { MeterList, type MeterListItem } from "./meter-list/meter-list";

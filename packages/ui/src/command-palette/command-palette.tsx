@@ -85,7 +85,7 @@ function OpenPalette({ onClose, items, label, placeholder, emptyLabel, cancelLab
         type="button"
         tabIndex={-1}
         aria-label={label}
-        className="absolute inset-0 cursor-default bg-zinc-950/25 max-md:hidden"
+        className="absolute inset-0 animate-fade-in cursor-default bg-zinc-950/25 max-md:hidden"
         onClick={onClose}
       />
       {/* A <dialog> element would need showModal(); this one is laid out by hand like Dialog. */}
@@ -94,7 +94,7 @@ function OpenPalette({ onClose, items, label, placeholder, emptyLabel, cancelLab
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="relative flex size-full flex-col overflow-hidden bg-surface md:grid md:h-auto md:max-w-xl md:rounded-xl md:border md:border-line md:shadow-panel"
+        className="relative flex size-full animate-fade-in flex-col overflow-hidden bg-surface md:animate-pop-in md:grid md:h-auto md:max-w-xl md:rounded-xl md:border md:border-line md:shadow-panel"
       >
         <div className="flex items-center gap-1 border-b border-line py-2 ps-4 pe-2 md:p-0">
           <div className="relative flex min-w-0 flex-1 items-center">

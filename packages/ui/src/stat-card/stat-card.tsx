@@ -46,7 +46,7 @@ export function StatCard({ label, value, tone = "default", caption, meter, onCli
   return (
     <button
       type="button"
-      className={cn(className, "cursor-pointer transition hover:border-line-strong hover:bg-[#fafaf8]")}
+      className={cn(className, "cursor-pointer transition hover:border-line-strong hover:bg-[#f9fafb]")}
       onClick={onClick}
     >
       {body}

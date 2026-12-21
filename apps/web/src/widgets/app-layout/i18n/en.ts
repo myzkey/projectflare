@@ -23,6 +23,9 @@ export const layoutEn = {
   allTabs: "All pages",
   openCount: "{{count}} open",
   unreadCount: "{{count}} unread",
+  projectPages: "{{name}} pages",
+  showPages: "Show the pages of {{name}}",
+  hidePages: "Hide the pages of {{name}}",
   nav: {
     search: "Search",
     inbox: "Inbox",

@@ -7,6 +7,8 @@ const widthClass = {
   /** A search box or other field sitting in a toolbar. */
   medium: "w-full sm:w-64",
   short: "w-14 shrink-0 px-2 text-center",
+  /** A date, sized to it (e.g. in a toolbar). */
+  date: "w-36 shrink-0",
 } as const;
 
 export type InputProps = Omit<ComponentProps<"input">, "className" | "style" | "width"> & {

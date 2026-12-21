@@ -1,5 +1,5 @@
 import type { DragProps } from "../arrange/arrange";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Avatar } from "../avatar/avatar";
 import { cn } from "../lib/cn";
@@ -64,7 +64,7 @@ export function AppShell({
     >
       <aside
         className={cn(
-          "hidden flex-col gap-4 border-e border-line bg-subtle px-2.5 pt-3 pb-3.5",
+          "hidden flex-col gap-4 border-e border-line bg-sidebar px-2.5 pt-3 pb-3.5",
           "md:sticky md:top-0 md:z-30 md:flex md:h-screen",
           "lg:group-data-[sidebar=collapsed]/shell:px-2",
         )}
@@ -209,6 +209,18 @@ export function SearchButton(props: { label: string; shortcut?: string; onClick(
         </kbd>
       )}
     </button>
+  );
+}
+
+/**
+ * The page inside the shell. Give it a different `pageKey` for each page: a new page fades in. Only opacity moves, so
+ * fixed panels inside it (drawers, sheets) stay where they belong while it runs.
+ */
+export function PageTransition({ pageKey, children }: { pageKey: string; children: ReactNode }) {
+  return (
+    <div key={pageKey} className="animate-page-in">
+      {children}
+    </div>
   );
 }
 
@@ -365,6 +377,55 @@ export function AvatarButton(props: { name: string; label: string; expanded?: bo
 }
 
 /** A titled group of navigation items in the sidebar. In the rail, a thin line stands for the title. */
+/**
+ * An item that holds others, e.g. a project and its pages. The chevron before it opens and closes the list without
+ * following the item. The tablet rail and the collapsed sidebar show the item alone.
+ */
+export function NavGroup(props: {
+  /** The item itself (a <NavItem>). */
+  item: ReactNode;
+  /** Names the list of sub-items, e.g. "Cloudflare Native MVP pages". */
+  label: string;
+  expanded: boolean;
+  /** The chevron's accessible name and tooltip, e.g. "Show the pages of Cloudflare Native MVP". */
+  toggleLabel: string;
+  onToggle(): void;
+  children: ReactNode;
+}) {
+  const wideOnly = "md:max-lg:hidden lg:group-data-[sidebar=collapsed]/shell:hidden";
+  return (
+    <div className="grid min-w-0 gap-px">
+      <div className="flex min-w-0 items-center">
+        <button
+          type="button"
+          aria-expanded={props.expanded}
+          aria-label={props.toggleLabel}
+          title={props.toggleLabel}
+          className={cn(
+            "-me-1 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-fg-subtle transition hover:bg-todo-bg hover:text-fg [&_svg]:size-3.5",
+            wideOnly,
+          )}
+          onClick={props.onToggle}
+        >
+          <ChevronRight
+            aria-hidden
+            className={cn("transition-transform", props.expanded ? "rotate-90" : "rtl:-scale-x-100")}
+          />
+        </button>
+        <div className="grid min-w-0 flex-1">{props.item}</div>
+      </div>
+      {props.expanded && (
+        <fieldset
+          aria-label={props.label}
+          className={cn("m-0 grid min-w-0 animate-reveal gap-px border-0 p-0 ps-5", wideOnly)}
+        >
+          {props.children}
+        </fieldset>
+      )}
+    </div>
+  );
+}
+
 export function NavSection(props: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-0.5">

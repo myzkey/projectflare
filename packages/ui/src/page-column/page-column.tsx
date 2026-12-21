@@ -6,6 +6,8 @@ const widthClass = {
   form: "max-w-[720px]",
   /** Lists of people, tokens or rules with their controls. */
   wide: "max-w-[960px]",
+  /** One item's own page (e.g. a task with its properties beside it): centred, so the eye need not travel far. */
+  detail: "mx-auto max-w-[1160px]",
 } as const;
 
 export type PageColumnProps = {

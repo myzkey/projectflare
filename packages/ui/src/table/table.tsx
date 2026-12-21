@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
 import { createContext, type CSSProperties, type ReactNode, useContext } from "react";
 import { cn } from "../lib/cn";
 
@@ -60,9 +60,20 @@ export function TableHeaderCell(props: {
   /** False hides the column on tablets (md–lg), e.g. when its value is shown under the title there. */
   tablet?: boolean;
   primary?: boolean;
+  /**
+   * Makes the heading a button that sorts the table by the column: `direction` is how it is sorted now (null: by
+   * another column), `label` what the button says to screen readers, e.g. "Sort by due date".
+   */
+  sort?: { direction: "ascending" | "descending" | null; label: string; onSort(): void };
+  /** Before the heading, e.g. a checkbox that picks every row. */
+  leading?: ReactNode;
 }) {
+  const sort = props.sort;
+  const SortIcon =
+    sort?.direction === "ascending" ? ArrowUp : sort?.direction === "descending" ? ArrowDown : ArrowUpDown;
   return (
     <th
+      aria-sort={sort?.direction ?? undefined}
       className={cn(
         "h-8 border-b border-line-soft px-3 text-start text-sm font-medium whitespace-nowrap text-fg-subtle",
         props.primary && "ps-4",
@@ -71,7 +82,28 @@ export function TableHeaderCell(props: {
         props.tablet === false && "md:max-lg:hidden!",
       )}
     >
-      {props.children}
+      {props.leading && <span className="me-2.5 inline-flex align-middle">{props.leading}</span>}
+      {sort ? (
+        <button
+          type="button"
+          aria-label={sort.label}
+          title={sort.label}
+          onClick={sort.onSort}
+          className={cn(
+            "group/sort -mx-1.5 inline-flex cursor-pointer items-center gap-1 rounded px-1.5 py-0.5 transition-colors hover:bg-subtle hover:text-fg",
+            sort.direction && "text-fg",
+          )}
+        >
+          {props.children}
+          <SortIcon
+            aria-hidden
+            size={13}
+            className={cn("shrink-0", !sort.direction && "opacity-0 group-hover/sort:opacity-60")}
+          />
+        </button>
+      ) : (
+        props.children
+      )}
     </th>
   );
 }
@@ -80,13 +112,33 @@ export function TableBody({ children }: { children: ReactNode }) {
   return <tbody className="divide-y divide-line-soft">{children}</tbody>;
 }
 
-export function TableRow(props: { children: ReactNode; selected?: boolean; accentColor?: string }) {
+/** Controls inside a row that do their own thing: a click on them does not open the row. */
+const rowControls =
+  "a, button, input, select, textarea, label, summary, [role=button], [role=checkbox], [role=combobox]";
+
+/**
+ * A table row. With `onOpen`, a click anywhere on the row opens it (except on its own controls: selects, checkboxes,
+ * buttons). Keyboard and screen reader users open it with the row's main button, which should do the same.
+ */
+export function TableRow(props: { children: ReactNode; selected?: boolean; accentColor?: string; onOpen?(): void }) {
   const cards = useContext(CardsContext);
+  const onOpen = props.onOpen;
   return (
     <tr
       aria-selected={props.selected}
+      onClick={
+        onOpen
+          ? (event) => {
+              const target = event.target as Element;
+              // A text selection is not a click to open.
+              if (target.closest(rowControls) || window.getSelection()?.toString()) return;
+              onOpen();
+            }
+          : undefined
+      }
       className={cn(
-        "h-9 bg-surface align-middle transition-colors hover:bg-[#fafaf8]",
+        "h-9 bg-surface align-middle transition-colors hover:bg-[#f9fafb]",
+        onOpen && "cursor-pointer",
         // A card: the second line starts under the title, after the checkbox (44px tap area, see <RowCheckbox>).
         cards &&
           "max-md:flex max-md:h-auto max-md:min-h-16 max-md:flex-wrap max-md:items-center max-md:gap-x-2.5 max-md:gap-y-1.5 max-md:py-2.5 max-md:ps-13 max-md:pe-3",

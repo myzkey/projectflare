@@ -20,6 +20,9 @@ export const layoutJa = {
   allTabs: "すべての画面",
   openCount: "未完了 {{count}}",
   unreadCount: "未読 {{count}} 件",
+  projectPages: "{{name}} のページ",
+  showPages: "ページを表示: {{name}}",
+  hidePages: "ページを隠す: {{name}}",
   nav: {
     search: "検索",
     inbox: "通知",

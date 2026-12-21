@@ -5,6 +5,7 @@ export const taskDetailJa = {
   subtaskTitle: "子タスクの件名",
   links: "リンク",
   attachments: "添付",
+  properties: "プロパティ",
   details: "詳細",
   allProperties: "すべてのプロパティ",
   backToTasks: "タスク一覧に戻る",

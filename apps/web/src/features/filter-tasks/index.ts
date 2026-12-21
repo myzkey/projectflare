@@ -4,10 +4,17 @@ export {
   sortTasks,
   type TaskGrouping,
   type TaskSort,
+  type TaskSortOptions,
   taskAssignees,
   taskGroupings,
   taskSorts,
 } from "./model/task-view";
-export { useAssigneeFilter, useTaskFilter, useTaskGrouping, useTaskSort } from "./model/use-task-filter";
+export {
+  useAssigneeFilter,
+  useTaskFilter,
+  useTaskGrouping,
+  useTaskSort,
+  useTaskSortDescending,
+} from "./model/use-task-filter";
 export { AssigneeFilter, TaskGroupSelect, TaskSortSelect, TaskStatusFilter } from "./ui/task-view-controls";
 export { CompactTaskViewControls, type CompactTaskViewControlsProps } from "./ui/compact-task-view-controls";

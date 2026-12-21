@@ -1,27 +1,47 @@
 import type { Task } from "@/shared/api";
 
-export const taskSorts = ["default", "due", "priority", "title"] as const;
+export const taskSorts = ["default", "due", "priority", "title", "status", "assignee"] as const;
 export type TaskSort = (typeof taskSorts)[number];
 
-export const taskGroupings = ["status", "milestone", "category", "assignee", "none"] as const;
+export const taskGroupings = ["none", "status", "milestone", "category", "assignee"] as const;
 export type TaskGrouping = (typeof taskGroupings)[number];
 
 const priorityRank: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
 
-/** Tasks in the chosen order; "default" keeps the API's. Equal tasks keep their order. */
-export function sortTasks(tasks: Task[], sort: TaskSort, locale = "en"): Task[] {
+export type TaskSortOptions = {
+  /** Last first (latest due date, lowest priority, Z to A); tasks without a value stay last either way. */
+  descending?: boolean;
+  /** The project's statuses in order, for sorting by status. */
+  statusOrder?: readonly string[];
+};
+
+/**
+ * Tasks in the chosen order; "default" keeps the API's. Tasks without the value (no due date, nobody assigned)
+ * come last, whichever way; equal tasks keep their order.
+ */
+export function sortTasks(tasks: Task[], sort: TaskSort, locale = "en", options: TaskSortOptions = {}): Task[] {
   if (sort === "default") return tasks;
-  const sorted = [...tasks];
-  if (sort === "due") {
-    // Undated tasks last.
-    sorted.sort((a, b) => (a.due_on ?? "9999").localeCompare(b.due_on ?? "9999"));
-  } else if (sort === "priority") {
-    sorted.sort((a, b) => (priorityRank[a.priority] ?? 2) - (priorityRank[b.priority] ?? 2));
-  } else {
-    const collator = new Intl.Collator(locale);
-    sorted.sort((a, b) => collator.compare(a.title, b.title));
-  }
-  return sorted;
+  const collator = new Intl.Collator(locale);
+  const statusIndex = new Map(options.statusOrder?.map((id, index) => [id, index]));
+  const keyOf = (task: Task): string | number | null => {
+    if (sort === "due") return task.due_on || null;
+    if (sort === "priority") return priorityRank[task.priority] ?? 2;
+    if (sort === "status") return statusIndex.get(task.status) ?? Number.MAX_SAFE_INTEGER;
+    if (sort === "assignee") return task.assignee_name || null;
+    return task.title;
+  };
+  const direction = options.descending ? -1 : 1;
+  return tasks
+    .map((task) => ({ task, key: keyOf(task) }))
+    .sort((a, b) => {
+      if (a.key === null || b.key === null) return a.key === b.key ? 0 : a.key === null ? 1 : -1;
+      const order =
+        typeof a.key === "number" && typeof b.key === "number"
+          ? a.key - b.key
+          : collator.compare(String(a.key), String(b.key));
+      return order * direction;
+    })
+    .map(({ task }) => task);
 }
 
 /** Whether a task is someone's: "all", "me" (`meId`), "none" (unassigned) or a member's id. */

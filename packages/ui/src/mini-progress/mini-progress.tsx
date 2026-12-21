@@ -27,7 +27,7 @@ export function MiniProgress({ value: rawValue, color, label, width = "full" }: 
       className={cn("h-1 overflow-hidden rounded-full bg-muted", width === "short" ? "w-30 max-w-full" : "w-full")}
     >
       <div
-        className="h-full rounded-full transition-[width]"
+        className="h-full rounded-full transition-[width] duration-500"
         style={{ width: `${value}%`, background: color ?? "var(--color-done)" }}
       />
     </div>

@@ -8,6 +8,7 @@ export const taskDetailEn = {
   subtaskTitle: "Subtask title",
   links: "Links",
   attachments: "Attachments",
+  properties: "Properties",
   details: "Details",
   allProperties: "All properties",
   backToTasks: "Back to tasks",

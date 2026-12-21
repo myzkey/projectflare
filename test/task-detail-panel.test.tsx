@@ -125,8 +125,9 @@ describe("task list, board and detail panel", () => {
     localStorage.clear();
   });
 
-  it("groups the list by status, shows keys and subtask counts, and ticks a task off", async () => {
-    window.history.replaceState(null, "", "/projects/mvp/tasks");
+  it("groups the list by status and shows keys and subtask counts", async () => {
+    // A plain list by default; grouping by status is chosen.
+    window.history.replaceState(null, "", "/projects/mvp/tasks?group=status");
     render(<App />);
 
     expect(await screen.findByRole("button", { name: /^In Progress/, expanded: true })).toBeTruthy();
@@ -134,11 +135,57 @@ describe("task list, board and detail panel", () => {
     expect(screen.getByText("PF-1")).toBeTruthy();
     // One of the two children is done.
     expect(screen.getByRole("button", { name: "Show 2 subtasks" }).textContent).toContain("1/2");
+  });
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Mark “Design React shell” done" }));
-    await waitFor(() =>
-      expect(requests("PATCH", "/api/tasks/tsk_1")).toContainEqual({ status: "done", progress: 100 }),
-    );
+  it("picks tasks with their checkboxes and changes them at once from the bar", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks");
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select “Design React shell”" }));
+    // Picking a task does not open it.
+    expect(screen.queryByRole("dialog", { name: "Design React shell" })).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select “Write docs”" }));
+    const bar = screen.getByRole("region", { name: "Change the selected tasks" });
+    expect(within(bar).getByText("2 selected")).toBeTruthy();
+
+    fireEvent.change(within(bar).getByRole("combobox", { name: "Priority" }), { target: { value: "urgent" } });
+    await waitFor(() => {
+      expect(requests("PATCH", "/api/tasks/tsk_1")).toContainEqual({ priority: "urgent" });
+      expect(requests("PATCH", "/api/tasks/tsk_4")).toContainEqual({ priority: "urgent" });
+    });
+    fireEvent.change(within(bar).getByLabelText("Due date"), { target: { value: "2027-01-15" } });
+    await waitFor(() => expect(requests("PATCH", "/api/tasks/tsk_4")).toContainEqual({ dueOn: "2027-01-15" }));
+
+    fireEvent.click(within(bar).getByRole("button", { name: "Clear the selection" }));
+    expect(screen.queryByRole("region", { name: "Change the selected tasks" })).toBeNull();
+
+    // The heading's checkbox picks every task shown.
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all tasks shown" }));
+    expect(screen.getByText("2 selected")).toBeTruthy();
+  });
+
+  it("sorts by a column from its heading, then the other way, then back", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks");
+    render(<App />);
+
+    const titles = () =>
+      screen.getAllByRole("link", { name: /^(Design React shell|Write docs)$/ }).map((link) => link.textContent);
+    await screen.findByRole("link", { name: "Write docs" });
+    const sortTitle = screen.getByRole("button", { name: "Sort by Title" });
+    fireEvent.click(sortTitle);
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("sort")).toBe("title"));
+    expect(titles()).toEqual(["Design React shell", "Write docs"]);
+    expect(sortTitle.closest("th")?.getAttribute("aria-sort")).toBe("ascending");
+
+    fireEvent.click(screen.getByRole("button", { name: "Sort by Title" }));
+    await waitFor(() => expect(titles()).toEqual(["Write docs", "Design React shell"]));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("dir")).toBe("desc"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Sort by Title" }));
+    await waitFor(() => {
+      expect(new URLSearchParams(window.location.search).get("sort")).toBeNull();
+      expect(new URLSearchParams(window.location.search).get("dir")).toBeNull();
+    });
   });
 
   it("filters by assignee and keeps the choice and grouping in the URL", async () => {
@@ -151,16 +198,44 @@ describe("task list, board and detail panel", () => {
     expect(screen.getByText("Design React shell")).toBeTruthy();
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("assignee")).toBe("me"));
 
-    fireEvent.change(screen.getByRole("combobox", { name: "Group" }), { target: { value: "none" } });
-    await waitFor(() => expect(screen.queryByRole("button", { name: /^In Progress/, expanded: true })).toBeNull());
-    await waitFor(() => expect(new URLSearchParams(window.location.search).get("group")).toBe("none"));
+    // A plain list by default: no status sections until the list is grouped.
+    expect(screen.queryByRole("button", { name: /^In Progress/, expanded: true })).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Group" }), { target: { value: "status" } });
+    expect(await screen.findByRole("button", { name: /^In Progress/, expanded: true })).toBeTruthy();
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("group")).toBe("status"));
+  });
+
+  it("opens a task with a click anywhere on its row, but not from its controls, and closes it with another", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks");
+    render(<App />);
+
+    const row = (await screen.findByRole("link", { name: "Write docs" })).closest("tr") as HTMLElement;
+    const lastCell = () => row.querySelectorAll("td")[row.querySelectorAll("td").length - 1] as HTMLElement;
+    // The row's selects change the task in place.
+    fireEvent.click(within(row).getAllByRole("combobox")[0] as HTMLElement);
+    expect(screen.queryByRole("dialog", { name: "Write docs" })).toBeNull();
+
+    fireEvent.click(lastCell());
+    expect(await screen.findByRole("dialog", { name: "Write docs" })).toBeTruthy();
+    await waitFor(() => expect(window.location.search).toContain("task=tsk_4"));
+    // A second click on the same task closes it.
+    fireEvent.click(lastCell());
+    await waitFor(() => expect(window.location.search).not.toContain("task="));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Write docs" })).toBeNull());
+
+    // The title is a link to the task's own page.
+    const title = screen.getByRole("link", { name: "Write docs" });
+    expect(title.getAttribute("href")).toBe("/projects/mvp/tasks/tsk_4");
+    fireEvent.click(title);
+    await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/tasks/tsk_4"));
   });
 
   it("opens a task in a panel beside the list with its properties, subtasks, link and comments", async () => {
     window.history.replaceState(null, "", "/projects/mvp/tasks");
     render(<App />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Design React shell" }));
+    const row = (await screen.findByRole("link", { name: "Design React shell" })).closest("tr") as HTMLElement;
+    fireEvent.click(row.querySelectorAll("td")[1] as HTMLElement);
     const panel = await screen.findByRole("dialog", { name: "Design React shell" });
     await waitFor(() => expect(window.location.search).toContain("task=tsk_1"));
     expect(within(panel).getByRole("heading", { name: "Design React shell", level: 2 })).toBeTruthy();
@@ -237,10 +312,10 @@ describe("task list, board and detail panel", () => {
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("sort")).toBe("due"));
     fireEvent.keyDown(document, { key: "Escape" });
 
-    fireEvent.click(screen.getByRole("button", { name: "Group: Status" }));
+    fireEvent.click(screen.getByRole("button", { name: "Group: None" }));
     sheet = screen.getByRole("dialog", { name: "Group" });
-    fireEvent.click(within(sheet).getByRole("radio", { name: "None" }));
-    await waitFor(() => expect(new URLSearchParams(window.location.search).get("group")).toBe("none"));
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Status" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("group")).toBe("status"));
     fireEvent.keyDown(document, { key: "Escape" });
 
     fireEvent.click(screen.getByRole("button", { name: "Search tasks" }));
@@ -322,6 +397,21 @@ describe("task view helpers", () => {
     expect(doneToggle(task({ status: "in_progress" }), defs, true)).toEqual({ status: "done", progress: 100 });
     expect(doneToggle(task({ status: "done" }), defs, false)).toEqual({ status: "todo" });
     expect(doneToggle(task({ status: "done" }), defs, true)).toBeNull();
+  });
+
+  it("sorts either way with tasks that lack the value last, and statuses in the project's order", () => {
+    const list = [
+      task({ id: "a", due_on: null, status: "done", assignee_name: null }),
+      task({ id: "b", due_on: "2026-12-24", status: "todo", assignee_name: "Bo" }),
+      task({ id: "c", due_on: "2026-12-22", status: "in_progress", assignee_name: "Al" }),
+    ];
+    const ids = (sorted: Task[]) => sorted.map((item) => item.id);
+    expect(ids(sortTasks(list, "due", "en", { descending: true }))).toEqual(["b", "c", "a"]);
+    expect(ids(sortTasks(list, "assignee"))).toEqual(["c", "b", "a"]);
+    expect(ids(sortTasks(list, "assignee", "en", { descending: true }))).toEqual(["b", "c", "a"]);
+    const statusOrder = ["todo", "in_progress", "done"];
+    expect(ids(sortTasks(list, "status", "en", { statusOrder }))).toEqual(["b", "c", "a"]);
+    expect(ids(sortTasks(list, "status", "en", { statusOrder, descending: true }))).toEqual(["a", "c", "b"]);
   });
 
   it("sorts by due date with undated tasks last, and matches assignees", () => {
