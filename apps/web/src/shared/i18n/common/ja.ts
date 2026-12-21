@@ -11,7 +11,6 @@ export const commonJa = {
   today: "今日",
   yesterday: "昨日",
   viewAll: "すべて表示",
-  refresh: "再読み込み",
   pagination: {
     label: "タスクのページ",
     previous: "前のページ",

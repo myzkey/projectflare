@@ -14,7 +14,6 @@ export const commonEn = {
   today: "Today",
   yesterday: "Yesterday",
   viewAll: "View all",
-  refresh: "Refresh",
   pagination: {
     label: "Task pages",
     previous: "Previous page",

@@ -1,20 +1,20 @@
 import { ApplicationError } from "../../domain/errors";
-import type { Project, Workspace } from "../../domain/project";
-import type { ProjectUseCasePorts } from "../../ports/projects";
+import { isProjectRole } from "../../domain/access";
+import { isProjectSlug, type Project, suggestProjectSlug, type Workspace } from "../../domain/project";
+import type { ProjectMemberInput, ProjectUseCasePorts } from "../../ports/projects";
 
 export async function listWorkspacesUseCase(ports: ProjectUseCasePorts): Promise<Workspace[]> {
   return ports.projects.listWorkspaces();
 }
 
 export async function createWorkspaceUseCase(
-  input: { name?: string | null; slug?: string | null; ownerUserId: string },
+  input: { name?: string | null; ownerUserId: string },
   ports: ProjectUseCasePorts,
 ): Promise<Workspace> {
   const name = input.name?.trim() || "Untitled workspace";
   const workspace: Workspace = {
     id: ports.ids.create(),
     name,
-    slug: input.slug?.trim() || name,
     created_at: ports.clock.now(),
     updated_at: ports.clock.now(),
   };
@@ -39,18 +39,28 @@ export async function createProjectUseCase(
     workspaceId: string;
     ownerUserId: string;
     name?: string | null;
+    /** Empty: made from the name. */
+    slug?: string | null;
     description?: string | null;
     status?: string | null;
     startsOn?: string | null;
     dueOn?: string | null;
     githubRepositoryUrl?: string | null;
+    /** People of the organization to add besides the owner. */
+    members?: { userId?: unknown; role?: unknown }[] | null;
   },
   ports: ProjectUseCasePorts,
 ): Promise<Project> {
+  const name = input.name?.trim() || "Untitled project";
+  const slug = input.slug?.trim()
+    ? await requireFreeSlug(input.workspaceId, input.slug.trim(), ports)
+    : await freeSlugFor(input.workspaceId, name, ports);
+  const members = await readMembers(input.workspaceId, input.ownerUserId, input.members ?? [], ports);
   const project: Project = {
     id: ports.ids.create(),
     workspace_id: input.workspaceId,
-    name: input.name?.trim() || "Untitled project",
+    name,
+    slug,
     description: input.description || null,
     status: input.status || "active",
     starts_on: input.startsOn || null,
@@ -60,14 +70,50 @@ export async function createProjectUseCase(
     updated_at: ports.clock.now(),
   };
 
-  await ports.projects.createProject(project, input.ownerUserId);
+  await ports.projects.createProject(project, input.ownerUserId, members);
   return project;
+}
+
+async function requireFreeSlug(workspaceId: string, slug: string, ports: ProjectUseCasePorts, exceptId?: string) {
+  if (!isProjectSlug(slug)) throw new ApplicationError("invalid_slug", 400);
+  if (await ports.projects.projectSlugTaken(workspaceId, slug, exceptId)) throw new ApplicationError("slug_taken", 409);
+  return slug;
+}
+
+/** The name's slug, numbered when taken ("site", "site-2", ...). */
+async function freeSlugFor(workspaceId: string, name: string, ports: ProjectUseCasePorts) {
+  const base = suggestProjectSlug(name).slice(0, 44).replace(/-+$/, "") || "project";
+  for (let n = 1; ; n++) {
+    const slug = n === 1 ? base : `${base}-${n}`;
+    if (isProjectSlug(slug) && !(await ports.projects.projectSlugTaken(workspaceId, slug))) return slug;
+  }
+}
+
+/** Only people of the organization, each once; the owner is already the admin. */
+async function readMembers(
+  workspaceId: string,
+  ownerUserId: string,
+  input: { userId?: unknown; role?: unknown }[],
+  ports: ProjectUseCasePorts,
+): Promise<ProjectMemberInput[]> {
+  if (!Array.isArray(input) || input.length === 0) return [];
+  const inWorkspace = new Set(await ports.projects.workspaceMemberIds(workspaceId));
+  const members = new Map<string, ProjectMemberInput>();
+  for (const member of input) {
+    if (typeof member.userId !== "string" || !inWorkspace.has(member.userId)) {
+      throw new ApplicationError("member_not_in_workspace", 400);
+    }
+    if (!isProjectRole(member.role)) throw new ApplicationError("invalid_role", 400);
+    if (member.userId !== ownerUserId) members.set(member.userId, { userId: member.userId, role: member.role });
+  }
+  return [...members.values()];
 }
 
 export async function updateProjectUseCase(
   projectId: string,
   input: {
     name?: string | null;
+    slug?: string | null;
     description?: string | null;
     status?: string | null;
     startsOn?: string | null;
@@ -81,6 +127,10 @@ export async function updateProjectUseCase(
 
   await ports.projects.updateProject(projectId, {
     name: input.name?.trim() || existing.name,
+    slug:
+      input.slug?.trim() && input.slug.trim() !== existing.slug
+        ? await requireFreeSlug(existing.workspace_id, input.slug.trim(), ports, projectId)
+        : existing.slug,
     description: input.description ?? existing.description,
     status: input.status || existing.status,
     starts_on: input.startsOn ?? existing.starts_on,

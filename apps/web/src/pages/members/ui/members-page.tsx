@@ -3,15 +3,18 @@ import {
   Button,
   EmptyState,
   Form,
-  IconButton,
+  Inline,
   Panel,
   PersonList,
   PersonRow,
   Select,
   Stack,
+  TabBar,
+  TabItem,
   Text,
 } from "@projectflare/ui";
-import { ShieldCheck, UserMinus, UserPlus, Users } from "lucide-react";
+import { MailPlus, ShieldCheck, UserMinus, UserPlus, Users } from "lucide-react";
+import { parseAsStringLiteral, useQueryState } from "nuqs";
 import {
   memberNs,
   projectRoles,
@@ -21,106 +24,141 @@ import {
   useWorkspaceMembers,
 } from "@/entities/member";
 import { isWorkspaceAdmin, usePermissions, useSession } from "@/entities/project";
-import { InviteButton } from "@/features/invite-member";
 import type { ProjectRole } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
+import { navigate } from "@/shared/routing";
 import { projectMembersNs } from "../i18n";
 
-/** Who is in the project and with which role. Project admins add, change and remove people, and invite new ones. */
+const tabs = ["members", "add", "roles"] as const;
+
+/**
+ * Who is in the project and with which role (?tab=). Project admins add people who are in the organization,
+ * change their roles and remove them; bringing new people into the organization is its admins' (settings page).
+ */
 export function MembersPage({ projectId }: { projectId: string | null }) {
   const { t } = useAppTranslation(projectMembersNs);
+  const { canManage } = usePermissions(projectId);
+  const { members } = useProjectMembers(projectId);
+  const [tab, setTab] = useQueryState("tab", parseAsStringLiteral(tabs).withDefault("members"));
+  // Only project admins add people.
+  const visibleTabs = tabs.filter((value) => value !== "add" || canManage);
+  const current = visibleTabs.includes(tab) ? tab : "members";
+
+  return (
+    <Stack gap="md">
+      <TabBar>
+        {visibleTabs.map((value) => (
+          <TabItem key={value} active={current === value} onClick={() => setTab(value)}>
+            {t(`tabs.${value}`)}
+          </TabItem>
+        ))}
+      </TabBar>
+      {current === "members" && <ProjectMembers projectId={projectId} />}
+      {current === "add" && (
+        <AddMembers projectId={projectId} memberIds={new Set(members.map((member) => member.user_id))} />
+      )}
+      {current === "roles" && <RoleHelp />}
+    </Stack>
+  );
+}
+
+function ProjectMembers({ projectId }: { projectId: string | null }) {
+  const { t } = useAppTranslation(projectMembersNs);
   const { t: memberT } = useAppTranslation(memberNs);
-  const { me, workspace } = useSession();
+  const { me } = useSession();
   const { canManage } = usePermissions(projectId);
   const { members } = useProjectMembers(projectId);
   const setMember = useSetProjectMember(projectId);
   const remove = useRemoveProjectMember(projectId);
 
   return (
-    <Stack gap="md">
-      <Panel
-        icon={<Users />}
-        title={t("title")}
-        meta={String(members.length)}
-        actions={canManage && <InviteButton workspaceId={workspace?.id ?? null} projectId={projectId} />}
-      >
-        <Text size="sm" tone="subtle">
-          {t("help")}
-        </Text>
-        <PersonList label={t("title")}>
-          {members.map((member) => {
-            const name = member.name || member.email;
-            // Organization admins are project admins through their organization role, not a project role.
-            const viaWorkspace = isWorkspaceAdmin(member.workspace_role);
-            const editable = canManage && !viaWorkspace;
-            return (
-              <PersonRow
-                key={member.user_id}
-                name={name}
-                detail={member.email}
-                badges={
+    <Panel icon={<Users />} title={t("title")} meta={String(members.length)}>
+      <Text size="sm" tone="subtle">
+        {t("help")}
+      </Text>
+      <PersonList label={t("title")}>
+        {members.map((member) => {
+          const name = member.name || member.email;
+          // Organization admins are project admins through their organization role, not a project role.
+          const viaWorkspace = isWorkspaceAdmin(member.workspace_role);
+          const editable = canManage && !viaWorkspace;
+          return (
+            <PersonRow
+              key={member.user_id}
+              name={name}
+              detail={member.email}
+              onOpen={() => navigate({ view: "member", projectId: null, taskId: null, userId: member.user_id })}
+              badges={
+                <>
+                  {member.user_id === me?.id && <Badge>{memberT("you")}</Badge>}
+                  {viaWorkspace ? (
+                    <Badge tone="brand">
+                      {t("workspaceAdmin", { role: memberT(`workspaceRole.${member.workspace_role}`) })}
+                    </Badge>
+                  ) : (
+                    !editable && <Badge>{memberT(`projectRole.${member.role}`)}</Badge>
+                  )}
+                </>
+              }
+              actions={
+                editable && (
                   <>
-                    {member.user_id === me?.id && <Badge>{memberT("you")}</Badge>}
-                    {viaWorkspace ? (
-                      <Badge tone="brand">
-                        {t("workspaceAdmin", { role: memberT(`workspaceRole.${member.workspace_role}`) })}
-                      </Badge>
-                    ) : (
-                      !editable && <Badge>{memberT(`projectRole.${member.role}`)}</Badge>
-                    )}
+                    <Select
+                      key={member.role}
+                      aria-label={`${memberT("projectRoleLabel")}: ${name}`}
+                      defaultValue={member.role}
+                      onChange={(event) =>
+                        setMember.mutate({ userId: member.user_id, role: event.currentTarget.value as ProjectRole })
+                      }
+                    >
+                      {projectRoles.map((role) => (
+                        <option key={role} value={role}>
+                          {memberT(`projectRole.${role}`)}
+                        </option>
+                      ))}
+                    </Select>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      icon={<UserMinus />}
+                      aria-label={`${memberT("remove")}: ${name}`}
+                      title={t("removeHint", { name })}
+                      onClick={() => {
+                        if (!window.confirm(t("removeConfirm", { name }))) return;
+                        remove.mutate(member.user_id, { onSuccess: () => notify.success(t("removed", { name })) });
+                      }}
+                    >
+                      {memberT("remove")}
+                    </Button>
                   </>
-                }
-                actions={
-                  editable && (
-                    <>
-                      <Select
-                        key={member.role}
-                        aria-label={`${memberT("projectRoleLabel")}: ${name}`}
-                        defaultValue={member.role}
-                        onChange={(event) =>
-                          setMember.mutate({ userId: member.user_id, role: event.currentTarget.value as ProjectRole })
-                        }
-                      >
-                        {projectRoles.map((role) => (
-                          <option key={role} value={role}>
-                            {memberT(`projectRole.${role}`)}
-                          </option>
-                        ))}
-                      </Select>
-                      <IconButton
-                        label={`${memberT("remove")}: ${name}`}
-                        icon={<UserMinus />}
-                        onClick={() => {
-                          if (!window.confirm(t("removeConfirm", { name }))) return;
-                          remove.mutate(member.user_id, { onSuccess: () => notify.success(t("removed", { name })) });
-                        }}
-                      />
-                    </>
-                  )
-                }
-              />
-            );
-          })}
-        </PersonList>
-      </Panel>
+                )
+              }
+            />
+          );
+        })}
+      </PersonList>
+    </Panel>
+  );
+}
 
-      {canManage && <AddMembers projectId={projectId} memberIds={new Set(members.map((member) => member.user_id))} />}
-
-      <Panel icon={<ShieldCheck />} title={t("roles")}>
-        <Stack gap="xs">
-          {projectRoles.map((role) => (
-            <Text key={role} size="sm">
-              <Text as="strong" size="sm" weight="semibold">
-                {memberT(`projectRole.${role}`)}
-              </Text>
-              {" — "}
-              {memberT(`projectRoleHelp.${role}`)}
+function RoleHelp() {
+  const { t } = useAppTranslation(projectMembersNs);
+  const { t: memberT } = useAppTranslation(memberNs);
+  return (
+    <Panel icon={<ShieldCheck />} title={t("roles")}>
+      <Stack gap="xs">
+        {projectRoles.map((role) => (
+          <Text key={role} size="sm">
+            <Text as="strong" size="sm" weight="semibold">
+              {memberT(`projectRole.${role}`)}
             </Text>
-          ))}
-        </Stack>
-      </Panel>
-    </Stack>
+            {" — "}
+            {memberT(`projectRoleHelp.${role}`)}
+          </Text>
+        ))}
+      </Stack>
+    </Panel>
   );
 }
 
@@ -132,6 +170,30 @@ function AddMembers({ projectId, memberIds }: { projectId: string | null; member
   const { members } = useWorkspaceMembers(workspace?.id ?? null);
   const setMember = useSetProjectMember(projectId);
   const candidates = members.filter((member) => !memberIds.has(member.user_id));
+  const { isWorkspaceAdmin: canInvite } = usePermissions(projectId);
+  // Someone not in the organization yet: its admins invite them (straight into this project), others ask them.
+  const outside = (
+    <Inline gap="sm" wrap={true}>
+      <Text size="sm" tone="subtle">
+        {t(canInvite ? "notInOrganization" : "askAdmin")}
+      </Text>
+      {canInvite && (
+        <Button
+          variant="secondary"
+          size="sm"
+          icon={<MailPlus />}
+          onClick={() =>
+            navigate(
+              { view: "settings", projectId, taskId: null },
+              { search: `?tab=members&invite=${projectId ?? ""}` },
+            )
+          }
+        >
+          {t("inviteToOrganization")}
+        </Button>
+      )}
+    </Inline>
+  );
 
   return (
     <Panel icon={<UserPlus />} title={t("add")}>
@@ -177,6 +239,7 @@ function AddMembers({ projectId, memberIds }: { projectId: string | null; member
           </Button>
         </Form>
       )}
+      {outside}
     </Panel>
   );
 }

@@ -8,6 +8,7 @@ import { validatePluginDescriptor } from "../../../../../core/src/domain/plugin"
 import type { PluginRuntime } from "../../../../../core/src/ports/plugins";
 import type { ProjectFlarePlugin } from "../../../../../plugin-api/src";
 import { demoPlugin, taskAuditPlugin } from "../../../../../plugins/src";
+import { database, hasDatabase, sqlNow } from "../../database/database";
 import type { Env } from "../env";
 
 export const builtInPlugins: ProjectFlarePlugin[] = [demoPlugin, taskAuditPlugin];
@@ -49,31 +50,40 @@ export function createPluginRuntime(env: Env): PluginRuntime {
     },
 
     async dispatchHook(descriptor, plugin, event) {
-      if (!env.DB) return;
+      if (!hasDatabase(env)) return;
+      const { db } = database(env);
 
-      await env.DB.prepare(
-        `INSERT INTO plugin_events (
-           id, workspace_id, plugin_id, event_name, payload_json
-         )
-         VALUES (?, ?, ?, ?, ?)`,
-      )
-        .bind(crypto.randomUUID(), event.workspaceId, plugin.plugin_id, event.name, JSON.stringify(event))
-        .run();
+      await db
+        .insertInto("plugin_events")
+        .values({
+          id: crypto.randomUUID(),
+          workspace_id: event.workspaceId,
+          plugin_id: plugin.plugin_id,
+          event_name: event.name,
+          payload_json: JSON.stringify(event),
+        })
+        .execute();
 
       if (descriptor.entrypoint === "builtin:projectflare-task-audit" && event.name === "task:created") {
         const firstPartyPlugin = findBuiltInPlugin(descriptor.id);
         await firstPartyPlugin?.onHook?.(event, {
           kv: {
             put: async (key, value) => {
-              await env.DB?.prepare(
-                `INSERT INTO plugin_kv (workspace_id, plugin_id, key, value_json)
-                 VALUES (?, ?, ?, ?)
-                 ON CONFLICT(workspace_id, plugin_id, key) DO UPDATE SET
-                   value_json = excluded.value_json,
-                   updated_at = CURRENT_TIMESTAMP`,
-              )
-                .bind(event.workspaceId, plugin.plugin_id, key, JSON.stringify(value))
-                .run();
+              await db
+                .insertInto("plugin_kv")
+                .values({
+                  workspace_id: event.workspaceId,
+                  plugin_id: plugin.plugin_id,
+                  key,
+                  value_json: JSON.stringify(value),
+                })
+                .onConflict((oc) =>
+                  oc.columns(["workspace_id", "plugin_id", "key"]).doUpdateSet((eb) => ({
+                    value_json: eb.ref("excluded.value_json"),
+                    updated_at: sqlNow(),
+                  })),
+                )
+                .execute();
             },
           },
         });

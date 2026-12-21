@@ -34,6 +34,8 @@ export type GenericWebhookPorts = {
   };
   webhookEndpoints: {
     findById(id: string): Promise<WebhookEndpointRecord | null>;
+    /** The project's endpoints, for the legacy URL that names the project instead of an endpoint. */
+    listByProjectId(projectId: string): Promise<WebhookEndpointRecord[]>;
   };
   webhookEvents: {
     recordGenericTaskCreated(input: {

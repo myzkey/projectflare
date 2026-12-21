@@ -9,6 +9,7 @@ export const integrationsJa = {
   source: "source",
   createEndpoint: "Endpoint を作成",
   notifications: "通知",
+  automations: "オートメーション",
   unreadCount: "{{count}} 件未読",
   channelName: "チャンネル名",
   targetUrl: "送信先 URL",

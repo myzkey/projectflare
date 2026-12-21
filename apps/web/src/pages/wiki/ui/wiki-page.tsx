@@ -1,5 +1,6 @@
 import {
   Button,
+  DocumentPanel,
   EmptyState,
   Inline,
   MarkdownView,
@@ -8,14 +9,13 @@ import {
   NavListItem,
   Panel,
   Stack,
-  Text,
 } from "@projectflare/ui";
 import { BookOpenText, FilePlus2, History, Image, Pencil } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments } from "@/entities/attachment";
 import { usePermissions } from "@/entities/project";
-import { useWikiPages, useWikiRevisions, wikiNs } from "@/entities/wiki-page";
+import { stripLeadingTitle, useWikiPages, useWikiRevisions, wikiNs } from "@/entities/wiki-page";
 import { WikiPageForm } from "@/features/edit-wiki-page";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatDate } from "@/shared/lib";
@@ -39,6 +39,8 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
   const attachments = useAttachments({ kind: "wiki", id: page?.id ?? null });
   const showForm = mode === "new" || (mode === "edit" && page) || !pages.length;
   const latest = [...revisions].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
+  // The title is shown once, as the page's heading; a body that opens with the same H1 does not repeat it.
+  const body = page ? stripLeadingTitle(page.body_markdown ?? "", page.title) : "";
 
   return (
     <NavLayout
@@ -90,9 +92,18 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
         />
       ) : page ? (
         <Stack gap="md">
-          <Panel
-            icon={<BookOpenText />}
+          <DocumentPanel
             title={page.title}
+            meta={[
+              `/${page.slug}`,
+              latest &&
+                t("lastEdited", {
+                  author: latest.author_name || commonT("unknown"),
+                  date: formatDate(latest.created_at, locale),
+                }),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
             actions={
               <Inline gap="sm">
                 <Button
@@ -112,24 +123,8 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
               </Inline>
             }
           >
-            <Text size="xs" tone="muted">
-              {[
-                `/${page.slug}`,
-                latest &&
-                  t("lastEdited", {
-                    author: latest.author_name || commonT("unknown"),
-                    date: formatDate(latest.created_at, locale),
-                  }),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </Text>
-            {page.body_markdown?.trim() ? (
-              <MarkdownView markdown={page.body_markdown} size="md" />
-            ) : (
-              <EmptyState>{t("emptyPage")}</EmptyState>
-            )}
-          </Panel>
+            {body.trim() ? <MarkdownView markdown={body} size="md" /> : <EmptyState>{t("emptyPage")}</EmptyState>}
+          </DocumentPanel>
           {attachments.length > 0 && (
             <Panel icon={<Image />} title={attachmentT("title")} meta={String(attachments.length)}>
               <AttachmentGrid attachments={attachments} copyable={true} />
@@ -138,7 +133,9 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
           <RevisionHistoryDialog
             open={historyOpen}
             onClose={() => setHistoryOpen(false)}
-            pageTitle={page.title}
+            page={page}
+            projectId={projectId}
+            canRestore={canEdit}
             revisions={revisions}
           />
         </Stack>

@@ -6,7 +6,6 @@ export const settingsJa = {
   },
   general: "組織の情報",
   name: "組織名",
-  slug: "URL 用の名前",
   saved: "組織の情報を保存しました。",
   members: "組織のメンバー",
   membersHelp:

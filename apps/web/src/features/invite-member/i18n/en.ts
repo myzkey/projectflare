@@ -2,8 +2,10 @@ import type { TranslationOf } from "@/shared/i18n";
 import type { inviteMemberJa } from "./ja";
 
 export const inviteMemberEn = {
-  open: "Invite",
-  title: "Invite people",
+  open: "Invite member",
+  title: "Invite to the organization",
+  project: "Project to join (optional)",
+  noProject: "None (organization only)",
   email: "Email address to invite",
   send: "Send invitation",
   sent: "Invitation sent to {{email}}.",

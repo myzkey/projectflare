@@ -3,6 +3,7 @@ export {
   navigate,
   navigationViews,
   parseRoute,
+  registerProjectSlugs,
   type Route,
   routePath,
   useProjectId,

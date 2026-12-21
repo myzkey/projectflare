@@ -7,9 +7,24 @@ export {
   useTasks,
   useUpdateTask,
 } from "./api/task-queries";
+export { taskHistoryKey, useTaskHistory } from "./api/task-history-queries";
 export { taskNs } from "./i18n";
 export { useLocalizeStatusName, useStatusLabel } from "./model/status-label";
-export { countTasks, createTaskClassifier, type DueState, type TaskFilter, taskFilters } from "./model/task-filters";
+export {
+  countTasks,
+  createTaskClassifier,
+  type DueState,
+  dueSoonDays,
+  type TaskFilter,
+  taskFilters,
+} from "./model/task-filters";
+export {
+  type DescribedTaskEvent,
+  describeTaskEvent,
+  groupTaskEvents,
+  type TaskEventField,
+  type TaskEventLabels,
+} from "./model/task-event";
 export { priorities } from "./model/task-priorities";
 export {
   collapseTaskRows,

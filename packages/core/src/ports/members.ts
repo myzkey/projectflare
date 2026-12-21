@@ -35,6 +35,23 @@ export type Invitation = {
   created_at: string;
 };
 
+/** A project of the organization, with one person's project role in it (null: not a member) and their open tasks. */
+export type MemberProjectRow = {
+  project_id: string;
+  name: string;
+  slug: string;
+  role: ProjectRole | null;
+  /** Tasks assigned to them in the project whose status is not a done one. */
+  open_task_count: number;
+};
+
+/** One person of the organization as their detail page shows them. */
+export type MemberProfile = {
+  member: WorkspaceMember;
+  /** The projects they are in, among those the viewer can see; organization admins are in all of them. */
+  projects: (Omit<MemberProjectRow, "role"> & { role: ProjectRole; via_workspace: boolean })[];
+};
+
 /** Where a user stands in a project, or null when the project does not exist. */
 export type ProjectAccess = {
   workspaceId: string;
@@ -46,7 +63,7 @@ export type ProjectResourceKind = "task" | "wiki_page" | "attachment" | "notific
 
 export type MemberRepository = {
   findWorkspace(workspaceId: string): Promise<Workspace | null>;
-  updateWorkspace(workspaceId: string, patch: { name: string; slug: string }): Promise<void>;
+  updateWorkspace(workspaceId: string, patch: { name: string }): Promise<void>;
   countWorkspaceMembers(): Promise<number>;
   findWorkspaceRole(workspaceId: string, userId: string): Promise<WorkspaceRole | null>;
   listUserWorkspaceRoles(userId: string): Promise<{ workspace_id: string; role: WorkspaceRole }[]>;
@@ -56,6 +73,8 @@ export type MemberRepository = {
   /** Project ids the user belongs to as a project member (organization admins see every project anyway). */
   listUserProjectIds(userId: string): Promise<string[]>;
   listWorkspaceMembers(workspaceId: string): Promise<WorkspaceMember[]>;
+  /** Every project of the organization, with the user's role in it and their open tasks there, by name. */
+  listMemberProjects(workspaceId: string, userId: string): Promise<MemberProjectRow[]>;
   findWorkspaceMember(workspaceId: string, userId: string): Promise<WorkspaceMember | null>;
   findUserByEmail(email: string): Promise<{ id: string; email: string; name: string | null } | null>;
   countOwners(workspaceId: string): Promise<number>;

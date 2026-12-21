@@ -1,7 +1,6 @@
 import {
   BookOpenText,
   Columns3,
-  FolderKanban,
   GanttChart,
   LayoutDashboard,
   ListChecks,
@@ -12,8 +11,7 @@ import {
 } from "lucide-react";
 import type { NavigationView } from "@/shared/routing";
 
-const icons: Record<NavigationView, typeof FolderKanban> = {
-  projects: FolderKanban,
+const icons: Record<NavigationView, typeof LayoutDashboard> = {
   overview: LayoutDashboard,
   tasks: ListChecks,
   board: Columns3,

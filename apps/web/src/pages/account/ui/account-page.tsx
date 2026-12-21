@@ -3,17 +3,19 @@ import { Building2, Languages } from "lucide-react";
 import { memberNs } from "@/entities/member";
 import { useProjects, useSession } from "@/entities/project";
 import { ProfileForm } from "@/features/edit-profile";
+import { ApiTokensPanel } from "@/features/manage-api-tokens";
 import { isLocale, localeNames, supportedLocales, useAppTranslation, useLocale } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { accountNs } from "../i18n";
 
-/** The signed-in person's own settings: their name, the app's language, and where they belong. */
+/** The signed-in person's own settings: their name, the app's language, where they belong, and API tokens. */
 export function AccountPage() {
   return (
     <Stack gap="md">
       <ProfileForm />
       <DisplaySettings />
       <Memberships />
+      <ApiTokensPanel />
     </Stack>
   );
 }

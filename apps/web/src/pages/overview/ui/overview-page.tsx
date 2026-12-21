@@ -23,12 +23,13 @@ import {
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { ActivityFeed } from "@/widgets/activity-feed";
+import { FlowMetricsCard } from "@/widgets/flow-metrics";
 import { TaskList } from "@/widgets/task-list";
 import { overviewNs } from "../i18n";
 
 const attentionLimit = 8;
 
-/** A project at a glance: counts by filter, tasks that need attention, statuses and recent updates. */
+/** A project at a glance: counts by filter, tasks that need attention, statuses, flow metrics and recent updates. */
 export function OverviewPage({ projectId }: { projectId: string | null }) {
   const { t } = useAppTranslation(overviewNs);
   const { t: taskT } = useAppTranslation(taskNs);
@@ -105,6 +106,8 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
       <Panel icon={<PieChart />} title={t("byStatus")}>
         <BarList items={byStatus} label={t("byStatus")} />
       </Panel>
+
+      <FlowMetricsCard projectId={projectId} />
     </SplitLayout>
   );
 }

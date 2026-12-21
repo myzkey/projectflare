@@ -1,4 +1,4 @@
-import { Icon, IconSelect } from "@projectflare/ui";
+import { Icon, IconSelect, Inline, Text } from "@projectflare/ui";
 import { ArrowDown, ArrowRight, ArrowUp, ChevronsUp, type LucideIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { usePermissions } from "@/entities/project";
@@ -13,12 +13,20 @@ const priorityIcons: Record<TaskPriority, { icon: LucideIcon; tone: ComponentPro
   urgent: { icon: ChevronsUp, tone: "danger" },
 };
 
-/** Changes a task's priority in place. */
-export function PrioritySelect({ task }: { task: Task }) {
+/** Changes a task's priority in place; `readOnly` only shows it (where another control changes it). */
+export function PrioritySelect({ task, readOnly = false }: { task: Task; readOnly?: boolean }) {
   const { t } = useAppTranslation(taskNs);
   const updateTask = useUpdateTask(task.project_id);
   const { canEdit } = usePermissions(task.project_id);
   const priority = priorityIcons[task.priority] ?? priorityIcons.medium;
+  if (readOnly) {
+    return (
+      <Inline gap="xs">
+        <Icon icon={priority.icon} tone={priority.tone} size="sm" />
+        <Text size="sm">{t(`priority.${task.priority}`)}</Text>
+      </Inline>
+    );
+  }
   return (
     <IconSelect
       key={`${task.id}-${task.priority}`}

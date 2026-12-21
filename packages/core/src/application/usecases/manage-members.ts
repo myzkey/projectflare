@@ -15,7 +15,13 @@ import {
 } from "../../domain/access";
 import { ApplicationError } from "../../domain/errors";
 import type { Workspace } from "../../domain/project";
-import type { Invitation, MemberUseCasePorts, ProjectMember, WorkspaceMember } from "../../ports/members";
+import type {
+  Invitation,
+  MemberProfile,
+  MemberUseCasePorts,
+  ProjectMember,
+  WorkspaceMember,
+} from "../../ports/members";
 
 type Actor = { id: string; name?: string | null };
 
@@ -29,7 +35,7 @@ async function requireWorkspaceAdmin(workspaceId: string, actor: Actor, ports: M
 
 export async function updateWorkspaceUseCase(
   workspaceId: string,
-  input: { name?: string | null; slug?: string | null },
+  input: { name?: string | null },
   actor: Actor,
   ports: MemberUseCasePorts,
 ): Promise<Workspace> {
@@ -38,7 +44,6 @@ export async function updateWorkspaceUseCase(
   if (!existing) throw new ApplicationError("workspace_not_found", 404);
   await ports.members.updateWorkspace(workspaceId, {
     name: input.name?.trim() || existing.name,
-    slug: input.slug?.trim() || existing.slug,
   });
   const updated = await ports.members.findWorkspace(workspaceId);
   if (!updated) throw new ApplicationError("workspace_not_found", 404);
@@ -52,6 +57,33 @@ export async function listWorkspaceMembersUseCase(
 ): Promise<WorkspaceMember[]> {
   if (!(await ports.members.findWorkspaceRole(workspaceId, actor.id))) throw new ApplicationError("forbidden", 403);
   return ports.members.listWorkspaceMembers(workspaceId);
+}
+
+/**
+ * One person of the organization: their role and the projects they are in. Any member may look; a viewer who is
+ * not an organization admin sees only the projects they are in themselves, so other projects are not revealed.
+ */
+export async function getWorkspaceMemberUseCase(
+  workspaceId: string,
+  userId: string,
+  actor: Actor,
+  ports: MemberUseCasePorts,
+): Promise<MemberProfile> {
+  const actorRole = await ports.members.findWorkspaceRole(workspaceId, actor.id);
+  if (!actorRole) throw new ApplicationError("forbidden", 403);
+  const member = await ports.members.findWorkspaceMember(workspaceId, userId);
+  if (!member) throw new ApplicationError("member_not_found", 404);
+  const visible = isWorkspaceAdmin(actorRole) ? null : new Set(await ports.members.listUserProjectIds(actor.id));
+  const viaWorkspace = isWorkspaceAdmin(member.role);
+  const projects = (await ports.members.listMemberProjects(workspaceId, userId))
+    .filter((row) => (!visible || visible.has(row.project_id)) && (viaWorkspace || row.role))
+    .map((row) => ({
+      ...row,
+      // Organization admins are admins of every project, whatever their project role says.
+      role: viaWorkspace ? ("admin" as const) : (row.role as ProjectRole),
+      via_workspace: viaWorkspace,
+    }));
+  return { member, projects };
 }
 
 export async function changeWorkspaceRoleUseCase(
@@ -127,14 +159,10 @@ export async function inviteMemberUseCase(
       : "editor"
     : null;
 
-  // Organization admins invite anyone; a project admin may invite people into their own project as members.
+  // Who is in the organization is up to its admins: invitations come from them only. Project admins add people
+  // who are already in the organization (setProjectMemberUseCase); they cannot bring new people in.
   const actorRole = await ports.members.findWorkspaceRole(workspaceId, actor.id);
-  if (!isWorkspaceAdmin(actorRole)) {
-    const access = projectId ? await ports.members.findProjectAccess(projectId, actor.id) : null;
-    const canInviteToProject =
-      access?.workspaceId === workspaceId && effectiveProjectRole(access.workspaceRole, access.projectRole) === "admin";
-    if (!canInviteToProject || role !== "member") throw new ApplicationError("forbidden", 403);
-  }
+  if (!isWorkspaceAdmin(actorRole)) throw new ApplicationError("forbidden", 403);
   if (projectId) {
     const access = await ports.members.findProjectAccess(projectId, actor.id);
     if (!access || access.workspaceId !== workspaceId) throw new ApplicationError("project_not_found", 404);

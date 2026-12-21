@@ -24,6 +24,15 @@ export async function createTaskDependencyUseCase(
   const dependsOnTaskId = input.dependsOnTaskId?.trim();
   if (!dependsOnTaskId) throw new ApplicationError("depends_on_task_id_required", 400);
   if (dependsOnTaskId === input.taskId) throw new ApplicationError("task_cannot_depend_on_itself", 400);
+  // Access was checked on the task: the task it depends on must be in the same project, or the link would leak it.
+  const [projectId, dependsOnProjectId] = await Promise.all([
+    ports.collaboration.findTaskProjectId(input.taskId),
+    ports.collaboration.findTaskProjectId(dependsOnTaskId),
+  ]);
+  if (projectId !== null || dependsOnProjectId !== null) {
+    if (!dependsOnProjectId) throw new ApplicationError("task_not_found", 404);
+    if (projectId !== dependsOnProjectId) throw new ApplicationError("dependency_must_be_in_same_project", 400);
+  }
 
   const dependency: TaskDependency = {
     task_id: input.taskId,

@@ -26,6 +26,8 @@ export type TextProps = {
   /** Allow breaking long words such as URLs anywhere. */
   breakAnywhere?: boolean;
   mono?: boolean;
+  /** The full text as a tooltip, e.g. for truncated text. */
+  title?: string;
   as?: "span" | "p" | "strong" | "small" | "code";
 };
 
@@ -38,10 +40,12 @@ export function Text({
   preserveLines = false,
   breakAnywhere = false,
   mono = false,
+  title,
   as: Tag = "span",
 }: TextProps) {
   return (
     <Tag
+      title={title}
       className={cn(
         "min-w-0",
         Tag === "p" ? "block" : "inline",

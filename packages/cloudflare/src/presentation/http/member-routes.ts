@@ -12,8 +12,9 @@ import {
   revokeInvitationUseCase,
   setProjectMemberUseCase,
   updateWorkspaceUseCase,
+  getWorkspaceMemberUseCase,
 } from "../../../../core/src/application/usecases/manage-members";
-import { createMemberUseCasePorts } from "../../infrastructure/cloudflare/d1/member-repository";
+import { createMemberUseCasePorts } from "../../infrastructure/database/repositories/member-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { RequestAccess } from "./access-control";
 import { json } from "./responses";
@@ -42,15 +43,14 @@ export async function routeMembers(
     if (method === "GET") return json(await ports.members.findWorkspace(part[3]));
     if (method === "PATCH") {
       const input = await body();
-      return json(
-        await updateWorkspaceUseCase(part[3], { name: text(input.name), slug: text(input.slug) }, actor, ports),
-      );
+      return json(await updateWorkspaceUseCase(part[3], { name: text(input.name) }, actor, ports));
     }
   }
   if (is(/^\/api\/workspaces\/([^/]+)\/members$/) && method === "GET") {
     return json(await listWorkspaceMembersUseCase(part[3], actor, ports));
   }
   if (is(/^\/api\/workspaces\/([^/]+)\/members\/([^/]+)$/)) {
+    if (method === "GET") return json(await getWorkspaceMemberUseCase(part[3], part[5], actor, ports));
     if (method === "PATCH")
       return json(await changeWorkspaceRoleUseCase(part[3], part[5], (await body()).role, actor, ports));
     if (method === "DELETE") {

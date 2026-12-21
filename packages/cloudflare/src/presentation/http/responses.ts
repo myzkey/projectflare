@@ -3,8 +3,8 @@ const jsonHeaders = {
   "cache-control": "no-store",
 };
 
-export function jsonError(error: string, status: number): Response {
-  return json({ error }, status);
+export function jsonError(error: string, status: number, details?: Record<string, unknown>): Response {
+  return json(details ? { error, ...details } : { error }, status);
 }
 
 export function json(data: unknown, status = 200): Response {

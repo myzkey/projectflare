@@ -1,5 +1,11 @@
 import type {
   AccessUser,
+  ApiToken,
+  AutomationRule,
+  AutomationRun,
+  ProjectMetrics,
+  TaskEvent,
+  CreatedApiToken,
   Attachment,
   GitHubEvent,
   GitHubRepository,
@@ -22,6 +28,7 @@ import type {
   WikiRevision,
   Workspace,
   WorkspaceMember,
+  MemberProfile,
   WorkspaceRole,
 } from "./types";
 
@@ -31,6 +38,8 @@ export class ApiError extends Error {
     readonly code: string,
     readonly status: number,
     path: string,
+    /** The rest of the error body (snake_case), e.g. the current revision on a 409. */
+    readonly details: Record<string, unknown> = {},
   ) {
     super(`Request failed: ${path} (${code})`);
   }
@@ -39,8 +48,9 @@ export class ApiError extends Error {
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, init);
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new ApiError(body?.error ?? "request_failed", response.status, path);
+    const body = (await response.json().catch(() => null)) as ({ error?: string } & Record<string, unknown>) | null;
+    const { error, ...details } = (snakeCaseKeys(body ?? {}) ?? {}) as { error?: string } & Record<string, unknown>;
+    throw new ApiError(error ?? "request_failed", response.status, path, details);
   }
   if (response.status === 204) return undefined as T;
   return snakeCaseKeys(await response.json()) as T;
@@ -129,9 +139,11 @@ export const api = {
   updateMe: (body: { name: string }) => patchJson<AccessUser>("/api/me", body),
   workspaces: () => requestJson<Workspace[]>("/api/workspaces"),
   workspace: (workspaceId: string) => requestJson<Workspace>(`/api/workspaces/${workspaceId}`),
-  updateWorkspace: (workspaceId: string, body: { name: string; slug: string }) =>
+  updateWorkspace: (workspaceId: string, body: { name: string }) =>
     patchJson<Workspace>(`/api/workspaces/${workspaceId}`, body),
   workspaceMembers: (workspaceId: string) => requestJson<WorkspaceMember[]>(`/api/workspaces/${workspaceId}/members`),
+  workspaceMember: (workspaceId: string, userId: string) =>
+    requestJson<MemberProfile>(`/api/workspaces/${workspaceId}/members/${encodeURIComponent(userId)}`),
   changeWorkspaceRole: (workspaceId: string, userId: string, role: WorkspaceRole) =>
     patchJson<WorkspaceMember>(`/api/workspaces/${workspaceId}/members/${encodeURIComponent(userId)}`, { role }),
   removeWorkspaceMember: (workspaceId: string, userId: string) =>
@@ -163,6 +175,21 @@ export const api = {
   tasks: (projectId: string) => requestJson<Task[]>(`/api/projects/${projectId}/tasks`),
   createTask: (projectId: string, body: unknown) => postJson<Task>(`/api/projects/${projectId}/tasks`, body),
   updateTask: (taskId: string, body: unknown) => patchJson<Task>(`/api/tasks/${taskId}`, body),
+  taskHistory: (taskId: string, limit = 50, before?: string | null) =>
+    requestJson<TaskEvent[]>(
+      `/api/tasks/${taskId}/history?${new URLSearchParams({ limit: String(limit), ...(before ? { before } : {}) })}`,
+    ),
+  projectMetrics: (projectId: string, days = 30) =>
+    requestJson<ProjectMetrics>(`/api/projects/${projectId}/metrics?days=${days}`),
+  automations: (projectId: string) => requestJson<AutomationRule[]>(`/api/projects/${projectId}/automations`),
+  createAutomation: (projectId: string, body: Omit<AutomationRule, "id" | "project_id">) =>
+    postJson<AutomationRule>(`/api/projects/${projectId}/automations`, body),
+  updateAutomation: (projectId: string, ruleId: string, body: Omit<AutomationRule, "id" | "project_id">) =>
+    patchJson<AutomationRule>(`/api/projects/${projectId}/automations/${encodeURIComponent(ruleId)}`, body),
+  deleteAutomation: (projectId: string, ruleId: string) =>
+    deleteJson<{ ok: true }>(`/api/projects/${projectId}/automations/${encodeURIComponent(ruleId)}`),
+  automationRuns: (projectId: string, limit = 50) =>
+    requestJson<AutomationRun[]>(`/api/projects/${projectId}/automation-runs?limit=${limit}`),
   taskStatuses: (projectId: string) => requestJson<TaskStatusDefinition[]>(`/api/projects/${projectId}/statuses`),
   createTaskStatus: (projectId: string, body: unknown) =>
     postJson<TaskStatusDefinition>(`/api/projects/${projectId}/statuses`, body),
@@ -183,6 +210,10 @@ export const api = {
       ? patchJson<WikiPage>(`/api/wiki/${pageId}`, body)
       : postJson<WikiPage>(`/api/projects/${projectId}/wiki`, body),
   wikiRevisions: (pageId: string) => requestJson<WikiRevision[]>(`/api/wiki/${pageId}/revisions`),
+  restoreWikiRevision: (pageId: string, revisionId: string, expectedRevision: number) =>
+    postJson<WikiPage>(`/api/wiki/${pageId}/revisions/${encodeURIComponent(revisionId)}/restore`, {
+      expected_revision: expectedRevision,
+    }),
   wikiAttachments: (pageId: string) => requestJson<Attachment[]>(`/api/wiki/${pageId}/attachments`),
   uploadWikiAttachment: (pageId: string, body: FormData) =>
     postForm<Attachment>(`/api/wiki/${pageId}/attachments`, body),
@@ -207,6 +238,12 @@ export const api = {
     postJson<InstalledPlugin>(`/api/workspaces/${workspaceId}/plugins`, body),
   setPluginEnabled: (workspaceId: string, pluginId: string, enabled: boolean) =>
     patchJson<InstalledPlugin>(`/api/workspaces/${workspaceId}/plugins/${encodeURIComponent(pluginId)}`, { enabled }),
+  apiTokens: (workspaceId: string) => requestJson<ApiToken[]>(`/api/workspaces/${workspaceId}/api-tokens`),
+  createApiToken: (
+    workspaceId: string,
+    body: { name: string; access_level: "read" | "write"; project_ids: string[] | null; expires_in_days: number },
+  ) => postJson<CreatedApiToken>(`/api/workspaces/${workspaceId}/api-tokens`, body),
+  revokeApiToken: (tokenId: string) => deleteJson<ApiToken>(`/api/api-tokens/${encodeURIComponent(tokenId)}`),
   invokePluginRoute: (workspaceId: string, pluginId: string, routeName: string, body: unknown) =>
     postJson<unknown>(
       `/api/workspaces/${workspaceId}/plugins/${encodeURIComponent(pluginId)}/routes/${encodeURIComponent(routeName)}`,

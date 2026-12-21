@@ -9,6 +9,8 @@ export type WikiPage = {
   updated_by_user_id: string | null;
   created_at: string;
   updated_at: string;
+  /** Increases with every saved change; updates name the revision they started from. */
+  revision: number;
 };
 
 export type WikiRevision = {
@@ -18,4 +20,7 @@ export type WikiRevision = {
   author_user_id: string | null;
   author_name?: string | null;
   created_at: string;
+  revision_number?: number | null;
+  title?: string | null;
+  restored_from_revision_id?: string | null;
 };

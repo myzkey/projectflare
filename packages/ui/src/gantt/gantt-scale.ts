@@ -43,7 +43,27 @@ export function visibleRange(days: number[], today: number, scale: GanttScale) {
   return { start, end, length: end - start + 1 };
 }
 
-export type HeaderSegment = { key: string; label: string; offset: number; span: number; weekend?: boolean };
+const scalesFinestFirst: GanttScale[] = ["day", "week", "month"];
+
+/**
+ * The finest scale whose whole range (every given day plus today) fits in `width` pixels;
+ * the coarsest when none does.
+ */
+export function fitScale(days: number[], today: number, width: number): GanttScale {
+  return (
+    scalesFinestFirst.find((scale) => visibleRange(days, today, scale).length * dayWidth[scale] <= width) ?? "month"
+  );
+}
+
+export type HeaderSegment = {
+  key: string;
+  label: string;
+  /** A shorter label for a segment too narrow for `label`. */
+  shortLabel?: string;
+  offset: number;
+  span: number;
+  weekend?: boolean;
+};
 
 function formatter(locale: string, options: Intl.DateTimeFormatOptions) {
   try {
@@ -54,14 +74,20 @@ function formatter(locale: string, options: Intl.DateTimeFormatOptions) {
 }
 
 /** Groups consecutive days that share a key into header cells. */
-function segments(start: number, length: number, keyOf: (date: Date) => string, labelOf: (date: Date) => string) {
+function segments(
+  start: number,
+  length: number,
+  keyOf: (date: Date) => string,
+  labelOf: (date: Date) => string,
+  shortLabelOf?: (date: Date) => string,
+) {
   const result: HeaderSegment[] = [];
   for (let offset = 0; offset < length; offset++) {
     const date = dateOf(start + offset);
     const key = keyOf(date);
     const last = result.at(-1);
     if (last?.key === key) last.span++;
-    else result.push({ key, label: labelOf(date), offset, span: 1 });
+    else result.push({ key, label: labelOf(date), shortLabel: shortLabelOf?.(date), offset, span: 1 });
   }
   return result;
 }
@@ -83,7 +109,13 @@ export function headerRows(start: number, length: number, scale: GanttScale, loc
       bottom: segments(start, length, monthKey, (date) => shortMonth.format(date)),
     };
   }
-  const top = segments(start, length, monthKey, (date) => monthFormat.format(date));
+  const top = segments(
+    start,
+    length,
+    monthKey,
+    (date) => monthFormat.format(date),
+    (date) => shortMonth.format(date),
+  );
   if (scale === "week") {
     return {
       top,

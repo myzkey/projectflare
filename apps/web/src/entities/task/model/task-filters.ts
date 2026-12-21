@@ -4,7 +4,8 @@ export const taskFilters = ["all", "open", "review", "dueSoon", "overdue", "done
 export type TaskFilter = (typeof taskFilters)[number];
 
 const dayMs = 86_400_000;
-const dueSoonDays = 4;
+/** How many days ahead a due date counts as "due soon". */
+export const dueSoonDays = 4;
 
 export type DueState = "overdue" | "soon" | "normal" | "none";
 

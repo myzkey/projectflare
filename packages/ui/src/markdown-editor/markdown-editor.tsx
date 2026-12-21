@@ -23,7 +23,7 @@ import {
   createCommand,
   type LexicalEditor,
 } from "lexical";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type EditorSize, editorInputClass, editorShellClass } from "./editor-styles";
 import { editorTheme } from "./editor-theme";
 import { EditorToolbar } from "./editor-toolbar";
@@ -53,9 +53,18 @@ export function MarkdownEditor(props: {
   ariaLabel: string;
   size?: EditorSize;
   onUploadFiles?: (files: File[]) => Promise<string[]>;
+  /** Called with the Markdown after each change (for drafts); the form still submits the hidden input. */
+  onMarkdownChange?: (markdown: string) => void;
 }) {
   const initialMarkdown = props.value ?? "";
   const [markdown, setMarkdown] = useState(initialMarkdown);
+  const onMarkdownChange = useRef(props.onMarkdownChange);
+  useEffect(() => {
+    onMarkdownChange.current = props.onMarkdownChange;
+  });
+  useEffect(() => {
+    if (markdown !== initialMarkdown) onMarkdownChange.current?.(markdown);
+  }, [markdown, initialMarkdown]);
   const initialConfig = useMemo(
     () => ({
       namespace: `ProjectFlareMarkdownEditor-${props.name}`,

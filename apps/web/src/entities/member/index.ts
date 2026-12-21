@@ -3,6 +3,7 @@ export {
   useChangeWorkspaceRole,
   useInvitations,
   useInvite,
+  useMemberProfile,
   useProjectMembers,
   useRemoveProjectMember,
   useRemoveWorkspaceMember,

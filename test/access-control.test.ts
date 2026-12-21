@@ -20,6 +20,7 @@ function accessFor(workspaceRole: WorkspaceRole | null, projectRole: ProjectRole
   };
   return {
     user: { id: "usr_1", email: "user@example.com", name: "User", group: null },
+    token: null,
     workspaceRole: async (id) => (id === "ws_1" ? workspaceRole : null),
     projectRole: async () => role ?? null,
     requireProject,
@@ -89,11 +90,11 @@ describe("API authorization", () => {
   });
 
   it("has a rule for every route the worker serves", () => {
-    const sources = ["worker.ts", "member-routes.ts"].map((file) =>
+    const sources = ["worker.ts", "member-routes.ts", "token-routes.ts", "history-routes.ts"].map((file) =>
       readFileSync(new URL(`../packages/cloudflare/src/presentation/http/${file}`, import.meta.url), "utf8"),
     );
     const patterns = sources.flatMap((source) =>
-      [...source.matchAll(/(?:path\.match|is)\(\/\^(.+?)\$\/\)/g)].map((match) => match[1]),
+      [...source.matchAll(/(?:path\.match|is|const \w+ = path\.match)\(\/\^(.+?)\$\/\)/g)].map((match) => match[1]),
     );
     const exact = sources.flatMap((source) =>
       [...source.matchAll(/path === "(\/api\/[^"]+)"/g)].map((match) => match[1]),

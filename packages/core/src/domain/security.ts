@@ -29,7 +29,8 @@ function arrayBufferToHex(buffer: ArrayBuffer): string {
   return [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-function timingSafeEqual(left: string, right: string): boolean {
+/** Compares two strings in time that does not depend on where they differ. */
+export function timingSafeEqual(left: string, right: string): boolean {
   if (left.length !== right.length) return false;
 
   let mismatch = 0;

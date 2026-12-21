@@ -6,8 +6,6 @@ export const layoutOtherLocales = {
   ar: {
     signedIn: "تم تسجيل الدخول",
     noWorkspace: "لا توجد مساحة عمل",
-    githubLinked: "GitHub مرتبط",
-    ready: "جاهز",
     noProject: "إنشاء مشروع",
     nav: {
       overview: "نظرة عامة",
@@ -19,8 +17,6 @@ export const layoutOtherLocales = {
   de: {
     signedIn: "Angemeldet",
     noWorkspace: "Kein Workspace",
-    githubLinked: "GitHub verknüpft",
-    ready: "Bereit",
     noProject: "Projekt erstellen",
     nav: {
       overview: "Übersicht",
@@ -31,8 +27,6 @@ export const layoutOtherLocales = {
   "es-419": {
     signedIn: "Sesión iniciada",
     noWorkspace: "Sin espacio de trabajo",
-    githubLinked: "GitHub conectado",
-    ready: "Listo",
     noProject: "Crear un proyecto",
     nav: {
       overview: "Resumen",
@@ -48,8 +42,6 @@ export const layoutOtherLocales = {
   "es-ES": {
     signedIn: "Sesión iniciada",
     noWorkspace: "Sin espacio de trabajo",
-    githubLinked: "GitHub conectado",
-    ready: "Listo",
     noProject: "Crear un proyecto",
     nav: {
       overview: "Resumen",
@@ -65,8 +57,6 @@ export const layoutOtherLocales = {
   eu: {
     signedIn: "Saioa hasita",
     noWorkspace: "Lan-eremurik ez",
-    githubLinked: "GitHub lotuta",
-    ready: "Prest",
     noProject: "Sortu proiektua",
     nav: {
       overview: "Laburpena",
@@ -77,8 +67,6 @@ export const layoutOtherLocales = {
   fa: {
     signedIn: "وارد شده",
     noWorkspace: "فضای کاری وجود ندارد",
-    githubLinked: "GitHub متصل است",
-    ready: "آماده",
     noProject: "ایجاد پروژه",
     nav: {
       overview: "نمای کلی",
@@ -90,8 +78,6 @@ export const layoutOtherLocales = {
   fr: {
     signedIn: "Connecté",
     noWorkspace: "Aucun espace de travail",
-    githubLinked: "GitHub lié",
-    ready: "Prêt",
     noProject: "Créer un projet",
     nav: {
       overview: "Vue d’ensemble",
@@ -107,8 +93,6 @@ export const layoutOtherLocales = {
   id: {
     signedIn: "Masuk",
     noWorkspace: "Tidak ada workspace",
-    githubLinked: "GitHub terhubung",
-    ready: "Siap",
     noProject: "Buat proyek",
     nav: {
       overview: "Ringkasan",
@@ -119,8 +103,6 @@ export const layoutOtherLocales = {
   ko: {
     signedIn: "로그인됨",
     noWorkspace: "워크스페이스 없음",
-    githubLinked: "GitHub 연결됨",
-    ready: "준비됨",
     noProject: "프로젝트 만들기",
     nav: {
       overview: "개요",
@@ -138,8 +120,6 @@ export const layoutOtherLocales = {
   nb: {
     signedIn: "Logget inn",
     noWorkspace: "Ingen arbeidsflate",
-    githubLinked: "GitHub koblet",
-    ready: "Klar",
     noProject: "Opprett prosjekt",
     nav: {
       overview: "Oversikt",
@@ -150,8 +130,6 @@ export const layoutOtherLocales = {
   pl: {
     signedIn: "Zalogowano",
     noWorkspace: "Brak obszaru roboczego",
-    githubLinked: "GitHub połączony",
-    ready: "Gotowe",
     noProject: "Utwórz projekt",
     nav: {
       overview: "Przegląd",
@@ -162,8 +140,6 @@ export const layoutOtherLocales = {
   pseudo: {
     signedIn: "[!! Signed in !!]",
     noWorkspace: "[!! No workspace !!]",
-    githubLinked: "[!! GitHub linked !!]",
-    ready: "[!! Ready !!]",
     noProject: "[!! Create a project !!]",
     nav: {
       overview: "[!! Overview !!]",
@@ -175,8 +151,6 @@ export const layoutOtherLocales = {
   "pt-BR": {
     signedIn: "Conectado",
     noWorkspace: "Sem workspace",
-    githubLinked: "GitHub conectado",
-    ready: "Pronto",
     noProject: "Criar projeto",
     nav: {
       overview: "Visão geral",
@@ -187,8 +161,6 @@ export const layoutOtherLocales = {
   th: {
     signedIn: "ลงชื่อเข้าใช้แล้ว",
     noWorkspace: "ไม่มีเวิร์กสเปซ",
-    githubLinked: "เชื่อม GitHub แล้ว",
-    ready: "พร้อม",
     noProject: "สร้างโปรเจกต์",
     nav: {
       overview: "ภาพรวม",
@@ -200,8 +172,6 @@ export const layoutOtherLocales = {
   "zh-CN": {
     signedIn: "已登录",
     noWorkspace: "没有工作区",
-    githubLinked: "GitHub 已连接",
-    ready: "就绪",
     noProject: "创建项目",
     nav: {
       overview: "概览",
@@ -218,8 +188,6 @@ export const layoutOtherLocales = {
   "zh-TW": {
     signedIn: "已登入",
     noWorkspace: "沒有工作區",
-    githubLinked: "GitHub 已連結",
-    ready: "就緒",
     noProject: "建立專案",
     nav: {
       overview: "總覽",

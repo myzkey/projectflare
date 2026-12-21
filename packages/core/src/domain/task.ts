@@ -53,6 +53,8 @@ export type Task = {
   backlog_issue_url: string | null;
   created_at: string;
   updated_at: string;
+  /** When it last entered a done status. */
+  completed_at?: string | null;
 };
 
 export function normalizePriority(value: unknown): TaskPriority {

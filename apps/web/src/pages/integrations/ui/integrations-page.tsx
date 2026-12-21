@@ -27,11 +27,12 @@ import {
 import { useLocalizeNotification, useNotifications } from "@/entities/notification";
 import { useSession } from "@/entities/project";
 import { priorities, taskNs } from "@/entities/task";
+import { AutomationsPanel } from "@/features/manage-automations";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatDate, notify } from "@/shared/lib";
 import { integrationsNs } from "../i18n";
 
-const sections = ["github", "webhooks", "notifications"] as const;
+const sections = ["github", "webhooks", "notifications", "automations"] as const;
 
 /** Submits a form's fields; the form is cleared once saved. */
 function submit(mutate: (body: Record<string, unknown>, options: { onSuccess(): void }) => void) {
@@ -42,7 +43,10 @@ function submit(mutate: (body: Record<string, unknown>, options: { onSuccess(): 
   };
 }
 
-/** GitHub repositories, generic webhooks and notification channels of a project, as tabs (?section=). */
+/**
+ * GitHub repositories, generic webhooks, notification channels and automation rules of a project,
+ * as tabs (?section=).
+ */
 export function IntegrationsPage({ projectId }: { projectId: string | null }) {
   const { t, locale } = useAppTranslation(integrationsNs);
   const { t: taskT } = useAppTranslation(taskNs);
@@ -58,7 +62,12 @@ export function IntegrationsPage({ projectId }: { projectId: string | null }) {
   const linkRepository = useLinkRepository(workspace?.id ?? null);
   const createEndpoint = useCreateWebhookEndpoint(projectId);
   const createChannel = useCreateNotificationChannel(projectId);
-  const labels = { github: "GitHub", webhooks: t("webhooks"), notifications: t("notifications") };
+  const labels = {
+    github: "GitHub",
+    webhooks: t("webhooks"),
+    notifications: t("notifications"),
+    automations: t("automations"),
+  };
 
   return (
     <Stack gap="md">
@@ -219,6 +228,8 @@ export function IntegrationsPage({ projectId }: { projectId: string | null }) {
           </Panel>
         </>
       )}
+
+      {section === "automations" && <AutomationsPanel projectId={projectId} />}
     </Stack>
   );
 }

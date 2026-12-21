@@ -21,8 +21,9 @@ export const taskEn = {
     done: "Done",
     overdue: "Overdue",
     all: "All",
-    dueSoon: "Due in 4 days",
+    dueSoon: "Due soon",
   },
+  dueSoonHint: "Tasks due within {{days}} days",
   tasks: "Tasks",
   count: "{{count}} tasks",
   field: {

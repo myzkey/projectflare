@@ -2,22 +2,24 @@ import { Button, Dialog, Field, Form, Input, Select, Stack, Text, Toast } from "
 import { Copy, Send, UserPlus } from "lucide-react";
 import { useCallback, useState } from "react";
 import { invitableRoles, memberNs, projectRoles, useInvite, useMemberErrorMessage } from "@/entities/member";
+import { useProjects } from "@/entities/project";
 import type { InvitationResult, ProjectRole, WorkspaceRole } from "@/shared/api";
 import { commonNs, type Locale, useAppTranslation } from "@/shared/i18n";
 import { formatDate, notify } from "@/shared/lib";
 import { inviteMemberNs } from "../i18n";
 
 /**
- * Invites someone by email. In a project the person joins it with the chosen project role;
- * in the organization settings an admin also picks their organization role.
- * When no email could be sent, the invitation link is shown to share by hand.
- * Pages open it from a button with InviteButton.
+ * Invites someone into the organization by email, as its admins do: with their organization role, and optionally
+ * straight into a project with a project role. When no email could be sent, the invitation link is shown to share
+ * by hand. Pages open it from a button with InviteButton.
  */
-export function InviteForm(props: { workspaceId: string | null; projectId?: string | null; canChooseRole?: boolean }) {
+export function InviteForm(props: { workspaceId: string | null; defaultProjectId?: string | null }) {
   const { t, locale } = useAppTranslation(inviteMemberNs);
   const { t: memberT } = useAppTranslation(memberNs);
   const errorMessage = useMemberErrorMessage();
   const invite = useInvite(props.workspaceId);
+  const { projects } = useProjects();
+  const [projectId, setProjectId] = useState(props.defaultProjectId ?? "");
   const [result, setResult] = useState<(InvitationResult & { email: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,8 +37,8 @@ export function InviteForm(props: { workspaceId: string | null; projectId?: stri
             {
               email,
               role: (data.get("role") as Extract<WorkspaceRole, "admin" | "member">) ?? "member",
-              projectId: props.projectId ?? null,
-              projectRole: props.projectId ? ((data.get("projectRole") as ProjectRole) ?? "editor") : null,
+              projectId: projectId || null,
+              projectRole: projectId ? ((data.get("projectRole") as ProjectRole) ?? "editor") : null,
             },
             {
               onSuccess: (value) => {
@@ -51,18 +53,26 @@ export function InviteForm(props: { workspaceId: string | null; projectId?: stri
         <Field label={t("email")}>
           <Input name="email" type="email" required={true} placeholder="name@example.com" />
         </Field>
-        {props.canChooseRole && (
-          <Field label={memberT("role")}>
-            <Select name="role" defaultValue="member">
-              {invitableRoles.map((role) => (
-                <option key={role} value={role}>
-                  {memberT(`workspaceRole.${role}`)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
-        {props.projectId && (
+        <Field label={memberT("role")}>
+          <Select name="role" defaultValue="member">
+            {invitableRoles.map((role) => (
+              <option key={role} value={role}>
+                {memberT(`workspaceRole.${role}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label={t("project")}>
+          <Select name="projectId" value={projectId} onChange={(event) => setProjectId(event.currentTarget.value)}>
+            <option value="">{t("noProject")}</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {projectId && (
           <Field label={memberT("projectRoleLabel")}>
             <Select name="projectRole" defaultValue="editor">
               {projectRoles.map((role) => (
@@ -134,13 +144,18 @@ function InviteResult({ result, locale }: { result: InvitationResult & { email: 
 /** A button that opens the invite form in a dialog, for the header of a members list. */
 export function InviteButton(props: {
   workspaceId: string | null;
-  projectId?: string | null;
-  canChooseRole?: boolean;
+  /** Opens at once, with this project chosen (from a project's members page). */
+  openFor?: { projectId: string | null } | null;
+  onClose?(): void;
 }) {
   const { t } = useAppTranslation(inviteMemberNs);
   const { t: commonT } = useAppTranslation(commonNs);
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+  const [open, setOpen] = useState(Boolean(props.openFor));
+  const { onClose } = props;
+  const close = useCallback(() => {
+    setOpen(false);
+    onClose?.();
+  }, [onClose]);
   return (
     <>
       <Button size="sm" icon={<UserPlus />} onClick={() => setOpen(true)}>
@@ -148,7 +163,7 @@ export function InviteButton(props: {
       </Button>
       <Dialog open={open} onClose={close} title={t("title")} closeLabel={commonT("dismiss")}>
         {/* Mounted only while open, so each opening starts from an empty form. */}
-        <InviteForm {...props} />
+        <InviteForm workspaceId={props.workspaceId} defaultProjectId={props.openFor?.projectId ?? null} />
       </Dialog>
     </>
   );

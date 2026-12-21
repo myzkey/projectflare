@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dateOf, dayNumber, headerRows, visibleRange } from "../packages/ui/src/gantt/gantt-scale";
+import { dateOf, dayNumber, fitScale, headerRows, visibleRange } from "../packages/ui/src/gantt/gantt-scale";
 
 const iso = (day: number) => dateOf(day).toISOString().slice(0, 10);
 
@@ -38,5 +38,21 @@ describe("gantt scale", () => {
 
   it("falls back to English for locales Intl does not know", () => {
     expect(() => headerRows(dayNumber("2026-06-01"), 3, "week", "pseudo")).not.toThrow();
+  });
+
+  it("fits the finest scale that shows every task and today", () => {
+    const today = dayNumber("2026-12-22");
+    const days = [dayNumber("2026-12-01"), dayNumber("2027-01-20")];
+    expect(fitScale(days, today, 4000)).toBe("day");
+    expect(fitScale(days, today, 1300)).toBe("week");
+    expect(fitScale(days, today, 1000)).toBe("month");
+    expect(fitScale([dayNumber("2026-01-01"), dayNumber("2027-06-30")], today, 1000)).toBe("month");
+    expect(fitScale([dayNumber("2020-01-01")], today, 100)).toBe("month");
+  });
+
+  it("gives month labels a short form for narrow segments", () => {
+    const rows = headerRows(dayNumber("2026-12-30"), 4, "day", "en");
+    expect(rows.top.map((segment) => segment.shortLabel)).toEqual(["Dec", "Jan"]);
+    expect(rows.top[0].label).toContain("2026");
   });
 });

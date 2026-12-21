@@ -3,6 +3,7 @@ import {
   CheckboxField,
   EmptyState,
   Gantt,
+  type GanttHandle,
   type GanttRow,
   type GanttScale,
   Inline,
@@ -10,9 +11,9 @@ import {
   SegmentedControl,
   SegmentedItem,
 } from "@projectflare/ui";
-import { GanttChart as GanttIcon, Link2 } from "lucide-react";
+import { CalendarDays, GanttChart as GanttIcon, Link2, Maximize2 } from "lucide-react";
 import { parseAsBoolean, parseAsStringLiteral, useQueryState } from "nuqs";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useDependencies } from "@/entities/dependency";
 import { usePermissions } from "@/entities/project";
 import {
@@ -39,7 +40,10 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
   const updateTask = useUpdateTask(props.projectId);
   const { canEdit } = usePermissions(props.projectId);
   const [dependenciesOpen, setDependenciesOpen] = useState(false);
-  const [scale, setScale] = useQueryState("scale", parseAsStringLiteral(scales).withDefault("day"));
+  // No ?scale= yet: the chart picks the scale that shows every scheduled task.
+  const [scaleParam, setScale] = useQueryState("scale", parseAsStringLiteral(scales));
+  const scale = scaleParam ?? "day";
+  const ganttRef = useRef<GanttHandle>(null);
   const [showUndated, setShowUndated] = useQueryState("undated", parseAsBoolean.withDefault(false));
   const datedCount = tasks.filter((task) => task.starts_on || task.due_on).length;
 
@@ -84,6 +88,30 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
                 </SegmentedItem>
               ))}
             </SegmentedControl>
+            {rows.length > 0 && (
+              <Inline gap="sm">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<Maximize2 />}
+                  compactLabel={true}
+                  title={t("fitAllHint")}
+                  onClick={() => ganttRef.current?.fitAll()}
+                >
+                  {t("fitAll")}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<CalendarDays />}
+                  compactLabel={true}
+                  title={t("showToday")}
+                  onClick={() => ganttRef.current?.showToday()}
+                >
+                  {t("showToday")}
+                </Button>
+              </Inline>
+            )}
             <Button
               variant="secondary"
               size="sm"
@@ -99,6 +127,7 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
       >
         {rows.length ? (
           <Gantt
+            ref={ganttRef}
             label={t("title")}
             rows={rows}
             links={links}
@@ -116,6 +145,8 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
                 : undefined
             }
             dragHint={t("dragHint")}
+            onScaleChange={(next) => void setScale(next)}
+            autoFit={scaleParam === null}
           />
         ) : (
           <EmptyState>{t("empty")}</EmptyState>

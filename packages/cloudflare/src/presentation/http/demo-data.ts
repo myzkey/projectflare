@@ -9,7 +9,6 @@ export function demoWorkspaces(): Workspace[] {
     {
       id: "ws_demo",
       name: "ProjectFlare Demo",
-      slug: "demo",
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     },
@@ -23,6 +22,7 @@ export function demoProjects(): Project[] {
       workspace_id: "ws_demo",
       workspace_name: "ProjectFlare Demo",
       name: "Cloudflare Native MVP",
+      slug: "cloudflare-mvp",
       description: "Tasks, gantt, wiki, webhooks, and Access-backed users.",
       status: "active",
       starts_on: "2026-06-01",
@@ -173,6 +173,7 @@ export function demoWikiPages(projectId: string): WikiPage[] {
       updated_by_user_id: null,
       created_at: now,
       updated_at: now,
+      revision: 1,
     },
   ];
 }

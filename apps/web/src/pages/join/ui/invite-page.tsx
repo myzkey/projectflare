@@ -20,7 +20,7 @@ export function InvitePage({ token, email }: { token: string; email: string | nu
     onSuccess: async (joined) => {
       // The user's organizations and projects changed: load them again before opening the project.
       await queryClient.resetQueries();
-      navigate({ view: joined.project_id ? "overview" : "projects", projectId: joined.project_id, taskId: null });
+      navigate({ view: "overview", projectId: joined.project_id ?? null, taskId: null });
     },
   });
 
@@ -39,7 +39,7 @@ export function InvitePage({ token, email }: { token: string; email: string | nu
   const open = async () => {
     await queryClient.resetQueries();
     navigate({
-      view: invitation.project_id ? "overview" : "projects",
+      view: "overview",
       projectId: invitation.project_id ?? null,
       taskId: null,
     });

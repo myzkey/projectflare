@@ -1,6 +1,8 @@
 export const inviteMemberJa = {
-  open: "招待する",
-  title: "メンバーを招待",
+  open: "メンバーを招待",
+  title: "組織にメンバーを招待",
+  project: "参加するプロジェクト（任意）",
+  noProject: "なし（組織だけに招待）",
   email: "招待するメールアドレス",
   send: "招待を送る",
   sent: "{{email}} に招待メールを送りました。",
