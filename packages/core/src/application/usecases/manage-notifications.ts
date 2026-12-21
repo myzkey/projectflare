@@ -47,14 +47,6 @@ export async function listNotificationsUseCase(
   return ports.notifications.listNotifications(projectId, pageSize, before);
 }
 
-export async function markNotificationReadUseCase(
-  notificationId: string,
-  ports: NotificationUseCasePorts,
-): Promise<{ id: string; read: true }> {
-  await ports.notifications.markRead(notificationId);
-  return { id: notificationId, read: true };
-}
-
 export async function notifyProjectUseCase(
   projectId: string,
   input: ProjectNotificationInput,

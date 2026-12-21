@@ -1,7 +1,7 @@
 import { Pill, PillSelect } from "@projectflare/ui";
 import { usePermissions } from "@/entities/project";
-import { statusColor, taskNs, useStatusLabel, useTaskStatuses, useUpdateTask } from "@/entities/task";
-import type { Task, TaskStatus } from "@/shared/api";
+import { statusChange, statusColor, taskNs, useStatusLabel, useTaskStatuses, useUpdateTask } from "@/entities/task";
+import type { Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 
 /** Changes a task's status in place; `readOnly` only shows it (where another control changes it). */
@@ -23,7 +23,7 @@ export function StatusSelect({ task, readOnly = false }: { task: Task; readOnly?
       color={statusColor(task, statuses)}
       disabled={!canEdit}
       defaultValue={task.status}
-      onChange={(event) => updateTask.mutate({ task, patch: { status: event.currentTarget.value as TaskStatus } })}
+      onChange={(event) => updateTask.mutate({ task, patch: statusChange(task, event.currentTarget.value, statuses) })}
     >
       {statuses.map((status) => (
         <option key={status.id} value={status.id}>

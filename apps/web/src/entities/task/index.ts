@@ -36,6 +36,7 @@ export {
   groupTasksByProject,
 } from "./model/due-groups";
 export { priorities } from "./model/task-priorities";
+export { statusChange } from "./model/status-change";
 export {
   collapseTaskRows,
   flattenTasks,

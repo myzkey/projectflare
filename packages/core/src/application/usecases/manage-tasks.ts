@@ -14,7 +14,6 @@ import {
   type Task,
   type TaskStatus,
   type TaskStatusDefinition,
-  taskStatusLabels,
 } from "../../domain/task";
 import type { TaskCreateInput, TaskUpdateInput, TaskUpdatePatch, TaskUseCasePorts } from "../../ports/tasks";
 
@@ -228,10 +227,12 @@ export async function updateTaskWithHistoryUseCase(
 
   // An update without a status keeps the task's status (normalizeStatus would pick the first status).
   const status = input.status ? (normalizeStatus(input.status, statuses) ?? existing.status) : existing.status;
-  // Moving a task into a done status completes it, unless the update sets the progress itself.
-  const becameDone =
-    status !== existing.status && Boolean(statuses.find((candidate) => candidate.id === status)?.is_done);
-  const progress = input.progress ?? (becameDone ? 100 : existing.progress);
+  // Moving a task into a done status completes it (progress 100), and moving it out of one reopens it (progress
+  // back to 0 if it was 100), unless the update sets the progress itself.
+  const isDoneStatus = (id: string) => Boolean(statuses.find((candidate) => candidate.id === id)?.is_done);
+  const becameDone = status !== existing.status && isDoneStatus(status);
+  const reopened = status !== existing.status && isDoneStatus(existing.status) && !isDoneStatus(status);
+  const progress = input.progress ?? (becameDone ? 100 : reopened && existing.progress === 100 ? 0 : existing.progress);
 
   const patch: TaskUpdatePatch = {
     title: input.title?.trim() || existing.title,
@@ -252,10 +253,9 @@ export async function updateTaskWithHistoryUseCase(
       : existing.milestone_id,
     tags: hasTagsUpdate ? normalizeTags(input.tags) : existing.tags,
   };
-  const isDone = (id: string) => Boolean(statuses.find((candidate) => candidate.id === id)?.is_done);
   if (status !== existing.status) {
-    if (isDone(status)) patch.completed_at = ports.clock.now();
-    else if (isDone(existing.status)) patch.completed_at = null;
+    if (isDoneStatus(status)) patch.completed_at = ports.clock.now();
+    else if (isDoneStatus(existing.status)) patch.completed_at = null;
   }
   const events = taskEventsFor(existing, taskChanges(existing, patch), context, ports.clock.now(), () =>
     ports.ids.create(),
@@ -267,10 +267,11 @@ export async function updateTaskWithHistoryUseCase(
   return { task: updated, events };
 }
 
+/** A status of the project, by id; none given picks the first. A status the project does not have is refused. */
 function normalizeStatus(value: string | null | undefined, statuses: TaskStatusDefinition[]): TaskStatus | undefined {
-  if (value && statuses.some((status) => status.id === value)) return value;
-  if (value && value in taskStatusLabels) return value;
-  return statuses[0]?.id;
+  if (!value) return statuses[0]?.id;
+  if (statuses.some((status) => status.id === value)) return value;
+  throw new ApplicationError("task_status_not_found", 400);
 }
 
 function defaultTaskStatuses(projectId: string, now: string): TaskStatusDefinition[] {

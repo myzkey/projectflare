@@ -256,13 +256,14 @@ describe("task list, board and detail panel", () => {
     ).toBe("https://github.com/acme/flare/pull/214");
     expect(await within(panel).findByText("Looks good")).toBeTruthy();
 
-    // Subtasks are a checklist: ticking one moves it into the done status, unticking back to the first open one.
+    // Subtasks are a checklist: ticking one moves it into the done status, unticking back to the first open one
+    // (reopened, its progress goes back to 0).
     const subtasks = within(panel).getByRole("region", { name: "Subtasks" });
     fireEvent.click(within(subtasks).getByRole("checkbox", { name: "Wire child tasks" }));
     fireEvent.click(within(subtasks).getByRole("checkbox", { name: "Ship it" }));
     await waitFor(() => {
       expect(requests("PATCH", "/api/tasks/tsk_2")).toContainEqual({ status: "done", progress: 100 });
-      expect(requests("PATCH", "/api/tasks/tsk_3")).toContainEqual({ status: "todo" });
+      expect(requests("PATCH", "/api/tasks/tsk_3")).toContainEqual({ status: "todo", progress: 0 });
     });
 
     // A subtask is added by typing its title.
@@ -276,9 +277,11 @@ describe("task list, board and detail panel", () => {
       ),
     );
 
-    // The status is changed in the properties.
+    // The status is changed in the properties; a done status completes the task, as on the board.
     fireEvent.change(within(panel).getByRole("combobox", { name: "Status" }), { target: { value: "done" } });
-    await waitFor(() => expect(requests("PATCH", "/api/tasks/tsk_1")).toContainEqual({ status: "done" }));
+    await waitFor(() =>
+      expect(requests("PATCH", "/api/tasks/tsk_1")).toContainEqual({ status: "done", progress: 100 }),
+    );
 
     // Escape closes the panel and the list stays.
     fireEvent.keyDown(document, { key: "Escape" });

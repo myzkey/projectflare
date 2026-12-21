@@ -185,14 +185,45 @@ describe("task use cases", () => {
     expect(await updateTaskUseCase("task_1", { status: "done" }, ports)).toEqual(
       expect.objectContaining({ status: "done", progress: 100 }),
     );
-    // Leaving the done status, or changing other fields, keeps the progress.
+    // Leaving the done status reopens the task: a progress of 100 goes back to 0.
     expect(await updateTaskUseCase("task_1", { status: "todo" }, ports)).toEqual(
-      expect.objectContaining({ status: "todo", progress: 100 }),
+      expect.objectContaining({ status: "todo", progress: 0 }),
     );
     // An explicit progress wins.
     expect(await updateTaskUseCase("task_1", { status: "done", progress: 80 }, ports)).toEqual(
       expect.objectContaining({ status: "done", progress: 80 }),
     );
+  });
+
+  it("refuses a status the project does not have, even a former built-in one", async () => {
+    const { ports } = createPorts([
+      {
+        id: "task_1",
+        project_id: "project_1",
+        title: "Ship",
+        description: null,
+        status: "todo",
+        priority: "medium",
+        assignee_user_id: null,
+        parent_task_id: null,
+        category_id: null,
+        milestone_id: null,
+        tags: [],
+        starts_on: null,
+        due_on: null,
+        progress: 0,
+        source: "app",
+        external_url: null,
+        github_issue_url: null,
+        backlog_issue_url: null,
+        created_at: "2026-06-11T00:00:00.000Z",
+        updated_at: "2026-06-11T00:00:00.000Z",
+      },
+    ]);
+    await expect(updateTaskUseCase("task_1", { status: "nope" }, ports)).rejects.toMatchObject({
+      code: "task_status_not_found",
+      status: 400,
+    });
   });
 
   it("rejects missing tasks", async () => {

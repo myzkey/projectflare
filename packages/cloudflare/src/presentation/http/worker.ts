@@ -12,7 +12,6 @@ import {
   createNotificationChannelUseCase,
   listNotificationChannelsUseCase,
   listNotificationsUseCase,
-  markNotificationReadUseCase,
 } from "@projectflare/core/application/usecases/manage-notifications";
 import {
   installPluginUseCase,
@@ -59,7 +58,7 @@ import { createTaskUseCasePorts } from "../../infrastructure/database/repositori
 import { createUserUseCasePorts } from "../../infrastructure/database/repositories/user-repository";
 import { createWebhookEndpointUseCasePorts } from "../../infrastructure/database/repositories/webhook-endpoint-repository";
 import { type Env, isDevelopmentMode } from "../../infrastructure/cloudflare/env";
-import { getOrCreateAccessUser } from "../../infrastructure/cloudflare/identity/access-user";
+import { type AccessUser, getOrCreateAccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import { missingAssetsPage } from "../ui/missing-assets";
 import { type ApiRoute, authorizeApiRoute, createRequestAccess, type RequestAccess } from "./access-control";
 import type { RouteHandler, RouteHandlers } from "./api-route";
@@ -153,7 +152,8 @@ export const coreRoutes = {
   },
   "GET /api/plugins/catalog": async ({ env }) => json(await listPluginCatalogUseCase(createPluginPorts(env))),
   "GET /api/workspaces": async ({ env, access }) => json(await listWorkspaces(env, access)),
-  "POST /api/workspaces": async ({ request, env }) => json(await createWorkspace(request, env), 201),
+  "POST /api/workspaces": async ({ request, env, access }) =>
+    json(await createWorkspace(request, env, access.user), 201),
   "GET /api/workspaces/:workspaceId/plugins": async ({ env, params }) =>
     json(await listInstalledPluginsUseCase(params.workspaceId, createPluginPorts(env))),
   "POST /api/workspaces/:workspaceId/plugins": async ({ request, env, params }) =>
@@ -166,8 +166,8 @@ export const coreRoutes = {
     json(await invokePluginRoute(request, env, params.workspaceId, params.pluginId, params.routeName)),
   "GET /api/workspaces/:workspaceId/projects": async ({ env, access, params }) =>
     json(await listProjects(env, access, params.workspaceId)),
-  "POST /api/workspaces/:workspaceId/projects": async ({ request, env, params }) =>
-    json(await createProject(request, env, params.workspaceId), 201),
+  "POST /api/workspaces/:workspaceId/projects": async ({ request, env, access, params }) =>
+    json(await createProject(request, env, access.user, params.workspaceId), 201),
   "GET /api/workspaces/:workspaceId/tasks": async ({ request, env, access, params }) =>
     json(await listWorkspaceTasks(request, env, access, params.workspaceId)),
   "GET /api/workspaces/:workspaceId/github/repositories": async ({ env, params }) =>
@@ -221,8 +221,8 @@ export const coreRoutes = {
     json(await createTaskComment(env, access.user, params.taskId, await request.json()), 201),
   "GET /api/tasks/:taskId/attachments": async ({ env, params }) =>
     json(await listAttachments(env, "task", params.taskId)),
-  "POST /api/tasks/:taskId/attachments": async ({ request, env, params }) =>
-    json(await uploadAttachment(request, env, "task", params.taskId), 201),
+  "POST /api/tasks/:taskId/attachments": async ({ request, env, access, params }) =>
+    json(await uploadAttachment(request, env, access.user, "task", params.taskId), 201),
   "GET /api/wiki/:pageId": async ({ env, params }) => json(await getWikiPage(env, params.pageId)),
   "PATCH /api/wiki/:pageId": async ({ request, env, access, params }) =>
     json(await updateWikiPage(env, access.user, params.pageId, await request.json())),
@@ -235,11 +235,9 @@ export const coreRoutes = {
   },
   "GET /api/wiki/:pageId/attachments": async ({ env, params }) =>
     json(await listAttachments(env, "wiki_page", params.pageId)),
-  "POST /api/wiki/:pageId/attachments": async ({ request, env, params }) =>
-    json(await uploadAttachment(request, env, "wiki_page", params.pageId), 201),
+  "POST /api/wiki/:pageId/attachments": async ({ request, env, access, params }) =>
+    json(await uploadAttachment(request, env, access.user, "wiki_page", params.pageId), 201),
   "GET /api/attachments/:attachmentId/content": async ({ env, params }) => attachmentContent(env, params.attachmentId),
-  "PATCH /api/notifications/:notificationId": async ({ env, params }) =>
-    json(await markNotificationRead(env, params.notificationId)),
 } satisfies RouteHandlers;
 
 /** The handler of every route in the access table: the compiler checks that none is missing. */
@@ -296,8 +294,7 @@ async function listWorkspaces(env: Env, access: RequestAccess) {
   return withRoles.filter((workspace) => workspace.my_role);
 }
 
-async function createWorkspace(request: Request, env: Env) {
-  const user = await getOrCreateAccessUser(request, env);
+async function createWorkspace(request: Request, env: Env, user: AccessUser) {
   const body = await request.json<Partial<Workspace>>();
   return createWorkspaceUseCase(
     {
@@ -376,8 +373,7 @@ async function updateMe(request: Request, env: Env, access: RequestAccess) {
   access.user.name = name;
 }
 
-async function createProject(request: Request, env: Env, workspaceId: string) {
-  const user = await getOrCreateAccessUser(request, env);
+async function createProject(request: Request, env: Env, user: AccessUser, workspaceId: string) {
   const body = await request.json<
     Partial<Project> & {
       startsOn?: string | null;
@@ -512,10 +508,6 @@ async function listNotifications(request: Request, env: Env, projectId: string) 
   return listNotificationsUseCase(projectId, createNotificationUseCasePorts(env), limit, cursorFrom(request));
 }
 
-async function markNotificationRead(env: Env, notificationId: string) {
-  return markNotificationReadUseCase(notificationId, createNotificationUseCasePorts(env));
-}
-
 async function listTaskStatuses(env: Env, projectId: string) {
   return listTaskStatusesUseCase(projectId, createTaskUseCasePorts(env));
 }
@@ -569,8 +561,13 @@ async function listAttachments(env: Env, ownerType: AttachmentOwnerType, ownerId
   return listAttachmentsUseCase({ ownerType, ownerId }, createAttachmentUseCasePorts(env));
 }
 
-async function uploadAttachment(request: Request, env: Env, ownerType: AttachmentOwnerType, ownerId: string) {
-  const user = await getOrCreateAccessUser(request, env);
+async function uploadAttachment(
+  request: Request,
+  env: Env,
+  user: AccessUser,
+  ownerType: AttachmentOwnerType,
+  ownerId: string,
+) {
   const form = await request.formData();
   const file = form.get("file");
   if (!(file instanceof File)) throw new ApplicationError("attachment_file_required", 400);
@@ -667,8 +664,23 @@ async function processGitHubQueueMessage(env: Env, message: GitHubQueueMessage) 
       repositoryFullName: message.repositoryFullName,
       payload: message.payload,
     },
-    createGitHubSyncPorts(env, (projectId, input) => notifyProject(env, projectId, input)),
+    createGitHubSyncPorts(
+      env,
+      (projectId, input) => notifyProject(env, projectId, input),
+      async (taskId, patch) => void (await updateTask(env, taskId, patch, gitHubContext(message.eventId))),
+    ),
   );
+}
+
+/** A change made by a GitHub event: no person, one operation per event. */
+function gitHubContext(eventId: string) {
+  return {
+    actorUserId: null,
+    actorType: "system" as const,
+    source: "webhook" as const,
+    operationId: eventId,
+    automationDepth: 0,
+  };
 }
 
 async function handleGenericWebhook(request: Request, env: Env, projectId: string) {

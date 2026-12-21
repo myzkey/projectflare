@@ -13,7 +13,6 @@ export const integrationsEn = {
   createEndpoint: "Create endpoint",
   notifications: "Notifications",
   automations: "Automations",
-  unreadCount: "{{count}} unread",
   channelName: "Channel name",
   channelType: "Type",
   targetUrl: "Target URL",
