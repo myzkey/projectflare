@@ -1,6 +1,4 @@
 import {
-  ActionList,
-  ActionRow,
   AppShell,
   Avatar,
   AvatarButton,
@@ -8,66 +6,32 @@ import {
   BottomNavItem,
   Brand,
   Button,
-  NavGroup,
   PageTransition,
   NavItem,
   NavMenu,
-  NavSection,
-  NavSectionAction,
   PageHeader,
   ProjectHeader,
-  ProjectRow,
   SearchButton,
-  Sheet,
-  Toast,
-  ToastRegion,
-  useDragReorder,
   UserCard,
 } from "@projectflare/ui";
-import { Bell, Building2, GanttChartSquare, Inbox, List, ListTodo, Plus, Search, UserRound } from "lucide-react";
+import { Bell, GanttChartSquare, Inbox, List, ListTodo, Plus, Search } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import {
-  projectColor,
-  projectNs,
-  useCurrentProject,
-  usePermissions,
-  useProjectOrder,
-  useProjects,
-  useSession,
-} from "@/entities/project";
+import { projectColor, projectNs, useCurrentProject, usePermissions, useSession } from "@/entities/project";
 import { useUnreadNotificationCount } from "@/entities/inbox";
 import { useWorkspaceTasks } from "@/entities/task";
 import { CommandPalette } from "@/features/command-palette";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { notify, useNotice, usePersonalSetting } from "@/shared/lib";
-import { applyServiceWorkerUpdate, type ServiceWorkerUpdateEvent } from "@/shared/lib/pwa";
 import { formatLongDate } from "@/shared/lib";
 import { type NavigationView, navigate, navigationViews, useRoute } from "@/shared/routing";
 import { layoutNs } from "../i18n";
 import { useProjectFigures } from "../model/project-figures";
+import { AppNotices } from "./app-notices";
 import { NavIcon } from "./nav-icon";
+import { AccountSheet, ProjectsSheet } from "./phone-sheets";
+import { SidebarProjects } from "./sidebar-projects";
 
 /** Task pages that belong under "Tasks" in the navigation. */
 const taskViews = new Set<string>(["task", "newTask", "editTask"]);
-
-function useConnectivity() {
-  const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && !navigator.onLine);
-  const [update, setUpdate] = useState<ServiceWorkerRegistration | null>(null);
-  useEffect(() => {
-    const online = () => setOffline(false);
-    const offlineHandler = () => setOffline(true);
-    const updateHandler = (event: ServiceWorkerUpdateEvent) => setUpdate(event.detail);
-    window.addEventListener("online", online);
-    window.addEventListener("offline", offlineHandler);
-    window.addEventListener("projectflare:sw-update", updateHandler);
-    return () => {
-      window.removeEventListener("online", online);
-      window.removeEventListener("offline", offlineHandler);
-      window.removeEventListener("projectflare:sw-update", updateHandler);
-    };
-  }, []);
-  return { offline, update };
-}
 
 /** The primary button at the end of the page header. Each page picks its own; most have none. */
 export type HeaderAction = "newTask";
@@ -77,33 +41,6 @@ const today = () => {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 };
-
-/**
- * The project open in the sidebar: an id, null when the person closed it, or undefined when they have not chosen
- * (then the current project is open).
- */
-function parseOpenProject(value: unknown): { open: string | null } | undefined {
-  if (!value || typeof value !== "object" || !("open" in value)) return undefined;
-  const open = (value as { open: unknown }).open;
-  return typeof open === "string" || open === null ? { open } : undefined;
-}
-
-/** A project's pages under it in the sidebar, as in its tabs: integrations only for those who manage the project. */
-function ProjectPageLinks(props: { projectId: string; current: boolean; isActive(view: NavigationView): boolean }) {
-  const { t } = useAppTranslation(layoutNs);
-  const permissions = usePermissions(props.projectId);
-  return navigationViews
-    .filter((view) => view !== "settings" && (view !== "integrations" || permissions.canManage))
-    .map((view) => (
-      <NavItem
-        key={view}
-        icon={<NavIcon view={view} />}
-        label={t(`nav.${view}`)}
-        active={props.current && props.isActive(view)}
-        onClick={() => navigate({ view, projectId: props.projectId, taskId: null })}
-      />
-    ));
-}
 
 /** ⌘K / Ctrl+K opens the command palette, from anywhere. */
 function usePaletteShortcut(open: () => void) {
@@ -131,18 +68,7 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
   const { t: projectT } = useAppTranslation(projectNs);
   const route = useRoute();
   const { me, workspace } = useSession();
-  const { projects } = useProjects();
   const project = useCurrentProject();
-  // Each person orders the projects in the sidebar for themselves: drag them, or Alt+↑/↓.
-  const projectOrder = useProjectOrder();
-  const projectDrag = useDragReorder("project", projectOrder.ids, projectOrder.move);
-  // One project is open in the sidebar at a time: the one the person opened, else the current one.
-  const [openProject, setOpenProject] = usePersonalSetting(
-    `projectflare.sidebar-open-project.${workspace?.id ?? "none"}`,
-    parseOpenProject,
-  );
-  const notice = useNotice();
-  const { offline, update } = useConnectivity();
   // The search and the sheets remember the page they were opened on: going to another (e.g. from the tab bar while
   // searching) closes them.
   const location = `${route.view}:${route.projectId ?? ""}:${route.taskId ?? ""}`;
@@ -197,20 +123,17 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
     </Button>
   );
 
-  const pageTitle =
-    route.view === "account"
-      ? t("account")
-      : route.view === "myTasks"
-        ? t("nav.myTasks")
-        : route.view === "roadmap"
-          ? t("nav.roadmap")
-          : route.view === "inbox"
-            ? t("nav.inbox")
-            : route.view === "projects"
-              ? t("nav.projects")
-              : route.view === "newProject"
-                ? projectT("new")
-                : (workspace?.name ?? t("nav.settings"));
+  // The title of a page outside the projects; the organization's pages are titled with its name.
+  const pageTitles: Partial<Record<string, string>> = {
+    account: t("account"),
+    myTasks: t("nav.myTasks"),
+    roadmap: t("nav.roadmap"),
+    inbox: t("nav.inbox"),
+    projects: t("nav.projects"),
+    newProject: projectT("new"),
+  };
+  const pageTitle = pageTitles[route.view] ?? workspace?.name ?? t("nav.settings");
+  const openCount = (id: string) => figures.get(id)?.open;
 
   return (
     <>
@@ -278,48 +201,12 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
           </NavMenu>
         }
         sections={
-          <NavSection
-            title={t("nav.projects")}
-            action={
-              permissions.isWorkspaceAdmin && (
-                <NavSectionAction label={projectT("new")} icon={<Plus />} onClick={() => goTo("newProject")} />
-              )
-            }
-          >
-            <NavMenu label={t("nav.projects")}>
-              {projects.map((item) => {
-                const current = !pageOutsideProject && project?.id === item.id;
-                const expanded = openProject ? openProject.open === item.id : current;
-                return (
-                  <NavGroup
-                    key={item.id}
-                    label={t("projectPages", { name: item.name })}
-                    toggleLabel={t(expanded ? "hidePages" : "showPages", { name: item.name })}
-                    expanded={expanded}
-                    onToggle={() => setOpenProject({ open: expanded ? null : item.id })}
-                    item={
-                      <NavItem
-                        swatch={projectColor(item.id)}
-                        label={item.name}
-                        count={figures.get(item.id)?.open}
-                        active={current && !expanded}
-                        drag={projectDrag.dragProps(item.id)}
-                        dropTarget={projectDrag.isDropTarget(item.id)}
-                        onMove={(delta) => projectOrder.moveBy(item.id, delta)}
-                        onClick={() => {
-                          // Opening a project always shows its pages, and closes the others.
-                          setOpenProject({ open: item.id });
-                          navigate({ view: "overview", projectId: item.id, taskId: null });
-                        }}
-                      />
-                    }
-                  >
-                    <ProjectPageLinks projectId={item.id} current={current} isActive={isActive} />
-                  </NavGroup>
-                );
-              })}
-            </NavMenu>
-          </NavSection>
+          <SidebarProjects
+            currentId={pageOutsideProject ? null : (project?.id ?? null)}
+            isActive={isActive}
+            openCount={openCount}
+            canCreate={permissions.isWorkspaceAdmin}
+          />
         }
         footer={
           <>
@@ -385,33 +272,7 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
         )}
 
         {/* Messages about the whole app float at the bottom, over the page, which does not move. */}
-        <ToastRegion>
-          {offline && (
-            <Toast tone="warning" live={true} floating={true}>
-              {t("pwa.offline")}
-            </Toast>
-          )}
-          {update && (
-            <Toast
-              live={true}
-              floating={true}
-              action={{ label: t("pwa.updateNow"), onClick: () => applyServiceWorkerUpdate(update) }}
-            >
-              {t("pwa.updateAvailable")}
-            </Toast>
-          )}
-          {notice && (
-            <Toast
-              key={notice.id}
-              tone={notice.tone}
-              live={true}
-              floating={true}
-              action={{ label: commonT("dismiss"), onClick: () => notify.clear() }}
-            >
-              {notice.text || commonT("unknown")}
-            </Toast>
-          )}
-        </ToastRegion>
+        <AppNotices />
 
         {/* Each page fades in as it opens. */}
         <PageTransition pageKey={`${route.view}:${route.projectId ?? ""}:${route.taskId ?? ""}`}>
@@ -419,52 +280,14 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
         </PageTransition>
       </AppShell>
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
-      {/* Phones: the project's name in the top bar opens the list of projects. */}
-      <Sheet
+      <ProjectsSheet
         open={sheet === "projects"}
         onClose={closeSheet}
-        title={t("switchProject")}
-        closeLabel={commonT("dismiss")}
-      >
-        <ActionList label={t("nav.projects")}>
-          {projects.map((item) => (
-            <ProjectRow
-              key={item.id}
-              name={item.name}
-              color={projectColor(item.id)}
-              meta={t("openCount", { count: figures.get(item.id)?.open ?? 0 })}
-              current={project?.id === item.id}
-              onClick={() => navigate({ view: "overview", projectId: item.id, taskId: null })}
-            />
-          ))}
-          <ActionRow icon={<GanttChartSquare />} label={t("nav.roadmap")} onClick={() => goTo("roadmap")} />
-          {permissions.isWorkspaceAdmin && (
-            <ActionRow icon={<Plus />} label={projectT("new")} onClick={() => goTo("newProject")} />
-          )}
-        </ActionList>
-      </Sheet>
-      {/* Phones: the avatar at the start of the top bar: the person's own settings and the organization's. */}
-      <Sheet
-        open={sheet === "account"}
-        onClose={closeSheet}
-        title={me?.name || me?.email || t("accountMenu")}
-        closeLabel={commonT("dismiss")}
-      >
-        <ActionList label={t("accountMenu")}>
-          <ActionRow
-            icon={<UserRound />}
-            label={t("account")}
-            active={route.view === "account"}
-            onClick={() => goTo("account")}
-          />
-          <ActionRow
-            icon={<Building2 />}
-            label={t("nav.settings")}
-            active={organizationPage}
-            onClick={() => goTo("settings")}
-          />
-        </ActionList>
-      </Sheet>
+        currentId={project?.id ?? null}
+        openCount={(id) => openCount(id) ?? 0}
+        canCreate={permissions.isWorkspaceAdmin}
+      />
+      <AccountSheet open={sheet === "account"} onClose={closeSheet} />
     </>
   );
 }
