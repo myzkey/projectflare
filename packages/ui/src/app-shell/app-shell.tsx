@@ -175,10 +175,10 @@ export function Brand({ name, tagline }: { name: string; tagline?: string }) {
     <div className="flex min-w-0 items-center gap-2.5">
       <span
         aria-hidden
-        className="relative size-7 shrink-0 rounded-lg bg-linear-to-br from-zinc-700 to-zinc-950 shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_2px_6px_rgb(0_0_0/0.2)] after:absolute after:inset-2 after:rounded-full after:bg-white/90"
+        className="relative size-6 shrink-0 rounded-md bg-brand-50 ring-1 ring-brand-100 ring-inset after:absolute after:inset-[7px] after:rounded-full after:bg-brand-500"
       />
       <div className="min-w-0 lg:group-data-[sidebar=collapsed]/shell:hidden">
-        <strong className="block text-[15px] leading-tight font-semibold tracking-tight">{name}</strong>
+        <strong className="block text-sm leading-tight font-semibold tracking-tight text-zinc-900">{name}</strong>
         {tagline && <small className="block text-xs leading-snug text-zinc-500">{tagline}</small>}
       </div>
     </div>

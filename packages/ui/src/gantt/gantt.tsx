@@ -39,6 +39,10 @@ export type GanttRow = {
   color?: string;
   /** Emphasize the bar, e.g. when overdue. */
   alert?: boolean;
+  /** A row that opens to show others (e.g. a project's tasks): its name shows a chevron, and clicking toggles it. */
+  expanded?: boolean;
+  /** Bold the name, e.g. for a group's row. */
+  strong?: boolean;
 };
 
 /** Moves the chart's view; get it through the `ref` prop. */
@@ -61,6 +65,8 @@ export type GanttProps = {
   locale: string;
   todayLabel: string;
   undatedLabel: string;
+  /** Shown over the timeline when there are no rows: the chart still shows the dates around today. */
+  emptyLabel?: string;
   onRowClick?(id: string): void;
   /**
    * Makes bars draggable: drag a bar to move it, or its edges to change the start or end.
@@ -73,6 +79,8 @@ export type GanttProps = {
   onScaleChange?(scale: GanttScale): void;
   /** On open, pick the scale that fits every scheduled row (e.g. when the person has not chosen one). */
   autoFit?: boolean;
+  /** Where the chart opens: at the earliest scheduled row (default), or with today in view. */
+  openAt?: "start" | "today";
   ref?: Ref<GanttHandle>;
 };
 
@@ -104,11 +112,13 @@ export function Gantt({
   locale,
   todayLabel,
   undatedLabel,
+  emptyLabel,
   onRowClick,
   onRowChange,
   dragHint,
   onScaleChange,
   autoFit = false,
+  openAt = "start",
   ref,
 }: GanttProps) {
   const hintId = useId();
@@ -119,13 +129,15 @@ export function Gantt({
   // oxlint-disable-next-line react-hooks/exhaustive-deps, react/set-state-in-effect
   useEffect(() => setPending({}), [rows]);
   const scrollRef = useRef<HTMLElement>(null);
-  const [narrow, setNarrow] = useState(false);
+  // The chart's own width: the timeline is at least as wide, and the name column narrower when it is narrow.
+  const [width, setWidth] = useState(0);
+  const narrow = width > 0 && width < narrowBelow;
   const labelWidth = narrow ? labelWidths.narrow : labelWidths.wide;
 
   useEffect(() => {
     const element = scrollRef.current;
     if (!element || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => setNarrow(entry.contentRect.width < narrowBelow));
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
@@ -156,14 +168,16 @@ export function Gantt({
     [basePlaced, drag, pending],
   );
 
+  const minDays = width > labelWidth ? Math.ceil((width - labelWidth) / unit) : 0;
   const range = useMemo(
     () =>
       visibleRange(
         basePlaced.flatMap((item) => ("from" in item ? [item.from, item.to] : [])),
         today,
         scale,
+        minDays,
       ),
-    [basePlaced, today, scale],
+    [basePlaced, today, scale, minDays],
   );
   const header = useMemo(() => headerRows(range.start, range.length, scale, locale), [range, scale, locale]);
   const timelineWidth = range.length * unit;
@@ -174,7 +188,7 @@ export function Gantt({
   // fitAll() move it. The scale changing keeps the same focus.
   const scheduled = basePlaced.flatMap((item) => ("from" in item ? [item.from, item.to] : []));
   const firstDay = scheduled.length ? Math.min(...scheduled) : today;
-  const [focus, setFocus] = useState<{ to: "start" | "today"; request: number }>({ to: "start", request: 0 });
+  const [focus, setFocus] = useState<{ to: "start" | "today"; request: number }>({ to: openAt, request: 0 });
   const focusX = focus.to === "today" ? todayX : x(firstDay);
   const focusRatio = focus.to === "today" ? 1 / 3 : 0;
   // Only a new focus, scale or label width scrolls; rows changing (e.g. after a drag) keep the view in place.
@@ -381,6 +395,14 @@ export function Gantt({
             </svg>
           </div>
 
+          {!rows.length && emptyLabel && (
+            <p
+              className="sticky start-0 flex items-center justify-center text-sm text-zinc-500"
+              style={{ width: width || undefined, height: rowHeight * 3 }}
+            >
+              {emptyLabel}
+            </p>
+          )}
           <ol>
             {placed.map((item) => {
               const dated = "from" in item;
@@ -397,10 +419,26 @@ export function Gantt({
                       <button
                         type="button"
                         title={item.row.label}
-                        className="min-w-0 cursor-pointer truncate text-start text-[13px] font-medium text-zinc-800 hover:text-brand-700"
+                        aria-expanded={item.row.expanded}
+                        className={cn(
+                          "flex min-w-0 cursor-pointer items-center gap-1 text-start text-[13px] font-medium text-zinc-800 hover:text-brand-700",
+                          item.row.strong && "font-semibold text-zinc-900",
+                        )}
                         onClick={() => onRowClick(item.row.id)}
                       >
-                        {item.row.label}
+                        {item.row.expanded !== undefined && (
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 16 16"
+                            className={cn(
+                              "size-3.5 shrink-0 text-zinc-400 transition-transform rtl:-scale-x-100",
+                              item.row.expanded && "rotate-90 rtl:rotate-90",
+                            )}
+                          >
+                            <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.75" />
+                          </svg>
+                        )}
+                        <span className="truncate">{item.row.label}</span>
                       </button>
                     ) : (
                       <span title={item.row.label} className="min-w-0 truncate text-[13px] font-medium text-zinc-800">

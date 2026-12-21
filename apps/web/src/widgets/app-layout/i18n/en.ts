@@ -13,6 +13,8 @@ export const layoutEn = {
   collapseSidebar: "Collapse sidebar",
   expandSidebar: "Expand sidebar",
   nav: {
+    roadmap: "Roadmap",
+    myTasks: "My tasks",
     projects: "Projects",
     overview: "Overview",
     tasks: "Tasks",

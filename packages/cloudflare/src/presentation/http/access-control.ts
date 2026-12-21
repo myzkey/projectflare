@@ -161,6 +161,8 @@ const rules: [method: string, pattern: string, check: Check][] = [
   ["GET", `/api/workspaces/${seg}/plugins/${seg}/routes/${seg}`, workspaceMember],
   ["POST", `/api/workspaces/${seg}/plugins/${seg}/routes/${seg}`, workspaceMember],
   ["GET", `/api/workspaces/${seg}/projects`, workspaceMember],
+  // Only tasks of projects the caller can see (listWorkspaceTasks filters them).
+  ["GET", `/api/workspaces/${seg}/tasks`, workspaceMember],
   ["POST", `/api/workspaces/${seg}/projects`, workspaceAdmin],
   ["GET", `/api/workspaces/${seg}/github/repositories`, workspaceMember],
   ["POST", `/api/workspaces/${seg}/github/repositories`, workspaceAdmin],

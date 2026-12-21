@@ -10,6 +10,8 @@ export const layoutJa = {
   collapseSidebar: "サイドバーを縮める",
   expandSidebar: "サイドバーを広げる",
   nav: {
+    roadmap: "全体ガント",
+    myTasks: "マイタスク",
     projects: "プロジェクト",
     overview: "概要",
     tasks: "タスク一覧",

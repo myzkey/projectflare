@@ -76,6 +76,7 @@ import {
   listTaskComments,
   listTaskDependencies,
   listTasks,
+  listWorkspaceTasks,
   listWikiPages,
   listWikiRevisions,
   notifyProject,
@@ -162,6 +163,9 @@ async function handleFetch(request: Request, env: Env): Promise<Response> {
       const workspaceId = path.split("/")[3];
       if (request.method === "GET") return json(await listProjects(env, access as RequestAccess, workspaceId));
       if (request.method === "POST") return json(await createProject(request, env, workspaceId), 201);
+    }
+    if (path.match(/^\/api\/workspaces\/[^/]+\/tasks$/) && request.method === "GET") {
+      return json(await listWorkspaceTasks(request, env, access as RequestAccess, path.split("/")[3]));
     }
     if (path.match(/^\/api\/workspaces\/[^/]+\/github\/repositories$/)) {
       const workspaceId = path.split("/")[3];

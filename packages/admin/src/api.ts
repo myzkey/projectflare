@@ -141,6 +141,18 @@ export const api = {
   workspace: (workspaceId: string) => requestJson<Workspace>(`/api/workspaces/${workspaceId}`),
   updateWorkspace: (workspaceId: string, body: { name: string }) =>
     patchJson<Workspace>(`/api/workspaces/${workspaceId}`, body),
+  /** Tasks across the projects the caller can see: assignee "me" (default), "any" or a user id; status "open" or "all". */
+  workspaceTasks: (
+    workspaceId: string,
+    filter: { assignee?: string; status?: "open" | "all"; limit?: number } = {},
+  ) => {
+    const params = new URLSearchParams();
+    if (filter.assignee) params.set("assignee", filter.assignee);
+    if (filter.status) params.set("status", filter.status);
+    if (filter.limit) params.set("limit", String(filter.limit));
+    const query = params.size ? `?${params}` : "";
+    return requestJson<{ tasks: Task[]; truncated: boolean }>(`/api/workspaces/${workspaceId}/tasks${query}`);
+  },
   workspaceMembers: (workspaceId: string) => requestJson<WorkspaceMember[]>(`/api/workspaces/${workspaceId}/members`),
   workspaceMember: (workspaceId: string, userId: string) =>
     requestJson<MemberProfile>(`/api/workspaces/${workspaceId}/members/${encodeURIComponent(userId)}`),

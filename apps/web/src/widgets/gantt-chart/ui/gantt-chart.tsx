@@ -1,7 +1,6 @@
 import {
   Button,
   CheckboxField,
-  EmptyState,
   Gantt,
   type GanttHandle,
   type GanttRow,
@@ -125,32 +124,29 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
           </Inline>
         }
       >
-        {rows.length ? (
-          <Gantt
-            ref={ganttRef}
-            label={t("title")}
-            rows={rows}
-            links={links}
-            scale={scale}
-            locale={locale}
-            todayLabel={t("today")}
-            undatedLabel={t("undated")}
-            onRowClick={props.onOpenTask}
-            onRowChange={
-              canEdit
-                ? (id, dates) => {
-                    const task = tasks.find((candidate) => candidate.id === id);
-                    if (task) updateTask.mutate({ task, patch: { starts_on: dates.start, due_on: dates.end } });
-                  }
-                : undefined
-            }
-            dragHint={t("dragHint")}
-            onScaleChange={(next) => void setScale(next)}
-            autoFit={scaleParam === null}
-          />
-        ) : (
-          <EmptyState>{t("empty")}</EmptyState>
-        )}
+        <Gantt
+          ref={ganttRef}
+          label={t("title")}
+          rows={rows}
+          links={links}
+          scale={scale}
+          locale={locale}
+          todayLabel={t("today")}
+          undatedLabel={t("undated")}
+          emptyLabel={t("empty")}
+          onRowClick={props.onOpenTask}
+          onRowChange={
+            canEdit
+              ? (id, dates) => {
+                  const task = tasks.find((candidate) => candidate.id === id);
+                  if (task) updateTask.mutate({ task, patch: { starts_on: dates.start, due_on: dates.end } });
+                }
+              : undefined
+          }
+          dragHint={t("dragHint")}
+          onScaleChange={(next) => void setScale(next)}
+          autoFit={scaleParam === null}
+        />
       </Panel>
 
       <DependencyDialog

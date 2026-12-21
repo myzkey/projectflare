@@ -34,12 +34,15 @@ function endOfUnit(day: number, scale: GanttScale) {
 
 const padding: Record<GanttScale, [number, number]> = { day: [3, 10], week: [7, 21], month: [15, 45] };
 
-/** The visible day range: every given day plus today, padded and snapped to whole units. */
-export function visibleRange(days: number[], today: number, scale: GanttScale) {
+/**
+ * The visible day range: every given day plus today, padded and snapped to whole units, and at least
+ * `minLength` days long (so the timeline fills the chart's width however short the work is).
+ */
+export function visibleRange(days: number[], today: number, scale: GanttScale, minLength = 0) {
   const all = [...days, today];
   const [before, after] = padding[scale];
   const start = startOfUnit(Math.min(...all) - before, scale);
-  const end = endOfUnit(Math.max(...all) + after, scale);
+  const end = endOfUnit(Math.max(Math.max(...all) + after, start + minLength - 1), scale);
   return { start, end, length: end - start + 1 };
 }
 

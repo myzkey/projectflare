@@ -815,6 +815,70 @@ describe("React app", () => {
     expect(await screen.findByRole("listitem", { name: "new@example.com" })).toBeTruthy();
   });
 
+  it("shows every project on the roadmap, opening one to its tasks", async () => {
+    const tasks = (responses["/api/projects/prj_1/tasks"] as Record<string, unknown>[]).map((task, index) => ({
+      ...task,
+      starts_on: `2026-06-0${index + 1}`,
+      due_on: `2026-06-1${index + 1}`,
+    }));
+    overrides = { "/api/workspaces/ws_demo/tasks": () => ({ tasks, truncated: false }) };
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP", level: 1 })).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "Workspace" })).getByRole("button", { name: "Roadmap" }),
+    );
+    expect(window.location.pathname).toBe("/roadmap");
+    const chart = await screen.findByRole("figure", { name: "Roadmap" });
+    const projectRow = await within(chart).findByRole("button", { name: "Cloudflare Native MVP" });
+    expect(projectRow.getAttribute("aria-expanded")).toBe("false");
+    const first = tasks[0] as unknown as { title: string };
+    expect(within(chart).queryByRole("button", { name: first.title })).toBeNull();
+
+    fireEvent.click(projectRow);
+    expect(await within(chart).findByRole("button", { name: first.title })).toBeTruthy();
+    expect(projectRow.getAttribute("aria-expanded")).toBe("true");
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("open")).toBe("prj_1"));
+  });
+
+  it("lists my tasks across projects by due date, from the top of the sidebar", async () => {
+    const mine = (responses["/api/projects/prj_1/tasks"] as Record<string, unknown>[]).map((task) => ({
+      ...task,
+      status_is_done: 0,
+      status_color: "#2563eb",
+    }));
+    overrides = {
+      ...people,
+      "/api/workspaces/ws_demo/tasks": () => ({ tasks: mine, truncated: false }),
+    };
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP", level: 1 })).toBeTruthy();
+    // Above the project switcher: it is not about one project.
+    const workspaceNav = screen.getByRole("navigation", { name: "Workspace" });
+    expect(
+      workspaceNav.compareDocumentPosition(screen.getByRole("button", { name: /^Projects: / })) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(within(workspaceNav).getByRole("button", { name: "My tasks" }));
+    expect(window.location.pathname).toBe("/my-tasks");
+    expect(await screen.findByRole("heading", { name: "My tasks", level: 1 })).toBeTruthy();
+    // Not inside a project: the switcher shows none, and the project's pages are not offered.
+    expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
+    const first = mine[0] as unknown as { title: string };
+    expect(await screen.findByRole("button", { name: new RegExp(`^${first.title}`) })).toBeTruthy();
+    expect(screen.getAllByText("Cloudflare Native MVP").length).toBeGreaterThan(0);
+
+    // Anyone's tasks: the request asks for them, and the assignee column appears.
+    fireEvent.change(screen.getByRole("combobox", { name: "Assignee" }), { target: { value: "any" } });
+    await waitFor(() =>
+      expect(
+        vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/api/workspaces/ws_demo/tasks?assignee=any")),
+      ).toBe(true),
+    );
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("assignee")).toBe("any"));
+  });
+
   it("opens a member's page from the organization's members, with the projects they are in", async () => {
     overrides = {
       ...people,
