@@ -31,7 +31,7 @@ import {
   listWikiRevisionsUseCase,
   updateWikiPageUseCase,
 } from "@projectflare/core/application/usecases/manage-wiki";
-import { type Task, taskStatusLabels } from "@projectflare/core/domain/task";
+import type { Task } from "@projectflare/core/domain/task";
 import type { ChangeContext } from "@projectflare/core/domain/task-history";
 import type { WikiPage } from "@projectflare/core/domain/wiki";
 import { createInboxUseCasePorts } from "../../infrastructure/database/repositories/inbox-repository";
@@ -200,11 +200,12 @@ export async function updateTask(env: Env, taskId: string, input: unknown, conte
     parentTaskId?: string | null;
     tags?: string | string[];
   };
-  const allowedStatus = body.status && body.status in taskStatusLabels ? body.status : undefined;
   const progress =
     typeof body.progress === "number" ? Math.min(100, Math.max(0, Math.round(body.progress))) : undefined;
 
-  if (!hasDatabase(env)) return { id: taskId, status: allowedStatus, progress };
+  // Sample data is not saved: the answer only echoes the change.
+  if (!hasDatabase(env))
+    return { id: taskId, status: typeof body.status === "string" ? body.status : undefined, progress };
 
   // Category and milestone can also be given by name, as when creating a task; an empty name clears them.
   const hasCategoryName = Object.hasOwn(body, "categoryName");

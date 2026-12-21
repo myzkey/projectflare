@@ -1,15 +1,16 @@
+import { statusChange } from "@/entities/task";
 import type { Task, TaskStatusDefinition } from "@/shared/api";
 
 /**
- * The change that ticks a task off or back on: into the project's first done status (complete, as the API does),
- * or back out of it into the first open one. Null when the project has no such status.
+ * The change that ticks a task off or back on: into the project's first done status, or back out of it into the
+ * first open one. Null when the project has no such status.
  */
 export function doneToggle(task: Task, statuses: TaskStatusDefinition[], done: boolean): Partial<Task> | null {
   const target = done
     ? statuses.find((status) => status.is_done)
     : statuses.find((status) => !status.is_done && !status.is_archived);
   if (!target || target.id === task.status) return null;
-  return done ? { status: target.id, progress: 100 } : { status: target.id };
+  return statusChange(task, target.id, statuses);
 }
 
 /** Whether a task is in a done status of its project. */

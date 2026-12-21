@@ -1,10 +1,11 @@
 import type { GitHubWebhookPayload } from "../domain/github";
-import type { TaskStatus } from "../domain/task";
+import type { TaskStatus, TaskStatusDefinition } from "../domain/task";
 
 export type GitHubTaskRecord = {
   id: string;
   project_id: string;
   title: string;
+  status: TaskStatus;
 };
 
 export type GitHubTaskCreateInput = {
@@ -13,14 +14,16 @@ export type GitHubTaskCreateInput = {
   title: string;
   description: string;
   status: TaskStatus;
-  progress: number;
+  /** Created in a done status: progress 100 and a completion time. */
+  done: boolean;
   issueUrl: string;
 };
 
-export type GitHubTaskUpdateInput = {
-  title: string;
-  description: string;
-  status: TaskStatus;
+/** A change from GitHub; fields left out stay as they are. */
+export type GitHubTaskPatch = {
+  title?: string;
+  description?: string;
+  status?: TaskStatus;
 };
 
 export type GitHubNotificationInput = {
@@ -39,11 +42,16 @@ export type GitHubSyncPorts = {
   webhookEvents: {
     markProcessed(eventId: string, status: string): Promise<void>;
   };
+  statuses: {
+    /** The project's statuses, archived ones included. */
+    list(projectId: string): Promise<TaskStatusDefinition[]>;
+  };
   tasks: {
-    findByGitHubIssueUrl(issueUrl: string): Promise<GitHubTaskRecord | null>;
+    /** Every task linked to the issue (one per project at most, through issue sync, but links can be added by hand). */
+    listByGitHubIssueUrl(issueUrl: string): Promise<GitHubTaskRecord[]>;
     createFromIssue(input: GitHubTaskCreateInput): Promise<void>;
-    updateFromIssue(id: string, input: GitHubTaskUpdateInput): Promise<void>;
-    updateLinkedIssueStatus(issueUrl: string, status: TaskStatus, progress: number): Promise<void>;
+    /** Changes the task as any other change: recorded in its history, completion and automations included. */
+    update(taskId: string, patch: GitHubTaskPatch): Promise<void>;
   };
   comments: {
     createGitHubComment(input: { id: string; taskId: string; author: string; body: string }): Promise<void>;

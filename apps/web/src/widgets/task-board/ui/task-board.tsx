@@ -25,6 +25,7 @@ import { usePermissions } from "@/entities/project";
 import {
   DueDate,
   priorities,
+  statusChange,
   taskNs,
   useStatusLabel,
   useTaskClassifier,
@@ -79,11 +80,7 @@ export function TaskBoard(props: {
   const move = (task: Task, statusId: string) => {
     const status = statuses.find((candidate) => candidate.id === statusId);
     if (!canEdit || !status || task.status === status.id) return;
-    // The API completes a task moved into a done status; show that right away too.
-    updateTask.mutate({
-      task,
-      patch: status.is_done ? { status: status.id, progress: 100 } : { status: status.id },
-    });
+    updateTask.mutate({ task, patch: statusChange(task, status.id, statuses) });
   };
 
   return (

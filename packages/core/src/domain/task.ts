@@ -2,14 +2,6 @@ export type TaskStatus = string;
 
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 
-export const taskStatusLabels: Record<TaskStatus, string> = {
-  todo: "Todo",
-  in_progress: "In Progress",
-  review: "Review",
-  done: "Done",
-  archived: "Archived",
-};
-
 export type TaskStatusDefinition = {
   id: string;
   project_id: string;

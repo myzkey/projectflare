@@ -2,16 +2,21 @@ import type {
   GitHubNotificationInput,
   GitHubSyncPorts,
   GitHubTaskCreateInput,
+  GitHubTaskPatch,
   GitHubTaskRecord,
-  GitHubTaskUpdateInput,
 } from "@projectflare/core/ports/github-sync";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { numberedTaskInsert } from "./task-repository";
+import { createD1TaskRepository, numberedTaskInsert } from "./task-repository";
 
+/**
+ * `updateTask` changes a task as the app does (history, completion, automations); the Worker passes it in, so
+ * GitHub changes take the same path as every other change.
+ */
 export function createGitHubSyncPorts(
   env: Env,
   notifyProject: (projectId: string, input: GitHubNotificationInput) => Promise<void>,
+  updateTask: (taskId: string, patch: GitHubTaskPatch) => Promise<void>,
 ): GitHubSyncPorts {
   return {
     ids: {
@@ -23,19 +28,13 @@ export function createGitHubSyncPorts(
     webhookEvents: {
       markProcessed: (eventId, status) => markWebhookEventProcessed(env, eventId, status),
     },
+    statuses: {
+      list: (projectId) => createD1TaskRepository(env).listStatuses(projectId),
+    },
     tasks: {
-      findByGitHubIssueUrl: (issueUrl) => findTaskByGitHubIssueUrl(env, issueUrl),
+      listByGitHubIssueUrl: (issueUrl) => listTasksByGitHubIssueUrl(env, issueUrl),
       createFromIssue: (input) => createTaskFromGitHubIssue(env, input),
-      updateFromIssue: (id, input) => updateTaskFromGitHubIssue(env, id, input),
-      updateLinkedIssueStatus: async (issueUrl, status, progress) => {
-        if (!hasDatabase(env)) return;
-
-        await database(env)
-          .db.updateTable("tasks")
-          .set({ status, progress, updated_at: sqlNow() })
-          .where("github_issue_url", "=", issueUrl)
-          .execute();
-      },
+      update: updateTask,
     },
     comments: {
       createGitHubComment: async (input) => {
@@ -87,17 +86,14 @@ async function markWebhookEventProcessed(env: Env, eventId: string, status: stri
     .execute();
 }
 
-async function findTaskByGitHubIssueUrl(env: Env, issueUrl: string): Promise<GitHubTaskRecord | null> {
-  if (!hasDatabase(env)) return null;
+async function listTasksByGitHubIssueUrl(env: Env, issueUrl: string): Promise<GitHubTaskRecord[]> {
+  if (!hasDatabase(env) || !issueUrl) return [];
 
-  return (
-    (await database(env)
-      .db.selectFrom("tasks")
-      .select(["id", "project_id", "title"])
-      .where("github_issue_url", "=", issueUrl)
-      .limit(1)
-      .executeTakeFirst()) ?? null
-  );
+  return database(env)
+    .db.selectFrom("tasks")
+    .select(["id", "project_id", "title", "status"])
+    .where("github_issue_url", "=", issueUrl)
+    .execute();
 }
 
 async function createTaskFromGitHubIssue(env: Env, input: GitHubTaskCreateInput): Promise<void> {
@@ -113,26 +109,11 @@ async function createTaskFromGitHubIssue(env: Env, input: GitHubTaskCreateInput)
       description: input.description,
       status: input.status,
       priority: "medium",
-      progress: input.progress,
+      progress: input.done ? 100 : 0,
+      completed_at: input.done ? new Date().toISOString() : null,
       source: "github",
       external_url: input.issueUrl,
       github_issue_url: input.issueUrl,
     }),
   );
-}
-
-async function updateTaskFromGitHubIssue(env: Env, id: string, input: GitHubTaskUpdateInput): Promise<void> {
-  if (!hasDatabase(env)) return;
-
-  await database(env)
-    .db.updateTable("tasks")
-    .set({
-      title: input.title,
-      description: input.description,
-      status: input.status,
-      source: "github",
-      updated_at: sqlNow(),
-    })
-    .where("id", "=", id)
-    .execute();
 }

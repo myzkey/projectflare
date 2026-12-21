@@ -667,8 +667,23 @@ async function processGitHubQueueMessage(env: Env, message: GitHubQueueMessage) 
       repositoryFullName: message.repositoryFullName,
       payload: message.payload,
     },
-    createGitHubSyncPorts(env, (projectId, input) => notifyProject(env, projectId, input)),
+    createGitHubSyncPorts(
+      env,
+      (projectId, input) => notifyProject(env, projectId, input),
+      async (taskId, patch) => void (await updateTask(env, taskId, patch, gitHubContext(message.eventId))),
+    ),
   );
+}
+
+/** A change made by a GitHub event: no person, one operation per event. */
+function gitHubContext(eventId: string) {
+  return {
+    actorUserId: null,
+    actorType: "system" as const,
+    source: "webhook" as const,
+    operationId: eventId,
+    automationDepth: 0,
+  };
 }
 
 async function handleGenericWebhook(request: Request, env: Env, projectId: string) {
