@@ -1,4 +1,5 @@
 import type { Task, TaskStatusDefinition } from "../domain/task";
+import type { TaskEvent } from "../domain/task-history";
 
 export type TaskCreateInput = {
   projectId: string;
@@ -48,14 +49,19 @@ export type TaskUpdatePatch = {
   category_id: string | null;
   milestone_id: string | null;
   tags: string[];
+  /** Set when the task enters a done status, cleared when it leaves one; undefined keeps it. */
+  completed_at?: string | null;
 };
 
 export type TaskRepository = {
   listByProjectId(projectId: string): Promise<Task[]>;
   findById(id: string): Promise<Task | null>;
-  create(task: Task): Promise<void>;
-  update(id: string, patch: TaskUpdatePatch): Promise<void>;
+  /** Writes the task and its history events together (one transaction). */
+  create(task: Task, events?: TaskEvent[]): Promise<void>;
+  update(id: string, patch: TaskUpdatePatch, events?: TaskEvent[]): Promise<void>;
   listStatuses(projectId: string): Promise<TaskStatusDefinition[]>;
+  /** Whether the category or milestone belongs to the project (ids from a request may name another project's). */
+  taxonomyBelongsToProject(kind: "category" | "milestone", id: string, projectId: string): Promise<boolean>;
   createStatus(status: TaskStatusDefinition): Promise<void>;
   updateStatus(projectId: string, statusId: string, patch: TaskStatusUpdatePatch): Promise<void>;
 };

@@ -25,6 +25,7 @@ export { CodeBlock } from "./code-block/code-block";
 export { Composer } from "./composer/composer";
 export { DescriptionList } from "./description-list/description-list";
 export { Dialog } from "./dialog/dialog";
+export { DiffView, type DiffViewLine } from "./diff-view/diff-view";
 export { Divider } from "./divider/divider";
 export { Drawer } from "./drawer/drawer";
 export { EmptyState } from "./empty-state/empty-state";

@@ -9,7 +9,6 @@ export const settingsEn = {
   },
   general: "Organization",
   name: "Organization name",
-  slug: "URL name",
   saved: "Organization saved.",
   members: "Organization members",
   membersHelp:

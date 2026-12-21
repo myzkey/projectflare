@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { api, type Project } from "@/shared/api";
-import { useProjectId } from "@/shared/routing";
+import { registerProjectSlugs, useProjectId } from "@/shared/routing";
 
 const none: Project[] = [];
 
@@ -24,17 +25,45 @@ export function useProjects() {
   const workspaceId = workspace?.id ?? null;
   const query = useQuery({
     queryKey: projectListKey(workspaceId),
-    queryFn: () => api.projects(workspaceId ?? ""),
+    queryFn: async () => {
+      const projects = await api.projects(workspaceId ?? "");
+      // URLs name projects by slug: routing learns them before any page sees the list.
+      registerProjectSlugs(projects);
+      return projects;
+    },
     enabled: Boolean(workspaceId),
   });
   return { projects: query.data ?? none, isPending: Boolean(workspaceId) && query.isPending };
 }
 
-/** The project named in the URL. */
+const lastProjectKey = "projectflare.last-project";
+
+function readLastProject() {
+  try {
+    return localStorage.getItem(lastProjectKey);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The project the app is working in. A project is always selected while there is one: the one in the path,
+ * else the one opened last (pages such as the settings have no project in their path), else the first.
+ */
 export function useCurrentProject() {
   const projectId = useProjectId();
   const { projects } = useProjects();
-  return projects.find((project) => project.id === projectId) ?? null;
+  const inPath = projects.find((project) => project.id === projectId);
+  useEffect(() => {
+    if (!inPath) return;
+    try {
+      localStorage.setItem(lastProjectKey, inPath.id);
+    } catch {
+      // Storage may be unavailable (private mode); the first project is used instead.
+    }
+  }, [inPath]);
+  const last = readLastProject();
+  return inPath ?? projects.find((project) => project.id === last) ?? projects[0] ?? null;
 }
 
 export function useCreateProject() {
@@ -42,11 +71,12 @@ export function useCreateProject() {
   const { workspace } = useSession();
   return useMutation({
     mutationFn: (body: Record<string, unknown>) => api.createProject(workspace?.id ?? "", body),
+    // The form explains a taken or invalid URL itself.
+    meta: { handlesError: true },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: projectListKey(workspace?.id ?? null) }),
   });
 }
 
-/** Renames the organization or changes its URL name; the session (which holds it) reloads. */
 /** Renames the signed-in user; names shown elsewhere (members, assignees, comments) reload too. */
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
@@ -63,10 +93,11 @@ export function useUpdateProfile() {
   });
 }
 
+/** Renames the organization; the session (which holds it) reloads. */
 export function useUpdateWorkspace(workspaceId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: { name: string; slug: string }) => api.updateWorkspace(workspaceId ?? "", body),
+    mutationFn: (body: { name: string }) => api.updateWorkspace(workspaceId ?? "", body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["session"] }),
   });
 }

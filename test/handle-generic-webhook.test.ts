@@ -3,7 +3,10 @@ import { handleGenericWebhookUseCase } from "../packages/core/src/application/us
 import { ApplicationError } from "../packages/core/src/domain/errors";
 import type { GenericWebhookPorts, WebhookEndpointRecord } from "../packages/core/src/ports/generic-webhook";
 
-function createPorts(endpoint: WebhookEndpointRecord | null, options: { queue?: boolean; tokenValid?: boolean } = {}) {
+function createPorts(
+  endpoint: WebhookEndpointRecord | null,
+  options: { queue?: boolean; tokenValid?: boolean; projectEndpoints?: WebhookEndpointRecord[] } = {},
+) {
   const tasks: unknown[] = [];
   const events: unknown[] = [];
   const notifications: unknown[] = [];
@@ -21,6 +24,7 @@ function createPorts(endpoint: WebhookEndpointRecord | null, options: { queue?: 
     },
     webhookEndpoints: {
       findById: vi.fn(async () => endpoint),
+      listByProjectId: vi.fn(async () => options.projectEndpoints ?? []),
     },
     webhookEvents: {
       recordGenericTaskCreated: vi.fn(async (input) => {
@@ -118,31 +122,62 @@ describe("handleGenericWebhookUseCase", () => {
     expect(notifications).toHaveLength(0);
   });
 
-  it("supports legacy project-id webhook URLs when no endpoint exists", async () => {
-    const { ports, tasks } = createPorts(null, { queue: true });
+  it("accepts a legacy project-id URL only with the token of one of the project's enabled endpoints", async () => {
+    const legacyEndpoint: WebhookEndpointRecord = {
+      id: "endpoint_legacy",
+      project_id: "prj_launch",
+      name: "Legacy",
+      secret_hash: "hash",
+      mapping_json: JSON.stringify({ source: "legacy" }),
+      enabled: 1,
+    };
+    const { ports, tasks } = createPorts(null, { queue: true, projectEndpoints: [legacyEndpoint] });
 
     await handleGenericWebhookUseCase(
       {
         endpointOrProjectId: "prj_launch",
-        token: null,
-        payload: {
-          title: "Legacy webhook task",
-          source: "legacy",
-          priority: "high",
-        },
+        token: "secret-token",
+        payload: { title: "Legacy webhook task", priority: "high" },
       },
       ports,
     );
 
+    expect(ports.webhookEndpoints.listByProjectId).toHaveBeenCalledWith("prj_launch");
     expect(tasks).toContainEqual(
-      expect.objectContaining({
-        project_id: "prj_launch",
-        title: "Legacy webhook task",
-        source: "legacy",
-        priority: "high",
-      }),
+      expect.objectContaining({ project_id: "prj_launch", title: "Legacy webhook task", source: "legacy" }),
     );
     expect(ports.notifications.notifyProject).not.toHaveBeenCalled();
+  });
+
+  it("refuses a legacy project-id URL without a token, so the legacy path never skips authentication", async () => {
+    const { ports, tasks, events } = createPorts(null, { queue: true });
+
+    await expect(
+      handleGenericWebhookUseCase({ endpointOrProjectId: "prj_launch", token: null, payload: { title: "x" } }, ports),
+    ).rejects.toEqual(new ApplicationError("invalid_webhook_token", 401));
+    expect(tasks).toHaveLength(0);
+    expect(events).toHaveLength(0);
+  });
+
+  it("refuses a legacy project-id URL whose token matches no enabled endpoint", async () => {
+    const disabled: WebhookEndpointRecord = {
+      id: "endpoint_off",
+      project_id: "prj_launch",
+      name: "Off",
+      secret_hash: "hash",
+      mapping_json: null,
+      enabled: 0,
+    };
+    const { ports, tasks } = createPorts(null, { projectEndpoints: [disabled] });
+
+    await expect(
+      handleGenericWebhookUseCase(
+        { endpointOrProjectId: "prj_launch", token: "secret-token", payload: { title: "x" } },
+        ports,
+      ),
+    ).rejects.toEqual(new ApplicationError("invalid_webhook_token", 401));
+    expect(ports.tokens.verify).not.toHaveBeenCalled();
+    expect(tasks).toHaveLength(0);
   });
 
   it("rejects disabled endpoints before token verification", async () => {

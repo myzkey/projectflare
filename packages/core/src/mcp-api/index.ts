@@ -1,1 +1,2 @@
-export { type McpToolDescriptor, projectFlareMcpTools } from "./schema";
+export * from "./protocol";
+export * from "./schema";

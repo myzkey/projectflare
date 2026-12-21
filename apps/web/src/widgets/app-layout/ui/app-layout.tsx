@@ -1,25 +1,21 @@
 import {
   AppShell,
   Avatar,
-  Badge,
   BottomNavItem,
   Brand,
   Button,
-  IconButton,
   NavItem,
   NavMenu,
   NavSection,
   NavSectionAction,
   PageHeader,
+  Stack,
   Toast,
   UserCard,
 } from "@projectflare/ui";
-import { useQueryClient } from "@tanstack/react-query";
-import { Plus, RadioTower, Sparkles } from "lucide-react";
+import { Plus } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { projectNs, useCurrentProject, usePermissions, useProjects, useSession } from "@/entities/project";
-import { projectKey } from "@/entities/task";
-import { CreateProjectDialog } from "@/features/create-project";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { notify, useNotice } from "@/shared/lib";
 import { applyServiceWorkerUpdate, type ServiceWorkerUpdateEvent } from "@/shared/lib/pwa";
@@ -60,15 +56,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { me, workspace } = useSession();
   const { projects } = useProjects();
   const project = useCurrentProject();
-  const queryClient = useQueryClient();
   const notice = useNotice();
   const { offline, update } = useConnectivity();
-  const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const projectId = project?.id ?? route.projectId;
   const permissions = usePermissions(projectId);
   // Integrations hold secrets and settings: project admins only. The rest of the project is open to its members.
-  const visibleViews = navigationViews.filter((view) => view !== "integrations" || permissions.canManage);
+  // The organization settings are not about the project: they sit at the bottom, next to the signed-in person.
+  const visibleViews = navigationViews.filter(
+    (view) => view !== "settings" && (view !== "integrations" || permissions.canManage),
+  );
   const isActive = (view: NavigationView) => route.view === view || (taskViews.has(route.view) && view === "tasks");
+  // Pages outside a project: no project is highlighted, and there is no "New task".
+  const pageOutsideProject = route.view === "settings" || route.view === "account" || route.view === "newProject";
   const go = (view: NavigationView) => navigate({ view, projectId, taskId: null });
 
   return (
@@ -107,7 +106,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
             title={t("nav.projects")}
             action={
               permissions.isWorkspaceAdmin && (
-                <NavSectionAction label={projectT("new")} icon={<Plus />} onClick={() => setCreateProjectOpen(true)} />
+                <NavSectionAction
+                  label={projectT("new")}
+                  icon={<Plus />}
+                  onClick={() => navigate({ view: "newProject", projectId, taskId: null })}
+                />
               )
             }
           >
@@ -116,60 +119,62 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 key={item.id}
                 icon={<Avatar name={item.name} size="sm" />}
                 label={item.name}
-                active={!["projects", "settings", "account"].includes(route.view) && item.id === project?.id}
+                active={!pageOutsideProject && item.id === project?.id}
                 onClick={() => navigate({ view: "overview", projectId: item.id, taskId: null })}
               />
             ))}
           </NavSection>
         }
         footer={
-          <UserCard
-            caption={t("signedIn")}
-            name={me?.name}
-            detail={me?.email}
-            label={t("account")}
-            active={route.view === "account"}
-            onClick={() => navigate({ view: "account", projectId, taskId: null })}
-          />
+          <Stack gap="sm">
+            <NavMenu label="Organization">
+              <NavItem
+                icon={<NavIcon view="settings" />}
+                label={t("nav.settings")}
+                active={route.view === "settings"}
+                onClick={() => go("settings")}
+              />
+            </NavMenu>
+            <UserCard
+              caption={t("signedIn")}
+              name={me?.name}
+              detail={me?.email}
+              label={t("account")}
+              active={route.view === "account"}
+              onClick={() => navigate({ view: "account", projectId, taskId: null })}
+            />
+          </Stack>
         }
       >
         <PageHeader
           title={
-            route.view === "projects"
-              ? projectT("title")
-              : route.view === "account"
-                ? t("account")
+            route.view === "account"
+              ? t("account")
+              : route.view === "newProject"
+                ? projectT("new")
                 : route.view === "settings"
                   ? (workspace?.name ?? t("nav.settings"))
                   : (project?.name ?? t("noProject"))
           }
           leading={
-            route.view === "account" ? undefined : route.view === "settings" && workspace ? (
+            route.view === "account" || route.view === "newProject" ? undefined : route.view === "settings" &&
+              workspace ? (
               <Avatar name={workspace.name} />
-            ) : route.view !== "projects" && project ? (
+            ) : project ? (
               <Avatar name={project.name} />
             ) : undefined
           }
           actions={
-            <>
-              <Badge size="md" icon={<Sparkles />}>
-                {project?.github_repository_url ? t("githubLinked") : t("ready")}
-              </Badge>
-              <IconButton
-                label={commonT("refresh")}
-                icon={<RadioTower />}
-                onClick={() => void queryClient.invalidateQueries({ queryKey: projectKey(projectId) })}
-              />
-              {permissions.canEdit && (
-                <Button
-                  icon={<Plus />}
-                  disabled={!project}
-                  onClick={() => navigate({ view: "newTask", projectId, taskId: null })}
-                >
-                  {t("newTask")}
-                </Button>
-              )}
-            </>
+            permissions.canEdit &&
+            !pageOutsideProject && (
+              <Button
+                icon={<Plus />}
+                disabled={!project}
+                onClick={() => navigate({ view: "newTask", projectId, taskId: null })}
+              >
+                {t("newTask")}
+              </Button>
+            )
           }
         />
 
@@ -195,8 +200,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
         {children}
       </AppShell>
-
-      <CreateProjectDialog open={createProjectOpen} onClose={() => setCreateProjectOpen(false)} />
     </>
   );
 }

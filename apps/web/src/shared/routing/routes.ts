@@ -2,7 +2,6 @@ import { useSyncExternalStore } from "react";
 
 /** The pages in the navigation. */
 export const navigationViews = [
-  "projects",
   "overview",
   "tasks",
   "board",
@@ -15,12 +14,16 @@ export const navigationViews = [
 ] as const;
 export type NavigationView = (typeof navigationViews)[number];
 
-/** A page of the app: the navigation pages, plus the pages of one task. */
-export type View = NavigationView | "task" | "newTask" | "editTask" | "invite" | "account";
+/** A page of the app: the navigation pages, the pages of one task, and the pages outside a project. */
+export type View = NavigationView | "task" | "newTask" | "editTask" | "newProject" | "invite" | "account";
 
 export type Route = {
   view: View;
-  /** The project in the path; null on the projects list, or on "/" before a project is picked. */
+  /**
+   * The project's id. The path carries its slug, read back once the projects have loaded (until then, and for
+   * an old link with the id, the segment itself). Null on "/" (which opens the selected project) and on the
+   * pages outside a project.
+   */
   projectId: string | null;
   taskId: string | null;
   /** The invitation token on /invite/:token. */
@@ -28,7 +31,7 @@ export type Route = {
 };
 
 const segments: Record<
-  Exclude<View, "projects" | "overview" | "task" | "newTask" | "editTask" | "settings" | "invite" | "account">,
+  Exclude<View, "overview" | "task" | "newTask" | "editTask" | "newProject" | "settings" | "invite" | "account">,
   string
 > = {
   tasks: "tasks",
@@ -41,14 +44,31 @@ const segments: Record<
 };
 const viewBySegment = new Map(Object.entries(segments).map(([view, segment]) => [segment, view as View]));
 
+const changeEvent = "projectflare:navigate";
+
+/** Project ids by slug and back: URLs carry the slug, the app works with the id. */
+const projectSlugs = { byId: new Map<string, string>(), bySlug: new Map<string, string>(), version: 0 };
+
+/** Tells routing the projects' slugs; pages read the path again when they change. */
+export function registerProjectSlugs(projects: readonly { id: string; slug: string }[]) {
+  const changed =
+    projects.length !== projectSlugs.byId.size ||
+    projects.some((project) => projectSlugs.byId.get(project.id) !== project.slug);
+  if (!changed) return;
+  projectSlugs.byId = new Map(projects.map((project) => [project.id, project.slug]));
+  projectSlugs.bySlug = new Map(projects.map((project) => [project.slug, project.id]));
+  projectSlugs.version += 1;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(changeEvent));
+}
+
 /**
- * /projects                              → projects list
- * /projects/:projectId                   → overview
- * /projects/:projectId/tasks             → task list (also board, gantt, wiki, integrations, plugins)
- * /projects/:projectId/tasks/new         → new task
- * /projects/:projectId/tasks/:taskId     → task detail
- * /projects/:projectId/tasks/:taskId/edit → edit task
- * /projects/:projectId/members           → project members
+ * /projects/new                          → new project
+ * /projects/:slug                        → overview
+ * /projects/:slug/tasks                  → task list (also board, gantt, wiki, integrations, plugins)
+ * /projects/:slug/tasks/new              → new task
+ * /projects/:slug/tasks/:taskId          → task detail
+ * /projects/:slug/tasks/:taskId/edit     → edit task
+ * /projects/:slug/members                → project members
  * /settings                              → organization settings
  * /account                               → the signed-in person's own settings
  * /invite/:token                         → accept an invitation
@@ -59,8 +79,11 @@ export function parseRoute(pathname: string): Route {
   if (parts[0] === "account") return { view: "account", projectId: null, taskId: null };
   if (parts[0] === "invite" && parts[1]) return { view: "invite", projectId: null, taskId: null, token: parts[1] };
   if (parts[0] !== "projects") return { view: "overview", projectId: null, taskId: null };
-  const [, projectId = null, segment, taskId = null, action] = parts;
-  if (!projectId) return { view: "projects", projectId: null, taskId: null };
+  const [, slug = null, segment, taskId = null, action] = parts;
+  // No project: the start page, which opens the selected project.
+  if (!slug) return { view: "overview", projectId: null, taskId: null };
+  if (slug === "new" && !segment) return { view: "newProject", projectId: null, taskId: null };
+  const projectId = projectSlugs.bySlug.get(slug) ?? slug;
   if (!segment) return { view: "overview", projectId, taskId: null };
   if (segment === "tasks" && taskId === "new") return { view: "newTask", projectId, taskId: null };
   if (segment === "tasks" && taskId && action === "edit") return { view: "editTask", projectId, taskId };
@@ -71,9 +94,10 @@ export function parseRoute(pathname: string): Route {
 export function routePath(route: Route) {
   if (route.view === "settings") return "/settings";
   if (route.view === "account") return "/account";
+  if (route.view === "newProject") return "/projects/new";
   if (route.view === "invite") return `/invite/${encodeURIComponent(route.token ?? "")}`;
-  if (route.view === "projects" || !route.projectId) return "/projects";
-  const base = `/projects/${encodeURIComponent(route.projectId)}`;
+  if (!route.projectId) return "/";
+  const base = `/projects/${encodeURIComponent(projectSlugs.byId.get(route.projectId) ?? route.projectId)}`;
   if (route.view === "overview") return base;
   if (route.view === "newTask") return `${base}/tasks/new`;
   if (route.view === "task" || route.view === "editTask") {
@@ -83,8 +107,6 @@ export function routePath(route: Route) {
   }
   return `${base}/${segments[route.view]}`;
 }
-
-const changeEvent = "projectflare:navigate";
 
 function subscribe(onChange: () => void) {
   window.addEventListener("popstate", onChange);
@@ -96,8 +118,9 @@ function subscribe(onChange: () => void) {
 }
 
 export function useRoute() {
-  const pathname = useSyncExternalStore(subscribe, () => window.location.pathname);
-  return parseRoute(pathname);
+  // The slugs' version is part of the snapshot, so the path is read again once they are known.
+  const snapshot = useSyncExternalStore(subscribe, () => `${projectSlugs.version}:${window.location.pathname}`);
+  return parseRoute(snapshot.slice(snapshot.indexOf(":") + 1));
 }
 
 /**

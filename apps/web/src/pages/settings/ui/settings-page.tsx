@@ -59,7 +59,7 @@ export function SettingsPage() {
           {t("readOnly")}
         </Text>
       )}
-      {tab === "general" && <GeneralSettings key={`${workspace?.name}-${workspace?.slug}`} />}
+      {tab === "general" && <GeneralSettings key={workspace?.name} />}
       {tab === "members" && <WorkspaceMembers workspaceId={workspaceId} />}
       {tab === "invitations" && isWorkspaceAdmin && <Invitations workspaceId={workspaceId} />}
     </Stack>
@@ -79,17 +79,11 @@ function GeneralSettings() {
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
-          update.mutate(
-            { name: String(data.get("name") ?? ""), slug: String(data.get("slug") ?? "") },
-            { onSuccess: () => notify.success(t("saved")) },
-          );
+          update.mutate({ name: String(data.get("name") ?? "") }, { onSuccess: () => notify.success(t("saved")) });
         }}
       >
         <Field label={t("name")}>
           <Input name="name" required={true} defaultValue={workspace?.name} readOnly={!isWorkspaceAdmin} />
-        </Field>
-        <Field label={t("slug")}>
-          <Input name="slug" required={true} defaultValue={workspace?.slug} readOnly={!isWorkspaceAdmin} />
         </Field>
         {isWorkspaceAdmin && (
           <div>

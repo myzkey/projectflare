@@ -1,5 +1,7 @@
 import {
   Button,
+  Dialog,
+  DiffView,
   Field,
   FieldRow,
   FileButton,
@@ -9,18 +11,46 @@ import {
   insertMarkdownSnippet,
   MarkdownEditor,
   Panel,
+  Stack,
+  Text,
 } from "@projectflare/ui";
 import { FilePlus2, Paperclip, Pencil, Save } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments, useUploadAttachments } from "@/entities/attachment";
 import { useSaveWikiPage, wikiNs } from "@/entities/wiki-page";
-import type { WikiPage } from "@/shared/api";
+import { ApiError, type WikiPage } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
+import {
+  createDraftStorage,
+  type DiffLine,
+  type Draft,
+  diffLines,
+  discardDraft,
+  draftRecovery,
+  formatTime,
+  loadDraft,
+  notify,
+  writeEmergencyDraft,
+} from "@/shared/lib";
 
 const editorName = "body_markdown";
+const autosaveDelayMs = 600;
+let sharedDrafts: ReturnType<typeof createDraftStorage> | null = null;
+const drafts = () => (sharedDrafts ??= createDraftStorage());
+
+type Conflict = { currentRevision: number; title: string; markdown: string; lines: DiffLine[] };
+
+function draftOf(key: string, edit: { title: string; markdown: string; baseRevision: number | null }): Draft {
+  return { key, ...edit, updatedAt: Date.now() };
+}
 
 /**
  * Writes a new page (no `page`) or a new revision of one.
  * Files are attached to `page`, or to `attachTo` while the new page does not exist yet.
+ *
+ * The edit is kept as a draft while typing (IndexedDB, plus localStorage when the tab is hidden or closed) and
+ * offered back after a reload or crash. Saving names the revision the edit started from: if someone saved first,
+ * the server answers 409 and the form shows the differences instead of overwriting their work.
  */
 export function WikiPageForm(props: {
   projectId: string | null;
@@ -30,7 +60,7 @@ export function WikiPageForm(props: {
   /** Shows a Cancel button. */
   onCancel?(): void;
 }) {
-  const { t } = useAppTranslation(wikiNs);
+  const { t, locale } = useAppTranslation(wikiNs);
   const { t: attachmentT } = useAppTranslation(attachmentNs);
   const { t: commonT } = useAppTranslation(commonNs);
   const page = props.page;
@@ -38,32 +68,172 @@ export function WikiPageForm(props: {
   const attachments = useAttachments({ kind: "wiki", id: page?.id ?? null });
   const upload = useUploadAttachments(owner);
   const savePage = useSaveWikiPage(props.projectId);
+  const draftKey = page ? `wiki:${page.id}` : `wiki:new:${props.projectId ?? ""}`;
+
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const [title, setTitle] = useState(page?.title ?? "");
+  const [initialMarkdown, setInitialMarkdown] = useState(page?.body_markdown ?? "");
+  const [editorKey, setEditorKey] = useState(0);
+  const markdown = useRef(page?.body_markdown ?? "");
+  const baseRevision = useRef<number | null>(page?.revision ?? null);
+  const dirty = useRef(false);
+  const [recovery, setRecovery] = useState<{ draft: Draft; conflict: boolean } | null>(null);
+  const [conflict, setConflict] = useState<Conflict | null>(null);
+
+  const titleRef = useRef(page?.title ?? "");
+  const currentDraft = () =>
+    draftOf(draftKey, { title: titleRef.current, markdown: markdown.current, baseRevision: baseRevision.current });
+
+  // Offer back a draft left by a reload or a crash; drop drafts the server already has.
+  useEffect(() => {
+    let cancelled = false;
+    void loadDraft(drafts(), draftKey).then((draft) => {
+      if (cancelled || !draft) return;
+      const state = draftRecovery(draft, {
+        title: page?.title ?? "",
+        markdown: page?.body_markdown ?? "",
+        revision: page?.revision ?? null,
+      });
+      if (state === "discard") void discardDraft(drafts(), draftKey);
+      if (state === "offer" || state === "conflict") setRecovery({ draft, conflict: state === "conflict" });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [draftKey, page?.title, page?.body_markdown, page?.revision]);
+
+  // Autosave to IndexedDB while typing; a synchronous copy when the page is hidden or unloaded.
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const changed = () => {
+    dirty.current = true;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void drafts().put(currentDraft()), autosaveDelayMs);
+  };
+  useEffect(() => {
+    const flush = () => {
+      if (dirty.current) writeEmergencyDraft(currentDraft());
+    };
+    const onVisibility = () => document.visibilityState === "hidden" && flush();
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+      if (timer.current) clearTimeout(timer.current);
+    };
+  });
+
+  const loadIntoEditor = (next: { title: string; markdown: string; revision: number | null }) => {
+    setTitle(next.title);
+    titleRef.current = next.title;
+    setInitialMarkdown(next.markdown);
+    markdown.current = next.markdown;
+    baseRevision.current = next.revision;
+    setEditorKey((key) => key + 1);
+  };
 
   return (
     <Panel icon={page ? <Pencil /> : <FilePlus2 />} title={page ? t("editPage") : t("newPage")}>
+      {recovery && (
+        <Stack gap="xs">
+          <Text size="sm">
+            {t(recovery.conflict ? "draftFoundConflict" : "draftFound", {
+              date: formatTime(new Date(recovery.draft.updatedAt).toISOString(), locale),
+            })}
+          </Text>
+          <Inline gap="sm">
+            <Button
+              size="sm"
+              onClick={() => {
+                // Keep the draft's base revision: saving a stale draft then shows the differences.
+                loadIntoEditor({
+                  title: recovery.draft.title,
+                  markdown: recovery.draft.markdown,
+                  revision: recovery.draft.baseRevision,
+                });
+                dirty.current = true;
+                setRecovery(null);
+              }}
+            >
+              {t("restoreDraft")}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                void discardDraft(drafts(), draftKey);
+                setRecovery(null);
+              }}
+            >
+              {t("discardDraft")}
+            </Button>
+          </Inline>
+        </Stack>
+      )}
       <Form
         key={page?.id ?? "new"}
         onSubmit={(event) => {
           event.preventDefault();
-          const body = Object.fromEntries(new FormData(event.currentTarget).entries());
-          savePage.mutate({ pageId: page?.id ?? null, body }, { onSuccess: props.onSaved });
+          formRef.current = event.currentTarget;
+          const body: Record<string, unknown> = Object.fromEntries(new FormData(event.currentTarget).entries());
+          if (page && baseRevision.current !== null) body.expected_revision = baseRevision.current;
+          savePage.mutate(
+            { pageId: page?.id ?? null, body },
+            {
+              onSuccess: (saved) => {
+                dirty.current = false;
+                if (timer.current) clearTimeout(timer.current);
+                void discardDraft(drafts(), draftKey);
+                props.onSaved(saved);
+              },
+              onError: (error) => {
+                if (error instanceof ApiError && error.code === "wiki_revision_conflict") {
+                  // Keep the edit safe before anything else.
+                  void drafts().put(currentDraft());
+                  const current = (error.details.current ?? {}) as { title?: string; body_markdown?: string };
+                  setConflict({
+                    currentRevision: Number(error.details.current_revision),
+                    title: current.title ?? "",
+                    markdown: current.body_markdown ?? "",
+                    lines: diffLines(current.body_markdown ?? "", markdown.current),
+                  });
+                  return;
+                }
+                notify.error(error);
+              },
+            },
+          );
         }}
       >
         <FieldRow layout="wide-start">
           <Field label={t("pageTitle")}>
-            <Input name="title" defaultValue={page?.title ?? ""} required />
+            <Input
+              name="title"
+              value={title}
+              onChange={(event) => {
+                setTitle(event.currentTarget.value);
+                titleRef.current = event.currentTarget.value;
+                changed();
+              }}
+              required
+            />
           </Field>
           <Field label={t("slug")}>
             <Input name="slug" defaultValue={page?.slug ?? ""} placeholder="getting-started" />
           </Field>
         </FieldRow>
         <MarkdownEditor
+          key={editorKey}
           name={editorName}
           placeholder={t("markdownBody")}
           ariaLabel={t("markdownBody")}
-          value={page?.body_markdown ?? ""}
+          value={initialMarkdown}
           size="lg"
           onUploadFiles={upload}
+          onMarkdownChange={(next) => {
+            markdown.current = next;
+            changed();
+          }}
         />
         <Inline justify="between" gap="sm" wrap={true}>
           <FileButton
@@ -80,7 +250,7 @@ export function WikiPageForm(props: {
                 {commonT("cancel")}
               </Button>
             )}
-            <Button type="submit" icon={<Save />}>
+            <Button type="submit" icon={<Save />} disabled={savePage.isPending}>
               {t("savePage")}
             </Button>
           </Inline>
@@ -89,6 +259,49 @@ export function WikiPageForm(props: {
       {page && attachments.length > 0 && (
         <AttachmentGrid attachments={attachments} copyable={true} insertTarget={editorName} />
       )}
+      <Dialog
+        open={Boolean(conflict)}
+        onClose={() => setConflict(null)}
+        title={t("conflictTitle")}
+        closeLabel={commonT("dismiss")}
+        size="lg"
+      >
+        <Stack gap="sm">
+          <Text size="sm">{t("conflictHelp")}</Text>
+          <DiffView label={t("conflictDiff")} lines={conflict?.lines ?? []} />
+          <Inline gap="sm" wrap={true}>
+            <Button
+              onClick={() => {
+                if (!conflict) return;
+                baseRevision.current = conflict.currentRevision;
+                setConflict(null);
+                formRef.current?.requestSubmit();
+              }}
+            >
+              {t("keepMine")}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (!conflict) return;
+                loadIntoEditor({
+                  title: conflict.title,
+                  markdown: conflict.markdown,
+                  revision: conflict.currentRevision,
+                });
+                dirty.current = false;
+                void discardDraft(drafts(), draftKey);
+                setConflict(null);
+              }}
+            >
+              {t("takeTheirs")}
+            </Button>
+            <Button variant="secondary" onClick={() => setConflict(null)}>
+              {t("continueEditing")}
+            </Button>
+          </Inline>
+        </Stack>
+      </Dialog>
     </Panel>
   );
 }

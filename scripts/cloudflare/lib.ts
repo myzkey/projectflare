@@ -1,0 +1,197 @@
+/**
+ * Pure helpers for the deploy scripts: settings, Wrangler config generation and health checks.
+ * Kept free of I/O so they can be unit tested (test/cloudflare-deploy.test.ts).
+ */
+
+export const placeholderD1Id = "replace-with-cloudflare-d1-database-id";
+
+export type DeploySettings = {
+  workerName: string;
+  /** "d1" (default) or "postgres" (through Hyperdrive). */
+  database: "d1" | "postgres";
+  d1Name: string;
+  hyperdriveName: string;
+  /** An existing Hyperdrive config to use instead of finding or creating one by name. */
+  hyperdriveId: string | null;
+  r2Bucket: string;
+  queueName: string;
+  route: string | null;
+  channel: "stable" | "edge";
+  url: string | null;
+};
+
+/** Settings from PROJECTFLARE_* variables (Workers Builds "Build variables", or the shell), with the defaults. */
+export function readSettings(env: Record<string, string | undefined>): DeploySettings {
+  const value = (name: string) => env[`PROJECTFLARE_${name}`]?.trim() || null;
+  const channel = value("UPDATE_CHANNEL");
+  return {
+    workerName: value("WORKER_NAME") ?? "projectflare",
+    database: value("DATABASE") === "postgres" ? "postgres" : "d1",
+    d1Name: value("D1_NAME") ?? "projectflare",
+    hyperdriveName: value("HYPERDRIVE_NAME") ?? "projectflare",
+    hyperdriveId: value("HYPERDRIVE_ID"),
+    r2Bucket: value("R2_BUCKET") ?? "projectflare-files",
+    queueName: value("QUEUE_NAME") ?? "projectflare-events",
+    route: value("ROUTE"),
+    channel: channel === "edge" ? "edge" : "stable",
+    url: value("URL"),
+  };
+}
+
+export function isUuid(value: string | null | undefined): value is string {
+  return Boolean(value && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value));
+}
+
+/** The id of the D1 database with this name in `wrangler d1 list --json` output, or null. */
+export function findD1Id(listJson: string, name: string): string | null {
+  const list = parseJsonArray(listJson);
+  const match = list.find((entry) => entry.name === name);
+  const id = match?.uuid ?? match?.id;
+  return typeof id === "string" && isUuid(id) ? id : null;
+}
+
+/** The D1 id in `wrangler d1 create` output (TOML or JSON form). */
+export function parseCreatedD1Id(output: string): string | null {
+  return output.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0] ?? null;
+}
+
+/** Whether a name is in a `wrangler ... list` text or JSON output (R2 buckets, queues). */
+export function listIncludes(output: string, name: string): boolean {
+  const list = parseJsonArray(output);
+  if (list.length) return list.some((entry) => entry.name === name || entry.queue_name === name);
+  return new RegExp(`(^|[\\s"':])${escapeRegExp(name)}($|[\\s"',])`, "m").test(output);
+}
+
+/** Hyperdrive config ids are 32 hex characters. */
+export function isHyperdriveId(value: string | null | undefined): value is string {
+  return Boolean(value && /^[0-9a-f]{32}$/i.test(value));
+}
+
+/** The id of the Hyperdrive config with this name in `wrangler hyperdrive list` output (table or JSON). */
+export function findHyperdriveId(output: string, name: string): string | null {
+  const list = parseJsonArray(output);
+  if (list.length) {
+    const id = list.find((entry) => entry.name === name)?.id;
+    return typeof id === "string" && isHyperdriveId(id) ? id : null;
+  }
+  for (const line of output.split("\n")) {
+    const cells = line.split(/[│|]/).map((cell) => cell.trim());
+    const id = cells.find((cell) => isHyperdriveId(cell));
+    if (id && cells.includes(name)) return id;
+  }
+  return null;
+}
+
+export function parseCreatedHyperdriveId(output: string): string | null {
+  return output.match(/\b[0-9a-f]{32}\b/i)?.[0] ?? null;
+}
+
+export type GeneratedValues = {
+  /** The D1 id (D1) or the Hyperdrive config id (Postgres). */
+  d1Id: string;
+  hyperdriveId?: string;
+  version: string;
+  build: string;
+};
+
+/**
+ * The Wrangler config to deploy with: the committed template with this installation's names and ids.
+ * The template itself is never rewritten, so forks can take upstream updates without conflicts.
+ */
+export function renderWranglerConfig(template: string, settings: DeploySettings, values: GeneratedValues): string {
+  let config = template
+    .replace(/^name\s*=\s*".*"$/m, `name = ${toml(settings.workerName)}`)
+    .replace(/^database_name\s*=\s*".*"$/m, `database_name = ${toml(settings.d1Name)}`)
+    .replace(/^database_id\s*=\s*".*"$/m, `database_id = ${toml(values.d1Id)}`)
+    .replace(/^bucket_name\s*=\s*".*"$/m, `bucket_name = ${toml(settings.r2Bucket)}`)
+    .replace(/^queue\s*=\s*".*"$/gm, `queue = ${toml(settings.queueName)}`);
+
+  if (settings.database === "postgres") {
+    if (!values.hyperdriveId) throw new Error("A Postgres deployment needs a Hyperdrive config id.");
+    // No D1 binding: the database is reached through Hyperdrive.
+    config = config.replace(/^\[\[d1_databases\]\][\s\S]*?(?=^\[|(?![\s\S]))/m, "");
+    config += `\n[[hyperdrive]]\nbinding = "HYPERDRIVE"\nid = ${toml(values.hyperdriveId)}\n`;
+  }
+  const vars: Record<string, string> = {
+    APP_VERSION: values.version,
+    BUILD_ID: values.build,
+    UPDATE_CHANNEL: settings.channel,
+    ...(settings.database === "postgres" ? { DATABASE_DRIVER: "postgres" } : {}),
+  };
+  const varLines = Object.entries(vars).map(([key, value]) => `${key} = ${toml(value)}`);
+  // Keep any [vars] the operator uncommented in the template; add ours to the same table.
+  if (/^\[vars\]\s*$/m.test(config)) {
+    config = config.replace(/^\[vars\]\s*$/m, `[vars]\n${varLines.join("\n")}`);
+  } else {
+    config += `\n[vars]\n${varLines.join("\n")}\n`;
+  }
+  if (!/^\[version_metadata\]/m.test(config)) config += `\n[version_metadata]\nbinding = "CF_VERSION_METADATA"\n`;
+  if (settings.route && !/^\[\[routes\]\]/m.test(config)) {
+    config += `\n[[routes]]\npattern = ${toml(settings.route)}\ncustom_domain = true\n`;
+  }
+  return `# Generated by scripts/cloudflare/deploy.ts from wrangler.toml. Do not edit or commit.\n${config}`;
+}
+
+/** The newest migration file name (as D1 records it in d1_migrations). */
+export function latestMigration(files: string[]): string | null {
+  return (
+    files
+      .filter((file) => /^\d+_.+\.sql$/.test(file))
+      .sort()
+      .at(-1) ?? null
+  );
+}
+
+export type HealthReport = {
+  ok?: boolean;
+  build?: string | null;
+  version?: string | null;
+  migration?: { latest?: string | null } | null;
+  error?: string;
+};
+
+/** What is wrong with a deployment's /api/health answer, compared with what was just deployed. Empty when healthy. */
+export function healthProblems(
+  status: number,
+  report: HealthReport | null,
+  expected: { build: string; migration: string | null },
+): string[] {
+  if (!report) return [`/api/health answered ${status} without JSON`];
+  const problems: string[] = [];
+  if (status !== 200 || report.ok !== true)
+    problems.push(`/api/health answered ${status}: ${report.error ?? "not ok"}`);
+  if (expected.build && report.build !== expected.build) {
+    problems.push(`running build ${report.build ?? "unknown"}, expected ${expected.build} (old version still live?)`);
+  }
+  if (expected.migration && report.migration?.latest !== expected.migration) {
+    problems.push(`latest applied migration is ${report.migration?.latest ?? "none"}, expected ${expected.migration}`);
+  }
+  return problems;
+}
+
+/** The workers.dev or custom URL Wrangler printed after `deploy`. */
+export function deployedUrl(output: string): string | null {
+  return output.match(/https:\/\/[a-z0-9.-]+\.workers\.dev\b/i)?.[0] ?? output.match(/https:\/\/[^\s]+/)?.[0] ?? null;
+}
+
+/** Exponential backoff in milliseconds for the nth retry (0-based), capped. */
+export function retryDelay(attempt: number, baseMs = 2000, capMs = 20_000): number {
+  return Math.min(capMs, baseMs * 2 ** attempt);
+}
+
+function parseJsonArray(text: string): Record<string, unknown>[] {
+  try {
+    const value: unknown = JSON.parse(text);
+    return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function toml(value: string) {
+  return JSON.stringify(value);
+}
+
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

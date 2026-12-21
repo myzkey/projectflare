@@ -13,7 +13,6 @@ export type AccessUser = {
 export type Workspace = {
   id: string;
   name: string;
-  slug: string;
   /** The signed-in user's role in this organization. */
   my_role?: WorkspaceRole | null;
 };
@@ -78,6 +77,8 @@ export type Project = {
   workspace_id: string;
   workspace_name?: string;
   name: string;
+  /** The project's name in URLs (/projects/:slug). */
+  slug: string;
   description: string | null;
   status: string;
   starts_on: string | null;
@@ -168,6 +169,8 @@ export type WikiPage = {
   slug: string;
   body_markdown: string;
   updated_at: string;
+  /** Sent back as expected_revision when saving, so a newer edit is never overwritten. */
+  revision?: number;
 };
 
 export type WikiRevision = {
@@ -175,6 +178,10 @@ export type WikiRevision = {
   wiki_page_id: string;
   author_name?: string | null;
   created_at: string;
+  body_markdown?: string;
+  title?: string | null;
+  revision_number?: number | null;
+  restored_from_revision_id?: string | null;
 };
 
 export type GitHubRepository = {
@@ -258,3 +265,20 @@ export type InstalledPlugin = {
   updated_at: string;
   descriptor: PluginDescriptor | null;
 };
+
+/** A token for the Remote MCP endpoint. The secret itself is returned once, when it is created. */
+export type ApiToken = {
+  id: string;
+  workspace_id: string;
+  user_id: string;
+  name: string;
+  token_prefix: string;
+  access_level: "read" | "write";
+  project_ids: string[] | null;
+  expires_at: string;
+  revoked_at: string | null;
+  last_used_at: string | null;
+  created_at: string;
+};
+
+export type CreatedApiToken = { token: string; api_token: ApiToken };

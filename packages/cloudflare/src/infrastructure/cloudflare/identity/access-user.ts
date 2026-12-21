@@ -1,7 +1,10 @@
 import { admitSignedInUserUseCase } from "../../../../../core/src/application/usecases/manage-members";
-import { createMemberUseCasePorts } from "../d1/member-repository";
-import { createD1UserRepository } from "../d1/user-repository";
-import type { Env } from "../env";
+import { createMemberUseCasePorts } from "../../database/repositories/member-repository";
+import { createD1UserRepository } from "../../database/repositories/user-repository";
+import { ApplicationError } from "../../../../../core/src/domain/errors";
+import { database, hasDatabase } from "../../database/database";
+import { type Env, isDevelopmentMode } from "../env";
+import { accessJwtConfig, verifyAccessJwt } from "./access-jwt";
 import { stableId } from "../ids";
 
 export type AccessUser = {
@@ -15,8 +18,10 @@ export type AccessUser = {
 export const bootstrapWorkspaceId = "ws_demo";
 
 /**
- * The signed-in user, from the headers Cloudflare Access adds. Without them (local development) it is a local user
- * who owns the demo organization. Signing in also accepts the open invitations for the user's email.
+ * The signed-in user, from Cloudflare Access. When ACCESS_TEAM_DOMAIN and ACCESS_AUD are set, the Access JWT is
+ * verified and is the only source of the identity; otherwise the headers Access adds are trusted.
+ * A request without an identity is refused (401), unless AUTH_MODE is "development": then it is a local user who
+ * owns the demo organization. Signing in also accepts the open invitations for the user's email.
  */
 export function getOrCreateAccessUser(request: Request, env: Env): Promise<AccessUser> {
   // Handlers ask again for the user the router already resolved: sign in once per request.
@@ -30,12 +35,33 @@ export function getOrCreateAccessUser(request: Request, env: Env): Promise<Acces
 
 const resolved = new WeakMap<Request, Promise<AccessUser>>();
 
+type Identity = { email: string; name: string | null; group: string | null };
+
+/** Who Cloudflare Access says made the request, or null. */
+export async function accessIdentity(request: Request, env: Env): Promise<Identity | null> {
+  const config = accessJwtConfig(env);
+  if (config) {
+    const verified = await verifyAccessJwt(request.headers.get("Cf-Access-Jwt-Assertion"), config);
+    return verified ? { email: verified.email, name: verified.name, group: verified.groups[0] ?? null } : null;
+  }
+  const email = request.headers.get("CF-Access-Authenticated-User-Email")?.trim();
+  if (!email) return null;
+  return {
+    email,
+    name: request.headers.get("CF-Access-Authenticated-User-Name"),
+    group: request.headers.get("Cf-Access-Groups")?.split(",")[0]?.trim() || null,
+  };
+}
+
 async function signIn(request: Request, env: Env): Promise<AccessUser> {
-  const accessEmail = request.headers.get("CF-Access-Authenticated-User-Email");
+  const identity = await accessIdentity(request, env);
+  // Never fall back to the local user on a deployed Worker: that would make everyone an owner.
+  if (!identity && !isDevelopmentMode(env)) throw new ApplicationError("unauthenticated", 401);
+  const accessEmail = identity?.email ?? null;
   const email = accessEmail ?? "local@example.com";
-  const fallbackName = request.headers.get("CF-Access-Authenticated-User-Name") ?? email.split("@")[0];
-  const group = request.headers.get("Cf-Access-Groups")?.split(",")[0]?.trim() || null;
-  if (!env.DB) return { id: stableId("usr", email), email, name: fallbackName, group };
+  const fallbackName = identity?.name ?? email.split("@")[0] ?? email;
+  const group = identity?.group ?? null;
+  if (!hasDatabase(env)) return { id: stableId("usr", email), email, name: fallbackName, group };
 
   const stored = await createD1UserRepository(env).recordSignIn({
     id: stableId("usr", email),
@@ -46,12 +72,11 @@ async function signIn(request: Request, env: Env): Promise<AccessUser> {
   const user = { ...stored, group };
 
   if (!accessEmail) {
-    await env.DB.prepare(
-      `INSERT OR IGNORE INTO workspace_members (workspace_id, user_id, role)
-       VALUES (?, ?, 'owner')`,
-    )
-      .bind(bootstrapWorkspaceId, user.id)
-      .run();
+    await database(env)
+      .db.insertInto("workspace_members")
+      .values({ workspace_id: bootstrapWorkspaceId, user_id: user.id, role: "owner" })
+      .onConflict((oc) => oc.columns(["workspace_id", "user_id"]).doNothing())
+      .execute();
     return user;
   }
 

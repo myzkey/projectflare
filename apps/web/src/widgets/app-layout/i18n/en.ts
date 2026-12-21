@@ -5,8 +5,6 @@ export const layoutEn = {
   account: "Personal settings",
   signedIn: "Signed in",
   noWorkspace: "No workspace",
-  githubLinked: "GitHub linked",
-  ready: "Ready",
   noProject: "Create a project",
   newTask: "New task",
   collapseSidebar: "Collapse sidebar",

@@ -1,2 +1,2 @@
-export { useSaveWikiPage, useWikiPages, useWikiRevisions, wikiKey } from "./api/wiki-queries";
+export { useRestoreWikiRevision, useSaveWikiPage, useWikiPages, useWikiRevisions, wikiKey } from "./api/wiki-queries";
 export { wikiNs } from "./i18n";

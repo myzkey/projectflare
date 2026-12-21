@@ -11,6 +11,7 @@ export function LazyMarkdownEditor(props: {
   /** sm: one-line composer, md: short description, lg: full document. */
   size?: EditorSize;
   onUploadFiles?: (files: File[]) => Promise<string[]>;
+  onMarkdownChange?: (markdown: string) => void;
 }) {
   return (
     <Suspense fallback={<EditorFallback size={props.size} placeholder={props.placeholder} />}>

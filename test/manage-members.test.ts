@@ -46,8 +46,7 @@ function createPorts(
     tokens: { create: () => `token_${++tokenCount}`, hash: async (token) => `hash:${token}` },
     mailer,
     members: {
-      findWorkspace: async (id) =>
-        id === "ws_1" ? { id, name: "Acme", slug: "acme", created_at: now, updated_at: now } : null,
+      findWorkspace: async (id) => (id === "ws_1" ? { id, name: "Acme", created_at: now, updated_at: now } : null),
       updateWorkspace: async () => undefined,
       countWorkspaceMembers: async () => workspaceMembers.size,
       findWorkspaceRole: async (_workspaceId, userId) => workspaceMembers.get(userId) ?? null,

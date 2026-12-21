@@ -20,6 +20,8 @@ function createPorts(seedTasks: Task[] = []) {
       create: vi.fn(async (task) => {
         tasks.set(task.id, task);
       }),
+      // Ids ending in "_other" belong to another project.
+      taxonomyBelongsToProject: vi.fn(async (_kind, id: string) => !id.endsWith("_other")),
       update: vi.fn(async (id, patch: TaskUpdatePatch) => {
         const existing = tasks.get(id);
         if (!existing) return;
@@ -316,3 +318,27 @@ function taskFixture(overrides: Partial<Task> = {}): Task {
     ...overrides,
   };
 }
+
+describe("task taxonomy isolation", () => {
+  it("refuses a category or milestone of another project", async () => {
+    const { ports } = createPorts();
+
+    await expect(
+      createProjectTaskUseCase({ projectId: "project_1", title: "x", categoryId: "cat_other" }, ports),
+    ).rejects.toEqual(new ApplicationError("task_category_not_found", 404));
+    await expect(
+      createProjectTaskUseCase({ projectId: "project_1", title: "x", milestoneId: "ms_other" }, ports),
+    ).rejects.toEqual(new ApplicationError("task_milestone_not_found", 404));
+    expect(ports.tasks.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("task status on update", () => {
+  it("keeps the status when an update does not name one", async () => {
+    const { ports, tasks } = createPorts([taskFixture({ id: "task_1", project_id: "project_1", status: "review" })]);
+
+    await updateTaskUseCase("task_1", { title: "Renamed" }, ports);
+
+    expect(tasks.get("task_1")).toMatchObject({ title: "Renamed", status: "review" });
+  });
+});

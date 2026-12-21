@@ -2,8 +2,6 @@ export const layoutJa = {
   account: "個人設定",
   signedIn: "サインイン中",
   noWorkspace: "ワークスペースなし",
-  githubLinked: "GitHub 連携済み",
-  ready: "準備完了",
   noProject: "プロジェクトを作成",
   newTask: "新規タスク",
   collapseSidebar: "サイドバーを縮める",

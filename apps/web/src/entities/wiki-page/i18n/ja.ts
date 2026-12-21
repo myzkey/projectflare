@@ -13,4 +13,22 @@ export const wikiJa = {
   newPage: "新規ページ",
   editPage: "ページを編集",
   emptyPage: "このページはまだ空です。「編集」から書けます。",
+  draftFound: "{{date}} の保存されていない下書きがあります。",
+  draftFoundConflict:
+    "{{date}} の保存されていない下書きがあります。その後ページが更新されているため、保存時に差分を確認します。",
+  restoreDraft: "下書きを復元",
+  discardDraft: "破棄",
+  conflictTitle: "ほかの人が先に保存しました",
+  conflictHelp:
+    "あなたが編集している間に、このページが更新されました。下はサーバーの最新版から見た、あなたの編集との差分です。あなたの編集は下書きとして残っています。",
+  conflictDiff: "サーバーの最新版 → あなたの編集",
+  keepMine: "自分の内容で上書き",
+  takeTheirs: "最新版を読み込む",
+  continueEditing: "編集を続ける",
+  compare: "差分",
+  restoreRevision: "この版に戻す",
+  restoreConfirm: "この版の内容に戻しますか？新しい版として保存され、履歴は残ります。",
+  restored: "版を戻しました。",
+  revisionNumber: "版 {{number}}",
+  diffWithPrevious: "前の版との差分",
 } as const;

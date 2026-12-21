@@ -1,14 +1,14 @@
 import { LoadingScreen } from "@projectflare/ui";
 import { useEffect } from "react";
-import { useProjects, useSession } from "@/entities/project";
+import { useCurrentProject, useProjects, useSession } from "@/entities/project";
 import { AccountPage } from "@/pages/account";
+import { NewProjectPage } from "@/pages/new-project";
 import { IntegrationsPage } from "@/pages/integrations";
 import { InvitePage, NoAccessPage } from "@/pages/join";
 import { MembersPage } from "@/pages/members";
 import { OverviewPage } from "@/pages/overview";
 import { PlanPage } from "@/pages/plan";
 import { PluginsPage } from "@/pages/plugins";
-import { ProjectsPage } from "@/pages/projects";
 import { SettingsPage } from "@/pages/settings";
 import { TaskFormPage, TaskPage } from "@/pages/task";
 import { BoardPage, TasksPage } from "@/pages/tasks";
@@ -17,21 +17,24 @@ import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { navigate, useRoute } from "@/shared/routing";
 import { AppLayout } from "@/widgets/app-layout";
 
-/** Picks the page from the path. "/" and unknown projects go to the first project, keeping the page. */
+/** Picks the page from the path. "/" and unknown projects go to the project opened last (or the first), keeping the page. */
 export function AppRouter() {
   const { t } = useAppTranslation(commonNs);
   const route = useRoute();
   const session = useSession();
   const { projects, isPending } = useProjects();
   const known = projects.some((project) => project.id === route.projectId);
-  const fallback = projects[0] ?? null;
+  // The project opened last (or the first one), for "/" and for paths with an unknown project.
+  const fallback = useCurrentProject();
 
   const projectless =
-    route.view === "projects" || route.view === "settings" || route.view === "invite" || route.view === "account";
+    route.view === "settings" || route.view === "invite" || route.view === "account" || route.view === "newProject";
 
   useEffect(() => {
-    if (isPending || projectless || known || !fallback) return;
-    navigate({ ...route, projectId: fallback.id }, { replace: true, search: window.location.search });
+    if (isPending || projectless || !fallback) return;
+    // An unknown project opens the selected one; a known one gets its canonical path (its slug, not its id).
+    if (!known) navigate({ ...route, projectId: fallback.id }, { replace: true, search: window.location.search });
+    else navigate(route, { replace: true, search: window.location.search });
   }, [isPending, projectless, route, known, fallback]);
 
   // The invitation page works before the user is in any organization.
@@ -43,9 +46,9 @@ export function AppRouter() {
   const projectId = known ? route.projectId : null;
   return (
     <AppLayout>
-      {route.view === "projects" && <ProjectsPage currentProjectId={route.projectId ?? fallback?.id ?? null} />}
       {route.view === "settings" && <SettingsPage />}
       {route.view === "account" && <AccountPage />}
+      {route.view === "newProject" && <NewProjectPage />}
       {projectId && (
         <>
           {route.view === "overview" && <OverviewPage projectId={projectId} />}

@@ -12,7 +12,8 @@ function migratedDatabase() {
   for (const file of readdirSync(migrations)
     .filter((name) => name.endsWith(".sql"))
     .sort()) {
-    db.exec(readFileSync(new URL(file, migrations), "utf8"));
+    // D1 runs each migration in a transaction (deferred foreign keys rely on it).
+    db.exec(`BEGIN; ${readFileSync(new URL(file, migrations), "utf8")} COMMIT;`);
   }
   db.exec("PRAGMA foreign_keys = ON;");
   return db;

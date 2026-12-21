@@ -2,6 +2,8 @@
 
 ProjectFlare follows a Wrangler-first deployment shape. Cloudflare resource bindings are declared in `wrangler.toml`, and the app is built and deployed through `pnpm deploy`.
 
+To deploy from the browser only (Fork + Workers Builds, automatic updates), follow [setup-browser.md](setup-browser.md). `pnpm deploy:cloudflare` does the same from a terminal: it finds or creates D1, R2 and the Queue, generates the Wrangler config, migrates, deploys and checks `/api/health` (see [operations.md](operations.md)). The manual steps below remain available.
+
 The default OSS flow intentionally does not require Terraform or a setup shell script. Use the Cloudflare dashboard or Wrangler CLI for one-time account resources such as D1, R2, Queues, Access, and secrets.
 
 ## Cloudflare Resources
@@ -28,13 +30,13 @@ wrangler queues create projectflare-events
 
 ## Secrets
 
-For GitHub webhook verification in production, set `GITHUB_WEBHOOK_SECRET` as a Worker secret:
+GitHub webhooks are refused (`503 github_webhook_secret_not_configured`) until `GITHUB_WEBHOOK_SECRET` is set as a Worker secret, and then every delivery must carry a valid `X-Hub-Signature-256`:
 
 ```sh
 wrangler secret put GITHUB_WEBHOOK_SECRET
 ```
 
-Local development can omit this secret.
+Local development (`AUTH_MODE=development`, set by `pnpm dev`) can omit this secret.
 
 ## Migrate And Deploy
 
@@ -49,13 +51,11 @@ pnpm deploy
 
 Put the Worker behind Cloudflare Access for authenticated use.
 
-ProjectFlare reads these headers when present:
+Requests that do not come through Access are refused with `401 unauthenticated`.
 
-- `CF-Access-Authenticated-User-Email`
-- `CF-Access-Authenticated-User-Name`
-- `Cf-Access-Groups`
+Set `ACCESS_TEAM_DOMAIN` (e.g. `acme.cloudflareaccess.com`) and `ACCESS_AUD` (the application's AUD tag) as Worker variables to verify the `Cf-Access-Jwt-Assertion` token against Access's signing keys. This is recommended: without them ProjectFlare trusts the `CF-Access-Authenticated-User-Email` header, which anyone can send if the Worker is also reachable outside Access (for example on its `workers.dev` hostname).
 
-Those values are used to bootstrap and identify internal users.
+`AUTH_MODE` must stay unset on a deployed Worker. `AUTH_MODE=development` signs in every request without Access as the owner, and is meant only for `wrangler dev` and tests.
 
 ### Members And Invitations
 
@@ -84,7 +84,7 @@ Roles:
 
 Every `/api` route declares the role it needs in `packages/cloudflare/src/presentation/http/access-control.ts`; a route without a rule is refused, and `test/access-control.test.ts` fails if one is missing.
 
-Local development (no Access headers) signs in as `local@example.com`, the owner of the demo organization. Send `CF-Access-Authenticated-User-Email` yourself to try other users.
+Local development (`pnpm dev`, which sets `AUTH_MODE=development`) signs in requests without Access headers as `local@example.com`, the owner of the demo organization. Send `CF-Access-Authenticated-User-Email` yourself to try other users.
 
 ### Invitation Emails
 

@@ -1,3 +1,4 @@
+import type { ProjectRole } from "../domain/access";
 import type { Project, Workspace } from "../domain/project";
 
 export type ProjectRepository = {
@@ -5,12 +6,20 @@ export type ProjectRepository = {
   createWorkspace(workspace: Workspace, ownerUserId: string): Promise<void>;
   listProjects(workspaceId?: string): Promise<Project[]>;
   findProject(projectId: string): Promise<Project | null>;
-  createProject(project: Project, ownerUserId: string): Promise<void>;
+  /** Creates the project with its owner as admin and the given people as members. */
+  createProject(project: Project, ownerUserId: string, members: ProjectMemberInput[]): Promise<void>;
+  /** Whether another project of the organization already uses the slug. */
+  projectSlugTaken(workspaceId: string, slug: string, exceptProjectId?: string): Promise<boolean>;
+  /** The ids of the organization's members. */
+  workspaceMemberIds(workspaceId: string): Promise<string[]>;
   updateProject(projectId: string, patch: ProjectUpdatePatch): Promise<void>;
 };
 
+export type ProjectMemberInput = { userId: string; role: ProjectRole };
+
 export type ProjectUpdatePatch = {
   name: string;
+  slug: string;
   description: string | null;
   status: string;
   starts_on: string | null;

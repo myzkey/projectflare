@@ -46,7 +46,7 @@ export type ProjectResourceKind = "task" | "wiki_page" | "attachment" | "notific
 
 export type MemberRepository = {
   findWorkspace(workspaceId: string): Promise<Workspace | null>;
-  updateWorkspace(workspaceId: string, patch: { name: string; slug: string }): Promise<void>;
+  updateWorkspace(workspaceId: string, patch: { name: string }): Promise<void>;
   countWorkspaceMembers(): Promise<number>;
   findWorkspaceRole(workspaceId: string, userId: string): Promise<WorkspaceRole | null>;
   listUserWorkspaceRoles(userId: string): Promise<{ workspace_id: string; role: WorkspaceRole }[]>;

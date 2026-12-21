@@ -36,3 +36,17 @@ export function useSaveWikiPage(projectId: string | null) {
       ]),
   });
 }
+
+/** Puts an earlier version back as a new revision; fails with 409 if the page changed meanwhile. */
+export function useRestoreWikiRevision(projectId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { pageId: string; revisionId: string; expectedRevision: number }) =>
+      api.restoreWikiRevision(input.pageId, input.revisionId, input.expectedRevision),
+    onSuccess: (page) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: wikiKey(projectId) }),
+        queryClient.invalidateQueries({ queryKey: ["wiki", page.id, "revisions"] }),
+      ]),
+  });
+}

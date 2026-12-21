@@ -71,7 +71,7 @@ packages/cloudflare/src/presentation/http/worker.ts
   -> packages/core/src/application/usecases/manage-tasks.ts
     -> packages/core/src/domain/task.ts
     -> packages/core/src/ports/tasks.ts
-      <- packages/cloudflare/src/infrastructure/cloudflare/d1/task-repository.ts
+      <- packages/cloudflare/src/infrastructure/database/repositories/task-repository.ts
 ```
 
 Task collaboration:
@@ -81,7 +81,7 @@ packages/cloudflare/src/presentation/http/worker.ts
   -> packages/core/src/application/usecases/manage-task-collaboration.ts
     -> packages/core/src/domain/task-collaboration.ts
     -> packages/core/src/ports/task-collaboration.ts
-      <- packages/cloudflare/src/infrastructure/cloudflare/d1/task-collaboration-repository.ts
+      <- packages/cloudflare/src/infrastructure/database/repositories/task-collaboration-repository.ts
 ```
 
 Project management:
@@ -91,7 +91,7 @@ packages/cloudflare/src/presentation/http/worker.ts
   -> packages/core/src/application/usecases/manage-projects.ts
     -> packages/core/src/domain/project.ts
     -> packages/core/src/ports/projects.ts
-      <- packages/cloudflare/src/infrastructure/cloudflare/d1/project-repository.ts
+      <- packages/cloudflare/src/infrastructure/database/repositories/project-repository.ts
 ```
 
 Wiki management:
@@ -101,7 +101,7 @@ packages/cloudflare/src/presentation/http/worker.ts
   -> packages/core/src/application/usecases/manage-wiki.ts
     -> packages/core/src/domain/wiki.ts
     -> packages/core/src/ports/wiki.ts
-      <- packages/cloudflare/src/infrastructure/cloudflare/d1/wiki-repository.ts
+      <- packages/cloudflare/src/infrastructure/database/repositories/wiki-repository.ts
 ```
 
 Attachments:
@@ -111,7 +111,7 @@ packages/cloudflare/src/presentation/http/worker.ts
   -> packages/core/src/application/usecases/manage-attachments.ts
     -> packages/core/src/domain/attachment.ts
     -> packages/core/src/ports/attachments.ts
-      <- packages/cloudflare/src/infrastructure/cloudflare/d1/attachment-repository.ts
+      <- packages/cloudflare/src/infrastructure/database/repositories/attachment-repository.ts
       <- Cloudflare R2 FILES binding
 ```
 
@@ -124,7 +124,7 @@ packages/cloudflare/src/presentation/http/worker.ts
   -> packages/core/src/application/usecases/process-github-webhook.ts
     -> packages/core/src/domain/github.ts
     -> packages/core/src/ports/github-sync.ts
-      <- packages/cloudflare/src/infrastructure/cloudflare/d1/github-sync-adapter.ts
+      <- packages/cloudflare/src/infrastructure/database/repositories/github-sync-adapter.ts
 ```
 
 GitHub repository management:
@@ -134,7 +134,7 @@ packages/cloudflare/src/presentation/http/worker.ts
   -> packages/core/src/application/usecases/manage-github-repositories.ts
     -> packages/core/src/domain/github.ts
     -> packages/core/src/ports/github-repositories.ts
-      <- packages/cloudflare/src/infrastructure/cloudflare/d1/github-repository.ts
+      <- packages/cloudflare/src/infrastructure/database/repositories/github-repository.ts
 ```
 
 Webhook endpoint management:
@@ -144,7 +144,7 @@ packages/cloudflare/src/presentation/http/worker.ts
   -> packages/core/src/application/usecases/manage-webhook-endpoints.ts
     -> packages/core/src/domain/webhook.ts
     -> packages/core/src/ports/webhook-endpoints.ts
-      <- packages/cloudflare/src/infrastructure/cloudflare/d1/webhook-endpoint-repository.ts
+      <- packages/cloudflare/src/infrastructure/database/repositories/webhook-endpoint-repository.ts
 ```
 
 Notifications:
@@ -154,7 +154,7 @@ packages/cloudflare/src/presentation/http/worker.ts
   -> packages/core/src/application/usecases/manage-notifications.ts
     -> packages/core/src/domain/notification.ts
     -> packages/core/src/ports/notifications.ts
-      <- packages/cloudflare/src/infrastructure/cloudflare/d1/notification-repository.ts
+      <- packages/cloudflare/src/infrastructure/database/repositories/notification-repository.ts
       <- packages/cloudflare/src/infrastructure/cloudflare/notifications/delivery.ts
 ```
 
@@ -221,7 +221,7 @@ Components are colocated in the slice that uses them, file names are kebab-case 
 
 Screen state lives in the URL so pages can be reloaded, shared and navigated with back/forward:
 
-- The page, project and task are in the path (`apps/web/src/shared/routing/routes.ts`): `/projects`, `/projects/:projectId` (overview), `/projects/:projectId/{tasks,board,gantt,wiki,integrations,plugins}` and `/projects/:projectId/tasks/:taskId` (task detail). The Worker serves `index.html` for these paths (`not_found_handling = "single-page-application"`).
+- The page, project and task are in the path (`apps/web/src/shared/routing/routes.ts`): `/projects/:slug` (overview), `/projects/:slug/{tasks,board,gantt,wiki,integrations,plugins,members}`, `/projects/:slug/tasks/:taskId` (task detail), `/projects/new`, `/settings` and `/account`. A project's slug is unique in its organization; the app and the API work with its id, and routing translates between the two once the projects have loaded (`registerProjectSlugs`). A link with the id still works and is replaced by the slug. `/` opens the project opened last, or the first one. The Worker serves `index.html` for these paths (`not_found_handling = "single-page-application"`).
 - Per-page state (task filter, search, page number, Gantt scale, integrations tab, selected wiki page, the task open in the board's drawer) is in the query string through [nuqs](https://nuqs.dev). Moving to another page drops it.
 
 Comments and notifications load in pages from newest to oldest. The client asks for one more item than it shows to know whether "Load more" is needed, and continues with `?before=<created_at>&beforeId=<id>` (a keyset cursor, so new items do not shift the pages).
@@ -238,11 +238,11 @@ Comment and wiki editors also listen for pasted or dropped image/video files, up
 packages/core/src/domain/access.ts                       # roles and the rules between them (pure)
 packages/core/src/ports/members.ts                       # MemberRepository and InvitationMailer ports
 packages/core/src/application/usecases/manage-members.ts # members, project members, invitations, sign-in admission
-packages/cloudflare/src/infrastructure/cloudflare/d1/member-repository.ts  # D1 adapter
+packages/cloudflare/src/infrastructure/database/repositories/member-repository.ts  # D1 adapter
 packages/cloudflare/src/infrastructure/cloudflare/mail/invitation-mailer.ts # Email Service adapter
 packages/core/src/ports/users.ts                          # UserRepository: sign-in records, own profile
 packages/core/src/application/usecases/manage-profile.ts  # renaming yourself
-packages/cloudflare/src/infrastructure/cloudflare/d1/user-repository.ts    # D1 adapter
+packages/cloudflare/src/infrastructure/database/repositories/user-repository.ts    # D1 adapter
 packages/cloudflare/src/presentation/http/access-control.ts # who may call each /api route
 packages/cloudflare/src/presentation/http/member-routes.ts  # HTTP for members and invitations
 ```

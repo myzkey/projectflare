@@ -1,5 +1,12 @@
 import { ApplicationError } from "../../domain/errors";
 import {
+  type ChangeContext,
+  defaultChangeContext,
+  type TaskEvent,
+  taskChanges,
+  taskEventsFor,
+} from "../../domain/task-history";
+import {
   createTask,
   normalizePriority,
   normalizeTags,
@@ -8,7 +15,7 @@ import {
   type TaskStatusDefinition,
   taskStatusLabels,
 } from "../../domain/task";
-import type { TaskCreateInput, TaskUpdateInput, TaskUseCasePorts } from "../../ports/tasks";
+import type { TaskCreateInput, TaskUpdateInput, TaskUpdatePatch, TaskUseCasePorts } from "../../ports/tasks";
 
 const MAX_TASK_DEPTH = 3;
 
@@ -82,7 +89,20 @@ export async function updateTaskStatusUseCase(
   return updated;
 }
 
-export async function createProjectTaskUseCase(input: TaskCreateInput, ports: TaskUseCasePorts): Promise<Task> {
+export async function createProjectTaskUseCase(
+  input: TaskCreateInput,
+  ports: TaskUseCasePorts,
+  context?: ChangeContext,
+): Promise<Task> {
+  return (await createTaskWithHistoryUseCase(input, ports, context)).task;
+}
+
+/** Creates a task and records a "created" event; returns both (automations start from the events). */
+export async function createTaskWithHistoryUseCase(
+  input: TaskCreateInput,
+  ports: TaskUseCasePorts,
+  context: ChangeContext = defaultChangeContext(null, ports.ids.create()),
+): Promise<{ task: Task; events: TaskEvent[] }> {
   const statuses = await listTaskStatusesUseCase(input.projectId, ports);
   const parentTaskId = normalizeParentTaskId(input.parentTaskId);
   if (parentTaskId) {
@@ -94,6 +114,9 @@ export async function createProjectTaskUseCase(input: TaskCreateInput, ports: Ta
       projectTasks,
     });
   }
+
+  const categoryId = await ownedTaxonomyId("category", input.categoryId, input.projectId, ports);
+  const milestoneId = await ownedTaxonomyId("milestone", input.milestoneId, input.projectId, ports);
 
   const task = createTask({
     id: ports.ids.create(),
@@ -107,8 +130,8 @@ export async function createProjectTaskUseCase(input: TaskCreateInput, ports: Ta
     dueOn: input.dueOn,
     progress: input.progress,
     parentTaskId,
-    categoryId: normalizeOptionalId(input.categoryId),
-    milestoneId: normalizeOptionalId(input.milestoneId),
+    categoryId,
+    milestoneId,
     tags: input.tags,
     source: input.source,
     externalUrl: input.externalUrl,
@@ -116,16 +139,36 @@ export async function createProjectTaskUseCase(input: TaskCreateInput, ports: Ta
     backlogIssueUrl: input.backlogIssueUrl,
     now: ports.clock.now(),
   });
+  const done = statuses.find((status) => status.id === task.status)?.is_done;
+  if (done) task.completed_at = task.created_at;
 
-  await ports.tasks.create(task);
-  return task;
+  const events = taskEventsFor(
+    task,
+    [{ field: "created", oldValue: null, newValue: { title: task.title, status: task.status } }],
+    context,
+    ports.clock.now(),
+    () => ports.ids.create(),
+  );
+  await ports.tasks.create(task, events);
+  return { task, events };
 }
 
 export async function updateTaskUseCase(
   taskId: string,
   input: TaskUpdateInput,
   ports: TaskUseCasePorts,
+  context?: ChangeContext,
 ): Promise<Task> {
+  return (await updateTaskWithHistoryUseCase(taskId, input, ports, context)).task;
+}
+
+/** Updates a task and records one event per field that really changed; returns both. */
+export async function updateTaskWithHistoryUseCase(
+  taskId: string,
+  input: TaskUpdateInput,
+  ports: TaskUseCasePorts,
+  context: ChangeContext = defaultChangeContext(null, ports.ids.create()),
+): Promise<{ task: Task; events: TaskEvent[] }> {
   const existing = await ports.tasks.findById(taskId);
   if (!existing) throw new ApplicationError("task_not_found", 404);
   const statuses = await listTaskStatusesUseCase(existing.project_id, ports);
@@ -146,13 +189,14 @@ export async function updateTaskUseCase(
     });
   }
 
-  const status = normalizeStatus(input.status, statuses) ?? existing.status;
+  // An update without a status keeps the task's status (normalizeStatus would pick the first status).
+  const status = input.status ? (normalizeStatus(input.status, statuses) ?? existing.status) : existing.status;
   // Moving a task into a done status completes it, unless the update sets the progress itself.
   const becameDone =
     status !== existing.status && Boolean(statuses.find((candidate) => candidate.id === status)?.is_done);
   const progress = input.progress ?? (becameDone ? 100 : existing.progress);
 
-  await ports.tasks.update(taskId, {
+  const patch: TaskUpdatePatch = {
     title: input.title?.trim() || existing.title,
     description: input.description ?? existing.description,
     status,
@@ -163,14 +207,27 @@ export async function updateTaskUseCase(
     due_on: input.dueOn === undefined ? existing.due_on : input.dueOn || null,
     progress: clampProgress(progress),
     parent_task_id: parentTaskId,
-    category_id: hasCategoryUpdate ? normalizeOptionalId(input.categoryId) : existing.category_id,
-    milestone_id: hasMilestoneUpdate ? normalizeOptionalId(input.milestoneId) : existing.milestone_id,
+    category_id: hasCategoryUpdate
+      ? await ownedTaxonomyId("category", input.categoryId, existing.project_id, ports)
+      : existing.category_id,
+    milestone_id: hasMilestoneUpdate
+      ? await ownedTaxonomyId("milestone", input.milestoneId, existing.project_id, ports)
+      : existing.milestone_id,
     tags: hasTagsUpdate ? normalizeTags(input.tags) : existing.tags,
-  });
+  };
+  const isDone = (id: string) => Boolean(statuses.find((candidate) => candidate.id === id)?.is_done);
+  if (status !== existing.status) {
+    if (isDone(status)) patch.completed_at = ports.clock.now();
+    else if (isDone(existing.status)) patch.completed_at = null;
+  }
+  const events = taskEventsFor(existing, taskChanges(existing, patch), context, ports.clock.now(), () =>
+    ports.ids.create(),
+  );
+  await ports.tasks.update(taskId, patch, events);
 
   const updated = await ports.tasks.findById(taskId);
   if (!updated) throw new ApplicationError("task_not_found", 404);
-  return updated;
+  return { task: updated, events };
 }
 
 function normalizeStatus(value: string | null | undefined, statuses: TaskStatusDefinition[]): TaskStatus | undefined {
@@ -213,6 +270,20 @@ function normalizeParentTaskId(value: string | null | undefined): string | null 
 
 function normalizeOptionalId(value: string | null | undefined): string | null {
   return value?.trim() || null;
+}
+
+/** The id, once checked to belong to the project: a task never points at another project's category or milestone. */
+async function ownedTaxonomyId(
+  kind: "category" | "milestone",
+  value: string | null | undefined,
+  projectId: string,
+  ports: TaskUseCasePorts,
+): Promise<string | null> {
+  const id = normalizeOptionalId(value);
+  if (id && !(await ports.tasks.taxonomyBelongsToProject(kind, id, projectId))) {
+    throw new ApplicationError(`task_${kind}_not_found`, 404);
+  }
+  return id;
 }
 
 function validateTaskParent(input: {

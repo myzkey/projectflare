@@ -12,5 +12,5 @@ export function slugify(value: string): string {
     .trim()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return slug || `workspace-${Date.now()}`;
+  return slug || `page-${Date.now()}`;
 }

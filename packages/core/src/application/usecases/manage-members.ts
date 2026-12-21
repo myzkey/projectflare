@@ -29,7 +29,7 @@ async function requireWorkspaceAdmin(workspaceId: string, actor: Actor, ports: M
 
 export async function updateWorkspaceUseCase(
   workspaceId: string,
-  input: { name?: string | null; slug?: string | null },
+  input: { name?: string | null },
   actor: Actor,
   ports: MemberUseCasePorts,
 ): Promise<Workspace> {
@@ -38,7 +38,6 @@ export async function updateWorkspaceUseCase(
   if (!existing) throw new ApplicationError("workspace_not_found", 404);
   await ports.members.updateWorkspace(workspaceId, {
     name: input.name?.trim() || existing.name,
-    slug: input.slug?.trim() || existing.slug,
   });
   const updated = await ports.members.findWorkspace(workspaceId);
   if (!updated) throw new ApplicationError("workspace_not_found", 404);

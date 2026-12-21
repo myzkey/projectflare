@@ -138,7 +138,9 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
           <RevisionHistoryDialog
             open={historyOpen}
             onClose={() => setHistoryOpen(false)}
-            pageTitle={page.title}
+            page={page}
+            projectId={projectId}
+            canRestore={canEdit}
             revisions={revisions}
           />
         </Stack>

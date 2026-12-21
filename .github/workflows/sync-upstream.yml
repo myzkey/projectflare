@@ -1,0 +1,117 @@
+# Keeps a fork of ProjectFlare up to date, so a Workers Builds deployment of the fork updates itself.
+#
+# - stable: the latest GitHub Release of the upstream repository (default)
+# - edge:   the upstream main branch
+# Choose with the repository variable PROJECTFLARE_UPDATE_CHANNEL, or when running it by hand.
+#
+# Only fast-forwards are pushed. If the fork has its own commits, a pull request is opened instead, and nothing is
+# overwritten. Changes to .github/workflows cannot be pushed with GITHUB_TOKEN: those open an issue to update by hand.
+# Pushing to main triggers Workers Builds, which migrates, deploys and verifies (see docs/setup-browser.md).
+name: Sync upstream
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Update channel"
+        type: choice
+        options: [stable, edge]
+        default: stable
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPOSITORY: myzkey/projectflare
+
+jobs:
+  sync:
+    if: github.repository != 'myzkey/projectflare'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Choose the target
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          VAR_CHANNEL: ${{ vars.PROJECTFLARE_UPDATE_CHANNEL }}
+        run: |
+          channel="${INPUT_CHANNEL:-${VAR_CHANNEL:-stable}}"
+          case "$channel" in stable|edge) ;; *) echo "Unknown channel: $channel" >&2; exit 1 ;; esac
+          git remote add upstream "https://github.com/${UPSTREAM_REPOSITORY}.git"
+          git fetch --tags upstream main
+          if [ "$channel" = "stable" ]; then
+            ref="$(gh release view --repo "$UPSTREAM_REPOSITORY" --json tagName --jq .tagName)"
+            git fetch upstream "refs/tags/${ref}:refs/tags/${ref}"
+          else
+            ref="upstream/main"
+          fi
+          sha="$(git rev-parse "${ref}^{commit}")"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Target: $channel -> $ref ($sha)"
+
+      - name: Update
+        id: update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_REF: ${{ steps.target.outputs.ref }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if git merge-base --is-ancestor "$TARGET_SHA" HEAD; then
+            echo "Already up to date with $TARGET_REF."
+            exit 0
+          fi
+          if git diff --name-only HEAD "$TARGET_SHA" -- .github/workflows | grep -q .; then
+            echo "workflows=changed" >> "$GITHUB_OUTPUT"
+            echo "The update changes .github/workflows, which GITHUB_TOKEN cannot push." >&2
+            exit 1
+          fi
+          if git merge-base --is-ancestor HEAD "$TARGET_SHA"; then
+            git push origin "${TARGET_SHA}:refs/heads/${DEFAULT_BRANCH}"
+            echo "Fast-forwarded ${DEFAULT_BRANCH} to $TARGET_REF."
+            exit 0
+          fi
+          # The fork has commits of its own: propose the update instead of overwriting them.
+          branch="upstream-sync/$(echo "$TARGET_REF" | tr '/' '-')"
+          git push --force origin "${TARGET_SHA}:refs/heads/${branch}"
+          if ! gh pr view "$branch" >/dev/null 2>&1; then
+            gh pr create --base "$DEFAULT_BRANCH" --head "$branch" \
+              --title "Update ProjectFlare to $TARGET_REF" \
+              --body "This fork has its own changes, so the update to \`$TARGET_REF\` was not applied automatically. Resolve any conflicts and merge to deploy it."
+          fi
+
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_REF: ${{ steps.target.outputs.ref }}
+          WORKFLOWS: ${{ steps.update.outputs.workflows }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="ProjectFlare automatic update needs attention"
+          if [ "$WORKFLOWS" = "changed" ]; then
+            body="The update to \`${TARGET_REF}\` changes files in .github/workflows, which the workflow token cannot push. Use **Sync fork** on the repository page (or merge upstream by hand) to update. Run: ${RUN_URL}"
+          else
+            body="The update to \`${TARGET_REF:-unknown}\` failed. The deployed app was not changed. Run: ${RUN_URL}"
+          fi
+          number="$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number')"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

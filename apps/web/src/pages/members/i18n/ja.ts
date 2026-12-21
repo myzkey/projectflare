@@ -1,4 +1,9 @@
 export const projectMembersJa = {
+  tabs: {
+    members: "メンバー",
+    add: "組織から追加",
+    roles: "役割",
+  },
   title: "プロジェクトのメンバー",
   help: "組織のオーナーと管理者は、すべてのプロジェクトの管理者です。",
   workspaceAdmin: "組織の{{role}}",

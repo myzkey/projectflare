@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import { notificationPayloadFor } from "../packages/cloudflare/src/infrastructure/cloudflare/notifications/delivery";
 
-const env = {};
+// Tests run as `wrangler dev` does: AUTH_MODE "development" signs in a local user without Cloudflare Access.
+const env = { AUTH_MODE: "development" };
 
 async function readJson(response: Response) {
   return response.json() as Promise<Record<string, unknown>>;
@@ -92,31 +93,58 @@ describe("ProjectFlare worker", () => {
     await expect(readJson(response)).resolves.toMatchObject({ error: "plugin_route_not_found" });
   });
 
-  it("creates a generic webhook task without D1", async () => {
+  it("refuses a legacy generic webhook URL without a token", async () => {
     const response = await worker.fetch(
       new Request("http://localhost/api/webhooks/generic/prj_launch", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          title: "Webhook smoke task",
-          source: "vitest",
-          priority: "urgent",
-        }),
+        body: JSON.stringify({ title: "Webhook smoke task", source: "vitest", priority: "urgent" }),
       }),
       env,
     );
-    const body = await readJson(response);
 
-    expect(response.status).toBe(202);
-    expect(body).toMatchObject({
-      accepted: true,
-      task: {
-        projectId: "prj_launch",
-        title: "Webhook smoke task",
-        source: "vitest",
-        priority: "urgent",
-      },
-    });
+    expect(response.status).toBe(401);
+    await expect(readJson(response)).resolves.toMatchObject({ error: "invalid_webhook_token" });
+  });
+
+  it("refuses API requests without Cloudflare Access outside development mode", async () => {
+    const response = await worker.fetch(new Request("http://localhost/api/projects"), {});
+
+    expect(response.status).toBe(401);
+    await expect(readJson(response)).resolves.toMatchObject({ error: "unauthenticated" });
+  });
+
+  it("accepts API requests with the Access header when no JWT verification is configured", async () => {
+    const response = await worker.fetch(
+      new Request("http://localhost/api/me", { headers: { "CF-Access-Authenticated-User-Email": "a@example.com" } }),
+      {},
+    );
+
+    expect(response.status).toBe(200);
+    await expect(readJson(response)).resolves.toMatchObject({ email: "a@example.com" });
+  });
+
+  it("ignores the forgeable Access header once JWT verification is configured", async () => {
+    const response = await worker.fetch(
+      new Request("http://localhost/api/me", { headers: { "CF-Access-Authenticated-User-Email": "a@example.com" } }),
+      { ACCESS_TEAM_DOMAIN: "team.cloudflareaccess.com", ACCESS_AUD: "aud" },
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  it("refuses GitHub webhooks outside development mode until a secret is configured", async () => {
+    const response = await worker.fetch(
+      new Request("http://localhost/api/github/webhook", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-github-event": "issues" },
+        body: JSON.stringify({ action: "opened" }),
+      }),
+      {},
+    );
+
+    expect(response.status).toBe(503);
+    await expect(readJson(response)).resolves.toMatchObject({ error: "github_webhook_secret_not_configured" });
   });
 
   it("uploads and serves task media without D1", async () => {
