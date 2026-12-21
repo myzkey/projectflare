@@ -47,8 +47,8 @@ import type { Project, Workspace } from "@projectflare/core/domain/project";
 import { verifyGitHubSignature } from "@projectflare/core/domain/security";
 import type { GitHubQueueMessage, ProjectFlareQueueMessage } from "@projectflare/core/ports/queue";
 import { evaluateAutomations, runOverdueAutomations } from "../automation/automation-runner";
-import { routeHistory } from "./history-routes";
-import { routeInbox } from "./inbox-routes";
+import { historyRoutes } from "./history-routes";
+import { inboxRoutes } from "./inbox-routes";
 import { createAttachmentUseCasePorts } from "../../infrastructure/database/repositories/attachment-repository";
 import { createGenericWebhookPorts } from "../../infrastructure/database/repositories/generic-webhook-adapter";
 import { createGitHubRepositoryUseCasePorts } from "../../infrastructure/database/repositories/github-repository";
@@ -61,7 +61,8 @@ import { createWebhookEndpointUseCasePorts } from "../../infrastructure/database
 import { type Env, isDevelopmentMode } from "../../infrastructure/cloudflare/env";
 import { getOrCreateAccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import { missingAssetsPage } from "../ui/missing-assets";
-import { authorizeApiRoute, createRequestAccess, isPublicApiRoute, type RequestAccess } from "./access-control";
+import { type ApiRoute, authorizeApiRoute, createRequestAccess, type RequestAccess } from "./access-control";
+import type { RouteHandler, RouteHandlers } from "./api-route";
 import { demoGitHubRepositories, demoWebhookEndpoints, demoWorkspaces } from "./demo-data";
 import {
   createPluginPorts,
@@ -87,8 +88,8 @@ import {
 } from "./actions";
 import { handleMcpRequest } from "../mcp/mcp-route";
 import { healthResponse } from "./health";
-import { routeMembers } from "./member-routes";
-import { routeTokens } from "./token-routes";
+import { memberRoutes } from "./member-routes";
+import { tokenRoutes } from "./token-routes";
 import { htmlResponse, json, jsonError } from "./responses";
 import {
   findProjectIdForGitHubRepository,
@@ -124,176 +125,128 @@ async function handleFetch(request: Request, env: Env): Promise<Response> {
       // Without the built app (ASSETS), the page says how to build it.
       if (path === "/") return htmlResponse(missingAssetsPage(), 503);
     }
+    // Routes that do not use the signed-in user: they check a signature or token of their own.
     if (path === "/api/health") return healthResponse(env);
-    const access = isPublicApiRoute(request.method, path)
-      ? null
-      : createRequestAccess(env, await getOrCreateAccessUser(request, env));
-    if (access) await authorizeApiRoute(request.method, path, access);
-    if (path === "/api/me") {
-      if (request.method === "PATCH") await updateMe(request, env, access as RequestAccess);
-      return json(await getMe(env, access as RequestAccess));
-    }
-    const memberRoute = access && (await routeMembers(request, env, path, access));
-    if (memberRoute) return memberRoute;
-    const tokenRoute = access && (await routeTokens(request, env, path, access));
-    if (tokenRoute) return tokenRoute;
-    const historyRoute = access && (await routeHistory(request, env, path, access));
-    if (historyRoute) return historyRoute;
-    const inboxRoute = access && (await routeInbox(request, env, path, access));
-    if (inboxRoute) return inboxRoute;
-    if (path === "/api/plugins/catalog" && request.method === "GET") {
-      return json(await listPluginCatalogUseCase(createPluginPorts(env)));
-    }
-    if (path === "/api/workspaces") {
-      if (request.method === "GET") return json(await listWorkspaces(env, access as RequestAccess));
-      if (request.method === "POST") return json(await createWorkspace(request, env), 201);
-    }
-    if (path.match(/^\/api\/workspaces\/[^/]+\/plugins$/)) {
-      const workspaceId = path.split("/")[3];
-      if (request.method === "GET") return json(await listInstalledPluginsUseCase(workspaceId, createPluginPorts(env)));
-      if (request.method === "POST") return json(await installPlugin(request, env, workspaceId), 201);
-    }
-    if (path.match(/^\/api\/workspaces\/[^/]+\/plugins\/[^/]+$/) && request.method === "PATCH") {
-      const [, , , workspaceId, , pluginId] = path.split("/");
-      return json(await setPluginEnabled(request, env, workspaceId, decodeURIComponent(pluginId)));
-    }
-    if (path.match(/^\/api\/workspaces\/[^/]+\/plugins\/[^/]+\/routes\/[^/]+$/)) {
-      const [, , , workspaceId, , pluginId, , routeName] = path.split("/");
-      return json(
-        await invokePluginRoute(request, env, workspaceId, decodeURIComponent(pluginId), decodeURIComponent(routeName)),
-      );
-    }
-    if (path.match(/^\/api\/workspaces\/[^/]+\/projects$/)) {
-      const workspaceId = path.split("/")[3];
-      if (request.method === "GET") return json(await listProjects(env, access as RequestAccess, workspaceId));
-      if (request.method === "POST") return json(await createProject(request, env, workspaceId), 201);
-    }
-    if (path.match(/^\/api\/workspaces\/[^/]+\/tasks$/) && request.method === "GET") {
-      return json(await listWorkspaceTasks(request, env, access as RequestAccess, path.split("/")[3]));
-    }
-    if (path.match(/^\/api\/workspaces\/[^/]+\/github\/repositories$/)) {
-      const workspaceId = path.split("/")[3];
-      if (request.method === "GET") return json(await listGitHubRepositories(env, workspaceId));
-      if (request.method === "POST") return json(await createGitHubRepository(request, env, workspaceId), 201);
-    }
-    if (path === "/api/projects") return json(await listProjects(env, access as RequestAccess));
-    if (path.match(/^\/api\/projects\/[^/]+$/)) {
-      const projectId = path.split("/")[3];
-      if (request.method === "GET") return json(await getProject(env, access as RequestAccess, projectId));
-      if (request.method === "PATCH") return json(await updateProject(request, env, projectId));
-    }
-    if (path.match(/^\/api\/projects\/[^/]+\/github\/events$/) && request.method === "GET") {
-      const projectId = path.split("/")[3];
-      return json(await listGitHubEvents(env, projectId));
-    }
-    if (path.match(/^\/api\/projects\/[^/]+\/webhook-endpoints$/)) {
-      const projectId = path.split("/")[3];
-      if (request.method === "GET") return json(await listWebhookEndpoints(env, projectId));
-      if (request.method === "POST") return json(await createWebhookEndpoint(request, env, projectId), 201);
-    }
-    if (path.match(/^\/api\/projects\/[^/]+\/notification-channels$/)) {
-      const projectId = path.split("/")[3];
-      if (request.method === "GET") return json(await listNotificationChannels(env, projectId));
-      if (request.method === "POST") return json(await createNotificationChannel(request, env, projectId), 201);
-    }
-    if (path.match(/^\/api\/projects\/[^/]+\/notifications$/)) {
-      const projectId = path.split("/")[3];
-      if (request.method === "GET") return json(await listNotifications(request, env, projectId));
-      if (request.method === "POST") return json(await sendNotification(request, env, projectId), 202);
-    }
-    if (path.match(/^\/api\/projects\/[^/]+\/tasks$/)) {
-      const projectId = path.split("/")[3];
-      if (request.method === "GET") return json(await listTasks(env, projectId));
-      if (request.method === "POST")
-        return json(await createTask(env, projectId, await request.json(), restContext(access as RequestAccess)), 201);
-    }
-    if (path.match(/^\/api\/projects\/[^/]+\/statuses$/)) {
-      const projectId = path.split("/")[3];
-      if (request.method === "GET") return json(await listTaskStatuses(env, projectId));
-      if (request.method === "POST") return json(await createTaskStatus(request, env, projectId), 201);
-    }
-    if (path.match(/^\/api\/projects\/[^/]+\/statuses\/[^/]+$/) && request.method === "PATCH") {
-      const [, , , projectId, , statusId] = path.split("/");
-      return json(await updateTaskStatus(request, env, projectId, decodeURIComponent(statusId)));
-    }
-    if (path.match(/^\/api\/projects\/[^/]+\/dependencies$/) && request.method === "GET") {
-      const projectId = path.split("/")[3];
-      return json(await listProjectDependencies(env, projectId));
-    }
-    if (path.match(/^\/api\/projects\/[^/]+\/wiki$/)) {
-      const projectId = path.split("/")[3];
-      if (request.method === "GET") return json(await listWikiPages(env, projectId));
-      if (request.method === "POST")
-        return json(await createWikiPage(env, (access as RequestAccess).user, projectId, await request.json()), 201);
-    }
-    if (path.match(/^\/api\/tasks\/[^/]+$/) && request.method === "PATCH") {
-      const taskId = path.split("/")[3];
-      return json(await updateTask(env, taskId, await request.json(), restContext(access as RequestAccess)));
-    }
-    if (path.match(/^\/api\/tasks\/[^/]+\/dependencies$/)) {
-      const taskId = path.split("/")[3];
-      if (request.method === "GET") return json(await listTaskDependencies(env, taskId));
-      if (request.method === "POST") return json(await createTaskDependency(env, taskId, await request.json()), 201);
-    }
-    if (path.match(/^\/api\/tasks\/[^/]+\/comments$/)) {
-      const taskId = path.split("/")[3];
-      if (request.method === "GET") return json(await listTaskComments(env, taskId, commentPageFrom(request)));
-      if (request.method === "POST")
-        return json(await createTaskComment(env, (access as RequestAccess).user, taskId, await request.json()), 201);
-    }
-    if (path.match(/^\/api\/tasks\/[^/]+\/attachments$/)) {
-      const taskId = path.split("/")[3];
-      if (request.method === "GET") return json(await listAttachments(env, "task", taskId));
-      if (request.method === "POST") return json(await uploadAttachment(request, env, "task", taskId), 201);
-    }
-    if (path.match(/^\/api\/wiki\/[^/]+$/)) {
-      const pageId = path.split("/")[3];
-      if (request.method === "GET") return json(await getWikiPage(env, pageId));
-      if (request.method === "PATCH")
-        return json(await updateWikiPage(env, (access as RequestAccess).user, pageId, await request.json()));
-    }
-    if (path.match(/^\/api\/wiki\/[^/]+\/revisions\/[^/]+$/) && request.method === "GET") {
-      const [, , , pageId, , revisionId] = path.split("/");
-      return json(await getWikiRevision(env, pageId, decodeURIComponent(revisionId)));
-    }
-    if (path.match(/^\/api\/wiki\/[^/]+\/revisions\/[^/]+\/restore$/) && request.method === "POST") {
-      const [, , , pageId, , revisionId] = path.split("/");
-      const body = await request.json().catch(() => ({}));
-      const user = (access as RequestAccess).user;
-      return json(await restoreWikiRevision(env, user, pageId, decodeURIComponent(revisionId), body));
-    }
-    if (path.match(/^\/api\/wiki\/[^/]+\/revisions$/) && request.method === "GET") {
-      const pageId = path.split("/")[3];
-      return json(await listWikiRevisions(env, pageId));
-    }
-    if (path.match(/^\/api\/wiki\/[^/]+\/attachments$/)) {
-      const pageId = path.split("/")[3];
-      if (request.method === "GET") return json(await listAttachments(env, "wiki_page", pageId));
-      if (request.method === "POST") return json(await uploadAttachment(request, env, "wiki_page", pageId), 201);
-    }
-    if (path.match(/^\/api\/attachments\/[^/]+\/content$/) && request.method === "GET") {
-      const attachmentId = path.split("/")[3];
-      return attachmentContent(env, attachmentId);
-    }
-    if (path.match(/^\/api\/notifications\/[^/]+$/) && request.method === "PATCH") {
-      const notificationId = path.split("/")[3];
-      return json(await markNotificationRead(env, notificationId));
-    }
-    if (path === "/api/github/webhook" && request.method === "POST") {
+    if (request.method === "POST" && path === "/api/github/webhook") {
       return json(await handleGitHubWebhook(request, env), 202);
     }
-    if (path.match(/^\/api\/webhooks\/generic\/[^/]+$/) && request.method === "POST") {
-      const projectId = path.split("/")[4];
-      return json(await handleGenericWebhook(request, env, projectId), 202);
-    }
+    const generic = request.method === "POST" ? path.match(/^\/api\/webhooks\/generic\/([^/]+)$/) : null;
+    if (generic) return json(await handleGenericWebhook(request, env, decodeURIComponent(generic[1] as string)), 202);
 
-    return json({ error: "not_found" }, 404);
+    const access = createRequestAccess(env, await getOrCreateAccessUser(request, env));
+    const { route, params } = await authorizeApiRoute(request.method, path, access);
+    return await apiHandlers[route]({ request, env, access, params, url });
   } catch (error) {
     if (error instanceof ApplicationError) return jsonError(error.code, error.status, error.details);
     console.error(error);
     return json({ error: "internal_error", message: error instanceof Error ? error.message : "Unknown error" }, 500);
   }
 }
+
+/** Organizations, projects, tasks, wiki pages, attachments, notifications, plugins and GitHub. */
+export const coreRoutes = {
+  "GET /api/me": async ({ env, access }) => json(await getMe(env, access)),
+  "PATCH /api/me": async ({ request, env, access }) => {
+    await updateMe(request, env, access);
+    return json(await getMe(env, access));
+  },
+  "GET /api/plugins/catalog": async ({ env }) => json(await listPluginCatalogUseCase(createPluginPorts(env))),
+  "GET /api/workspaces": async ({ env, access }) => json(await listWorkspaces(env, access)),
+  "POST /api/workspaces": async ({ request, env }) => json(await createWorkspace(request, env), 201),
+  "GET /api/workspaces/:workspaceId/plugins": async ({ env, params }) =>
+    json(await listInstalledPluginsUseCase(params.workspaceId, createPluginPorts(env))),
+  "POST /api/workspaces/:workspaceId/plugins": async ({ request, env, params }) =>
+    json(await installPlugin(request, env, params.workspaceId), 201),
+  "PATCH /api/workspaces/:workspaceId/plugins/:pluginId": async ({ request, env, params }) =>
+    json(await setPluginEnabled(request, env, params.workspaceId, params.pluginId)),
+  "GET /api/workspaces/:workspaceId/plugins/:pluginId/routes/:routeName": async ({ request, env, params }) =>
+    json(await invokePluginRoute(request, env, params.workspaceId, params.pluginId, params.routeName)),
+  "POST /api/workspaces/:workspaceId/plugins/:pluginId/routes/:routeName": async ({ request, env, params }) =>
+    json(await invokePluginRoute(request, env, params.workspaceId, params.pluginId, params.routeName)),
+  "GET /api/workspaces/:workspaceId/projects": async ({ env, access, params }) =>
+    json(await listProjects(env, access, params.workspaceId)),
+  "POST /api/workspaces/:workspaceId/projects": async ({ request, env, params }) =>
+    json(await createProject(request, env, params.workspaceId), 201),
+  "GET /api/workspaces/:workspaceId/tasks": async ({ request, env, access, params }) =>
+    json(await listWorkspaceTasks(request, env, access, params.workspaceId)),
+  "GET /api/workspaces/:workspaceId/github/repositories": async ({ env, params }) =>
+    json(await listGitHubRepositories(env, params.workspaceId)),
+  "POST /api/workspaces/:workspaceId/github/repositories": async ({ request, env, params }) =>
+    json(await createGitHubRepository(request, env, params.workspaceId), 201),
+  "GET /api/projects": async ({ env, access }) => json(await listProjects(env, access)),
+  "GET /api/projects/:projectId": async ({ env, access, params }) =>
+    json(await getProject(env, access, params.projectId)),
+  "PATCH /api/projects/:projectId": async ({ request, env, params }) =>
+    json(await updateProject(request, env, params.projectId)),
+  "GET /api/projects/:projectId/github/events": async ({ env, params }) =>
+    json(await listGitHubEvents(env, params.projectId)),
+  "GET /api/projects/:projectId/webhook-endpoints": async ({ env, params }) =>
+    json(await listWebhookEndpoints(env, params.projectId)),
+  "POST /api/projects/:projectId/webhook-endpoints": async ({ request, env, params }) =>
+    json(await createWebhookEndpoint(request, env, params.projectId), 201),
+  "GET /api/projects/:projectId/notification-channels": async ({ env, params }) =>
+    json(await listNotificationChannels(env, params.projectId)),
+  "POST /api/projects/:projectId/notification-channels": async ({ request, env, params }) =>
+    json(await createNotificationChannel(request, env, params.projectId), 201),
+  "GET /api/projects/:projectId/notifications": async ({ request, env, params }) =>
+    json(await listNotifications(request, env, params.projectId)),
+  "POST /api/projects/:projectId/notifications": async ({ request, env, params }) =>
+    json(await sendNotification(request, env, params.projectId), 202),
+  "GET /api/projects/:projectId/tasks": async ({ env, params }) => json(await listTasks(env, params.projectId)),
+  "POST /api/projects/:projectId/tasks": async ({ request, env, access, params }) =>
+    json(await createTask(env, params.projectId, await request.json(), restContext(access)), 201),
+  "GET /api/projects/:projectId/statuses": async ({ env, params }) =>
+    json(await listTaskStatuses(env, params.projectId)),
+  "POST /api/projects/:projectId/statuses": async ({ request, env, params }) =>
+    json(await createTaskStatus(request, env, params.projectId), 201),
+  "PATCH /api/projects/:projectId/statuses/:statusId": async ({ request, env, params }) =>
+    json(await updateTaskStatus(request, env, params.projectId, params.statusId)),
+  "GET /api/projects/:projectId/dependencies": async ({ env, params }) =>
+    json(await listProjectDependencies(env, params.projectId)),
+  "GET /api/projects/:projectId/wiki": async ({ env, params }) => json(await listWikiPages(env, params.projectId)),
+  "POST /api/projects/:projectId/wiki": async ({ request, env, access, params }) =>
+    json(await createWikiPage(env, access.user, params.projectId, await request.json()), 201),
+  "PATCH /api/tasks/:taskId": async ({ request, env, access, params }) =>
+    json(await updateTask(env, params.taskId, await request.json(), restContext(access))),
+  "GET /api/tasks/:taskId/dependencies": async ({ env, params }) =>
+    json(await listTaskDependencies(env, params.taskId)),
+  "POST /api/tasks/:taskId/dependencies": async ({ request, env, params }) =>
+    json(await createTaskDependency(env, params.taskId, await request.json()), 201),
+  "GET /api/tasks/:taskId/comments": async ({ request, env, params }) =>
+    json(await listTaskComments(env, params.taskId, commentPageFrom(request))),
+  "POST /api/tasks/:taskId/comments": async ({ request, env, access, params }) =>
+    json(await createTaskComment(env, access.user, params.taskId, await request.json()), 201),
+  "GET /api/tasks/:taskId/attachments": async ({ env, params }) =>
+    json(await listAttachments(env, "task", params.taskId)),
+  "POST /api/tasks/:taskId/attachments": async ({ request, env, params }) =>
+    json(await uploadAttachment(request, env, "task", params.taskId), 201),
+  "GET /api/wiki/:pageId": async ({ env, params }) => json(await getWikiPage(env, params.pageId)),
+  "PATCH /api/wiki/:pageId": async ({ request, env, access, params }) =>
+    json(await updateWikiPage(env, access.user, params.pageId, await request.json())),
+  "GET /api/wiki/:pageId/revisions": async ({ env, params }) => json(await listWikiRevisions(env, params.pageId)),
+  "GET /api/wiki/:pageId/revisions/:revisionId": async ({ env, params }) =>
+    json(await getWikiRevision(env, params.pageId, params.revisionId)),
+  "POST /api/wiki/:pageId/revisions/:revisionId/restore": async ({ request, env, access, params }) => {
+    const body = await request.json().catch(() => ({}));
+    return json(await restoreWikiRevision(env, access.user, params.pageId, params.revisionId, body));
+  },
+  "GET /api/wiki/:pageId/attachments": async ({ env, params }) =>
+    json(await listAttachments(env, "wiki_page", params.pageId)),
+  "POST /api/wiki/:pageId/attachments": async ({ request, env, params }) =>
+    json(await uploadAttachment(request, env, "wiki_page", params.pageId), 201),
+  "GET /api/attachments/:attachmentId/content": async ({ env, params }) => attachmentContent(env, params.attachmentId),
+  "PATCH /api/notifications/:notificationId": async ({ env, params }) =>
+    json(await markNotificationRead(env, params.notificationId)),
+} satisfies RouteHandlers;
+
+/** The handler of every route in the access table: the compiler checks that none is missing. */
+export const apiHandlers = {
+  ...coreRoutes,
+  ...memberRoutes,
+  ...tokenRoutes,
+  ...historyRoutes,
+  ...inboxRoutes,
+} satisfies Record<ApiRoute, RouteHandler>;
 
 async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: Env): Promise<void> {
   for (const message of batch.messages) {

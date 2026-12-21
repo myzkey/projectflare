@@ -1,11 +1,15 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  authorizationRules,
+  apiRoutes,
   authorizeApiRoute,
-  isPublicApiRoute,
+  matchApiRoute,
   type RequestAccess,
 } from "../packages/cloudflare/src/presentation/http/access-control";
+import { historyRoutes } from "../packages/cloudflare/src/presentation/http/history-routes";
+import { inboxRoutes } from "../packages/cloudflare/src/presentation/http/inbox-routes";
+import { memberRoutes } from "../packages/cloudflare/src/presentation/http/member-routes";
+import { tokenRoutes } from "../packages/cloudflare/src/presentation/http/token-routes";
+import { apiHandlers, coreRoutes } from "../packages/cloudflare/src/presentation/http/worker";
 import type { ProjectRole, WorkspaceRole } from "../packages/core/src/domain/access";
 import { hasProjectRole, isWorkspaceAdmin } from "../packages/core/src/domain/access";
 import { ApplicationError } from "../packages/core/src/domain/errors";
@@ -89,25 +93,23 @@ describe("API authorization", () => {
     expect(await status(orgAdmin, "GET", "/api/secret")).toBe(404);
   });
 
-  it("has a rule for every route the worker serves", () => {
-    const sources = ["worker.ts", "member-routes.ts", "token-routes.ts", "history-routes.ts"].map((file) =>
-      readFileSync(new URL(`../packages/cloudflare/src/presentation/http/${file}`, import.meta.url), "utf8"),
-    );
-    const patterns = sources.flatMap((source) =>
-      [...source.matchAll(/(?:path\.match|is|const \w+ = path\.match)\(\/\^(.+?)\$\/\)/g)].map((match) => match[1]),
-    );
-    const exact = sources.flatMap((source) =>
-      [...source.matchAll(/path === "(\/api\/[^"]+)"/g)].map((match) => match[1]),
-    );
-    const samples = [
-      ...patterns.map((pattern) => pattern.replaceAll("\\/", "/").replaceAll("[^/]+", "x").replaceAll("([^/]+)", "x")),
-      ...exact,
-    ];
-    expect(samples.length).toBeGreaterThan(40);
-    const covered = (path: string) =>
-      isPublicApiRoute("POST", path) ||
-      isPublicApiRoute("GET", path) ||
-      authorizationRules.some((rule) => new RegExp(`^${rule.pattern}$`).test(path));
-    expect(samples.filter((path) => !covered(path))).toEqual([]);
+  it("gives every route in the table exactly one handler", () => {
+    const modules = [coreRoutes, memberRoutes, tokenRoutes, historyRoutes, inboxRoutes];
+    const fromModules = modules.flatMap((handlers) => Object.keys(handlers));
+    // No route is handled twice (a later module would silently replace the earlier handler).
+    expect(new Set(fromModules).size).toBe(fromModules.length);
+    expect(Object.keys(apiHandlers).sort()).toEqual([...apiRoutes].sort());
+  });
+
+  it("matches a route and names its parameters", () => {
+    expect(matchApiRoute("PATCH", "/api/projects/prj_1/statuses/st%201")).toMatchObject({
+      route: "PATCH /api/projects/:projectId/statuses/:statusId",
+      params: { projectId: "prj_1", statusId: "st 1" },
+    });
+    expect(matchApiRoute("GET", "/api/workspaces/ws_1/tasks/PF-142")?.params).toEqual({
+      workspaceId: "ws_1",
+      key: "PF-142",
+    });
+    expect(matchApiRoute("PUT", "/api/projects/prj_1")).toBeNull();
   });
 });

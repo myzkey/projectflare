@@ -11,70 +11,60 @@ import {
   createD1TaskHistoryRepository,
 } from "../../infrastructure/database/repositories/task-history-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
-import type { RequestAccess } from "./access-control";
+import type { RouteHandlers } from "./api-route";
 import { json } from "./responses";
 import { hasDatabase } from "../../infrastructure/database/database";
 
-/** Task history, flow metrics and automation rules. Authorization is done by the route table before this. */
-export async function routeHistory(request: Request, env: Env, path: string, access: RequestAccess) {
-  if (!/\/(history|metrics|automations|automation-runs)(\/|$)/.test(path)) return null;
+function requireDatabase(env: Env) {
   if (!hasDatabase(env)) throw new ApplicationError("database_required", 503);
-  const url = new URL(request.url);
-  const id = (match: RegExpMatchArray, index = 1) => decodeURIComponent(match[index] as string);
+}
 
-  const history = path.match(/^\/api\/tasks\/([^/]+)\/history$/);
-  if (history && request.method === "GET") {
-    return json(
-      await listTaskHistoryUseCase(
-        { taskId: id(history), limit: Number(url.searchParams.get("limit")), before: url.searchParams.get("before") },
-        createD1TaskHistoryRepository(env),
-      ),
-    );
-  }
+function automationPorts(env: Env) {
+  const rules = createD1AutomationRuleRepository(env);
+  return { rules, ids: { create: () => crypto.randomUUID() } };
+}
 
-  const metrics = path.match(/^\/api\/projects\/([^/]+)\/metrics$/);
-  if (metrics && request.method === "GET") {
+/** Task history, flow metrics and automation rules. Authorization is done by the route table before this. */
+export const historyRoutes = {
+  "GET /api/tasks/:taskId/history": async ({ env, url, params }) => {
+    requireDatabase(env);
+    const query = { limit: Number(url.searchParams.get("limit")), before: url.searchParams.get("before") };
+    return json(await listTaskHistoryUseCase({ taskId: params.taskId, ...query }, createD1TaskHistoryRepository(env)));
+  },
+  "GET /api/projects/:projectId/metrics": async ({ env, url, params }) => {
+    requireDatabase(env);
     return json(
       await projectMetricsUseCase(
-        { projectId: id(metrics), days: Number(url.searchParams.get("days")), now: new Date().toISOString() },
+        { projectId: params.projectId, days: Number(url.searchParams.get("days")), now: new Date().toISOString() },
         createD1TaskHistoryRepository(env),
       ),
     );
-  }
-
-  const rules = createD1AutomationRuleRepository(env);
-  const ports = { rules, ids: { create: () => crypto.randomUUID() } };
-  const list = path.match(/^\/api\/projects\/([^/]+)\/automations$/);
-  if (list) {
-    if (request.method === "GET") return json(await rules.listRules(id(list)));
-    if (request.method === "POST") {
-      const body = await request.json<Record<string, unknown>>();
-      return json(
-        await saveAutomationRuleUseCase({ projectId: id(list), ruleId: null, userId: access.user.id, body }, ports),
-        201,
-      );
-    }
-  }
-  const one = path.match(/^\/api\/projects\/([^/]+)\/automations\/([^/]+)$/);
-  if (one) {
-    if (request.method === "PATCH") {
-      const body = await request.json<Record<string, unknown>>();
-      return json(
-        await saveAutomationRuleUseCase(
-          { projectId: id(one), ruleId: id(one, 2), userId: access.user.id, body },
-          ports,
-        ),
-      );
-    }
-    if (request.method === "DELETE") {
-      await deleteAutomationRuleUseCase({ projectId: id(one), ruleId: id(one, 2) }, rules);
-      return json({ ok: true });
-    }
-  }
-  const runs = path.match(/^\/api\/projects\/([^/]+)\/automation-runs$/);
-  if (runs && request.method === "GET") {
+  },
+  "GET /api/projects/:projectId/automations": async ({ env, params }) => {
+    requireDatabase(env);
+    return json(await createD1AutomationRuleRepository(env).listRules(params.projectId));
+  },
+  "POST /api/projects/:projectId/automations": async ({ request, env, access, params }) => {
+    requireDatabase(env);
+    const body = await request.json<Record<string, unknown>>();
+    const input = { projectId: params.projectId, ruleId: null, userId: access.user.id, body };
+    return json(await saveAutomationRuleUseCase(input, automationPorts(env)), 201);
+  },
+  "PATCH /api/projects/:projectId/automations/:ruleId": async ({ request, env, access, params }) => {
+    requireDatabase(env);
+    const body = await request.json<Record<string, unknown>>();
+    const input = { projectId: params.projectId, ruleId: params.ruleId, userId: access.user.id, body };
+    return json(await saveAutomationRuleUseCase(input, automationPorts(env)));
+  },
+  "DELETE /api/projects/:projectId/automations/:ruleId": async ({ env, params }) => {
+    requireDatabase(env);
+    const input = { projectId: params.projectId, ruleId: params.ruleId };
+    await deleteAutomationRuleUseCase(input, createD1AutomationRuleRepository(env));
+    return json({ ok: true });
+  },
+  "GET /api/projects/:projectId/automation-runs": async ({ env, url, params }) => {
+    requireDatabase(env);
     const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 50, 1), 200);
-    return json(await createD1AutomationRepository(env).listRuns(id(runs), limit));
-  }
-  return null;
-}
+    return json(await createD1AutomationRepository(env).listRuns(params.projectId, limit));
+  },
+} satisfies RouteHandlers;

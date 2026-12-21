@@ -15,77 +15,88 @@ import {
   getWorkspaceMemberUseCase,
 } from "@projectflare/core/application/usecases/manage-members";
 import { createMemberUseCasePorts } from "../../infrastructure/database/repositories/member-repository";
-import type { Env } from "../../infrastructure/cloudflare/env";
-import type { RequestAccess } from "./access-control";
+import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
 
 type Body = Record<string, unknown>;
 
+/** The use cases' ports, the caller as actor, and the app's address for invitation links. */
+function members({ request, env, access }: RouteContext) {
+  return {
+    ports: createMemberUseCasePorts(env),
+    actor: { id: access.user.id, name: access.user.name },
+    baseUrl: new URL(request.url).origin,
+    body: () => request.json<Body>(),
+  };
+}
+
 /**
  * Organization settings, members, invitations and project members.
- * Returns null for other paths. `authorizeApiRoute` has already checked who may call each route.
+ * `authorizeApiRoute` has already checked who may call each route.
  */
-export async function routeMembers(
-  request: Request,
-  env: Env,
-  path: string,
-  access: RequestAccess,
-): Promise<Response | null> {
-  const method = request.method;
-  const ports = createMemberUseCasePorts(env);
-  const actor = { id: access.user.id, name: access.user.name };
-  const baseUrl = new URL(request.url).origin;
-  const body = () => request.json<Body>();
-  const part = path.split("/").map(decodeURIComponent);
-  const is = (pattern: RegExp) => pattern.test(path);
-
-  if (is(/^\/api\/workspaces\/([^/]+)$/)) {
-    if (method === "GET") return json(await ports.members.findWorkspace(part[3]));
-    if (method === "PATCH") {
-      const input = await body();
-      return json(await updateWorkspaceUseCase(part[3], { name: text(input.name) }, actor, ports));
-    }
-  }
-  if (is(/^\/api\/workspaces\/([^/]+)\/members$/) && method === "GET") {
-    return json(await listWorkspaceMembersUseCase(part[3], actor, ports));
-  }
-  if (is(/^\/api\/workspaces\/([^/]+)\/members\/([^/]+)$/)) {
-    if (method === "GET") return json(await getWorkspaceMemberUseCase(part[3], part[5], actor, ports));
-    if (method === "PATCH")
-      return json(await changeWorkspaceRoleUseCase(part[3], part[5], (await body()).role, actor, ports));
-    if (method === "DELETE") {
-      await removeWorkspaceMemberUseCase(part[3], part[5], actor, ports);
-      return new Response(null, { status: 204 });
-    }
-  }
-  if (is(/^\/api\/workspaces\/([^/]+)\/invitations$/)) {
-    if (method === "GET") return json(await listInvitationsUseCase(part[3], actor, ports));
-    if (method === "POST") {
-      const input = await body();
-      const result = await inviteMemberUseCase(
-        part[3],
-        {
-          email: text(input.email),
-          role: input.role,
-          projectId: text(input.projectId),
-          projectRole: input.projectRole,
-        },
-        actor,
-        { baseUrl },
-        ports,
-      );
-      return json(result, result.status === "invited" ? 201 : 200);
-    }
-  }
-  if (is(/^\/api\/invitations\/([^/]+)\/resend$/) && method === "POST") {
-    return json(await resendInvitationUseCase(part[3], actor, { baseUrl }, ports));
-  }
-  if (is(/^\/api\/invitations\/([^/]+)$/) && method === "DELETE") {
-    await revokeInvitationUseCase(part[3], actor, ports);
+export const memberRoutes = {
+  "GET /api/workspaces/:workspaceId": async (context) =>
+    json(await members(context).ports.members.findWorkspace(context.params.workspaceId)),
+  "PATCH /api/workspaces/:workspaceId": async (context) => {
+    const { ports, actor, body } = members(context);
+    const input = await body();
+    return json(await updateWorkspaceUseCase(context.params.workspaceId, { name: text(input.name) }, actor, ports));
+  },
+  "GET /api/workspaces/:workspaceId/members": async (context) => {
+    const { ports, actor } = members(context);
+    return json(await listWorkspaceMembersUseCase(context.params.workspaceId, actor, ports));
+  },
+  "GET /api/workspaces/:workspaceId/members/:userId": async (context) => {
+    const { ports, actor } = members(context);
+    const { workspaceId, userId } = context.params;
+    return json(await getWorkspaceMemberUseCase(workspaceId, userId, actor, ports));
+  },
+  "PATCH /api/workspaces/:workspaceId/members/:userId": async (context) => {
+    const { ports, actor, body } = members(context);
+    const { workspaceId, userId } = context.params;
+    return json(await changeWorkspaceRoleUseCase(workspaceId, userId, (await body()).role, actor, ports));
+  },
+  "DELETE /api/workspaces/:workspaceId/members/:userId": async (context) => {
+    const { ports, actor } = members(context);
+    await removeWorkspaceMemberUseCase(context.params.workspaceId, context.params.userId, actor, ports);
     return new Response(null, { status: 204 });
-  }
-  if (is(/^\/api\/invite\/([^/]+)$/) && method === "GET") {
-    const invitation = await previewInvitationUseCase(part[3], access.user, ports);
+  },
+  "GET /api/workspaces/:workspaceId/invitations": async (context) => {
+    const { ports, actor } = members(context);
+    return json(await listInvitationsUseCase(context.params.workspaceId, actor, ports));
+  },
+  "POST /api/workspaces/:workspaceId/invitations": async (context) => {
+    const { ports, actor, baseUrl, body } = members(context);
+    const input = await body();
+    const result = await inviteMemberUseCase(
+      context.params.workspaceId,
+      {
+        email: text(input.email),
+        role: input.role,
+        projectId: text(input.projectId),
+        projectRole: input.projectRole,
+      },
+      actor,
+      { baseUrl },
+      ports,
+    );
+    return json(result, result.status === "invited" ? 201 : 200);
+  },
+  "POST /api/invitations/:invitationId/resend": async (context) => {
+    const { ports, actor, baseUrl } = members(context);
+    return json(await resendInvitationUseCase(context.params.invitationId, actor, { baseUrl }, ports));
+  },
+  "DELETE /api/invitations/:invitationId": async (context) => {
+    const { ports, actor } = members(context);
+    await revokeInvitationUseCase(context.params.invitationId, actor, ports);
+    return new Response(null, { status: 204 });
+  },
+  "GET /api/invite/:token": async (context) => {
+    const invitation = await previewInvitationUseCase(
+      context.params.token,
+      context.access.user,
+      members(context).ports,
+    );
     return json({
       workspace_name: invitation.workspace_name,
       project_name: invitation.project_name,
@@ -97,24 +108,29 @@ export async function routeMembers(
       project_id: invitation.joined ? invitation.project_id : null,
       joined: invitation.joined,
     });
-  }
-  if (is(/^\/api\/invite\/([^/]+)\/accept$/) && method === "POST") {
-    const invitation = await acceptInvitationUseCase(part[3], access.user, ports);
+  },
+  "POST /api/invite/:token/accept": async (context) => {
+    const invitation = await acceptInvitationUseCase(context.params.token, context.access.user, members(context).ports);
     return json({ workspace_id: invitation.workspace_id, project_id: invitation.project_id });
-  }
-  if (is(/^\/api\/projects\/([^/]+)\/members$/)) {
-    if (method === "GET") return json(await listProjectMembersUseCase(part[3], ports));
-    if (method === "POST") {
-      const input = await body();
-      return json(await setProjectMemberUseCase(part[3], String(input.userId ?? ""), input.role, ports), 201);
-    }
-  }
-  if (is(/^\/api\/projects\/([^/]+)\/members\/([^/]+)$/)) {
-    if (method === "PATCH") return json(await setProjectMemberUseCase(part[3], part[5], (await body()).role, ports));
-    if (method === "DELETE") return json(await removeProjectMemberUseCase(part[3], part[5], ports));
-  }
-  return null;
-}
+  },
+  "GET /api/projects/:projectId/members": async (context) =>
+    json(await listProjectMembersUseCase(context.params.projectId, members(context).ports)),
+  "POST /api/projects/:projectId/members": async (context) => {
+    const { ports, body } = members(context);
+    const input = await body();
+    const userId = String(input.userId ?? "");
+    return json(await setProjectMemberUseCase(context.params.projectId, userId, input.role, ports), 201);
+  },
+  "PATCH /api/projects/:projectId/members/:userId": async (context) => {
+    const { ports, body } = members(context);
+    const { projectId, userId } = context.params;
+    return json(await setProjectMemberUseCase(projectId, userId, (await body()).role, ports));
+  },
+  "DELETE /api/projects/:projectId/members/:userId": async (context) => {
+    const { projectId, userId } = context.params;
+    return json(await removeProjectMemberUseCase(projectId, userId, members(context).ports));
+  },
+} satisfies RouteHandlers;
 
 function text(value: unknown) {
   return typeof value === "string" ? value : null;
