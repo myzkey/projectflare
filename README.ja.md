@@ -2,7 +2,7 @@
 
 Cloudflareだけで動く、軽量プロジェクト管理OSS。
 
-ProjectFlare は、Cloudflare Workers、D1、R2、Queues、Zero Trust を前提にした小規模チーム向けの軽量なプロジェクトOSです。VPS、Docker、PostgreSQL、Redis、Nginx、SSL証明書の運用を避けながら、タスク管理、ガントチャート、Wiki、GitHub/Webhook連携、多言語対応の管理画面、将来的なMCPアクセスをまとめて扱うことを目指します。
+ProjectFlare は、Cloudflare Workers、R2、Queues、Access の上で動く小規模チーム向けの軽量なプロジェクトOSです。データベースは Cloudflare D1 か、Hyperdrive 経由の PostgreSQL を選べます。VPS、Docker、Redis、Nginx、SSL証明書を運用せずに、タスク、ボード、ガントとロードマップ、Wiki、通知、GitHub/Webhook 連携、AIエージェント向けの Remote MCP をまとめて扱えます。
 
 Jira、Linear、Notion、Redmine、OpenProject の完全な置き換えを最初から目指すのではなく、Cloudflare だけで運用できる軽い業務管理レイヤーとして設計しています。エンジニア、非エンジニア、GitHub、外部Webhook、AIエージェントが同じプロジェクト情報を扱えることを重視します。
 
@@ -11,35 +11,65 @@ Jira、Linear、Notion、Redmine、OpenProject の完全な置き換えを最初
 - GitHub: 実装管理
 - ProjectFlare: プロジェクト管理と進行状況の可視化
 - Wiki: 仕様、背景、意思決定、運用手順の記録
-- Gantt: スケジュールと依存関係の可視化
+- ガントとロードマップ: プロジェクトごと、およびプロジェクト横断のスケジュールと依存関係
 - Webhook: 外部サービスからのタスク登録
-- MCP: 将来的なAIエージェントからの操作口
+- MCP: AIエージェントからの操作口
 
 ## 機能
 
-- Cloudflare 上で動く管理画面からワークスペースとプロジェクトを管理
-- ステータス、優先度、担当者、カテゴリ、タグ、マイルストーン、日付、進捗率、親タスクを持つタスク作成
+**プロジェクト横断**
+
+- マイタスク: 自分が担当するタスクをプロジェクト横断で一覧。期日別・プロジェクト別に切り替えられ、今週の予定も表示
+- 全体ガント（ロードマップ）: すべてのプロジェクトを1本のタイムラインに並べ、進捗・状態・マイルストーンを表示
+- 通知: タスクを割り当てられたとき、担当タスクにコメントがついたとき、`@メンション` されたときに届く
+- コマンドパレット（`⌘K` / `Ctrl+K`）でプロジェクト・タスク・ページを検索して移動
+
+**プロジェクトとタスク**
+
+- `PF-142` のようなタスク番号。プロジェクトごとに短いキーを持ち、タスクに連番を振る
+- ステータス、優先度、担当者、カテゴリ、タグ、マイルストーン、開始日・期日、進捗率、親タスクを持つタスク
+- 検索・絞り込み・並び替え・グループ分け（状態、マイルストーン、カテゴリ、担当者）ができるリスト。条件は URL に残る
+- 右パネルのタスク詳細: 項目をその場で編集、サブタスクのチェックリスト、依存関係、GitHub リンク、コメント、変更履歴
+- ドラッグ&ドロップできるボードと、依存関係の表示・ドラッグでの日程変更・キーボード操作に対応したガントチャート
+- プロジェクト概要: 進捗、期限切れ、マイルストーン、メンバー別の負荷、フローメトリクス（リードタイム、サイクルタイム、手戻り）
 - プロジェクトごとのタスクステータス、色、並び順、完了/アーカイブ扱いの管理
-- ネストしたタスク、依存関係、ステータス集計、カンバン風ボード、簡易ガント風の計画ビュー
-- 最新順、件数制限、長文展開に対応したタスクコメント
-- タスク説明、タスクコメント、Wikiページを Markdown 保存のリッチエディタで編集
-- タスクとWikiページに画像・軽量動画をアップロード
-- アップロード済みメディアを Markdown としてコメント/Wikiに挿入
-- コメント/Wikiエディタへ画像・動画をペースト/ドロップして自動アップロードと挿入
-- 更新履歴付きの Markdown Wiki ページ作成/編集
-- GitHub Repository を連携し、Issue、コメント、Pull Request webhook を受信
-- 外部JSONからタスクを作成するトークン付き Generic Webhook endpoint
-- アプリ内通知、Slack、Lark、汎用 Webhook への送信通知
-- capability、hook、route、plugin scoped storage を宣言する first-party plugin
-- 管理画面を PWA としてインストールし、オフライン時の app shell fallback と更新通知に対応
-- `ar`、`de`、`en`、`es-419`、`es-ES`、`eu`、`fa`、`fr`、`id`、`ja`、`ko`、`nb`、`pl`、`pseudo`、`pt-BR`、`th`、`zh-CN`、`zh-TW` の18ロケール対応
-- アラビア語とペルシア語のRTL表示
+- タスクの作成や変更をきっかけに動くオートメーションルール
+
+**Wiki とコンテンツ**
+
+- ページツリー、目次、更新履歴、再読み込みでも消えない下書き、競合保護を備えた Markdown Wiki（[Wiki 編集](./docs/editor-lossless.md)）
+- タスク説明、コメント、Wikiページを Markdown 保存のリッチエディタで編集
+- タスクと Wiki ページへの画像・軽量動画のアップロード（ペースト/ドロップにも対応）
+
+**メンバーと権限**
+
+- メール（Cloudflare Email Service）で組織に招待し、組織のメンバーをプロジェクトに追加
+- 組織ロール（owner、admin、member）とプロジェクトロール（admin、editor、viewer）を、すべての API ルートで判定
+- メンバーごとの詳細ページ（所属プロジェクトの一覧）
+- Cloudflare Access によるサインインと、Remote MCP 用の API トークン
+
+**連携**
+
+- GitHub リポジトリの Issue、コメント、Pull Request の同期
+- 外部の JSON をタスクに変える、トークン付きの汎用 Webhook エンドポイント
+- Slack、Lark、汎用 Webhook への通知送信
+- 宣言した権限・フック・ルート・専用ストレージを持つファーストパーティプラグイン
+- `POST /mcp` の [Remote MCP](./docs/mcp.md): AIエージェントがプロジェクト、タスク、コメント、Wiki を読み書き
+
+**アプリ**
+
+- オフラインのアプリシェルと更新通知に対応した PWA としてインストール可能
+- 18ロケール対応: `ar`、`de`、`en`、`es-419`、`es-ES`、`eu`、`fa`、`fr`、`id`、`ja`、`ko`、`nb`、`pl`、`pseudo`、`pt-BR`、`th`、`zh-CN`、`zh-TW`。アラビア語とペルシャ語は RTL レイアウト
 
 ## 詳細ドキュメント
 
-- [開発者向け](./docs/development.md)
-- [デプロイ](./docs/deployment.md)
+- [開発](./docs/development.md)
+- [デプロイ](./docs/deployment.md)、[ブラウザだけでデプロイする](./docs/setup-browser.md)
+- [データベース（D1 と PostgreSQL）](./docs/database.md)
+- [運用](./docs/operations.md)
 - [アーキテクチャ](./docs/architecture.md)
+- [デザインシステム](./docs/design.md)
+- [Remote MCP](./docs/mcp.md)
 
 ## GitHub同期
 
@@ -66,29 +96,22 @@ UIで作成したGeneric Webhook tokenは一度だけ表示されます。外部
 
 ## フロントエンド
 
-管理画面は `apps/web` の React/Vite app です。
-
-- プロジェクト切替、サマリー指標、タスク一覧、コメントパネル
-- 依存関係ラベル付きの簡易ガント/計画ビュー
-- タスク説明、コメント、Wikiページ向けの Lexical-powered Markdown editor
-- Wikiページ一覧、メディア添付、revision一覧
-- GitHub event、Generic Webhook endpoint、通知チャンネル、アプリ内通知を扱う連携ビュー
-- 18ロケール対応の言語セレクタ
+Web アプリは `apps/web` の React/Vite アプリで、Feature-Sliced Design（app、pages、widgets、features、entities、shared）で構成しています。見た目はすべて `packages/ui` のコンポーネントライブラリ（Tailwind CSS v4）にまとめ、ページはそれを組み合わせるだけです。色・文字・余白・状態表示などの決まりは [docs/design.md](./docs/design.md) にあります。
 
 言語設定は `localStorage` の `projectflare.locale` に保存します。
 
 ## デプロイ
 
-ProjectFlare は `wrangler.toml` に定義した Cloudflare resource binding と Wrangler でデプロイします。標準の OSS フローでは Terraform や setup shell は必須にしません。
+ProjectFlare は `wrangler.toml` に定義した Cloudflare resource binding と Wrangler でデプロイします。標準の OSS フローでは Terraform や setup shell は必須にしません。`pnpm deploy:cloudflare` がリソースの確認・作成、マイグレーション、デプロイ、`/api/health` の確認までを行います。フォークしたリポジトリを Workers Builds につなげば、ブラウザだけでデプロイと自動更新ができます。
 
-D1、R2、Queues、Access、secrets、migration、deploy command は [デプロイドキュメント](./docs/deployment.md) を参照してください。
+D1、R2、Queues、Access、secrets、migration、deploy command は [デプロイドキュメント](./docs/deployment.md) を、D1 の代わりに PostgreSQL を使う場合は [データベース](./docs/database.md) を参照してください。
 
 ## Generic Webhook
 
-以下にJSONをPOSTすると、指定プロジェクトにタスクを作成できます。
+プロジェクトの連携画面に表示されるエンドポイントの URL に、トークンを `Authorization: Bearer <token>` か `X-ProjectFlare-Token` に付けて JSON を POST すると、そのプロジェクトにタスクを作成できます。
 
 ```txt
-/api/webhooks/generic/:projectId
+/api/webhooks/generic/:endpointId
 ```
 
 例:
@@ -100,12 +123,12 @@ D1、R2、Queues、Access、secrets、migration、deploy command は [デプロ�
   "source": "stripe",
   "priority": "urgent",
   "dueDate": "2026-06-18",
-  "assignee": "ops@example.com",
-  "labels": ["support", "billing"],
   "externalUrl": "https://example.com/cases/123"
 }
 ```
 
+読み取る項目は `title`、`description`、`priority`（`low`、`medium`、`high`、`urgent`）、`dueDate`（または `due_on`）、`source`、`externalUrl`（または `external_url`）です。payload 全体は Webhook イベントとして保存されます。
+
 ## 作らないもの
 
-初期段階では、Jira、Linear、Notion、Redmineの完全代替は目指しません。ProjectFlareは、機能量よりも「Cloudflareだけで運用できる軽さ」と「GitHub、Webhook、Wiki、ガントをつなぐ補助レイヤー」であることを優先します。
+Jira、Linear、Notion、Redmine の完全代替は目指しません。ProjectFlare は、機能量よりも「Cloudflare だけで運用できる軽さ」と「タスク、GitHub、Webhook、Wiki、ガント、AIエージェントをつなぐレイヤー」であることを優先します。
