@@ -2,93 +2,116 @@
 
 面向小团队的 Cloudflare 原生轻量项目管理 OSS。
 
-ProjectFlare 是一个轻量项目 OS，设计运行在 Cloudflare Workers、D1、R2、Queues 和 Zero Trust 上。它面向希望在不运维 VPS、Docker 主机、PostgreSQL、Redis、Nginx 或证书的情况下，统一管理任务、甘特计划、Wiki、GitHub/Webhook 输入、多语言管理界面以及未来 MCP 访问的团队。
+ProjectFlare 是一个面向小团队的轻量项目 OS，运行在 Cloudflare Workers、R2、Queues 和 Access 上，数据库可选 Cloudflare D1 或（通过 Hyperdrive 连接的）PostgreSQL。无需运维 VPS、Docker 主机、Redis、Nginx 或证书，即可为小团队提供任务、看板、甘特图与路线图规划、Wiki、收件箱、GitHub 与 Webhook 接入，以及面向 AI agent 的 Remote MCP 端点。
 
-ProjectFlare 不试图一次性替代 Jira、Linear、Notion、Redmine 或 OpenProject。目标是一个小型 Cloudflare 原生运营层，让工程师、非工程师、Webhook、GitHub 和 AI agent 都能看到同一份项目信息。
+ProjectFlare 并不试图一次性替代 Jira、Linear、Notion、Redmine 或 OpenProject。目标是一个小型的 Cloudflare 原生运营层，让工程师、非工程师、Webhook、GitHub 和 AI agent 都能看到项目工作。
 
 ## 定位
 
 - GitHub：实现跟踪
-- ProjectFlare：项目跟踪和交付状态
+- ProjectFlare：项目跟踪与交付状态
 - Wiki：规格、背景、决策和运行手册
-- Gantt：计划和依赖可视化
-- Webhooks：外部系统输入
-- MCP：未来的 AI agent 操作接口
+- 甘特图与路线图：按项目及跨项目的日程与依赖关系
+- Webhook：来自外部系统的接入
+- MCP：AI agent 的操作入口
 
 ## 功能
 
-- 通过 Cloudflare 托管的管理 UI 管理工作区和项目
-- 创建带有状态、优先级、负责人、分类、标签、里程碑、日期、进度和父任务的任务
-- 管理项目专属任务状态，包括颜色、顺序、完成/归档语义
-- 跟踪嵌套任务、依赖、状态指标、看板式视图和简单甘特式计划视图
-- 最新优先的任务评论，支持限制加载和长文本展开
-- 使用 Markdown 支持的富文本编辑器编写任务描述、任务评论和 Wiki 页面
-- 将图片和轻量视频上传到任务和 Wiki 页面
-- 将已上传媒体作为 Markdown 插入评论或 Wiki 页面
-- 在评论/Wiki 编辑器中粘贴或拖放图片/视频并自动上传和插入
-- 创建和编辑带修订历史的 Markdown Wiki 页面
-- 连接 GitHub 仓库并接收 issue、comment、pull request webhook 事件
-- 创建带 token 的 Generic Webhook endpoint，将外部 JSON 转换为任务
-- 发送应用内通知以及 Slack、Lark 或 Generic Webhook 外发通知
-- 安装声明 capability、hook、route 和 plugin-scoped storage 的 first-party plugin
-- 将管理 UI 安装为 PWA，支持离线 app shell fallback 和更新通知
-- 管理 UI 支持 18 个 locale：`ar`, `de`, `en`, `es-419`, `es-ES`, `eu`, `fa`, `fr`, `id`, `ja`, `ko`, `nb`, `pl`, `pseudo`, `pt-BR`, `th`, `zh-CN`, `zh-TW`
-- 支持阿拉伯语和波斯语 RTL 布局
+**跨项目工作**
+
+- 我的任务：跨项目列出分配给你的所有任务，可按截止日期或项目分组，并显示本周日程
+- 路线图：在一条时间线上展示所有项目的进度、状态和里程碑
+- 收件箱：当任务分配给你、有人评论你的任务或有人 `@mention` 你时收到通知
+- 通过命令面板（`⌘K` / `Ctrl+K`）随处搜索和跳转
+
+**项目与任务**
+
+- 形如 `PF-142` 的任务编号：每个项目有一个简短的 key，并为任务编号
+- 任务包含状态、优先级、负责人、分类、标签、里程碑、开始与截止日期、进度和父任务
+- 支持搜索、筛选、排序和分组（状态、里程碑、分类、负责人）的列表，条件保存在 URL 中
+- 侧边面板中的任务详情：就地编辑属性、子任务清单、依赖关系、GitHub 链接、评论和变更历史
+- 支持拖放的看板，以及支持依赖关系、拖动改期和键盘操作的甘特图
+- 项目概览：进度、逾期工作、里程碑、成员工作量和流程指标（前置时间、周期时间、重新打开）
+- 项目专属的任务状态，可设置颜色、顺序以及完成/归档语义
+- 在任务创建或变更时触发的自动化规则
+
+**Wiki 与内容**
+
+- 带页面树、大纲、修订历史、刷新后仍保留的草稿以及冲突保护的 Markdown Wiki（参见 [Wiki 编辑](./docs/editor-lossless.md)）
+- 用于任务描述、评论和 Wiki 页面的、以 Markdown 存储的富文本编辑器
+- 可向任务和 Wiki 页面上传图片和轻量视频，也支持粘贴或拖放
+
+**成员与访问**
+
+- 通过邮件（Cloudflare Email Service）邀请成员加入组织，并将组织成员添加到项目
+- 组织角色（owner、admin、member）和项目角色（admin、editor、viewer），在每个 API 路由上强制执行
+- 显示每位成员所在项目的成员页面
+- 通过 Cloudflare Access 登录；为 Remote MCP 端点提供 API token
+
+**集成**
+
+- 同步 GitHub 仓库的 issue、评论和 Pull Request
+- 将外部 JSON 转换为任务的、带 token 的通用 Webhook 端点
+- 向 Slack、Lark 或通用 Webhook 发送通知
+- 声明了权限、hook、路由和插件专属存储的第一方插件
+- 位于 `POST /mcp` 的 [Remote MCP](./docs/mcp.md)：AI agent 可读取和修改项目、任务、评论和 Wiki 页面
+
+**应用**
+
+- 可作为 PWA 安装，带离线应用外壳和更新通知
+- 18 种语言区域：`ar`、`de`、`en`、`es-419`、`es-ES`、`eu`、`fa`、`fr`、`id`、`ja`、`ko`、`nb`、`pl`、`pseudo`、`pt-BR`、`th`、`zh-CN` 和 `zh-TW`，阿拉伯语和波斯语使用 RTL 布局
 
 ## 文档
 
-- [Development](./docs/development.md)
-- [Deployment](./docs/deployment.md)
-- [Architecture](./docs/architecture.md)
+- [开发](./docs/development.md)
+- [部署](./docs/deployment.md) 和 [从浏览器部署](./docs/setup-browser.md)
+- [数据库（D1 与 PostgreSQL）](./docs/database.md)
+- [运维](./docs/operations.md)
+- [架构](./docs/architecture.md)
+- [设计系统](./docs/design.md)
+- [Remote MCP](./docs/mcp.md)
 
 ## GitHub 同步
 
 - 将 GitHub 仓库关联到 ProjectFlare 项目
 - 在 `/api/github/webhook` 接收 GitHub Webhook
-- 配置 `GITHUB_WEBHOOK_SECRET` 时验证 `X-Hub-Signature-256`
-- 通过 Cloudflare Queues 处理 GitHub webhook
-- 将 GitHub issues 同步为任务
-- 将 GitHub issue comments 同步为任务评论
-- 当 PR 正文包含 GitHub issue URL 时，通过 pull request 事件更新关联任务
+- 配置了 `GITHUB_WEBHOOK_SECRET` 时校验 `X-Hub-Signature-256`
+- 通过 Cloudflare Queues 排队处理 GitHub Webhook
+- 将 GitHub issue 同步为任务
+- 将 GitHub issue 评论同步为任务评论
+- 当 PR 正文包含 GitHub issue URL 时，根据 Pull Request 事件更新关联任务
 
-本地开发中 GitHub webhook secret 是可选的。生产环境中请将 `GITHUB_WEBHOOK_SECRET` 设置为 Worker secret。
+本地开发时，GitHub Webhook secret 是可选的。生产环境中请将 `GITHUB_WEBHOOK_SECRET` 设置为 Worker secret。
 
-## Webhook 和通知
+## Webhook 与通知
 
-- 为每个项目创建带 token 的 Generic Webhook endpoint
+- 为每个项目创建带 token 的通用 Webhook 端点
 - 接受 `Authorization: Bearer <token>` 或 `X-ProjectFlare-Token`
-- 为 endpoint 应用简单的 `source` 和默认优先级映射
-- 为 Webhook 任务、评论、GitHub issue/comment/PR 事件保存应用内通知
-- 为 Generic Webhook、Slack 或 Lark 兼容 URL 添加外发通知频道
-- 向配置的频道发送 Slack Incoming Webhook block payload 或紧凑 JSON payload
+- 为 `source` 和默认优先级应用简单的端点映射
+- 为 Webhook 任务、评论以及 GitHub issue/评论/PR 事件保存应用内通知
+- 为通用 Webhook、Slack 或 Lark 兼容 URL 添加外发通知渠道
+- 向已配置的渠道发送 Slack Incoming Webhook block payload 或精简的 JSON payload
 
-在 UI 中创建的 Generic Webhook token 只显示一次。请保存到发送任务的外部系统中。
+在 UI 中创建的通用 Webhook 端点只会显示一次 token。请将其保存在要向 ProjectFlare 发送任务的外部系统中。
 
 ## 前端
 
-管理 UI 是 `apps/web` 下的 React/Vite 应用。
-
-- 项目切换器、摘要指标、任务表格和评论面板
-- 带依赖标签的简单甘特式计划视图
-- 用于任务描述、评论和 Wiki 页面的 Lexical Markdown 编辑器
-- Wiki 页面列表、媒体附件和修订列表
-- 管理 GitHub 事件、Generic Webhook endpoint、通知频道和应用内通知的集成视图
-- 覆盖当前支持 18 个 locale 的语言选择器
+Web 应用是位于 `apps/web` 的 React/Vite 应用，按 Feature-Sliced Design（app、pages、widgets、features、entities、shared）组织。所有视觉样式都在 `packages/ui` 组件库（Tailwind CSS v4）中，页面只负责组合这些组件。设计 token 和规则（颜色、字体、间距、状态）记录在 [docs/design.md](./docs/design.md) 中。
 
 语言选择保存在 `localStorage` 的 `projectflare.locale` 中。
 
 ## 部署
 
-ProjectFlare 使用 Wrangler 和 `wrangler.toml` 中声明的 Cloudflare 资源部署。默认 OSS 流程不需要 Terraform 或 setup shell script。
+ProjectFlare 使用 Wrangler 和 `wrangler.toml` 中声明的 Cloudflare 资源进行部署。默认的 OSS 流程不需要 Terraform 或安装 shell 脚本：`pnpm deploy:cloudflare` 会查找或创建资源、执行迁移、部署并检查 `/api/health`；fork 的仓库还可以借助 Workers Builds 直接在浏览器中部署和更新。
 
-D1、R2、Queues、Access、secrets、migrations 和 deploy commands 请参阅 [Deployment](./docs/deployment.md)。
+D1、R2、Queues、Access、secrets、迁移和部署命令请参见 [部署](./docs/deployment.md)；如需用 PostgreSQL 代替 D1，请参见 [数据库](./docs/database.md)。
 
-## Generic Webhook
+## 通用 Webhook
 
-POST JSON 到：
+将端点的 token 放在 `Authorization: Bearer <token>` 或 `X-ProjectFlare-Token` 中，向项目集成页面中显示的端点 URL POST JSON：
 
 ```txt
-/api/webhooks/generic/:projectId
+/api/webhooks/generic/:endpointId
 ```
 
 示例：
@@ -100,12 +123,12 @@ POST JSON 到：
   "source": "stripe",
   "priority": "urgent",
   "dueDate": "2026-06-18",
-  "assignee": "ops@example.com",
-  "labels": ["support", "billing"],
   "externalUrl": "https://example.com/cases/123"
 }
 ```
 
+ProjectFlare 会读取 `title`、`description`、`priority`（`low`、`medium`、`high`、`urgent`）、`dueDate`（或 `due_on`）、`source` 和 `externalUrl`（或 `external_url`）。完整的 payload 会随 Webhook 事件一起保存。
+
 ## 非目标
 
-ProjectFlare 早期范围刻意避免成为完整的 Jira、Linear、Notion 或 Redmine 克隆。优先级是一个 Cloudflare-only 的轻量基础，用低运维成本连接任务、GitHub、Wiki、甘特计划和 Webhook 输入。
+ProjectFlare 有意避免成为 Jira、Linear、Notion 或 Redmine 的完整克隆。优先目标是一个轻量的 Cloudflare 原生基础，以较低的运维负担连接任务、GitHub、Wiki 笔记、甘特图规划、Webhook 接入和 AI agent。
