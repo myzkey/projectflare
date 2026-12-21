@@ -63,6 +63,33 @@ export function useUpdateTask(projectId: string | null) {
   });
 }
 
+/** One change to several tasks: one request per project, the list updated at once and restored on failure. */
+export function useUpdateTasks(projectId: string | null) {
+  const queryClient = useQueryClient();
+  const key = taskKeys.list(projectId);
+  return useMutation({
+    mutationFn: ({ tasks, patch }: { tasks: Task[]; patch: Partial<Task> }) => {
+      const byProject = new Map<string, string[]>();
+      for (const task of tasks) byProject.set(task.project_id, [...(byProject.get(task.project_id) ?? []), task.id]);
+      return Promise.all([...byProject].map(([project, ids]) => api.updateTasks(project, ids, patch)));
+    },
+    onMutate: async ({ tasks, patch }) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<Task[]>(key);
+      const ids = new Set(tasks.map((task) => task.id));
+      queryClient.setQueryData<Task[]>(key, (current) =>
+        current?.map((item) => (ids.has(item.id) ? { ...item, ...patch } : item)),
+      );
+      return { previous };
+    },
+    onError: (_error, _variables, context) => queryClient.setQueryData(key, context?.previous),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: workspaceTasksKey });
+      return queryClient.invalidateQueries({ queryKey: projectKey(projectId) });
+    },
+  });
+}
+
 /** Creates a task, or replaces the fields of an existing one; resolves to the saved task. */
 export function useSaveTask(projectId: string | null) {
   const queryClient = useQueryClient();

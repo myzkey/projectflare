@@ -84,6 +84,7 @@ import {
   notifyProject,
   restoreWikiRevision,
   updateTask,
+  updateTasks,
   updateWikiPage,
 } from "./actions";
 import { handleMcpRequest } from "../mcp/mcp-route";
@@ -195,6 +196,8 @@ export const coreRoutes = {
   "GET /api/projects/:projectId/tasks": async ({ env, params }) => json(await listTasks(env, params.projectId)),
   "POST /api/projects/:projectId/tasks": async ({ request, env, access, params }) =>
     json(await createTask(env, params.projectId, await request.json(), restContext(access)), 201),
+  "PATCH /api/projects/:projectId/tasks": async ({ request, env, access, params }) =>
+    json(await updateTasks(env, params.projectId, await request.json(), restContext(access))),
   "GET /api/projects/:projectId/statuses": async ({ env, params }) =>
     json(await listTaskStatuses(env, params.projectId)),
   "POST /api/projects/:projectId/statuses": async ({ request, env, params }) =>

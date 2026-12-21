@@ -60,12 +60,14 @@ describe("API authorization", () => {
     expect(await status(viewer, "GET", "/api/tasks/tsk_1/comments")).toBe(200);
     expect(await status(viewer, "POST", "/api/projects/prj_1/tasks")).toBe(403);
     expect(await status(viewer, "PATCH", "/api/tasks/tsk_1")).toBe(403);
+    expect(await status(viewer, "PATCH", "/api/projects/prj_1/tasks")).toBe(403);
     expect(await status(viewer, "POST", "/api/tasks/tsk_1/comments")).toBe(403);
     expect(await status(viewer, "PATCH", "/api/wiki/page_1")).toBe(403);
   });
 
   it("lets editors change content but not settings or members", async () => {
     expect(await status(editor, "POST", "/api/projects/prj_1/tasks")).toBe(200);
+    expect(await status(editor, "PATCH", "/api/projects/prj_1/tasks")).toBe(200);
     expect(await status(editor, "POST", "/api/wiki/page_1/attachments")).toBe(200);
     expect(await status(editor, "POST", "/api/projects/prj_1/statuses")).toBe(403);
     expect(await status(editor, "GET", "/api/projects/prj_1/webhook-endpoints")).toBe(403);

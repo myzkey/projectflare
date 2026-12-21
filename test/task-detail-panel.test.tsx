@@ -149,12 +149,21 @@ describe("task list, board and detail panel", () => {
     expect(within(bar).getByText("2 selected")).toBeTruthy();
 
     fireEvent.change(within(bar).getByRole("combobox", { name: "Priority" }), { target: { value: "urgent" } });
-    await waitFor(() => {
-      expect(requests("PATCH", "/api/tasks/tsk_1")).toContainEqual({ priority: "urgent" });
-      expect(requests("PATCH", "/api/tasks/tsk_4")).toContainEqual({ priority: "urgent" });
-    });
+    // One request for all of them, not one per task.
+    await waitFor(() =>
+      expect(requests("PATCH", "/api/projects/prj_1/tasks")).toContainEqual({
+        taskIds: expect.arrayContaining(["tsk_1", "tsk_4"]),
+        patch: { priority: "urgent" },
+      }),
+    );
+    expect(requests("PATCH", "/api/tasks/tsk_1")).toEqual([]);
     fireEvent.change(within(bar).getByLabelText("Due date"), { target: { value: "2027-01-15" } });
-    await waitFor(() => expect(requests("PATCH", "/api/tasks/tsk_4")).toContainEqual({ dueOn: "2027-01-15" }));
+    await waitFor(() =>
+      expect(requests("PATCH", "/api/projects/prj_1/tasks")).toContainEqual({
+        taskIds: expect.arrayContaining(["tsk_1", "tsk_4"]),
+        patch: { dueOn: "2027-01-15" },
+      }),
+    );
 
     fireEvent.click(within(bar).getByRole("button", { name: "Clear the selection" }));
     expect(screen.queryByRole("region", { name: "Change the selected tasks" })).toBeNull();

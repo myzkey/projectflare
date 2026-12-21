@@ -198,6 +198,8 @@ const rules = {
   "POST /api/projects/:projectId/notifications": project("editor"),
   "GET /api/projects/:projectId/tasks": project("viewer"),
   "POST /api/projects/:projectId/tasks": project("editor"),
+  // One change to several tasks; the route also checks that every task belongs to the project.
+  "PATCH /api/projects/:projectId/tasks": project("editor"),
   "GET /api/projects/:projectId/statuses": project("viewer"),
   "POST /api/projects/:projectId/statuses": project("admin"),
   "PATCH /api/projects/:projectId/statuses/:statusId": project("admin"),

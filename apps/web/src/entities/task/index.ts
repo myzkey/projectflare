@@ -6,6 +6,7 @@ export {
   useTaskStatuses,
   useTasks,
   useUpdateTask,
+  useUpdateTasks,
 } from "./api/task-queries";
 export { taskHistoryKey, useTaskHistory } from "./api/task-history-queries";
 export { useWorkspaceTasks, type WorkspaceTaskFilter, workspaceTasksKey } from "./api/workspace-task-queries";

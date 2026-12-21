@@ -3,6 +3,7 @@
  * Both call these, so the business flow (plugin hooks, notifications, demo fallbacks) exists once.
  * Authorization is not checked here: callers run `authorizeApiRoute` (REST) or the same rule via the MCP executor.
  */
+import { ApplicationError } from "@projectflare/core/domain/errors";
 import { notifyCommentUseCase, notifyTaskAssignedUseCase } from "@projectflare/core/application/usecases/manage-inbox";
 import { assignableUserIdUseCase } from "@projectflare/core/application/usecases/manage-members";
 import { notifyProjectUseCase } from "@projectflare/core/application/usecases/manage-notifications";
@@ -52,7 +53,7 @@ import { scheduleAutomations } from "../automation/automation-runner";
 import type { RequestAccess } from "./access-control";
 import { demoComments, demoDependencies, demoProjects, demoTasks, demoWikiPages, demoWikiRevisions } from "./demo-data";
 import type { TaskComment } from "./types";
-import { projectWorkspaceId, taskProjectId } from "../../infrastructure/database/repositories/lookups";
+import { projectWorkspaceId, taskProjectId, taskProjectIds } from "../../infrastructure/database/repositories/lookups";
 import { hasDatabase } from "../../infrastructure/database/database";
 
 /** The projects the user can open, each with the user's role there (my_role). */
@@ -249,6 +250,34 @@ export async function updateTask(env: Env, taskId: string, input: unknown, conte
   await scheduleAutomations(env, task.project_id, task.id, events);
   if (events.some((event) => event.field === "assignee_user_id")) await notifyAssigned(env, task, context);
   return task;
+}
+
+/** The most tasks that one bulk change may touch. */
+export const bulkTaskLimit = 100;
+
+/**
+ * Applies one change to several tasks of a project: `{ taskIds, patch }`, the patch as for one task. Every task
+ * is checked to belong to the project before any is changed; each is then changed as on its own (history,
+ * automations, notifications), with one operation id for all of them. Not atomic: a task that fails stops the rest.
+ */
+export async function updateTasks(env: Env, projectId: string, input: unknown, context?: ChangeContext) {
+  const body = (input ?? {}) as { taskIds?: unknown; patch?: unknown };
+  const taskIds = Array.isArray(body.taskIds)
+    ? [...new Set(body.taskIds.filter((id): id is string => typeof id === "string" && id !== ""))]
+    : [];
+  if (!taskIds.length) throw new ApplicationError("task_ids_required", 400);
+  if (taskIds.length > bulkTaskLimit) throw new ApplicationError("too_many_tasks", 400, { limit: bulkTaskLimit });
+  if (!body.patch || typeof body.patch !== "object" || Array.isArray(body.patch)) {
+    throw new ApplicationError("task_patch_required", 400);
+  }
+  if (hasDatabase(env)) {
+    // The route checked the caller's role in this project only: a task of another project is not found.
+    const owners = await taskProjectIds(env, taskIds);
+    if (taskIds.some((id) => owners.get(id) !== projectId)) throw new ApplicationError("task_not_found", 404);
+  }
+  const tasks = [];
+  for (const taskId of taskIds) tasks.push(await updateTask(env, taskId, body.patch, context));
+  return tasks;
 }
 
 /** Tells the new assignee (in their inbox) unless they assigned the task themselves. */

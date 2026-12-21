@@ -1,7 +1,7 @@
 import { InlineSelect, Input, SelectionBar } from "@projectflare/ui";
 import { useState } from "react";
 import { AssigneeOptions, useAssigneeName } from "@/entities/member";
-import { priorities, taskNs, useStatusLabel, useTaskStatuses, useUpdateTask } from "@/entities/task";
+import { priorities, taskNs, useStatusLabel, useTaskStatuses, useUpdateTasks } from "@/entities/task";
 import type { Task, TaskPriority } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
@@ -20,13 +20,14 @@ export function BulkTaskBar(props: { projectId: string | null; tasks: Task[]; on
   const statuses = useTaskStatuses(props.projectId);
   const statusLabel = useStatusLabel();
   const assigneeName = useAssigneeName(props.projectId);
-  const updateTask = useUpdateTask(props.projectId);
+  const updateTasks = useUpdateTasks(props.projectId);
   // The date field shows what was typed until it is a whole date, then empties for the next change.
   const [due, setDue] = useState("");
 
   const apply = (patch: Partial<Task>) => {
     const tasks = props.tasks;
-    void Promise.all(tasks.map((task) => updateTask.mutateAsync({ task, patch })))
+    void updateTasks
+      .mutateAsync({ tasks, patch })
       .then(() => notify.success(t("updated", { count: tasks.length })))
       .catch(notify.error);
   };
