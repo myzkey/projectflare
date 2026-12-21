@@ -60,7 +60,7 @@ import { createUserUseCasePorts } from "../../infrastructure/database/repositori
 import { createWebhookEndpointUseCasePorts } from "../../infrastructure/database/repositories/webhook-endpoint-repository";
 import { type Env, isDevelopmentMode } from "../../infrastructure/cloudflare/env";
 import { getOrCreateAccessUser } from "../../infrastructure/cloudflare/identity/access-user";
-import { renderApp } from "../ui/app";
+import { missingAssetsPage } from "../ui/missing-assets";
 import { authorizeApiRoute, createRequestAccess, isPublicApiRoute, type RequestAccess } from "./access-control";
 import { demoGitHubRepositories, demoWebhookEndpoints, demoWorkspaces } from "./demo-data";
 import {
@@ -121,7 +121,8 @@ async function handleFetch(request: Request, env: Env): Promise<Response> {
     if (path === "/mcp") return handleMcpRequest(request, env);
     if (!path.startsWith("/api/")) {
       if (env.ASSETS) return env.ASSETS.fetch(request);
-      if (path === "/") return htmlResponse(renderApp());
+      // Without the built app (ASSETS), the page says how to build it.
+      if (path === "/") return htmlResponse(missingAssetsPage(), 503);
     }
     if (path === "/api/health") return healthResponse(env);
     const access = isPublicApiRoute(request.method, path)
