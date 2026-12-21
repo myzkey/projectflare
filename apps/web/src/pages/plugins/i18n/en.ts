@@ -23,4 +23,5 @@ export const pluginsEn = {
   hookCount_one: "{{count}} hook",
   routeCount_one: "{{count}} route",
   storageCount_one: "{{count}} store",
+  noneInstalled: "Plugins you install show up here.",
 } as const satisfies TranslationOf<typeof pluginsJa>;

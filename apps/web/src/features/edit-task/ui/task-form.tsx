@@ -1,7 +1,18 @@
-import { Button, Field, FieldRow, Form, Inline, Input, MarkdownEditor, Panel, Select, Stack } from "@projectflare/ui";
+import {
+  Button,
+  Field,
+  FieldRow,
+  Form,
+  Inline,
+  Input,
+  MarkdownEditor,
+  PageColumn,
+  Panel,
+  Select,
+} from "@projectflare/ui";
 import { ArrowLeft, Pencil, Plus, Save } from "lucide-react";
 import { useQueryState } from "nuqs";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { AssigneeOptions } from "@/entities/member";
 import {
   flattenTasks,
@@ -40,9 +51,14 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
     milestones: useMemo(() => uniqueTaskValues(tasks, "milestone_name"), [tasks]),
   };
   const cancel = () => window.history.back();
+  // Start and due are checked together: a due date before the start is shown on the due field and not sent.
+  const [edited, setEdited] = useState<{ start?: string; due?: string }>({});
+  const start = edited.start ?? task?.starts_on?.slice(0, 10) ?? "";
+  const due = edited.due ?? task?.due_on?.slice(0, 10) ?? "";
+  const dueError = start && due && due < start ? t("dueBeforeStart") : null;
 
   return (
-    <Stack gap="md">
+    <PageColumn>
       <div>
         <Button variant="ghost" size="sm" icon={<ArrowLeft />} onClick={cancel}>
           {commonT("cancel")}
@@ -53,6 +69,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           key={`${task?.id ?? "new"}-${statuses.length}`}
           onSubmit={(event) => {
             event.preventDefault();
+            if (dueError) return;
             saveTask.mutate(
               { taskId: task?.id ?? null, values: readTaskForm(event.currentTarget) },
               {
@@ -112,10 +129,21 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </FieldRow>
           <FieldRow>
             <Field label={taskT("field.start")}>
-              <Input name="startsOn" type="date" defaultValue={task?.starts_on?.slice(0, 10) ?? ""} />
+              <Input
+                name="startsOn"
+                type="date"
+                defaultValue={task?.starts_on?.slice(0, 10) ?? ""}
+                onChange={(event) => setEdited({ ...edited, start: event.currentTarget.value })}
+              />
             </Field>
-            <Field label={taskT("field.due")}>
-              <Input name="dueOn" type="date" defaultValue={task?.due_on?.slice(0, 10) ?? ""} />
+            <Field label={taskT("field.due")} error={dueError}>
+              <Input
+                name="dueOn"
+                type="date"
+                defaultValue={task?.due_on?.slice(0, 10) ?? ""}
+                aria-invalid={dueError ? true : undefined}
+                onChange={(event) => setEdited({ ...edited, due: event.currentTarget.value })}
+              />
             </Field>
           </FieldRow>
           <FieldRow>
@@ -157,12 +185,12 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
             <Button variant="secondary" onClick={cancel}>
               {commonT("cancel")}
             </Button>
-            <Button type="submit" icon={task ? <Save /> : <Plus />}>
+            <Button type="submit" icon={task ? <Save /> : <Plus />} disabled={saveTask.isPending}>
               {task ? commonT("save") : t("create")}
             </Button>
           </Inline>
         </Form>
       </Panel>
-    </Stack>
+    </PageColumn>
   );
 }

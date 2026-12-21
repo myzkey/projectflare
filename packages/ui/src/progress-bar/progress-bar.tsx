@@ -12,7 +12,7 @@ export function ProgressBar({ value: rawValue, width = "compact", caption }: Pro
   const value = Math.max(0, Math.min(100, Math.round(rawValue)));
   return (
     <div className={cn("grid w-full gap-1.5", width === "compact" ? "max-w-28 min-w-16" : "min-w-0")}>
-      <span className="flex justify-between gap-2 text-xs text-zinc-500 tabular-nums">
+      <span className="flex justify-between gap-2 text-sm text-zinc-500 tabular-nums">
         <span>{value}%</span>
         {caption && <span className="truncate">{caption}</span>}
       </span>

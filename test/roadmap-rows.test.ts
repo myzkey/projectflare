@@ -49,6 +49,39 @@ describe("roadmap rows", () => {
     expect(rows.every((row) => row.expanded === false)).toBe(true);
   });
 
+  it("says where each project stands and colours it by `colorOf`", () => {
+    const rows = roadmapRows(projects, tasks, new Set(), "2026-12-22", (id) => `color-${id}`);
+    expect(rows.map((row) => [row.id, row.state, row.color])).toEqual([
+      ["project:alpha", "late", "color-alpha"],
+      ["project:beta", "notStarted", "color-beta"],
+      ["project:empty", "notStarted", "color-empty"],
+    ]);
+    const states = (fields: Partial<Task>[], dates: Partial<Project> = {}) =>
+      roadmapRows(
+        [project("p", dates)],
+        fields.map((field, index) => task(`t${index}`, "p", field)),
+        new Set(),
+        "2026-12-22",
+      )[0]?.state;
+    expect(states([{ status_is_done: 1 }, { status_is_done: 1 }])).toBe("done");
+    expect(states([{ due_on: "2026-12-20" }, { status_is_done: 1 }])).toBe("atRisk");
+    expect(states([{ starts_on: "2026-12-01", due_on: "2027-01-10" }, { status_is_done: 1 }])).toBe("onTrack");
+  });
+
+  it("gives an open project's milestones its colour and the share of their tasks done", () => {
+    const withMilestone = [
+      ...tasks,
+      task("a4", "alpha", {
+        milestone_id: "m1",
+        milestone_name: "Beta",
+        milestone_due_on: "2026-12-08",
+        status_is_done: 1,
+      }),
+    ];
+    const rows = roadmapRows(projects, withMilestone, new Set(["alpha"]), "2026-12-22", () => "blue");
+    expect(rows.find((row) => row.id === "milestone:m1")).toMatchObject({ progress: 50, done: false, color: "blue" });
+  });
+
   it("shows an open project's milestones, then its scheduled tasks by start", () => {
     const rows = roadmapRows(projects, tasks, new Set(["alpha"]), "2026-12-22");
     expect(rows.map((row) => [row.id, row.kind, row.depth])).toEqual([

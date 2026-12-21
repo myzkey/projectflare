@@ -2,15 +2,15 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../lib/cn";
 
 const variantClass = {
-  primary: "border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-800",
-  secondary: "border-zinc-300 bg-white text-zinc-800 hover:border-zinc-400 hover:bg-zinc-50",
-  ghost: "border-transparent bg-transparent text-zinc-600 shadow-none hover:bg-zinc-100 hover:text-zinc-900",
-  danger: "border-red-200 bg-white text-red-600 hover:bg-red-50",
+  primary: "border-ink bg-ink text-white hover:bg-zinc-800",
+  secondary: "border-control bg-surface text-fg shadow-[0_1px_0_rgb(28_28_26/0.04)] hover:bg-hover",
+  ghost: "border-transparent bg-transparent text-fg-muted hover:bg-todo-bg hover:text-fg",
+  danger: "border-[#f1c4be] bg-surface text-danger hover:bg-danger-bg",
 } as const;
 
 const sizeClass = {
-  sm: "h-8 gap-1.5 px-2.5 text-[13px] [&_svg]:size-3.5",
-  md: "h-9 gap-2 px-3.5 text-sm [&_svg]:size-4",
+  sm: "h-7 gap-1.5 px-2.5 text-sm [&_svg]:size-3.5",
+  md: "h-8 gap-1.5 px-3 text-base [&_svg]:size-[15px]",
 } as const;
 
 export type ButtonVariant = keyof typeof variantClass;
@@ -27,7 +27,7 @@ export type ButtonProps = Omit<ComponentProps<"button">, "className" | "style" |
 };
 
 export const buttonBaseClass =
-  "inline-flex max-w-full min-w-0 shrink-0 cursor-pointer items-center justify-center rounded-md border font-medium whitespace-nowrap shadow-xs outline-none transition focus-visible:ring-3 focus-visible:ring-brand-500/25 disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0";
+  "inline-flex max-w-full min-w-0 shrink-0 cursor-pointer items-center justify-center rounded-md border leading-none font-medium whitespace-nowrap transition disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0";
 
 export function Button({
   children,

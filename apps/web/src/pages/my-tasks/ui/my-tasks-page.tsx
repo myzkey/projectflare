@@ -1,13 +1,20 @@
 import {
-  Badge,
+  Button,
+  DayBars,
   EmptyState,
-  FieldRow,
+  GroupSection,
+  IdLabel,
+  Inline,
+  KpiItem,
+  KpiStrip,
   Panel,
   RowTitle,
   SegmentedControl,
   SegmentedItem,
   Select,
+  SplitLayout,
   Stack,
+  Swatch,
   Table,
   TableBody,
   TableCell,
@@ -18,19 +25,33 @@ import {
   Text,
   Toast,
 } from "@projectflare/ui";
-import { ListTodo } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
-import { useMemo } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useWorkspaceMembers } from "@/entities/member";
-import { useProjects, useSession } from "@/entities/project";
-import { type DueGroup, DueDate, groupTasksByDue, TaskChips, taskNs, useWorkspaceTasks } from "@/entities/task";
+import { projectColor, useProjects, useSession } from "@/entities/project";
+import {
+  type DueGroup,
+  DueDate,
+  dueGroupOf,
+  dueThisWeek,
+  groupTasksByDue,
+  groupTasksByProject,
+  taskNs,
+  useWorkspaceTasks,
+} from "@/entities/task";
 import { PrioritySelect } from "@/features/change-task-priority";
 import { StatusSelect } from "@/features/change-task-status";
+import type { Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
+import { formatShortDate } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
+import { MentionsPanel } from "@/widgets/mentions-panel";
 import { myTasksNs } from "../i18n";
+import { CompleteCheckbox } from "./complete-checkbox";
 
 const statuses = ["open", "all"] as const;
+const groupings = ["due", "project"] as const;
 const dueStates: Record<DueGroup, "overdue" | "soon" | "normal"> = {
   overdue: "overdue",
   today: "soon",
@@ -39,14 +60,17 @@ const dueStates: Record<DueGroup, "overdue" | "soon" | "normal"> = {
   noDate: "normal",
   done: "normal",
 };
+const groupTones = { overdue: "danger", today: "brand" } as const;
+/** Rows a group shows before "show more". */
+const groupLimit = 10;
 
 /**
- * Tasks across every project the person can see, grouped by when they are due: theirs by default, or anyone's
- * or one person's (?assignee=), open or all (?status=), in one project or all (?project=).
+ * Tasks across every project the person can see, grouped by when they are due or by project (?group=): theirs by
+ * default, or anyone's or one person's (?assignee=), open or all (?status=), in one project or all (?project=).
+ * Beside them, how the week looks.
  */
 export function MyTasksPage() {
-  const { t } = useAppTranslation(myTasksNs);
-  const { t: taskT } = useAppTranslation(taskNs);
+  const { t, locale } = useAppTranslation(myTasksNs);
   const { workspace } = useSession();
   const workspaceId = workspace?.id ?? null;
   const { projects } = useProjects();
@@ -54,130 +78,237 @@ export function MyTasksPage() {
   const [assignee, setAssignee] = useQueryState("assignee", parseAsString.withDefault("me"));
   const [status, setStatus] = useQueryState("status", parseAsStringLiteral(statuses).withDefault("open"));
   const [projectId, setProjectId] = useQueryState("project", parseAsString.withDefault(""));
+  const [grouping, setGrouping] = useQueryState("group", parseAsStringLiteral(groupings).withDefault("due"));
   const { tasks, truncated, isPending } = useWorkspaceTasks(workspaceId, { assignee, status });
   const shown = useMemo(
     () => (projectId ? tasks.filter((task) => task.project_id === projectId) : tasks),
     [tasks, projectId],
   );
-  const groups = useMemo(() => groupTasksByDue(shown), [shown]);
+  const byDue = useMemo(() => groupTasksByDue(shown), [shown]);
+  const byProject = useMemo(
+    () =>
+      groupTasksByProject(
+        shown,
+        projects.map((project) => project.id),
+      ),
+    [shown, projects],
+  );
+  const week = useMemo(() => dueThisWeek(shown), [shown]);
+  const count = (group: DueGroup) => byDue.find((entry) => entry.group === group)?.tasks.length ?? 0;
   const projectName = (id: string) => projects.find((project) => project.id === id)?.name ?? id;
   const mine = assignee === "me";
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
+
+  const table = (label: string, rows: Task[], showProject: boolean) => (
+    <TaskTable label={label} tasks={rows} showProject={showProject} showAssignee={!mine} projectName={projectName} />
+  );
 
   return (
-    <Stack gap="md">
-      <Panel
-        icon={<ListTodo />}
-        title={t("filters")}
-        meta={t("count", { count: shown.length })}
-        actions={
-          <SegmentedControl label={t("status")}>
-            {statuses.map((value) => (
-              <SegmentedItem key={value} active={status === value} onClick={() => void setStatus(value)}>
-                {t(value)}
-              </SegmentedItem>
-            ))}
-          </SegmentedControl>
+    <Stack gap="lg">
+      <Inline gap="sm" wrap={true}>
+        <SegmentedControl label={t("view")}>
+          {groupings.map((value) => (
+            <SegmentedItem key={value} active={grouping === value} onClick={() => void setGrouping(value)}>
+              {t(value === "due" ? "byDue" : "byProject")}
+            </SegmentedItem>
+          ))}
+        </SegmentedControl>
+        <SegmentedControl label={t("status")}>
+          {statuses.map((value) => (
+            <SegmentedItem key={value} active={status === value} onClick={() => void setStatus(value)}>
+              {t(value)}
+            </SegmentedItem>
+          ))}
+        </SegmentedControl>
+        <Select
+          aria-label={t("assignee")}
+          value={assignee}
+          onChange={(event) => void setAssignee(event.currentTarget.value)}
+        >
+          <option value="me">{t("me")}</option>
+          <option value="any">{t("anyone")}</option>
+          {members.map((member) => (
+            <option key={member.user_id} value={member.user_id}>
+              {member.name || member.email}
+            </option>
+          ))}
+        </Select>
+        <Select
+          aria-label={t("project")}
+          value={projectId}
+          onChange={(event) => void setProjectId(event.currentTarget.value || null)}
+        >
+          <option value="">{t("allProjects")}</option>
+          {projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </Select>
+        <Text size="xs" tone="subtle" numeric={true}>
+          {t("count", { count: shown.length })}
+        </Text>
+      </Inline>
+
+      <SplitLayout
+        aside={
+          <>
+            <Panel title={t("weekTitle")}>
+              <DayBars
+                label={t("weekTitle")}
+                items={week.map((day) => {
+                  const name = weekday.format(new Date(`${day.date}T00:00:00Z`));
+                  return {
+                    key: day.date,
+                    label: name,
+                    value: day.count,
+                    current: day.today,
+                    title: t("weekDay", { date: formatShortDate(day.date, locale), weekday: name, count: day.count }),
+                  };
+                })}
+              />
+            </Panel>
+            <MentionsPanel />
+          </>
         }
       >
-        <Text size="sm" tone="subtle">
-          {t("help")}
-        </Text>
-        <FieldRow>
-          <Select
-            aria-label={t("assignee")}
-            value={assignee}
-            onChange={(event) => void setAssignee(event.currentTarget.value)}
-          >
-            <option value="me">{t("me")}</option>
-            <option value="any">{t("anyone")}</option>
-            {members.map((member) => (
-              <option key={member.user_id} value={member.user_id}>
-                {member.name || member.email}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label={t("project")}
-            value={projectId}
-            onChange={(event) => void setProjectId(event.currentTarget.value || null)}
-          >
-            <option value="">{t("allProjects")}</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </Select>
-        </FieldRow>
+        <KpiStrip label={t("summary")}>
+          <KpiItem label={t("kpi.overdue")} value={count("overdue")} unit={t("tasksUnit")} tone="danger" />
+          <KpiItem label={t("kpi.today")} value={count("today")} unit={t("tasksUnit")} tone="brand" />
+          <KpiItem label={t("kpi.week")} value={count("today") + count("week")} unit={t("tasksUnit")} />
+          <KpiItem label={t("kpi.noDate")} value={count("noDate")} unit={t("tasksUnit")} />
+        </KpiStrip>
+
         {truncated && (
           <Toast tone="warning" live={true}>
             {t("truncated")}
           </Toast>
         )}
-        {!groups.length && !isPending && (
+        {!shown.length && !isPending && (
           <EmptyState>{mine && status === "open" ? t("emptyMine") : t("empty")}</EmptyState>
         )}
-      </Panel>
 
-      {groups.map(({ group, tasks: grouped }) => (
-        <Panel key={group} title={t(`group.${group}`)} meta={String(grouped.length)}>
-          <Table label={t(`group.${group}`)}>
-            <TableHead>
-              <TableHeaderCell primary={true}>{taskT("field.title")}</TableHeaderCell>
-              <TableHeaderCell width="md" hideWhenNarrow="sm">
-                {t("project")}
-              </TableHeaderCell>
-              <TableHeaderCell width="sm">{taskT("field.status")}</TableHeaderCell>
-              <TableHeaderCell width="xs" hideWhenNarrow="sm">
-                {taskT("field.priority")}
-              </TableHeaderCell>
-              {!mine && (
-                <TableHeaderCell width="md" hideWhenNarrow="md">
-                  {taskT("field.assignee")}
-                </TableHeaderCell>
-              )}
-              <TableHeaderCell width="xs">{taskT("field.due")}</TableHeaderCell>
-            </TableHead>
-            <TableBody>
-              {grouped.map((task) => (
-                <TableRow key={task.id} accentColor={task.status_color ?? undefined}>
-                  <TableCell primary={true}>
-                    <RowTitle
-                      title={task.title}
-                      onClick={() => navigate({ view: "task", projectId: task.project_id, taskId: task.id })}
-                    >
-                      <TaskChips task={task} hideAssignee={true} />
-                    </RowTitle>
-                  </TableCell>
-                  <TableCell hideWhenNarrow="sm" title={projectName(task.project_id)}>
-                    <Badge>{projectName(task.project_id)}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    <StatusSelect task={task} />
-                  </TableCell>
-                  <TableCell tight={true} hideWhenNarrow="sm">
-                    <PrioritySelect task={task} />
-                  </TableCell>
-                  {!mine && (
-                    <TableCell hideWhenNarrow="md" title={task.assignee_name || undefined}>
-                      {task.assignee_name ? (
-                        <Text size="sm" tone="muted" truncate={true}>
-                          {task.assignee_name}
-                        </Text>
-                      ) : (
-                        <TablePlaceholder />
-                      )}
-                    </TableCell>
-                  )}
-                  <TableCell>
-                    <DueDate value={task.due_on} state={dueStates[group]} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Panel>
-      ))}
+        {grouping === "due"
+          ? byDue.map(({ group, tasks: grouped }) => (
+              <GroupSection
+                key={group}
+                title={t(`group.${group}`)}
+                count={grouped.length}
+                tone={group === "overdue" || group === "today" ? groupTones[group] : "default"}
+                defaultOpen={group !== "done"}
+              >
+                <LimitedRows rows={grouped}>{(rows) => table(t(`group.${group}`), rows, !projectId)}</LimitedRows>
+              </GroupSection>
+            ))
+          : byProject.map(({ projectId: id, tasks: grouped }) => (
+              <GroupSection
+                key={id}
+                title={projectName(id)}
+                count={grouped.length}
+                leading={<Swatch color={projectColor(id)} />}
+              >
+                <LimitedRows rows={grouped}>{(rows) => table(projectName(id), rows, false)}</LimitedRows>
+              </GroupSection>
+            ))}
+      </SplitLayout>
     </Stack>
+  );
+}
+
+/** The first rows of a long group, with a button for the rest. */
+function LimitedRows({ rows, children }: { rows: Task[]; children(rows: Task[]): ReactNode }) {
+  const { t } = useAppTranslation(myTasksNs);
+  const [all, setAll] = useState(false);
+  const hidden = all ? 0 : Math.max(0, rows.length - groupLimit);
+  return (
+    <Stack gap="sm">
+      {children(hidden ? rows.slice(0, groupLimit) : rows)}
+      {hidden > 0 && (
+        <Inline>
+          <Button variant="ghost" size="sm" icon={<ChevronDown />} onClick={() => setAll(true)}>
+            {t("showMore", { count: hidden })}
+          </Button>
+        </Inline>
+      )}
+    </Stack>
+  );
+}
+
+function TaskTable(props: {
+  label: string;
+  tasks: Task[];
+  showProject: boolean;
+  showAssignee: boolean;
+  projectName(id: string): string;
+}) {
+  const { t } = useAppTranslation(myTasksNs);
+  const { t: taskT } = useAppTranslation(taskNs);
+  return (
+    <Table label={props.label}>
+      <TableHead>
+        <TableHeaderCell primary={true}>{taskT("field.title")}</TableHeaderCell>
+        {props.showProject && (
+          <TableHeaderCell width="md" hideWhenNarrow="sm">
+            {t("project")}
+          </TableHeaderCell>
+        )}
+        <TableHeaderCell width="sm">{taskT("field.status")}</TableHeaderCell>
+        <TableHeaderCell width="xs">{taskT("field.due")}</TableHeaderCell>
+        <TableHeaderCell width="xs" hideWhenNarrow="sm">
+          {taskT("field.priority")}
+        </TableHeaderCell>
+        {props.showAssignee && (
+          <TableHeaderCell width="md" hideWhenNarrow="md">
+            {taskT("field.assignee")}
+          </TableHeaderCell>
+        )}
+      </TableHead>
+      <TableBody>
+        {props.tasks.map((task) => (
+          <TableRow key={task.id}>
+            <TableCell primary={true}>
+              <Inline gap="sm">
+                <CompleteCheckbox key={`${task.id}-${task.status}`} task={task} />
+                {task.task_key && <IdLabel>{task.task_key}</IdLabel>}
+                <RowTitle
+                  title={task.title}
+                  onClick={() => navigate({ view: "task", projectId: task.project_id, taskId: task.id })}
+                />
+              </Inline>
+            </TableCell>
+            {props.showProject && (
+              <TableCell hideWhenNarrow="sm" title={props.projectName(task.project_id)}>
+                <Inline gap="sm">
+                  <Swatch color={projectColor(task.project_id)} size="sm" />
+                  <Text size="xs" tone="muted" truncate={true}>
+                    {props.projectName(task.project_id)}
+                  </Text>
+                </Inline>
+              </TableCell>
+            )}
+            <TableCell>
+              <StatusSelect task={task} />
+            </TableCell>
+            <TableCell>
+              <DueDate value={task.due_on} state={dueStates[dueGroupOf(task)]} />
+            </TableCell>
+            <TableCell tight={true} hideWhenNarrow="sm">
+              <PrioritySelect task={task} />
+            </TableCell>
+            {props.showAssignee && (
+              <TableCell hideWhenNarrow="md" title={task.assignee_name || undefined}>
+                {task.assignee_name ? (
+                  <Text size="xs" tone="muted" truncate={true}>
+                    {task.assignee_name}
+                  </Text>
+                ) : (
+                  <TablePlaceholder />
+                )}
+              </TableCell>
+            )}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }

@@ -93,6 +93,8 @@ export type Project = {
   name: string;
   /** The project's name in URLs (/projects/:slug). */
   slug: string;
+  /** The start of its tasks' keys (PF-142): 2–6 uppercase letters or digits, unique in the organization. */
+  key?: string | null;
   description: string | null;
   status: string;
   starts_on: string | null;
@@ -143,6 +145,14 @@ export type Task = {
   due_on: string | null;
   progress: number;
   source: string | null;
+  github_issue_url?: string | null;
+  completed_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  /** Its number within the project. */
+  number?: number | null;
+  /** How people refer to it: the project's key and its number, e.g. "PF-142". */
+  task_key?: string | null;
 };
 
 export type TaskDependency = {
@@ -179,6 +189,8 @@ export type Attachment = {
 export type WikiPage = {
   id: string;
   project_id: string;
+  /** The page it sits under in the wiki's tree; null at the top. */
+  parent_page_id?: string | null;
   title: string;
   slug: string;
   body_markdown: string;
@@ -235,6 +247,30 @@ export type Notification = {
   read_at: string | null;
   created_at: string;
 };
+
+/** Something in the signed-in person's inbox: a task assigned to them, a comment on it, or a mention. */
+export type InboxNotification = {
+  id: string;
+  workspace_id: string;
+  kind: "assigned" | "commented" | "mentioned";
+  project_id: string;
+  project_name: string | null;
+  project_slug: string | null;
+  task_id: string;
+  task_title: string | null;
+  /** PF-142; null while the project has no key. */
+  task_key: string | null;
+  comment_id: string | null;
+  /** Who did it; null for an automation. */
+  actor_user_id: string | null;
+  actor_name: string | null;
+  /** The start of the comment ("commented", "mentioned"). */
+  excerpt: string | null;
+  read_at: string | null;
+  created_at: string;
+};
+
+export type InboxPage = { items: InboxNotification[]; unread_count: number; has_more: boolean };
 
 export type PluginCapability =
   | "tasks:read"

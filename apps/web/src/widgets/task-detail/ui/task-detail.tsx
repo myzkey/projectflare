@@ -1,216 +1,243 @@
 import {
-  Badge,
   BottomBar,
   Button,
-  ChipList,
+  CommentItem,
+  CommentThread,
   EmptyState,
-  Heading,
+  IconButton,
+  IdLabel,
   Inline,
-  ListItem,
+  ItemTitle,
   MarkdownView,
-  Panel,
-  ProgressBar,
-  PropertyGrid,
   Section,
+  SidePanel,
   Stack,
+  TabBar,
+  TabItem,
   Text,
   TextButton,
 } from "@projectflare/ui";
-import { ArrowLeft, Image, ListTree, MessageSquare, Pencil, Plus } from "lucide-react";
-import { AttachmentGrid, attachmentNs, useAttachments } from "@/entities/attachment";
+import { ArrowLeft, Link2, Maximize2, Pencil } from "lucide-react";
+import { type ReactNode, useState } from "react";
+import { AttachmentGrid, useAttachments } from "@/entities/attachment";
 import { CommentBody, commentNs, useComments } from "@/entities/comment";
 import { usePermissions } from "@/entities/project";
-import { DueDate, taskNs, useTaskClassifier, useTasks } from "@/entities/task";
+import { taskNs, useTasks } from "@/entities/task";
 import { CommentForm } from "@/features/add-comment";
-import { PrioritySelect } from "@/features/change-task-priority";
-import { StatusSelect } from "@/features/change-task-status";
+import { DoneCheckbox } from "@/features/change-task-status";
+import type { Task } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { formatDate, formatShortDate } from "@/shared/lib";
+import { formatDate, notify } from "@/shared/lib";
+import { routePath } from "@/shared/routing";
 import { taskDetailNs } from "../i18n";
-import { TaskDependenciesPanel } from "./task-dependencies-panel";
-import { TaskHistoryPanel } from "./task-history-panel";
+import { TaskDependencies } from "./task-dependencies";
+import { TaskHistory } from "./task-history";
+import { TaskLinks } from "./task-links";
+import { TaskProperties } from "./task-properties";
+import { TaskSubtasks } from "./task-subtasks";
 
-/**
- * One task, laid out like an issue page: its labels, dates and status on top, then the title,
- * the description with a sheet of properties and the attached media, subtasks and comments.
- * The comment box is fixed to the bottom of the screen. Editors change status, priority, assignee and due date
- * there (with or without a comment), so the values above are shown, not edited, to keep one place for each.
- */
-export function TaskDetail(props: {
+type TaskDetailProps = {
   projectId: string | null;
   taskId: string | null;
-  /** page: the task's own page, with a back button; drawer: inside the side drawer, which shows the title. */
-  layout?: "page" | "drawer";
-  onBack(): void;
   onEdit(): void;
-  onAddSubtask(): void;
   onOpenTask(id: string): void;
-}) {
-  const { t, locale } = useAppTranslation(taskDetailNs);
-  const { t: taskT } = useAppTranslation(taskNs);
-  const { t: commentT } = useAppTranslation(commentNs);
-  const { t: attachmentT } = useAppTranslation(attachmentNs);
-  const { t: commonT } = useAppTranslation(commonNs);
-  const { tasks, isPending } = useTasks(props.projectId);
-  const { dueState } = useTaskClassifier(props.projectId);
-  const task = tasks.find((candidate) => candidate.id === props.taskId) ?? null;
-  const { canEdit } = usePermissions(props.projectId);
-  const { comments, hasMore, loadMore } = useComments(task?.id ?? null);
-  const attachments = useAttachments({ kind: "task", id: task?.id ?? null });
-  const page = props.layout !== "drawer";
+};
 
-  const back = page && (
-    <div>
-      <Button variant="ghost" size="sm" icon={<ArrowLeft />} onClick={props.onBack}>
-        {t("backToTasks")}
-      </Button>
-    </div>
+/** Where the task is: its key and milestone (or category), for the top of the page or panel. */
+function TaskEyebrow({ task }: { task: Task }) {
+  const where = task.milestone_name || task.category_name;
+  return (
+    <>
+      {task.task_key && <IdLabel>{task.task_key}</IdLabel>}
+      {task.task_key && where && (
+        <Text size="xs" tone="subtle">
+          ·
+        </Text>
+      )}
+      {where && (
+        <Text size="xs" tone="subtle" truncate={true} title={where}>
+          {where}
+        </Text>
+      )}
+    </>
+  );
+}
+
+/** Comments, and the history of changes, as two tabs. */
+function TaskActivity({ task }: { task: Task }) {
+  const { t, locale } = useAppTranslation(taskDetailNs);
+  const { t: commentT } = useAppTranslation(commentNs);
+  const { t: commonT } = useAppTranslation(commonNs);
+  const { comments, hasMore, loadMore } = useComments(task.id);
+  const [tab, setTab] = useState<"comments" | "history">("comments");
+  return (
+    <Stack gap="none">
+      <TabBar>
+        <TabItem active={tab === "comments"} onClick={() => setTab("comments")}>
+          {comments.length ? `${commentT("title")} ${comments.length}` : commentT("title")}
+        </TabItem>
+        <TabItem active={tab === "history"} onClick={() => setTab("history")}>
+          {t("history")}
+        </TabItem>
+      </TabBar>
+      {tab === "comments" ? (
+        <CommentThread label={commentT("title")}>
+          {comments.length ? (
+            comments.map((comment) => (
+              <CommentItem
+                key={comment.id}
+                author={comment.author_name || commonT("unknown")}
+                time={formatDate(comment.created_at, locale)}
+              >
+                <CommentBody body={comment.body} />
+              </CommentItem>
+            ))
+          ) : (
+            <Text as="p" size="sm" tone="muted">
+              {commentT("empty")}
+            </Text>
+          )}
+          {hasMore && <TextButton onClick={loadMore}>{commentT("showMore")}</TextButton>}
+        </CommentThread>
+      ) : (
+        <TaskHistory task={task} />
+      )}
+    </Stack>
+  );
+}
+
+/** The body of a task: done checkbox and title, its properties, description, subtasks, links and activity. */
+function TaskBody({ task, onOpenTask }: { task: Task; onOpenTask(id: string): void }) {
+  const { t } = useAppTranslation(taskDetailNs);
+  const { t: taskT } = useAppTranslation(taskNs);
+  const attachments = useAttachments({ kind: "task", id: task.id });
+  return (
+    <Stack gap="lg">
+      <ItemTitle leading={<DoneCheckbox task={task} />}>{task.title}</ItemTitle>
+      <TaskProperties task={task} onOpenTask={onOpenTask} />
+      <Section title={taskT("field.description")}>
+        {task.description?.trim() ? (
+          <MarkdownView markdown={task.description} />
+        ) : (
+          <Text as="p" size="sm" tone="muted">
+            {taskT("noDescription")}
+          </Text>
+        )}
+      </Section>
+      {attachments.length > 0 && (
+        <Section title={t("attachments")} meta={String(attachments.length)}>
+          <AttachmentGrid attachments={attachments} />
+        </Section>
+      )}
+      <TaskSubtasks task={task} onOpenTask={onOpenTask} />
+      <TaskLinks task={task} />
+      <TaskDependencies task={task} onOpenTask={onOpenTask} />
+      <TaskActivity task={task} />
+    </Stack>
+  );
+}
+
+/** Copies the task's own address, to share it. */
+function CopyLinkButton({ task }: { task: Task }) {
+  const { t } = useAppTranslation(taskDetailNs);
+  return (
+    <IconButton
+      variant="ghost"
+      size="sm"
+      label={t("copyLink")}
+      icon={<Link2 />}
+      onClick={() => {
+        const url = new URL(
+          routePath({ view: "task", projectId: task.project_id, taskId: task.id }),
+          window.location.origin,
+        );
+        void navigator.clipboard
+          ?.writeText(url.href)
+          .then(() => notify.success(t("linkCopied")))
+          .catch(notify.error);
+      }}
+    />
+  );
+}
+
+function useTask(projectId: string | null, taskId: string | null) {
+  const { tasks, isPending } = useTasks(projectId);
+  return { task: tasks.find((candidate) => candidate.id === taskId) ?? null, isPending };
+}
+
+/** A task on its own page: a way back, then the task, with the comment box fixed to the bottom of the screen. */
+export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
+  const { t } = useAppTranslation(taskDetailNs);
+  const { t: commonT } = useAppTranslation(commonNs);
+  const { task, isPending } = useTask(props.projectId, props.taskId);
+  const { canEdit } = usePermissions(props.projectId);
+  const back = (
+    <Button variant="ghost" size="sm" icon={<ArrowLeft />} onClick={props.onBack}>
+      {t("backToTasks")}
+    </Button>
   );
   if (!task) {
     return (
       <Stack gap="md">
-        {back}
+        <div>{back}</div>
         {!isPending && <EmptyState>{t("notFound")}</EmptyState>}
       </Stack>
     );
   }
-
-  const parent = tasks.find((candidate) => candidate.id === task.parent_task_id) ?? null;
-  const children = tasks.filter((candidate) => candidate.parent_task_id === task.id);
-  const date = (value: string | null) => (value ? formatShortDate(value, locale) : "—");
-  const labels = [task.category_name, task.milestone_name].filter((value): value is string => Boolean(value));
-
   return (
     <Stack gap="md">
-      {back}
-
-      <Stack gap="sm">
-        <Inline justify="between" gap="sm" wrap={true}>
-          <Inline gap="xs" wrap={true}>
-            {labels.map((label) => (
-              <Badge key={label}>{label}</Badge>
-            ))}
-          </Inline>
-          <Inline gap="md" wrap={true}>
-            <Text size="sm" tone="muted">
-              {`${taskT("field.start")} ${date(task.starts_on)}`}
-            </Text>
-            <Inline gap="xs">
-              <Text size="sm" tone="muted">
-                {taskT("field.due")}
-              </Text>
-              <DueDate value={task.due_on} state={dueState(task)} />
-            </Inline>
-            <StatusSelect task={task} readOnly={true} />
-          </Inline>
+      <Inline justify="between" gap="sm" wrap={true}>
+        <Inline gap="sm">
+          {back}
+          <TaskEyebrow task={task} />
         </Inline>
-        <Inline justify="between" gap="sm">
-          {page ? (
-            <Heading level={2} size={1}>
-              {task.title}
-            </Heading>
-          ) : (
-            <span />
-          )}
+        <Inline gap="xs">
+          <CopyLinkButton task={task} />
           {canEdit && (
             <Button variant="secondary" size="sm" icon={<Pencil />} onClick={props.onEdit}>
               {commonT("edit")}
             </Button>
           )}
         </Inline>
-      </Stack>
-
-      <Panel title={t("details")}>
-        {task.description?.trim() ? (
-          <MarkdownView markdown={task.description} />
-        ) : (
-          <Text as="p" tone="muted">
-            {taskT("noDescription")}
-          </Text>
-        )}
-        {task.tags.length > 0 && <ChipList items={task.tags.map((tag) => `#${tag}`)} />}
-        <PropertyGrid
-          items={[
-            { label: taskT("field.priority"), value: <PrioritySelect task={task} readOnly={true} /> },
-            { label: taskT("field.assignee"), value: task.assignee_name || "—" },
-            { label: taskT("field.category"), value: task.category_name || "—" },
-            { label: taskT("field.milestone"), value: task.milestone_name || "—" },
-            { label: taskT("field.progress"), value: <ProgressBar value={task.progress} width="full" /> },
-            {
-              label: taskT("field.parent"),
-              value: parent ? <TextButton onClick={() => props.onOpenTask(parent.id)}>{parent.title}</TextButton> : "—",
-            },
-          ]}
-        />
-        {attachments.length > 0 && (
-          <Section icon={<Image />} title={attachmentT("title")} meta={String(attachments.length)}>
-            <AttachmentGrid attachments={attachments} />
-          </Section>
-        )}
-      </Panel>
-
-      <Panel
-        icon={<ListTree />}
-        title={taskT("subtasks")}
-        meta={String(children.length)}
-        actions={
-          canEdit && (
-            <Button variant="secondary" size="sm" icon={<Plus />} onClick={props.onAddSubtask}>
-              {t("addSubtask")}
-            </Button>
-          )
-        }
-      >
-        {children.length ? (
-          <Stack gap="sm">
-            {children.map((child) => (
-              <Inline key={child.id} justify="between" gap="sm">
-                <TextButton onClick={() => props.onOpenTask(child.id)}>{child.title}</TextButton>
-                <Inline gap="sm">
-                  <Text size="xs" tone="muted">
-                    {child.assignee_name || "—"}
-                  </Text>
-                  <DueDate value={child.due_on} state={dueState(child)} />
-                </Inline>
-              </Inline>
-            ))}
-          </Stack>
-        ) : (
-          <Text size="sm" tone="muted">
-            {t("noSubtasks")}
-          </Text>
-        )}
-      </Panel>
-
-      <TaskDependenciesPanel task={task} onOpenTask={props.onOpenTask} />
-
-      <Panel icon={<MessageSquare />} title={commentT("title")} meta={commentT("count", { count: comments.length })}>
-        <Stack gap="sm">
-          {comments.length ? (
-            comments.map((comment) => (
-              <ListItem
-                key={comment.id}
-                title={comment.author_name || commonT("unknown")}
-                meta={formatDate(comment.created_at, locale)}
-              >
-                <CommentBody body={comment.body} />
-              </ListItem>
-            ))
-          ) : (
-            <Text as="p" tone="muted">
-              {commentT("empty")}
-            </Text>
-          )}
-          {hasMore && <TextButton onClick={loadMore}>{commentT("showMore")}</TextButton>}
-        </Stack>
-      </Panel>
-      <TaskHistoryPanel task={task} />
-      {/* In the drawer, the drawer's footer holds the comment box (see TaskDrawer). */}
-      {page && canEdit && (
+      </Inline>
+      <TaskBody task={task} onOpenTask={props.onOpenTask} />
+      {canEdit && (
         <BottomBar>
           <CommentForm task={task} />
         </BottomBar>
       )}
     </Stack>
+  );
+}
+
+/**
+ * A task in a panel beside the list or board, named by its title: its key on top with copy link, open as a page,
+ * edit and close, and the comment box at the bottom.
+ */
+export function TaskDetailPanel(props: TaskDetailProps & { onOpenPage(): void; onClose(): void }): ReactNode {
+  const { t } = useAppTranslation(taskDetailNs);
+  const { t: commonT } = useAppTranslation(commonNs);
+  const { task } = useTask(props.projectId, props.taskId);
+  const { canEdit } = usePermissions(props.projectId);
+  if (!task) return null;
+  return (
+    <SidePanel
+      label={task.title}
+      eyebrow={<TaskEyebrow task={task} />}
+      closeLabel={commonT("dismiss")}
+      onClose={props.onClose}
+      actions={
+        <>
+          <CopyLinkButton task={task} />
+          <IconButton variant="ghost" size="sm" label={t("openPage")} icon={<Maximize2 />} onClick={props.onOpenPage} />
+          {canEdit && (
+            <IconButton variant="ghost" size="sm" label={commonT("edit")} icon={<Pencil />} onClick={props.onEdit} />
+          )}
+        </>
+      }
+      footer={canEdit ? <CommentForm task={task} /> : undefined}
+    >
+      <TaskBody task={task} onOpenTask={props.onOpenTask} />
+    </SidePanel>
   );
 }

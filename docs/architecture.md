@@ -253,6 +253,50 @@ packages/cloudflare/src/presentation/http/member-routes.ts  # HTTP for members a
 - Finer rules (only owners touch owners, keep one owner, only organization admins invite people into the organization) live in the use cases, so they hold for any caller.
 - Project and workspace responses carry `my_role`, which the web app uses (`usePermissions` in `entities/project`) to hide what the server would refuse.
 
+## Task Keys
+
+```txt
+packages/core/src/domain/project.ts          # isProjectKey, suggestProjectKey, taskKeyOf, parseTaskKey (pure)
+migrations/0010_task_keys.sql                # projects.key, projects.last_task_number, tasks.number (+ backfill)
+```
+
+- Each project has a `key` (2–6 uppercase letters or digits, starting with a letter; unique in the organization).
+  New projects get one from their slug (`website-redesign` → `WR`, `mobile` → `MOB`, numbered when taken: `WR2`);
+  project admins change it with `PATCH /api/projects/:id { key }` (400 `invalid_project_key`, 409
+  `project_key_taken`). Existing projects got the first four letters of their slug in the migration.
+- Each task has a `number` in its project, from 1 in creation order. Creating a task bumps
+  `projects.last_task_number` and inserts the task with that value in one batch (a D1 batch; a Postgres transaction,
+  where the UPDATE's row lock serializes concurrent creations); `UNIQUE (project_id, number)` backs it up.
+- Every task read returns `number` and `task_key` (`PF-142`), computed from the project's current key, so renaming
+  the key renames its tasks' keys. `GET /api/workspaces/:id/tasks/:key` finds a task by key (404 unless the caller
+  can see its project).
+
+## Inbox And Mentions
+
+```txt
+packages/core/src/domain/inbox.ts                          # findMentions, commentRecipients (pure)
+packages/core/src/application/usecases/manage-inbox.ts     # notify on assignment and comments; list, mark read
+packages/core/src/ports/inbox.ts                           # InboxRepository
+packages/cloudflare/src/infrastructure/database/repositories/inbox-repository.ts
+packages/cloudflare/src/presentation/http/inbox-routes.ts  # HTTP (also the task-by-key route)
+apps/web/src/entities/inbox, widgets/mentions-panel, pages/inbox
+```
+
+- A person's notifications (`inbox_notifications`, migration 0011) are separate from a project's notifications:
+  `assigned` (someone else assigned them a task, on creation or later), `commented` (someone else commented on a task
+  assigned to them) and `mentioned` (someone else mentioned them in a comment). Never one's own actions, only people
+  who can see the project, and one notification per person per comment (a mentioned assignee gets the mention).
+- Mentions: `@` followed by a person's name as shown in the app (`@佐藤 美咲`, `@Mia Chen`) or their email before the
+  `@` (`@mia`), case ignored. The `@` must not follow a Latin letter, digit or `_.+-` (so `a@b.com` is no mention),
+  and the name must not run on into a Latin letter, digit or `_`; the longest matching name wins. Only people who
+  can see the task's project can be mentioned.
+- The actions (`createTask`, `updateTask`, `createTaskComment`) notify after the change is saved, for the REST API
+  and MCP alike; a failed notification is logged, not reported as a failed change.
+- API (only the caller's own notifications; listing leaves out projects the caller can no longer see):
+  `GET /api/workspaces/:id/inbox?limit=&before=&beforeId=&unread=1` → `{ items, unreadCount, hasMore }`,
+  `GET /api/workspaces/:id/inbox/unread-count` → `{ count }`, `POST /api/workspaces/:id/inbox/read-all`,
+  `PATCH /api/inbox/:id { read?: boolean }`. Read-only API tokens cannot change read state.
+
 ## Refactoring Rule
 
 When adding or changing behavior:

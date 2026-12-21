@@ -3,9 +3,10 @@ import { cn } from "../lib/cn";
 import { type Tone, toneTextClass } from "../lib/tokens";
 
 const sizeClass = {
-  xs: "text-xs",
-  sm: "text-[13px]",
-  md: "text-sm",
+  xs: "text-sm",
+  sm: "text-base",
+  md: "text-base",
+  lg: "text-md",
 } as const;
 
 const weightClass = {
@@ -26,6 +27,8 @@ export type TextProps = {
   /** Allow breaking long words such as URLs anywhere. */
   breakAnywhere?: boolean;
   mono?: boolean;
+  /** Figures of equal width, on one line: for dates, counts and amounts in columns. */
+  numeric?: boolean;
   /** The full text as a tooltip, e.g. for truncated text. */
   title?: string;
   as?: "span" | "p" | "strong" | "small" | "code";
@@ -40,6 +43,7 @@ export function Text({
   preserveLines = false,
   breakAnywhere = false,
   mono = false,
+  numeric = false,
   title,
   as: Tag = "span",
 }: TextProps) {
@@ -56,6 +60,7 @@ export function Text({
         preserveLines && "break-words whitespace-pre-wrap",
         breakAnywhere && "break-all",
         mono && "font-mono",
+        numeric && "whitespace-nowrap tabular-nums",
       )}
     >
       {children}

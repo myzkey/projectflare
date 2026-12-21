@@ -2,6 +2,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
+  type ReactNode,
   type Ref,
   useEffect,
   useId,
@@ -20,6 +21,7 @@ import {
   headerRows,
   todayNumber,
   visibleRange,
+  weekendSpans,
 } from "./gantt-scale";
 
 export type { GanttScale } from "./gantt-scale";
@@ -43,6 +45,27 @@ export type GanttRow = {
   expanded?: boolean;
   /** Bold the name, e.g. for a group's row. */
   strong?: boolean;
+  /** Shown before the name, e.g. a task's key or a project's colour. */
+  prefix?: ReactNode;
+  /** Content of the extra columns (see `columns`), by column key. */
+  cells?: Record<string, ReactNode>;
+  /**
+   * How the row is drawn: "task" (default) a tinted bar with its colour down the start edge; "summary" a taller
+   * row whose bar fills with its colour as work is done (e.g. a project); "milestone" a diamond with its name.
+   */
+  kind?: "task" | "summary" | "milestone";
+  /** Milestones: reached, drawn filled. */
+  done?: boolean;
+  /** Text after the bar, e.g. its dates. */
+  caption?: string;
+};
+
+export type GanttColumn = {
+  key: string;
+  header: string;
+  /** In pixels. */
+  width: number;
+  align?: "start" | "end";
 };
 
 /** Moves the chart's view; get it through the `ref` prop. */
@@ -65,6 +88,10 @@ export type GanttProps = {
   locale: string;
   todayLabel: string;
   undatedLabel: string;
+  /** Header of the name column, e.g. "Task". */
+  nameHeader?: string;
+  /** Extra columns between the names and the timeline (hidden when the chart is narrow). */
+  columns?: GanttColumn[];
   /** Shown over the timeline when there are no rows: the chart still shows the dates around today. */
   emptyLabel?: string;
   onRowClick?(id: string): void;
@@ -96,11 +123,12 @@ function shifted(from: number, to: number, mode: DragMode, delta: number) {
   return { from, to: Math.max(to + delta, from) };
 }
 
-/** Width of the task-name column: narrower when the chart itself is narrow. */
-const labelWidths = { wide: 240, narrow: 150 };
+/** Width of the name column: narrower, and without the extra columns, when the chart itself is narrow. */
+const nameWidths = { wide: 240, narrow: 150 };
+const columnGap = 8;
 const narrowBelow = 640;
-const rowHeight = 40;
-const barInset = 11;
+const rowHeights = { task: 36, summary: 44, milestone: 32 } as const;
+const barHeight = 20;
 
 type Placed = { row: GanttRow; index: number; from: number; to: number } | { row: GanttRow; index: number };
 
@@ -112,6 +140,8 @@ export function Gantt({
   locale,
   todayLabel,
   undatedLabel,
+  nameHeader,
+  columns = [],
   emptyLabel,
   onRowClick,
   onRowChange,
@@ -132,7 +162,10 @@ export function Gantt({
   // The chart's own width: the timeline is at least as wide, and the name column narrower when it is narrow.
   const [width, setWidth] = useState(0);
   const narrow = width > 0 && width < narrowBelow;
-  const labelWidth = narrow ? labelWidths.narrow : labelWidths.wide;
+  const shownColumns = narrow ? [] : columns;
+  const labelWidth =
+    (narrow ? nameWidths.narrow : nameWidths.wide) +
+    shownColumns.reduce((sum, column) => sum + column.width + columnGap, 0);
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -144,6 +177,13 @@ export function Gantt({
   const markerId = useId();
   const today = todayNumber();
   const unit = dayWidth[scale];
+
+  const heights = rows.map((row) => rowHeights[row.kind ?? "task"]);
+  const tops = heights.reduce<number[]>((acc, _height, index) => {
+    acc.push(index === 0 ? 0 : (acc[index - 1] ?? 0) + (heights[index - 1] ?? 0));
+    return acc;
+  }, []);
+  const bodyHeight = heights.reduce((sum, height) => sum + height, 0);
 
   const basePlaced = useMemo<Placed[]>(
     () =>
@@ -277,36 +317,63 @@ export function Gantt({
   };
 
   const byId = new Map(placed.map((item) => [item.row.id, item]));
+  const middle = (index: number) => (tops[index] ?? 0) + (heights[index] ?? 0) / 2;
   const arrows = links.flatMap((link) => {
     const from = byId.get(link.from);
     const to = byId.get(link.to);
     if (!from || !to || !("from" in from) || !("from" in to)) return [];
     const x1 = x(from.to + 1);
-    const y1 = from.index * rowHeight + rowHeight / 2;
+    const y1 = middle(from.index);
     const x2 = x(to.from);
-    const y2 = to.index * rowHeight + rowHeight / 2;
-    const elbow =
-      x2 - x1 >= 16 ? `H ${x2 - 8}` : `h 8 V ${y1 + (y2 > y1 ? rowHeight / 2 : -rowHeight / 2)} H ${x2 - 8}`;
+    const y2 = middle(to.index);
+    const turn = (heights[from.index] ?? 0) / 2;
+    const elbow = x2 - x1 >= 16 ? `H ${x2 - 8}` : `h 8 V ${y1 + (y2 > y1 ? turn : -turn)} H ${x2 - 8}`;
     return [{ key: `${link.from}-${link.to}`, d: `M ${x1} ${y1} ${elbow} V ${y2} H ${x2 - 1}` }];
   });
 
   const gridLines = header.bottom.map((segment) => segment.offset * unit);
-  const weekends = scale === "day" ? header.bottom.filter((segment) => segment.weekend) : [];
+  const unitLines = header.top.map((segment) => segment.offset * unit);
+  const weekends = scale === "month" ? [] : weekendSpans(range.start, range.length);
+
+  const columnCells = (cells: Record<string, ReactNode> | undefined) =>
+    shownColumns.map((column) => (
+      <span
+        key={column.key}
+        className={cn(
+          "flex min-w-0 shrink-0 items-center text-xs whitespace-nowrap text-fg-muted tabular-nums",
+          column.align === "end" ? "justify-end" : "justify-start",
+        )}
+        style={{ width: column.width }}
+      >
+        {cells?.[column.key]}
+      </span>
+    ));
 
   return (
     <figure
       aria-label={label}
       ref={scrollRef}
-      className="relative m-0 max-h-[70vh] overflow-auto rounded-lg border border-zinc-200 bg-white"
+      className="relative m-0 max-h-[70vh] overflow-auto rounded-[10px] border border-line bg-surface"
     >
       <div className="relative" style={{ width: labelWidth + timelineWidth }}>
         {/* Header */}
-        <div className="sticky top-0 z-20 flex border-b border-zinc-200 bg-zinc-50">
+        <div className="sticky top-0 z-20 flex border-b border-line bg-bg">
           <div
-            className="sticky start-0 z-10 shrink-0 border-e border-zinc-200 bg-zinc-50"
+            className="sticky start-0 z-10 flex shrink-0 items-center gap-2 border-e border-line bg-bg ps-3 pe-3 text-sm font-medium text-fg-subtle"
             style={{ width: labelWidth }}
-          />
-          <div className="relative h-14 shrink-0" style={{ width: timelineWidth }}>
+          >
+            <span className="min-w-0 flex-1 truncate">{nameHeader}</span>
+            {shownColumns.map((column) => (
+              <span
+                key={column.key}
+                className={cn("shrink-0 truncate whitespace-nowrap", column.align === "end" && "text-end")}
+                style={{ width: column.width }}
+              >
+                {column.header}
+              </span>
+            ))}
+          </div>
+          <div className="relative h-[46px] shrink-0" style={{ width: timelineWidth }}>
             {header.top.map((segment) => {
               const width = segment.span * unit;
               // A narrow segment shows the short label, or none; the full one is its tooltip.
@@ -315,7 +382,7 @@ export function Gantt({
                 <span
                   key={segment.key}
                   title={segment.label}
-                  className="absolute top-0 flex h-7 items-center border-s border-zinc-200 text-xs font-medium text-zinc-700"
+                  className="absolute top-0 flex h-6 items-center border-s border-line text-sm font-semibold text-fg"
                   style={{ insetInlineStart: segment.offset * unit, width }}
                 >
                   {/* Sticks beside the name column, so a long month's label stays in view while scrolling. */}
@@ -329,8 +396,8 @@ export function Gantt({
               <span
                 key={segment.key}
                 className={cn(
-                  "absolute bottom-0 flex h-7 items-center justify-center truncate border-s border-t border-zinc-200 text-[11px] text-zinc-500 tabular-nums",
-                  segment.weekend && "bg-zinc-100/80 text-zinc-400",
+                  "absolute bottom-0 flex h-[22px] items-center justify-center truncate border-s border-line-soft text-xs text-fg-subtle tabular-nums",
+                  segment.weekend && "bg-hover",
                 )}
                 style={{ insetInlineStart: segment.offset * unit, width: segment.span * unit }}
               >
@@ -338,7 +405,7 @@ export function Gantt({
               </span>
             ))}
             <span
-              className="absolute bottom-0.5 z-10 -translate-x-1/2 rounded-full bg-brand-500 px-1.5 text-[10px] leading-4 font-semibold text-white rtl:translate-x-1/2"
+              className="absolute bottom-0.5 z-10 -translate-x-1/2 rounded bg-accent-bg px-1.5 text-[10px] leading-4 font-semibold whitespace-nowrap text-accent rtl:translate-x-1/2"
               style={{ insetInlineStart: todayX }}
             >
               {todayLabel}
@@ -353,22 +420,33 @@ export function Gantt({
             className="pointer-events-none absolute inset-y-0"
             style={{ insetInlineStart: labelWidth, width: timelineWidth }}
           >
-            {weekends.map((segment) => (
+            {weekends.map((span) => (
               <span
-                key={segment.key}
-                className="absolute inset-y-0 bg-zinc-50"
-                style={{ insetInlineStart: segment.offset * unit, width: segment.span * unit }}
+                key={span.offset}
+                className="absolute inset-y-0 bg-hover"
+                style={{ insetInlineStart: span.offset * unit, width: span.length * unit }}
               />
             ))}
             {gridLines.map((offset) => (
-              <span key={offset} className="absolute inset-y-0 w-px bg-zinc-100" style={{ insetInlineStart: offset }} />
+              <span
+                key={`b${offset}`}
+                className="absolute inset-y-0 w-px bg-line-soft"
+                style={{ insetInlineStart: offset }}
+              />
             ))}
-            <span className="absolute inset-y-0 w-0.5 bg-brand-500/60" style={{ insetInlineStart: todayX - 1 }} />
+            {unitLines.map((offset) => (
+              <span
+                key={`t${offset}`}
+                className="absolute inset-y-0 w-px bg-line"
+                style={{ insetInlineStart: offset }}
+              />
+            ))}
+            <span className="absolute inset-y-0 z-[1] w-0.5 bg-focus" style={{ insetInlineStart: todayX - 1 }} />
             <svg
               aria-hidden="true"
-              className="absolute inset-0 overflow-visible rtl:-scale-x-100"
+              className="absolute inset-0 z-[2] overflow-visible rtl:-scale-x-100"
               width={timelineWidth}
-              height={rows.length * rowHeight}
+              height={bodyHeight}
             >
               <defs>
                 <marker
@@ -397,8 +475,8 @@ export function Gantt({
 
           {!rows.length && emptyLabel && (
             <p
-              className="sticky start-0 flex items-center justify-center text-sm text-zinc-500"
-              style={{ width: width || undefined, height: rowHeight * 3 }}
+              className="sticky start-0 flex items-center justify-center text-base text-fg-subtle"
+              style={{ width: width || undefined, height: rowHeights.task * 3 }}
             >
               {emptyLabel}
             </p>
@@ -406,106 +484,152 @@ export function Gantt({
           <ol>
             {placed.map((item) => {
               const dated = "from" in item;
+              const kind = item.row.kind ?? "task";
+              const height = rowHeights[kind];
               const progress = Math.max(0, Math.min(100, item.row.progress ?? 0));
-              const color = item.row.color ?? "var(--color-brand-500)";
-              const milestone = !(item.row.start && item.row.end);
+              const color = item.row.color ?? "var(--color-fg-muted)";
+              const diamond = kind === "milestone" || !(item.row.start && item.row.end);
+              const sub = kind === "milestone";
               return (
-                <li key={item.row.id} className="group/row flex hover:bg-zinc-50/60" style={{ height: rowHeight }}>
+                <li
+                  key={item.row.id}
+                  className={cn("group/row flex", sub ? "bg-[#fcfcfb]" : "hover:bg-[#fafaf8]")}
+                  style={{ height }}
+                >
                   <div
-                    className="sticky start-0 z-10 flex shrink-0 items-center gap-2 border-e border-b border-zinc-100 border-e-zinc-200 bg-white pe-3 group-last/row:border-b-0"
+                    className={cn(
+                      "sticky start-0 z-10 flex shrink-0 items-center gap-2 border-e border-b border-line-soft border-e-line pe-3 group-last/row:border-b-0",
+                      sub ? "bg-[#fcfcfb]" : "bg-surface",
+                    )}
                     style={{ width: labelWidth, paddingInlineStart: 12 + (item.row.depth ?? 0) * 14 }}
                   >
-                    {onRowClick ? (
-                      <button
-                        type="button"
-                        title={item.row.label}
-                        aria-expanded={item.row.expanded}
-                        className={cn(
-                          "flex min-w-0 cursor-pointer items-center gap-1 text-start text-[13px] font-medium text-zinc-800 hover:text-brand-700",
-                          item.row.strong && "font-semibold text-zinc-900",
-                        )}
-                        onClick={() => onRowClick(item.row.id)}
-                      >
-                        {item.row.expanded !== undefined && (
-                          <svg
-                            aria-hidden="true"
-                            viewBox="0 0 16 16"
-                            className={cn(
-                              "size-3.5 shrink-0 text-zinc-400 transition-transform rtl:-scale-x-100",
-                              item.row.expanded && "rotate-90 rtl:rotate-90",
-                            )}
-                          >
-                            <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.75" />
-                          </svg>
-                        )}
-                        <span className="truncate">{item.row.label}</span>
-                      </button>
-                    ) : (
-                      <span title={item.row.label} className="min-w-0 truncate text-[13px] font-medium text-zinc-800">
-                        {item.row.label}
-                      </span>
-                    )}
-                    {!dated && <small className="ms-auto shrink-0 text-[11px] text-zinc-400">{undatedLabel}</small>}
+                    <span className="flex min-w-0 flex-1 items-center gap-2">
+                      {item.row.expanded === undefined && item.row.prefix}
+                      {onRowClick ? (
+                        <button
+                          type="button"
+                          title={item.row.label}
+                          aria-expanded={item.row.expanded}
+                          className={cn(
+                            "flex min-w-0 cursor-pointer items-center gap-1.5 text-start hover:underline hover:underline-offset-2",
+                            sub ? "text-sm text-fg-muted" : "text-base text-fg",
+                            item.row.strong && "font-medium",
+                          )}
+                          onClick={() => onRowClick(item.row.id)}
+                        >
+                          {item.row.expanded !== undefined && (
+                            <svg
+                              aria-hidden="true"
+                              viewBox="0 0 16 16"
+                              className={cn(
+                                "size-3.5 shrink-0 text-fg-subtle transition-transform rtl:-scale-x-100",
+                                item.row.expanded && "rotate-90 rtl:rotate-90",
+                              )}
+                            >
+                              <path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.75" />
+                            </svg>
+                          )}
+                          {item.row.expanded !== undefined && item.row.prefix}
+                          <span className="truncate">{item.row.label}</span>
+                        </button>
+                      ) : (
+                        <span
+                          title={item.row.label}
+                          className={cn(
+                            "min-w-0 truncate",
+                            sub ? "text-sm text-fg-muted" : "text-base text-fg",
+                            item.row.strong && "font-medium",
+                          )}
+                        >
+                          {item.row.label}
+                        </span>
+                      )}
+                      {!dated && <small className="ms-auto shrink-0 text-xs text-fg-subtle">{undatedLabel}</small>}
+                    </span>
+                    {columnCells(item.row.cells)}
                   </div>
                   <div
-                    className="relative shrink-0 border-b border-zinc-100 group-last/row:border-b-0"
+                    className="relative shrink-0 border-b border-line-soft group-last/row:border-b-0"
                     style={{ width: timelineWidth }}
                   >
                     {"from" in item && (
-                      <button
-                        type="button"
-                        aria-label={`${item.row.label}: ${isoDate(item.from)} – ${isoDate(item.to)}`}
-                        aria-describedby={onRowChange && dragHint ? hintId : undefined}
-                        title={`${item.row.label} (${isoDate(item.from)} – ${isoDate(item.to)}, ${progress}%)`}
-                        className={cn(
-                          "group/bar absolute touch-none outline-none focus-visible:ring-3 focus-visible:ring-brand-500/40",
-                          onRowChange ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
-                          drag?.id === item.row.id && "z-10 opacity-90 shadow-md",
-                          milestone
-                            ? "size-3 rotate-45 rounded-[2px] bg-(--bar) shadow-xs"
-                            : "overflow-hidden rounded-md bg-[color-mix(in_oklab,var(--bar)_30%,white)] shadow-xs ring-1 ring-[color-mix(in_oklab,var(--bar)_45%,white)] ring-inset",
-                          item.row.alert && "ring-2 ring-red-500",
-                        )}
-                        style={
-                          milestone
-                            ? ({
-                                "--bar": color,
-                                insetInlineStart: x(item.from) + unit / 2 - 6,
-                                top: rowHeight / 2 - 6,
-                              } as CSSProperties)
-                            : ({
-                                "--bar": color,
-                                insetInlineStart: x(item.from) + 1,
-                                width: Math.max(unit, (item.to - item.from + 1) * unit) - 2,
-                                top: barInset,
-                                bottom: barInset,
-                              } as CSSProperties)
-                        }
-                        onPointerDown={(event) => startDrag(event, item)}
-                        onPointerMove={moveDrag}
-                        onPointerUp={(event) => endDrag(event, item)}
-                        onPointerCancel={() => setDrag(null)}
-                        onKeyDown={(event) => keyDrag(event, item)}
-                      >
-                        {!milestone && (
+                      <>
+                        <button
+                          type="button"
+                          aria-label={`${item.row.label}: ${isoDate(item.from)} – ${isoDate(item.to)}`}
+                          aria-describedby={onRowChange && dragHint ? hintId : undefined}
+                          title={`${item.row.label} (${isoDate(item.from)} – ${isoDate(item.to)}${diamond ? "" : `, ${progress}%`})`}
+                          className={cn(
+                            "group/bar absolute z-[3] touch-none outline-none focus-visible:ring-3 focus-visible:ring-focus/40",
+                            onRowChange ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
+                            drag?.id === item.row.id && "z-10 opacity-90 shadow-md",
+                            diamond
+                              ? cn(
+                                  "size-3 rotate-45 rounded-[2px] border-2 border-(--bar)",
+                                  item.row.done || kind !== "milestone" ? "bg-(--bar)" : "bg-surface",
+                                )
+                              : kind === "summary"
+                                ? "overflow-hidden rounded-md bg-[color-mix(in_oklab,var(--bar)_14%,white)] shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--bar)_40%,white)]"
+                                : "overflow-hidden rounded-[5px] bg-[color-mix(in_oklab,var(--bar)_14%,white)] shadow-[inset_3px_0_0_var(--bar)] rtl:shadow-[inset_-3px_0_0_var(--bar)]",
+                            item.row.alert && "ring-2 ring-danger",
+                          )}
+                          style={
+                            diamond
+                              ? ({
+                                  "--bar": color,
+                                  insetInlineStart: x(item.from) + unit / 2 - 6,
+                                  top: height / 2 - 6,
+                                } as CSSProperties)
+                              : ({
+                                  "--bar": color,
+                                  insetInlineStart: x(item.from) + 1,
+                                  width: Math.max(unit, (item.to - item.from + 1) * unit) - 2,
+                                  top: (height - barHeight) / 2,
+                                  height: barHeight,
+                                } as CSSProperties)
+                          }
+                          onPointerDown={(event) => startDrag(event, item)}
+                          onPointerMove={moveDrag}
+                          onPointerUp={(event) => endDrag(event, item)}
+                          onPointerCancel={() => setDrag(null)}
+                          onKeyDown={(event) => keyDrag(event, item)}
+                        >
+                          {!diamond && (
+                            <span
+                              className={cn(
+                                "pointer-events-none block h-full",
+                                kind === "summary" ? "bg-(--bar)" : "bg-[color-mix(in_oklab,var(--bar)_30%,white)]",
+                              )}
+                              style={{ width: `${progress}%` }}
+                            />
+                          )}
+                          {!diamond && onRowChange && (
+                            <>
+                              <span
+                                data-edge="start"
+                                className="absolute inset-y-0 start-0 w-2 cursor-ew-resize opacity-0 group-hover/bar:bg-black/15 group-hover/bar:opacity-100"
+                              />
+                              <span
+                                data-edge="end"
+                                className="absolute inset-y-0 end-0 w-2 cursor-ew-resize opacity-0 group-hover/bar:bg-black/15 group-hover/bar:opacity-100"
+                              />
+                            </>
+                          )}
+                        </button>
+                        {(item.row.caption || kind === "milestone") && (
                           <span
-                            className="pointer-events-none block h-full bg-(--bar)"
-                            style={{ width: `${progress}%` }}
-                          />
+                            aria-hidden
+                            className="pointer-events-none absolute flex items-center text-xs whitespace-nowrap text-fg-muted tabular-nums"
+                            style={{
+                              insetInlineStart: (diamond ? x(item.from) + unit / 2 + 6 : x(item.to + 1)) + 8,
+                              top: 0,
+                              height,
+                            }}
+                          >
+                            {item.row.caption ?? item.row.label}
+                          </span>
                         )}
-                        {!milestone && onRowChange && (
-                          <>
-                            <span
-                              data-edge="start"
-                              className="absolute inset-y-0 start-0 w-2 cursor-ew-resize opacity-0 group-hover/bar:bg-black/15 group-hover/bar:opacity-100"
-                            />
-                            <span
-                              data-edge="end"
-                              className="absolute inset-y-0 end-0 w-2 cursor-ew-resize opacity-0 group-hover/bar:bg-black/15 group-hover/bar:opacity-100"
-                            />
-                          </>
-                        )}
-                      </button>
+                      </>
                     )}
                   </div>
                 </li>

@@ -55,6 +55,10 @@ export type Task = {
   updated_at: string;
   /** When it last entered a done status. */
   completed_at?: string | null;
+  /** Its number within the project, counted from 1 (see task_key). */
+  number?: number | null;
+  /** The project's key and the task's number, e.g. "PF-142": how people refer to it. */
+  task_key?: string | null;
 };
 
 export function normalizePriority(value: unknown): TaskPriority {

@@ -56,18 +56,16 @@ export function InvitePage({ token, email }: { token: string; email: string | nu
       {invitation.joined ? (
         <>
           <Text tone="success">{t("joined")}</Text>
-          <div>
-            <Button onClick={() => void open()}>{t("open")}</Button>
-          </div>
+          <Button fullWidth={true} onClick={() => void open()}>
+            {t("open")}
+          </Button>
         </>
       ) : mismatch ? (
         <Text tone="danger">{t("mismatch", { email: invitation.email })}</Text>
       ) : (
-        <div>
-          <Button onClick={() => accept.mutate()} disabled={accept.isPending}>
-            {accept.isPending ? t("accepting") : t("accept")}
-          </Button>
-        </div>
+        <Button fullWidth={true} onClick={() => accept.mutate()} disabled={accept.isPending}>
+          {accept.isPending ? t("accepting") : t("accept")}
+        </Button>
       )}
       {accept.error && <Text tone="danger">{errorMessage(accept.error)}</Text>}
       {email && (

@@ -1,0 +1,260 @@
+// @vitest-environment jsdom
+
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { App } from "@/app/app";
+import { doneToggle } from "@/features/change-task-status";
+import { matchesAssignee, sortTasks } from "@/features/filter-tasks";
+import type { Task, TaskStatusDefinition } from "@/shared/api";
+
+const status = (id: string, name: string, position: number, isDone = 0) => ({
+  id,
+  project_id: "prj_1",
+  name,
+  color: "#64748b",
+  position,
+  is_done: isDone,
+  is_archived: 0,
+  created_at: "2026-06-12T00:00:00.000Z",
+  updated_at: "2026-06-12T00:00:00.000Z",
+});
+
+const statuses = [status("todo", "Todo", 1), status("in_progress", "In Progress", 2), status("done", "Done", 3, 1)];
+
+const baseTask = {
+  project_id: "prj_1",
+  description: null,
+  priority: "medium",
+  assignee_user_id: null,
+  assignee_name: null,
+  parent_task_id: null,
+  category_id: null,
+  category_name: null,
+  milestone_id: null,
+  milestone_name: null,
+  tags: [],
+  starts_on: null,
+  due_on: null,
+  progress: 0,
+  source: "app",
+  github_issue_url: null,
+};
+
+const tasks = [
+  {
+    ...baseTask,
+    id: "tsk_1",
+    title: "Design React shell",
+    task_key: "PF-1",
+    status: "in_progress",
+    priority: "high",
+    assignee_user_id: "usr_1",
+    assignee_name: "Local User",
+    milestone_name: "MVP",
+    tags: ["react"],
+    github_issue_url: "https://github.com/acme/flare/pull/214",
+  },
+  { ...baseTask, id: "tsk_2", title: "Wire child tasks", status: "todo", parent_task_id: "tsk_1" },
+  { ...baseTask, id: "tsk_3", title: "Ship it", status: "done", parent_task_id: "tsk_1", progress: 100 },
+  { ...baseTask, id: "tsk_4", title: "Write docs", status: "todo", assignee_user_id: "usr_2", assignee_name: "Dev" },
+];
+
+const responses: Record<string, unknown> = {
+  "/api/me": { id: "usr_1", name: "Local User", email: "local@example.com", group: null },
+  "/api/workspaces": [{ id: "ws_demo", name: "Demo Workspace", my_role: "owner" }],
+  "/api/workspaces/ws_demo/projects": [
+    {
+      id: "prj_1",
+      workspace_id: "ws_demo",
+      my_role: "admin",
+      name: "Cloudflare Native MVP",
+      slug: "mvp",
+      description: "",
+      status: "active",
+      starts_on: null,
+      due_on: null,
+      github_repository_url: null,
+    },
+  ],
+  "/api/projects/prj_1/statuses": statuses,
+  "/api/projects/prj_1/tasks": tasks,
+  "/api/projects/prj_1/dependencies": [],
+  "/api/projects/prj_1/members": [],
+  "/api/tasks/tsk_1/history": [],
+  "/api/tasks/tsk_1/comments": [
+    { id: "cmt_1", task_id: "tsk_1", author_name: "Dev", body: "Looks good", created_at: "2026-06-12T10:00:00.000Z" },
+  ],
+};
+
+let overrides: Record<string, unknown> = {};
+
+function requests(method: string, path: string) {
+  return vi
+    .mocked(fetch)
+    .mock.calls.filter(([url, init]) => String(url).split("?")[0] === path && (init?.method ?? "GET") === method)
+    .map(([, init]) => JSON.parse(String(init?.body ?? "{}")));
+}
+
+describe("task list, board and detail panel", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem("projectflare.locale", "en");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
+        const url = (path.startsWith("http") ? new URL(path).pathname : path).split("?")[0];
+        if (init?.method === "PATCH" || init?.method === "POST") {
+          const body = JSON.parse(String(init.body ?? "{}"));
+          return new Response(JSON.stringify({ id: url.split("/").pop(), ...body }), {
+            headers: { "content-type": "application/json" },
+          });
+        }
+        const body = overrides[url] ?? responses[url];
+        if (!body) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
+        return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+      }),
+    );
+  });
+
+  afterEach(() => {
+    overrides = {};
+    cleanup();
+    window.history.replaceState(null, "", "/");
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it("groups the list by status, shows keys and subtask counts, and ticks a task off", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks");
+    render(<App />);
+
+    expect(await screen.findByRole("button", { name: /^In Progress/, expanded: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Todo/, expanded: true })).toBeTruthy();
+    expect(screen.getByText("PF-1")).toBeTruthy();
+    // One of the two children is done.
+    expect(screen.getByRole("button", { name: "Show 2 subtasks" }).textContent).toContain("1/2");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Mark “Design React shell” done" }));
+    await waitFor(() =>
+      expect(requests("PATCH", "/api/tasks/tsk_1")).toContainEqual({ status: "done", progress: 100 }),
+    );
+  });
+
+  it("filters by assignee and keeps the choice and grouping in the URL", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks");
+    render(<App />);
+
+    expect(await screen.findByText("Write docs")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Assignee" }), { target: { value: "me" } });
+    await waitFor(() => expect(screen.queryByText("Write docs")).toBeNull());
+    expect(screen.getByText("Design React shell")).toBeTruthy();
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("assignee")).toBe("me"));
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Group" }), { target: { value: "none" } });
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^In Progress/, expanded: true })).toBeNull());
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("group")).toBe("none"));
+  });
+
+  it("opens a task in a panel beside the list with its properties, subtasks, link and comments", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks");
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Design React shell" }));
+    const panel = await screen.findByRole("dialog", { name: "Design React shell" });
+    await waitFor(() => expect(window.location.search).toContain("task=tsk_1"));
+    expect(within(panel).getByRole("heading", { name: "Design React shell", level: 2 })).toBeTruthy();
+    expect(within(panel).getByRole("region", { name: "Details" })).toBeTruthy();
+    expect(
+      within(panel)
+        .getByRole("link", { name: /acme\/flare#214/ })
+        .getAttribute("href"),
+    ).toBe("https://github.com/acme/flare/pull/214");
+    expect(await within(panel).findByText("Looks good")).toBeTruthy();
+
+    // Subtasks are a checklist: ticking one moves it into the done status, unticking back to the first open one.
+    const subtasks = within(panel).getByRole("region", { name: "Subtasks" });
+    fireEvent.click(within(subtasks).getByRole("checkbox", { name: "Wire child tasks" }));
+    fireEvent.click(within(subtasks).getByRole("checkbox", { name: "Ship it" }));
+    await waitFor(() => {
+      expect(requests("PATCH", "/api/tasks/tsk_2")).toContainEqual({ status: "done", progress: 100 });
+      expect(requests("PATCH", "/api/tasks/tsk_3")).toContainEqual({ status: "todo" });
+    });
+
+    // A subtask is added by typing its title.
+    fireEvent.click(within(subtasks).getByRole("button", { name: "Add subtask" }));
+    const title = within(subtasks).getByRole("textbox", { name: "Subtask title" });
+    fireEvent.change(title, { target: { value: "Write tests" } });
+    fireEvent.keyDown(title, { key: "Enter" });
+    await waitFor(() =>
+      expect(requests("POST", "/api/projects/prj_1/tasks")).toContainEqual(
+        expect.objectContaining({ title: "Write tests", parentTaskId: "tsk_1", status: "todo" }),
+      ),
+    );
+
+    // The status is changed in the properties.
+    fireEvent.change(within(panel).getByRole("combobox", { name: "Status" }), { target: { value: "done" } });
+    await waitFor(() => expect(requests("PATCH", "/api/tasks/tsk_1")).toContainEqual({ status: "done" }));
+
+    // Escape closes the panel and the list stays.
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.location.search).not.toContain("task=");
+  });
+
+  it("opens the panel from the board and goes on to the task's own page", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/board?task=tsk_1");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Design React shell" });
+    expect(within(panel).getByRole("region", { name: "Comments" })).toBeTruthy();
+    fireEvent.click(within(panel).getByRole("button", { name: "Open page" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/tasks/tsk_1"));
+    expect(await screen.findByRole("button", { name: "Back to tasks" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Subtasks" })).toBeTruthy();
+  });
+
+  it("shows viewers the task without controls that change it", async () => {
+    overrides = {
+      "/api/workspaces": [{ id: "ws_demo", name: "Demo Workspace", my_role: "member" }],
+      "/api/workspaces/ws_demo/projects": (responses["/api/workspaces/ws_demo/projects"] as object[]).map(
+        (project) => ({ ...project, my_role: "viewer" }),
+      ),
+    };
+    window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_1");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Design React shell" });
+    expect(within(panel).queryByRole("combobox", { name: "Status" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Add subtask" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Send comment" })).toBeNull();
+    expect((within(panel).getByRole("checkbox", { name: "Wire child tasks" }) as HTMLInputElement).disabled).toBe(true);
+  });
+});
+
+describe("task view helpers", () => {
+  const task = (patch: Partial<Task>) => ({ ...baseTask, id: "t", title: "t", status: "todo", ...patch }) as Task;
+
+  it("ticks a task into the first done status and back into the first open one", () => {
+    const defs = statuses as unknown as TaskStatusDefinition[];
+    expect(doneToggle(task({ status: "in_progress" }), defs, true)).toEqual({ status: "done", progress: 100 });
+    expect(doneToggle(task({ status: "done" }), defs, false)).toEqual({ status: "todo" });
+    expect(doneToggle(task({ status: "done" }), defs, true)).toBeNull();
+  });
+
+  it("sorts by due date with undated tasks last, and matches assignees", () => {
+    const sorted = sortTasks(
+      [
+        task({ id: "a", due_on: null }),
+        task({ id: "b", due_on: "2026-12-24" }),
+        task({ id: "c", due_on: "2026-12-22" }),
+      ],
+      "due",
+    );
+    expect(sorted.map((item) => item.id)).toEqual(["c", "b", "a"]);
+    expect(matchesAssignee(task({ assignee_user_id: "u1" }), "me", "u1")).toBe(true);
+    expect(matchesAssignee(task({ assignee_user_id: null }), "none", "u1")).toBe(true);
+    expect(matchesAssignee(task({ assignee_user_id: "u2" }), "me", "u1")).toBe(false);
+  });
+});

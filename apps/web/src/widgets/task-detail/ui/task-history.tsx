@@ -1,5 +1,4 @@
-import { EmptyState, ListItem, Panel, Stack, Text, TextButton } from "@projectflare/ui";
-import { History } from "lucide-react";
+import { CommentItem, CommentThread, EmptyState, Stack, Text, TextButton } from "@projectflare/ui";
 import { useAssigneeName } from "@/entities/member";
 import {
   describeTaskEvent,
@@ -16,7 +15,7 @@ import { formatDate, formatShortDate } from "@/shared/lib";
 import { taskDetailNs } from "../i18n";
 
 /** Who changed what and when, one entry per action (a save, an agent's call, an automation run). */
-export function TaskHistoryPanel({ task }: { task: Task }) {
+export function TaskHistory({ task }: { task: Task }) {
   const { t, locale } = useAppTranslation(taskDetailNs);
   const { t: taskT } = useAppTranslation(taskNs);
   const { events, hasMore, loadMore, isPending } = useTaskHistory(task.project_id, task.id);
@@ -40,20 +39,17 @@ export function TaskHistoryPanel({ task }: { task: Task }) {
       : event.actor_name || userName(event.actor_user_id) || t("someone");
 
   return (
-    <Panel icon={<History />} title={t("history")}>
+    <CommentThread label={t("history")}>
       {events.length ? (
-        <Stack gap="sm">
+        <>
           {groupTaskEvents(events).map((group) => {
             const first = group[0] as TaskEvent;
             return (
-              <ListItem
+              <CommentItem
                 key={first.operation_id + first.id}
-                title={actor(first)}
-                meta={
-                  first.source === "ui"
-                    ? formatDate(first.occurred_at, locale)
-                    : `${formatDate(first.occurred_at, locale)} · ${t(`source.${first.source}`)}`
-                }
+                author={actor(first)}
+                time={formatDate(first.occurred_at, locale)}
+                meta={first.source === "ui" ? undefined : t(`source.${first.source}`)}
               >
                 <Stack gap="xs">
                   {group.map((event) => {
@@ -77,14 +73,14 @@ export function TaskHistoryPanel({ task }: { task: Task }) {
                     );
                   })}
                 </Stack>
-              </ListItem>
+              </CommentItem>
             );
           })}
           {hasMore && <TextButton onClick={loadMore}>{t("showOlder")}</TextButton>}
-        </Stack>
+        </>
       ) : (
         !isPending && <EmptyState>{t("historyEmpty")}</EmptyState>
       )}
-    </Panel>
+    </CommentThread>
   );
 }

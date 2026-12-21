@@ -34,7 +34,7 @@ export function Drawer({ open, onClose, title, closeLabel, actions, footer, chil
         type="button"
         tabIndex={-1}
         aria-label={closeLabel}
-        className="absolute inset-0 cursor-default bg-zinc-950/25"
+        className="absolute inset-0 cursor-default bg-ink/20"
         onClick={onClose}
       />
       <div
@@ -43,24 +43,24 @@ export function Drawer({ open, onClose, title, closeLabel, actions, footer, chil
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="absolute inset-y-0 end-0 grid w-full max-w-2xl animate-[drawer-in_180ms_ease-out] grid-rows-[auto_minmax(0,1fr)_auto] border-s border-zinc-200 bg-white shadow-2xl rtl:animate-[drawer-in-rtl_180ms_ease-out]"
+        className="absolute inset-y-0 end-0 grid w-full max-w-2xl animate-[drawer-in_180ms_ease-out] grid-rows-[auto_minmax(0,1fr)_auto] border-s border-line bg-surface shadow-panel rtl:animate-[drawer-in-rtl_180ms_ease-out]"
       >
-        <header className="flex min-w-0 items-center gap-3 border-b border-zinc-200 bg-white px-5 py-3">
-          <h2 id={titleId} className="min-w-0 flex-1 truncate text-[15px] font-semibold">
+        <header className="flex min-w-0 items-center gap-2 border-b border-line bg-surface py-2.5 ps-5 pe-3">
+          <h2 id={titleId} className="min-w-0 flex-1 truncate text-md font-semibold text-fg">
             {title}
           </h2>
           {actions}
           <button
             type="button"
             aria-label={closeLabel}
-            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition hover:bg-todo-bg hover:text-fg"
             onClick={onClose}
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </header>
         <div className="overflow-y-auto overscroll-contain p-4 sm:p-5">{children}</div>
-        {footer && <div className="border-t border-zinc-200 bg-white px-4 py-3 sm:px-5">{footer}</div>}
+        {footer && <div className="border-t border-line bg-surface px-4 py-3 sm:px-5">{footer}</div>}
       </div>
     </div>
   );

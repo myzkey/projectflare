@@ -2,6 +2,12 @@ import type { TranslationOf } from "@/shared/i18n";
 import type { taskDetailJa } from "./ja";
 
 export const taskDetailEn = {
+  copyLink: "Copy link",
+  linkCopied: "Link copied",
+  subtasksDone: "{{done}} of {{total}} done",
+  subtaskTitle: "Subtask title",
+  links: "Links",
+  attachments: "Attachments",
   details: "Details",
   backToTasks: "Back to tasks",
   notFound: "This task was not found in the current project.",

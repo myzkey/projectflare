@@ -1,4 +1,5 @@
 import { ApplicationError } from "../../domain/errors";
+import { parseTaskKey } from "../../domain/project";
 import {
   type ChangeContext,
   defaultChangeContext,
@@ -45,6 +46,17 @@ export async function listWorkspaceTasksUseCase(
     limit: limit + 1,
   });
   return { tasks: tasks.slice(0, limit), truncated: tasks.length > limit };
+}
+
+/** The organization's task with this key (PF-142, case ignored); the caller checks the person may see its project. */
+export async function findTaskByKeyUseCase(
+  input: { workspaceId: string; key: string },
+  ports: TaskUseCasePorts,
+): Promise<Task> {
+  const parsed = parseTaskKey(input.key);
+  const task = parsed && (await ports.tasks.findByKey(input.workspaceId, parsed.key, parsed.number));
+  if (!task) throw new ApplicationError("task_not_found", 404);
+  return task;
 }
 
 export async function listTaskStatusesUseCase(
@@ -174,7 +186,8 @@ export async function createTaskWithHistoryUseCase(
     () => ports.ids.create(),
   );
   await ports.tasks.create(task, events);
-  return { task, events };
+  // Read back: the repository numbered it (number, task_key).
+  return { task: (await ports.tasks.findById(task.id)) ?? task, events };
 }
 
 export async function updateTaskUseCase(

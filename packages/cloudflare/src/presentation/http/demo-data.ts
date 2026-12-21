@@ -23,6 +23,7 @@ export function demoProjects(): Project[] {
       workspace_name: "ProjectFlare Demo",
       name: "Cloudflare Native MVP",
       slug: "cloudflare-mvp",
+      key: "CNM",
       description: "Tasks, gantt, wiki, webhooks, and Access-backed users.",
       status: "active",
       starts_on: "2026-06-01",
@@ -34,7 +35,12 @@ export function demoProjects(): Project[] {
   ];
 }
 
+/** The sample tasks, numbered in their project (CNM-1, CNM-2, ...). */
 export function demoTasks(): Task[] {
+  return sampleTasks().map((task, index) => ({ ...task, number: index + 1, task_key: `CNM-${index + 1}` }));
+}
+
+function sampleTasks(): Task[] {
   const now = new Date().toISOString();
   return [
     {

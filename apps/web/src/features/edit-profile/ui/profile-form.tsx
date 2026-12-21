@@ -14,14 +14,17 @@ export function ProfileForm() {
   const { me } = useSession();
   const update = useUpdateProfile();
   const [name, setName] = useState(me?.name ?? "");
+  const [nameError, setNameError] = useState<string | null>(null);
 
   return (
     <Panel icon={<UserRound />} title={t("title")}>
       <Inline gap="sm">
         <Avatar name={name || me?.email || "?"} size="lg" />
         <Stack gap="none">
-          <Text weight="semibold">{name || me?.email}</Text>
-          <Text size="sm" tone="subtle">
+          <Text weight="semibold" truncate={true}>
+            {name || me?.email}
+          </Text>
+          <Text size="xs" tone="subtle" truncate={true}>
             {me?.email}
           </Text>
         </Stack>
@@ -38,23 +41,26 @@ export function ProfileForm() {
                 notify.success(t("saved"));
               },
               onError: (error) =>
-                notify.error(error instanceof ApiError && error.code === "invalid_name" ? t("invalidName") : error),
+                error instanceof ApiError && error.code === "invalid_name"
+                  ? setNameError(t("invalidName"))
+                  : notify.error(error),
             },
           );
         }}
       >
-        <Field label={t("name")}>
+        <Field label={t("name")} hint={t("nameHint")} error={nameError}>
           <Input
             name="name"
             required={true}
             maxLength={80}
+            aria-invalid={nameError ? true : undefined}
             value={name}
-            onChange={(event) => setName(event.currentTarget.value)}
+            onChange={(event) => {
+              setName(event.currentTarget.value);
+              setNameError(null);
+            }}
           />
         </Field>
-        <Text size="xs" tone="subtle">
-          {t("nameHint")}
-        </Text>
         {/* The email comes from Cloudflare Access and cannot be changed here: plain text, not a field. */}
         <StaticField label={t("email")} value={me?.email ?? ""} hint={t("emailHint")} />
         <div>

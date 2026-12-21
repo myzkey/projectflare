@@ -1,4 +1,4 @@
-import { TRANSFORMERS, type TextMatchTransformer, type Transformer } from "@lexical/markdown";
+import { CHECK_LIST, TRANSFORMERS, type TextMatchTransformer, type Transformer } from "@lexical/markdown";
 import { $applyNodeReplacement, type LexicalNode, type NodeKey, type SerializedTextNode, TextNode } from "lexical";
 
 /**
@@ -50,5 +50,8 @@ const rawImage: TextMatchTransformer = {
   trigger: ")",
 };
 
-/** Lexical's Markdown, plus images kept as written. Ours comes first so `![...]` is not read as a link. */
-export const markdownTransformers: Transformer[] = [rawImage, ...TRANSFORMERS];
+/**
+ * Lexical's Markdown, plus images kept as written and task lists (`- [ ]`, `- [x]`). Ours come first: `![...]` is
+ * not read as a link, and `- [ ] item` is a checklist rather than a bullet starting with "[ ]".
+ */
+export const markdownTransformers: Transformer[] = [rawImage, CHECK_LIST, ...TRANSFORMERS];

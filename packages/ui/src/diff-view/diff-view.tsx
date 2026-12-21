@@ -4,9 +4,9 @@ export type DiffViewLine = { kind: "same" | "added" | "removed"; text: string };
 
 const marks = { same: " ", added: "+", removed: "-" } as const;
 const tones = {
-  same: "text-zinc-600",
-  added: "bg-emerald-50 text-emerald-900",
-  removed: "bg-rose-50 text-rose-900 line-through decoration-rose-300",
+  same: "text-fg-muted",
+  added: "bg-done-bg text-done",
+  removed: "bg-danger-bg text-danger line-through decoration-danger/40",
 } as const;
 
 /** A line diff: unchanged lines plain, added lines green, removed lines red and struck through. */
@@ -14,11 +14,11 @@ export function DiffView({ lines, label }: { lines: DiffViewLine[]; label: strin
   return (
     <pre
       aria-label={label}
-      className="max-h-[50vh] overflow-auto rounded-lg border border-zinc-200 bg-white py-2 font-mono text-xs leading-relaxed"
+      className="max-h-[50vh] overflow-auto rounded-lg border border-line bg-surface py-2 font-mono text-sm leading-[1.7]"
     >
       {lines.map((line, index) => (
         <div key={index} className={cn("px-3 whitespace-pre-wrap", tones[line.kind])} data-diff={line.kind}>
-          <span aria-hidden="true" className="me-2 select-none text-zinc-400">
+          <span aria-hidden="true" className="me-2 select-none text-fg-subtle">
             {marks[line.kind]}
           </span>
           {line.text || " "}

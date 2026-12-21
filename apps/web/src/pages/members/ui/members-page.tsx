@@ -1,14 +1,15 @@
 import {
   Badge,
   Button,
+  DescriptionList,
   EmptyState,
   Form,
   Inline,
+  PageColumn,
   Panel,
   PersonList,
   PersonRow,
   Select,
-  Stack,
   TabBar,
   TabItem,
   Text,
@@ -46,7 +47,7 @@ export function MembersPage({ projectId }: { projectId: string | null }) {
   const current = visibleTabs.includes(tab) ? tab : "members";
 
   return (
-    <Stack gap="md">
+    <PageColumn width="wide">
       <TabBar>
         {visibleTabs.map((value) => (
           <TabItem key={value} active={current === value} onClick={() => setTab(value)}>
@@ -59,7 +60,7 @@ export function MembersPage({ projectId }: { projectId: string | null }) {
         <AddMembers projectId={projectId} memberIds={new Set(members.map((member) => member.user_id))} />
       )}
       {current === "roles" && <RoleHelp />}
-    </Stack>
+    </PageColumn>
   );
 }
 
@@ -147,17 +148,12 @@ function RoleHelp() {
   const { t: memberT } = useAppTranslation(memberNs);
   return (
     <Panel icon={<ShieldCheck />} title={t("roles")}>
-      <Stack gap="xs">
-        {projectRoles.map((role) => (
-          <Text key={role} size="sm">
-            <Text as="strong" size="sm" weight="semibold">
-              {memberT(`projectRole.${role}`)}
-            </Text>
-            {" — "}
-            {memberT(`projectRoleHelp.${role}`)}
-          </Text>
-        ))}
-      </Stack>
+      <DescriptionList
+        items={projectRoles.map((role) => ({
+          label: memberT(`projectRole.${role}`),
+          value: memberT(`projectRoleHelp.${role}`),
+        }))}
+      />
     </Panel>
   );
 }
@@ -198,7 +194,7 @@ function AddMembers({ projectId, memberIds }: { projectId: string | null; member
   return (
     <Panel icon={<UserPlus />} title={t("add")}>
       {candidates.length === 0 ? (
-        <EmptyState>{t("noOneToAdd")}</EmptyState>
+        <EmptyState icon={<UserPlus />}>{t("noOneToAdd")}</EmptyState>
       ) : (
         <Form
           layout="row"

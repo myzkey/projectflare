@@ -1,12 +1,14 @@
 import type { TaskEvent } from "../../../../../core/src/domain/task-history";
+import { taskKeyOf } from "../../../../../core/src/domain/project";
 import type { Task, TaskStatusDefinition } from "../../../../../core/src/domain/task";
 import type { TaskRepository, TaskUpdatePatch, TaskUseCasePorts } from "../../../../../core/src/ports/tasks";
-import { sql as sqlQuery } from "kysely";
-import { database, hasDatabase, sqlNow, type SqlDatabase } from "../database";
+import { type Insertable, sql as sqlQuery } from "kysely";
+import { type Database, database, hasDatabase, sqlNow, type SqlDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 
 type TaskRow = Omit<Task, "tags"> & {
   tags_json?: string | null;
+  project_key?: string | null;
 };
 
 export function createTaskUseCasePorts(env: Env): TaskUseCasePorts {
@@ -32,8 +34,10 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       .leftJoin("task_statuses as s", (join) =>
         join.onRef("s.project_id", "=", "t.project_id").onRef("s.id", "=", "t.status"),
       )
+      .leftJoin("projects as p", "p.id", "t.project_id")
       .selectAll("t")
       .select([
+        "p.key as project_key",
         "u.name as assignee_name",
         "c.name as category_name",
         "c.color as category_color",
@@ -81,11 +85,20 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       const row = (await tasks().where("t.id", "=", id).executeTakeFirst()) as TaskRow | undefined;
       return row ? taskFromRow(row) : null;
     },
+    findByKey: async (workspaceId, key, number) => {
+      if (!hasDatabase(env)) return null;
+      const row = (await tasks()
+        .where("p.workspace_id", "=", workspaceId)
+        .where("p.key", "=", key)
+        .where("t.number", "=", number)
+        .executeTakeFirst()) as TaskRow | undefined;
+      return row ? taskFromRow(row) : null;
+    },
     create: async (task, events = []) => {
       if (!hasDatabase(env)) return;
 
       const { db, batch } = sql();
-      const insert = db.insertInto("tasks").values({
+      const insert = numberedTaskInsert(db, {
         id: task.id,
         project_id: task.project_id,
         title: task.title,
@@ -106,7 +119,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         backlog_issue_url: task.backlog_issue_url,
         completed_at: task.completed_at ?? null,
       });
-      await batch([insert, ...insertTaskEvents(db, events)]);
+      await batch([...insert, ...insertTaskEvents(db, events)]);
     },
     update: async (id, patch: TaskUpdatePatch, events = []) => {
       if (!hasDatabase(env)) return;
@@ -190,10 +203,11 @@ export function createD1TaskRepository(env: Env): TaskRepository {
   };
 }
 
-function taskFromRow(row: TaskRow): Task {
+function taskFromRow({ project_key, tags_json, ...row }: TaskRow): Task {
   return {
     ...row,
-    tags: parseTags(row.tags_json),
+    tags: parseTags(tags_json),
+    task_key: taskKeyOf(project_key, row.number),
   };
 }
 
@@ -205,6 +219,24 @@ function parseTags(value: string | null | undefined): string[] {
   } catch {
     return [];
   }
+}
+
+/**
+ * A new task with the next number of its project: the two queries to run, in this order, in one batch. The project's
+ * counter is bumped and read in one transaction: a D1 batch runs alone, and on Postgres the UPDATE locks the
+ * project's row until the commit, so two tasks created at once never get the same number.
+ */
+export function numberedTaskInsert(db: SqlDatabase["db"], values: Omit<Insertable<Database["tasks"]>, "number">) {
+  return [
+    db
+      .updateTable("projects")
+      .set((eb) => ({ last_task_number: eb("last_task_number", "+", 1) }))
+      .where("id", "=", values.project_id),
+    db.insertInto("tasks").values((eb) => ({
+      ...values,
+      number: eb.selectFrom("projects").select("last_task_number").where("id", "=", values.project_id),
+    })),
+  ];
 }
 
 /** History rows, written in the same batch (transaction) as the change they describe. */

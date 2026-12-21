@@ -48,6 +48,7 @@ import { verifyGitHubSignature } from "../../../../core/src/domain/security";
 import type { GitHubQueueMessage, ProjectFlareQueueMessage } from "../../../../core/src/ports/queue";
 import { evaluateAutomations, runOverdueAutomations } from "../automation/automation-runner";
 import { routeHistory } from "./history-routes";
+import { routeInbox } from "./inbox-routes";
 import { createAttachmentUseCasePorts } from "../../infrastructure/database/repositories/attachment-repository";
 import { createGenericWebhookPorts } from "../../infrastructure/database/repositories/generic-webhook-adapter";
 import { createGitHubRepositoryUseCasePorts } from "../../infrastructure/database/repositories/github-repository";
@@ -137,6 +138,8 @@ async function handleFetch(request: Request, env: Env): Promise<Response> {
     if (tokenRoute) return tokenRoute;
     const historyRoute = access && (await routeHistory(request, env, path, access));
     if (historyRoute) return historyRoute;
+    const inboxRoute = access && (await routeInbox(request, env, path, access));
+    if (inboxRoute) return inboxRoute;
     if (path === "/api/plugins/catalog" && request.method === "GET") {
       return json(await listPluginCatalogUseCase(createPluginPorts(env)));
     }
@@ -433,6 +436,7 @@ async function createProject(request: Request, env: Env, workspaceId: string) {
       ownerUserId: user.id,
       name: body.name,
       slug: body.slug,
+      key: body.key,
       members: body.members,
       description: body.description,
       status: body.status,
@@ -457,6 +461,7 @@ async function updateProject(request: Request, env: Env, projectId: string) {
     {
       name: body.name,
       slug: body.slug,
+      key: body.key,
       description: body.description,
       status: body.status,
       startsOn: body.startsOn ?? body.starts_on,

@@ -1,6 +1,8 @@
 import { Plus } from "lucide-react";
 import { type DragEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn";
+import { Avatar } from "../avatar/avatar";
+import { Pill } from "../pill-select/pill-select";
 
 /** The drag data type of a board item; its value is the item's id. */
 const ITEM_TYPE = "application/x-board-item";
@@ -45,14 +47,14 @@ export function Board({ children }: { children: ReactNode }) {
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute start-0 top-0 bottom-3 w-10 bg-linear-to-r from-white to-transparent opacity-0 transition-opacity rtl:bg-linear-to-l",
+          "pointer-events-none absolute start-0 top-0 bottom-3 w-10 bg-linear-to-r from-bg to-transparent opacity-0 transition-opacity rtl:bg-linear-to-l",
           hidden.start && "opacity-100",
         )}
       />
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute end-0 top-0 bottom-3 w-10 bg-linear-to-l from-white to-transparent opacity-0 transition-opacity rtl:bg-linear-to-r",
+          "pointer-events-none absolute end-0 top-0 bottom-3 w-10 bg-linear-to-l from-bg to-transparent opacity-0 transition-opacity rtl:bg-linear-to-r",
           hidden.end && "opacity-100",
         )}
       />
@@ -64,6 +66,8 @@ export type BoardColumnProps = {
   title: string;
   color: string;
   count: number;
+  /** Shown after the count, e.g. a work-in-progress limit (4 / 4). */
+  countText?: string;
   /** Makes the column a drop target for <BoardItem>s: called with the dropped item's id. */
   onDropItem?(id: string): void;
   /** Shows an "add" button at the foot of the column, labelled `addLabel`. */
@@ -72,8 +76,17 @@ export type BoardColumnProps = {
   children: ReactNode;
 };
 
-/** A board column, exposed as a region named by its title. */
-export function BoardColumn({ title, color, count, onDropItem, onAdd, addLabel, children }: BoardColumnProps) {
+/** A board column, exposed as a region named by its title, which shows as a status chip. */
+export function BoardColumn({
+  title,
+  color,
+  count,
+  countText,
+  onDropItem,
+  onAdd,
+  addLabel,
+  children,
+}: BoardColumnProps) {
   const [over, setOver] = useState(false);
   const accepts = (event: DragEvent) => Boolean(onDropItem) && event.dataTransfer.types.includes(ITEM_TYPE);
 
@@ -83,8 +96,8 @@ export function BoardColumn({ title, color, count, onDropItem, onAdd, addLabel, 
     <section
       aria-label={title}
       className={cn(
-        "flex max-w-80 min-w-56 flex-1 basis-0 snap-start flex-col rounded-xl bg-zinc-100/80 ring-2 ring-transparent transition",
-        over && "bg-zinc-200/70 ring-zinc-400",
+        "flex min-w-[248px] flex-1 basis-0 snap-start flex-col gap-2 rounded-[10px] bg-[#efefec] p-2 ring-2 ring-transparent transition",
+        over && "bg-muted ring-line-strong",
       )}
       onDragOver={(event) => {
         if (!accepts(event)) return;
@@ -104,21 +117,22 @@ export function BoardColumn({ title, color, count, onDropItem, onAdd, addLabel, 
         if (id) onDropItem?.(id);
       }}
     >
-      <header className="flex items-center gap-2 px-3 py-2.5 text-[13px] font-semibold">
-        <span className="size-2 shrink-0 rounded-full" style={{ background: color }} />
-        <strong className="truncate" title={title}>
-          {title}
-        </strong>
-        <small className="ms-auto text-xs font-medium text-zinc-500">{count}</small>
+      <header className="flex min-w-0 items-center gap-1.5 ps-1.5 pe-1 pt-0.5">
+        <Pill color={color}>
+          <span className="truncate" title={title}>
+            {title}
+          </span>
+        </Pill>
+        <small className="text-sm text-fg-subtle tabular-nums">{countText ?? count}</small>
       </header>
-      <div className="grid min-h-16 content-start gap-2 px-2 pb-2">{children}</div>
+      <div className="grid min-h-16 content-start gap-2">{children}</div>
       {onAdd && (
         <button
           type="button"
-          className="mx-2 mb-2 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-[13px] font-medium text-zinc-500 transition hover:bg-zinc-200/70 hover:text-zinc-900 focus-visible:ring-3 focus-visible:ring-brand-500/40 focus-visible:outline-none"
+          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap text-fg-subtle transition hover:bg-todo-bg hover:text-fg focus-visible:ring-3 focus-visible:ring-focus/40 focus-visible:outline-none"
           onClick={onAdd}
         >
-          <Plus aria-hidden className="size-4" />
+          <Plus aria-hidden className="size-3.5" />
           {addLabel}
         </button>
       )}
@@ -126,7 +140,76 @@ export function BoardColumn({ title, color, count, onDropItem, onAdd, addLabel, 
   );
 }
 
-/** Wraps a card so it can be dragged to another <BoardColumn>. */
+export type BoardCardProps = {
+  title: string;
+  onOpen(): void;
+  /** The card of the item open beside the board. */
+  selected?: boolean;
+  /** Top row, start: e.g. the item's key. */
+  eyebrow?: ReactNode;
+  /** Top row, end: e.g. a priority icon. */
+  corner?: ReactNode;
+  /** Under the title: tags, a progress bar. */
+  children?: ReactNode;
+  /** The bottom row: due date and counts at the start, `footerEnd` (an avatar) at the end. */
+  footer?: ReactNode;
+  footerEnd?: ReactNode;
+};
+
+/** A card on the board: key and priority, the title as a button, details, and a footer of dates and people. */
+export function BoardCard({ title, onOpen, selected, eyebrow, corner, children, footer, footerEnd }: BoardCardProps) {
+  return (
+    <article
+      className={cn(
+        "grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-lg border border-line bg-surface px-3 py-2.5 shadow-[0_1px_0_rgb(28_28_26/0.03)] transition hover:border-line-strong",
+        selected && "border-ink shadow-[0_0_0_1px_var(--color-ink)] hover:border-ink",
+      )}
+    >
+      {(eyebrow || corner) && (
+        <div className="flex min-w-0 items-center gap-2">
+          {eyebrow}
+          {corner && <span className="ms-auto flex items-center">{corner}</span>}
+        </div>
+      )}
+      <button
+        type="button"
+        className="cursor-pointer text-start leading-normal font-medium break-words text-fg hover:underline hover:underline-offset-2"
+        onClick={onOpen}
+      >
+        {title}
+      </button>
+      {children}
+      {(footer || footerEnd) && (
+        <div className="flex min-w-0 items-center gap-2.5 text-sm text-fg-subtle [&_svg]:size-3.5 [&_svg]:shrink-0">
+          {footer}
+          {footerEnd && <span className="ms-auto flex shrink-0 items-center">{footerEnd}</span>}
+        </div>
+      )}
+    </article>
+  );
+}
+
+/** Who an item is for, as an avatar with their name as a tooltip and for screen readers. */
+export function BoardCardPerson({ name }: { name: string }) {
+  return (
+    <span title={name} className="inline-flex">
+      <Avatar name={name} size="sm" />
+      <span className="sr-only">{name}</span>
+    </span>
+  );
+}
+
+/** A small icon and value in a card's footer. */
+export function BoardCardMeta({ icon, children, label }: { icon: ReactNode; children: ReactNode; label?: string }) {
+  return (
+    <span title={label} className="inline-flex min-w-0 items-center gap-1 tabular-nums">
+      {icon}
+      {label && <span className="sr-only">{label}</span>}
+      <span aria-hidden={label ? true : undefined}>{children}</span>
+    </span>
+  );
+}
+
 /** A card on the board; it can be dragged to another column unless `draggable` is false (e.g. read-only users). */
 export function BoardItem({
   id,

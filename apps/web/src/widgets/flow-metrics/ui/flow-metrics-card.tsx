@@ -10,7 +10,7 @@ import {
   SegmentedItem,
   Text,
 } from "@projectflare/ui";
-import { CheckCircle2, Gauge, Hourglass, RotateCcw, Timer } from "lucide-react";
+import { CheckCircle2, Hourglass, RotateCcw, Timer } from "lucide-react";
 import { useState } from "react";
 import { useStatusLabel, useTaskStatuses } from "@/entities/task";
 import { useAppTranslation } from "@/shared/i18n";
@@ -56,7 +56,6 @@ export function FlowMetricsCard({ projectId }: { projectId: string | null }) {
 
   return (
     <Panel
-      icon={<Gauge />}
       title={t("title")}
       actions={
         <SegmentedControl label={t("period")}>

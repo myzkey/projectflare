@@ -6,6 +6,7 @@ import {
   Form,
   IconButton,
   Input,
+  PageColumn,
   Panel,
   PersonList,
   PersonRow,
@@ -47,7 +48,7 @@ export function SettingsPage() {
   const workspaceId = workspace?.id ?? null;
 
   return (
-    <Stack gap="md">
+    <PageColumn width="wide">
       <TabBar>
         {visibleTabs.map((value) => (
           <TabItem key={value} active={tab === value} onClick={() => setTab(value)}>
@@ -63,7 +64,7 @@ export function SettingsPage() {
       {tab === "general" && <GeneralSettings key={workspace?.name} />}
       {tab === "members" && <WorkspaceMembers workspaceId={workspaceId} />}
       {tab === "invitations" && isWorkspaceAdmin && <Invitations workspaceId={workspaceId} />}
-    </Stack>
+    </PageColumn>
   );
 }
 
@@ -171,6 +172,7 @@ function WorkspaceMembers({ workspaceId }: { workspaceId: string | null }) {
                         ))}
                       </Select>
                       <IconButton
+                        variant="ghost"
                         label={`${memberT("remove")}: ${name}`}
                         icon={<UserMinus />}
                         onClick={() => {
@@ -200,7 +202,7 @@ function Invitations({ workspaceId }: { workspaceId: string | null }) {
   return (
     <Panel icon={<MailPlus />} title={t("invitations")} meta={String(invitations.length)}>
       {invitations.length === 0 ? (
-        <EmptyState>{t("noInvitations")}</EmptyState>
+        <EmptyState icon={<MailPlus />}>{t("noInvitations")}</EmptyState>
       ) : (
         <PersonList label={t("invitations")}>
           {invitations.map((invitation) => (
@@ -239,6 +241,8 @@ function Invitations({ workspaceId }: { workspaceId: string | null }) {
                     {t("resend")}
                   </Button>
                   <IconButton
+                    variant="ghost"
+                    size="sm"
                     label={`${t("revoke")}: ${invitation.email}`}
                     icon={<Trash2 />}
                     onClick={() => revoke.mutate(invitation.id, { onSuccess: () => notify.success(t("revoked")) })}

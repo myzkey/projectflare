@@ -1,4 +1,4 @@
-import { Badge, Button, EmptyState, Inline, Panel, PersonList, PersonRow, Stack, Text } from "@projectflare/ui";
+import { Badge, Button, EmptyState, Inline, PageColumn, Panel, PersonList, PersonRow, Text } from "@projectflare/ui";
 import { ArrowLeft, FolderKanban, UserRound } from "lucide-react";
 import { memberNs, useMemberProfile } from "@/entities/member";
 import { useSession } from "@/entities/project";
@@ -27,10 +27,10 @@ export function MemberPage({ userId }: { userId: string }) {
   );
   if (!profile) {
     return (
-      <Stack gap="md">
+      <PageColumn width="wide">
         {back}
-        {!isPending && <EmptyState>{t("notFound")}</EmptyState>}
-      </Stack>
+        {!isPending && <EmptyState icon={<UserRound />}>{t("notFound")}</EmptyState>}
+      </PageColumn>
     );
   }
 
@@ -40,7 +40,7 @@ export function MemberPage({ userId }: { userId: string }) {
   const viaWorkspace = projects.some((project) => project.via_workspace);
 
   return (
-    <Stack gap="md">
+    <PageColumn width="wide">
       {back}
       <Panel icon={<UserRound />} title={t("profile")}>
         <PersonList label={t("profile")}>
@@ -112,9 +112,9 @@ export function MemberPage({ userId }: { userId: string }) {
             ))}
           </PersonList>
         ) : (
-          <EmptyState>{t("noProjects")}</EmptyState>
+          <EmptyState icon={<FolderKanban />}>{t("noProjects")}</EmptyState>
         )}
       </Panel>
-    </Stack>
+    </PageColumn>
   );
 }

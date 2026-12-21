@@ -1,12 +1,11 @@
-import { Icon, Inline, TablePlaceholder, Text } from "@projectflare/ui";
-import { Flame } from "lucide-react";
+import { TablePlaceholder, Text } from "@projectflare/ui";
 import { useLocale } from "@/shared/i18n";
 import { formatShortDate } from "@/shared/lib";
 import type { DueState } from "../model/task-filters";
 
 const dueTone = {
   overdue: "danger",
-  soon: "warning",
+  soon: "brand",
   normal: "muted",
   none: "muted",
 } as const;
@@ -15,11 +14,8 @@ export function DueDate(props: { value: string | null; state: DueState }) {
   const { locale } = useLocale();
   if (!props.value) return <TablePlaceholder />;
   return (
-    <Inline gap="xs">
-      <Text size="xs" tone={dueTone[props.state]} weight={props.state === "overdue" ? "semibold" : "regular"}>
-        {formatShortDate(props.value, locale)}
-      </Text>
-      {props.state === "overdue" && <Icon icon={Flame} tone="danger" size="sm" />}
-    </Inline>
+    <Text size="xs" tone={dueTone[props.state]} weight={props.state === "normal" ? "regular" : "medium"} numeric={true}>
+      {formatShortDate(props.value, locale)}
+    </Text>
   );
 }

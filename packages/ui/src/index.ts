@@ -7,9 +7,14 @@ export {
   NavMenu,
   NavSection,
   NavSectionAction,
+  SearchButton,
   UserCard,
 } from "./app-shell/app-shell";
 export { Avatar } from "./avatar/avatar";
+export { Swatch } from "./swatch/swatch";
+export { PriorityBars } from "./priority-bars/priority-bars";
+export { IdLabel } from "./id-label/id-label";
+export { type CommandItem, CommandPalette } from "./command-palette/command-palette";
 // Surfaces and data display
 export { Badge } from "./badge/badge";
 export { BarList, type BarListItem } from "./bar-list/bar-list";
@@ -58,7 +63,7 @@ export { MediaCard } from "./media-card/media-card";
 export { MetaItem } from "./meta-item/meta-item";
 export { NavLayout } from "./nav-layout/nav-layout";
 export { NavList, NavListItem } from "./nav-list/nav-list";
-export { PageHeader } from "./page-header/page-header";
+export { HeaderTab, PageHeader, ProjectHeader } from "./page-header/page-header";
 export { Pagination } from "./pagination/pagination";
 export { Panel } from "./panel/panel";
 export { PersonList, PersonRow } from "./person-list/person-list";
@@ -93,3 +98,35 @@ export { MeterList, type MeterListItem } from "./meter-list/meter-list";
 export { MetricTile } from "./metric-tile/metric-tile";
 export { Switch } from "./switch/switch";
 export { Switcher, type SwitcherItem, type SwitcherProps } from "./switcher/switcher";
+export { GanttLegend, type GanttLegendItem } from "./gantt/gantt-legend";
+export { type GanttColumn } from "./gantt/gantt";
+export { KpiItem, KpiStrip } from "./kpi-strip/kpi-strip";
+export { MilestoneItem, MilestoneList } from "./milestone-list/milestone-list";
+export { Meter } from "./meter/meter";
+export { LineItem, LineList } from "./line-list/line-list";
+export { DayBars, type DayBarsItem } from "./day-bars/day-bars";
+export { GroupSection } from "./group-section/group-section";
+export { RowCheckbox } from "./row-checkbox/row-checkbox";
+export { FilterSelect, SearchField, Toolbar } from "./toolbar/toolbar";
+export { SidePanel, SidePanelLayout } from "./side-panel/side-panel";
+export { Checklist, ChecklistItem } from "./checklist/checklist";
+export { PropertyInput, PropertyList } from "./property-list/property-list";
+export { LinkChip } from "./link-chip/link-chip";
+export { TagList } from "./tag-list/tag-list";
+export { MiniProgress } from "./mini-progress/mini-progress";
+export { CommentItem, CommentThread } from "./comment-item/comment-item";
+export { ListRowTitle, RowCount } from "./list-row-title/list-row-title";
+export { BoardCard, BoardCardMeta, BoardCardPerson } from "./board/board";
+export { type BreadcrumbItem, Breadcrumbs } from "./breadcrumbs/breadcrumbs";
+export { DocumentLayout } from "./document-layout/document-layout";
+export { DocumentOutline, type DocumentOutlineItem } from "./document-outline/document-outline";
+export { type TreeNavItem, TreeNav } from "./tree-nav/tree-nav";
+export { TitleInput } from "./title-input/title-input";
+export { type MarkdownHeading, headingSlug } from "./markdown-view/markdown-view";
+export type { MarkdownToolbarLabels } from "./markdown-editor/editor-toolbar";
+export { ItemTitle } from "./item-title/item-title";
+export { FactList } from "./fact-list/fact-list";
+export { AvatarGroup } from "./avatar-group/avatar-group";
+export { NotificationItem, NotificationList } from "./notification-list/notification-list";
+export { Fieldset } from "./fieldset/fieldset";
+export { PageColumn } from "./page-column/page-column";

@@ -1,39 +1,52 @@
+import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../lib/cn";
 
 const toneClass = {
-  success: "border-green-200 bg-green-50 text-green-800",
-  error: "border-red-200 bg-red-50 text-red-800",
-  warning: "border-amber-200 bg-amber-50 text-amber-800",
+  success: "border-[#cfe6d5] bg-done-bg text-done",
+  error: "border-[#f1c4be] bg-danger-bg text-danger",
+  warning: "border-[#f0dcae] bg-hold-bg text-hold",
+} as const;
+
+const toneIcon = {
+  success: CircleCheck,
+  error: CircleAlert,
+  warning: TriangleAlert,
 } as const;
 
 export type ToastProps = {
   tone?: keyof typeof toneClass;
   children: ReactNode;
   action?: { label: string; onClick(): void };
+  /** Several controls at the end instead of one action, e.g. small <Button>s. */
+  actions?: ReactNode;
   /** Announce politely to assistive technology. */
   live?: boolean;
 };
 
-export function Toast({ tone = "success", children, action, live = false }: ToastProps) {
+/** A one-line message in a tinted band: the result of an action, a warning or an error. */
+export function Toast({ tone = "success", children, action, actions, live = false }: ToastProps) {
+  const Icon = toneIcon[tone];
   return (
     <div
       role={live ? "status" : undefined}
       className={cn(
-        "mb-4 flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-sm",
+        "mb-4 flex min-h-10 min-w-0 items-center gap-2.5 rounded-lg border py-1.5 ps-3 pe-1.5 text-base",
         toneClass[tone],
       )}
     >
-      {children}
+      <Icon aria-hidden="true" className="size-4 shrink-0" />
+      <div className="min-w-0 flex-1 text-fg">{children}</div>
       {action && (
         <button
           type="button"
-          className="shrink-0 cursor-pointer rounded-md px-2 py-1 text-[13px] font-semibold hover:bg-black/5"
+          className="h-7 shrink-0 cursor-pointer rounded-md px-2.5 text-sm font-medium whitespace-nowrap text-fg hover:bg-black/5"
           onClick={action.onClick}
         >
           {action.label}
         </button>
       )}
+      {actions && <div className="flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div>}
     </div>
   );
 }

@@ -7,11 +7,11 @@ import {
   Form,
   Inline,
   Input,
+  PageColumn,
   Panel,
   PersonList,
   PersonRow,
   Select,
-  Stack,
   Text,
 } from "@projectflare/ui";
 import { FolderPlus, Plus, Users } from "lucide-react";
@@ -42,12 +42,21 @@ export function CreateProjectForm(props: { onCancel(): void }) {
   const [slug, setSlug] = useState<string | null>(null);
   const shownSlug = slug ?? suggestProjectSlug(name);
   const others = members.filter((member) => member.user_id !== me?.id);
+  // Told at the field: the rule while typing (once something is typed), "taken" after the server says so.
+  const [takenSlug, setTakenSlug] = useState<string | null>(null);
+  const slugError =
+    shownSlug && !new RegExp(`^${projectSlugPattern}$`).test(shownSlug)
+      ? t("slugRule")
+      : takenSlug !== null && takenSlug === shownSlug
+        ? t("slugTaken")
+        : null;
 
   return (
     <Form
       aria-label={t("new")}
       onSubmit={(event) => {
         event.preventDefault();
+        if (slugError) return;
         const data = new FormData(event.currentTarget);
         const chosen = [...data.entries()].flatMap(([key, role]) =>
           key.startsWith(memberField) && role ? [{ userId: key.slice(memberField.length), role }] : [],
@@ -68,35 +77,32 @@ export function CreateProjectForm(props: { onCancel(): void }) {
             },
             onError: (error) => {
               const code = error instanceof ApiError ? error.code : null;
-              notify.error(code === "slug_taken" ? t("slugTaken") : code === "invalid_slug" ? t("slugRule") : error);
+              if (code === "slug_taken") return setTakenSlug(String(data.get("slug") ?? ""));
+              notify.error(code === "invalid_slug" ? t("slugRule") : error);
             },
           },
         );
       }}
     >
-      <Stack gap="md">
+      <PageColumn>
         <Panel icon={<FolderPlus />} title={t("details")}>
           <Field label={t("name")}>
             <Input name="name" required={true} value={name} onChange={(event) => setName(event.currentTarget.value)} />
           </Field>
-          <Stack gap="xs">
-            <Field label={t("slug")}>
-              <Input
-                name="slug"
-                required={true}
-                pattern={projectSlugPattern}
-                title={t("slugRule")}
-                maxLength={50}
-                autoCapitalize="off"
-                spellCheck={false}
-                value={shownSlug}
-                onChange={(event) => setSlug(event.currentTarget.value.toLowerCase())}
-              />
-            </Field>
-            <Text size="sm" tone="subtle">
-              {t("slugHelp", { path: `/projects/${shownSlug || "…"}` })}
-            </Text>
-          </Stack>
+          <Field label={t("slug")} hint={t("slugHelp", { path: `/projects/${shownSlug || "…"}` })} error={slugError}>
+            <Input
+              name="slug"
+              required={true}
+              pattern={projectSlugPattern}
+              title={t("slugRule")}
+              maxLength={50}
+              autoCapitalize="off"
+              spellCheck={false}
+              aria-invalid={slugError ? true : undefined}
+              value={shownSlug}
+              onChange={(event) => setSlug(event.currentTarget.value.toLowerCase())}
+            />
+          </Field>
           <Field label={t("description")}>
             <Input name="description" />
           </Field>
@@ -169,7 +175,7 @@ export function CreateProjectForm(props: { onCancel(): void }) {
             {t("create")}
           </Button>
         </Inline>
-      </Stack>
+      </PageColumn>
     </Form>
   );
 }

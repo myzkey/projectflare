@@ -5,5 +5,5 @@ import { fieldClass } from "../lib/tokens";
 export type SelectProps = Omit<ComponentProps<"select">, "className" | "style">;
 
 export function Select(props: SelectProps) {
-  return <select className={cn(fieldClass, "select-chevron h-9 cursor-pointer pe-8")} {...props} />;
+  return <select className={cn(fieldClass, "select-chevron h-8 cursor-pointer py-0 pe-8")} {...props} />;
 }

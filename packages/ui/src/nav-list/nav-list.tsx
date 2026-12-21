@@ -22,13 +22,13 @@ export function NavListItem({ title, description, active = false, onClick }: Nav
       type="button"
       aria-current={active ? "page" : undefined}
       className={cn(
-        "grid min-w-0 cursor-pointer gap-px rounded-md px-2.5 py-2 text-start transition hover:bg-zinc-100",
-        active && "bg-brand-50 hover:bg-brand-50",
+        "grid min-h-8 min-w-0 cursor-pointer content-center gap-px rounded-md px-2.5 py-1.5 text-start text-fg-muted transition hover:bg-todo-bg hover:text-fg",
+        active && "bg-muted text-fg hover:bg-muted",
       )}
       onClick={onClick}
     >
-      <strong className={cn("truncate text-sm font-medium", active && "text-brand-700")}>{title}</strong>
-      {description && <span className="truncate text-xs text-zinc-500">{description}</span>}
+      <strong className={cn("truncate text-base font-normal", active && "font-medium")}>{title}</strong>
+      {description && <span className="truncate text-sm text-fg-subtle">{description}</span>}
     </button>
   );
 }

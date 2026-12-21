@@ -16,4 +16,11 @@ export const ganttJa = {
   datedCount: "{{total}} 件中 {{dated}} 件に期間あり",
   dragHint: "バーをドラッグすると期間を移動、両端をドラッグすると開始日・期限日を変更できます。",
   dependencies: "依存関係",
+  columns: {
+    task: "タスク",
+    start: "開始",
+    due: "期日",
+  },
+  legend: "凡例",
+  weekend: "週末",
 } as const;

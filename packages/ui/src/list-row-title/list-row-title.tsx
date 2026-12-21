@@ -1,0 +1,78 @@
+import { ListTree } from "lucide-react";
+import type { ReactNode } from "react";
+import { cn } from "../lib/cn";
+
+export type ListRowTitleProps = {
+  title: string;
+  onClick(): void;
+  /** The row is the one open beside the list. */
+  active?: boolean;
+  /** Nesting level: each level is indented. */
+  depth?: number;
+  /** A finished item: struck through and muted. */
+  done?: boolean;
+  /** Before the title, e.g. a checkbox and the item's key. */
+  leading?: ReactNode;
+  /** After the title, e.g. counts. */
+  trailing?: ReactNode;
+  /** For an item with child rows: shows or hides them; `text` is what it shows (2/3). */
+  toggle?: { expanded: boolean; label: string; text: string; onToggle(): void };
+};
+
+/** The main cell of a row in a list: an optional checkbox and key, the title as a button, and small counts. */
+export function ListRowTitle(props: ListRowTitleProps) {
+  const depth = props.depth ?? 0;
+  return (
+    <div className="flex min-w-0 items-center gap-2" style={{ paddingInlineStart: depth * 22 }}>
+      {depth > 0 && (
+        <span aria-hidden className="-me-1 shrink-0 text-line-strong">
+          └
+        </span>
+      )}
+      {props.leading}
+      <button
+        type="button"
+        title={props.title}
+        className={cn(
+          "min-w-0 cursor-pointer truncate text-start hover:underline hover:underline-offset-2",
+          props.done ? "text-fg-subtle line-through" : "text-fg",
+          props.active && "font-medium",
+        )}
+        onClick={props.onClick}
+      >
+        {props.title}
+      </button>
+      {props.toggle && (
+        <button
+          type="button"
+          aria-expanded={props.toggle.expanded}
+          aria-label={props.toggle.label}
+          title={props.toggle.label}
+          className={cn(
+            "inline-flex h-5 shrink-0 cursor-pointer items-center gap-[3px] rounded px-1 text-xs text-fg-subtle tabular-nums transition hover:bg-todo-bg hover:text-fg [&_svg]:size-3",
+            props.toggle.expanded && "bg-todo-bg text-fg",
+          )}
+          onClick={props.toggle.onToggle}
+        >
+          <ListTree aria-hidden />
+          {props.toggle.text}
+        </button>
+      )}
+      {props.trailing}
+    </div>
+  );
+}
+
+/** A small icon and figure after a title, e.g. the number of comments. */
+export function RowCount({ icon, children, label }: { icon: ReactNode; children: ReactNode; label?: string }) {
+  return (
+    <span
+      title={label}
+      className="inline-flex shrink-0 items-center gap-[3px] text-xs text-fg-subtle tabular-nums [&_svg]:size-3"
+    >
+      {icon}
+      {label && <span className="sr-only">{label}</span>}
+      <span aria-hidden={label ? true : undefined}>{children}</span>
+    </span>
+  );
+}

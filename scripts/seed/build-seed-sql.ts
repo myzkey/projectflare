@@ -6,6 +6,7 @@
  * Use `pnpm db:reset:local` for a fresh copy.
  */
 import { createHash } from "node:crypto";
+import { commentExcerpt, commentRecipients } from "../../packages/core/src/domain/inbox.ts";
 
 /** Same as the Worker's stableId: a signed-in Access email maps to the seeded user. */
 export function stableId(prefix: string, value: string): string {
@@ -70,6 +71,8 @@ type SeedProject = {
   id: string;
   /** The project's name in URLs. */
   slug: string;
+  /** The start of its tasks' keys (CNM-12). */
+  key: string;
   name: string;
   description: string;
   /** Days from today. */
@@ -88,6 +91,7 @@ const projects: SeedProject[] = [
     // Created by the first migration; the seed adds members, more tasks and pages.
     id: "prj_launch",
     slug: "cloudflare-mvp",
+    key: "CNM",
     name: "Cloudflare Native MVP",
     description: "A first usable slice: tasks, gantt, wiki, webhooks, and Access-backed users.",
     start: -30,
@@ -120,7 +124,7 @@ const projects: SeedProject[] = [
           },
           {
             by: "engineer@projectflare.local",
-            body: "Thanks! I also added a test that fails when a route has no rule.",
+            body: "Thanks @Project Manager! I also added a test that fails when a route has no rule. @local FYI",
             daysAgo: 0,
           },
         ],
@@ -151,6 +155,7 @@ const projects: SeedProject[] = [
   {
     id: "prj_website",
     slug: "corporate-site",
+    key: "WEB",
     name: "コーポレートサイト刷新",
     description: "採用ページとお知らせを中心に、サイト全体のデザインと CMS を作り直す。",
     start: -21,
@@ -216,7 +221,7 @@ const projects: SeedProject[] = [
         dependsOn: ["sitemap"],
         comments: [
           { by: "tanaka@example.com", body: "スマホ版のヘッダーだけ先にもらえると実装を始められます。", daysAgo: 2 },
-          { by: "takahashi@example.com", body: "Figma に置きました。確認お願いします。", daysAgo: 1 },
+          { by: "takahashi@example.com", body: "@local Figma に置きました。確認お願いします。", daysAgo: 1 },
         ],
       },
       {
@@ -318,6 +323,7 @@ const projects: SeedProject[] = [
   {
     id: "prj_mobile",
     slug: "mobile-app",
+    key: "MOB",
     name: "モバイルアプリ v2",
     description: "オフライン対応とプッシュ通知を入れた次のメジャーバージョン。",
     start: -10,
@@ -477,6 +483,7 @@ export function buildSeedSql(today = new Date()): string {
         workspace_id: "ws_demo",
         name: project.name,
         slug: project.slug,
+        key: project.key,
         description: project.description,
         status: "active",
         starts_on: day(project.start),
@@ -484,6 +491,8 @@ export function buildSeedSql(today = new Date()): string {
       }),
       // The first migration's project got a slug from its id; give it the seed's while still unchanged.
       `UPDATE projects SET slug = ${sql(project.slug)} WHERE id = ${sql(project.id)} AND slug = ${sql(project.id.replace("_", "-"))};`,
+      // A project seeded before migration 0010 got a key from its slug there (PRJL, CLOU); give it the seed's.
+      `UPDATE OR IGNORE projects SET key = ${sql(project.key)} WHERE id = ${sql(project.id)} AND key IN ('PRJL', upper(substr(replace(slug, '-', ''), 1, 4)));`,
     );
     for (const [id, name, color, position, isDone, isArchived] of statuses) {
       lines.push(
@@ -549,6 +558,10 @@ export function buildSeedSql(today = new Date()): string {
           completed_at: task.status === "done" ? stepAt(statusPath(task).length - 1) : null,
         }),
       );
+      // Its number: the next in the project (a task seeded before keeps its own).
+      lines.push(
+        `UPDATE tasks SET number = (SELECT COALESCE(MAX(n.number), 0) + 1 FROM tasks n WHERE n.project_id = ${sql(project.id)}) WHERE id = ${sql(`tsk_${key(task.key)}`)} AND number IS NULL;`,
+      );
       // Its history: created, then each status it went through, so the history and flow metrics have data.
       const taskId = `tsk_${key(task.key)}`;
       const actor = userId(task.assignee ?? "sato@example.com");
@@ -574,6 +587,13 @@ export function buildSeedSql(today = new Date()): string {
         from = step.status;
       });
     }
+    lines.push(
+      `UPDATE projects SET last_task_number = max(last_task_number, (SELECT COALESCE(MAX(number), 0) FROM tasks WHERE project_id = projects.id)) WHERE id = ${sql(project.id)};`,
+    );
+    // Who can see the project (its members and the organization's admins): who can be mentioned and notified.
+    const audience = seedPeople
+      .filter((person) => person.workspaceRole !== "member" || person.email in project.members)
+      .map((person) => ({ user_id: userId(person.email), name: person.name, email: person.email }));
     for (const task of project.tasks) {
       for (const dependency of task.dependsOn ?? []) {
         lines.push(
@@ -594,6 +614,30 @@ export function buildSeedSql(today = new Date()): string {
             updated_at: at(comment.daysAgo, 60 - index),
           }),
         );
+        // Inbox notifications, as the app makes them; older than a day: already read.
+        const recipients = commentRecipients({
+          body: comment.body,
+          authorUserId: userId(comment.by),
+          assigneeUserId: task.assignee ? userId(task.assignee) : null,
+          audience,
+        });
+        for (const recipient of recipients) {
+          lines.push(
+            insert("inbox_notifications", {
+              id: `inbox_${key(task.key)}_${index + 1}_${recipient.userId}`,
+              workspace_id: "ws_demo",
+              user_id: recipient.userId,
+              kind: recipient.kind,
+              project_id: project.id,
+              task_id: `tsk_${key(task.key)}`,
+              comment_id: `comment_${key(task.key)}_${index + 1}`,
+              actor_user_id: userId(comment.by),
+              excerpt: commentExcerpt(comment.body),
+              read_at: comment.daysAgo > 1 ? iso(comment.daysAgo - 1) : null,
+              created_at: iso(comment.daysAgo, 60 - index),
+            }),
+          );
+        }
       });
     }
     for (const page of project.wiki) {

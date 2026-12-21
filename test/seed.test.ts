@@ -85,6 +85,28 @@ describe("demo seed", () => {
     }
   });
 
+  it("numbers every task in its project, gives every project its key and fills a few inboxes", () => {
+    const db = migratedDatabase();
+    db.exec(buildSeedSql(new Date("2026-12-08T00:00:00Z")));
+    expect(db.prepare("SELECT id, key FROM projects ORDER BY id").all()).toEqual([
+      { id: "prj_launch", key: "CNM" },
+      { id: "prj_mobile", key: "MOB" },
+      { id: "prj_website", key: "WEB" },
+    ]);
+    expect(count(db, "SELECT COUNT(*) AS count FROM tasks WHERE number IS NULL")).toBe(0);
+    // Numbers run from 1 without gaps, and the counter is at the last one.
+    expect(
+      count(
+        db,
+        `SELECT COUNT(*) AS count FROM projects p WHERE p.last_task_number <> (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id)
+           OR p.last_task_number <> (SELECT MAX(number) FROM tasks t WHERE t.project_id = p.id)`,
+      ),
+    ).toBe(0);
+    expect(
+      count(db, `SELECT COUNT(*) AS count FROM inbox_notifications WHERE user_id = '${userId("local@example.com")}'`),
+    ).toBeGreaterThan(0);
+  });
+
   it("can run twice without changing anything", () => {
     const db = migratedDatabase();
     const seed = buildSeedSql(new Date("2026-12-08T00:00:00Z"));

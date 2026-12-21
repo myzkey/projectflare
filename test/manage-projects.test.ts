@@ -33,6 +33,7 @@ function createPorts(taken: string[] = ["site"]) {
       // "site" is the existing project's own slug; the others belong to other projects.
       projectSlugTaken: async (_workspaceId, slug, exceptId) =>
         taken.includes(slug) && !(exceptId === existing.id && slug === existing.slug),
+      projectKeyTaken: async (_workspaceId, key) => key === "TAKEN",
       workspaceMemberIds: async () => ["usr_owner", "usr_dev", "usr_qa"],
     },
   };

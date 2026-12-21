@@ -3,12 +3,88 @@
 @source "./";
 
 @theme {
-  /* Monochrome base: the accent is near-black; colour is kept for meaning (status, overdue). */
+  /*
+   * ProjectFlare design tokens (see docs/design.md). Ink and warm greys carry the interface; colour only tells
+   * states and projects apart; orange is kept for the brand, focus and "today".
+   */
   --font-sans:
-    Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
-    "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    Inter, "Noto Sans JP", ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN", "Yu Gothic UI", Meiryo, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
+  /* Type scale: 13px body, for dense screens. */
+  --text-xs: 11px;
+  --text-xs--line-height: 16px;
+  --text-sm: 12px;
+  --text-sm--line-height: 18px;
+  --text-base: 13px;
+  --text-base--line-height: 20px;
+  --text-md: 14px;
+  --text-md--line-height: 22px;
+  --text-lg: 16px;
+  --text-lg--line-height: 24px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+
+  /* Warm greys in place of zinc, so every grey in the components follows the palette. */
+  --color-zinc-50: #f7f7f5;
+  --color-zinc-100: #f2f2ef;
+  --color-zinc-200: #e3e3de;
+  --color-zinc-300: #cfcfc8;
+  --color-zinc-400: #8a8a83;
+  --color-zinc-500: #6b6b65;
+  --color-zinc-600: #52524d;
+  --color-zinc-700: #3d3d39;
+  --color-zinc-800: #2b2b28;
+  --color-zinc-900: #1c1c1a;
+  --color-zinc-950: #121211;
+
+  /* Surfaces, lines and text. */
+  --color-bg: #f7f7f5;
+  --color-surface: #ffffff;
+  --color-subtle: #f2f2ef;
+  --color-muted: #eaeae6;
+  --color-hover: #f4f4f1;
+  --color-selected: #eef1f6;
+  --color-line: #e3e3de;
+  --color-line-soft: #edede9;
+  --color-line-strong: #cfcfc8;
+  --color-control: #dadad4;
+  --color-fg: #1c1c1a;
+  --color-fg-muted: #52524d;
+  --color-fg-subtle: #6b6b65;
+  --color-ink: #1c1c1a;
+
+  /* Accent: text-safe orange, its tint, and the bright line for focus and today. */
+  --color-accent: #c2410c;
+  --color-accent-bg: #fff3eb;
+  --color-focus: #f97316;
+  --color-danger: #b42318;
+  --color-danger-bg: #fdedeb;
+
+  /* States: text and background pairs. */
+  --color-todo: #52524d;
+  --color-todo-bg: #eeeeea;
+  --color-doing: #1d4ed8;
+  --color-doing-bg: #ebf1fe;
+  --color-review: #6d28d9;
+  --color-review-bg: #f3eefe;
+  --color-done: #146c34;
+  --color-done-bg: #e8f5eb;
+  --color-hold: #9a5806;
+  --color-hold-bg: #fdf4e0;
+
+  /* Projects: six colours of like lightness, for the sidebar and timelines. */
+  --color-project-blue: #3b6fd8;
+  --color-project-teal: #13877a;
+  --color-project-violet: #7a5ad3;
+  --color-project-amber: #c2850f;
+  --color-project-rose: #cc4b6c;
+  --color-project-green: #4a8a3a;
+
+  /* The old brand scale, kept for components not yet moved: ink, with orange focus. */
   --color-brand-50: var(--color-zinc-100);
   --color-brand-100: var(--color-zinc-200);
   --color-brand-200: var(--color-zinc-300);
@@ -17,6 +93,8 @@
   --color-brand-500: var(--color-zinc-900);
   --color-brand-600: var(--color-zinc-900);
   --color-brand-700: var(--color-zinc-950);
+
+  --shadow-panel: 0 8px 24px rgb(28 28 26 / 0.1), 0 1px 2px rgb(28 28 26 / 0.06);
 }
 
 @layer base {
@@ -25,17 +103,23 @@
   }
 
   body {
-    @apply bg-white font-sans text-sm text-zinc-900 antialiased;
+    @apply bg-bg font-sans text-base text-fg antialiased;
   }
 
   button:not(:disabled) {
     cursor: pointer;
   }
+
+  /* One focus look everywhere: the orange ring. */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
+  }
 }
 
 @utility select-chevron {
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b6b65' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.6rem center;
 

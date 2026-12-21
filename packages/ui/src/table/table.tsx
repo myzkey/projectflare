@@ -18,13 +18,15 @@ const widthClass = {
   xs: "w-20",
   sm: "w-24 @xl:w-32",
   md: "w-28",
+  /** Names with an avatar, or a few tags. */
+  lg: "w-36",
 } as const;
 
 export function Table({ children, label }: { children: ReactNode; label?: string }) {
   return (
     <div className="@container">
-      <div className="overflow-x-auto rounded-lg border border-zinc-200">
-        <table aria-label={label} className="w-full border-collapse text-sm @xl:min-w-[560px]">
+      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+        <table aria-label={label} className="w-full border-collapse text-base @xl:min-w-[560px]">
           {children}
         </table>
       </div>
@@ -34,7 +36,7 @@ export function Table({ children, label }: { children: ReactNode; label?: string
 
 export function TableHead({ children }: { children: ReactNode }) {
   return (
-    <thead className="border-b border-zinc-200 bg-zinc-50/80">
+    <thead className="bg-bg">
       <tr>{children}</tr>
     </thead>
   );
@@ -49,7 +51,7 @@ export function TableHeaderCell(props: {
   return (
     <th
       className={cn(
-        "px-3 py-2 text-start text-xs font-medium whitespace-nowrap text-zinc-500",
+        "h-8 border-b border-line-soft px-3 text-start text-sm font-medium whitespace-nowrap text-fg-subtle",
         props.primary && "ps-4",
         props.width && widthClass[props.width],
         props.hideWhenNarrow && hideClass[props.hideWhenNarrow],
@@ -61,7 +63,7 @@ export function TableHeaderCell(props: {
 }
 
 export function TableBody({ children }: { children: ReactNode }) {
-  return <tbody className="divide-y divide-zinc-100">{children}</tbody>;
+  return <tbody className="divide-y divide-line-soft">{children}</tbody>;
 }
 
 export function TableRow(props: { children: ReactNode; selected?: boolean; accentColor?: string }) {
@@ -69,8 +71,8 @@ export function TableRow(props: { children: ReactNode; selected?: boolean; accen
     <tr
       aria-selected={props.selected}
       className={cn(
-        "bg-white align-middle transition-colors hover:bg-zinc-50",
-        props.selected && "bg-brand-50/70 hover:bg-brand-50/70",
+        "h-9 bg-surface align-middle transition-colors hover:bg-[#fafaf8]",
+        props.selected && "bg-selected hover:bg-selected",
       )}
       style={props.accentColor ? ({ "--row-accent": props.accentColor } as CSSProperties) : undefined}
     >
@@ -83,6 +85,8 @@ export function TableCell(props: {
   children: ReactNode;
   /** The main column: takes the remaining width and shows the row's accent color. */
   primary?: boolean;
+  /** With `primary`: false leaves out the accent bar. */
+  accent?: boolean;
   hideWhenNarrow?: HideWhenNarrow;
   tight?: boolean;
   /** The full text, shown as a tooltip when the cell's content is cut short. */
@@ -90,11 +94,13 @@ export function TableCell(props: {
 }) {
   if (props.primary) {
     return (
-      <td className="relative w-full max-w-0 py-2.5 ps-4 pe-3">
-        <span
-          aria-hidden
-          className="absolute inset-y-2 start-0 w-[3px] rounded-e bg-(--row-accent,var(--color-zinc-300))"
-        />
+      <td className={cn("relative w-full max-w-0 py-1.5 pe-3", props.accent === false ? "ps-3" : "ps-4")}>
+        {props.accent !== false && (
+          <span
+            aria-hidden
+            className="absolute inset-y-2 start-0 w-[3px] rounded-e bg-(--row-accent,var(--color-line-strong))"
+          />
+        )}
         {props.children}
       </td>
     );
@@ -103,7 +109,7 @@ export function TableCell(props: {
     <td
       title={props.title}
       className={cn(
-        "max-w-32 py-2.5 text-[13px] whitespace-nowrap text-zinc-600",
+        "max-w-32 py-1.5 text-base whitespace-nowrap text-fg-muted",
         props.tight ? "px-1.5" : "px-2 @xl:px-3",
         props.hideWhenNarrow && hideClass[props.hideWhenNarrow],
       )}
@@ -142,7 +148,7 @@ export function RowTitle(props: {
               props.toggle.expanded && "rotate-90 rtl:rotate-90",
             )}
           />
-          <span className="min-w-3 text-[11px] font-medium tabular-nums">{props.toggle.count}</span>
+          <span className="min-w-3 text-xs font-medium tabular-nums">{props.toggle.count}</span>
         </button>
       ) : (
         depth > 0 && (
@@ -154,7 +160,10 @@ export function RowTitle(props: {
       <button type="button" className="grid min-w-0 flex-1 cursor-pointer gap-1 text-start" onClick={props.onClick}>
         <span
           title={props.title}
-          className={cn("truncate font-medium text-zinc-900 hover:text-brand-700", props.active && "text-brand-700")}
+          className={cn(
+            "truncate font-medium text-fg hover:underline hover:underline-offset-2",
+            props.active && "underline underline-offset-2",
+          )}
         >
           {props.title}
         </span>
@@ -165,5 +174,5 @@ export function RowTitle(props: {
 }
 
 export function TablePlaceholder() {
-  return <span className="text-zinc-300">—</span>;
+  return <span className="text-line-strong">—</span>;
 }
