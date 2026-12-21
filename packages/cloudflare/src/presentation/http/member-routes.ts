@@ -13,7 +13,7 @@ import {
   setProjectMemberUseCase,
   updateWorkspaceUseCase,
   getWorkspaceMemberUseCase,
-} from "../../../../core/src/application/usecases/manage-members";
+} from "@projectflare/core/application/usecases/manage-members";
 import { createMemberUseCasePorts } from "../../infrastructure/database/repositories/member-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { RequestAccess } from "./access-control";

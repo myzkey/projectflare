@@ -1,5 +1,5 @@
-import type { InstalledPlugin } from "../../../../../core/src/domain/plugin";
-import type { PluginRepository } from "../../../../../core/src/ports/plugins";
+import type { InstalledPlugin } from "@projectflare/core/domain/plugin";
+import type { PluginRepository } from "@projectflare/core/ports/plugins";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
 

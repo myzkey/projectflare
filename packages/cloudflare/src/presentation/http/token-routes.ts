@@ -2,7 +2,7 @@ import {
   createApiTokenUseCase,
   listApiTokensUseCase,
   revokeApiTokenUseCase,
-} from "../../../../core/src/application/usecases/manage-api-tokens";
+} from "@projectflare/core/application/usecases/manage-api-tokens";
 import { createApiTokenUseCasePorts } from "../../infrastructure/database/repositories/api-token-repository";
 import { createD1AuditLog } from "../../infrastructure/database/repositories/audit-log-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";

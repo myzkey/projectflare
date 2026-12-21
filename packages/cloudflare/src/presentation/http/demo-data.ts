@@ -1,7 +1,7 @@
-import type { GitHubRepository } from "../../../../core/src/domain/github";
-import type { Project, Workspace } from "../../../../core/src/domain/project";
-import type { Task } from "../../../../core/src/domain/task";
-import type { WikiPage, WikiRevision } from "../../../../core/src/domain/wiki";
+import type { GitHubRepository } from "@projectflare/core/domain/github";
+import type { Project, Workspace } from "@projectflare/core/domain/project";
+import type { Task } from "@projectflare/core/domain/task";
+import type { WikiPage, WikiRevision } from "@projectflare/core/domain/wiki";
 import type { TaskComment, TaskDependency, WebhookEndpoint } from "./types";
 
 export function demoWorkspaces(): Workspace[] {

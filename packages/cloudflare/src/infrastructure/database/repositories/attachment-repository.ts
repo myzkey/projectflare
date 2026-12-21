@@ -1,11 +1,11 @@
-import type { Attachment, AttachmentOwnerType } from "../../../../../core/src/domain/attachment";
+import type { Attachment, AttachmentOwnerType } from "@projectflare/core/domain/attachment";
 import type {
   AttachmentOwner,
   AttachmentRepository,
   AttachmentStorage,
   AttachmentStorageObject,
   AttachmentUseCasePorts,
-} from "../../../../../core/src/ports/attachments";
+} from "@projectflare/core/ports/attachments";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 

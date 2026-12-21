@@ -4,10 +4,10 @@ import {
   isWorkspaceAdmin,
   type ProjectRole,
   type WorkspaceRole,
-} from "../../../../core/src/domain/access";
-import { type TokenRestriction, tokenProjectAccessError } from "../../../../core/src/domain/api-token";
-import { ApplicationError } from "../../../../core/src/domain/errors";
-import type { ProjectResourceKind } from "../../../../core/src/ports/members";
+} from "@projectflare/core/domain/access";
+import { type TokenRestriction, tokenProjectAccessError } from "@projectflare/core/domain/api-token";
+import { ApplicationError } from "@projectflare/core/domain/errors";
+import type { ProjectResourceKind } from "@projectflare/core/ports/members";
 import { createD1MemberRepository } from "../../infrastructure/database/repositories/member-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";

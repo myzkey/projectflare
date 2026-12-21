@@ -1,4 +1,4 @@
-import type { ProjectFlareQueueMessage } from "../../../../core/src/ports/queue";
+import type { ProjectFlareQueueMessage } from "@projectflare/core/ports/queue";
 import type { SqlDatabase } from "../database/database";
 
 export type Env = {

@@ -2,12 +2,12 @@
  * Runs MCP tools as the token's user. Each tool is authorized by the rule of its REST route (authorizeApiRoute),
  * then calls the same action as that route: MCP adds no business logic or permission rules of its own.
  */
-import { listTaskStatusesUseCase } from "../../../../core/src/application/usecases/manage-tasks";
-import { ApplicationError } from "../../../../core/src/domain/errors";
-import type { Task } from "../../../../core/src/domain/task";
-import type { WikiPage } from "../../../../core/src/domain/wiki";
-import type { McpToolDescriptor } from "../../../../core/src/mcp-api";
-import type { AuditLog } from "../../../../core/src/ports/audit";
+import { listTaskStatusesUseCase } from "@projectflare/core/application/usecases/manage-tasks";
+import { ApplicationError } from "@projectflare/core/domain/errors";
+import type { Task } from "@projectflare/core/domain/task";
+import type { WikiPage } from "@projectflare/core/domain/wiki";
+import type { McpToolDescriptor } from "@projectflare/core/mcp-api";
+import type { AuditLog } from "@projectflare/core/ports/audit";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { authorizeApiRoute, type RequestAccess } from "../http/access-control";

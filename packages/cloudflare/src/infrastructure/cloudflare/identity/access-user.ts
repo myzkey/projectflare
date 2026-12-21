@@ -1,7 +1,7 @@
-import { admitSignedInUserUseCase } from "../../../../../core/src/application/usecases/manage-members";
+import { admitSignedInUserUseCase } from "@projectflare/core/application/usecases/manage-members";
 import { createMemberUseCasePorts } from "../../database/repositories/member-repository";
 import { createD1UserRepository } from "../../database/repositories/user-repository";
-import { ApplicationError } from "../../../../../core/src/domain/errors";
+import { ApplicationError } from "@projectflare/core/domain/errors";
 import { database, hasDatabase } from "../../database/database";
 import { accessMode, type Env, isDevelopmentMode } from "../env";
 import { accessJwtConfig, verifyAccessJwt } from "./access-jwt";

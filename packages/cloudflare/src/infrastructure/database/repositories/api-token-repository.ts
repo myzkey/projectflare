@@ -1,7 +1,7 @@
-import { isWorkspaceAdmin, type WorkspaceRole } from "../../../../../core/src/domain/access";
-import type { ApiToken } from "../../../../../core/src/domain/api-token";
-import { createApiToken, sha256Hex } from "../../../../../core/src/domain/security";
-import type { ApiTokenRepository, ApiTokenUseCasePorts } from "../../../../../core/src/ports/api-tokens";
+import { isWorkspaceAdmin, type WorkspaceRole } from "@projectflare/core/domain/access";
+import type { ApiToken } from "@projectflare/core/domain/api-token";
+import { createApiToken, sha256Hex } from "@projectflare/core/domain/security";
+import type { ApiTokenRepository, ApiTokenUseCasePorts } from "@projectflare/core/ports/api-tokens";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 

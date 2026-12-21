@@ -1,6 +1,6 @@
-import { taskKeyOf } from "../../../../../core/src/domain/project";
-import type { InboxNotification } from "../../../../../core/src/domain/inbox";
-import type { InboxRepository, InboxUseCasePorts } from "../../../../../core/src/ports/inbox";
+import { taskKeyOf } from "@projectflare/core/domain/project";
+import type { InboxNotification } from "@projectflare/core/domain/inbox";
+import type { InboxRepository, InboxUseCasePorts } from "@projectflare/core/ports/inbox";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1MemberRepository } from "./member-repository";

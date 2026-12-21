@@ -1,4 +1,4 @@
-import { taskStatusLabels } from "../../../../core/src/domain/task";
+import { taskStatusLabels } from "@projectflare/core/domain/task";
 
 export function renderApp(): string {
   return `<!doctype html>

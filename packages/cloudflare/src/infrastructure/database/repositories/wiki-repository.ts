@@ -1,5 +1,5 @@
-import type { WikiPage, WikiRevision } from "../../../../../core/src/domain/wiki";
-import type { WikiPageUpdatePatch, WikiRepository, WikiUseCasePorts } from "../../../../../core/src/ports/wiki";
+import type { WikiPage, WikiRevision } from "@projectflare/core/domain/wiki";
+import type { WikiPageUpdatePatch, WikiRepository, WikiUseCasePorts } from "@projectflare/core/ports/wiki";
 import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";

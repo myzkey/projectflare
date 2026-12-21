@@ -3,27 +3,24 @@
  * Both call these, so the business flow (plugin hooks, notifications, demo fallbacks) exists once.
  * Authorization is not checked here: callers run `authorizeApiRoute` (REST) or the same rule via the MCP executor.
  */
-import {
-  notifyCommentUseCase,
-  notifyTaskAssignedUseCase,
-} from "../../../../core/src/application/usecases/manage-inbox";
-import { assignableUserIdUseCase } from "../../../../core/src/application/usecases/manage-members";
-import { notifyProjectUseCase } from "../../../../core/src/application/usecases/manage-notifications";
-import { dispatchPluginHookUseCase } from "../../../../core/src/application/usecases/manage-plugins";
-import { getProjectUseCase, listProjectsUseCase } from "../../../../core/src/application/usecases/manage-projects";
+import { notifyCommentUseCase, notifyTaskAssignedUseCase } from "@projectflare/core/application/usecases/manage-inbox";
+import { assignableUserIdUseCase } from "@projectflare/core/application/usecases/manage-members";
+import { notifyProjectUseCase } from "@projectflare/core/application/usecases/manage-notifications";
+import { dispatchPluginHookUseCase } from "@projectflare/core/application/usecases/manage-plugins";
+import { getProjectUseCase, listProjectsUseCase } from "@projectflare/core/application/usecases/manage-projects";
 import {
   createTaskCommentUseCase,
   createTaskDependencyUseCase,
   listProjectDependenciesUseCase,
   listTaskCommentsUseCase,
   listTaskDependenciesUseCase,
-} from "../../../../core/src/application/usecases/manage-task-collaboration";
+} from "@projectflare/core/application/usecases/manage-task-collaboration";
 import {
   createTaskWithHistoryUseCase,
   listProjectTasksUseCase,
   listWorkspaceTasksUseCase,
   updateTaskWithHistoryUseCase,
-} from "../../../../core/src/application/usecases/manage-tasks";
+} from "@projectflare/core/application/usecases/manage-tasks";
 import {
   createWikiPageUseCase,
   getWikiRevisionUseCase,
@@ -32,10 +29,10 @@ import {
   listWikiPagesUseCase,
   listWikiRevisionsUseCase,
   updateWikiPageUseCase,
-} from "../../../../core/src/application/usecases/manage-wiki";
-import { type Task, taskStatusLabels } from "../../../../core/src/domain/task";
-import type { ChangeContext } from "../../../../core/src/domain/task-history";
-import type { WikiPage } from "../../../../core/src/domain/wiki";
+} from "@projectflare/core/application/usecases/manage-wiki";
+import { type Task, taskStatusLabels } from "@projectflare/core/domain/task";
+import type { ChangeContext } from "@projectflare/core/domain/task-history";
+import type { WikiPage } from "@projectflare/core/domain/wiki";
 import { createInboxUseCasePorts } from "../../infrastructure/database/repositories/inbox-repository";
 import { createD1MemberRepository } from "../../infrastructure/database/repositories/member-repository";
 import { createNotificationUseCasePorts } from "../../infrastructure/database/repositories/notification-repository";

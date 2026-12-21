@@ -2,9 +2,9 @@ import {
   listInboxUseCase,
   markAllInboxReadUseCase,
   markInboxNotificationUseCase,
-} from "../../../../core/src/application/usecases/manage-inbox";
-import { findTaskByKeyUseCase } from "../../../../core/src/application/usecases/manage-tasks";
-import { ApplicationError } from "../../../../core/src/domain/errors";
+} from "@projectflare/core/application/usecases/manage-inbox";
+import { findTaskByKeyUseCase } from "@projectflare/core/application/usecases/manage-tasks";
+import { ApplicationError } from "@projectflare/core/domain/errors";
 import { createInboxUseCasePorts } from "../../infrastructure/database/repositories/inbox-repository";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";

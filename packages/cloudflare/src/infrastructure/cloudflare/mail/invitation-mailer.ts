@@ -1,4 +1,4 @@
-import type { InvitationEmail, InvitationMailer } from "../../../../../core/src/ports/members";
+import type { InvitationEmail, InvitationMailer } from "@projectflare/core/ports/members";
 import type { Env } from "../env";
 
 /**

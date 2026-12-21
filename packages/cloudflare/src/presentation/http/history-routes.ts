@@ -1,10 +1,10 @@
-import { ApplicationError } from "../../../../core/src/domain/errors";
+import { ApplicationError } from "@projectflare/core/domain/errors";
 import {
   deleteAutomationRuleUseCase,
   listTaskHistoryUseCase,
   projectMetricsUseCase,
   saveAutomationRuleUseCase,
-} from "../../../../core/src/application/usecases/task-history";
+} from "@projectflare/core/application/usecases/task-history";
 import { createD1AutomationRepository } from "../../infrastructure/database/repositories/automation-repository";
 import {
   createD1AutomationRuleRepository,

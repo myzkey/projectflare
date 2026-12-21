@@ -1,5 +1,5 @@
-import type { NotificationChannel } from "../../../../../core/src/domain/notification";
-import type { NotificationDelivery, ProjectNotificationInput } from "../../../../../core/src/ports/notifications";
+import type { NotificationChannel } from "@projectflare/core/domain/notification";
+import type { NotificationDelivery, ProjectNotificationInput } from "@projectflare/core/ports/notifications";
 
 export function createNotificationDelivery(): NotificationDelivery {
   return {

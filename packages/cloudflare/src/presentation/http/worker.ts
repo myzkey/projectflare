@@ -1,51 +1,51 @@
-import { handleGenericWebhookUseCase } from "../../../../core/src/application/usecases/handle-generic-webhook";
+import { handleGenericWebhookUseCase } from "@projectflare/core/application/usecases/handle-generic-webhook";
 import {
   getAttachmentContentUseCase,
   listAttachmentsUseCase,
   uploadAttachmentUseCase,
-} from "../../../../core/src/application/usecases/manage-attachments";
+} from "@projectflare/core/application/usecases/manage-attachments";
 import {
   createGitHubRepositoryUseCase,
   listGitHubRepositoriesUseCase,
-} from "../../../../core/src/application/usecases/manage-github-repositories";
+} from "@projectflare/core/application/usecases/manage-github-repositories";
 import {
   createNotificationChannelUseCase,
   listNotificationChannelsUseCase,
   listNotificationsUseCase,
   markNotificationReadUseCase,
-} from "../../../../core/src/application/usecases/manage-notifications";
+} from "@projectflare/core/application/usecases/manage-notifications";
 import {
   installPluginUseCase,
   invokePluginRouteUseCase,
   listInstalledPluginsUseCase,
   listPluginCatalogUseCase,
   setPluginEnabledUseCase,
-} from "../../../../core/src/application/usecases/manage-plugins";
-import { updateProfileUseCase } from "../../../../core/src/application/usecases/manage-profile";
+} from "@projectflare/core/application/usecases/manage-plugins";
+import { updateProfileUseCase } from "@projectflare/core/application/usecases/manage-profile";
 import {
   createProjectUseCase,
   createWorkspaceUseCase,
   listWorkspacesUseCase,
   updateProjectUseCase,
-} from "../../../../core/src/application/usecases/manage-projects";
+} from "@projectflare/core/application/usecases/manage-projects";
 import {
   createTaskStatusUseCase,
   listTaskStatusesUseCase,
   updateTaskStatusUseCase,
-} from "../../../../core/src/application/usecases/manage-tasks";
+} from "@projectflare/core/application/usecases/manage-tasks";
 import {
   createWebhookEndpointUseCase,
   listWebhookEndpointsUseCase,
-} from "../../../../core/src/application/usecases/manage-webhook-endpoints";
-import { processGitHubWebhookUseCase } from "../../../../core/src/application/usecases/process-github-webhook";
-import type { AttachmentOwnerType } from "../../../../core/src/domain/attachment";
-import { ApplicationError } from "../../../../core/src/domain/errors";
-import { type GitHubWebhookPayload, repositoryFullNameFromPayload } from "../../../../core/src/domain/github";
-import type { NotificationChannel } from "../../../../core/src/domain/notification";
-import type { PluginCapability } from "../../../../core/src/domain/plugin";
-import type { Project, Workspace } from "../../../../core/src/domain/project";
-import { verifyGitHubSignature } from "../../../../core/src/domain/security";
-import type { GitHubQueueMessage, ProjectFlareQueueMessage } from "../../../../core/src/ports/queue";
+} from "@projectflare/core/application/usecases/manage-webhook-endpoints";
+import { processGitHubWebhookUseCase } from "@projectflare/core/application/usecases/process-github-webhook";
+import type { AttachmentOwnerType } from "@projectflare/core/domain/attachment";
+import { ApplicationError } from "@projectflare/core/domain/errors";
+import { type GitHubWebhookPayload, repositoryFullNameFromPayload } from "@projectflare/core/domain/github";
+import type { NotificationChannel } from "@projectflare/core/domain/notification";
+import type { PluginCapability } from "@projectflare/core/domain/plugin";
+import type { Project, Workspace } from "@projectflare/core/domain/project";
+import { verifyGitHubSignature } from "@projectflare/core/domain/security";
+import type { GitHubQueueMessage, ProjectFlareQueueMessage } from "@projectflare/core/ports/queue";
 import { evaluateAutomations, runOverdueAutomations } from "../automation/automation-runner";
 import { routeHistory } from "./history-routes";
 import { routeInbox } from "./inbox-routes";
