@@ -111,6 +111,18 @@ describe("renderWranglerConfig", () => {
     expect(merged.match(/^\[vars\]/gm)).toHaveLength(1);
     expect(merged).toContain('INVITE_FROM_EMAIL = "invites@example.com"');
   });
+
+  it("leads its paths back to the repository from the folder it is written to", () => {
+    // Written to .wrangler/generated.toml: Wrangler reads main, assets and migrations from .wrangler/.
+    const nested = renderWranglerConfig(template, settings, { d1Id, version: "v", build: "b" }, "..");
+    expect(nested).toContain('main = "../packages/cloudflare/src/index.ts"');
+    expect(nested).toContain('directory = "../dist/client"');
+    expect(nested).toContain('migrations_dir = "../migrations"');
+    // Beside wrangler.toml the paths stay as they are.
+    expect(config).toContain('main = "packages/cloudflare/src/index.ts"');
+    expect(config).toContain('directory = "./dist/client"');
+    expect(config).not.toContain("migrations_dir");
+  });
 });
 
 describe("deployment verification", () => {
