@@ -121,6 +121,14 @@ const via =
   (kind: ProjectResourceKind, required: ProjectRole): Check =>
   (access, [id]) =>
     access.requireResource(kind, id, required);
+/** Changing one's own inbox (the route finds the notification by id and caller): not with a read-only token. */
+const ownInbox: Check = async (access) => {
+  if (access.token && access.token.accessLevel !== "write") throw new ApplicationError("token_read_only", 403);
+};
+const workspaceInbox: Check = async (access, params) => {
+  await workspaceMember(access, params);
+  await ownInbox(access, params);
+};
 const adminSomewhere: Check = async (access) => {
   if (!(await access.isAdminSomewhere())) throw new ApplicationError("forbidden", 403);
 };
@@ -163,6 +171,13 @@ const rules: [method: string, pattern: string, check: Check][] = [
   ["GET", `/api/workspaces/${seg}/projects`, workspaceMember],
   // Only tasks of projects the caller can see (listWorkspaceTasks filters them).
   ["GET", `/api/workspaces/${seg}/tasks`, workspaceMember],
+  // A task by its key (PF-142): the route also checks that the caller can see its project.
+  ["GET", `/api/workspaces/${seg}/tasks/${seg}`, workspaceMember],
+  // The caller's own inbox: the routes only ever read and change the caller's notifications.
+  ["GET", `/api/workspaces/${seg}/inbox`, workspaceMember],
+  ["GET", `/api/workspaces/${seg}/inbox/unread-count`, workspaceMember],
+  ["POST", `/api/workspaces/${seg}/inbox/read-all`, workspaceInbox],
+  ["PATCH", `/api/inbox/${seg}`, ownInbox],
   ["POST", `/api/workspaces/${seg}/projects`, workspaceAdmin],
   ["GET", `/api/workspaces/${seg}/github/repositories`, workspaceMember],
   ["POST", `/api/workspaces/${seg}/github/repositories`, workspaceAdmin],

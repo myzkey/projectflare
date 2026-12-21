@@ -9,6 +9,8 @@ import type {
   Attachment,
   GitHubEvent,
   GitHubRepository,
+  InboxNotification,
+  InboxPage,
   InstalledPlugin,
   Invitation,
   InvitationPreview,
@@ -244,6 +246,20 @@ export const api = {
     postJson<NotificationChannel>(`/api/projects/${projectId}/notification-channels`, body),
   notifications: (projectId: string, limit = 30, before?: PageCursor | null) =>
     requestJson<Notification[]>(`/api/projects/${projectId}/notifications?${pageQuery(limit, before)}`),
+  /** The signed-in person's inbox in the organization, newest first; `unread` keeps only unread ones. */
+  inbox: (workspaceId: string, limit = 30, before?: PageCursor | null, unread = false) =>
+    requestJson<InboxPage>(
+      `/api/workspaces/${workspaceId}/inbox?${pageQuery(limit, before)}${unread ? "&unread=1" : ""}`,
+    ),
+  inboxUnreadCount: (workspaceId: string) =>
+    requestJson<{ count: number }>(`/api/workspaces/${workspaceId}/inbox/unread-count`),
+  markInboxNotification: (notificationId: string, read = true) =>
+    patchJson<InboxNotification>(`/api/inbox/${encodeURIComponent(notificationId)}`, { read }),
+  markAllInboxRead: (workspaceId: string) =>
+    postJson<{ updated: number }>(`/api/workspaces/${workspaceId}/inbox/read-all`, {}),
+  /** A task by its key (PF-142), when the caller can see its project. */
+  taskByKey: (workspaceId: string, key: string) =>
+    requestJson<Task>(`/api/workspaces/${workspaceId}/tasks/${encodeURIComponent(key)}`),
   pluginCatalog: () => requestJson<PluginDescriptor[]>("/api/plugins/catalog"),
   installedPlugins: (workspaceId: string) => requestJson<InstalledPlugin[]>(`/api/workspaces/${workspaceId}/plugins`),
   installPlugin: (workspaceId: string, body: unknown) =>

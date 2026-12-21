@@ -3,6 +3,10 @@
  * Both call these, so the business flow (plugin hooks, notifications, demo fallbacks) exists once.
  * Authorization is not checked here: callers run `authorizeApiRoute` (REST) or the same rule via the MCP executor.
  */
+import {
+  notifyCommentUseCase,
+  notifyTaskAssignedUseCase,
+} from "../../../../core/src/application/usecases/manage-inbox";
 import { assignableUserIdUseCase } from "../../../../core/src/application/usecases/manage-members";
 import { notifyProjectUseCase } from "../../../../core/src/application/usecases/manage-notifications";
 import { dispatchPluginHookUseCase } from "../../../../core/src/application/usecases/manage-plugins";
@@ -32,6 +36,7 @@ import {
 import { type Task, taskStatusLabels } from "../../../../core/src/domain/task";
 import type { ChangeContext } from "../../../../core/src/domain/task-history";
 import type { WikiPage } from "../../../../core/src/domain/wiki";
+import { createInboxUseCasePorts } from "../../infrastructure/database/repositories/inbox-repository";
 import { createD1MemberRepository } from "../../infrastructure/database/repositories/member-repository";
 import { createNotificationUseCasePorts } from "../../infrastructure/database/repositories/notification-repository";
 import { createPluginRepository } from "../../infrastructure/database/repositories/plugin-repository";
@@ -160,6 +165,7 @@ export async function createTask(env: Env, projectId: string, input: unknown, co
     context,
   );
   await scheduleAutomations(env, projectId, task.id, events);
+  if (task.assignee_user_id) await notifyAssigned(env, task, context);
 
   const workspaceId = await findWorkspaceIdForProject(env, projectId);
   if (workspaceId) {
@@ -244,7 +250,18 @@ export async function updateTask(env: Env, taskId: string, input: unknown, conte
 
   const { task, events } = await updateTaskWithHistoryUseCase(taskId, patch, createTaskUseCasePorts(env), context);
   await scheduleAutomations(env, task.project_id, task.id, events);
+  if (events.some((event) => event.field === "assignee_user_id")) await notifyAssigned(env, task, context);
   return task;
+}
+
+/** Tells the new assignee (in their inbox) unless they assigned the task themselves. */
+async function notifyAssigned(env: Env, task: Task, context: ChangeContext | undefined) {
+  if (!hasDatabase(env)) return;
+  // The change is saved: a failed notification is logged, not reported as a failed change.
+  await notifyTaskAssignedUseCase(
+    { taskId: task.id, assigneeUserId: task.assignee_user_id, actorUserId: context?.actorUserId ?? null },
+    createInboxUseCasePorts(env),
+  ).catch((error: unknown) => console.error(error));
 }
 
 export async function listTaskComments(
@@ -269,6 +286,13 @@ export async function createTaskComment(env: Env, user: AccessUser, taskId: stri
     },
     createTaskCollaborationUseCasePorts(env),
   );
+  if (hasDatabase(env)) {
+    // Mentions and the assignee, in their inboxes. The comment is saved: a failure is logged, not reported.
+    await notifyCommentUseCase(
+      { taskId, commentId: comment.id, authorUserId: user.id, body: comment.body },
+      createInboxUseCasePorts(env),
+    ).catch((error: unknown) => console.error(error));
+  }
   if (notificationTarget) {
     await notifyProject(env, notificationTarget.project_id, {
       title: "Task comment added",

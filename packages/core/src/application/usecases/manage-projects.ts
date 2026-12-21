@@ -1,6 +1,14 @@
 import { ApplicationError } from "../../domain/errors";
 import { isProjectRole } from "../../domain/access";
-import { isProjectSlug, type Project, suggestProjectSlug, type Workspace } from "../../domain/project";
+import {
+  isProjectKey,
+  isProjectSlug,
+  normalizeProjectKey,
+  type Project,
+  suggestProjectKey,
+  suggestProjectSlug,
+  type Workspace,
+} from "../../domain/project";
 import type { ProjectMemberInput, ProjectUseCasePorts } from "../../ports/projects";
 
 export async function listWorkspacesUseCase(ports: ProjectUseCasePorts): Promise<Workspace[]> {
@@ -41,6 +49,8 @@ export async function createProjectUseCase(
     name?: string | null;
     /** Empty: made from the name. */
     slug?: string | null;
+    /** The start of its tasks' keys (PF); empty: made from the slug. */
+    key?: string | null;
     description?: string | null;
     status?: string | null;
     startsOn?: string | null;
@@ -55,12 +65,16 @@ export async function createProjectUseCase(
   const slug = input.slug?.trim()
     ? await requireFreeSlug(input.workspaceId, input.slug.trim(), ports)
     : await freeSlugFor(input.workspaceId, name, ports);
+  const key = input.key?.trim()
+    ? await requireFreeKey(input.workspaceId, input.key, ports)
+    : await freeKeyFor(input.workspaceId, slug, ports);
   const members = await readMembers(input.workspaceId, input.ownerUserId, input.members ?? [], ports);
   const project: Project = {
     id: ports.ids.create(),
     workspace_id: input.workspaceId,
     name,
     slug,
+    key,
     description: input.description || null,
     status: input.status || "active",
     starts_on: input.startsOn || null,
@@ -89,6 +103,24 @@ async function freeSlugFor(workspaceId: string, name: string, ports: ProjectUseC
   }
 }
 
+async function requireFreeKey(workspaceId: string, value: string, ports: ProjectUseCasePorts, exceptId?: string) {
+  const key = normalizeProjectKey(value);
+  if (!isProjectKey(key)) throw new ApplicationError("invalid_project_key", 400);
+  if (await ports.projects.projectKeyTaken(workspaceId, key, exceptId)) {
+    throw new ApplicationError("project_key_taken", 409);
+  }
+  return key;
+}
+
+/** The slug's key, numbered when taken ("WR", "WR2", ...). */
+async function freeKeyFor(workspaceId: string, slug: string, ports: ProjectUseCasePorts) {
+  const base = suggestProjectKey(slug).slice(0, 4);
+  for (let n = 1; ; n++) {
+    const key = n === 1 ? base : `${base}${n}`;
+    if (!(await ports.projects.projectKeyTaken(workspaceId, key))) return key;
+  }
+}
+
 /** Only people of the organization, each once; the owner is already the admin. */
 async function readMembers(
   workspaceId: string,
@@ -114,6 +146,8 @@ export async function updateProjectUseCase(
   input: {
     name?: string | null;
     slug?: string | null;
+    /** A new key renames the keys of the project's tasks (they are computed from it). */
+    key?: string | null;
     description?: string | null;
     status?: string | null;
     startsOn?: string | null;
@@ -131,6 +165,10 @@ export async function updateProjectUseCase(
       input.slug?.trim() && input.slug.trim() !== existing.slug
         ? await requireFreeSlug(existing.workspace_id, input.slug.trim(), ports, projectId)
         : existing.slug,
+    key:
+      input.key?.trim() && normalizeProjectKey(input.key) !== existing.key
+        ? await requireFreeKey(existing.workspace_id, input.key, ports, projectId)
+        : (existing.key ?? (await freeKeyFor(existing.workspace_id, existing.slug, ports))),
     description: input.description ?? existing.description,
     status: input.status || existing.status,
     starts_on: input.startsOn ?? existing.starts_on,

@@ -61,6 +61,7 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
           workspace_id: project.workspace_id,
           name: project.name,
           slug: project.slug,
+          key: project.key ?? null,
           description: project.description,
           status: project.status,
           starts_on: project.starts_on,
@@ -87,6 +88,17 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
         .executeTakeFirst();
       return Boolean(row);
     },
+    projectKeyTaken: async (workspaceId, key, exceptProjectId) => {
+      if (!hasDatabase(env)) return false;
+      const row = await db()
+        .selectFrom("projects")
+        .select("id")
+        .where("workspace_id", "=", workspaceId)
+        .where("key", "=", key)
+        .where("id", "!=", exceptProjectId ?? "")
+        .executeTakeFirst();
+      return Boolean(row);
+    },
     workspaceMemberIds: async (workspaceId) => {
       if (!hasDatabase(env)) return [];
       const rows = await db()
@@ -103,6 +115,7 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
         .set({
           name: patch.name,
           slug: patch.slug,
+          key: patch.key,
           description: patch.description,
           status: patch.status,
           starts_on: patch.starts_on,

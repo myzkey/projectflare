@@ -96,6 +96,20 @@ export type GithubRepositoriesTable = {
   updated_at: Generated<string>;
 };
 
+export type InboxNotificationsTable = {
+  id: string;
+  workspace_id: string;
+  user_id: string;
+  kind: string;
+  project_id: string;
+  task_id: string;
+  comment_id: string | null;
+  actor_user_id: string | null;
+  excerpt: string | null;
+  read_at: string | null;
+  created_at: string;
+};
+
 export type InstalledPluginsTable = {
   workspace_id: string;
   plugin_id: string;
@@ -165,6 +179,8 @@ export type ProjectsTable = {
   created_at: Generated<string>;
   updated_at: Generated<string>;
   slug: Generated<string>;
+  key: string | null;
+  last_task_number: Generated<number>;
 };
 
 export type TaskCategoriesTable = {
@@ -261,6 +277,7 @@ export type TasksTable = {
   created_at: Generated<string>;
   updated_at: Generated<string>;
   completed_at: string | null;
+  number: number | null;
 };
 
 export type UsersTable = {
@@ -357,6 +374,7 @@ export type Database = {
   automation_runs: AutomationRunsTable;
   github_integrations: GithubIntegrationsTable;
   github_repositories: GithubRepositoriesTable;
+  inbox_notifications: InboxNotificationsTable;
   installed_plugins: InstalledPluginsTable;
   notification_channels: NotificationChannelsTable;
   notifications: NotificationsTable;

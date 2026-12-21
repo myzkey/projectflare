@@ -23,6 +23,7 @@ function createPorts(seedTasks: Task[] = []) {
           .slice(0, filter.limit),
       ),
       findById: vi.fn(async (id) => tasks.get(id) ?? null),
+      findByKey: vi.fn(async () => null),
       create: vi.fn(async (task) => {
         tasks.set(task.id, task);
       }),

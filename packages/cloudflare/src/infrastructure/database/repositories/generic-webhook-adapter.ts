@@ -6,6 +6,7 @@ import type {
 } from "../../../../../core/src/ports/generic-webhook";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { numberedTaskInsert } from "./task-repository";
 
 export function createGenericWebhookPorts(
   env: Env,
@@ -60,9 +61,10 @@ export function createGenericWebhookPorts(
     tasks: {
       create: async (task) => {
         if (!hasDatabase(env)) return;
-        await database(env)
-          .db.insertInto("tasks")
-          .values({
+        const { db, batch } = database(env);
+        // Numbered in its project like every task (PF-142).
+        await batch(
+          numberedTaskInsert(db, {
             id: task.id,
             project_id: task.project_id,
             title: task.title,
@@ -76,8 +78,8 @@ export function createGenericWebhookPorts(
             external_url: task.external_url,
             github_issue_url: task.github_issue_url,
             backlog_issue_url: task.backlog_issue_url,
-          })
-          .execute();
+          }),
+        );
       },
     },
     queue: {

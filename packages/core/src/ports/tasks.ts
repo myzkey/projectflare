@@ -68,6 +68,8 @@ export type TaskRepository = {
   /** Tasks of these projects, soonest due first (no due date last). */
   listByProjectIds(projectIds: string[], filter: TaskListFilter): Promise<Task[]>;
   findById(id: string): Promise<Task | null>;
+  /** The task of the organization with this key (PF-142), given as the project's key and the number. */
+  findByKey(workspaceId: string, projectKey: string, number: number): Promise<Task | null>;
   /** Writes the task and its history events together (one transaction). */
   create(task: Task, events?: TaskEvent[]): Promise<void>;
   update(id: string, patch: TaskUpdatePatch, events?: TaskEvent[]): Promise<void>;

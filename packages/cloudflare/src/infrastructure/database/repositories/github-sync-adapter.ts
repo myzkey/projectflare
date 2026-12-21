@@ -7,6 +7,7 @@ import type {
 } from "../../../../../core/src/ports/github-sync";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { numberedTaskInsert } from "./task-repository";
 
 export function createGitHubSyncPorts(
   env: Env,
@@ -102,9 +103,10 @@ async function findTaskByGitHubIssueUrl(env: Env, issueUrl: string): Promise<Git
 async function createTaskFromGitHubIssue(env: Env, input: GitHubTaskCreateInput): Promise<void> {
   if (!hasDatabase(env)) return;
 
-  await database(env)
-    .db.insertInto("tasks")
-    .values({
+  const { db, batch } = database(env);
+  // Numbered in its project like every task (PF-142).
+  await batch(
+    numberedTaskInsert(db, {
       id: input.id,
       project_id: input.projectId,
       title: input.title,
@@ -115,8 +117,8 @@ async function createTaskFromGitHubIssue(env: Env, input: GitHubTaskCreateInput)
       source: "github",
       external_url: input.issueUrl,
       github_issue_url: input.issueUrl,
-    })
-    .execute();
+    }),
+  );
 }
 
 async function updateTaskFromGitHubIssue(env: Env, id: string, input: GitHubTaskUpdateInput): Promise<void> {
