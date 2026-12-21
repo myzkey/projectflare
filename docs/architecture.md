@@ -127,6 +127,13 @@ packages/cloudflare/src/presentation/http/worker.ts
       <- packages/cloudflare/src/infrastructure/database/repositories/github-sync-adapter.ts
 ```
 
+- Statuses are each project's own, so GitHub finds them by kind: a closed issue or a merged pull request moves
+  the task to the project's first done status; an open issue keeps open work where it is (else the first open
+  status); an open pull request moves it to a status with the id `review` if the project has one. A pull request
+  closed without merging changes nothing.
+- Changes go through the app's task update (`updateTask`, source `webhook`), so they are in the task's history,
+  set or clear the completion time and run automations.
+
 GitHub repository management:
 
 ```txt
@@ -243,11 +250,13 @@ packages/cloudflare/src/infrastructure/cloudflare/mail/invitation-mailer.ts # Em
 packages/core/src/ports/users.ts                          # UserRepository: sign-in records, own profile
 packages/core/src/application/usecases/manage-profile.ts  # renaming yourself
 packages/cloudflare/src/infrastructure/database/repositories/user-repository.ts    # D1 adapter
-packages/cloudflare/src/presentation/http/access-control.ts # who may call each /api route
+packages/cloudflare/src/presentation/http/access-control.ts # every /api route and who may call it
+packages/cloudflare/src/presentation/http/api-route.ts      # the handler types
 packages/cloudflare/src/presentation/http/member-routes.ts  # HTTP for members and invitations
 ```
 
-- The router signs the user in, then `authorizeApiRoute` checks the route's rule before any handler runs. Routes are deny-by-default: a route without a rule answers 404.
+- Every `/api` route is one key, `"METHOD /path/:param"`, in the access table, with its rule. Handlers are maps under the same keys (`coreRoutes` in `worker.ts`, `memberRoutes`, `tokenRoutes`, `historyRoutes`, `inboxRoutes`), and the compiler checks that every route has a handler. Handlers get their parameters by name, decoded.
+- The router signs the user in, then `authorizeApiRoute` matches the route and checks its rule before any handler runs. Routes are deny-by-default: a route without a rule answers 404. The health check and the GitHub and generic webhooks are answered before sign-in: they check a signature or token of their own.
 - A project is invisible (404) to people outside it; a role that is too low gets 403.
 - A user's name is set from Cloudflare Access when they first sign in; after that it is theirs to change on `/account` (`PATCH /api/me`), and later sign-ins keep it.
 - Finer rules (only owners touch owners, keep one owner, only organization admins invite people into the organization) live in the use cases, so they hold for any caller.
@@ -282,6 +291,8 @@ packages/cloudflare/src/presentation/http/inbox-routes.ts  # HTTP (also the task
 apps/web/src/entities/inbox, widgets/mentions-panel, pages/inbox
 ```
 
+- Read state is a person's, so it lives here only. A project's notifications (`notifications`) are the project's
+  activity, the same for everyone, with no read state (their old `read_at` column is no longer used).
 - A person's notifications (`inbox_notifications`, migration 0011) are separate from a project's notifications:
   `assigned` (someone else assigned them a task, on creation or later), `commented` (someone else commented on a task
   assigned to them) and `mentioned` (someone else mentioned them in a comment). Never one's own actions, only people
