@@ -1,22 +1,23 @@
-import { Check, ChevronRight } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronRight } from "lucide-react";
 import { type ReactNode, useId } from "react";
+import { IconButton } from "../icon-button/icon-button";
 import { cn } from "../lib/cn";
 
-/** A list of projects with a heading and how many there are. On phones it runs to the edges of the page. */
-export function ProjectList(props: { title: string; count?: number; children: ReactNode }) {
+/** A list of projects with a heading and how many there are, and an action at its end. On phones it runs to the edges of the page. */
+export function ProjectList(props: { title: string; count?: number; action?: ReactNode; children: ReactNode }) {
   const titleId = useId();
   return (
     <section
       aria-labelledby={titleId}
       className="-mx-4 min-w-0 overflow-hidden border-y border-line bg-surface sm:-mx-6 md:mx-0 md:rounded-[10px] md:border"
     >
-      <h2
-        id={titleId}
-        className="flex min-h-tap items-center gap-2 border-b border-line-soft bg-bg px-4 text-base font-semibold md:min-h-10"
-      >
-        {props.title}
-        {props.count !== undefined && <span className="font-medium text-fg-subtle tabular-nums">{props.count}</span>}
-      </h2>
+      <div className="flex min-h-tap items-center gap-2 border-b border-line-soft bg-bg ps-4 pe-2 md:min-h-10">
+        <h2 id={titleId} className="flex min-w-0 flex-1 items-center gap-2 text-base font-semibold">
+          {props.title}
+          {props.count !== undefined && <span className="font-medium text-fg-subtle tabular-nums">{props.count}</span>}
+        </h2>
+        {props.action}
+      </div>
       <ul className="grid grid-cols-[minmax(0,1fr)]">{props.children}</ul>
     </section>
   );
@@ -37,7 +38,7 @@ function ProjectTile({ name, color }: { name: string; color: string }) {
 
 /**
  * One project: its colour tile, name and a line of figures (open tasks), with its state at the end (a <Badge>),
- * or a check when it is the current one.
+ * or a check when it is the current one. With `arrange`, arrows at the end move it up and down the list.
  */
 export function ProjectRow(props: {
   name: string;
@@ -45,14 +46,16 @@ export function ProjectRow(props: {
   meta?: ReactNode;
   status?: ReactNode;
   current?: boolean;
+  arrange?: { first: boolean; last: boolean; upLabel: string; downLabel: string; onMove(delta: -1 | 1): void };
   onClick(): void;
 }) {
+  const arrange = props.arrange;
   return (
-    <li className="border-b border-line-soft last:border-b-0">
+    <li className="flex min-w-0 items-center border-b border-line-soft last:border-b-0">
       <button
         type="button"
         aria-current={props.current ? "page" : undefined}
-        className="flex min-h-16 w-full min-w-0 cursor-pointer items-center gap-3 px-4 py-2.5 text-start transition hover:bg-hover"
+        className="flex min-h-16 w-full min-w-0 flex-1 cursor-pointer items-center gap-3 px-4 py-2.5 text-start transition hover:bg-hover"
         onClick={props.onClick}
       >
         <ProjectTile name={props.name} color={props.color} />
@@ -60,9 +63,27 @@ export function ProjectRow(props: {
           <span className="truncate text-md font-medium text-fg">{props.name}</span>
           {props.meta && <span className="truncate text-sm text-fg-subtle tabular-nums">{props.meta}</span>}
         </span>
-        {props.status}
+        {!arrange && props.status}
         {props.current && <Check aria-hidden size={18} className="shrink-0 text-fg" />}
       </button>
+      {arrange && (
+        <span className="flex shrink-0 items-center gap-1 pe-3">
+          <IconButton
+            variant="ghost"
+            label={`${arrange.upLabel}: ${props.name}`}
+            icon={<ArrowUp />}
+            disabled={arrange.first}
+            onClick={() => arrange.onMove(-1)}
+          />
+          <IconButton
+            variant="ghost"
+            label={`${arrange.downLabel}: ${props.name}`}
+            icon={<ArrowDown />}
+            disabled={arrange.last}
+            onClick={() => arrange.onMove(1)}
+          />
+        </span>
+      )}
     </li>
   );
 }

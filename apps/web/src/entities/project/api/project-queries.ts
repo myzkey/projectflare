@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { api, ApiError, type Project } from "@/shared/api";
+import { applyOrder, moveId, parseIdList, usePersonalSetting } from "@/shared/lib";
 import { registerProjectSlugs, useProjectId } from "@/shared/routing";
 
 const none: Project[] = [];
@@ -26,9 +27,11 @@ export function useSession() {
 
 export const projectListKey = (workspaceId: string | null) => ["workspaces", workspaceId, "projects"] as const;
 
+/** The projects in the order the person put them (see useProjectOrder); new ones follow. */
 export function useProjects() {
   const { workspace } = useSession();
   const workspaceId = workspace?.id ?? null;
+  const [order] = useStoredProjectOrder(workspaceId);
   const query = useQuery({
     queryKey: projectListKey(workspaceId),
     queryFn: async () => {
@@ -39,7 +42,35 @@ export function useProjects() {
     },
     enabled: Boolean(workspaceId),
   });
-  return { projects: query.data ?? none, isPending: Boolean(workspaceId) && query.isPending };
+  const data = query.data ?? none;
+  const projects = useMemo(
+    () => (order.length ? applyOrder(data, order, (project) => project.id) : data),
+    [data, order],
+  );
+  return { projects, isPending: Boolean(workspaceId) && query.isPending };
+}
+
+function useStoredProjectOrder(workspaceId: string | null) {
+  return usePersonalSetting(`projectflare.project-order.${workspaceId ?? "none"}`, parseIdList);
+}
+
+/**
+ * The person's own order of the projects (sidebar, project list, roadmap), kept in this browser. Moving one saves
+ * the whole order, so projects created later come after it.
+ */
+export function useProjectOrder() {
+  const { workspace } = useSession();
+  const { projects } = useProjects();
+  const [, setOrder] = useStoredProjectOrder(workspace?.id ?? null);
+  const ids = projects.map((project) => project.id);
+  return {
+    ids,
+    /** Puts the project at `index` of the list. */
+    move: (id: string, index: number) => setOrder(moveId(ids, id, index)),
+    /** Moves the project one place up (-1) or down (1). */
+    moveBy: (id: string, delta: -1 | 1) => setOrder(moveId(ids, id, ids.indexOf(id) + delta)),
+    reset: () => setOrder(null),
+  };
 }
 
 const lastProjectKey = "projectflare.last-project";

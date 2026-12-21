@@ -18,6 +18,7 @@ import {
   SearchButton,
   Sheet,
   Toast,
+  useDragReorder,
   UserCard,
 } from "@projectflare/ui";
 import { Bell, Building2, GanttChartSquare, Inbox, List, ListTodo, Plus, Search, UserRound } from "lucide-react";
@@ -27,6 +28,7 @@ import {
   projectNs,
   useCurrentProject,
   usePermissions,
+  useProjectOrder,
   useProjects,
   useSession,
 } from "@/entities/project";
@@ -101,6 +103,9 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
   const { me, workspace } = useSession();
   const { projects } = useProjects();
   const project = useCurrentProject();
+  // Each person orders the projects in the sidebar for themselves: drag them, or Alt+↑/↓.
+  const projectOrder = useProjectOrder();
+  const projectDrag = useDragReorder("project", projectOrder.ids, projectOrder.move);
   const notice = useNotice();
   const { offline, update } = useConnectivity();
   // The search and the sheets remember the page they were opened on: going to another (e.g. from the tab bar while
@@ -252,6 +257,9 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
                   key={item.id}
                   swatch={projectColor(item.id)}
                   label={item.name}
+                  drag={projectDrag.dragProps(item.id)}
+                  dropTarget={projectDrag.isDropTarget(item.id)}
+                  onMove={(delta) => projectOrder.moveBy(item.id, delta)}
                   count={figures.get(item.id)?.open}
                   active={!pageOutsideProject && project?.id === item.id}
                   onClick={() => navigate({ view: "overview", projectId: item.id, taskId: null })}

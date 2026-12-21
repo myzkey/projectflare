@@ -8,5 +8,10 @@ export const projectsPageEn = {
   open: "{{count}} open",
   behind: "Behind",
   onTrack: "On track",
+  arrange: "Reorder",
+  doneArranging: "Done",
+  moveUp: "Move up",
+  moveDown: "Move down",
+  resetOrder: "Reset to the default order",
   empty: "No projects yet.",
 } as const satisfies TranslationOf<typeof projectsPageJa>;
