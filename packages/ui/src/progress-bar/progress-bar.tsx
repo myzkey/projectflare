@@ -18,7 +18,7 @@ export function ProgressBar({ value: rawValue, width = "compact", caption }: Pro
       </span>
       <div className="h-1.5 overflow-hidden rounded-full bg-zinc-100">
         <div
-          className="h-full rounded-full bg-linear-to-r from-brand-400 to-brand-600 transition-[width] duration-500"
+          className="h-full rounded-full bg-linear-to-r from-zinc-600 to-zinc-900 transition-[width] duration-500"
           style={{ width: `${value}%` }}
         />
       </div>

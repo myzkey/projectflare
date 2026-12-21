@@ -86,16 +86,6 @@
   --color-project-rose: #cc4b6c;
   --color-project-green: #4a8a3a;
 
-  /* The old brand scale, kept for components not yet moved: ink, with orange focus. */
-  --color-brand-50: var(--color-zinc-100);
-  --color-brand-100: var(--color-zinc-200);
-  --color-brand-200: var(--color-zinc-300);
-  --color-brand-300: var(--color-zinc-400);
-  --color-brand-400: var(--color-zinc-600);
-  --color-brand-500: var(--color-zinc-900);
-  --color-brand-600: var(--color-zinc-900);
-  --color-brand-700: var(--color-zinc-950);
-
   /* Responsive sizes: tap targets, the tablet icon rail and the phone tab bar (docs/design.md, "Responsive"). */
   --spacing-tap: 44px;
   --spacing-rail: 64px;
