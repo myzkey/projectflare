@@ -1,12 +1,9 @@
 import {
   Button,
-  Card,
   CheckboxField,
   Dialog,
   Field,
-  FieldRow,
   Form,
-  IconButton,
   Inline,
   Input,
   Section,
@@ -14,10 +11,8 @@ import {
   Stack,
   Text,
 } from "@projectflare/ui";
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
-import { AssigneeOptions } from "@/entities/member";
-import { priorities, taskNs, useStatusLabel, useTaskStatuses } from "@/entities/task";
 import type { AutomationAction, AutomationCondition, AutomationRule, AutomationTrigger } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
@@ -25,8 +20,6 @@ import { useSaveAutomation } from "../api/automation-queries";
 import { manageAutomationsNs } from "../i18n";
 import {
   type AutomationDraft,
-  actionTypes,
-  conditionFields,
   defaultAction,
   defaultCondition,
   defaultTrigger,
@@ -35,15 +28,14 @@ import {
   emptyDraft,
   maxActions,
   maxConditions,
-  needsValue,
   normalizeDraft,
-  operatorsFor,
-  templateVariables,
   triggerTypes,
   watchableFields,
 } from "../model/automation-draft";
 import { useAutomationErrorMessage } from "../model/error-message";
-
+import { StatusChangeFields, useActiveStatuses } from "./automation-fields";
+import { ActionRow } from "./automation-actions";
+import { ConditionRow } from "./automation-conditions";
 const triggerKey = (type: AutomationTrigger["type"]) =>
   type.replace("task.", "") as "created" | "status_changed" | "field_changed" | "overdue";
 
@@ -221,284 +213,4 @@ export function AutomationDialog(props: { projectId: string | null; rule: Automa
       </Form>
     </Dialog>
   );
-}
-
-function useActiveStatuses(projectId: string | null) {
-  return useTaskStatuses(projectId).filter((status) => !status.is_archived);
-}
-
-function StatusOptions({ projectId, current }: { projectId: string | null; current?: string }) {
-  const statuses = useTaskStatuses(projectId);
-  const statusLabel = useStatusLabel();
-  return (
-    <>
-      {statuses
-        .filter((status) => !status.is_archived || status.id === current)
-        .map((status) => (
-          <option key={status.id} value={status.id}>
-            {statusLabel(status)}
-          </option>
-        ))}
-    </>
-  );
-}
-
-function StatusChangeFields(props: {
-  projectId: string | null;
-  trigger: Extract<AutomationTrigger, { type: "task.status_changed" }>;
-  onChange(trigger: AutomationTrigger): void;
-}) {
-  const { t } = useAppTranslation(manageAutomationsNs);
-  return (
-    <FieldRow>
-      <Field label={t("fromStatus")}>
-        <Select
-          value={props.trigger.from ?? ""}
-          onChange={(event) => props.onChange({ ...props.trigger, from: event.currentTarget.value })}
-        >
-          <option value="">{t("anyStatus")}</option>
-          <StatusOptions projectId={props.projectId} current={props.trigger.from} />
-        </Select>
-      </Field>
-      <Field label={t("toStatus")}>
-        <Select
-          value={props.trigger.to ?? ""}
-          onChange={(event) => props.onChange({ ...props.trigger, to: event.currentTarget.value })}
-        >
-          <option value="">{t("anyStatus")}</option>
-          <StatusOptions projectId={props.projectId} current={props.trigger.to} />
-        </Select>
-      </Field>
-    </FieldRow>
-  );
-}
-
-function ConditionRow(props: {
-  projectId: string | null;
-  condition: AutomationCondition;
-  onChange(condition: AutomationCondition): void;
-  onRemove(): void;
-}) {
-  const { t } = useAppTranslation(manageAutomationsNs);
-  const { condition } = props;
-  const operators = operatorsFor(condition.field);
-  const ops = operators.includes(condition.op) ? operators : [condition.op, ...operators];
-  return (
-    <Inline gap="sm">
-      <Select
-        aria-label={t("conditionField")}
-        value={condition.field}
-        onChange={(event) =>
-          props.onChange(defaultCondition(event.currentTarget.value as AutomationCondition["field"]))
-        }
-      >
-        {conditionFields.map((field) => (
-          <option key={field} value={field}>
-            {t(`field.${field}`)}
-          </option>
-        ))}
-      </Select>
-      <Select
-        aria-label={t("conditionOp")}
-        value={condition.op}
-        onChange={(event) => {
-          const op = event.currentTarget.value as AutomationCondition["op"];
-          props.onChange({ ...condition, op, value: needsValue(op) ? (condition.value ?? "") : null });
-        }}
-      >
-        {ops.map((op) => (
-          <option key={op} value={op}>
-            {t(`op.${op}`)}
-          </option>
-        ))}
-      </Select>
-      {needsValue(condition.op) && (
-        <ConditionValue
-          projectId={props.projectId}
-          condition={condition}
-          onChange={(value) => props.onChange({ ...condition, value })}
-        />
-      )}
-      <IconButton size="sm" variant="ghost" label={t("remove")} icon={<X />} onClick={props.onRemove} />
-    </Inline>
-  );
-}
-
-function ConditionValue(props: {
-  projectId: string | null;
-  condition: AutomationCondition;
-  onChange(value: string | string[]): void;
-}) {
-  const { t } = useAppTranslation(manageAutomationsNs);
-  const { t: taskT } = useAppTranslation(taskNs);
-  const { field, value } = props.condition;
-  const list = Array.isArray(value);
-  const text = list ? value.join(", ") : (value ?? "");
-  const label = t("conditionValue");
-  if (!list && field === "status") {
-    return (
-      <Select aria-label={label} value={text} onChange={(event) => props.onChange(event.currentTarget.value)}>
-        <option value="" disabled={true}>
-          {t("status")}
-        </option>
-        <StatusOptions projectId={props.projectId} current={text} />
-      </Select>
-    );
-  }
-  if (!list && field === "priority") {
-    return (
-      <Select aria-label={label} value={text} onChange={(event) => props.onChange(event.currentTarget.value)}>
-        <option value="" disabled={true}>
-          {t("priority")}
-        </option>
-        {priorities.map((priority) => (
-          <option key={priority} value={priority}>
-            {taskT(`priority.${priority}`)}
-          </option>
-        ))}
-      </Select>
-    );
-  }
-  if (!list && field === "assignee_user_id") {
-    return (
-      <Select aria-label={label} value={text} onChange={(event) => props.onChange(event.currentTarget.value)}>
-        <AssigneeOptions projectId={props.projectId} current={text ? { id: text } : null} />
-      </Select>
-    );
-  }
-  return (
-    <Input
-      aria-label={label}
-      value={text}
-      onChange={(event) => {
-        const next = event.currentTarget.value;
-        props.onChange(
-          list
-            ? next
-                .split(",")
-                .map((part) => part.trim())
-                .filter(Boolean)
-            : next,
-        );
-      }}
-    />
-  );
-}
-
-function ActionRow(props: {
-  projectId: string | null;
-  action: AutomationAction;
-  onChange(action: AutomationAction): void;
-  onRemove(): void;
-}) {
-  const { t } = useAppTranslation(manageAutomationsNs);
-  const { t: taskT } = useAppTranslation(taskNs);
-  const statuses = useActiveStatuses(props.projectId);
-  const { action } = props;
-  return (
-    <Card density="compact">
-      <Inline gap="sm">
-        <Select
-          aria-label={t("actionType")}
-          value={action.type}
-          onChange={(event) =>
-            props.onChange(defaultAction(event.currentTarget.value as AutomationAction["type"], statuses[0]?.id))
-          }
-        >
-          {actionTypes.map((type) => (
-            <option key={type} value={type}>
-              {t(`actionKind.${type}`)}
-            </option>
-          ))}
-        </Select>
-        {action.type === "set_status" && (
-          <Select
-            aria-label={t("status")}
-            value={action.status}
-            onChange={(event) => props.onChange({ ...action, status: event.currentTarget.value })}
-          >
-            <option value="" disabled={true}>
-              {t("status")}
-            </option>
-            <StatusOptions projectId={props.projectId} current={action.status} />
-          </Select>
-        )}
-        {action.type === "assign" && (
-          <Select
-            aria-label={t("assignee")}
-            value={action.user_id ?? ""}
-            onChange={(event) => props.onChange({ ...action, user_id: event.currentTarget.value || null })}
-          >
-            <AssigneeOptions projectId={props.projectId} current={action.user_id ? { id: action.user_id } : null} />
-          </Select>
-        )}
-        {action.type === "set_priority" && (
-          <Select
-            aria-label={t("priority")}
-            value={action.priority}
-            onChange={(event) => props.onChange({ ...action, priority: event.currentTarget.value })}
-          >
-            {priorities.map((priority) => (
-              <option key={priority} value={priority}>
-                {taskT(`priority.${priority}`)}
-              </option>
-            ))}
-          </Select>
-        )}
-        {action.type === "set_due" && (
-          <Select
-            aria-label={t("inDays")}
-            value={String(action.in_days)}
-            onChange={(event) => props.onChange({ ...action, in_days: Number(event.currentTarget.value) })}
-          >
-            {dueChoices(action.in_days).map((days) => (
-              <option key={days} value={days}>
-                {t("daysLater", { count: days })}
-              </option>
-            ))}
-          </Select>
-        )}
-        {action.type === "webhook" && (
-          <Input
-            aria-label={t("webhookUrl")}
-            type="url"
-            inputMode="url"
-            placeholder="https://example.com/hook"
-            value={action.url}
-            onChange={(event) => props.onChange({ ...action, url: event.currentTarget.value })}
-          />
-        )}
-        {action.type === "notify" && (
-          <Input
-            aria-label={t("notifyTitle")}
-            placeholder={t("notifyTitle")}
-            maxLength={200}
-            value={action.title}
-            onChange={(event) => props.onChange({ ...action, title: event.currentTarget.value })}
-          />
-        )}
-        <IconButton size="sm" variant="ghost" label={t("remove")} icon={<X />} onClick={props.onRemove} />
-      </Inline>
-      {action.type === "notify" && (
-        <Stack gap="xs">
-          <Input
-            aria-label={t("notifyBody")}
-            placeholder={t("notifyBody")}
-            maxLength={1000}
-            value={action.body}
-            onChange={(event) => props.onChange({ ...action, body: event.currentTarget.value })}
-          />
-          <Text size="xs" tone="subtle">
-            {t("templateHelp", { variables: templateVariables.join(" ") })}
-          </Text>
-        </Stack>
-      )}
-    </Card>
-  );
-}
-
-const commonDueDays = [1, 2, 3, 5, 7, 14, 30];
-/** A few usual choices, plus the rule's own value if it is another one. */
-function dueChoices(current: number) {
-  return commonDueDays.includes(current) ? commonDueDays : [...commonDueDays, current].sort((a, b) => a - b);
 }
