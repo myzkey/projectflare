@@ -2,6 +2,7 @@ export {
   projectListKey,
   useCreateProject,
   useCurrentProject,
+  useProjectOrder,
   useProjects,
   useSession,
   useUpdateProfile,

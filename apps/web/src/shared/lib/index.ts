@@ -12,3 +12,4 @@ export {
   writeEmergencyDraft,
 } from "./draft-store";
 export { type DiffLine, diffLines } from "./line-diff";
+export { applyOrder, moveId, parseIdList, usePersonalSetting } from "./personal-layout";

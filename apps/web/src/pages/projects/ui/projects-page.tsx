@@ -1,6 +1,7 @@
-import { ActionRow, Badge, EmptyState, LinkCard, ProjectList, ProjectRow, Stack } from "@projectflare/ui";
-import { GanttChartSquare, Plus } from "lucide-react";
-import { projectColor, projectNs, usePermissions, useProjects } from "@/entities/project";
+import { ActionRow, Badge, Button, EmptyState, LinkCard, ProjectList, ProjectRow, Stack } from "@projectflare/ui";
+import { ArrowUpDown, Check, GanttChartSquare, Plus } from "lucide-react";
+import { useState } from "react";
+import { projectColor, projectNs, usePermissions, useProjectOrder, useProjects } from "@/entities/project";
 import { useAppTranslation } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { useProjectFigures } from "@/widgets/app-layout";
@@ -8,7 +9,8 @@ import { projectsPageNs } from "../i18n";
 
 /**
  * Every project with its open tasks and whether it is behind, after the roadmap (the "Projects" tab on phones,
- * where there is no sidebar). Admins can start a new project from the end of the list.
+ * where there is no sidebar). Admins can start a new project from the end of the list. "Reorder" puts arrows on the
+ * rows to change the person's own order of the projects (on wide screens the sidebar can be dragged too).
  */
 export function ProjectsPage() {
   const { t } = useAppTranslation(projectsPageNs);
@@ -16,6 +18,8 @@ export function ProjectsPage() {
   const { projects } = useProjects();
   const permissions = usePermissions(null);
   const figures = useProjectFigures();
+  const order = useProjectOrder();
+  const [arranging, setArranging] = useState(false);
 
   return (
     <Stack gap="lg">
@@ -25,8 +29,24 @@ export function ProjectsPage() {
         description={t("roadmapDescription", { count: projects.length })}
         onClick={() => navigate({ view: "roadmap", projectId: null, taskId: null })}
       />
-      <ProjectList title={t("all")} count={projects.length}>
-        {projects.map((project) => {
+      <ProjectList
+        title={t("all")}
+        count={projects.length}
+        action={
+          projects.length > 1 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={arranging ? <Check /> : <ArrowUpDown />}
+              aria-pressed={arranging}
+              onClick={() => setArranging((value) => !value)}
+            >
+              {arranging ? t("doneArranging") : t("arrange")}
+            </Button>
+          )
+        }
+      >
+        {projects.map((project, index) => {
           const figure = figures.get(project.id);
           return (
             <ProjectRow
@@ -41,11 +61,23 @@ export function ProjectsPage() {
                   <Badge tone="success">{t("onTrack")}</Badge>
                 )
               }
+              arrange={
+                arranging
+                  ? {
+                      first: index === 0,
+                      last: index === projects.length - 1,
+                      upLabel: t("moveUp"),
+                      downLabel: t("moveDown"),
+                      onMove: (delta) => order.moveBy(project.id, delta),
+                    }
+                  : undefined
+              }
               onClick={() => navigate({ view: "overview", projectId: project.id, taskId: null })}
             />
           );
         })}
-        {permissions.isWorkspaceAdmin && (
+        {arranging && <ActionRow icon={<ArrowUpDown />} label={t("resetOrder")} onClick={() => order.reset()} />}
+        {!arranging && permissions.isWorkspaceAdmin && (
           <ActionRow
             icon={<Plus />}
             label={projectT("new")}

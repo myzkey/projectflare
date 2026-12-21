@@ -29,4 +29,15 @@ export const overviewEn = {
   dueSoon: "Due soon",
   emptyDueSoon: "Nothing overdue or due soon.",
   summary: "Key figures",
+  flowMetrics: "Flow metrics",
+  noMilestones: "No milestones yet.",
+  editLayout: "Edit layout",
+  arrangeHelp:
+    "Drag the cards or use the arrows to reorder them, and the eye to hide one. The layout is yours alone and applies to every project.",
+  resetLayout: "Reset",
+  doneEditing: "Done",
+  moveUp: "Move up",
+  moveDown: "Move down",
+  hide: "Hide",
+  show: "Show",
 } as const satisfies TranslationOf<typeof overviewJa>;

@@ -1,3 +1,4 @@
+import type { DragProps } from "../arrange/arrange";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Avatar } from "../avatar/avatar";
@@ -230,14 +231,36 @@ export function NavItem(props: {
   count?: number;
   /** The count needs attention (unread notifications): in the rail it stays, as a red badge on the icon. */
   alert?: boolean;
+  /** Lets the item be dragged to another place in its list (see useDragReorder). */
+  drag?: DragProps;
+  /** The dragged item would land here. */
+  dropTarget?: boolean;
+  /** Moves the item one place up or down, with Alt+↑ and Alt+↓. */
+  onMove?(delta: -1 | 1): void;
 }) {
   const initial = [...props.label.trim()][0]?.toUpperCase();
+  const onMove = props.onMove;
   return (
     <button
       type="button"
       aria-current={props.active ? "page" : undefined}
+      aria-keyshortcuts={onMove ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
       title={props.label}
+      {...props.drag}
+      onKeyDown={
+        onMove
+          ? (event) => {
+              if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+              event.preventDefault();
+              onMove(event.key === "ArrowUp" ? -1 : 1);
+              // The item is re-rendered in its new place: keep the focus on it.
+              const target = event.currentTarget;
+              requestAnimationFrame(() => target.focus());
+            }
+          : undefined
+      }
       className={cn(
+        props.dropTarget && "shadow-[inset_0_2px_0_var(--color-fg)]",
         "relative flex h-8 min-w-0 shrink-0 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-base whitespace-nowrap text-fg-muted transition hover:bg-todo-bg hover:text-fg [&_svg]:size-4 [&_svg]:shrink-0",
         "md:max-lg:size-tap md:max-lg:justify-center md:max-lg:px-0 md:max-lg:[&_svg]:size-5",
         "lg:group-data-[sidebar=collapsed]/shell:justify-center lg:group-data-[sidebar=collapsed]/shell:px-0",

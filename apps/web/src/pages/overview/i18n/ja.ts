@@ -26,4 +26,15 @@ export const overviewJa = {
   dueSoon: "期日が近いタスク",
   emptyDueSoon: "期限切れ・期限間近のタスクはありません。",
   summary: "概要の数字",
+  flowMetrics: "フローメトリクス",
+  noMilestones: "マイルストーンはまだありません。",
+  editLayout: "レイアウトを編集",
+  arrangeHelp:
+    "カードはドラッグか矢印で並べ替え、目のボタンで隠せます。この並びはあなただけに、どのプロジェクトでも使われます。",
+  resetLayout: "元に戻す",
+  doneEditing: "完了",
+  moveUp: "上へ",
+  moveDown: "下へ",
+  hide: "隠す",
+  show: "表示する",
 } as const;

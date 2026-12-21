@@ -332,6 +332,52 @@ describe("React app", () => {
     expect(within(screen.getByRole("navigation", { name: "Primary" })).getByText("Overview")).toBeTruthy();
   });
 
+  it("lets each person rearrange and hide the overview's cards", async () => {
+    window.history.replaceState(null, "", "/projects/mvp");
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Edit layout" }));
+    const flow = screen.getByRole("group", { name: "Flow metrics" });
+    fireEvent.click(within(flow).getByRole("button", { name: "Move up" }));
+    const about = screen.getByRole("group", { name: "About this project" });
+    fireEvent.click(within(about).getByRole("button", { name: "Hide" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+    expect(screen.queryByRole("region", { name: "About this project" })).toBeNull();
+    expect(JSON.parse(localStorage.getItem("projectflare.overview-layout") ?? "{}")).toMatchObject({
+      main: ["stats", "milestones", "byStatus", "flow", "byMember"],
+      hidden: ["about"],
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Edit layout" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByRole("region", { name: "About this project" })).toBeTruthy();
+    expect(localStorage.getItem("projectflare.overview-layout")).toBeNull();
+  });
+
+  it("lets each person reorder the projects in the sidebar", async () => {
+    const first = (responses["/api/workspaces/ws_demo/projects"] as Record<string, unknown>[])[0];
+    overrides["/api/workspaces/ws_demo/projects"] = [
+      first,
+      { ...first, id: "prj_2", name: "Second Project", slug: "second" },
+    ];
+    render(<App />);
+
+    const list = await screen.findByRole("navigation", { name: "Projects" });
+    const names = () =>
+      within(list)
+        .getAllByRole("button")
+        .map((item) => item.getAttribute("title"));
+    await waitFor(() => expect(names()[1]).toBe("Second Project"));
+    const second = within(list).getByRole("button", { name: /^Second Project/ });
+    expect(second.getAttribute("aria-keyshortcuts")).toBe("Alt+ArrowUp Alt+ArrowDown");
+    fireEvent.keyDown(second, { key: "ArrowUp", altKey: true });
+
+    await waitFor(() => expect(names()[0]).toBe("Second Project"));
+    expect(JSON.parse(localStorage.getItem("projectflare.project-order.ws_demo") ?? "[]")).toEqual(["prj_2", "prj_1"]);
+  });
+
   it("searches tasks on the task list page", async () => {
     render(<App />);
 
