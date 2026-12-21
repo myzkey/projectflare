@@ -1,10 +1,10 @@
-import type { Notification, NotificationChannel } from "../../../../../core/src/domain/notification";
+import type { Notification, NotificationChannel } from "@projectflare/core/domain/notification";
 import type {
   NotificationDelivery,
   NotificationRepository,
   NotificationUseCasePorts,
   ProjectNotificationInput,
-} from "../../../../../core/src/ports/notifications";
+} from "@projectflare/core/ports/notifications";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createNotificationDelivery } from "../../cloudflare/notifications/delivery";

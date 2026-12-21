@@ -1,9 +1,5 @@
-import type { Project, Workspace } from "../../../../../core/src/domain/project";
-import type {
-  ProjectRepository,
-  ProjectUpdatePatch,
-  ProjectUseCasePorts,
-} from "../../../../../core/src/ports/projects";
+import type { Project, Workspace } from "@projectflare/core/domain/project";
+import type { ProjectRepository, ProjectUpdatePatch, ProjectUseCasePorts } from "@projectflare/core/ports/projects";
 import type { Kysely } from "kysely";
 import { type Database, database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";

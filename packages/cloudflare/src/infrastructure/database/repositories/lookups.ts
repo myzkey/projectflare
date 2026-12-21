@@ -6,6 +6,17 @@ import { sql } from "kysely";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 
+/** The project of each task that exists, by task id. */
+export async function taskProjectIds(env: Env, taskIds: string[]) {
+  if (!hasDatabase(env) || !taskIds.length) return new Map<string, string>();
+  const rows = await database(env)
+    .db.selectFrom("tasks")
+    .select(["id", "project_id"])
+    .where("id", "in", taskIds)
+    .execute();
+  return new Map(rows.map((row) => [row.id, row.project_id]));
+}
+
 export async function taskProjectId(env: Env, taskId: string) {
   if (!hasDatabase(env)) return null;
   const row = await database(env)

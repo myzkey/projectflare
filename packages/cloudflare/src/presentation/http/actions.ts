@@ -3,27 +3,25 @@
  * Both call these, so the business flow (plugin hooks, notifications, demo fallbacks) exists once.
  * Authorization is not checked here: callers run `authorizeApiRoute` (REST) or the same rule via the MCP executor.
  */
-import {
-  notifyCommentUseCase,
-  notifyTaskAssignedUseCase,
-} from "../../../../core/src/application/usecases/manage-inbox";
-import { assignableUserIdUseCase } from "../../../../core/src/application/usecases/manage-members";
-import { notifyProjectUseCase } from "../../../../core/src/application/usecases/manage-notifications";
-import { dispatchPluginHookUseCase } from "../../../../core/src/application/usecases/manage-plugins";
-import { getProjectUseCase, listProjectsUseCase } from "../../../../core/src/application/usecases/manage-projects";
+import { ApplicationError } from "@projectflare/core/domain/errors";
+import { notifyCommentUseCase, notifyTaskAssignedUseCase } from "@projectflare/core/application/usecases/manage-inbox";
+import { assignableUserIdUseCase } from "@projectflare/core/application/usecases/manage-members";
+import { notifyProjectUseCase } from "@projectflare/core/application/usecases/manage-notifications";
+import { dispatchPluginHookUseCase } from "@projectflare/core/application/usecases/manage-plugins";
+import { getProjectUseCase, listProjectsUseCase } from "@projectflare/core/application/usecases/manage-projects";
 import {
   createTaskCommentUseCase,
   createTaskDependencyUseCase,
   listProjectDependenciesUseCase,
   listTaskCommentsUseCase,
   listTaskDependenciesUseCase,
-} from "../../../../core/src/application/usecases/manage-task-collaboration";
+} from "@projectflare/core/application/usecases/manage-task-collaboration";
 import {
   createTaskWithHistoryUseCase,
   listProjectTasksUseCase,
   listWorkspaceTasksUseCase,
   updateTaskWithHistoryUseCase,
-} from "../../../../core/src/application/usecases/manage-tasks";
+} from "@projectflare/core/application/usecases/manage-tasks";
 import {
   createWikiPageUseCase,
   getWikiRevisionUseCase,
@@ -32,10 +30,10 @@ import {
   listWikiPagesUseCase,
   listWikiRevisionsUseCase,
   updateWikiPageUseCase,
-} from "../../../../core/src/application/usecases/manage-wiki";
-import { type Task, taskStatusLabels } from "../../../../core/src/domain/task";
-import type { ChangeContext } from "../../../../core/src/domain/task-history";
-import type { WikiPage } from "../../../../core/src/domain/wiki";
+} from "@projectflare/core/application/usecases/manage-wiki";
+import { type Task, taskStatusLabels } from "@projectflare/core/domain/task";
+import type { ChangeContext } from "@projectflare/core/domain/task-history";
+import type { WikiPage } from "@projectflare/core/domain/wiki";
 import { createInboxUseCasePorts } from "../../infrastructure/database/repositories/inbox-repository";
 import { createD1MemberRepository } from "../../infrastructure/database/repositories/member-repository";
 import { createNotificationUseCasePorts } from "../../infrastructure/database/repositories/notification-repository";
@@ -55,7 +53,7 @@ import { scheduleAutomations } from "../automation/automation-runner";
 import type { RequestAccess } from "./access-control";
 import { demoComments, demoDependencies, demoProjects, demoTasks, demoWikiPages, demoWikiRevisions } from "./demo-data";
 import type { TaskComment } from "./types";
-import { projectWorkspaceId, taskProjectId } from "../../infrastructure/database/repositories/lookups";
+import { projectWorkspaceId, taskProjectId, taskProjectIds } from "../../infrastructure/database/repositories/lookups";
 import { hasDatabase } from "../../infrastructure/database/database";
 
 /** The projects the user can open, each with the user's role there (my_role). */
@@ -64,7 +62,7 @@ export async function listProjects(env: Env, access: RequestAccess, workspaceId?
   const fallback = workspaceId
     ? demoProjects().filter((project) => project.workspace_id === workspaceId)
     : demoProjects();
-  if (!projects.length) return fallback.map((project) => ({ ...project, my_role: "admin" }));
+  if (!hasDatabase(env)) return fallback.map((project) => ({ ...project, my_role: "admin" }));
   return Promise.all(
     (await access.visibleProjects(projects)).map(async (project) => ({
       ...project,
@@ -76,14 +74,14 @@ export async function listProjects(env: Env, access: RequestAccess, workspaceId?
 export async function getProject(env: Env, access: RequestAccess, projectId: string) {
   const project =
     (await getProjectUseCase(projectId, createProjectUseCasePorts(env))) ??
-    demoProjects().find((candidate) => candidate.id === projectId) ??
+    (hasDatabase(env) ? null : demoProjects().find((candidate) => candidate.id === projectId)) ??
     null;
   return project && { ...project, my_role: hasDatabase(env) ? await access.projectRole(projectId) : "admin" };
 }
 
 export async function listTasks(env: Env, projectId: string) {
   const tasks = await listProjectTasksUseCase(projectId, createTaskUseCasePorts(env));
-  return tasks.length ? tasks : demoTasks().filter((task) => task.project_id === projectId);
+  return hasDatabase(env) ? tasks : demoTasks().filter((task) => task.project_id === projectId);
 }
 
 /**
@@ -254,6 +252,34 @@ export async function updateTask(env: Env, taskId: string, input: unknown, conte
   return task;
 }
 
+/** The most tasks that one bulk change may touch. */
+export const bulkTaskLimit = 100;
+
+/**
+ * Applies one change to several tasks of a project: `{ taskIds, patch }`, the patch as for one task. Every task
+ * is checked to belong to the project before any is changed; each is then changed as on its own (history,
+ * automations, notifications), with one operation id for all of them. Not atomic: a task that fails stops the rest.
+ */
+export async function updateTasks(env: Env, projectId: string, input: unknown, context?: ChangeContext) {
+  const body = (input ?? {}) as { taskIds?: unknown; patch?: unknown };
+  const taskIds = Array.isArray(body.taskIds)
+    ? [...new Set(body.taskIds.filter((id): id is string => typeof id === "string" && id !== ""))]
+    : [];
+  if (!taskIds.length) throw new ApplicationError("task_ids_required", 400);
+  if (taskIds.length > bulkTaskLimit) throw new ApplicationError("too_many_tasks", 400, { limit: bulkTaskLimit });
+  if (!body.patch || typeof body.patch !== "object" || Array.isArray(body.patch)) {
+    throw new ApplicationError("task_patch_required", 400);
+  }
+  if (hasDatabase(env)) {
+    // The route checked the caller's role in this project only: a task of another project is not found.
+    const owners = await taskProjectIds(env, taskIds);
+    if (taskIds.some((id) => owners.get(id) !== projectId)) throw new ApplicationError("task_not_found", 404);
+  }
+  const tasks = [];
+  for (const taskId of taskIds) tasks.push(await updateTask(env, taskId, body.patch, context));
+  return tasks;
+}
+
 /** Tells the new assignee (in their inbox) unless they assigned the task themselves. */
 async function notifyAssigned(env: Env, task: Task, context: ChangeContext | undefined) {
   if (!hasDatabase(env)) return;
@@ -271,7 +297,7 @@ export async function listTaskComments(
 ) {
   const { limit, before } = options;
   const comments = await listTaskCommentsUseCase({ taskId, limit, before }, createTaskCollaborationUseCasePorts(env));
-  if (comments.length || before) return comments;
+  if (hasDatabase(env) || before) return comments;
   return demoComments(taskId).slice(0, Math.min(Math.max(limit || 20, 1), 50));
 }
 
@@ -306,13 +332,13 @@ export async function createTaskComment(env: Env, user: AccessUser, taskId: stri
 
 export async function listWikiPages(env: Env, projectId: string) {
   const pages = await listWikiPagesUseCase(projectId, createWikiUseCasePorts(env));
-  return pages.length ? pages : demoWikiPages(projectId);
+  return hasDatabase(env) ? pages : demoWikiPages(projectId);
 }
 
 export async function getWikiPage(env: Env, pageId: string) {
   return (
     (await getWikiPageUseCase(pageId, createWikiUseCasePorts(env))) ??
-    demoWikiPages("prj_launch").find((page) => page.id === pageId) ??
+    (hasDatabase(env) ? null : demoWikiPages("prj_launch").find((page) => page.id === pageId)) ??
     null
   );
 }
@@ -354,17 +380,17 @@ export async function updateWikiPage(env: Env, user: AccessUser, pageId: string,
 
 export async function listWikiRevisions(env: Env, pageId: string) {
   const revisions = await listWikiRevisionsUseCase(pageId, createWikiUseCasePorts(env));
-  return revisions.length ? revisions : demoWikiRevisions(pageId);
+  return hasDatabase(env) ? revisions : demoWikiRevisions(pageId);
 }
 
 export async function listTaskDependencies(env: Env, taskId: string) {
   const dependencies = await listTaskDependenciesUseCase(taskId, createTaskCollaborationUseCasePorts(env));
-  return dependencies.length ? dependencies : demoDependencies().filter((dependency) => dependency.task_id === taskId);
+  return hasDatabase(env) ? dependencies : demoDependencies().filter((dependency) => dependency.task_id === taskId);
 }
 
 export async function listProjectDependencies(env: Env, projectId: string) {
   const dependencies = await listProjectDependenciesUseCase(projectId, createTaskCollaborationUseCasePorts(env));
-  return dependencies.length
+  return hasDatabase(env)
     ? dependencies
     : demoDependencies().filter((dependency) => dependency.task_id.startsWith("tsk_"));
 }

@@ -1,8 +1,8 @@
-import type { TaskComment, TaskDependency } from "../../../../../core/src/domain/task-collaboration";
+import type { TaskComment, TaskDependency } from "@projectflare/core/domain/task-collaboration";
 import type {
   TaskCollaborationRepository,
   TaskCollaborationUseCasePorts,
-} from "../../../../../core/src/ports/task-collaboration";
+} from "@projectflare/core/ports/task-collaboration";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 

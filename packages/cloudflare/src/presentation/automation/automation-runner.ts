@@ -15,10 +15,10 @@ import {
   taskPatchFor,
   triggerDepth,
   triggerKey,
-} from "../../../../core/src/domain/automation";
-import type { Task } from "../../../../core/src/domain/task";
-import type { TaskEvent } from "../../../../core/src/domain/task-history";
-import type { AutomationQueueMessage } from "../../../../core/src/ports/queue";
+} from "@projectflare/core/domain/automation";
+import type { Task } from "@projectflare/core/domain/task";
+import type { TaskEvent } from "@projectflare/core/domain/task-history";
+import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { createD1AutomationRepository } from "../../infrastructure/database/repositories/automation-repository";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";

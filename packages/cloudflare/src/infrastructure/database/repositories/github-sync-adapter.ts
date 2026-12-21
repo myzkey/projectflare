@@ -4,7 +4,7 @@ import type {
   GitHubTaskCreateInput,
   GitHubTaskRecord,
   GitHubTaskUpdateInput,
-} from "../../../../../core/src/ports/github-sync";
+} from "@projectflare/core/ports/github-sync";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { numberedTaskInsert } from "./task-repository";

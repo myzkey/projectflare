@@ -3,7 +3,7 @@ import type {
   PluginHookEvent,
   PluginRouteInvocation,
   PluginRouteResult,
-} from "../../core/src/domain/plugin";
+} from "@projectflare/core/domain/plugin";
 
 export type ProjectFlarePlugin = Omit<PluginDescriptor, "routes"> & {
   routes?: Array<{

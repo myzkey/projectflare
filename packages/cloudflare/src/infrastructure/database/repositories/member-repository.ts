@@ -1,6 +1,6 @@
-import type { ProjectRole, WorkspaceRole } from "../../../../../core/src/domain/access";
-import type { Workspace } from "../../../../../core/src/domain/project";
-import { createApiToken, sha256Hex } from "../../../../../core/src/domain/security";
+import type { ProjectRole, WorkspaceRole } from "@projectflare/core/domain/access";
+import type { Workspace } from "@projectflare/core/domain/project";
+import { createApiToken, sha256Hex } from "@projectflare/core/domain/security";
 import type {
   Invitation,
   MemberRepository,
@@ -8,7 +8,7 @@ import type {
   ProjectMember,
   ProjectResourceKind,
   WorkspaceMember,
-} from "../../../../../core/src/ports/members";
+} from "@projectflare/core/ports/members";
 import type { Kysely } from "kysely";
 import { type Database, database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";

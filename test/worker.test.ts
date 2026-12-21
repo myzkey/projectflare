@@ -20,14 +20,15 @@ describe("ProjectFlare worker", () => {
     });
   });
 
-  it("serves the application shell", async () => {
+  it("says how to build the web app when it is not there", async () => {
+    // The test env has no ASSETS binding: the built single-page app is missing.
     const response = await worker.fetch(new Request("http://localhost/"), env);
     const html = await response.text();
 
+    expect(response.status).toBe(503);
     expect(response.headers.get("content-type")).toContain("text/html");
     expect(html).toContain("ProjectFlare");
-    expect(html).toContain("GitHub Sync");
-    expect(html).toContain("Webhook Intake");
+    expect(html).toContain("pnpm build");
   });
 
   it("returns demo workspace and project data without D1", async () => {

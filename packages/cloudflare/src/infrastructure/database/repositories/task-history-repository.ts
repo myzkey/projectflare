@@ -1,5 +1,5 @@
-import type { TaskEvent } from "../../../../../core/src/domain/task-history";
-import type { AutomationRuleRepository, TaskHistoryRepository } from "../../../../../core/src/ports/task-history";
+import type { TaskEvent } from "@projectflare/core/domain/task-history";
+import type { AutomationRuleRepository, TaskHistoryRepository } from "@projectflare/core/ports/task-history";
 import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";

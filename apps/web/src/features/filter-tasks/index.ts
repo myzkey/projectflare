@@ -1,4 +1,5 @@
 export { filterTasksNs } from "./i18n";
+export { groupRows, matchesQuery, type RowGroup } from "./model/task-rows";
 export {
   matchesAssignee,
   sortTasks,

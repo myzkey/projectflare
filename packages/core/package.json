@@ -1,5 +1,9 @@
 {
   "name": "@projectflare/core",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "exports": {
+    "./mcp-api": "./src/mcp-api/index.ts",
+    "./*": "./src/*.ts"
+  }
 }

@@ -189,6 +189,9 @@ export const api = {
   tasks: (projectId: string) => requestJson<Task[]>(`/api/projects/${projectId}/tasks`),
   createTask: (projectId: string, body: unknown) => postJson<Task>(`/api/projects/${projectId}/tasks`, body),
   updateTask: (taskId: string, body: unknown) => patchJson<Task>(`/api/tasks/${taskId}`, body),
+  /** One change to several tasks of a project (at most 100). */
+  updateTasks: (projectId: string, taskIds: string[], patch: unknown) =>
+    patchJson<Task[]>(`/api/projects/${projectId}/tasks`, { taskIds, patch }),
   taskHistory: (taskId: string, limit = 50, before?: string | null) =>
     requestJson<TaskEvent[]>(
       `/api/tasks/${taskId}/history?${new URLSearchParams({ limit: String(limit), ...(before ? { before } : {}) })}`,

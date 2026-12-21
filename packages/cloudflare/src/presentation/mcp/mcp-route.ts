@@ -1,7 +1,7 @@
-import { authenticateApiTokenUseCase } from "../../../../core/src/application/usecases/manage-api-tokens";
-import { tokenRestrictionOf } from "../../../../core/src/domain/api-token";
-import { ApplicationError } from "../../../../core/src/domain/errors";
-import { handleMcpMessage, projectFlareMcpTools, rpcError, rpcErrors } from "../../../../core/src/mcp-api";
+import { authenticateApiTokenUseCase } from "@projectflare/core/application/usecases/manage-api-tokens";
+import { tokenRestrictionOf } from "@projectflare/core/domain/api-token";
+import { ApplicationError } from "@projectflare/core/domain/errors";
+import { handleMcpMessage, projectFlareMcpTools, rpcError, rpcErrors } from "@projectflare/core/mcp-api";
 import { createApiTokenUseCasePorts } from "../../infrastructure/database/repositories/api-token-repository";
 import { createD1AuditLog } from "../../infrastructure/database/repositories/audit-log-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";

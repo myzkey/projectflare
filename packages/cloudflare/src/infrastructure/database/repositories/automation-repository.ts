@@ -1,4 +1,4 @@
-import type { AutomationRule } from "../../../../../core/src/domain/automation";
+import type { AutomationRule } from "@projectflare/core/domain/automation";
 import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";

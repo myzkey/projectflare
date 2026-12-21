@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
 import { doneToggle } from "@/features/change-task-status";
-import { matchesAssignee, sortTasks } from "@/features/filter-tasks";
+import { groupRows, matchesAssignee, matchesQuery, sortTasks } from "@/features/filter-tasks";
 import type { Task, TaskStatusDefinition } from "@/shared/api";
 
 const status = (id: string, name: string, position: number, isDone = 0) => ({
@@ -149,12 +149,21 @@ describe("task list, board and detail panel", () => {
     expect(within(bar).getByText("2 selected")).toBeTruthy();
 
     fireEvent.change(within(bar).getByRole("combobox", { name: "Priority" }), { target: { value: "urgent" } });
-    await waitFor(() => {
-      expect(requests("PATCH", "/api/tasks/tsk_1")).toContainEqual({ priority: "urgent" });
-      expect(requests("PATCH", "/api/tasks/tsk_4")).toContainEqual({ priority: "urgent" });
-    });
+    // One request for all of them, not one per task.
+    await waitFor(() =>
+      expect(requests("PATCH", "/api/projects/prj_1/tasks")).toContainEqual({
+        taskIds: expect.arrayContaining(["tsk_1", "tsk_4"]),
+        patch: { priority: "urgent" },
+      }),
+    );
+    expect(requests("PATCH", "/api/tasks/tsk_1")).toEqual([]);
     fireEvent.change(within(bar).getByLabelText("Due date"), { target: { value: "2027-01-15" } });
-    await waitFor(() => expect(requests("PATCH", "/api/tasks/tsk_4")).toContainEqual({ dueOn: "2027-01-15" }));
+    await waitFor(() =>
+      expect(requests("PATCH", "/api/projects/prj_1/tasks")).toContainEqual({
+        taskIds: expect.arrayContaining(["tsk_1", "tsk_4"]),
+        patch: { dueOn: "2027-01-15" },
+      }),
+    );
 
     fireEvent.click(within(bar).getByRole("button", { name: "Clear the selection" }));
     expect(screen.queryByRole("region", { name: "Change the selected tasks" })).toBeNull();
@@ -397,6 +406,30 @@ describe("task view helpers", () => {
     expect(doneToggle(task({ status: "in_progress" }), defs, true)).toEqual({ status: "done", progress: 100 });
     expect(doneToggle(task({ status: "done" }), defs, false)).toEqual({ status: "todo" });
     expect(doneToggle(task({ status: "done" }), defs, true)).toBeNull();
+  });
+
+  it("matches a search when every word is somewhere in the task", () => {
+    const item = task({ title: "Write docs", task_key: "PF-4", assignee_name: "Dev", tags: ["react"] });
+    expect(matchesQuery(item, "")).toBe(true);
+    expect(matchesQuery(item, "docs pf-4")).toBe(true);
+    expect(matchesQuery(item, "DEV React")).toBe(true);
+    expect(matchesQuery(item, "docs vue")).toBe(false);
+  });
+
+  it("groups rows by status in the project's order, keeping children with their parent", () => {
+    const defs = statuses as unknown as TaskStatusDefinition[];
+    const rows = [
+      { task: task({ id: "a", status: "done" }), depth: 0 },
+      { task: task({ id: "a1", status: "todo" }), depth: 1 },
+      { task: task({ id: "b", status: "todo" }), depth: 0 },
+    ];
+    const labels = { status: (status: TaskStatusDefinition) => status.name, notSet: "None", unassigned: "Nobody" };
+    const groups = groupRows(rows, "status", defs, labels);
+    expect(groups.map((group) => group.key)).toEqual(["todo", "done"]);
+    // The child stays under its done parent, whatever its own status.
+    expect(groups[1]?.rows.map((row) => row.task.id)).toEqual(["a", "a1"]);
+    const byMilestone = groupRows(rows, "milestone", defs, labels);
+    expect(byMilestone.map((group) => group.title)).toEqual(["None"]);
   });
 
   it("sorts either way with tasks that lack the value last, and statuses in the project's order", () => {

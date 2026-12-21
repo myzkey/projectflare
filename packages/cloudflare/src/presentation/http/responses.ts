@@ -12,8 +12,9 @@ export function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(camelCaseKeys(data), null, 2), { status, headers: jsonHeaders });
 }
 
-export function htmlResponse(markup: string): Response {
+export function htmlResponse(markup: string, status = 200): Response {
   return new Response(markup, {
+    status,
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",

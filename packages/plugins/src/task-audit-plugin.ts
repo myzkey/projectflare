@@ -1,4 +1,4 @@
-import { definePlugin } from "../../plugin-api/src";
+import { definePlugin } from "@projectflare/plugin-api";
 
 export const taskAuditPlugin = definePlugin({
   id: "projectflare-task-audit",

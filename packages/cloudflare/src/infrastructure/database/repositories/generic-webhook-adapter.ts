@@ -1,9 +1,9 @@
-import { sha256Hex, timingSafeEqual } from "../../../../../core/src/domain/security";
+import { sha256Hex, timingSafeEqual } from "@projectflare/core/domain/security";
 import type {
   GenericWebhookPorts,
   ProjectNotificationInput,
   WebhookEndpointRecord,
-} from "../../../../../core/src/ports/generic-webhook";
+} from "@projectflare/core/ports/generic-webhook";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { numberedTaskInsert } from "./task-repository";

@@ -1,4 +1,4 @@
-import type { AuditLog } from "../../../../../core/src/ports/audit";
+import type { AuditLog } from "@projectflare/core/ports/audit";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 

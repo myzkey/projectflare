@@ -315,13 +315,31 @@ importers:
 
   packages/admin: {}
 
-  packages/cloudflare: {}
+  packages/cloudflare:
+    dependencies:
+      '@projectflare/core':
+        specifier: workspace:*
+        version: link:../core
+      '@projectflare/plugin-api':
+        specifier: workspace:*
+        version: link:../plugin-api
+      '@projectflare/plugins':
+        specifier: workspace:*
+        version: link:../plugins
 
   packages/core: {}
 
-  packages/plugin-api: {}
+  packages/plugin-api:
+    dependencies:
+      '@projectflare/core':
+        specifier: workspace:*
+        version: link:../core
 
-  packages/plugins: {}
+  packages/plugins:
+    dependencies:
+      '@projectflare/plugin-api':
+        specifier: workspace:*
+        version: link:../plugin-api
 
   packages/ui:
     dependencies:

@@ -3,11 +3,11 @@ import type {
   PluginDescriptor,
   PluginRouteInvocation,
   PluginRouteResult,
-} from "../../../../../core/src/domain/plugin";
-import { validatePluginDescriptor } from "../../../../../core/src/domain/plugin";
-import type { PluginRuntime } from "../../../../../core/src/ports/plugins";
-import type { ProjectFlarePlugin } from "../../../../../plugin-api/src";
-import { demoPlugin, taskAuditPlugin } from "../../../../../plugins/src";
+} from "@projectflare/core/domain/plugin";
+import { validatePluginDescriptor } from "@projectflare/core/domain/plugin";
+import type { PluginRuntime } from "@projectflare/core/ports/plugins";
+import type { ProjectFlarePlugin } from "@projectflare/plugin-api";
+import { demoPlugin, taskAuditPlugin } from "@projectflare/plugins";
 import { database, hasDatabase, sqlNow } from "../../database/database";
 import type { Env } from "../env";
 

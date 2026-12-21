@@ -1,8 +1,5 @@
-import type { GitHubRepository } from "../../../../../core/src/domain/github";
-import type {
-  GitHubRepositoryStore,
-  GitHubRepositoryUseCasePorts,
-} from "../../../../../core/src/ports/github-repositories";
+import type { GitHubRepository } from "@projectflare/core/domain/github";
+import type { GitHubRepositoryStore, GitHubRepositoryUseCasePorts } from "@projectflare/core/ports/github-repositories";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
 

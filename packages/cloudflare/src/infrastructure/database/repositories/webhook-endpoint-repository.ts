@@ -1,9 +1,6 @@
-import { createApiToken, sha256Hex } from "../../../../../core/src/domain/security";
-import type { WebhookEndpoint } from "../../../../../core/src/domain/webhook";
-import type {
-  WebhookEndpointStore,
-  WebhookEndpointUseCasePorts,
-} from "../../../../../core/src/ports/webhook-endpoints";
+import { createApiToken, sha256Hex } from "@projectflare/core/domain/security";
+import type { WebhookEndpoint } from "@projectflare/core/domain/webhook";
+import type { WebhookEndpointStore, WebhookEndpointUseCasePorts } from "@projectflare/core/ports/webhook-endpoints";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 

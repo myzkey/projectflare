@@ -1,4 +1,4 @@
-import type { UserRepository, UserUseCasePorts } from "../../../../../core/src/ports/users";
+import type { UserRepository, UserUseCasePorts } from "@projectflare/core/ports/users";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
 

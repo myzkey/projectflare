@@ -2,40 +2,22 @@ import {
   ArrangeBar,
   ArrangeFrame,
   type ArrangeLabels,
-  AvatarGroup,
   BarList,
   Button,
   CardGrid,
-  EmptyState,
-  FactList,
-  IdLabel,
   Inline,
-  LineItem,
-  LineList,
-  Meter,
-  MilestoneItem,
-  MilestoneList,
   Panel,
   SplitLayout,
   StatCard,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeaderCell,
-  TableRow,
-  Text,
   useDragReorder,
-  useScreenSize,
 } from "@projectflare/ui";
-import { ArrowRight, LayoutDashboard } from "lucide-react";
+import { LayoutDashboard } from "lucide-react";
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { useProjectMembers } from "@/entities/member";
 import { notificationNs } from "@/entities/notification";
 import { projectColor, useProjects } from "@/entities/project";
 import {
   countTasks,
-  DueDate,
   type TaskFilter,
   useStatusLabel,
   useTaskClassifier,
@@ -43,12 +25,13 @@ import {
   useTasks,
 } from "@/entities/task";
 import { useAppTranslation } from "@/shared/i18n";
-import { formatShortDate, usePersonalSetting } from "@/shared/lib";
+import { usePersonalSetting } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { ActivityFeed } from "@/widgets/activity-feed";
 import { FlowMetricsCard } from "@/widgets/flow-metrics";
 import { overviewNs } from "../i18n";
-import { createdThisWeek, daysUntil, memberLoad, milestoneProgress } from "../model/overview-figures";
+import { AboutCard, DueSoonCard, MemberLoadCard, MilestonesCard, useDueLabel } from "./overview-cards";
+import { createdThisWeek, memberLoad, milestoneProgress } from "../model/overview-figures";
 import {
   type AsideSection,
   type MainSection,
@@ -70,7 +53,7 @@ const localToday = () => {
  * reorder and hide these cards for themselves ("Edit layout"); the arrangement is the same in every project.
  */
 export function OverviewPage({ projectId }: { projectId: string | null }) {
-  const { t, locale } = useAppTranslation(overviewNs);
+  const { t } = useAppTranslation(overviewNs);
   const { t: notificationT } = useAppTranslation(notificationNs);
   const { tasks } = useTasks(projectId);
   const { projects } = useProjects();
@@ -80,8 +63,6 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
   const classifier = useTaskClassifier(projectId);
   const statusLabel = useStatusLabel();
   const [today] = useState(localToday);
-  // Phones show the load per member as a list; the table needs more width.
-  const phone = useScreenSize() === "phone";
   const color = projectId ? projectColor(projectId) : "var(--color-fg-muted)";
 
   const counts = useMemo(() => countTasks(tasks, classifier.matches), [tasks, classifier]);
@@ -108,17 +89,11 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
       value: tasks.filter((task) => task.status === status.id).length,
     }));
   const next = milestones.find((milestone) => milestone.due >= today && milestone.done < milestone.total);
-  const when = (date: string) => {
-    const days = daysUntil(date, today);
-    const short = formatShortDate(date, locale);
-    if (days > 0) return t("daysLeft", { date: short, count: days });
-    return days === 0 ? t("dueToday", { date: short }) : short;
-  };
+  const when = useDueLabel(today);
   const overdueKeys = overdue.flatMap((task) => (task.task_key ? [task.task_key] : [])).slice(0, 3);
 
   const openTasks = (filter: TaskFilter) =>
     navigate({ view: "tasks", projectId, taskId: null }, { search: filter === "all" ? "" : `?filter=${filter}` });
-  const openTask = (id: string) => navigate({ view: "task", projectId, taskId: id });
   const progress = tasks.length ? Math.round((counts.done / tasks.length) * 100) : 0;
   const memberNames = members.map((member) => member.name || member.email);
 
@@ -181,38 +156,7 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
       // Without milestones the card shows only while editing, so it can still be arranged.
       content:
         milestones.length || editing ? (
-          <Panel
-            title={t("milestones")}
-            actions={
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={<ArrowRight />}
-                onClick={() => navigate({ view: "plan", projectId, taskId: null })}
-              >
-                {t("toGantt")}
-              </Button>
-            }
-          >
-            {milestones.length ? (
-              <MilestoneList label={t("milestones")}>
-                {milestones.map((milestone) => {
-                  const share = milestone.total ? (milestone.done / milestone.total) * 100 : 0;
-                  return (
-                    <MilestoneItem
-                      key={milestone.id}
-                      name={milestone.name}
-                      meta={when(milestone.due)}
-                      progress={share}
-                      color={share === 100 ? "var(--color-done)" : color}
-                    />
-                  );
-                })}
-              </MilestoneList>
-            ) : (
-              <EmptyState>{t("noMilestones")}</EmptyState>
-            )}
-          </Panel>
+          <MilestonesCard projectId={projectId} milestones={milestones} color={color} today={today} />
         ) : null,
     },
     byStatus: {
@@ -225,132 +169,16 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
     },
     byMember: {
       label: t("byMember"),
-      content: (
-        <Panel title={t("byMember")}>
-          {load.length && phone ? (
-            <LineList label={t("byMember")}>
-              {load.map((entry) => (
-                <LineItem
-                  key={entry.userId ?? "unassigned"}
-                  label={`${entry.name ?? t("unassigned")}: ${t("openTasks")} ${entry.open}, ${t("overdue")} ${entry.overdue}, ${t("share")} ${entry.share}%`}
-                  leading={entry.name ? <AvatarGroup names={[entry.name]} /> : undefined}
-                  title={entry.name ?? t("unassigned")}
-                  trailing={
-                    <>
-                      <Text numeric={true} tone="muted">
-                        {entry.open}
-                      </Text>
-                      {entry.overdue > 0 && (
-                        <Text numeric={true} tone="danger" weight="medium">
-                          {entry.overdue}
-                        </Text>
-                      )}
-                      <Meter value={entry.share} tone={entry.userId && entry.share > 50 ? "accent" : "default"} />
-                    </>
-                  }
-                />
-              ))}
-            </LineList>
-          ) : load.length ? (
-            <Table label={t("byMember")}>
-              <TableHead>
-                <TableHeaderCell primary={true}>{t("member")}</TableHeaderCell>
-                <TableHeaderCell width="xs">{t("openTasks")}</TableHeaderCell>
-                <TableHeaderCell width="xs">{t("overdue")}</TableHeaderCell>
-                <TableHeaderCell width="md" hideWhenNarrow="sm">
-                  {t("share")}
-                </TableHeaderCell>
-              </TableHead>
-              <TableBody>
-                {load.map((entry) => (
-                  <TableRow key={entry.userId ?? "unassigned"}>
-                    <TableCell primary={true}>
-                      <Inline gap="sm">
-                        {entry.name && <AvatarGroup names={[entry.name]} />}
-                        <Text truncate={true} tone={entry.userId ? "default" : "subtle"}>
-                          {entry.name ?? t("unassigned")}
-                        </Text>
-                      </Inline>
-                    </TableCell>
-                    <TableCell>
-                      <Text numeric={true}>{entry.open}</Text>
-                    </TableCell>
-                    <TableCell>
-                      <Text
-                        numeric={true}
-                        tone={entry.overdue ? "danger" : "subtle"}
-                        weight={entry.overdue ? "medium" : "regular"}
-                      >
-                        {entry.overdue}
-                      </Text>
-                    </TableCell>
-                    <TableCell hideWhenNarrow="sm">
-                      <Meter value={entry.share} tone={entry.userId && entry.share > 50 ? "accent" : "default"} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          ) : (
-            <EmptyState>{t("noTasks")}</EmptyState>
-          )}
-        </Panel>
-      ),
+      content: <MemberLoadCard load={load} />,
     },
     flow: { label: t("flowMetrics"), content: <FlowMetricsCard projectId={projectId} /> },
     about: {
       label: t("about"),
-      content: (
-        <Panel title={t("about")}>
-          <Text as="p" tone="muted" preserveLines={true}>
-            {project?.description || t("noDescription")}
-          </Text>
-          <FactList
-            items={[
-              ...(project?.starts_on || project?.due_on
-                ? [
-                    {
-                      label: t("period"),
-                      value: `${project.starts_on ? formatShortDate(project.starts_on, locale) : ""} – ${
-                        project.due_on ? formatShortDate(project.due_on, locale) : ""
-                      }`,
-                    },
-                  ]
-                : []),
-              ...(memberNames.length
-                ? [{ label: t("members"), value: <AvatarGroup names={memberNames} label={t("members")} /> }]
-                : []),
-            ]}
-          />
-        </Panel>
-      ),
+      content: <AboutCard project={project} memberNames={memberNames} />,
     },
     dueSoon: {
       label: t("dueSoon"),
-      content: (
-        <Panel title={t("dueSoon")}>
-          {dueSoon.length ? (
-            <LineList label={t("dueSoon")}>
-              {dueSoon.map((task) => (
-                <LineItem
-                  key={task.id}
-                  leading={task.task_key ? <IdLabel>{task.task_key}</IdLabel> : undefined}
-                  title={task.title}
-                  onClick={() => openTask(task.id)}
-                  trailing={
-                    <>
-                      <DueDate value={task.due_on} state={classifier.dueState(task)} />
-                      {task.assignee_name && <AvatarGroup names={[task.assignee_name]} />}
-                    </>
-                  }
-                />
-              ))}
-            </LineList>
-          ) : (
-            <EmptyState>{t("emptyDueSoon")}</EmptyState>
-          )}
-        </Panel>
-      ),
+      content: <DueSoonCard projectId={projectId} tasks={dueSoon} />,
     },
     activity: {
       label: notificationT("activity"),

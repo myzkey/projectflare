@@ -1,7 +1,7 @@
-import type { TaskEvent } from "../../../../../core/src/domain/task-history";
-import { taskKeyOf } from "../../../../../core/src/domain/project";
-import type { Task, TaskStatusDefinition } from "../../../../../core/src/domain/task";
-import type { TaskRepository, TaskUpdatePatch, TaskUseCasePorts } from "../../../../../core/src/ports/tasks";
+import type { TaskEvent } from "@projectflare/core/domain/task-history";
+import { taskKeyOf } from "@projectflare/core/domain/project";
+import type { Task, TaskStatusDefinition } from "@projectflare/core/domain/task";
+import type { TaskRepository, TaskUpdatePatch, TaskUseCasePorts } from "@projectflare/core/ports/tasks";
 import { type Insertable, sql as sqlQuery } from "kysely";
 import { type Database, database, hasDatabase, sqlNow, type SqlDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
