@@ -333,8 +333,7 @@ function restContext(access: RequestAccess) {
 /** The organizations the user belongs to, each with the user's role there (my_role). */
 async function listWorkspaces(env: Env, access: RequestAccess) {
   const workspaces = await listWorkspacesUseCase(createProjectUseCasePorts(env));
-  if (!hasDatabase(env) || !workspaces.length)
-    return demoWorkspaces().map((workspace) => ({ ...workspace, my_role: "owner" }));
+  if (!hasDatabase(env)) return demoWorkspaces().map((workspace) => ({ ...workspace, my_role: "owner" }));
   const withRoles = await Promise.all(
     workspaces.map(async (workspace) => ({ ...workspace, my_role: await access.workspaceRole(workspace.id) })),
   );
@@ -475,7 +474,7 @@ async function updateProject(request: Request, env: Env, projectId: string) {
 
 async function listGitHubRepositories(env: Env, workspaceId: string) {
   const repositories = await listGitHubRepositoriesUseCase(workspaceId, createGitHubRepositoryUseCasePorts(env));
-  return repositories.length ? repositories : demoGitHubRepositories(workspaceId);
+  return hasDatabase(env) ? repositories : demoGitHubRepositories(workspaceId);
 }
 
 async function createGitHubRepository(request: Request, env: Env, workspaceId: string) {
@@ -501,7 +500,7 @@ async function createGitHubRepository(request: Request, env: Env, workspaceId: s
 
 async function listWebhookEndpoints(env: Env, projectId: string) {
   const endpoints = await listWebhookEndpointsUseCase(projectId, createWebhookEndpointUseCasePorts(env));
-  return endpoints.length ? endpoints : demoWebhookEndpoints(projectId);
+  return hasDatabase(env) ? endpoints : demoWebhookEndpoints(projectId);
 }
 
 async function createWebhookEndpoint(request: Request, env: Env, projectId: string) {

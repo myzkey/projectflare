@@ -61,7 +61,7 @@ export async function listProjects(env: Env, access: RequestAccess, workspaceId?
   const fallback = workspaceId
     ? demoProjects().filter((project) => project.workspace_id === workspaceId)
     : demoProjects();
-  if (!projects.length) return fallback.map((project) => ({ ...project, my_role: "admin" }));
+  if (!hasDatabase(env)) return fallback.map((project) => ({ ...project, my_role: "admin" }));
   return Promise.all(
     (await access.visibleProjects(projects)).map(async (project) => ({
       ...project,
@@ -73,14 +73,14 @@ export async function listProjects(env: Env, access: RequestAccess, workspaceId?
 export async function getProject(env: Env, access: RequestAccess, projectId: string) {
   const project =
     (await getProjectUseCase(projectId, createProjectUseCasePorts(env))) ??
-    demoProjects().find((candidate) => candidate.id === projectId) ??
+    (hasDatabase(env) ? null : demoProjects().find((candidate) => candidate.id === projectId)) ??
     null;
   return project && { ...project, my_role: hasDatabase(env) ? await access.projectRole(projectId) : "admin" };
 }
 
 export async function listTasks(env: Env, projectId: string) {
   const tasks = await listProjectTasksUseCase(projectId, createTaskUseCasePorts(env));
-  return tasks.length ? tasks : demoTasks().filter((task) => task.project_id === projectId);
+  return hasDatabase(env) ? tasks : demoTasks().filter((task) => task.project_id === projectId);
 }
 
 /**
@@ -268,7 +268,7 @@ export async function listTaskComments(
 ) {
   const { limit, before } = options;
   const comments = await listTaskCommentsUseCase({ taskId, limit, before }, createTaskCollaborationUseCasePorts(env));
-  if (comments.length || before) return comments;
+  if (hasDatabase(env) || before) return comments;
   return demoComments(taskId).slice(0, Math.min(Math.max(limit || 20, 1), 50));
 }
 
@@ -303,13 +303,13 @@ export async function createTaskComment(env: Env, user: AccessUser, taskId: stri
 
 export async function listWikiPages(env: Env, projectId: string) {
   const pages = await listWikiPagesUseCase(projectId, createWikiUseCasePorts(env));
-  return pages.length ? pages : demoWikiPages(projectId);
+  return hasDatabase(env) ? pages : demoWikiPages(projectId);
 }
 
 export async function getWikiPage(env: Env, pageId: string) {
   return (
     (await getWikiPageUseCase(pageId, createWikiUseCasePorts(env))) ??
-    demoWikiPages("prj_launch").find((page) => page.id === pageId) ??
+    (hasDatabase(env) ? null : demoWikiPages("prj_launch").find((page) => page.id === pageId)) ??
     null
   );
 }
@@ -351,17 +351,17 @@ export async function updateWikiPage(env: Env, user: AccessUser, pageId: string,
 
 export async function listWikiRevisions(env: Env, pageId: string) {
   const revisions = await listWikiRevisionsUseCase(pageId, createWikiUseCasePorts(env));
-  return revisions.length ? revisions : demoWikiRevisions(pageId);
+  return hasDatabase(env) ? revisions : demoWikiRevisions(pageId);
 }
 
 export async function listTaskDependencies(env: Env, taskId: string) {
   const dependencies = await listTaskDependenciesUseCase(taskId, createTaskCollaborationUseCasePorts(env));
-  return dependencies.length ? dependencies : demoDependencies().filter((dependency) => dependency.task_id === taskId);
+  return hasDatabase(env) ? dependencies : demoDependencies().filter((dependency) => dependency.task_id === taskId);
 }
 
 export async function listProjectDependencies(env: Env, projectId: string) {
   const dependencies = await listProjectDependenciesUseCase(projectId, createTaskCollaborationUseCasePorts(env));
-  return dependencies.length
+  return hasDatabase(env)
     ? dependencies
     : demoDependencies().filter((dependency) => dependency.task_id.startsWith("tsk_"));
 }
