@@ -4,7 +4,7 @@ Cloudflareだけで動く、軽量プロジェクト管理OSS。
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/myzkey/projectflare)
 
-数分で自分の環境にデプロイできます。ボタンを押すと、リポジトリ、D1 データベース、R2 バケット、Queue が作られ、デプロイまで進みます。そのあと Cloudflare Access を設定してください（[セットアップ手順](./docs/setup-browser.md)）。
+数分で自分の環境にデプロイできます。ボタンを押すと、リポジトリ、D1 データベース、R2 バケット、Queue が作られ、デプロイまで進みます。そのあと Cloudflare Access を設定してください（[画面ごとのセットアップ手順](./docs/setup-deploy-button.md)）。
 
 ProjectFlare は、Cloudflare Workers、R2、Queues、Access の上で動く小規模チーム向けの軽量なプロジェクトOSです。データベースは Cloudflare D1 か、Hyperdrive 経由の PostgreSQL を選べます。VPS、Docker、Redis、Nginx、SSL証明書を運用せずに、タスク、ボード、ガントとロードマップ、Wiki、通知、GitHub/Webhook 連携、AIエージェント向けの Remote MCP をまとめて扱えます。
 

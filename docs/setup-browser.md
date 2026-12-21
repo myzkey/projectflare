@@ -5,6 +5,8 @@ Updates arrive automatically from the upstream repository (see [Updates](#update
 
 ## Quick Start: The Deploy Button
 
+A step-by-step guide with screenshots of the setup screen (in Japanese): [setup-deploy-button.md](setup-deploy-button.md).
+
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/myzkey/projectflare)
 
 The button copies ProjectFlare into a new repository in your GitHub account, creates the D1 database, R2 bucket and
