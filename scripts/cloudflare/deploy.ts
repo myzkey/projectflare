@@ -127,7 +127,13 @@ function writeConfig(d1Id: string, identity: { version: string; build: string },
   mkdirSync(".wrangler", { recursive: true });
   writeFileSync(
     generatedConfig,
-    renderWranglerConfig(template, settings, { d1Id, ...identity, ...(hyperdriveId ? { hyperdriveId } : {}) }),
+    renderWranglerConfig(
+      template,
+      settings,
+      { d1Id, ...identity, ...(hyperdriveId ? { hyperdriveId } : {}) },
+      // The config sits in .wrangler/; its paths lead back to the repository from there.
+      "..",
+    ),
   );
   log(`wrote ${generatedConfig}`);
 }

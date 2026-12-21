@@ -123,12 +123,29 @@ export type GeneratedValues = {
 /**
  * The Wrangler config to deploy with: the committed template with this installation's names and ids.
  * The template itself is never rewritten, so forks can take upstream updates without conflicts.
+ *
+ * Wrangler reads the paths in a config (the Worker's `main`, the assets directory, the D1 migrations) from the
+ * folder the config is in. `rootFromConfig` is the way from there back to the repository (".." for
+ * .wrangler/generated.toml), so the paths still point at the repository's files.
  */
-export function renderWranglerConfig(template: string, settings: DeploySettings, values: GeneratedValues): string {
+export function renderWranglerConfig(
+  template: string,
+  settings: DeploySettings,
+  values: GeneratedValues,
+  rootFromConfig = ".",
+): string {
+  const fromRoot = (path: string) =>
+    rootFromConfig === "." ? path : `${rootFromConfig.replace(/\/+$/, "")}/${path.replace(/^\.\//, "")}`;
   let config = template
+    .replace(/^main\s*=\s*"(.*)"$/m, (_line, path: string) => `main = ${toml(fromRoot(path))}`)
+    .replace(/^directory\s*=\s*"(.*)"$/m, (_line, path: string) => `directory = ${toml(fromRoot(path))}`)
     .replace(/^name\s*=\s*".*"$/m, `name = ${toml(settings.workerName)}`)
     .replace(/^database_name\s*=\s*".*"$/m, `database_name = ${toml(settings.d1Name)}`)
-    .replace(/^database_id\s*=\s*".*"$/m, `database_id = ${toml(values.d1Id)}`)
+    .replace(
+      /^database_id\s*=\s*".*"$/m,
+      `database_id = ${toml(values.d1Id)}` +
+        (rootFromConfig === "." ? "" : `\nmigrations_dir = ${toml(fromRoot("migrations"))}`),
+    )
     .replace(/^bucket_name\s*=\s*".*"$/m, `bucket_name = ${toml(settings.r2Bucket)}`)
     .replace(/^queue\s*=\s*".*"$/gm, `queue = ${toml(settings.queueName)}`);
 
