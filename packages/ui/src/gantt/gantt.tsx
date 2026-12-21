@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { cn } from "../lib/cn";
+import { useScreenSize } from "../lib/use-media-query";
 import {
   dateOf,
   dayNumber,
@@ -23,6 +24,7 @@ import {
   visibleRange,
   weekendSpans,
 } from "./gantt-scale";
+import { GanttStacked } from "./gantt-stacked";
 
 export type { GanttScale } from "./gantt-scale";
 
@@ -66,6 +68,8 @@ export type GanttColumn = {
   /** In pixels. */
   width: number;
   align?: "start" | "end";
+  /** Phones: also shown on the row's name line (columns are otherwise left out there). */
+  stacked?: boolean;
 };
 
 /** Moves the chart's view; get it through the `ref` prop. */
@@ -90,6 +94,8 @@ export type GanttProps = {
   undatedLabel: string;
   /** Header of the name column, e.g. "Task". */
   nameHeader?: string;
+  /** Tablets: the width of the name column, the only one shown there (default 208px). */
+  compactNameWidth?: number;
   /** Extra columns between the names and the timeline (hidden when the chart is narrow). */
   columns?: GanttColumn[];
   /** Shown over the timeline when there are no rows: the chart still shows the dates around today. */
@@ -108,6 +114,11 @@ export type GanttProps = {
   autoFit?: boolean;
   /** Where the chart opens: at the earliest scheduled row (default), or with today in view. */
   openAt?: "start" | "today";
+  /** Phones: names of the buttons that move the dates shown back and forward. */
+  previousLabel?: string;
+  nextLabel?: string;
+  /** Phones: a note under the chart, e.g. that turning the phone shows more dates. */
+  narrowHint?: string;
   ref?: Ref<GanttHandle>;
 };
 
@@ -124,15 +135,31 @@ function shifted(from: number, to: number, mode: DragMode, delta: number) {
 }
 
 /** Width of the name column: narrower, and without the extra columns, when the chart itself is narrow. */
-const nameWidths = { wide: 240, narrow: 150 };
+const nameWidths = { wide: 240, narrow: 150, compact: 208 };
 const columnGap = 8;
 const narrowBelow = 640;
-const rowHeights = { task: 36, summary: 44, milestone: 32 } as const;
+/** Tablets: rows tall enough to tap, and about three weeks in view by day. */
+const rowHeightsFor = {
+  regular: { task: 36, summary: 44, milestone: 32 },
+  compact: { task: 44, summary: 48, milestone: 44 },
+} as const;
+const compactDays = 21;
 const barHeight = 20;
 
 type Placed = { row: GanttRow; index: number; from: number; to: number } | { row: GanttRow; index: number };
 
-export function Gantt({
+/**
+ * A timeline of rows with bars. Desktops: names, extra columns and a long timeline that scrolls sideways, with
+ * draggable bars and dependency arrows. Tablets: the names only and about three weeks in view. Phones: each bar
+ * under its name over a two-week (or eight-week, three-month) window (see <GanttStacked>).
+ */
+export function Gantt(props: GanttProps) {
+  const size = useScreenSize();
+  if (size === "phone") return <GanttStacked {...props} />;
+  return <GanttTimeline {...props} compact={size === "tablet"} />;
+}
+
+function GanttTimeline({
   label,
   rows,
   links = [],
@@ -149,8 +176,10 @@ export function Gantt({
   onScaleChange,
   autoFit = false,
   openAt = "start",
+  compactNameWidth = nameWidths.compact,
+  compact = false,
   ref,
-}: GanttProps) {
+}: GanttProps & { compact?: boolean }) {
   const hintId = useId();
   const [drag, setDrag] = useState<Drag | null>(null);
   // Dates dropped but not yet confirmed by new rows, so bars do not jump back while saving.
@@ -162,10 +191,11 @@ export function Gantt({
   // The chart's own width: the timeline is at least as wide, and the name column narrower when it is narrow.
   const [width, setWidth] = useState(0);
   const narrow = width > 0 && width < narrowBelow;
-  const shownColumns = narrow ? [] : columns;
+  const shownColumns = narrow || compact ? [] : columns;
   const labelWidth =
-    (narrow ? nameWidths.narrow : nameWidths.wide) +
+    (compact ? compactNameWidth : narrow ? nameWidths.narrow : nameWidths.wide) +
     shownColumns.reduce((sum, column) => sum + column.width + columnGap, 0);
+  const rowHeights = rowHeightsFor[compact ? "compact" : "regular"];
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -176,7 +206,11 @@ export function Gantt({
   }, []);
   const markerId = useId();
   const today = todayNumber();
-  const unit = dayWidth[scale];
+  // Tablets fit about three weeks into the width by day (between 18 and 36px a day).
+  const unit =
+    compact && scale === "day" && width > labelWidth
+      ? Math.max(18, Math.min(dayWidth.day, Math.floor((width - labelWidth) / compactDays)))
+      : dayWidth[scale];
 
   const heights = rows.map((row) => rowHeights[row.kind ?? "task"]);
   const tops = heights.reduce<number[]>((acc, _height, index) => {
@@ -512,6 +546,7 @@ export function Gantt({
                           aria-expanded={item.row.expanded}
                           className={cn(
                             "flex min-w-0 cursor-pointer items-center gap-1.5 text-start hover:underline hover:underline-offset-2",
+                            compact && "min-h-tap",
                             sub ? "text-sm text-fg-muted" : "text-base text-fg",
                             item.row.strong && "font-medium",
                           )}

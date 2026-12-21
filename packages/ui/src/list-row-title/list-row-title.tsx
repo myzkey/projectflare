@@ -34,13 +34,16 @@ export function ListRowTitle(props: ListRowTitleProps) {
         type="button"
         title={props.title}
         className={cn(
-          "min-w-0 cursor-pointer truncate text-start hover:underline hover:underline-offset-2",
+          "min-w-0 cursor-pointer truncate text-start hover:underline hover:underline-offset-2 max-md:text-md",
           props.done ? "text-fg-subtle line-through" : "text-fg",
           props.active && "font-medium",
         )}
         onClick={props.onClick}
       >
-        {props.title}
+        {/* Phones show up to two lines of the title (docs/design.md, "Responsive"). */}
+        <span className="max-md:line-clamp-2 max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">
+          {props.title}
+        </span>
       </button>
       {props.toggle && (
         <button
@@ -49,7 +52,7 @@ export function ListRowTitle(props: ListRowTitleProps) {
           aria-label={props.toggle.label}
           title={props.toggle.label}
           className={cn(
-            "inline-flex h-5 shrink-0 cursor-pointer items-center gap-[3px] rounded px-1 text-xs text-fg-subtle tabular-nums transition hover:bg-todo-bg hover:text-fg [&_svg]:size-3",
+            "inline-flex h-5 shrink-0 cursor-pointer items-center gap-[3px] rounded px-1 text-xs text-fg-subtle tabular-nums transition hover:bg-todo-bg hover:text-fg max-md:-my-3 max-md:h-tap max-md:bg-clip-content max-md:px-2 max-md:py-3 [&_svg]:size-3",
             props.toggle.expanded && "bg-todo-bg text-fg",
           )}
           onClick={props.toggle.onToggle}

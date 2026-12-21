@@ -40,7 +40,9 @@ export function FileButton({
         className={cn(
           buttonBaseClass,
           buttonVariantClass[variant],
-          size === "sm" ? "size-7 p-0 [&_svg]:size-4" : "size-8 p-0 [&_svg]:size-4",
+          size === "sm"
+            ? "size-7 p-0 max-md:after:-inset-2 [&_svg]:size-4"
+            : "size-8 p-0 max-md:after:-inset-1.5 [&_svg]:size-4",
           busy && "animate-pulse motion-reduce:animate-none",
         )}
         onClick={() => input.current?.click()}

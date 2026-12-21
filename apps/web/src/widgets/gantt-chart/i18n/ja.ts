@@ -23,4 +23,7 @@ export const ganttJa = {
   },
   legend: "凡例",
   weekend: "週末",
+  previous: "前の期間",
+  next: "次の期間",
+  landscape: "横向きで表示すると期間が広がります",
 } as const;

@@ -9,7 +9,8 @@ const ITEM_TYPE = "application/x-board-item";
 
 /**
  * Columns side by side. They share the width (down to a minimum) and scroll sideways when they do not fit;
- * the edges fade where more columns are hidden, and the scrollbar stays visible.
+ * the edges fade where more columns are hidden, and the scrollbar stays visible. Tablets show 280px columns that
+ * snap into place; phones show one column at a time (see <BoardColumn current>), chosen with tabs above.
  */
 export function Board({ children }: { children: ReactNode }) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -40,7 +41,7 @@ export function Board({ children }: { children: ReactNode }) {
       <div
         ref={scrollRef}
         onScroll={measure}
-        className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-3 [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-zinc-300 hover:[&::-webkit-scrollbar-thumb]:bg-zinc-400 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-zinc-100 supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:var(--color-zinc-300)_var(--color-zinc-100)] supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin]"
+        className="-mx-1 flex snap-x scroll-px-1 gap-3 overflow-x-auto px-1 pb-3 max-md:overflow-x-visible md:max-lg:snap-mandatory [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-zinc-300 hover:[&::-webkit-scrollbar-thumb]:bg-zinc-400 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-track]:bg-zinc-100 supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-color:var(--color-zinc-300)_var(--color-zinc-100)] supports-[not_selector(::-webkit-scrollbar)]:[scrollbar-width:thin]"
       >
         {children}
       </div>
@@ -73,6 +74,8 @@ export type BoardColumnProps = {
   /** Shows an "add" button at the foot of the column, labelled `addLabel`. */
   onAdd?(): void;
   addLabel?: string;
+  /** Phones: false hides the column (another one is chosen in the tabs above the board). */
+  current?: boolean;
   children: ReactNode;
 };
 
@@ -85,6 +88,7 @@ export function BoardColumn({
   onDropItem,
   onAdd,
   addLabel,
+  current,
   children,
 }: BoardColumnProps) {
   const [over, setOver] = useState(false);
@@ -97,6 +101,8 @@ export function BoardColumn({
       aria-label={title}
       className={cn(
         "flex min-w-[248px] flex-1 basis-0 snap-start flex-col gap-2 rounded-[10px] bg-[#efefec] p-2 ring-2 ring-transparent transition",
+        "max-md:min-w-0 max-md:basis-full max-md:bg-transparent max-md:p-0 md:max-lg:w-[280px] md:max-lg:min-w-[280px] md:max-lg:flex-none",
+        current === false && "max-md:hidden",
         over && "bg-muted ring-line-strong",
       )}
       onDragOver={(event) => {
@@ -117,7 +123,7 @@ export function BoardColumn({
         if (id) onDropItem?.(id);
       }}
     >
-      <header className="flex min-w-0 items-center gap-1.5 ps-1.5 pe-1 pt-0.5">
+      <header className="flex min-w-0 items-center gap-1.5 ps-1.5 pe-1 pt-0.5 max-md:hidden">
         <Pill color={color}>
           <span className="truncate" title={title}>
             {title}
@@ -129,7 +135,7 @@ export function BoardColumn({
       {onAdd && (
         <button
           type="button"
-          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap text-fg-subtle transition hover:bg-todo-bg hover:text-fg focus-visible:ring-3 focus-visible:ring-focus/40 focus-visible:outline-none"
+          className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-sm font-medium whitespace-nowrap text-fg-subtle max-lg:h-tap max-lg:text-md transition hover:bg-todo-bg hover:text-fg focus-visible:ring-3 focus-visible:ring-focus/40 focus-visible:outline-none"
           onClick={onAdd}
         >
           <Plus aria-hidden className="size-3.5" />
@@ -154,10 +160,22 @@ export type BoardCardProps = {
   /** The bottom row: due date and counts at the start, `footerEnd` (an avatar) at the end. */
   footer?: ReactNode;
   footerEnd?: ReactNode;
+  /** Top row, after `corner`: e.g. a "…" button with what dragging does, for touch screens. Gets a 44px tap area. */
+  menu?: ReactNode;
 };
 
 /** A card on the board: key and priority, the title as a button, details, and a footer of dates and people. */
-export function BoardCard({ title, onOpen, selected, eyebrow, corner, children, footer, footerEnd }: BoardCardProps) {
+export function BoardCard({
+  title,
+  onOpen,
+  selected,
+  eyebrow,
+  corner,
+  children,
+  footer,
+  footerEnd,
+  menu,
+}: BoardCardProps) {
   return (
     <article
       className={cn(
@@ -165,15 +183,25 @@ export function BoardCard({ title, onOpen, selected, eyebrow, corner, children, 
         selected && "border-ink shadow-[0_0_0_1px_var(--color-ink)] hover:border-ink",
       )}
     >
-      {(eyebrow || corner) && (
+      {(eyebrow || corner || menu) && (
         <div className="flex min-w-0 items-center gap-2">
           {eyebrow}
           {corner && <span className="ms-auto flex items-center">{corner}</span>}
+          {menu && (
+            <span
+              className={cn(
+                "-my-2.5 -me-2 flex items-center [&_button]:size-tap [&_button]:shrink-0",
+                !corner && "ms-auto",
+              )}
+            >
+              {menu}
+            </span>
+          )}
         </div>
       )}
       <button
         type="button"
-        className="cursor-pointer text-start leading-normal font-medium break-words text-fg hover:underline hover:underline-offset-2"
+        className="cursor-pointer text-start leading-normal font-medium break-words text-fg hover:underline hover:underline-offset-2 max-md:text-md"
         onClick={onOpen}
       >
         {title}

@@ -38,12 +38,12 @@ const placeholderSizeClass: Record<EditorSize, string> = {
 
 export function editorInputClass(size: EditorSize = "lg", variant: EditorVariant = "field") {
   return variant === "document"
-    ? "min-h-[50vh] pb-24 text-md leading-[1.85] text-zinc-800 outline-none"
+    ? "min-h-[50vh] pb-24 text-md leading-[1.85] text-zinc-800 outline-none max-md:pb-36 max-md:text-lg max-md:leading-[1.8]"
     : inputSizeClass[size];
 }
 
 export function editorPlaceholderClass(size: EditorSize = "lg", variant: EditorVariant = "field") {
   return variant === "document"
-    ? "pointer-events-none absolute top-0 start-0 text-md leading-[1.85] text-zinc-400"
+    ? "pointer-events-none absolute top-0 start-0 text-md leading-[1.85] text-zinc-400 max-md:text-lg max-md:leading-[1.8]"
     : `pointer-events-none absolute text-zinc-400 ${placeholderSizeClass[size]}`;
 }

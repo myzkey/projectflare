@@ -2,9 +2,10 @@ import type { ComponentProps, ReactNode } from "react";
 import { type ButtonVariant, buttonBaseClass, buttonVariantClass } from "../button/button";
 import { cn } from "../lib/cn";
 
+/** Phones: the tap area reaches 44px around the button (see buttonBaseClass). */
 const sizeClass = {
-  sm: "size-7 [&_svg]:size-4",
-  md: "size-8 [&_svg]:size-4",
+  sm: "size-7 max-md:after:-inset-2 [&_svg]:size-4",
+  md: "size-8 max-md:after:-inset-1.5 [&_svg]:size-4",
 } as const;
 
 export type IconButtonProps = Omit<ComponentProps<"button">, "className" | "style" | "children" | "aria-label"> & {

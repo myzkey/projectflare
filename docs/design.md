@@ -68,3 +68,35 @@ Controls: 32px (`h-8`), small 28px (`h-7`); chips 22px; table rows 36px, header 
   their colour and open-task count, settings and the signed-in person at the bottom.
 - A project's pages are tabs in its header (`ProjectHeader`, `HeaderTab`), with its state (on track / behind) and
   main action. Pages outside a project use `PageHeader` (24px title, optional eyebrow and description).
+
+## Responsive
+
+Tailwind's default breakpoints, no others: phones below `md` (768px), tablets `md`–`lg` (1024px), desktop from `lg`.
+Colours, type and components stay the same; only the arrangement and the size of what can be tapped change.
+
+| Part                | Phone (base)                                              | Tablet (md)                                   | Desktop (lg) |
+| ------------------- | --------------------------------------------------------- | --------------------------------------------- | ------------ |
+| Navigation          | bottom tabs: my tasks, projects, search, inbox; a top bar | a 64px icon rail (`w-rail`) with tooltips     | sidebar      |
+| Search (⌘K)         | the "search" tab, full screen, 16px input                 | from the rail, a centred dialog               | dialog       |
+| Project switching   | the project name ▾ in the top bar opens a list sheet      | coloured icons in the rail                    | sidebar list |
+| Project tabs        | scroll sideways, with an "all" button opening a sheet     | first five and a "more" menu                  | all          |
+| Tables              | card rows (two lines)                                     | fewer columns                                 | full table   |
+| Task detail         | a full-screen sheet, comment box fixed at the bottom      | a 520px sheet over the page                   | side panel   |
+| Board               | one column at a time, chosen by status tabs               | 280px columns scrolling sideways (snap)       | all columns  |
+| Gantt               | bars under each task name, two weeks, no side columns     | task name only (208px), three weeks           | four columns |
+| Wiki tree / outline | a "pages" sheet / a collapsible box above the text        | a drawer from the start edge / an "outline ▾" | always shown |
+
+Rules:
+
+- Anything that can be tapped is at least 44 × 44px (`min-h-tap`, `size-tap`); smaller-looking controls (32px chips,
+  18px checkboxes) get padding around them. List rows are at least 48px, task rows 64px.
+- On phones, task names are `text-md` (14px), inputs and wiki text `text-lg` (16px, so iOS does not zoom); 11px only
+  for keys and tab-bar labels.
+- Buttons, chips and tabs never wrap: what does not fit scrolls sideways or moves into "more". Task names show two
+  lines; body text breaks long URLs (`overflow-wrap: anywhere`).
+- Sideways scrolling only for project tabs, filter chips, board columns (tablet) and wiki tables and code, with the
+  right edge faded to show there is more. The page itself never scrolls sideways.
+- Nothing depends on hover: actions shown on hover are always shown on touch, or open from a "…" button.
+- Fixed bars and sheets add `env(safe-area-inset-bottom)` at the bottom.
+- Sheets (`Sheet`) open from the bottom with a 36 × 4px handle, 12px top corners, the page dimmed with ink at 40%,
+  at most 90dvh tall, and always a close button.

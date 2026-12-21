@@ -52,7 +52,7 @@ export function TaskList(props: {
   if (!props.tasks.length) return <EmptyState>{t("empty")}</EmptyState>;
 
   return (
-    <Table label={t("tasks")}>
+    <Table label={t("tasks")} cards={true}>
       <TableHead>
         <TableHeaderCell>{t("field.title")}</TableHeaderCell>
         <TableHeaderCell width="lg" hideWhenNarrow="sm">
@@ -100,7 +100,7 @@ export function TaskList(props: {
                   }
                 />
               </TableCell>
-              <TableCell hideWhenNarrow="sm" title={task.assignee_name || undefined}>
+              <TableCell hideWhenNarrow="sm" card="fill" title={task.assignee_name || undefined}>
                 {task.assignee_name ? (
                   <Inline gap="sm">
                     <Avatar name={task.assignee_name} size="sm" />
@@ -115,13 +115,13 @@ export function TaskList(props: {
               <TableCell>
                 <StatusSelect task={task} />
               </TableCell>
-              <TableCell tight={true} hideWhenNarrow="sm">
+              <TableCell tight={true} hideWhenNarrow="sm" card="icon">
                 <PrioritySelect task={task} />
               </TableCell>
               <TableCell>
                 <DueDate value={task.due_on} state={dueState(task)} />
               </TableCell>
-              <TableCell hideWhenNarrow="md" title={task.tags.join(", ") || undefined}>
+              <TableCell hideWhenNarrow="md" card={false} title={task.tags.join(", ") || undefined}>
                 {task.tags.length ? <TagList items={task.tags} oneLine={true} /> : <TablePlaceholder />}
               </TableCell>
             </TableRow>

@@ -214,6 +214,73 @@ describe("task list, board and detail panel", () => {
     expect(screen.getByRole("region", { name: "Subtasks" })).toBeTruthy();
   });
 
+  it("offers the list's search, filters, sort and grouping in sheets on phones", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks");
+    render(<App />);
+
+    expect(await screen.findByText("Write docs")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    let sheet = screen.getByRole("dialog", { name: "Filter" });
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Me" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("assignee")).toBe("me"));
+    await waitFor(() => expect(screen.queryByText("Write docs")).toBeNull());
+    // The toolbar counts the filters that are on, and the sheet resets them.
+    expect(screen.getByRole("button", { name: "Filter (1)" })).toBeTruthy();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("assignee")).toBeNull());
+    fireEvent.click(within(sheet).getByRole("button", { name: /^Show \d+ tasks$/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Filter" })).toBeNull());
+
+    fireEvent.click(screen.getByRole("button", { name: "Sort: Default" }));
+    sheet = screen.getByRole("dialog", { name: "Sort" });
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Due date" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("sort")).toBe("due"));
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Group: Status" }));
+    sheet = screen.getByRole("dialog", { name: "Group" });
+    fireEvent.click(within(sheet).getByRole("radio", { name: "None" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("group")).toBe("none"));
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Search tasks" }));
+    sheet = screen.getByRole("dialog", { name: "Search tasks" });
+    fireEvent.change(within(sheet).getByRole("searchbox", { name: "Search tasks" }), { target: { value: "docs" } });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("q")).toBe("docs"));
+  });
+
+  it("moves a card to another status from its menu, for touch screens, and shows one column per tab", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/board");
+    render(<App />);
+
+    const todoTab = await screen.findByRole("button", { name: "Todo 2" });
+    expect(todoTab.getAttribute("aria-current")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Done 1" }));
+    expect(screen.getByRole("button", { name: "Done 1" }).getAttribute("aria-current")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Move Design React shell" }));
+    const sheet = screen.getByRole("dialog", { name: "Move Design React shell" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Done" }));
+    await waitFor(() =>
+      expect(requests("PATCH", "/api/tasks/tsk_1")).toContainEqual({ status: "done", progress: 100 }),
+    );
+    expect(screen.queryByRole("dialog", { name: "Move Design React shell" })).toBeNull();
+  });
+
+  it("folds the less used properties behind “All properties” on phones", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_1");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Design React shell" });
+    const details = within(panel).getByRole("region", { name: "Details" });
+    // Every property is in the document; phones hide the secondary ones until the button is pressed.
+    expect(within(details).getByText("Milestone")).toBeTruthy();
+    const more = within(details).getByRole("button", { name: /^All properties/ });
+    expect(more.textContent).toContain("Milestone");
+    fireEvent.click(more);
+    expect(within(details).queryByRole("button", { name: /^All properties/ })).toBeNull();
+  });
+
   it("shows viewers the task without controls that change it", async () => {
     overrides = {
       "/api/workspaces": [{ id: "ws_demo", name: "Demo Workspace", my_role: "member" }],
@@ -230,6 +297,20 @@ describe("task list, board and detail panel", () => {
     expect(within(panel).queryByRole("button", { name: "Edit" })).toBeNull();
     expect(within(panel).queryByRole("button", { name: "Send comment" })).toBeNull();
     expect((within(panel).getByRole("checkbox", { name: "Wire child tasks" }) as HTMLInputElement).disabled).toBe(true);
+  });
+
+  it("does not offer viewers the board's move menu", async () => {
+    overrides = {
+      "/api/workspaces": [{ id: "ws_demo", name: "Demo Workspace", my_role: "member" }],
+      "/api/workspaces/ws_demo/projects": (responses["/api/workspaces/ws_demo/projects"] as object[]).map(
+        (project) => ({ ...project, my_role: "viewer" }),
+      ),
+    };
+    window.history.replaceState(null, "", "/projects/mvp/board");
+    render(<App />);
+
+    expect(await screen.findByRole("button", { name: "Design React shell" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Move Design React shell" })).toBeNull();
   });
 });
 

@@ -21,7 +21,12 @@ export function StatCard({ label, value, tone = "default", caption, meter, onCli
   const body = (
     <>
       <span className="truncate text-sm text-fg-subtle">{label}</span>
-      <strong className={cn("truncate text-[22px] leading-[1.25] font-semibold tabular-nums", toneTextClass[tone])}>
+      <strong
+        className={cn(
+          "truncate text-xl leading-[1.35] font-semibold tabular-nums md:text-[22px] md:leading-[1.25]",
+          toneTextClass[tone],
+        )}
+      >
         {value}
       </strong>
       {meter !== undefined && (
@@ -35,7 +40,8 @@ export function StatCard({ label, value, tone = "default", caption, meter, onCli
       {caption && <span className="truncate text-sm text-fg-muted tabular-nums">{caption}</span>}
     </>
   );
-  const className = "flex min-w-0 flex-col gap-1.5 rounded-[10px] border border-line bg-surface px-4 py-3.5 text-start";
+  const className =
+    "flex min-w-0 flex-col gap-1.5 rounded-[10px] border border-line bg-surface p-3 text-start md:px-4 md:py-3.5";
   if (!onClick) return <div className={className}>{body}</div>;
   return (
     <button

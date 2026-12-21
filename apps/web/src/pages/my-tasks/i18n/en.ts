@@ -15,6 +15,9 @@ export const myTasksEn = {
   project: "Project",
   allProjects: "All projects",
   count: "{{count}} tasks",
+  filters: "Filters",
+  close: "Close",
+  showResults: "Show {{count}} tasks",
   tasksUnit: "tasks",
   summary: "Where things stand",
   kpi: {

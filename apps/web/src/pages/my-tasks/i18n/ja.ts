@@ -12,6 +12,9 @@ export const myTasksJa = {
   project: "プロジェクト",
   allProjects: "すべてのプロジェクト",
   count: "{{count}} 件",
+  filters: "絞り込み",
+  close: "閉じる",
+  showResults: "{{count}} 件を表示",
   tasksUnit: "件",
   summary: "期日の状況",
   kpi: {

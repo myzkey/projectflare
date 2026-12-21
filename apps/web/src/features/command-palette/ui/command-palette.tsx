@@ -3,7 +3,7 @@ import { Building2, GanttChartSquare, Inbox, ListTodo, Plus, UserRound } from "l
 import { useMemo } from "react";
 import { projectColor, useCurrentProject, useProjects, useSession } from "@/entities/project";
 import { useWorkspaceTasks } from "@/entities/task";
-import { useAppTranslation } from "@/shared/i18n";
+import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { commandPaletteNs } from "../i18n";
 
@@ -12,6 +12,7 @@ const swatch = (color: string) => <Swatch color={color} />;
 /** ⌘K: jump to a page, a project or any task one can see. Tasks load only while it is open. */
 export function CommandPalette(props: { open: boolean; onClose(): void }) {
   const { t } = useAppTranslation(commandPaletteNs);
+  const { t: commonT } = useAppTranslation(commonNs);
   const { workspace } = useSession();
   const { projects } = useProjects();
   const current = useCurrentProject();
@@ -68,6 +69,7 @@ export function CommandPalette(props: { open: boolean; onClose(): void }) {
       label={t("label")}
       placeholder={t("placeholder")}
       emptyLabel={t("empty")}
+      cancelLabel={commonT("cancel")}
     />
   );
 }

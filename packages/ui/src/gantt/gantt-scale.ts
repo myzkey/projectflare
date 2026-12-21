@@ -18,7 +18,7 @@ export function dateOf(day: number) {
 
 export const dayWidth: Record<GanttScale, number> = { day: 36, week: 14, month: 4 };
 
-function startOfUnit(day: number, scale: GanttScale) {
+export function startOfUnit(day: number, scale: GanttScale) {
   const date = dateOf(day);
   if (scale === "week") return day - ((date.getUTCDay() + 6) % 7); // Monday
   if (scale === "month") return Math.floor(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / msPerDay);
@@ -68,7 +68,8 @@ export type HeaderSegment = {
   weekend?: boolean;
 };
 
-function formatter(locale: string, options: Intl.DateTimeFormatOptions) {
+/** Formats dates in UTC (the chart's days are UTC midnights), falling back to English for an unknown locale. */
+export function formatter(locale: string, options: Intl.DateTimeFormatOptions) {
   try {
     return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
   } catch {
@@ -155,4 +156,58 @@ export function weekendSpans(start: number, length: number): { offset: number; l
     else spans.push({ offset, length: 1 });
   }
   return spans;
+}
+
+/**
+ * Phones show a fixed window instead of a long timeline: two weeks by day, eight weeks by week, three months by
+ * month. The window is placed around `center`: the week before it and the one after by day, a month of weeks
+ * before by week, its own month and the next two by month.
+ */
+export function windowAround(center: number, scale: GanttScale) {
+  if (scale === "day") return { start: center - 7, length: 14 };
+  if (scale === "week") return { start: startOfUnit(center, "week") - 21, length: 56 };
+  const first = dateOf(startOfUnit(center, "month"));
+  const start = Math.floor(first.getTime() / msPerDay);
+  const end = Math.floor(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 3, 0) / msPerDay);
+  return { start, length: end - start + 1 };
+}
+
+/** The centre of the window before (-1) or after (1) the one around `center`. */
+export function stepWindow(center: number, scale: GanttScale, direction: -1 | 1) {
+  if (scale === "day") return center + direction * 7;
+  if (scale === "week") return center + direction * 28;
+  const date = dateOf(center);
+  return Math.floor(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + direction, 1) / msPerDay);
+}
+
+/** The centre whose window starts at `start` (e.g. to show where the work begins). */
+export function centerFrom(start: number, scale: GanttScale) {
+  if (scale === "day") return start + 7;
+  if (scale === "week") return start + 21;
+  return start;
+}
+
+/** The finest scale whose phone window can hold `length` days; month when none can. */
+export function windowScale(length: number): GanttScale {
+  return length <= 14 ? "day" : length <= 56 ? "week" : "month";
+}
+
+export type WindowSpan =
+  | { kind: "inside"; start: number; width: number; clippedStart: boolean; clippedEnd: boolean }
+  | { kind: "before" | "after" };
+
+/** Where days `from`–`to` fall in a window, as percentages of its width. */
+export function spanInWindow(from: number, to: number, window: { start: number; length: number }): WindowSpan {
+  const end = window.start + window.length - 1;
+  if (to < window.start) return { kind: "before" };
+  if (from > end) return { kind: "after" };
+  const first = Math.max(from, window.start);
+  const last = Math.min(to, end);
+  return {
+    kind: "inside",
+    start: ((first - window.start) / window.length) * 100,
+    width: ((last - first + 1) / window.length) * 100,
+    clippedStart: from < window.start,
+    clippedEnd: to > end,
+  };
 }

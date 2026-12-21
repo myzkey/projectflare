@@ -23,4 +23,4 @@ export const toneTextClass: Record<Tone, string> = {
 };
 
 export const fieldClass =
-  "block w-full min-w-0 rounded-md border border-control bg-surface px-2.5 py-1.5 text-base text-fg outline-none transition placeholder:text-zinc-400 hover:border-line-strong focus:border-focus focus:outline-2 focus:-outline-offset-1 focus:outline-focus disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger aria-invalid:hover:border-danger group-data-invalid/field:border-danger group-data-invalid/field:hover:border-danger";
+  "block w-full min-w-0 rounded-md border border-control bg-surface px-2.5 py-1.5 text-base text-fg outline-none transition placeholder:text-zinc-400 hover:border-line-strong focus:border-focus focus:outline-2 focus:-outline-offset-1 focus:outline-focus disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger aria-invalid:hover:border-danger group-data-invalid/field:border-danger group-data-invalid/field:hover:border-danger max-md:text-lg";

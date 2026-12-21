@@ -6,7 +6,7 @@ import { $createHeadingNode, $createQuoteNode } from "@lexical/rich-text";
 import { $setBlocksType } from "@lexical/selection";
 import { $getSelection, $isRangeSelection, FORMAT_TEXT_COMMAND, type LexicalEditor } from "lexical";
 import { Bold, Code, Heading2, Italic, Link, List, ListChecks, ListOrdered, Quote, SquareCode } from "lucide-react";
-import type { ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { cn } from "../lib/cn";
 import { type EditorVariant, editorToolbarClass } from "./editor-styles";
 
@@ -56,10 +56,26 @@ export function EditorToolbar(props: {
   const labels = { ...defaultToolbarLabels, ...props.labels };
   const disabled = props.disabled ?? false;
   const document = props.variant === "document";
+  const keyboard = useKeyboardInset(document);
 
   return (
     <div className={editorToolbarClass(props.variant)}>
-      <div role="toolbar" aria-label={labels.toolbar} className="flex min-w-0 shrink-0 items-center gap-0.5">
+      <div
+        role="toolbar"
+        aria-label={labels.toolbar}
+        // Phones, whole-page documents: the formatting buttons sit at the bottom of the screen, above the on-screen
+        // keyboard while it is open and above the tab bar otherwise, scrolling sideways when they do not fit.
+        style={document ? ({ "--keyboard": `${keyboard}px` } as CSSProperties) : undefined}
+        className={cn(
+          "flex min-w-0 shrink-0 items-center gap-0.5",
+          document &&
+            "max-md:scroll-fade max-md:fixed max-md:inset-x-0 max-md:z-30 max-md:overflow-x-auto max-md:border-t max-md:border-line max-md:bg-bg max-md:px-1 max-md:py-0.5 max-md:[scrollbar-width:none] max-md:[&_button]:size-tap",
+          document &&
+            (keyboard > 0
+              ? "max-md:bottom-(--keyboard)"
+              : "max-md:bottom-[calc(var(--spacing-tabbar)+env(safe-area-inset-bottom))]"),
+        )}
+      >
         <ToolbarButton label={labels.heading} disabled={disabled} onClick={() => setBlock(editor, "heading")}>
           <Heading2 />
         </ToolbarButton>
@@ -135,6 +151,24 @@ export function EditorToolbar(props: {
       )}
     </div>
   );
+}
+
+/** How far the on-screen keyboard covers the bottom of the page, in pixels (0 when closed or unknown). */
+function useKeyboardInset(enabled: boolean) {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const viewport = typeof window === "undefined" ? undefined : window.visualViewport;
+    if (!enabled || !viewport) return;
+    const update = () => setInset(Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)));
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, [enabled]);
+  return inset;
 }
 
 function Separator() {

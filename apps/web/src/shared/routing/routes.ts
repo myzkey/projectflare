@@ -26,7 +26,8 @@ export type View =
   | "member"
   | "myTasks"
   | "roadmap"
-  | "inbox";
+  | "inbox"
+  | "projects";
 
 export type Route = {
   view: View;
@@ -58,6 +59,7 @@ const segments: Record<
     | "myTasks"
     | "roadmap"
     | "inbox"
+    | "projects"
   >,
   string
 > = {
@@ -89,6 +91,7 @@ export function registerProjectSlugs(projects: readonly { id: string; slug: stri
 }
 
 /**
+ * /projects                              → the list of projects (the "Projects" tab on phones)
  * /projects/new                          → new project
  * /projects/:slug                        → overview
  * /projects/:slug/tasks                  → task list (also board, gantt, wiki, integrations, plugins)
@@ -116,8 +119,7 @@ export function parseRoute(pathname: string): Route {
   if (parts[0] === "invite" && parts[1]) return { view: "invite", projectId: null, taskId: null, token: parts[1] };
   if (parts[0] !== "projects") return { view: "overview", projectId: null, taskId: null };
   const [, slug = null, segment, taskId = null, action] = parts;
-  // No project: the start page, which opens the selected project.
-  if (!slug) return { view: "overview", projectId: null, taskId: null };
+  if (!slug) return { view: "projects", projectId: null, taskId: null };
   if (slug === "new" && !segment) return { view: "newProject", projectId: null, taskId: null };
   const projectId = projectSlugs.bySlug.get(slug) ?? slug;
   if (!segment) return { view: "overview", projectId, taskId: null };
@@ -135,6 +137,7 @@ export function routePath(route: Route) {
   if (route.view === "roadmap") return "/roadmap";
   if (route.view === "inbox") return "/inbox";
   if (route.view === "newProject") return "/projects/new";
+  if (route.view === "projects") return "/projects";
   if (route.view === "invite") return `/invite/${encodeURIComponent(route.token ?? "")}`;
   if (!route.projectId) return "/";
   const base = `/projects/${encodeURIComponent(projectSlugs.byId.get(route.projectId) ?? route.projectId)}`;

@@ -21,7 +21,7 @@ export function MilestoneItem(props: {
 }) {
   const progress = Math.max(0, Math.min(100, Math.round(props.progress)));
   return (
-    <li className="grid grid-cols-[18px_minmax(0,1fr)_minmax(64px,120px)_44px] items-center gap-2.5 border-t border-line-soft py-2.5 first:border-t-0">
+    <li className="grid grid-cols-[18px_minmax(0,1fr)_minmax(64px,120px)_44px] items-center gap-2.5 max-md:grid-cols-[14px_minmax(0,1fr)_64px_36px] border-t border-line-soft py-2.5 first:border-t-0">
       <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" className="shrink-0" style={{ color: props.color }}>
         <path
           d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z"

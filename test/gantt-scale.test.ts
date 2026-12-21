@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  centerFrom,
   dateOf,
   dayNumber,
   fitScale,
   headerRows,
+  spanInWindow,
+  stepWindow,
   visibleRange,
   weekendSpans,
+  windowAround,
+  windowScale,
 } from "../packages/ui/src/gantt/gantt-scale";
 
 const iso = (day: number) => dateOf(day).toISOString().slice(0, 10);
@@ -83,5 +88,47 @@ describe("gantt weekends", () => {
       { offset: 12, length: 2 },
     ]);
     expect(weekendSpans(dayNumber("2026-12-27"), 2)).toEqual([{ offset: 0, length: 1 }]);
+  });
+});
+
+describe("gantt phone window", () => {
+  const day = dayNumber("2026-12-22");
+
+  it("shows two weeks by day: the week before and the one after", () => {
+    const window = windowAround(day, "day");
+    expect(iso(window.start)).toBe("2026-12-15");
+    expect(window.length).toBe(14);
+    expect(iso(windowAround(stepWindow(day, "day", 1), "day").start)).toBe("2026-12-22");
+  });
+
+  it("shows eight weeks from a Monday by week, and three whole months by month", () => {
+    const week = windowAround(day, "week");
+    expect(dateOf(week.start).getUTCDay()).toBe(1);
+    expect(week.length).toBe(56);
+    const month = windowAround(day, "month");
+    expect(iso(month.start)).toBe("2026-12-01");
+    expect(iso(month.start + month.length - 1)).toBe("2027-02-28");
+    expect(iso(windowAround(stepWindow(day, "month", -1), "month").start)).toBe("2026-11-01");
+  });
+
+  it("starts a window where asked, and picks the finest scale that holds a span", () => {
+    expect(iso(windowAround(centerFrom(day, "day"), "day").start)).toBe("2026-12-22");
+    expect(windowScale(10)).toBe("day");
+    expect(windowScale(40)).toBe("week");
+    expect(windowScale(120)).toBe("month");
+  });
+
+  it("places spans in the window as percentages, clipped at its edges", () => {
+    const window = { start: day, length: 10 };
+    expect(spanInWindow(day + 2, day + 4, window)).toEqual({
+      kind: "inside",
+      start: 20,
+      width: 30,
+      clippedStart: false,
+      clippedEnd: false,
+    });
+    expect(spanInWindow(day - 3, day + 1, window)).toMatchObject({ start: 0, width: 20, clippedStart: true });
+    expect(spanInWindow(day - 5, day - 1, window)).toEqual({ kind: "before" });
+    expect(spanInWindow(day + 10, day + 12, window)).toEqual({ kind: "after" });
   });
 });

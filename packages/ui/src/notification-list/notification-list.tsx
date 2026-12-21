@@ -44,7 +44,7 @@ export function NotificationItem({
 }: NotificationItemProps) {
   const body = (
     <>
-      <span className="block text-sm leading-normal">
+      <span className="block text-sm leading-normal max-md:text-base">
         {unread && unreadLabel && <span className="sr-only">{unreadLabel}: </span>}
         <strong className="font-semibold text-fg">{actor}</strong>{" "}
         <span className={unread ? "text-fg-muted" : "text-fg-subtle"}>{action}</span>
@@ -58,7 +58,7 @@ export function NotificationItem({
     </>
   );
   return (
-    <li className="flex min-w-0 items-start gap-2.5 border-t border-line-soft py-2.5 first:border-t-0">
+    <li className="flex min-w-0 items-start gap-2.5 border-t border-line-soft py-2.5 first:border-t-0 max-md:py-3">
       <Avatar name={actor} />
       {onOpen ? (
         <button
@@ -72,7 +72,8 @@ export function NotificationItem({
         <div className="min-w-0 flex-1">{body}</div>
       )}
       {(unread || actions) && (
-        <div className="flex shrink-0 items-center gap-1.5 pt-1">
+        // Phones: the actions get 44px tap areas.
+        <div className="flex shrink-0 items-center gap-1.5 pt-1 max-md:-my-2 max-md:gap-0 max-md:pt-0 max-md:[&_button]:size-tap">
           {actions}
           {unread && <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-focus" />}
         </div>

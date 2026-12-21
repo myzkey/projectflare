@@ -35,7 +35,7 @@ export function ChecklistItem({
 }: ChecklistItemProps) {
   const titleClass = cn("min-w-0 truncate text-start", checked ? "text-fg-subtle line-through" : "text-fg");
   return (
-    <li className="flex h-8 min-w-0 items-center gap-2.5 border-b border-line-soft">
+    <li className="flex h-8 min-w-0 items-center gap-2.5 border-b border-line-soft max-md:h-auto max-md:min-h-12 max-md:text-md">
       <RowCheckbox
         aria-label={checkLabel}
         checked={checked}

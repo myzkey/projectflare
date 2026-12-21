@@ -60,20 +60,22 @@ export function Dialog(props: {
           sizes[props.size ?? "md"],
         )}
       >
-        <header className="flex min-w-0 items-center justify-between gap-3 border-b border-line py-2.5 ps-5 pe-3">
+        <header className="flex min-w-0 items-center justify-between gap-3 border-b border-line py-2.5 ps-5 pe-3 max-md:py-1 max-md:ps-4 max-md:pe-1">
           <h2 id={titleId} className="min-w-0 truncate text-md font-semibold text-fg">
             {props.title}
           </h2>
           <button
             type="button"
             aria-label={props.closeLabel}
-            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition hover:bg-todo-bg hover:text-fg"
+            className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition hover:bg-todo-bg hover:text-fg max-md:size-tap"
             onClick={onClose}
           >
             <X size={16} />
           </button>
         </header>
-        <div className="overflow-y-auto overscroll-contain px-5 pt-4 pb-5">{props.children}</div>
+        <div className="overflow-y-auto overscroll-contain px-5 pt-4 pb-5 max-md:px-4 max-md:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          {props.children}
+        </div>
       </div>
     </div>
   );

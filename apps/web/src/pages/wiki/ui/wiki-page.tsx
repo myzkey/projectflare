@@ -109,9 +109,22 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
     />
   );
 
+  // Phones and tablets: the page list opens from a bar that shows where the open page is.
+  const trail =
+    mode === "new" || !page
+      ? t("newPage")
+      : [...pageAncestors(pages, page), page].map((item) => item.title).join(" / ");
+  const small = {
+    navLabel: t("pages"),
+    trail: pages.length ? trail : undefined,
+    asideLabel: t("onThisPage"),
+    closeLabel: commonT("dismiss"),
+    navKey: `${page?.id ?? ""}:${mode}`,
+  };
+
   if (showForm) {
     return (
-      <DocumentLayout nav={nav}>
+      <DocumentLayout nav={nav} {...small}>
         <WikiPageForm
           key={mode === "new" ? "new" : page?.id}
           projectId={projectId}
@@ -131,7 +144,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
 
   if (!page) {
     return (
-      <DocumentLayout nav={nav} padded={true}>
+      <DocumentLayout nav={nav} padded={true} {...small}>
         <EmptyState icon={<BookOpenText />} title={t("noPagesTitle")}>
           {t("noPages")}
         </EmptyState>
@@ -145,6 +158,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
   return (
     <DocumentLayout
       nav={nav}
+      {...small}
       aside={headings.length > 0 ? <DocumentOutline label={t("onThisPage")} items={headings} /> : undefined}
     >
       <DocumentPanel

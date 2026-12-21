@@ -9,6 +9,7 @@ export const taskDetailEn = {
   links: "Links",
   attachments: "Attachments",
   details: "Details",
+  allProperties: "All properties",
   backToTasks: "Back to tasks",
   notFound: "This task was not found in the current project.",
   openPage: "Open page",

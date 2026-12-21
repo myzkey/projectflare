@@ -7,6 +7,7 @@ import {
   SidePanelLayout,
   Swatch,
   Toolbar,
+  ToolbarButton,
 } from "@projectflare/ui";
 import { Plus, Settings2 } from "lucide-react";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
@@ -27,6 +28,7 @@ import {
 import { editTaskNs } from "@/features/edit-task";
 import {
   AssigneeFilter,
+  CompactTaskViewControls,
   matchesAssignee,
   sortTasks,
   TaskGroupSelect,
@@ -255,6 +257,34 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
   return (
     <>
       <Toolbar
+        compact={
+          <>
+            <CompactTaskViewControls
+              searchLabel={t("search")}
+              searchPlaceholder={t("searchPlaceholder")}
+              query={query}
+              onQueryChange={(next) => refilter(setQuery)(next || null)}
+              filter={filter}
+              counts={counts}
+              onFilterChange={refilter(setFilter)}
+              tasks={tasks}
+              assignee={assignee}
+              onAssigneeChange={(next) => refilter(setAssignee)(next === "all" ? null : next)}
+              sort={sort}
+              onSortChange={(next) => void setSort(next === "default" ? null : next)}
+              grouping={props.view === "list" ? grouping : undefined}
+              onGroupingChange={(next) => void setGrouping(next === "status" ? null : next)}
+              resultCount={filteredTasks.length}
+            />
+            {canManage && (
+              <ToolbarButton
+                label={statusesT("title")}
+                icon={<Settings2 aria-hidden />}
+                onClick={() => setStatusSettingsOpen(true)}
+              />
+            )}
+          </>
+        }
         end={
           <>
             <TaskSortSelect value={sort} onChange={(next) => void setSort(next === "default" ? null : next)} />
