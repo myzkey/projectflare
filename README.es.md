@@ -2,6 +2,10 @@
 
 Gestión de proyectos ligera y nativa de Cloudflare para equipos pequeños.
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/myzkey/projectflare)
+
+Despliega tu propia copia en unos minutos: el botón crea el repositorio, la base de datos D1, el bucket R2 y la Queue, y despliega. Después, ponla detrás de Cloudflare Access ([guía de configuración](./docs/setup-browser.md)).
+
 ProjectFlare es un sistema operativo de proyectos ligero que se ejecuta sobre Cloudflare Workers, R2, Queues y Access, con Cloudflare D1 o PostgreSQL (a través de Hyperdrive) como base de datos. Ofrece a los equipos pequeños tareas, un tablero, planificación con Gantt y hoja de ruta, una wiki, una bandeja de entrada, entrada desde GitHub y webhooks, y un endpoint de Remote MCP para agentes de IA, sin operar VPS, hosts Docker, Redis, Nginx ni certificados.
 
 ProjectFlare no intenta reemplazar Jira, Linear, Notion, Redmine u OpenProject de una sola vez. El objetivo es una capa operativa pequeña y nativa de Cloudflare que haga visible el trabajo del proyecto para personas técnicas, no técnicas, webhooks, GitHub y agentes de IA.
@@ -101,6 +105,8 @@ La aplicación web es una app React/Vite en `apps/web`, organizada con Feature-S
 La elección de idioma se guarda en `localStorage` como `projectflare.locale`.
 
 ## Despliegue
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/myzkey/projectflare)
 
 ProjectFlare se despliega con Wrangler y los recursos de Cloudflare declarados en `wrangler.toml`. El flujo OSS por defecto no requiere Terraform ni un script de shell de configuración: `pnpm deploy:cloudflare` busca o crea los recursos, migra, despliega y comprueba `/api/health`, y un fork puede desplegarse y actualizarse desde el navegador con Workers Builds.
 

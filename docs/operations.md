@@ -13,6 +13,7 @@
   "channel": "stable",
   "deployedAt": "2026-12-01T03:24:00Z",
   "authMode": "access",
+  "access": "jwt",
   "bindings": { "db": true, "files": true, "queue": true },
   "migration": { "latest": "0008_wiki_revisions.sql" }
 }

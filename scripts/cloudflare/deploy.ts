@@ -29,7 +29,7 @@ import { verifyDeployment } from "./verify.ts";
 
 const generatedConfig = ".wrangler/generated.toml";
 const command = process.argv[2] ?? "deploy";
-const settings = readSettings(process.env);
+const settings = readSettings(process.env, readFileSync("wrangler.toml", "utf8"));
 
 function wrangler(args: string[], options: { allowFailure?: boolean; quiet?: boolean } = {}) {
   const result = spawnSync("pnpm", ["exec", "wrangler", ...args], { encoding: "utf8" });
@@ -47,8 +47,10 @@ function log(message: string) {
 
 /** The D1 database to use: an explicit id, one with the configured name, or a new one. */
 function ensureD1(create: boolean): string | null {
-  const explicit = process.env.PROJECTFLARE_D1_ID?.trim();
-  if (isUuid(explicit)) return explicit;
+  if (isUuid(settings.d1Id)) {
+    log(`D1 ${settings.d1Name}: using ${settings.d1Id}`);
+    return settings.d1Id;
+  }
   const listed = findD1Id(wrangler(["d1", "list", "--json"], { quiet: true }).output, settings.d1Name);
   if (listed) {
     log(`D1 ${settings.d1Name}: reusing ${listed}`);

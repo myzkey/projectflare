@@ -18,4 +18,13 @@ export const joinEn = {
   noAccessHelp:
     "ProjectFlare is invite-only. Ask an organization admin to invite this email address, then open the page again to join.",
   reload: "Reload",
+  setupTitle: "Set up Cloudflare Access",
+  setupHelp:
+    "The deployment is done. ProjectFlare runs behind Cloudflare Access, which tells it who signs in. Until it is set up, nobody can sign in.",
+  setupAccessApp:
+    "In the Cloudflare dashboard, open Zero Trust → Access → Applications, add a self-hosted application for {{host}}, and give it a policy that allows your team (for example your email domain).",
+  setupVariables:
+    "In Workers & Pages → this Worker → Settings → Variables and Secrets, add ACCESS_TEAM_DOMAIN (e.g. acme.cloudflareaccess.com) and ACCESS_AUD (the application's Application Audience (AUD) Tag).",
+  setupSignIn: "Reload this page and sign in. The first person to sign in becomes the organization's owner.",
+  setupGuide: "Open the setup guide",
 } as const satisfies TranslationOf<typeof joinJa>;

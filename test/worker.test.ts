@@ -108,16 +108,29 @@ describe("ProjectFlare worker", () => {
   });
 
   it("refuses API requests without Cloudflare Access outside development mode", async () => {
-    const response = await worker.fetch(new Request("http://localhost/api/projects"), {});
+    const response = await worker.fetch(new Request("http://localhost/api/projects"), { ACCESS_TRUST_HEADERS: "true" });
 
     expect(response.status).toBe(401);
     await expect(readJson(response)).resolves.toMatchObject({ error: "unauthenticated" });
   });
 
-  it("accepts API requests with the Access header when no JWT verification is configured", async () => {
+  it("lets nobody in, even with the Access header, until Access is configured", async () => {
+    // A Worker fresh from the deploy button is reachable without Access: the header could be forged.
     const response = await worker.fetch(
       new Request("http://localhost/api/me", { headers: { "CF-Access-Authenticated-User-Email": "a@example.com" } }),
       {},
+    );
+
+    expect(response.status).toBe(401);
+    await expect(readJson(response)).resolves.toMatchObject({ error: "access_not_configured" });
+    const health = await worker.fetch(new Request("http://localhost/api/health"), {});
+    await expect(readJson(health)).resolves.toMatchObject({ access: "unconfigured" });
+  });
+
+  it("accepts the Access header when trusting it is configured", async () => {
+    const response = await worker.fetch(
+      new Request("http://localhost/api/me", { headers: { "CF-Access-Authenticated-User-Email": "a@example.com" } }),
+      { ACCESS_TRUST_HEADERS: "true" },
     );
 
     expect(response.status).toBe(200);

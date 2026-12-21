@@ -2,6 +2,10 @@
 
 Cloudflare-native project management for small teams.
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/myzkey/projectflare)
+
+Deploy your own copy in a few minutes: the button creates the repository, the D1 database, the R2 bucket and the Queue, and deploys. Then put it behind Cloudflare Access ([setup guide](./docs/setup-browser.md)).
+
 Read this in:
 [日本語](./README.ja.md) /
 [한국어](./README.ko.md) /
@@ -109,6 +113,8 @@ The web app is a React/Vite app under `apps/web`, organized by Feature-Sliced De
 The language choice is stored in `localStorage` as `projectflare.locale`.
 
 ## Deployment
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/myzkey/projectflare)
 
 ProjectFlare is deployed with Wrangler and the Cloudflare resources declared in `wrangler.toml`. The default OSS flow does not require Terraform or a setup shell script: `pnpm deploy:cloudflare` finds or creates the resources, migrates, deploys, and checks `/api/health`, and a fork can deploy and update itself from the browser with Workers Builds.
 

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { api, type Project } from "@/shared/api";
+import { api, ApiError, type Project } from "@/shared/api";
 import { registerProjectSlugs, useProjectId } from "@/shared/routing";
 
 const none: Project[] = [];
@@ -15,7 +15,13 @@ export function useSession() {
     },
     staleTime: Number.POSITIVE_INFINITY,
   });
-  return { me: query.data?.me ?? null, workspace: query.data?.workspace ?? null, isPending: query.isPending };
+  return {
+    me: query.data?.me ?? null,
+    workspace: query.data?.workspace ?? null,
+    isPending: query.isPending,
+    /** The server's error code when signing in failed, e.g. "access_not_configured". */
+    errorCode: query.error instanceof ApiError ? query.error.code : null,
+  };
 }
 
 export const projectListKey = (workspaceId: string | null) => ["workspaces", workspaceId, "projects"] as const;

@@ -15,4 +15,13 @@ export const joinJa = {
   noAccessHelp:
     "ProjectFlare は招待制です。組織の管理者に、このメールアドレスへの招待を頼んでください。招待されたら、もう一度ページを開くと参加できます。",
   reload: "再読み込み",
+  setupTitle: "Cloudflare Access を設定してください",
+  setupHelp:
+    "デプロイは完了しています。誰がログインしたかを確かめるため、ProjectFlare は Cloudflare Access の後ろで動きます。設定が済むまでは誰もログインできません。",
+  setupAccessApp:
+    "Cloudflare ダッシュボードの Zero Trust → Access → Applications で、セルフホストのアプリケーションを {{host}} に追加し、チームのメールアドレスなどを許可するポリシーを付けます。",
+  setupVariables:
+    "Workers & Pages → このWorker → Settings → Variables and Secrets に、ACCESS_TEAM_DOMAIN（例: acme.cloudflareaccess.com）と ACCESS_AUD（アプリケーションの Application Audience (AUD) Tag）を追加します。",
+  setupSignIn: "このページを再読み込みしてログインします。最初にログインした人が組織のオーナーになります。",
+  setupGuide: "セットアップの手順を見る",
 } as const;

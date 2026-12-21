@@ -2,6 +2,10 @@
 
 소규모 팀을 위한 Cloudflare 네이티브 경량 프로젝트 관리 OSS.
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/myzkey/projectflare)
+
+몇 분 만에 직접 배포할 수 있습니다. 버튼을 누르면 저장소, D1 데이터베이스, R2 버킷, Queue가 만들어지고 배포까지 진행됩니다. 그다음 Cloudflare Access를 설정하세요([설정 가이드](./docs/setup-browser.md)).
+
 ProjectFlare는 Cloudflare Workers, R2, Queues, Access 위에서 동작하는 소규모 팀용 경량 프로젝트 OS이며, 데이터베이스로 Cloudflare D1 또는 (Hyperdrive를 통한) PostgreSQL을 사용합니다. VPS, Docker 호스트, Redis, Nginx, 인증서를 운영하지 않고도 작업, 보드, 간트와 로드맵 계획, Wiki, 인박스, GitHub와 Webhook 수신, AI 에이전트용 Remote MCP 엔드포인트를 제공합니다.
 
 ProjectFlare는 Jira, Linear, Notion, Redmine, OpenProject를 한 번에 대체하려는 제품이 아닙니다. 목표는 엔지니어, 비엔지니어, Webhook, GitHub, AI 에이전트가 프로젝트 작업을 볼 수 있게 하는 작은 Cloudflare 네이티브 운영 레이어입니다.
@@ -101,6 +105,8 @@ UI에서 만든 범용 Webhook 엔드포인트의 토큰은 한 번만 표시됩
 언어 선택은 `localStorage`의 `projectflare.locale`에 저장됩니다.
 
 ## 배포
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/myzkey/projectflare)
 
 ProjectFlare는 Wrangler와 `wrangler.toml`에 선언된 Cloudflare 리소스로 배포합니다. 기본 OSS 흐름에는 Terraform이나 셋업 셸 스크립트가 필요 없습니다. `pnpm deploy:cloudflare`가 리소스를 찾거나 생성하고, 마이그레이션, 배포, `/api/health` 확인까지 수행합니다. 포크한 저장소는 Workers Builds로 브라우저에서 직접 배포하고 업데이트할 수 있습니다.
 

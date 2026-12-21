@@ -24,6 +24,8 @@ const numbered = (sql: string) => {
 };
 
 export async function createTestDatabase(dialect: TestDialect, env: Partial<Env> = {}): Promise<TestDatabase> {
+  // Tests sign in with the headers Cloudflare Access adds, as a Worker behind Access that trusts them.
+  env = { ACCESS_TRUST_HEADERS: "true", ...env };
   if (dialect === "d1") {
     const { db, sqlite } = createTestD1();
     const all = async <T>(sql: string, ...params: unknown[]) =>

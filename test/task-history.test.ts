@@ -78,13 +78,12 @@ describe.each(testDialects)("on %s", (dialect) => {
       await api("PATCH", "/api/tasks/tsk_a", { status: "done" });
       const history = await api("GET", "/api/tasks/tsk_a/history");
       expect(history.status).toBe(200);
-      // Done also sets the progress to 100: both events belong to the newest operation.
-      const newest = history.body.filter((event: any) => event.operationId === history.body[0].operationId);
-      expect(newest.find((event: any) => event.field === "status")).toMatchObject({
-        oldValue: "doing",
-        newValue: "done",
-        source: "ui",
-      });
+      // Done also sets the progress to 100: both events belong to the same operation. (Both changes happen within
+      // one second, the precision of the stored times, so their order is not asserted here.)
+      const done = history.body.find((event: any) => event.field === "status" && event.newValue === "done");
+      expect(done).toMatchObject({ oldValue: "doing", newValue: "done", source: "ui" });
+      const sameOperation = history.body.filter((event: any) => event.operationId === done.operationId);
+      expect(sameOperation.map((event: any) => event.field).sort()).toEqual(["progress", "status"]);
 
       const metrics = await api("GET", "/api/projects/prj_a/metrics?days=7");
       expect(metrics.status).toBe(200);

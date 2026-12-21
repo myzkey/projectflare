@@ -2,6 +2,10 @@
 
 面向小型團隊的 Cloudflare 原生輕量專案管理 OSS。
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/myzkey/projectflare)
+
+幾分鐘即可部署自己的實例：按下按鈕會建立儲存庫、D1 資料庫、R2 儲存桶和 Queue，並完成部署。之後請設定 Cloudflare Access（[設定指南](./docs/setup-browser.md)）。
+
 ProjectFlare 是一個面向小型團隊的輕量專案 OS，執行於 Cloudflare Workers、R2、Queues 和 Access，資料庫可選 Cloudflare D1 或（透過 Hyperdrive 連線的）PostgreSQL。無需維運 VPS、Docker 主機、Redis、Nginx 或憑證，就能為小型團隊提供任務、看板、甘特圖與路線圖規劃、Wiki、收件匣、GitHub 與 Webhook 接入，以及給 AI agent 使用的 Remote MCP 端點。
 
 ProjectFlare 並不打算一次取代 Jira、Linear、Notion、Redmine 或 OpenProject。目標是小型的 Cloudflare 原生營運層，讓工程師、非工程師、Webhook、GitHub 和 AI agent 都能看見專案工作。
@@ -101,6 +105,8 @@ Web 應用程式是位於 `apps/web` 的 React/Vite 應用程式，依 Feature-S
 語言選擇儲存在 `localStorage` 的 `projectflare.locale`。
 
 ## 部署
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/myzkey/projectflare)
 
 ProjectFlare 使用 Wrangler 與 `wrangler.toml` 中宣告的 Cloudflare 資源部署。預設的 OSS 流程不需要 Terraform 或設定用 shell script：`pnpm deploy:cloudflare` 會尋找或建立資源、執行 migration、部署並檢查 `/api/health`；fork 的 repository 也能透過 Workers Builds 直接在瀏覽器中部署與更新。
 

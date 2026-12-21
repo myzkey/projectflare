@@ -5,7 +5,7 @@ import { AccountPage } from "@/pages/account";
 import { InboxPage } from "@/pages/inbox";
 import { NewProjectPage } from "@/pages/new-project";
 import { IntegrationsPage } from "@/pages/integrations";
-import { InvitePage, NoAccessPage } from "@/pages/join";
+import { AccessSetupPage, InvitePage, NoAccessPage } from "@/pages/join";
 import { MemberPage } from "@/pages/member";
 import { MyTasksPage } from "@/pages/my-tasks";
 import { RoadmapPage } from "@/pages/roadmap";
@@ -68,6 +68,7 @@ export function AppRouter() {
   // The invitation page works before the user is in any organization.
   if (route.view === "invite" && route.token)
     return <InvitePage token={route.token} email={session.me?.email ?? null} />;
+  if (session.errorCode === "access_not_configured") return <AccessSetupPage />;
   if (session.isPending || isPending) return <LoadingScreen label={t("loading")} />;
   if (session.me && !session.workspace) return <NoAccessPage email={session.me.email} />;
 

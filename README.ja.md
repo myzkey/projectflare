@@ -2,6 +2,10 @@
 
 Cloudflareだけで動く、軽量プロジェクト管理OSS。
 
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/myzkey/projectflare)
+
+数分で自分の環境にデプロイできます。ボタンを押すと、リポジトリ、D1 データベース、R2 バケット、Queue が作られ、デプロイまで進みます。そのあと Cloudflare Access を設定してください（[セットアップ手順](./docs/setup-browser.md)）。
+
 ProjectFlare は、Cloudflare Workers、R2、Queues、Access の上で動く小規模チーム向けの軽量なプロジェクトOSです。データベースは Cloudflare D1 か、Hyperdrive 経由の PostgreSQL を選べます。VPS、Docker、Redis、Nginx、SSL証明書を運用せずに、タスク、ボード、ガントとロードマップ、Wiki、通知、GitHub/Webhook 連携、AIエージェント向けの Remote MCP をまとめて扱えます。
 
 Jira、Linear、Notion、Redmine、OpenProject の完全な置き換えを最初から目指すのではなく、Cloudflare だけで運用できる軽い業務管理レイヤーとして設計しています。エンジニア、非エンジニア、GitHub、外部Webhook、AIエージェントが同じプロジェクト情報を扱えることを重視します。
@@ -101,6 +105,8 @@ Web アプリは `apps/web` の React/Vite アプリで、Feature-Sliced Design�
 言語設定は `localStorage` の `projectflare.locale` に保存します。
 
 ## デプロイ
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/myzkey/projectflare)
 
 ProjectFlare は `wrangler.toml` に定義した Cloudflare resource binding と Wrangler でデプロイします。標準の OSS フローでは Terraform や setup shell は必須にしません。`pnpm deploy:cloudflare` がリソースの確認・作成、マイグレーション、デプロイ、`/api/health` の確認までを行います。フォークしたリポジトリを Workers Builds につなげば、ブラウザだけでデプロイと自動更新ができます。
 

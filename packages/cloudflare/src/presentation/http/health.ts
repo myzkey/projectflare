@@ -1,5 +1,5 @@
 import { latestMigration } from "../../infrastructure/database/repositories/lookups";
-import { type Env, isDevelopmentMode } from "../../infrastructure/cloudflare/env";
+import { accessMode, type Env, isDevelopmentMode } from "../../infrastructure/cloudflare/env";
 import { hasDatabase, usesPostgres } from "../../infrastructure/database/database";
 import { json } from "./responses";
 
@@ -15,6 +15,8 @@ export async function healthResponse(env: Env): Promise<Response> {
     channel: env.UPDATE_CHANNEL ?? null,
     deployedAt: env.CF_VERSION_METADATA?.timestamp ?? null,
     authMode: isDevelopmentMode(env) ? "development" : "access",
+    // "unconfigured" until ACCESS_TEAM_DOMAIN and ACCESS_AUD (or ACCESS_TRUST_HEADERS) are set: nobody can sign in yet.
+    access: isDevelopmentMode(env) ? null : accessMode(env),
     database: hasDatabase(env) ? (env.SQL?.dialect ?? (usesPostgres(env) ? "postgres" : "sqlite")) : null,
     bindings: { db: hasDatabase(env), files: Boolean(env.FILES), queue: Boolean(env.PROJECTFLARE_QUEUE) },
   };
