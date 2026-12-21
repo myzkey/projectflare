@@ -5,11 +5,14 @@ export const filterTasksJa = {
   assigneeMe: "自分",
   assigneeNone: "未割り当て",
   sort: "並び順",
+  sortBy: "{{column}}で並べ替え",
   sorts: {
     default: "標準",
     due: "期限日",
     priority: "優先度",
     title: "件名",
+    status: "状態",
+    assignee: "担当者",
   },
   group: "グループ",
   groupings: {

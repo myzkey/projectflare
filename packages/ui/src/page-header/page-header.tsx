@@ -76,6 +76,7 @@ export type ProjectHeaderProps = {
  * - phones: the top bar, with a back button and the name as a switcher; the tabs scroll sideways, faded at the end,
  *   and an "all" button opens them as a grid in a sheet;
  * - tablets: the first five tabs and a "more" menu;
+ * - wide screens: all the tabs while the sidebar is collapsed; none while it is open, as it lists the pages;
  * - desktop: every tab.
  */
 export function ProjectHeader(props: ProjectHeaderProps) {
@@ -133,8 +134,9 @@ export function ProjectHeader(props: ProjectHeaderProps) {
           <div className="flex shrink-0 items-center gap-2 md:ms-auto md:flex-wrap">{props.actions}</div>
         )}
       </div>
+      {/* Wide screens with the full sidebar list the project's pages there, so the tabs are left out. */}
       {tabs.length > 0 && (
-        <div className="flex items-stretch max-md:-mx-1.5">
+        <div className="flex items-stretch max-md:-mx-1.5 lg:group-data-[sidebar=expanded]/shell:hidden">
           <div className="relative min-w-0 flex-1 after:pointer-events-none after:absolute after:inset-y-0 after:end-0 after:w-7 after:bg-linear-to-r after:from-transparent after:to-surface md:after:hidden rtl:after:bg-linear-to-l">
             <nav
               aria-label={props.tabsLabel}

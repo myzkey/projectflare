@@ -25,6 +25,7 @@ import {
   useTaskStatuses,
   withChildCounts,
 } from "@/entities/task";
+import { BulkTaskBar } from "@/features/bulk-edit-tasks";
 import { editTaskNs } from "@/features/edit-task";
 import {
   AssigneeFilter,
@@ -33,12 +34,14 @@ import {
   sortTasks,
   TaskGroupSelect,
   type TaskGrouping,
+  type TaskSort,
   TaskSortSelect,
   TaskStatusFilter,
   useAssigneeFilter,
   useTaskFilter,
   useTaskGrouping,
   useTaskSort,
+  useTaskSortDescending,
 } from "@/features/filter-tasks";
 import { StatusSettingsDialog, taskStatusesNs } from "@/features/manage-task-statuses";
 import type { Task, TaskStatusDefinition } from "@/shared/api";
@@ -139,6 +142,8 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
   const [filter, setFilter] = useTaskFilter();
   const [assignee, setAssignee] = useAssigneeFilter();
   const [sort, setSort] = useTaskSort();
+  const [sortDirection, setSortDirection] = useTaskSortDescending();
+  const descending = sortDirection === "desc";
   const [grouping, setGrouping] = useTaskGrouping();
   const [query, setQuery] = useQueryState("q", parseAsString.withDefault(""));
   const [pageParam, setPageParam] = useQueryState("page", parseAsInteger.withDefault(1));
@@ -150,8 +155,12 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
   );
   const counts = useMemo(() => countTasks(searchedTasks, classifier.matches), [searchedTasks, classifier]);
   const filteredTasks = useMemo(
-    () => sortTasks(searchedTasks.filter(classifier.matches[filter]), sort, locale),
-    [searchedTasks, classifier, filter, sort, locale],
+    () =>
+      sortTasks(searchedTasks.filter(classifier.matches[filter]), sort, locale, {
+        descending,
+        statusOrder: statuses.map((status) => status.id),
+      }),
+    [searchedTasks, classifier, filter, sort, descending, statuses, locale],
   );
   const treeRows = useMemo(() => withChildCounts(flattenTasks(filteredTasks)), [filteredTasks]);
   // Child tasks are folded under their parent; a search shows every match.
@@ -183,7 +192,35 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
       void set(value);
     };
 
-  const openTask = (id: string) => void setTaskId(id);
+  // A second click on the open task closes it.
+  const openTask = (id: string) => void setTaskId(id === taskId ? null : id);
+  const changeSort = (next: TaskSort) => {
+    void setSort(next === "default" ? null : next);
+    void setSortDirection(null);
+  };
+  // A heading sorts by its column; again, the other way; a third time, back to the default order.
+  const sortByColumn = (column: Exclude<TaskSort, "default">) => {
+    if (sort !== column) return changeSort(column);
+    if (!descending) return void setSortDirection("desc");
+    changeSort("default");
+  };
+  // Tasks picked to change at once: only those still shown count, and another project starts with none.
+  const [checkedIds, setCheckedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [checkedProject, setCheckedProject] = useState(props.projectId);
+  if (checkedProject !== props.projectId) {
+    setCheckedProject(props.projectId);
+    setCheckedIds(new Set());
+  }
+  const checkedTasks = filteredTasks.filter((task) => checkedIds.has(task.id));
+  const changeChecked = (ids: string[], checked: boolean) =>
+    setCheckedIds((current) => {
+      const next = new Set(current);
+      for (const id of ids) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
   const list = (rows: TaskRow[]) => (
     <TaskList
       projectId={props.projectId}
@@ -192,6 +229,8 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
       onToggle={toggleTask}
       selectedTaskId={taskId}
       onOpenTask={openTask}
+      selection={canEdit ? { ids: checkedIds, onChange: changeChecked } : undefined}
+      sort={{ by: sort, descending, onSort: sortByColumn }}
     />
   );
   const groups =
@@ -271,9 +310,9 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
               assignee={assignee}
               onAssigneeChange={(next) => refilter(setAssignee)(next === "all" ? null : next)}
               sort={sort}
-              onSortChange={(next) => void setSort(next === "default" ? null : next)}
+              onSortChange={changeSort}
               grouping={props.view === "list" ? grouping : undefined}
-              onGroupingChange={(next) => void setGrouping(next === "status" ? null : next)}
+              onGroupingChange={(next) => void setGrouping(next === "none" ? null : next)}
               resultCount={filteredTasks.length}
             />
             {canManage && (
@@ -287,12 +326,9 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
         }
         end={
           <>
-            <TaskSortSelect value={sort} onChange={(next) => void setSort(next === "default" ? null : next)} />
+            <TaskSortSelect value={sort} onChange={changeSort} />
             {props.view === "list" && (
-              <TaskGroupSelect
-                value={grouping}
-                onChange={(next) => void setGrouping(next === "status" ? null : next)}
-              />
+              <TaskGroupSelect value={grouping} onChange={(next) => void setGrouping(next === "none" ? null : next)} />
             )}
             {canManage && (
               <Button variant="ghost" size="sm" icon={<Settings2 />} onClick={() => setStatusSettingsOpen(true)}>
@@ -339,6 +375,9 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
           <TaskBoard projectId={props.projectId} tasks={filteredTasks} selectedTaskId={taskId} onOpenTask={openTask} />
         )}
       </SidePanelLayout>
+      {props.view === "list" && checkedTasks.length > 0 && (
+        <BulkTaskBar projectId={props.projectId} tasks={checkedTasks} onClear={() => setCheckedIds(new Set())} />
+      )}
 
       <StatusSettingsDialog
         projectId={props.projectId}

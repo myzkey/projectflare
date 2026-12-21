@@ -21,11 +21,12 @@ export type SheetProps = {
   children: ReactNode;
 };
 
+/** Phones: every sheet rises from the bottom. Wider: centred ones pop in, side ones slide in from their side. */
 const panelClass = {
   bottom:
-    "inset-x-0 bottom-0 max-h-[90dvh] rounded-t-xl md:inset-x-auto md:bottom-auto md:top-1/2 md:left-1/2 md:w-[480px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl rtl:md:translate-x-1/2",
-  full: "inset-0 md:inset-y-0 md:start-auto md:w-[520px] md:border-s md:border-line",
-  start: "inset-y-0 start-0 w-[min(320px,85vw)] border-e border-line",
+    "animate-sheet-up md:animate-pop-in inset-x-0 bottom-0 max-h-[90dvh] rounded-t-xl md:inset-x-auto md:bottom-auto md:top-1/2 md:left-1/2 md:w-[480px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl rtl:md:translate-x-1/2",
+  full: "animate-sheet-up md:animate-slide-in-end rtl:md:animate-slide-in-start inset-0 md:inset-y-0 md:start-auto md:w-[520px] md:border-s md:border-line",
+  start: "animate-slide-in-start rtl:animate-slide-in-end inset-y-0 start-0 w-[min(320px,85vw)] border-e border-line",
 } as const;
 
 /**
@@ -66,7 +67,7 @@ export function Sheet({ open, onClose, title, closeLabel, variant = "bottom", fo
         type="button"
         tabIndex={-1}
         aria-label={closeLabel}
-        className="absolute inset-0 cursor-default bg-ink/40"
+        className="absolute inset-0 animate-fade-in cursor-default bg-ink/40"
         onClick={onClose}
       />
       <div

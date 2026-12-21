@@ -17,12 +17,20 @@ import {
 import { useMemo } from "react";
 import { DueDate, type TaskRow, taskNs, useTaskClassifier, useTasks, useTaskStatuses } from "@/entities/task";
 import { PrioritySelect } from "@/features/change-task-priority";
-import { DoneCheckbox, isDoneStatus, StatusSelect } from "@/features/change-task-status";
+import { SelectAllCheckbox, TaskSelectCheckbox } from "@/features/bulk-edit-tasks";
+import { isDoneStatus, StatusSelect } from "@/features/change-task-status";
+import { filterTasksNs, type TaskSort } from "@/features/filter-tasks";
 import { useAppTranslation } from "@/shared/i18n";
+import { navigate, routePath } from "@/shared/routing";
+
+type SortableColumn = Exclude<TaskSort, "default">;
 
 /**
- * Tasks as table rows: a checkbox to tick each off, its key and title, who, state, priority, due date and tags.
+ * Tasks as table rows: its key and title, who, state, priority, due date and tags. The title links to the task's
+ * own page; a click elsewhere on the row opens it beside the list (`onOpenTask`).
  * Children are indented under their parent; the "done/total" count after a parent's title folds them.
+ * With `selection`, a checkbox starts each row (and the heading, for all of them) to pick tasks to change at once;
+ * with `sort`, the headings sort the list (again for the other way, a third time back to the default order).
  */
 export function TaskList(props: {
   projectId: string | null;
@@ -32,8 +40,11 @@ export function TaskList(props: {
   onToggle?(id: string): void;
   selectedTaskId?: string | null;
   onOpenTask(id: string): void;
+  selection?: { ids: ReadonlySet<string>; onChange(ids: string[], checked: boolean): void };
+  sort?: { by: TaskSort; descending: boolean; onSort(by: SortableColumn): void };
 }) {
   const { t } = useAppTranslation(taskNs);
+  const { t: filterT } = useAppTranslation(filterTasksNs);
   const statuses = useTaskStatuses(props.projectId);
   const { tasks: allTasks } = useTasks(props.projectId);
   const { dueState } = useTaskClassifier(props.projectId);
@@ -50,19 +61,44 @@ export function TaskList(props: {
     return counts;
   }, [allTasks, statuses]);
   if (!props.tasks.length) return <EmptyState>{t("empty")}</EmptyState>;
+  const { selection, sort } = props;
+  const ids = props.tasks.map((row) => row.task.id);
+  const sortBy = (column: SortableColumn) =>
+    sort && {
+      direction: sort.by !== column ? null : sort.descending ? ("descending" as const) : ("ascending" as const),
+      label: filterT("sortBy", { column: filterT(`sorts.${column}`) }),
+      onSort: () => sort.onSort(column),
+    };
 
   return (
     <Table label={t("tasks")} cards={true}>
       <TableHead>
-        <TableHeaderCell>{t("field.title")}</TableHeaderCell>
-        <TableHeaderCell width="lg" hideWhenNarrow="sm">
+        <TableHeaderCell
+          sort={sortBy("title")}
+          leading={
+            selection && (
+              <SelectAllCheckbox
+                selected={ids.filter((id) => selection.ids.has(id)).length}
+                total={ids.length}
+                onChange={(checked) => selection.onChange(ids, checked)}
+              />
+            )
+          }
+        >
+          {t("field.title")}
+        </TableHeaderCell>
+        <TableHeaderCell width="lg" hideWhenNarrow="sm" sort={sortBy("assignee")}>
           {t("field.assignee")}
         </TableHeaderCell>
-        <TableHeaderCell width="sm">{t("field.status")}</TableHeaderCell>
-        <TableHeaderCell width="sm" hideWhenNarrow="sm">
+        <TableHeaderCell width="sm" sort={sortBy("status")}>
+          {t("field.status")}
+        </TableHeaderCell>
+        <TableHeaderCell width="sm" hideWhenNarrow="sm" sort={sortBy("priority")}>
           {t("field.priority")}
         </TableHeaderCell>
-        <TableHeaderCell width="xs">{t("field.due")}</TableHeaderCell>
+        <TableHeaderCell width="xs" sort={sortBy("due")}>
+          {t("field.due")}
+        </TableHeaderCell>
         <TableHeaderCell width="lg" hideWhenNarrow="md">
           {t("field.tags")}
         </TableHeaderCell>
@@ -71,20 +107,28 @@ export function TaskList(props: {
         {props.tasks.map(({ task, depth, childCount = 0 }) => {
           const expanded = props.expanded?.has(task.id) ?? false;
           const selected = props.selectedTaskId === task.id;
+          const checked = selection?.ids.has(task.id) ?? false;
           const count = subtasks.get(task.id);
           const countText = count ? `${count.done}/${count.total}` : String(childCount);
           return (
-            <TableRow key={task.id} selected={selected}>
+            <TableRow key={task.id} selected={selected || checked} onOpen={() => props.onOpenTask(task.id)}>
               <TableCell primary={true} accent={false}>
                 <ListRowTitle
                   title={task.title}
                   depth={depth}
                   active={selected}
                   done={isDoneStatus(task, statuses)}
-                  onClick={() => props.onOpenTask(task.id)}
+                  href={routePath({ view: "task", projectId: props.projectId, taskId: task.id })}
+                  onClick={() => navigate({ view: "task", projectId: props.projectId, taskId: task.id })}
                   leading={
                     <>
-                      <DoneCheckbox task={task} />
+                      {selection && (
+                        <TaskSelectCheckbox
+                          task={task}
+                          checked={checked}
+                          onChange={(next) => selection.onChange([task.id], next)}
+                        />
+                      )}
                       {task.task_key && <IdLabel>{task.task_key}</IdLabel>}
                     </>
                   }

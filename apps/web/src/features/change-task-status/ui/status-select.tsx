@@ -17,7 +17,8 @@ export function StatusSelect({ task, readOnly = false }: { task: Task; readOnly?
   }
   return (
     <PillSelect
-      key={`${task.id}-${task.status}`}
+      // Rebuilt when the statuses arrive: an uncontrolled select keeps the first option if its value had none yet.
+      key={`${task.id}-${task.status}-${statuses.length}`}
       aria-label={t("field.status")}
       color={statusColor(task, statuses)}
       disabled={!canEdit}

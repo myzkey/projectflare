@@ -1,6 +1,6 @@
 import {
-  BottomBar,
   Button,
+  Card,
   CommentItem,
   CommentThread,
   EmptyState,
@@ -9,8 +9,11 @@ import {
   Inline,
   ItemTitle,
   MarkdownView,
+  PageColumn,
+  Panel,
   Section,
   SidePanel,
+  SplitLayout,
   Stack,
   TabBar,
   TabItem,
@@ -24,7 +27,6 @@ import { CommentBody, commentNs, useComments } from "@/entities/comment";
 import { usePermissions } from "@/entities/project";
 import { taskNs, useTasks } from "@/entities/task";
 import { CommentForm } from "@/features/add-comment";
-import { DoneCheckbox } from "@/features/change-task-status";
 import type { Task } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatDate, notify } from "@/shared/lib";
@@ -106,15 +108,30 @@ function TaskActivity({ task }: { task: Task }) {
   );
 }
 
-/** The body of a task: done checkbox and title, its properties, description, subtasks, links and activity. */
+/** The title (its status is changed in the properties). */
+function TaskTitle({ task }: { task: Task }) {
+  return <ItemTitle>{task.title}</ItemTitle>;
+}
+
+/** The body of a task in the panel: title, its properties, then its sections and activity. */
 function TaskBody({ task, onOpenTask }: { task: Task; onOpenTask(id: string): void }) {
+  return (
+    <Stack gap="lg">
+      <TaskTitle task={task} />
+      <TaskProperties task={task} onOpenTask={onOpenTask} />
+      <TaskSections task={task} onOpenTask={onOpenTask} />
+      <TaskActivity task={task} />
+    </Stack>
+  );
+}
+
+/** Description, attachments, subtasks, links and dependencies. */
+function TaskSections({ task, onOpenTask }: { task: Task; onOpenTask(id: string): void }) {
   const { t } = useAppTranslation(taskDetailNs);
   const { t: taskT } = useAppTranslation(taskNs);
   const attachments = useAttachments({ kind: "task", id: task.id });
   return (
-    <Stack gap="lg">
-      <ItemTitle leading={<DoneCheckbox task={task} />}>{task.title}</ItemTitle>
-      <TaskProperties task={task} onOpenTask={onOpenTask} />
+    <>
       <Section title={taskT("field.description")}>
         {task.description?.trim() ? (
           <MarkdownView markdown={task.description} />
@@ -132,8 +149,7 @@ function TaskBody({ task, onOpenTask }: { task: Task; onOpenTask(id: string): vo
       <TaskSubtasks task={task} onOpenTask={onOpenTask} />
       <TaskLinks task={task} />
       <TaskDependencies task={task} onOpenTask={onOpenTask} />
-      <TaskActivity task={task} />
-    </Stack>
+    </>
   );
 }
 
@@ -165,7 +181,11 @@ function useTask(projectId: string | null, taskId: string | null) {
   return { task: tasks.find((candidate) => candidate.id === taskId) ?? null, isPending };
 }
 
-/** A task on its own page: a way back, then the task, with the comment box fixed to the bottom of the screen. */
+/**
+ * A task on its own page, centred: a way back on top; then a card with the title, description, subtasks and
+ * dependencies, and one with the activity and the comment box, beside a card with the properties that stays in
+ * view (on small screens the properties come between the two).
+ */
 export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
   const { t } = useAppTranslation(taskDetailNs);
   const { t: commonT } = useAppTranslation(commonNs);
@@ -178,14 +198,14 @@ export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
   );
   if (!task) {
     return (
-      <Stack gap="md">
+      <PageColumn width="detail">
         <div>{back}</div>
         {!isPending && <EmptyState>{t("notFound")}</EmptyState>}
-      </Stack>
+      </PageColumn>
     );
   }
   return (
-    <Stack gap="md">
+    <PageColumn width="detail">
       <Inline justify="between" gap="sm" wrap={true}>
         <Inline gap="sm">
           {back}
@@ -200,13 +220,26 @@ export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
           )}
         </Inline>
       </Inline>
-      <TaskBody task={task} onOpenTask={props.onOpenTask} />
-      {canEdit && (
-        <BottomBar>
-          <CommentForm task={task} />
-        </BottomBar>
-      )}
-    </Stack>
+      <SplitLayout
+        stickyAside={true}
+        lead={
+          <Card density="roomy">
+            <TaskTitle task={task} />
+            <TaskSections task={task} onOpenTask={props.onOpenTask} />
+          </Card>
+        }
+        aside={
+          <Panel title={t("properties")}>
+            <TaskProperties task={task} onOpenTask={props.onOpenTask} />
+          </Panel>
+        }
+      >
+        <Card density="roomy">
+          <TaskActivity task={task} />
+          {canEdit && <CommentForm task={task} />}
+        </Card>
+      </SplitLayout>
+    </PageColumn>
   );
 }
 

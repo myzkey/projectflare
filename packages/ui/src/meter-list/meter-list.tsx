@@ -25,7 +25,7 @@ export function MeterList({ items, label }: { items: MeterListItem[]; label?: st
           </span>
           <span className="h-1.5 overflow-hidden rounded-full bg-muted">
             <span
-              className="block h-full rounded-full transition-[width]"
+              className="block h-full rounded-full transition-[width] duration-500"
               style={{ width: `${(item.value / max) * 100}%`, background: item.color }}
             />
           </span>

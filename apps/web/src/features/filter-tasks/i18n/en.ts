@@ -8,11 +8,14 @@ export const filterTasksEn = {
   assigneeMe: "Me",
   assigneeNone: "Unassigned",
   sort: "Sort",
+  sortBy: "Sort by {{column}}",
   sorts: {
     default: "Default",
     due: "Due date",
     priority: "Priority",
     title: "Title",
+    status: "Status",
+    assignee: "Assignee",
   },
   group: "Group",
   groupings: {

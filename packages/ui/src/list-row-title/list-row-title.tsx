@@ -4,7 +4,12 @@ import { cn } from "../lib/cn";
 
 export type ListRowTitleProps = {
   title: string;
+  /**
+   * With `href` the title is a link to the item's own page: a plain click calls this instead of loading the page
+   * (e.g. to move there in the app), while a click with a modifier key opens it in a new tab as links do.
+   */
   onClick(): void;
+  href?: string;
   /** The row is the one open beside the list. */
   active?: boolean;
   /** Nesting level: each level is indented. */
@@ -19,9 +24,21 @@ export type ListRowTitleProps = {
   toggle?: { expanded: boolean; label: string; text: string; onToggle(): void };
 };
 
-/** The main cell of a row in a list: an optional checkbox and key, the title as a button, and small counts. */
+/**
+ * The main cell of a row in a list: an optional checkbox and key, the title as a button (or a link to the item's
+ * page, with `href`), and small counts.
+ */
 export function ListRowTitle(props: ListRowTitleProps) {
   const depth = props.depth ?? 0;
+  const titleClass = cn(
+    "min-w-0 cursor-pointer truncate text-start hover:underline hover:underline-offset-2 max-md:text-md",
+    props.done ? "text-fg-subtle line-through" : "text-fg",
+    props.active && "font-medium",
+  );
+  // Phones show up to two lines of the title (docs/design.md, "Responsive").
+  const text = (
+    <span className="max-md:line-clamp-2 max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">{props.title}</span>
+  );
   return (
     <div className="flex min-w-0 items-center gap-2" style={{ paddingInlineStart: depth * 22 }}>
       {depth > 0 && (
@@ -30,21 +47,24 @@ export function ListRowTitle(props: ListRowTitleProps) {
         </span>
       )}
       {props.leading}
-      <button
-        type="button"
-        title={props.title}
-        className={cn(
-          "min-w-0 cursor-pointer truncate text-start hover:underline hover:underline-offset-2 max-md:text-md",
-          props.done ? "text-fg-subtle line-through" : "text-fg",
-          props.active && "font-medium",
-        )}
-        onClick={props.onClick}
-      >
-        {/* Phones show up to two lines of the title (docs/design.md, "Responsive"). */}
-        <span className="max-md:line-clamp-2 max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">
-          {props.title}
-        </span>
-      </button>
+      {props.href ? (
+        <a
+          href={props.href}
+          title={props.title}
+          className={titleClass}
+          onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+            event.preventDefault();
+            props.onClick();
+          }}
+        >
+          {text}
+        </a>
+      ) : (
+        <button type="button" title={props.title} className={titleClass} onClick={props.onClick}>
+          {text}
+        </button>
+      )}
       {props.toggle && (
         <button
           type="button"

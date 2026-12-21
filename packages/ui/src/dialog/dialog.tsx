@@ -44,7 +44,7 @@ export function Dialog(props: {
         type="button"
         tabIndex={-1}
         aria-label={props.closeLabel}
-        className="fixed inset-0 cursor-default bg-ink/30"
+        className="fixed inset-0 animate-fade-in cursor-default bg-ink/30"
         onClick={onClose}
       />
       <div
@@ -56,7 +56,7 @@ export function Dialog(props: {
         aria-labelledby={titleId}
         // The header stays in view; long content scrolls inside the dialog.
         className={cn(
-          "relative grid max-h-[calc(100dvh-2rem)] w-full grid-rows-[auto_minmax(0,1fr)] rounded-xl border border-line bg-surface shadow-panel sm:max-h-[calc(100dvh-3rem)]",
+          "relative grid max-h-[calc(100dvh-2rem)] w-full animate-pop-in grid-rows-[auto_minmax(0,1fr)] rounded-xl border border-line bg-surface shadow-panel sm:max-h-[calc(100dvh-3rem)]",
           sizes[props.size ?? "md"],
         )}
       >

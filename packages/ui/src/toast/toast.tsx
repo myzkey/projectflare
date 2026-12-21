@@ -22,17 +22,20 @@ export type ToastProps = {
   actions?: ReactNode;
   /** Announce politely to assistive technology. */
   live?: boolean;
+  /** Inside a <ToastRegion>: floats over the page with a shadow, without the space below it. */
+  floating?: boolean;
 };
 
 /** A one-line message in a tinted band: the result of an action, a warning or an error. */
-export function Toast({ tone = "success", children, action, actions, live = false }: ToastProps) {
+export function Toast({ tone = "success", children, action, actions, live = false, floating = false }: ToastProps) {
   const Icon = toneIcon[tone];
   return (
     <div
       role={live ? "status" : undefined}
       className={cn(
-        "mb-4 flex min-h-10 min-w-0 items-center gap-2.5 max-md:flex-wrap rounded-lg border py-1.5 ps-3 pe-1.5 text-base",
+        "flex min-h-10 min-w-0 animate-rise-in items-center gap-2.5 max-md:flex-wrap rounded-lg border py-1.5 ps-3 pe-1.5 text-base",
         toneClass[tone],
+        floating ? "pointer-events-auto w-full shadow-panel" : "mb-4",
       )}
     >
       <Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -47,6 +50,19 @@ export function Toast({ tone = "success", children, action, actions, live = fals
         </button>
       )}
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-1.5">{actions}</div>}
+    </div>
+  );
+}
+
+/**
+ * Where messages about the whole app appear (a link copied, offline, an update): floating at the bottom of the
+ * screen, so the page under them does not move. Phones: centred above the tab bar. Wider: at the start, next to the
+ * sidebar, clear of panels docked at the end (task details and their comment box). Put <Toast floating> inside.
+ */
+export function ToastRegion({ children }: { children: ReactNode }) {
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--spacing-tabbar)+env(safe-area-inset-bottom)+0.75rem)] z-40 flex flex-col items-center gap-2 px-4 md:bottom-6 md:items-start md:ps-[calc(var(--sidebar)+1.5rem)]">
+      <div className="grid w-full max-w-md gap-2">{children}</div>
     </div>
   );
 }
