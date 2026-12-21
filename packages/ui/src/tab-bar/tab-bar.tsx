@@ -16,7 +16,7 @@ export function TabItem(props: { children: ReactNode; active: boolean; onClick()
       type="button"
       aria-current={props.active ? "true" : undefined}
       className={cn(
-        "-mb-px h-10 shrink-0 cursor-pointer border-b-2 px-2.5 text-base whitespace-nowrap transition",
+        "-mb-px h-10 shrink-0 cursor-pointer border-b-2 px-2.5 text-base whitespace-nowrap transition max-md:h-tap max-md:px-3 max-md:text-md",
         props.active ? "border-ink font-medium text-fg" : "border-transparent text-fg-subtle hover:text-fg",
       )}
       onClick={props.onClick}

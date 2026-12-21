@@ -22,6 +22,7 @@ import {
   TableHeaderCell,
   TableRow,
   Text,
+  useScreenSize,
 } from "@projectflare/ui";
 import { ArrowRight } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -66,6 +67,8 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
   const classifier = useTaskClassifier(projectId);
   const statusLabel = useStatusLabel();
   const [today] = useState(localToday);
+  // Phones show the load per member as a list; the table needs more width.
+  const phone = useScreenSize() === "phone";
   const color = projectId ? projectColor(projectId) : "var(--color-fg-muted)";
 
   const counts = useMemo(() => countTasks(tasks, classifier.matches), [tasks, classifier]);
@@ -108,6 +111,7 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
 
   return (
     <SplitLayout
+      pairAside={true}
       aside={
         <>
           <Panel title={t("about")}>
@@ -232,7 +236,31 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
           <BarList items={byStatus} label={t("byStatus")} />
         </Panel>
         <Panel title={t("byMember")}>
-          {load.length ? (
+          {load.length && phone ? (
+            <LineList label={t("byMember")}>
+              {load.map((entry) => (
+                <LineItem
+                  key={entry.userId ?? "unassigned"}
+                  label={`${entry.name ?? t("unassigned")}: ${t("openTasks")} ${entry.open}, ${t("overdue")} ${entry.overdue}, ${t("share")} ${entry.share}%`}
+                  leading={entry.name ? <AvatarGroup names={[entry.name]} /> : undefined}
+                  title={entry.name ?? t("unassigned")}
+                  trailing={
+                    <>
+                      <Text numeric={true} tone="muted">
+                        {entry.open}
+                      </Text>
+                      {entry.overdue > 0 && (
+                        <Text numeric={true} tone="danger" weight="medium">
+                          {entry.overdue}
+                        </Text>
+                      )}
+                      <Meter value={entry.share} tone={entry.userId && entry.share > 50 ? "accent" : "default"} />
+                    </>
+                  }
+                />
+              ))}
+            </LineList>
+          ) : load.length ? (
             <Table label={t("byMember")}>
               <TableHead>
                 <TableHeaderCell primary={true}>{t("member")}</TableHeaderCell>

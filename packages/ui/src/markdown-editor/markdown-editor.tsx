@@ -133,7 +133,7 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
           disabled={previewing}
         />
         {variant === "document" ? (
-          <div className="min-w-0 px-5 pt-6 sm:px-12 sm:pt-7">
+          <div className="min-w-0 px-4 pt-6 sm:px-12 sm:pt-7">
             <div className="mx-auto grid max-w-[720px] min-w-0 grid-cols-[minmax(0,1fr)] gap-5">
               {props.header}
               {editable}

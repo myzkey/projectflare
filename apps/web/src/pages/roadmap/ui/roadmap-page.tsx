@@ -71,8 +71,8 @@ export function RoadmapPage() {
   );
   const columns = useMemo<GanttColumn[]>(
     () => [
-      { key: "state", header: t("columns.state"), width: 92 },
-      { key: "progress", header: t("columns.progress"), width: 48, align: "end" },
+      { key: "state", header: t("columns.state"), width: 92, stacked: true },
+      { key: "progress", header: t("columns.progress"), width: 48, align: "end", stacked: true },
     ],
     [t],
   );
@@ -196,6 +196,10 @@ export function RoadmapPage() {
         onScaleChange={(next) => void setScale(next)}
         autoFit={scaleParam === null}
         openAt="today"
+        compactNameWidth={220}
+        previousLabel={ganttT("previous")}
+        nextLabel={ganttT("next")}
+        narrowHint={ganttT("landscape")}
       />
       <GanttLegend
         label={t("legend.label")}

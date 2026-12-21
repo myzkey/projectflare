@@ -26,7 +26,7 @@ export function GroupSection(props: {
           id={titleId}
           aria-expanded={open}
           aria-controls={bodyId}
-          className="inline-flex max-w-full min-w-0 cursor-pointer items-center gap-2 rounded text-start"
+          className="inline-flex max-w-full min-w-0 cursor-pointer items-center gap-2 rounded text-start max-md:min-h-tap"
           onClick={() => setOpen((current) => !current)}
         >
           <svg

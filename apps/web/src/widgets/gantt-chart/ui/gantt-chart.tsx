@@ -177,6 +177,9 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
               : undefined
           }
           dragHint={t("dragHint")}
+          previousLabel={t("previous")}
+          nextLabel={t("next")}
+          narrowHint={t("landscape")}
           onScaleChange={(next) => void setScale(next)}
           autoFit={scaleParam === null}
         />

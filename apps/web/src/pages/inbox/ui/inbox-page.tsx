@@ -2,8 +2,8 @@ import {
   Button,
   EmptyState,
   IconButton,
+  ListPanel,
   NotificationList,
-  Panel,
   SegmentedControl,
   SegmentedItem,
   Text,
@@ -25,7 +25,10 @@ import { inboxPageNs } from "../i18n";
 
 const filters = ["all", "unread"] as const;
 
-/** The signed-in person's notifications, newest first: all or only unread (?show=unread). Opening one reads it. */
+/**
+ * The signed-in person's notifications, newest first: all or only unread (?show=unread). Opening one reads it.
+ * On phones the list runs to the edges of the screen under the top bar.
+ */
 export function InboxPage() {
   const { t } = useAppTranslation(inboxPageNs);
   const { t: inboxT } = useAppTranslation(inboxNs);
@@ -44,19 +47,21 @@ export function InboxPage() {
   };
 
   return (
-    <Panel
+    <ListPanel
       icon={<Bell />}
       title={t("list")}
       meta={unreadCount ? t("unreadCount", { count: unreadCount }) : undefined}
+      filters={
+        <SegmentedControl label={t("show")}>
+          {filters.map((value) => (
+            <SegmentedItem key={value} active={show === value} onClick={() => void setShow(value)}>
+              {t(value)}
+            </SegmentedItem>
+          ))}
+        </SegmentedControl>
+      }
       actions={
         <>
-          <SegmentedControl label={t("show")}>
-            {filters.map((value) => (
-              <SegmentedItem key={value} active={show === value} onClick={() => void setShow(value)}>
-                {t(value)}
-              </SegmentedItem>
-            ))}
-          </SegmentedControl>
           <Button
             variant="secondary"
             size="sm"
@@ -100,6 +105,6 @@ export function InboxPage() {
           {t("showMore")}
         </Button>
       )}
-    </Panel>
+    </ListPanel>
   );
 }

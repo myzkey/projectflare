@@ -9,6 +9,52 @@ import { GroupSection } from "../packages/ui/src/group-section/group-section";
 afterEach(cleanup);
 
 describe("timeline and my-tasks components", () => {
+  it("on phones, puts each bar under its name over a two-week window moved by buttons", () => {
+    // The phone media query matches; everything else does not.
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query: string) => ({
+        matches: query.includes("max-width: 767"),
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })),
+    );
+    const onRowClick = vi.fn();
+    try {
+      render(
+        <Gantt
+          label="Plan"
+          locale="en"
+          todayLabel="Today"
+          undatedLabel="No dates"
+          columns={[{ key: "state", header: "State", width: 80, stacked: true }]}
+          rows={[
+            { id: "p", label: "Website", kind: "summary", expanded: false, cells: { state: "On track" } },
+            { id: "t", label: "Write copy", start: "2026-12-20", end: "2026-12-24" },
+          ]}
+          onRowClick={onRowClick}
+          previousLabel="Earlier"
+          nextLabel="Later"
+        />,
+      );
+      const chart = screen.getByRole("figure", { name: "Plan" });
+      expect(within(chart).queryByText("Task")).toBeNull();
+      fireEvent.click(within(chart).getByRole("button", { name: /Write copy/ }));
+      expect(onRowClick).toHaveBeenCalledWith("t");
+      expect(
+        within(chart)
+          .getByRole("button", { name: /Website/ })
+          .getAttribute("aria-expanded"),
+      ).toBe("false");
+      expect(within(chart).getByText("On track")).toBeTruthy();
+      const range = within(chart).getByText(/–/, { selector: "[aria-live]" }).textContent;
+      fireEvent.click(within(chart).getByRole("button", { name: "Later" }));
+      expect(within(chart).getByText(/–/, { selector: "[aria-live]" }).textContent).not.toBe(range);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("draws rows with extra columns, a milestone with its name, and moves a bar with the keyboard", () => {
     const onRowChange = vi.fn();
     const onRowClick = vi.fn();

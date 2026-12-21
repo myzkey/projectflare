@@ -31,7 +31,10 @@ export type TreeNavProps = {
   empty?: ReactNode;
 };
 
-/** A list of documents with their nesting, e.g. a wiki's pages: indented rows, the open one highlighted. */
+/**
+ * A list of documents with their nesting, e.g. a wiki's pages: indented rows, the open one highlighted. Below lg
+ * (where it is shown in a sheet) rows, toggles and the filter are 44px tall, and the filter's text 16px.
+ */
 export function TreeNav({ label, items, onSelect, onToggle, toggleLabel, action, search, empty }: TreeNavProps) {
   const headingId = useId();
   return (
@@ -50,7 +53,7 @@ export function TreeNav({ label, items, onSelect, onToggle, toggleLabel, action,
             aria-label={search.label}
             placeholder={search.label}
             value={search.value}
-            className="h-7 w-full min-w-0 rounded-md border border-control bg-surface ps-7 pe-2 text-sm text-fg outline-none transition placeholder:text-zinc-400 hover:border-line-strong focus:border-focus focus:outline-2 focus:-outline-offset-1 focus:outline-focus"
+            className="h-7 w-full min-w-0 rounded-md border border-control bg-surface ps-7 pe-2 text-sm text-fg outline-none max-lg:h-tap max-lg:ps-8 max-lg:text-lg transition placeholder:text-zinc-400 hover:border-line-strong focus:border-focus focus:outline-2 focus:-outline-offset-1 focus:outline-focus"
             onChange={(event) => search.onChange(event.currentTarget.value)}
           />
         </span>
@@ -63,7 +66,7 @@ export function TreeNav({ label, items, onSelect, onToggle, toggleLabel, action,
             <li
               key={item.id}
               className={cn(
-                "flex h-[30px] min-w-0 items-center gap-0.5 rounded-md pe-2 text-base text-fg-muted transition hover:bg-todo-bg hover:text-fg",
+                "flex h-[30px] min-w-0 items-center gap-0.5 rounded-md pe-2 text-base text-fg-muted transition hover:bg-todo-bg hover:text-fg max-lg:h-tap max-lg:text-[15px]",
                 item.active && "bg-muted font-medium text-fg hover:bg-muted",
               )}
               // Indent by depth (16px a level); the start padding also leaves room for the toggle.
@@ -74,7 +77,7 @@ export function TreeNav({ label, items, onSelect, onToggle, toggleLabel, action,
                   type="button"
                   aria-expanded={item.expanded}
                   aria-label={toggleLabel ? toggleLabel(item.title) : item.title}
-                  className="grid size-5 shrink-0 cursor-pointer place-items-center rounded text-fg-subtle hover:bg-line hover:text-fg"
+                  className="grid size-5 shrink-0 cursor-pointer place-items-center rounded text-fg-subtle hover:bg-line hover:text-fg max-lg:size-tap"
                   onClick={() => onToggle(item.id)}
                 >
                   <ChevronRight
@@ -83,7 +86,7 @@ export function TreeNav({ label, items, onSelect, onToggle, toggleLabel, action,
                   />
                 </button>
               ) : (
-                <span aria-hidden="true" className="w-5 shrink-0" />
+                <span aria-hidden="true" className="w-5 shrink-0 max-lg:w-tap" />
               )}
               <button
                 type="button"

@@ -6,6 +6,7 @@ export const taskDetailJa = {
   links: "リンク",
   attachments: "添付",
   details: "詳細",
+  allProperties: "すべてのプロパティ",
   backToTasks: "タスク一覧に戻る",
   notFound: "このプロジェクトにそのタスクは見つかりませんでした。",
   openPage: "ページで開く",

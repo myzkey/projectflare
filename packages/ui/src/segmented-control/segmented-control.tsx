@@ -28,7 +28,7 @@ export function SegmentedItem({ children, icon, active, onClick }: SegmentedItem
       type="button"
       aria-pressed={active}
       className={cn(
-        "inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-[5px] px-2.5 text-sm font-medium whitespace-nowrap text-fg-muted transition hover:text-fg [&_svg]:size-3.5",
+        "inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-[5px] px-2.5 text-sm font-medium whitespace-nowrap text-fg-muted transition hover:text-fg max-md:h-10 max-md:px-3 max-md:text-base [&_svg]:size-3.5",
         active && "bg-surface text-fg shadow-[0_1px_2px_rgb(28_28_26/0.12)]",
       )}
       onClick={onClick}

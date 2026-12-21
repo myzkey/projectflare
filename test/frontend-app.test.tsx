@@ -512,20 +512,22 @@ describe("React app", () => {
     expect(screen.getByRole("figure", { name: "Gantt chart" })).toBeTruthy();
   });
 
-  it("offers a menu and a bottom tab bar for small screens", async () => {
+  it("offers a bottom tab bar for small screens: my tasks, projects, search and the inbox", async () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
-    const openMenu = screen.getAllByRole("button", { name: "Menu" })[0];
-    expect(openMenu.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(openMenu);
-    expect(openMenu.getAttribute("aria-expanded")).toBe("true");
-
-    const bottomBar = screen.getByRole("navigation", { name: "Menu" });
-    fireEvent.click(within(bottomBar).getByRole("button", { name: "Gantt" }));
-    expect(window.location.pathname).toBe("/projects/mvp/gantt");
-    // Going to another page closes the menu.
-    expect(openMenu.getAttribute("aria-expanded")).toBe("false");
+    const bottomBar = screen.getByRole("navigation", { name: "Main menu" });
+    // Inside a project, "Projects" is the current tab.
+    expect(within(bottomBar).getByRole("button", { name: "Projects" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(within(bottomBar).getByRole("button", { name: "Search" }));
+    expect(await screen.findByRole("combobox", { name: "Search or jump to" })).toBeTruthy();
+    expect(within(bottomBar).getByRole("button", { name: "Search" }).getAttribute("aria-current")).toBe("page");
+    // Going to another page from the tab bar closes the search.
+    fireEvent.click(within(bottomBar).getByRole("button", { name: "My tasks" }));
+    expect(window.location.pathname).toBe("/my-tasks");
+    expect(screen.queryByRole("combobox", { name: "Search or jump to" })).toBeNull();
+    fireEvent.click(within(bottomBar).getByRole("button", { name: "Inbox" }));
+    expect(window.location.pathname).toBe("/inbox");
   });
 
   it("lists the projects in the sidebar and their pages as tabs in the header", async () => {
@@ -566,16 +568,21 @@ describe("React app", () => {
     expect(screen.queryByRole("combobox", { name: "Search or jump to" })).toBeNull();
   });
 
-  it("opens the selected project from /projects, which has no page of its own", async () => {
-    window.history.replaceState(null, "", "/projects");
+  it("opens the selected project from /, and lists every project on /projects", async () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP", level: 1 })).toBeTruthy();
     await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp"));
-    // Projects are picked in the sidebar; there is no "Projects" page in the navigation.
+    // Projects are picked in the sidebar (or on /projects); they are not among the project's pages.
     expect(
       within(screen.getByRole("navigation", { name: "Primary" })).queryByRole("button", { name: /Projects/ }),
     ).toBeNull();
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "Main menu" })).getByRole("button", { name: "Projects" }),
+    );
+    expect(window.location.pathname).toBe("/projects");
+    expect(await screen.findByRole("heading", { name: "Projects", level: 1 })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Primary" })).toBeNull();
   });
 
   it("switches the UI language to Japanese", async () => {

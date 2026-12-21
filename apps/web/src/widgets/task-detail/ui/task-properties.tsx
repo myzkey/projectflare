@@ -96,11 +96,12 @@ export function TaskProperties({ task, onOpenTask }: { task: Task; onOpenTask(id
     { label: taskT("field.status"), value: <StatusSelect task={task} readOnly={!canEdit} /> },
     { label: taskT("field.assignee"), value: assignee },
     { label: taskT("field.due"), value: date("due_on", taskT("field.due")) },
-    { label: taskT("field.start"), value: date("starts_on", taskT("field.start")) },
+    { label: taskT("field.start"), value: date("starts_on", taskT("field.start")), secondary: true },
     { label: taskT("field.priority"), value: <PrioritySelect task={task} readOnly={!canEdit} /> },
-    { label: taskT("field.tags"), value: task.tags.length ? <TagList items={task.tags} /> : none },
+    { label: taskT("field.tags"), value: task.tags.length ? <TagList items={task.tags} /> : none, secondary: true },
     {
       label: taskT("field.milestone"),
+      secondary: true,
       value: task.milestone_name ? (
         <Text>
           {task.milestone_due_on
@@ -111,9 +112,14 @@ export function TaskProperties({ task, onOpenTask }: { task: Task; onOpenTask(id
         none
       ),
     },
-    { label: taskT("field.category"), value: task.category_name ? <Text>{task.category_name}</Text> : none },
+    {
+      label: taskT("field.category"),
+      value: task.category_name ? <Text>{task.category_name}</Text> : none,
+      secondary: true,
+    },
     {
       label: taskT("field.progress"),
+      secondary: true,
       value: (
         <Inline gap="sm">
           <MiniProgress value={task.progress} width="short" color="var(--color-doing)" />
@@ -125,11 +131,13 @@ export function TaskProperties({ task, onOpenTask }: { task: Task; onOpenTask(id
       ? [
           {
             label: taskT("field.parent"),
+            secondary: true,
             value: <TextButton onClick={() => onOpenTask(parent.id)}>{parent.title}</TextButton>,
           },
         ]
       : []),
   ];
 
-  return <PropertyList label={t("details")} items={items} />;
+  // Phones show status, assignee, due date and priority; the rest wait behind "All properties".
+  return <PropertyList label={t("details")} items={items} moreLabel={t("allProperties")} />;
 }

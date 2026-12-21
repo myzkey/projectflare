@@ -26,4 +26,7 @@ export const ganttEn = {
   },
   legend: "Legend",
   weekend: "Weekend",
+  previous: "Earlier dates",
+  next: "Later dates",
+  landscape: "Rotate to landscape to see more dates",
 } as const satisfies TranslationOf<typeof ganttJa>;

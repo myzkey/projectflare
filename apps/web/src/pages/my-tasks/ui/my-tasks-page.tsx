@@ -1,5 +1,6 @@
 import {
   Button,
+  ChoiceList,
   DayBars,
   EmptyState,
   GroupSection,
@@ -12,6 +13,8 @@ import {
   SegmentedControl,
   SegmentedItem,
   Select,
+  Sheet,
+  ShowOn,
   SplitLayout,
   Stack,
   Swatch,
@@ -24,8 +27,9 @@ import {
   TableRow,
   Text,
   Toast,
+  ToolbarButton,
 } from "@projectflare/ui";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, ListFilter } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { type ReactNode, useMemo, useState } from "react";
 import { useWorkspaceMembers } from "@/entities/member";
@@ -80,6 +84,8 @@ export function MyTasksPage() {
   const [projectId, setProjectId] = useQueryState("project", parseAsString.withDefault(""));
   const [grouping, setGrouping] = useQueryState("group", parseAsStringLiteral(groupings).withDefault("due"));
   const { tasks, truncated, isPending } = useWorkspaceTasks(workspaceId, { assignee, status });
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilters = Number(status !== "open") + Number(assignee !== "me") + Number(Boolean(projectId));
   const shown = useMemo(
     () => (projectId ? tasks.filter((task) => task.project_id === projectId) : tasks),
     [tasks, projectId],
@@ -113,44 +119,110 @@ export function MyTasksPage() {
             </SegmentedItem>
           ))}
         </SegmentedControl>
-        <SegmentedControl label={t("status")}>
-          {statuses.map((value) => (
-            <SegmentedItem key={value} active={status === value} onClick={() => void setStatus(value)}>
-              {t(value)}
-            </SegmentedItem>
-          ))}
-        </SegmentedControl>
-        <Select
-          aria-label={t("assignee")}
-          value={assignee}
-          onChange={(event) => void setAssignee(event.currentTarget.value)}
-        >
-          <option value="me">{t("me")}</option>
-          <option value="any">{t("anyone")}</option>
-          {members.map((member) => (
-            <option key={member.user_id} value={member.user_id}>
-              {member.name || member.email}
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label={t("project")}
-          value={projectId}
-          onChange={(event) => void setProjectId(event.currentTarget.value || null)}
-        >
-          <option value="">{t("allProjects")}</option>
-          {projects.map((project) => (
-            <option key={project.id} value={project.id}>
-              {project.name}
-            </option>
-          ))}
-        </Select>
-        <Text size="xs" tone="subtle" numeric={true}>
-          {t("count", { count: shown.length })}
-        </Text>
+        {/* Phones: whose tasks, which state and project are chosen in a sheet. */}
+        <ShowOn on={["phone"]}>
+          <ToolbarButton
+            label={t("filters")}
+            icon={<ListFilter aria-hidden />}
+            text={t("filters")}
+            count={activeFilters}
+            onClick={() => setFiltersOpen(true)}
+          />
+        </ShowOn>
+        <ShowOn on={["tablet", "desktop"]}>
+          <SegmentedControl label={t("status")}>
+            {statuses.map((value) => (
+              <SegmentedItem key={value} active={status === value} onClick={() => void setStatus(value)}>
+                {t(value)}
+              </SegmentedItem>
+            ))}
+          </SegmentedControl>
+          <Select
+            aria-label={t("assignee")}
+            value={assignee}
+            onChange={(event) => void setAssignee(event.currentTarget.value)}
+          >
+            <option value="me">{t("me")}</option>
+            <option value="any">{t("anyone")}</option>
+            {members.map((member) => (
+              <option key={member.user_id} value={member.user_id}>
+                {member.name || member.email}
+              </option>
+            ))}
+          </Select>
+          <Select
+            aria-label={t("project")}
+            value={projectId}
+            onChange={(event) => void setProjectId(event.currentTarget.value || null)}
+          >
+            <option value="">{t("allProjects")}</option>
+            {projects.map((project) => (
+              <option key={project.id} value={project.id}>
+                {project.name}
+              </option>
+            ))}
+          </Select>
+          <Text size="xs" tone="subtle" numeric={true}>
+            {t("count", { count: shown.length })}
+          </Text>
+        </ShowOn>
       </Inline>
 
+      <Sheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title={t("filters")}
+        closeLabel={t("close")}
+        footer={
+          <Button fullWidth={true} onClick={() => setFiltersOpen(false)}>
+            {t("showResults", { count: shown.length })}
+          </Button>
+        }
+      >
+        <Stack gap="lg">
+          <ChoiceList
+            variant="chips"
+            label={t("status")}
+            value={status}
+            options={statuses.map((value) => ({ value, label: t(value) }))}
+            onChange={(value) => void setStatus(value as (typeof statuses)[number])}
+          />
+          <ChoiceList
+            label={t("assignee")}
+            value={assignee}
+            options={[
+              { value: "me", label: t("me") },
+              { value: "any", label: t("anyone") },
+              ...members.map((member) => ({ value: member.user_id, label: member.name || member.email })),
+            ]}
+            onChange={(value) => void setAssignee(value)}
+          />
+          <ChoiceList
+            label={t("project")}
+            value={projectId}
+            options={[
+              { value: "", label: t("allProjects") },
+              ...projects.map((project) => ({
+                value: project.id,
+                label: project.name,
+                leading: <Swatch color={projectColor(project.id)} size="sm" />,
+              })),
+            ]}
+            onChange={(value) => void setProjectId(value || null)}
+          />
+        </Stack>
+      </Sheet>
+
       <SplitLayout
+        pairAside={true}
+        lead={
+          <KpiStrip label={t("summary")}>
+            <KpiItem label={t("kpi.overdue")} value={count("overdue")} unit={t("tasksUnit")} tone="danger" />
+            <KpiItem label={t("kpi.today")} value={count("today")} unit={t("tasksUnit")} tone="brand" />
+            <KpiItem label={t("kpi.week")} value={count("today") + count("week")} unit={t("tasksUnit")} />
+            <KpiItem label={t("kpi.noDate")} value={count("noDate")} unit={t("tasksUnit")} />
+          </KpiStrip>
+        }
         aside={
           <>
             <Panel title={t("weekTitle")}>
@@ -172,13 +244,6 @@ export function MyTasksPage() {
           </>
         }
       >
-        <KpiStrip label={t("summary")}>
-          <KpiItem label={t("kpi.overdue")} value={count("overdue")} unit={t("tasksUnit")} tone="danger" />
-          <KpiItem label={t("kpi.today")} value={count("today")} unit={t("tasksUnit")} tone="brand" />
-          <KpiItem label={t("kpi.week")} value={count("today") + count("week")} unit={t("tasksUnit")} />
-          <KpiItem label={t("kpi.noDate")} value={count("noDate")} unit={t("tasksUnit")} />
-        </KpiStrip>
-
         {truncated && (
           <Toast tone="warning" live={true}>
             {t("truncated")}
@@ -244,11 +309,11 @@ function TaskTable(props: {
   const { t } = useAppTranslation(myTasksNs);
   const { t: taskT } = useAppTranslation(taskNs);
   return (
-    <Table label={props.label}>
+    <Table label={props.label} cards={true}>
       <TableHead>
         <TableHeaderCell primary={true}>{taskT("field.title")}</TableHeaderCell>
         {props.showProject && (
-          <TableHeaderCell width="md" hideWhenNarrow="sm">
+          <TableHeaderCell width="md" hideWhenNarrow="sm" tablet={false}>
             {t("project")}
           </TableHeaderCell>
         )}
@@ -273,17 +338,19 @@ function TaskTable(props: {
                 <RowTitle
                   title={task.title}
                   onClick={() => navigate({ view: "task", projectId: task.project_id, taskId: task.id })}
-                />
+                >
+                  {/* Tablets have no project column: the project goes under the title. */}
+                  {props.showProject && (
+                    <ShowOn on={["tablet"]} inline={true}>
+                      <ProjectName id={task.project_id} name={props.projectName(task.project_id)} />
+                    </ShowOn>
+                  )}
+                </RowTitle>
               </Inline>
             </TableCell>
             {props.showProject && (
-              <TableCell hideWhenNarrow="sm" title={props.projectName(task.project_id)}>
-                <Inline gap="sm">
-                  <Swatch color={projectColor(task.project_id)} size="sm" />
-                  <Text size="xs" tone="muted" truncate={true}>
-                    {props.projectName(task.project_id)}
-                  </Text>
-                </Inline>
+              <TableCell hideWhenNarrow="sm" tablet={false} card="fill" title={props.projectName(task.project_id)}>
+                <ProjectName id={task.project_id} name={props.projectName(task.project_id)} />
               </TableCell>
             )}
             <TableCell>
@@ -292,7 +359,7 @@ function TaskTable(props: {
             <TableCell>
               <DueDate value={task.due_on} state={dueStates[dueGroupOf(task)]} />
             </TableCell>
-            <TableCell tight={true} hideWhenNarrow="sm">
+            <TableCell tight={true} hideWhenNarrow="sm" card="icon">
               <PrioritySelect task={task} />
             </TableCell>
             {props.showAssignee && (
@@ -310,5 +377,17 @@ function TaskTable(props: {
         ))}
       </TableBody>
     </Table>
+  );
+}
+
+/** A project's colour and name, cut short when it does not fit. */
+function ProjectName({ id, name }: { id: string; name: string }) {
+  return (
+    <Inline gap="sm">
+      <Swatch color={projectColor(id)} size="sm" />
+      <Text size="xs" tone="muted" truncate={true}>
+        {name}
+      </Text>
+    </Inline>
   );
 }

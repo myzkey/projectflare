@@ -8,9 +8,10 @@ const variantClass = {
   danger: "border-[#f1c4be] bg-surface text-danger hover:bg-danger-bg",
 } as const;
 
+/** Phones: an invisible margin around the button makes it 44px to tap without changing how it looks. */
 const sizeClass = {
-  sm: "h-7 gap-1.5 px-2.5 text-sm [&_svg]:size-3.5",
-  md: "h-8 gap-1.5 px-3 text-base [&_svg]:size-[15px]",
+  sm: "h-7 gap-1.5 px-2.5 text-sm max-md:after:-inset-2 [&_svg]:size-3.5",
+  md: "h-8 gap-1.5 px-3 text-base max-md:after:-inset-1.5 [&_svg]:size-[15px]",
 } as const;
 
 export type ButtonVariant = keyof typeof variantClass;
@@ -27,7 +28,7 @@ export type ButtonProps = Omit<ComponentProps<"button">, "className" | "style" |
 };
 
 export const buttonBaseClass =
-  "inline-flex max-w-full min-w-0 shrink-0 cursor-pointer items-center justify-center rounded-md border leading-none font-medium whitespace-nowrap transition disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0";
+  "relative max-md:after:absolute inline-flex max-w-full min-w-0 shrink-0 cursor-pointer items-center justify-center rounded-md border leading-none font-medium whitespace-nowrap transition disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0";
 
 export function Button({
   children,

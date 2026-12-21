@@ -13,6 +13,7 @@ import { MembersPage } from "@/pages/members";
 import { OverviewPage } from "@/pages/overview";
 import { PlanPage } from "@/pages/plan";
 import { PluginsPage } from "@/pages/plugins";
+import { ProjectsPage } from "@/pages/projects";
 import { SettingsPage } from "@/pages/settings";
 import { TaskFormPage, TaskPage } from "@/pages/task";
 import { BoardPage, TasksPage } from "@/pages/tasks";
@@ -33,7 +34,10 @@ const headerActions: Partial<Record<View, HeaderAction>> = {
   task: "newTask",
 };
 
-/** Picks the page from the path. "/" and unknown projects go to the project opened last (or the first), keeping the page. */
+/**
+ * Picks the page from the path. "/" and unknown projects go to the project opened last (or the first), keeping the
+ * page; "/projects" lists them all.
+ */
 export function AppRouter() {
   const { t } = useAppTranslation(commonNs);
   const route = useRoute();
@@ -51,7 +55,8 @@ export function AppRouter() {
     route.view === "inbox" ||
     route.view === "invite" ||
     route.view === "account" ||
-    route.view === "newProject";
+    route.view === "newProject" ||
+    route.view === "projects";
 
   useEffect(() => {
     if (isPending || projectless || !fallback) return;
@@ -72,6 +77,7 @@ export function AppRouter() {
       {route.view === "myTasks" && <MyTasksPage />}
       {route.view === "roadmap" && <RoadmapPage />}
       {route.view === "inbox" && <InboxPage />}
+      {route.view === "projects" && <ProjectsPage />}
       {route.view === "settings" && <SettingsPage />}
       {route.view === "member" && route.userId && <MemberPage userId={route.userId} />}
       {route.view === "account" && <AccountPage />}

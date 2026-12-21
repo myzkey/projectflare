@@ -1,6 +1,9 @@
 import { ChevronRight } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { createContext, type CSSProperties, type ReactNode, useContext } from "react";
 import { cn } from "../lib/cn";
+
+/** Whether the table turns into card rows on phones (see <Table cards>). */
+const CardsContext = createContext(false);
 
 /**
  * Columns can be hidden when the table's own container is narrow.
@@ -22,21 +25,29 @@ const widthClass = {
   lg: "w-36",
 } as const;
 
-export function Table({ children, label }: { children: ReactNode; label?: string }) {
+/**
+ * A table of rows. With `cards`, each row becomes a card of two lines on phones (docs/design.md, "Responsive"):
+ * the primary cell (a checkbox first, then the title) on the first line, the other cells side by side on the
+ * second, without the column headings. Cells choose whether they show there (`card`).
+ */
+export function Table({ children, label, cards = false }: { children: ReactNode; label?: string; cards?: boolean }) {
   return (
-    <div className="@container">
-      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table aria-label={label} className="w-full border-collapse text-base @xl:min-w-[560px]">
-          {children}
-        </table>
+    <CardsContext.Provider value={cards}>
+      <div className="@container">
+        <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+          <table aria-label={label} className="w-full border-collapse text-base @xl:min-w-[560px]">
+            {children}
+          </table>
+        </div>
       </div>
-    </div>
+    </CardsContext.Provider>
   );
 }
 
 export function TableHead({ children }: { children: ReactNode }) {
+  const cards = useContext(CardsContext);
   return (
-    <thead className="bg-bg">
+    <thead className={cn("bg-bg", cards && "max-md:hidden")}>
       <tr>{children}</tr>
     </thead>
   );
@@ -46,6 +57,8 @@ export function TableHeaderCell(props: {
   children: ReactNode;
   width?: keyof typeof widthClass;
   hideWhenNarrow?: HideWhenNarrow;
+  /** False hides the column on tablets (md–lg), e.g. when its value is shown under the title there. */
+  tablet?: boolean;
   primary?: boolean;
 }) {
   return (
@@ -55,6 +68,7 @@ export function TableHeaderCell(props: {
         props.primary && "ps-4",
         props.width && widthClass[props.width],
         props.hideWhenNarrow && hideClass[props.hideWhenNarrow],
+        props.tablet === false && "md:max-lg:hidden!",
       )}
     >
       {props.children}
@@ -67,11 +81,15 @@ export function TableBody({ children }: { children: ReactNode }) {
 }
 
 export function TableRow(props: { children: ReactNode; selected?: boolean; accentColor?: string }) {
+  const cards = useContext(CardsContext);
   return (
     <tr
       aria-selected={props.selected}
       className={cn(
         "h-9 bg-surface align-middle transition-colors hover:bg-[#fafaf8]",
+        // A card: the second line starts under the title, after the checkbox (44px tap area, see <RowCheckbox>).
+        cards &&
+          "max-md:flex max-md:h-auto max-md:min-h-16 max-md:flex-wrap max-md:items-center max-md:gap-x-2.5 max-md:gap-y-1.5 max-md:py-2.5 max-md:ps-13 max-md:pe-3",
         props.selected && "bg-selected hover:bg-selected",
       )}
       style={props.accentColor ? ({ "--row-accent": props.accentColor } as CSSProperties) : undefined}
@@ -88,17 +106,35 @@ export function TableCell(props: {
   /** With `primary`: false leaves out the accent bar. */
   accent?: boolean;
   hideWhenNarrow?: HideWhenNarrow;
+  /** False hides the cell on tablets (md–lg), like its <TableHeaderCell>. */
+  tablet?: boolean;
+  /**
+   * In a <Table cards> on phones: false leaves the cell out of the card's second line; "fill" lets it take the room
+   * the other cells leave (cut short to fit) instead of pushing them onto another line, e.g. for names; "icon"
+   * shows only the icon of an icon-led select in the cell (e.g. priority bars), the select still covering it.
+   */
+  card?: boolean | "fill" | "icon";
   tight?: boolean;
   /** The full text, shown as a tooltip when the cell's content is cut short. */
   title?: string;
 }) {
+  const cards = useContext(CardsContext);
   if (props.primary) {
     return (
-      <td className={cn("relative w-full max-w-0 py-1.5 pe-3", props.accent === false ? "ps-3" : "ps-4")}>
+      <td
+        className={cn(
+          "relative w-full max-w-0 py-1.5 pe-3",
+          props.accent === false ? "ps-3" : "ps-4",
+          cards && "max-md:-ms-10 max-md:w-auto max-md:max-w-none max-md:basis-[calc(100%+2.5rem)] max-md:p-0",
+        )}
+      >
         {props.accent !== false && (
           <span
             aria-hidden
-            className="absolute inset-y-2 start-0 w-[3px] rounded-e bg-(--row-accent,var(--color-line-strong))"
+            className={cn(
+              "absolute inset-y-2 start-0 w-[3px] rounded-e bg-(--row-accent,var(--color-line-strong))",
+              cards && "max-md:hidden",
+            )}
           />
         )}
         {props.children}
@@ -112,6 +148,15 @@ export function TableCell(props: {
         "max-w-32 py-1.5 text-base whitespace-nowrap text-fg-muted",
         props.tight ? "px-1.5" : "px-2 @xl:px-3",
         props.hideWhenNarrow && hideClass[props.hideWhenNarrow],
+        props.tablet === false && "md:max-lg:hidden!",
+        cards &&
+          (props.card === false
+            ? "max-md:hidden!"
+            : "max-md:inline-flex! max-md:max-w-full max-md:min-w-0 max-md:items-center max-md:p-0"),
+        cards && props.card === "fill" && "max-md:min-w-14 max-md:grow max-md:basis-0",
+        cards &&
+          props.card === "icon" &&
+          "max-md:[&_select]:absolute max-md:[&_select]:inset-0 max-md:[&_select]:w-full max-md:[&_select]:opacity-0",
       )}
     >
       {props.children}
@@ -161,7 +206,8 @@ export function RowTitle(props: {
         <span
           title={props.title}
           className={cn(
-            "truncate font-medium text-fg hover:underline hover:underline-offset-2",
+            // Phones show up to two lines of the title (docs/design.md, "Responsive").
+            "truncate font-medium text-fg hover:underline hover:underline-offset-2 max-md:line-clamp-2 max-md:text-md max-md:whitespace-normal max-md:[overflow-wrap:anywhere]",
             props.active && "underline underline-offset-2",
           )}
         >

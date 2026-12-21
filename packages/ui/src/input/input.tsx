@@ -18,7 +18,7 @@ export function Input({ width = "full", ...props }: InputProps) {
     <input
       className={cn(
         fieldClass,
-        "h-8",
+        "h-8 max-md:h-tap",
         props.type !== "file" && props.type !== "color" && "read-only:bg-bg read-only:text-fg-muted",
         widthClass[width],
         props.type === "color" && "w-10 shrink-0 cursor-pointer p-1",

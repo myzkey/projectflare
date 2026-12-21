@@ -31,16 +31,16 @@ export function Toast({ tone = "success", children, action, actions, live = fals
     <div
       role={live ? "status" : undefined}
       className={cn(
-        "mb-4 flex min-h-10 min-w-0 items-center gap-2.5 rounded-lg border py-1.5 ps-3 pe-1.5 text-base",
+        "mb-4 flex min-h-10 min-w-0 items-center gap-2.5 max-md:flex-wrap rounded-lg border py-1.5 ps-3 pe-1.5 text-base",
         toneClass[tone],
       )}
     >
       <Icon aria-hidden="true" className="size-4 shrink-0" />
-      <div className="min-w-0 flex-1 text-fg">{children}</div>
+      <div className="min-w-0 flex-1 text-fg max-md:min-w-[12rem]">{children}</div>
       {action && (
         <button
           type="button"
-          className="h-7 shrink-0 cursor-pointer rounded-md px-2.5 text-sm font-medium whitespace-nowrap text-fg hover:bg-black/5"
+          className="h-7 shrink-0 cursor-pointer rounded-md px-2.5 max-md:h-tap text-sm font-medium whitespace-nowrap text-fg hover:bg-black/5"
           onClick={action.onClick}
         >
           {action.label}

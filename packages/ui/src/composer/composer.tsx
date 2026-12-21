@@ -17,7 +17,10 @@ export type ComposerProps = {
   "aria-label"?: string;
 };
 
-/** A message box, as used for comments. ⌘ Enter or Ctrl Enter submits it from anywhere inside. */
+/**
+ * A message box, as used for comments. ⌘ Enter or Ctrl Enter submits it from anywhere inside. Phones leave out the
+ * avatar and the shortcut hint, and give the text 16px and the buttons 44px.
+ */
 export function Composer({ onSubmit, avatar, fields, start, hint, children, end, ...rest }: ComposerProps) {
   return (
     // ⌘ Enter from any field inside submits; the form's own buttons stay the way to do it without a keyboard.
@@ -32,14 +35,16 @@ export function Composer({ onSubmit, avatar, fields, start, hint, children, end,
         event.currentTarget.requestSubmit();
       }}
     >
-      {avatar && <span className="mt-1 shrink-0">{avatar}</span>}
+      {avatar && <span className="mt-1 shrink-0 max-md:hidden">{avatar}</span>}
       <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-2">
         {fields && <div className="flex min-w-0 flex-wrap items-center gap-2">{fields}</div>}
-        {children}
-        <div className="flex min-w-0 items-center gap-1">
+        <div className="min-w-0 max-md:text-lg max-md:[&_[contenteditable]]:text-lg">{children}</div>
+        <div className="flex min-w-0 items-center gap-1 max-md:[&_button]:min-h-tap max-md:[&_button]:min-w-tap">
           {start}
-          {hint && <span className="ms-auto me-1.5 text-xs whitespace-nowrap text-fg-subtle">{hint}</span>}
-          <span className={hint ? "shrink-0" : "ms-auto shrink-0"}>{end}</span>
+          {hint && (
+            <span className="ms-auto me-1.5 text-xs whitespace-nowrap text-fg-subtle max-md:hidden">{hint}</span>
+          )}
+          <span className={hint ? "shrink-0 max-md:ms-auto" : "ms-auto shrink-0"}>{end}</span>
         </div>
       </div>
     </form>

@@ -35,7 +35,9 @@ export type SidePanelProps = {
 };
 
 /**
- * A non-modal panel for <SidePanelLayout>: the page beside it stays usable, and Escape closes it.
+ * A non-modal panel for <SidePanelLayout>: the page beside it stays usable, and Escape closes it. Below lg it is a
+ * sheet over the page (docs/design.md, "Responsive"): the whole screen on phones, 520px wide over a dimmed page on
+ * tablets (a tap on the page closes it), with 44px buttons and the footer above the safe area.
  */
 export function SidePanel({ label, eyebrow, actions, closeLabel, onClose, footer, children }: SidePanelProps) {
   const ref = useRef<HTMLDivElement>(null);
@@ -61,35 +63,43 @@ export function SidePanel({ label, eyebrow, actions, closeLabel, onClose, footer
   }, [label]);
 
   return (
-    <div
-      ref={ref}
-      // A docked panel, not a modal dialog: the list beside it stays usable.
-      // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-      role="dialog"
-      aria-label={label}
-      className="fixed inset-y-0 end-0 z-40 flex w-full max-w-xl min-w-0 flex-col border-s border-line bg-surface shadow-panel lg:sticky lg:top-4 lg:z-auto lg:max-h-[calc(100dvh-2rem)] lg:max-w-none lg:rounded-[10px] lg:border"
-    >
-      <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line-soft ps-5 pe-3">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-fg-subtle">{eyebrow}</div>
-        <div className="flex shrink-0 items-center gap-0.5">
-          {actions}
-          <button
-            type="button"
-            aria-label={closeLabel}
-            title={closeLabel}
-            className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-muted transition hover:bg-todo-bg hover:text-fg"
-            onClick={onClose}
-          >
-            <X aria-hidden className="size-4" />
-          </button>
+    <>
+      <div aria-hidden className="fixed inset-0 z-50 bg-ink/40 max-md:hidden lg:hidden" onClick={onClose} />
+      <div
+        ref={ref}
+        // A docked panel, not a modal dialog: the list beside it stays usable.
+        // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+        role="dialog"
+        aria-label={label}
+        className="fixed inset-y-0 end-0 z-50 flex w-full min-w-0 flex-col bg-surface md:w-[520px] md:border-s md:border-line md:shadow-panel lg:sticky lg:top-4 lg:z-auto lg:max-h-[calc(100dvh-2rem)] lg:w-auto lg:rounded-[10px] lg:border"
+      >
+        <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line-soft ps-5 pe-3 max-lg:h-14 max-lg:ps-4 max-lg:pe-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-fg-subtle">{eyebrow}</div>
+          <div className="flex shrink-0 items-center gap-0.5 max-lg:[&_button]:size-tap">
+            {actions}
+            <button
+              type="button"
+              aria-label={closeLabel}
+              title={closeLabel}
+              className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-muted transition hover:bg-todo-bg hover:text-fg"
+              onClick={onClose}
+            >
+              <X aria-hidden className="size-4" />
+            </button>
+          </div>
+        </header>
+        <div
+          data-side-panel-body=""
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5 max-md:px-4 max-md:pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+        >
+          {children}
         </div>
-      </header>
-      <div data-side-panel-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
-        {children}
+        {footer && (
+          <div className="shrink-0 border-t border-line-soft bg-[#fcfcfb] px-4 py-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:rounded-b-[10px]">
+            {footer}
+          </div>
+        )}
       </div>
-      {footer && (
-        <div className="shrink-0 border-t border-line-soft bg-[#fcfcfb] px-4 py-3 lg:rounded-b-[10px]">{footer}</div>
-      )}
-    </div>
+    </>
   );
 }
