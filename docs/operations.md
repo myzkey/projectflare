@@ -8,7 +8,7 @@
 {
   "ok": true,
   "service": "projectflare",
-  "version": "0.1.0+3f2a9c1d0e4b",
+  "version": "0.0.1+3f2a9c1d0e4b",
   "build": "3f2a9c1d0e4b",
   "channel": "stable",
   "deployedAt": "2026-12-01T03:24:00Z",
