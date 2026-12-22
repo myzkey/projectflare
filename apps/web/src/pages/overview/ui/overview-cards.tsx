@@ -75,6 +75,13 @@ export function MilestonesCard(props: {
                 meta={when(milestone.due)}
                 progress={share}
                 color={share === 100 ? "var(--color-done)" : color}
+                label={t("openMilestoneTasks")}
+                onClick={() =>
+                  navigate(
+                    { view: "tasks", projectId, taskId: null },
+                    { search: `?milestone=${encodeURIComponent(milestone.id)}` },
+                  )
+                }
               />
             );
           })}

@@ -146,8 +146,42 @@ export function BottomNavItem(props: {
   );
 }
 
+/**
+ * The notifications bell at the end of a page's header, with the unread count over it. Not on phones, whose tab bar
+ * has the same bell.
+ */
+export function NotificationButton(props: {
+  icon: ReactNode;
+  label: string;
+  /** Unread notifications; nothing is shown for 0. */
+  count: number;
+  /** What the count is, read out after the label ("3 unread"). */
+  countLabel?: string;
+  active?: boolean;
+  onClick(): void;
+}) {
+  const badged = props.count > 0;
+  const name = badged && props.countLabel ? `${props.label} (${props.countLabel})` : props.label;
+  return (
+    <button
+      type="button"
+      aria-label={name}
+      title={name}
+      aria-current={props.active ? "page" : undefined}
+      onClick={props.onClick}
+      className={cn(
+        "relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-muted transition hover:bg-hover hover:text-fg focus-visible:ring-3 focus-visible:ring-focus/40 focus-visible:outline-none max-md:hidden [&_svg]:size-[18px]",
+        props.active && "bg-hover text-fg",
+      )}
+    >
+      {props.icon}
+      {badged && <CountBadge count={props.count} placement="button" />}
+    </button>
+  );
+}
+
 /** A small red count over an icon. Hidden from screen readers, which read the count with the label. */
-function CountBadge({ count, placement }: { count: number; placement: "tab" | "rail" }) {
+function CountBadge({ count, placement }: { count: number; placement: "tab" | "rail" | "button" }) {
   return (
     <span
       aria-hidden
@@ -155,7 +189,9 @@ function CountBadge({ count, placement }: { count: number; placement: "tab" | "r
         "absolute grid h-4 min-w-4 place-items-center rounded-full bg-danger px-1 text-[10px] leading-none font-semibold text-white tabular-nums",
         placement === "tab"
           ? "start-[calc(50%+6px)] top-1.5"
-          : "start-6 top-1 hidden md:max-lg:grid lg:group-data-[sidebar=collapsed]/shell:grid",
+          : placement === "button"
+            ? "-end-1 -top-1"
+            : "start-6 top-1 hidden md:max-lg:grid lg:group-data-[sidebar=collapsed]/shell:grid",
       )}
     >
       {count > 99 ? "99+" : count}

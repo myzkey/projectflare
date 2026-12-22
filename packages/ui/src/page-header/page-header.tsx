@@ -53,6 +53,10 @@ export type ProjectHeaderProps = {
   title: string;
   /** The project's colour. */
   color?: string;
+  /** From tablets up, before the title in place of a colour, e.g. an organization's <Avatar>. */
+  leading?: ReactNode;
+  /** Phones only: a button before the title, such as the account's <AvatarButton>. */
+  start?: ReactNode;
   /** Beside the title, e.g. a state <Badge>. Not shown on phones. */
   badge?: ReactNode;
   actions?: ReactNode;
@@ -71,8 +75,9 @@ export type ProjectHeaderProps = {
 };
 
 /**
- * A project's bar across the top of the page: its colour, name and state, actions at the end, and its pages as
- * tabs underneath (docs/design.md, "Responsive"):
+ * The bar across the top of every page in the app. A project's has its colour, name and state, actions at the end,
+ * and its pages as tabs underneath; a page outside the projects (my tasks, settings…) has only its title and actions
+ * (docs/design.md, "Responsive"):
  * - phones: the top bar, with a back button and the name as a switcher; the tabs scroll sideways, faded at the end,
  *   and an "all" button opens them as a grid in a sheet;
  * - tablets: the first five tabs and a "more" menu;
@@ -98,6 +103,7 @@ export function ProjectHeader(props: ProjectHeaderProps) {
             <ChevronLeft size={22} />
           </button>
         )}
+        {props.start && <div className="-ms-1 shrink-0 md:hidden">{props.start}</div>}
         {/* Phones: one tappable area over the colour, the name and the ▾. From md up its children join the row. */}
         <div className="relative flex min-h-tap min-w-0 flex-1 items-center gap-2 px-1 md:contents">
           {props.color && (
@@ -116,6 +122,7 @@ export function ProjectHeader(props: ProjectHeaderProps) {
               </span>
             </>
           )}
+          {props.leading && <span className="hidden md:contents">{props.leading}</span>}
           <h1 className="min-w-0 truncate text-lg font-semibold">{props.title}</h1>
           {props.switcher && (
             <button

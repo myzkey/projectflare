@@ -9,6 +9,7 @@ export {
   NavMenu,
   NavSection,
   NavSectionAction,
+  NotificationButton,
   SearchButton,
   UserCard,
 } from "./app-shell/app-shell";

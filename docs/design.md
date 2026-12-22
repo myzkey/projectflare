@@ -88,7 +88,7 @@ Pages only fade: a transform would move the fixed drawers inside them while it r
 - Sidebar (`AppShell`): brand, search (⌘K, `CommandPalette`), my tasks, roadmap, inbox, then the projects with
   their colour and open-task count, settings and the signed-in person at the bottom.
 - A project's pages are tabs in its header (`ProjectHeader`, `HeaderTab`), with its state (on track / behind) and
-  main action. Pages outside a project use `PageHeader` (24px title, optional eyebrow and description).
+  main action. Pages outside a project use the same bar with only their title (and, on phones, the account's avatar before it). Every bar ends with the notifications bell and its unread count (`NotificationButton`), except on phones, whose tab bar has it.
 
 ## Responsive
 
