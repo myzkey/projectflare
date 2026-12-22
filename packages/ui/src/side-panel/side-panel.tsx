@@ -33,7 +33,7 @@ function useLeavingPanel(panel: ReactNode) {
  * something inside a menu or a dialog.
  */
 const interactive =
-  "a, button, input, select, textarea, label, summary, [role=button], [role=link], [role=menu], [role=menuitem], [role=listbox], [role=option], [role=tab], [role=checkbox], [role=switch], [contenteditable=true], [aria-modal=true], [draggable=true], [data-opens-item]";
+  "a, button, input, select, textarea, label, summary, [role=button], [role=link], [role=menu], [role=menuitem], [role=listbox], [role=option], [role=tab], [role=checkbox], [role=switch], [contenteditable=true], [aria-modal=true], dialog, [draggable=true], [data-opens-item]";
 
 /**
  * Docked (lg), calls `onOutsideClick` for a click outside the panel on nothing that is meant for it: the page's
@@ -241,7 +241,7 @@ export function SidePanel({
       >
         <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line-soft ps-5 pe-3 max-lg:h-14 max-lg:ps-4 max-lg:pe-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-fg-subtle">{eyebrow}</div>
-          <div className="flex shrink-0 items-center gap-0.5 max-lg:[&_button]:size-tap">
+          <div className="flex shrink-0 items-center gap-0.5 max-lg:[&>button]:min-h-tap max-lg:[&>button]:min-w-tap">
             {actions}
             <button
               type="button"
@@ -265,7 +265,7 @@ export function SidePanel({
               : step === "back"
                 ? "animate-step-back rtl:animate-step-forward"
                 : "animate-content-in",
-            "overscroll-contain px-6 py-5 max-md:px-4 max-md:pb-[max(1.25rem,env(safe-area-inset-bottom))]",
+            "overscroll-contain px-6 py-5 [--section-bleed:1.5rem] max-md:px-4 max-md:[--section-bleed:1rem] max-md:pb-[max(1.25rem,env(safe-area-inset-bottom))]",
           )}
         >
           {children}

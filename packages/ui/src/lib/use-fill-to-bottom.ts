@@ -45,3 +45,6 @@ export const fillHeight = "md:h-[calc(100dvh-var(--fill-top,13rem)-var(--fill-af
 
 /** From tablets up: at most the rest of the screen; shorter content keeps its own height. */
 export const fillMaxHeight = "md:max-h-[calc(100dvh-var(--fill-top,13rem)-var(--fill-after,0px)-1.5rem)]";
+
+/** For `useFillToBottom`: at least as tall as the room to the bottom of the screen (tablets and wider). */
+export const fillMinHeight = "md:min-h-[calc(100dvh-var(--fill-top,13rem)-var(--fill-after,0px)-1.5rem)]";

@@ -1,4 +1,3 @@
-import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { RowCheckbox } from "../row-checkbox/row-checkbox";
 import { cn } from "../lib/cn";
@@ -14,11 +13,12 @@ export function Checklist({ label, children }: { label?: string; children: React
 
 export type ChecklistItemProps = {
   title: string;
-  checked: boolean;
+  /** With `checkLabel` and `onCheckedChange`, the row starts with a checkbox; a done item is struck through. */
+  checked?: boolean;
   /** The checkbox's accessible name. */
-  checkLabel: string;
-  onCheckedChange(checked: boolean): void;
-  /** Opens the item: the rest of the row becomes one button, with a chevron at its end. */
+  checkLabel?: string;
+  onCheckedChange?(checked: boolean): void;
+  /** Opens the item: the rest of the row becomes one button. */
   onOpen?(): void;
   disabled?: boolean;
   /** Before the title, e.g. the item's key. */
@@ -27,9 +27,13 @@ export type ChecklistItemProps = {
   trailing?: ReactNode;
 };
 
+/**
+ * One row of a checklist, also used for any short list of related items (dependencies): 36px, the title taking the
+ * room left; on phones two lines, the title above its key and details.
+ */
 export function ChecklistItem({
   title,
-  checked,
+  checked = false,
   checkLabel,
   onCheckedChange,
   onOpen,
@@ -39,38 +43,46 @@ export function ChecklistItem({
 }: ChecklistItemProps) {
   const content = (
     <>
-      {eyebrow && <span className="flex shrink-0 items-center">{eyebrow}</span>}
+      {eyebrow && <span className="flex min-w-11 shrink-0 items-center">{eyebrow}</span>}
       <span
         title={title}
-        className={cn("min-w-0 flex-1 truncate text-start", checked ? "text-fg-subtle line-through" : "text-fg")}
+        className={cn(
+          "min-w-0 flex-1 truncate text-start max-md:order-first max-md:basis-full",
+          checked ? "text-fg-subtle line-through" : "text-fg",
+        )}
       >
         {title}
       </span>
-      {trailing && <span className="flex shrink-0 items-center gap-2 text-sm text-fg-subtle">{trailing}</span>}
+      {trailing && (
+        <span className="flex shrink-0 items-center gap-2 text-sm text-fg-subtle max-md:ms-auto">{trailing}</span>
+      )}
     </>
   );
+  const row =
+    "flex min-w-0 flex-1 items-center gap-x-2 gap-y-1 rounded-md px-1.5 max-md:flex-wrap max-md:py-2 min-h-9 max-md:min-h-[60px]";
   return (
-    <li className="flex min-h-9 min-w-0 items-center gap-1.5 border-b border-line-soft last:border-b-0 max-md:min-h-12 max-md:text-md">
-      <RowCheckbox
-        aria-label={checkLabel}
-        checked={checked}
-        disabled={disabled}
-        onChange={(event) => onCheckedChange(event.currentTarget.checked)}
-      />
+    <li className="flex min-w-0 items-center gap-1">
+      {checkLabel && onCheckedChange && (
+        <RowCheckbox
+          aria-label={checkLabel}
+          checked={checked}
+          disabled={disabled}
+          onChange={(event) => onCheckedChange(event.currentTarget.checked)}
+        />
+      )}
       {onOpen ? (
         <button
           type="button"
-          className="group/open -me-1.5 flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-1.5 transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus/40 focus-visible:outline-none max-md:min-h-11"
+          className={cn(
+            row,
+            "-mx-1.5 cursor-pointer transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus/40 focus-visible:outline-none",
+          )}
           onClick={onOpen}
         >
           {content}
-          <ChevronRight
-            aria-hidden
-            className="size-4 shrink-0 text-fg-subtle transition-transform group-hover/open:translate-x-0.5 group-hover/open:text-fg rtl:-scale-x-100 rtl:group-hover/open:-translate-x-0.5"
-          />
         </button>
       ) : (
-        <span className="flex min-w-0 flex-1 items-center gap-2 px-1.5">{content}</span>
+        <span className={row}>{content}</span>
       )}
     </li>
   );
