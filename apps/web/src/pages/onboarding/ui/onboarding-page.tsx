@@ -1,10 +1,10 @@
-import { Brand, Button, ChoiceList, Field, FocusScreen, Form, Inline, Input, Text } from "@projectflare/ui";
+import { Brand, Button, ChoiceList, Field, FocusScreen, Form, Inline, Input, Select, Text } from "@projectflare/ui";
 import { useState } from "react";
 import { useCreateProject, useProjects, useSession, useUpdateProfile, useUpdateWorkspace } from "@/entities/project";
 import { InviteForm } from "@/features/invite-member";
 import { useCompleteOnboarding, useOnboarding, useRemoveSampleProject } from "@/features/onboarding";
 import { ApiError } from "@/shared/api";
-import { useAppTranslation } from "@/shared/i18n";
+import { isLocale, localeNames, supportedLocales, useAppTranslation, useLocale } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { onboardingPageNs } from "../i18n";
 
@@ -20,6 +20,7 @@ type Step = "organization" | "sample" | "project" | "invite";
  */
 export function OnboardingPage() {
   const { t } = useAppTranslation(onboardingPageNs);
+  const { locale, setLocale } = useLocale();
   const { me, workspace } = useSession();
   const workspaceId = workspace?.id ?? null;
   const { onboarding } = useOnboarding(workspaceId);
@@ -32,6 +33,8 @@ export function OnboardingPage() {
   const [index, setIndex] = useState(0);
   const [keepSample, setKeepSample] = useState(true);
   const [createdProjectId, setCreatedProjectId] = useState<string | null>(null);
+  const [invited, setInvited] = useState<string[]>([]);
+  const [draftEmail, setDraftEmail] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const updateWorkspace = useUpdateWorkspace(workspaceId);
   const updateProfile = useUpdateProfile();
@@ -56,7 +59,10 @@ export function OnboardingPage() {
     setError(null);
     setIndex((current) => Math.max(current - 1, 0));
   };
-  const finish = () =>
+  const finish = () => {
+    // An address typed and never sent would otherwise be lost without a word.
+    if (step === "invite" && draftEmail) return setError(t("unsentInvite"));
+    setError(null);
     complete.mutate(undefined, {
       onSuccess: () => {
         const opened = createdProjectId ?? (keepSample ? sample?.id : null) ?? null;
@@ -65,6 +71,7 @@ export function OnboardingPage() {
       },
       onError: fail,
     });
+  };
 
   const progress = {
     step: index + 1,
@@ -119,6 +126,24 @@ export function OnboardingPage() {
             }
           }}
         >
+          {/* First, so the rest of the walk-through is read in it. Kept for this browser, like Personal settings. */}
+          <Field label={t("language")} hint={t("languageHelp")}>
+            <Select
+              value={locale}
+              onChange={(event) => {
+                const next = event.currentTarget.value;
+                if (isLocale(next)) setLocale(next);
+              }}
+            >
+              {supportedLocales
+                .filter((option) => option !== "pseudo")
+                .map((option) => (
+                  <option key={option} value={option}>
+                    {localeNames[option]}
+                  </option>
+                ))}
+            </Select>
+          </Field>
           <Field label={t("organizationName")}>
             <Input
               name="organization"
@@ -202,7 +227,18 @@ export function OnboardingPage() {
   return (
     <FocusScreen brand={brand} title={t("inviteTitle")} progress={progress} wide={true}>
       <Text tone="muted">{t("inviteHelp")}</Text>
-      <InviteForm workspaceId={workspaceId} defaultProjectId={createdProjectId} />
+      <InviteForm
+        workspaceId={workspaceId}
+        defaultProjectId={createdProjectId}
+        onDraftChange={(typed) => {
+          setDraftEmail(typed);
+          if (!typed) setError(null);
+        }}
+        onInvited={(email) => setInvited((current) => (current.includes(email) ? current : [...current, email]))}
+      />
+      {invited.length > 0 && (
+        <Text size="sm">{t("invitedSoFar", { count: invited.length, emails: invited.join(", ") })}</Text>
+      )}
       {errorText}
       {navigation({ label: t("finish"), onClick: finish })}
     </FocusScreen>

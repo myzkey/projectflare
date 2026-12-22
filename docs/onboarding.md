@@ -7,7 +7,8 @@ What a new installation and a new member see the first time, and where it is kep
 On a fresh installation the first person to sign in becomes the owner of its organization (see
 [setup-browser.md](setup-browser.md)). Before anything else they go through a few steps, each on its own screen:
 
-1. **The organization and you.** The organization's name (the starting names "ProjectFlare Demo" and "ProjectFlare"
+1. **The language, the organization and you.** The language comes first (for this browser, as in Personal settings);
+   then the organization's name (the starting names "ProjectFlare Demo" and "ProjectFlare"
    are not offered as one) and their own display name.
 2. **The sample project** (D1 installations only, which start with "Cloudflare Native MVP"): keep it to try things
    out, or remove it with its tasks, wiki pages and files and start empty.
@@ -24,12 +25,12 @@ opens as if the organization were set up.
 After the walk-through, the overview of every project shows its owners and admins a **Getting started** list of
 what is left. Each step is ticked off by what the organization shows, not by a click:
 
-| Step | Done when |
-| --- | --- |
-| Create your first project | The organization has a project other than the sample |
-| Invite your team | It has a second member, or an invitation was ever sent |
-| Get ready for updates | `DEPLOY_HOOK_URL` is set ([updates.md](updates.md)); only in the installation's own organization |
-| Remove the sample project | The sample is gone (removing it asks first, and cannot be undone) |
+| Step                      | Done when                                                                                        |
+| ------------------------- | ------------------------------------------------------------------------------------------------ |
+| Create your first project | The organization has a project other than the sample                                             |
+| Invite your team          | It has a second member, or an invitation was ever sent                                           |
+| Get ready for updates     | `DEPLOY_HOOK_URL` is set ([updates.md](updates.md)); only in the installation's own organization |
+| Remove the sample project | The sample is gone (removing it asks first, and cannot be undone)                                |
 
 The list goes away once every step is done, or for everyone when an admin hides it (`workspaces.checklist_dismissed_at`).
 
@@ -47,10 +48,10 @@ gets the walk-through or the welcome; the Getting started list still shows its a
 
 ## API
 
-| Route | Who |
-| --- | --- |
-| `GET /api/workspaces/:id/onboarding` | Members: the state, the steps and the sample project's id |
-| `POST /api/workspaces/:id/onboarding/welcome` | Members: the welcome was seen |
-| `POST /api/workspaces/:id/onboarding/complete` | Owners and admins: the walk-through is done |
-| `POST /api/workspaces/:id/onboarding/dismiss` | Owners and admins: hide Getting started |
-| `DELETE /api/workspaces/:id/sample-project` | Owners and admins: remove the sample project (`project.sample.remove`); no other project can be removed this way |
+| Route                                          | Who                                                                                                              |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `GET /api/workspaces/:id/onboarding`           | Members: the state, the steps and the sample project's id                                                        |
+| `POST /api/workspaces/:id/onboarding/welcome`  | Members: the welcome was seen                                                                                    |
+| `POST /api/workspaces/:id/onboarding/complete` | Owners and admins: the walk-through is done                                                                      |
+| `POST /api/workspaces/:id/onboarding/dismiss`  | Owners and admins: hide Getting started                                                                          |
+| `DELETE /api/workspaces/:id/sample-project`    | Owners and admins: remove the sample project (`project.sample.remove`); no other project can be removed this way |

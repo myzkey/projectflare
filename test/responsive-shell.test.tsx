@@ -209,4 +209,12 @@ describe("responsive shell", () => {
     );
     expect(window.location.pathname).toBe("/account");
   });
+
+  it("goes to the person's own tasks from the logo and organization name in the sidebar", async () => {
+    window.history.replaceState(null, "", "/projects");
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /^My tasks: ProjectFlare/ }));
+    expect(window.location.pathname).toBe("/my-tasks");
+  });
 });

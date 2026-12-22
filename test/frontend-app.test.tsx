@@ -1237,6 +1237,9 @@ describe("Onboarding", () => {
             slug: "new",
           });
         }
+        if (method === "POST" && url === "/api/workspaces/ws_demo/invitations") {
+          return reply({ status: "invited", emailSent: true, inviteUrl: null, invitation: null });
+        }
         if (method === "PATCH") return reply({ id: "ws_demo", name: "Acme", email: "local@example.com" });
         const body = responses[url as keyof typeof responses];
         return body ? reply(body) : reply({ error: "not_found" }, 404);
@@ -1256,6 +1259,15 @@ describe("Onboarding", () => {
 
     expect(await screen.findByRole("heading", { name: "Welcome to ProjectFlare" })).toBeTruthy();
     expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+    // The language comes first, and changes the walk-through at once; typed text stays.
+    fireEvent.change(screen.getByLabelText("Organization name"), { target: { value: "Acme" } });
+    fireEvent.change(screen.getByLabelText("Language"), { target: { value: "ja" } });
+    expect(await screen.findByRole("heading", { name: "ProjectFlare へようこそ" })).toBeTruthy();
+    expect((screen.getByLabelText("組織名") as HTMLInputElement).value).toBe("Acme");
+    expect(localStorage.getItem("projectflare.locale")).toBe("ja");
+    fireEvent.change(screen.getByLabelText("言語 / Language"), { target: { value: "en" } });
+    expect(await screen.findByRole("heading", { name: "Welcome to ProjectFlare" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Organization name"), { target: { value: "" } });
     // The starting name is not offered as the organization's name.
     expect((screen.getByLabelText("Organization name") as HTMLInputElement).value).toBe("");
     fireEvent.change(screen.getByLabelText("Organization name"), { target: { value: "Acme" } });
@@ -1270,6 +1282,15 @@ describe("Onboarding", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
 
     expect(await screen.findByRole("heading", { name: "Invite your team" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "How to allow them in Access" })).toBeTruthy();
+    // An address typed and not sent stops the finish, instead of being lost.
+    fireEvent.change(screen.getByLabelText("Email address to invite"), { target: { value: "sam@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+    expect(await screen.findByText(/has not been invited yet/)).toBeTruthy();
+    expect(calls).not.toContain("POST /api/workspaces/ws_demo/onboarding/complete");
+    fireEvent.click(screen.getByRole("button", { name: "Send invitation" }));
+    expect(await screen.findByText("Invited (1): sam@example.com")).toBeTruthy();
+    expect(screen.queryByText(/has not been invited yet/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Get started" }));
 
     await waitFor(() => expect(calls).toContain("POST /api/workspaces/ws_demo/onboarding/complete"));
@@ -1277,6 +1298,7 @@ describe("Onboarding", () => {
       "PATCH /api/workspaces/ws_demo",
       "DELETE /api/workspaces/ws_demo/sample-project",
       "POST /api/workspaces/ws_demo/projects",
+      "POST /api/workspaces/ws_demo/invitations",
       "POST /api/workspaces/ws_demo/onboarding/complete",
     ]);
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Invite your team" })).toBeNull());
