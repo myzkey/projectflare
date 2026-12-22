@@ -127,6 +127,10 @@
   --animate-slide-out-start: slide-out-start 260ms var(--ease-smooth) forwards;
   /* New content in a panel that stays open (another task): a short fade, nothing kept once it ends. */
   --animate-content-in: fade-in 220ms var(--ease-smooth);
+  /* An item opened from the one before it, in the same place: deeper (a subtask) comes from the end, back (its
+     parent) from the start. */
+  --animate-step-forward: step-forward 280ms var(--ease-smooth);
+  --animate-step-back: step-back 280ms var(--ease-smooth);
   /* Content that appears in place: a list opening, a notice. */
   --animate-reveal: reveal 240ms var(--ease-smooth);
   --animate-rise-in: rise-in 300ms var(--ease-smooth);
@@ -241,6 +245,18 @@
     from {
       opacity: 0;
       transform: translateY(-4px);
+    }
+  }
+  @keyframes step-forward {
+    from {
+      opacity: 0;
+      transform: translateX(32px);
+    }
+  }
+  @keyframes step-back {
+    from {
+      opacity: 0;
+      transform: translateX(-32px);
     }
   }
   @keyframes rise-in {

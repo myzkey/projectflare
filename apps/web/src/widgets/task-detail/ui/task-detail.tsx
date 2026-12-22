@@ -15,12 +15,13 @@ import {
   SplitLayout,
   Stack,
   Text,
+  TextButton,
   Loading,
   Skeleton,
   SkeletonLines,
 } from "@projectflare/ui";
-import { ArrowLeft, Copy, Link2, Maximize2, Pencil } from "lucide-react";
-import type { ReactNode } from "react";
+import { ArrowLeft, ChevronRight, Copy, Link2, Maximize2, Pencil } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments } from "@/entities/attachment";
 import { usePermissions } from "@/entities/project";
 import { taskNs, useTasks } from "@/entities/task";
@@ -75,14 +76,60 @@ function TaskActivity({ task }: { task: Task }) {
 }
 
 /** The title (its status is changed in the properties). */
-function TaskTitle({ task, withKey = false }: { task: Task; withKey?: boolean }) {
-  if (!withKey || !task.task_key) return <ItemTitle>{task.title}</ItemTitle>;
+/** The tasks a task is inside, from the outermost to its parent. */
+function ancestorsOf(task: Task, tasks: readonly Task[]): Task[] {
+  const chain: Task[] = [];
+  const seen = new Set([task.id]);
+  for (let id = task.parent_task_id; id && !seen.has(id);) {
+    seen.add(id);
+    const parent = tasks.find((candidate) => candidate.id === id);
+    if (!parent) break;
+    chain.unshift(parent);
+    id = parent.parent_task_id;
+  }
+  return chain;
+}
+
+/** Above a subtask's title: the tasks it is inside (its parent, and that one's), each a step back to it. */
+function TaskTrail({ task, onOpenTask }: { task: Task; onOpenTask(id: string): void }) {
+  const { t } = useAppTranslation(taskDetailNs);
+  const { tasks } = useTasks(task.project_id);
+  const ancestors = ancestorsOf(task, tasks);
+  if (!ancestors.length) return null;
+  return (
+    <nav aria-label={t("parentTasks")}>
+      <Inline gap="xs" wrap={true}>
+        {ancestors.map((ancestor) => (
+          <Inline key={ancestor.id} gap="xs">
+            <TextButton onClick={() => onOpenTask(ancestor.id)}>{ancestor.title}</TextButton>
+            <Text size="xs" tone="subtle">
+              <ChevronRight aria-hidden size={14} />
+            </Text>
+          </Inline>
+        ))}
+      </Inline>
+    </nav>
+  );
+}
+
+function TaskTitle({
+  task,
+  withKey = false,
+  onOpenTask,
+}: {
+  task: Task;
+  withKey?: boolean;
+  onOpenTask(id: string): void;
+}) {
   return (
     <Stack gap="xs">
-      <Inline gap="xs">
-        <IdLabel>{task.task_key}</IdLabel>
-        <CopyKeyButton taskKey={task.task_key} />
-      </Inline>
+      <TaskTrail task={task} onOpenTask={onOpenTask} />
+      {withKey && task.task_key && (
+        <Inline gap="xs">
+          <IdLabel>{task.task_key}</IdLabel>
+          <CopyKeyButton taskKey={task.task_key} />
+        </Inline>
+      )}
       <ItemTitle>{task.title}</ItemTitle>
     </Stack>
   );
@@ -111,7 +158,7 @@ function CopyKeyButton({ taskKey }: { taskKey: string }) {
 function TaskBody({ task, onOpenTask }: { task: Task; onOpenTask(id: string): void }) {
   return (
     <Stack gap="lg">
-      <TaskTitle task={task} />
+      <TaskTitle task={task} onOpenTask={onOpenTask} />
       <TaskProperties task={task} onOpenTask={onOpenTask} />
       <TaskSections task={task} onOpenTask={onOpenTask} />
       <TaskActivity task={task} />
@@ -233,7 +280,7 @@ export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
       footer={canEdit ? <CommentForm task={task} /> : undefined}
       lead={
         <Card density="roomy">
-          <TaskTitle task={task} withKey={true} />
+          <TaskTitle task={task} withKey={true} onOpenTask={props.onOpenTask} />
           <TaskSections task={task} onOpenTask={props.onOpenTask} />
         </Card>
       }
@@ -289,11 +336,23 @@ export function TaskDetailPanel(props: TaskDetailProps & { onOpenPage(): void; o
   const { t } = useAppTranslation(taskDetailNs);
   const { t: commonT } = useAppTranslation(commonNs);
   const { task } = useTask(props.projectId, props.taskId);
+  const { tasks } = useTasks(props.projectId);
   const { canEdit } = usePermissions(props.projectId);
+  // How the task now shown relates to the one before: one inside it (a subtask) comes in from the end, one it is
+  // inside (its parent, or further up) from the start.
+  const [shown, setShown] = useState<{ id: string | null; step: "forward" | "back" | null }>({ id: null, step: null });
+  if (task && shown.id !== task.id) {
+    const previous = shown.id ? tasks.find((candidate) => candidate.id === shown.id) : undefined;
+    const deeper = shown.id !== null && ancestorsOf(task, tasks).some((ancestor) => ancestor.id === shown.id);
+    const higher = previous !== undefined && ancestorsOf(previous, tasks).some((ancestor) => ancestor.id === task.id);
+    setShown({ id: task.id, step: deeper ? "forward" : higher ? "back" : null });
+  }
   if (!task) return null;
   return (
     <SidePanel
       label={task.title}
+      itemKey={task.id}
+      step={shown.step}
       eyebrow={<TaskEyebrow task={task} />}
       closeLabel={commonT("dismiss")}
       onClose={props.onClose}

@@ -225,6 +225,8 @@ export function TableRow(props: { children: ReactNode; selected?: boolean; accen
   return (
     <tr
       aria-selected={props.selected}
+      // A click on it opens an item: not a click on "nothing" (see SidePanelLayout's onOutsideClick).
+      data-opens-item={onOpen ? "" : undefined}
       onClick={
         onOpen
           ? (event) => {
@@ -348,9 +350,10 @@ export function RowTitle(props: {
         </button>
       ) : (
         depth > 0 && (
-          <span aria-hidden className="h-5 shrink-0 text-zinc-300">
-            └
-          </span>
+          <span
+            aria-hidden
+            className="-mt-2.5 h-[18px] w-2.5 shrink-0 rounded-es-[4px] border-s-[1.5px] border-b-[1.5px] border-fg-subtle/60"
+          />
         )
       )}
       <button type="button" className="grid min-w-0 flex-1 cursor-pointer gap-1 text-start" onClick={props.onClick}>

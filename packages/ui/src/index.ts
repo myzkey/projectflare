@@ -52,6 +52,7 @@ export { EmptyState } from "./empty-state/empty-state";
 export { Mascot } from "./mascot/mascot";
 export {
   BoardSkeleton,
+  CardListSkeleton,
   DocumentSkeleton,
   ListSkeleton,
   Loading,

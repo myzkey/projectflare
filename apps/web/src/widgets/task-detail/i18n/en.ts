@@ -17,6 +17,8 @@ export const taskDetailEn = {
   notFound: "This task was not found in the current project.",
   openPage: "Open page",
   addSubtask: "Add subtask",
+  parentTasks: "Parent tasks",
+  subtaskLimit: "Subtasks go three levels deep at most.",
   noSubtasks: "No subtasks.",
   history: "History",
   activity: "Activity",

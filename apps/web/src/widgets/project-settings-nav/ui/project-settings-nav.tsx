@@ -6,18 +6,18 @@ import { projectSettingsNavNs } from "../i18n";
 
 export const projectSettingsTabs = [
   "general",
+  "statuses",
   "milestones",
   "members",
-  "roles",
   "integrations",
   "plugins",
   "export",
 ] as const;
 export type ProjectSettingsTab = (typeof projectSettingsTabs)[number];
 
-const adminTabs = new Set<ProjectSettingsTab>(["general", "integrations", "export"]);
+const adminTabs = new Set<ProjectSettingsTab>(["general", "statuses", "integrations", "export"]);
 
-/** The tabs each person sees: changing the project, its integrations and exporting it are its admins'. */
+/** The tabs each person sees: changing the project, its statuses, its integrations and exporting it are its admins'. */
 export function useProjectSettingsTabs(projectId: string | null): ProjectSettingsTab[] {
   const { canManage } = usePermissions(projectId);
   return projectSettingsTabs.filter((tab) => canManage || !adminTabs.has(tab));
