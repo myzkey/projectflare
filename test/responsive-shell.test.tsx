@@ -210,6 +210,25 @@ describe("responsive shell", () => {
     expect(window.location.pathname).toBe("/account");
   });
 
+  it("puts the bell with the unread count in the top bar of every page, projects or not", async () => {
+    window.history.replaceState(null, "", "/my-tasks");
+    render(<App />);
+
+    // The bar is the header around the page's title.
+    const title = await screen.findByRole("heading", { level: 1, name: "My tasks" });
+    const topBar = title.closest("header") as HTMLElement;
+    fireEvent.click(await within(topBar).findByRole("button", { name: "Inbox (3 unread)" }));
+    expect(window.location.pathname).toBe("/inbox");
+
+    cleanup();
+    window.history.replaceState(null, "", "/projects/mvp");
+    render(<App />);
+    const projectTitle = await screen.findByRole("heading", { level: 1, name: "Cloudflare Native MVP" });
+    expect(
+      await within(projectTitle.closest("header") as HTMLElement).findByRole("button", { name: "Inbox (3 unread)" }),
+    ).toBeTruthy();
+  });
+
   it("goes to the person's own tasks from the logo and organization name in the sidebar", async () => {
     window.history.replaceState(null, "", "/projects");
     render(<App />);

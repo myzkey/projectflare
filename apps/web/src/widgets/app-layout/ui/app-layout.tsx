@@ -3,16 +3,17 @@ import {
   Avatar,
   AvatarButton,
   Badge,
-  Skeleton,
   BottomNavItem,
   Brand,
   Button,
-  PageTransition,
   NavItem,
   NavMenu,
-  PageHeader,
+  NotificationButton,
+  PageTransition,
   ProjectHeader,
   SearchButton,
+  Skeleton,
+  Text,
   UserCard,
 } from "@projectflare/ui";
 import { Bell, GanttChartSquare, Inbox, List, ListTodo, Plus, Search } from "lucide-react";
@@ -123,6 +124,18 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
     >
       {t("newTask")}
     </Button>
+  );
+
+  // Every page's header ends with the bell (not on phones, whose tab bar has it).
+  const bell = (
+    <NotificationButton
+      icon={<Bell />}
+      label={t("nav.inbox")}
+      count={unread}
+      countLabel={t("unreadCount", { count: unread })}
+      active={route.view === "inbox"}
+      onClick={() => goTo("inbox")}
+    />
   );
 
   // The title of a page outside the projects; the organization's pages are titled with its name.
@@ -238,7 +251,30 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
           </>
         }
         header={
-          !pageOutsideProject && (
+          pageOutsideProject ? (
+            // Pages outside the projects have the same bar, with only their title; on phones it starts with the
+            // account's avatar, as the projects' starts with a way back.
+            <ProjectHeader
+              title={pageTitle}
+              leading={organizationPage && workspace ? <Avatar name={workspace.name} /> : undefined}
+              start={
+                <AvatarButton
+                  name={me?.name || me?.email || "?"}
+                  label={t("accountMenu")}
+                  expanded={sheet === "account"}
+                  onClick={() => setSheet("account")}
+                />
+              }
+              badge={
+                route.view === "myTasks" ? (
+                  <Text size="sm" tone="subtle">
+                    {formatLongDate(today(), locale)}
+                  </Text>
+                ) : undefined
+              }
+              actions={bell}
+            />
+          ) : (
             <ProjectHeader
               title={project?.name ?? t("noProject")}
               color={project ? projectColor(project.id) : undefined}
@@ -252,7 +288,12 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
                   <Badge tone="success">{t("onTrack")}</Badge>
                 ))
               }
-              actions={newTaskButton}
+              actions={
+                <>
+                  {bell}
+                  {newTaskButton}
+                </>
+              }
               back={{ label: t("backToProjects"), onClick: () => goTo("projects") }}
               switcher={{ label: t("switchProject"), onClick: () => setSheet("projects") }}
               tabsLabel="Primary"
@@ -270,22 +311,6 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
           )
         }
       >
-        {pageOutsideProject && (
-          <PageHeader
-            title={pageTitle}
-            eyebrow={route.view === "myTasks" ? formatLongDate(today(), locale) : undefined}
-            leading={organizationPage && workspace ? <Avatar name={workspace.name} /> : undefined}
-            start={
-              <AvatarButton
-                name={me?.name || me?.email || "?"}
-                label={t("accountMenu")}
-                expanded={sheet === "account"}
-                onClick={() => setSheet("account")}
-              />
-            }
-          />
-        )}
-
         {/* Messages about the whole app float at the bottom, over the page, which does not move. */}
         <AppNotices />
 

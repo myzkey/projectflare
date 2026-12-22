@@ -347,17 +347,24 @@ describe("React app", () => {
     window.history.replaceState(null, "", "/projects/mvp");
     render(<App />);
 
+    // At first the overview leaves out the breakdowns and the flow metrics.
+    expect(await screen.findByRole("region", { name: "About this project" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Flow metrics" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "By status" })).toBeNull();
+
     fireEvent.click(await screen.findByRole("button", { name: "Edit layout" }));
     const flow = screen.getByRole("group", { name: "Flow metrics" });
+    fireEvent.click(within(flow).getByRole("button", { name: "Show" }));
     fireEvent.click(within(flow).getByRole("button", { name: "Move up" }));
     const about = screen.getByRole("group", { name: "About this project" });
     fireEvent.click(within(about).getByRole("button", { name: "Hide" }));
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
 
     expect(screen.queryByRole("region", { name: "About this project" })).toBeNull();
+    expect(await screen.findByRole("region", { name: "Flow metrics" })).toBeTruthy();
     expect(JSON.parse(localStorage.getItem("projectflare.overview-layout") ?? "{}")).toMatchObject({
-      main: ["stats", "milestones", "byStatus", "flow", "byMember"],
-      hidden: ["about"],
+      main: ["milestones", "byStatus", "flow", "byMember"],
+      hidden: ["byStatus", "byMember", "about"],
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Edit layout" }));
@@ -417,6 +424,41 @@ describe("React app", () => {
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search tasks" }), { target: { value: "nothing-matches" } });
     expect(screen.getByText("No tasks match.")).toBeTruthy();
+  });
+
+  it("opens a milestone's tasks from the overview, and filters the list by milestone", async () => {
+    const tasks = responses["/api/projects/prj_1/tasks"] as Array<Record<string, unknown>>;
+    overrides["/api/projects/prj_1/tasks"] = [
+      ...tasks,
+      {
+        ...tasks[0],
+        id: "tsk_3",
+        task_key: "MVP-3",
+        title: "Unplanned work",
+        milestone_id: null,
+        milestone_name: null,
+        milestone_due_on: null,
+      },
+    ];
+    window.history.replaceState(null, "", "/projects/mvp");
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "MVP: Show its tasks" }));
+    expect(window.location.pathname).toBe("/projects/mvp/tasks");
+    expect(window.location.search).toBe("?milestone=ms_mvp");
+    expect(await screen.findByText("Design React shell")).toBeTruthy();
+    expect(screen.queryByText("Unplanned work")).toBeNull();
+    const select = screen.getByRole("combobox", { name: "Milestone" }) as HTMLSelectElement;
+    expect(select.value).toBe("ms_mvp");
+
+    fireEvent.change(select, { target: { value: "none" } });
+    expect(await screen.findByText("Unplanned work")).toBeTruthy();
+    expect(screen.queryByText("Design React shell")).toBeNull();
+    fireEvent.change(select, { target: { value: "all" } });
+    expect(await screen.findByText("Design React shell")).toBeTruthy();
+    expect(screen.getByText("Unplanned work")).toBeTruthy();
+    // nuqs writes the URL a moment later.
+    await waitFor(() => expect(window.location.search).toBe(""));
   });
 
   it("pages through long task lists", async () => {

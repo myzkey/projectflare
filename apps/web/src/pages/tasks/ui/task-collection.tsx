@@ -41,6 +41,9 @@ import {
   TaskSortSelect,
   TaskStatusFilter,
   useAssigneeFilter,
+  useMilestoneFilter,
+  matchesMilestone,
+  MilestoneFilter,
   useTaskFilter,
   useTaskGrouping,
   useTaskSort,
@@ -78,6 +81,7 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
   const [taskId, setTaskId] = useOpenTask();
   const [filter, setFilter] = useTaskFilter();
   const [assignee, setAssignee] = useAssigneeFilter();
+  const [milestone, setMilestone] = useMilestoneFilter();
   const [sort, setSort] = useTaskSort();
   const [sortDirection, setSortDirection] = useTaskSortDescending();
   const descending = sortDirection === "desc";
@@ -87,8 +91,14 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
   const [statusSettingsOpen, setStatusSettingsOpen] = useState(false);
   const { canEdit, canManage } = usePermissions(props.projectId);
   const searchedTasks = useMemo(
-    () => tasks.filter((task) => matchesQuery(task, query.trim()) && matchesAssignee(task, assignee, me?.id ?? null)),
-    [tasks, query, assignee, me],
+    () =>
+      tasks.filter(
+        (task) =>
+          matchesQuery(task, query.trim()) &&
+          matchesAssignee(task, assignee, me?.id ?? null) &&
+          matchesMilestone(task, milestone),
+      ),
+    [tasks, query, assignee, milestone, me],
   );
   const counts = useMemo(() => countTasks(searchedTasks, classifier.matches), [searchedTasks, classifier]);
   const filteredTasks = useMemo(
@@ -246,6 +256,8 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
               tasks={tasks}
               assignee={assignee}
               onAssigneeChange={(next) => refilter(setAssignee)(next === "all" ? null : next)}
+              milestone={milestone}
+              onMilestoneChange={(next) => refilter(setMilestone)(next === "all" ? null : next)}
               sort={sort}
               onSortChange={changeSort}
               grouping={props.view === "list" ? grouping : undefined}
@@ -286,6 +298,11 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
           tasks={tasks}
           value={assignee}
           onChange={(next) => refilter(setAssignee)(next === "all" ? null : next)}
+        />
+        <MilestoneFilter
+          tasks={tasks}
+          value={milestone}
+          onChange={(next) => refilter(setMilestone)(next === "all" ? null : next)}
         />
       </Toolbar>
 
