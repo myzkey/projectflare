@@ -1,21 +1,25 @@
 import { type ReactNode, useId } from "react";
 import { cn } from "../lib/cn";
+import { Mascot } from "../mascot/mascot";
 
 /**
  * A page with one centered card and no navigation, e.g. accepting an invitation or waiting for one. `progress`
- * goes above the title of a walk-through ("Step 2 of 4"); `wide` gives a card with a form more room.
+ * goes above the title of a walk-through ("Step 2 of 4"); `wide` gives a card with a form more room; `mascot`
+ * puts the mascot above the title, for a welcome or for a page that has to say no.
  */
 export function FocusScreen({
   brand,
   title,
   progress,
   wide = false,
+  mascot = false,
   children,
 }: {
   brand?: ReactNode;
   title: string;
   progress?: { step: number; total: number; label: string };
   wide?: boolean;
+  mascot?: boolean;
   children: ReactNode;
 }) {
   const titleId = useId();
@@ -44,6 +48,11 @@ export function FocusScreen({
               ))}
             </span>
           </div>
+        )}
+        {mascot && (
+          <span className="justify-self-center">
+            <Mascot size="md" motion={true} />
+          </span>
         )}
         <h1 id={titleId} className="text-xl font-semibold text-fg">
           {title}

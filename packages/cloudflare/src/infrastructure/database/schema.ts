@@ -10,6 +10,22 @@ export type AccessSettingsTable = {
   learned_at: string;
 };
 
+export type AnnouncementReadsTable = {
+  workspace_id: string;
+  user_id: string;
+  item_id: string;
+  read_at: string;
+};
+
+export type AnnouncementsTable = {
+  id: string;
+  workspace_id: string;
+  title: string;
+  body_markdown: Generated<string>;
+  created_by_user_id: string | null;
+  created_at: string;
+};
+
 export type ApiTokensTable = {
   id: string;
   workspace_id: string;
@@ -418,6 +434,8 @@ export type WorkspacesTable = {
 
 export type Database = {
   access_settings: AccessSettingsTable;
+  announcement_reads: AnnouncementReadsTable;
+  announcements: AnnouncementsTable;
   api_tokens: ApiTokensTable;
   attachments: AttachmentsTable;
   audit_logs: AuditLogsTable;

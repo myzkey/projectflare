@@ -108,7 +108,7 @@ export function OnboardingPage() {
 
   if (step === "organization") {
     return (
-      <FocusScreen brand={brand} title={t("organizationTitle")} progress={progress} wide={true}>
+      <FocusScreen brand={brand} title={t("organizationTitle")} progress={progress} wide={true} mascot={true}>
         <Text tone="muted">{t("organizationHelp")}</Text>
         <Form
           aria-label={t("organizationTitle")}

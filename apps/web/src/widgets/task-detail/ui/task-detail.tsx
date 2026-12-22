@@ -231,7 +231,7 @@ export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
     return (
       <PageColumn width="detail">
         <div>{back}</div>
-        <EmptyState>{t("notFound")}</EmptyState>
+        <EmptyState mascot={true}>{t("notFound")}</EmptyState>
       </PageColumn>
     );
   }

@@ -1,14 +1,11 @@
 import type {
   AccessUser,
+  AnnouncementList,
   ApiToken,
-  SystemUpdateOverview,
-  OnboardingState,
+  Attachment,
   AutomationRule,
   AutomationRun,
-  ProjectMetrics,
-  TaskEvent,
   CreatedApiToken,
-  Attachment,
   GitHubEvent,
   GitHubRepository,
   InboxNotification,
@@ -17,22 +14,26 @@ import type {
   Invitation,
   InvitationPreview,
   InvitationResult,
+  MemberProfile,
   Notification,
   NotificationChannel,
+  OnboardingState,
   PluginDescriptor,
   Project,
   ProjectMember,
+  ProjectMetrics,
   ProjectRole,
+  SystemUpdateOverview,
   Task,
   TaskComment,
   TaskDependency,
+  TaskEvent,
   TaskStatusDefinition,
   WebhookEndpoint,
   WikiPage,
   WikiRevision,
   Workspace,
   WorkspaceMember,
-  MemberProfile,
   WorkspaceRole,
 } from "./types";
 
@@ -256,6 +257,15 @@ export const api = {
     requestJson<InboxPage>(
       `/api/workspaces/${workspaceId}/inbox?${pageQuery(limit, before)}${unread ? "&unread=1" : ""}`,
     ),
+  /** The announcements tab: the organization's announcements and the updates of ProjectFlare. */
+  announcements: (workspaceId: string) => requestJson<AnnouncementList>(`/api/workspaces/${workspaceId}/announcements`),
+  /** Marks the given items read, or all of them without ids. */
+  markAnnouncementsRead: (workspaceId: string, itemIds?: string[]) =>
+    postJson<AnnouncementList>(`/api/workspaces/${workspaceId}/announcements/read`, itemIds ? { itemIds } : {}),
+  createAnnouncement: (workspaceId: string, body: { title: string; body: string }) =>
+    postJson<AnnouncementList>(`/api/workspaces/${workspaceId}/announcements`, body),
+  deleteAnnouncement: (workspaceId: string, announcementId: string) =>
+    deleteJson<AnnouncementList>(`/api/workspaces/${workspaceId}/announcements/${encodeURIComponent(announcementId)}`),
   inboxUnreadCount: (workspaceId: string) =>
     requestJson<{ count: number }>(`/api/workspaces/${workspaceId}/inbox/unread-count`),
   markInboxNotification: (notificationId: string, read = true) =>

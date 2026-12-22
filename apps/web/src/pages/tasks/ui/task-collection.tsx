@@ -331,7 +331,7 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
             />
           )
         ) : query && !filteredTasks.length ? (
-          <EmptyState>{t("noMatches")}</EmptyState>
+          <EmptyState mascot={true}>{t("noMatches")}</EmptyState>
         ) : props.view === "list" ? (
           listView
         ) : (

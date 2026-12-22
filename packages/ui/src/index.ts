@@ -40,6 +40,7 @@ export { Divider } from "./divider/divider";
 export { DocumentPanel } from "./document-panel/document-panel";
 export { Drawer } from "./drawer/drawer";
 export { EmptyState } from "./empty-state/empty-state";
+export { Mascot } from "./mascot/mascot";
 export {
   BoardSkeleton,
   DocumentSkeleton,
@@ -142,7 +143,7 @@ export type { MarkdownToolbarLabels } from "./markdown-editor/editor-toolbar";
 export { ItemTitle } from "./item-title/item-title";
 export { FactList } from "./fact-list/fact-list";
 export { AvatarGroup } from "./avatar-group/avatar-group";
-export { NotificationItem, NotificationList } from "./notification-list/notification-list";
+export { AnnouncementEntry, NotificationItem, NotificationList } from "./notification-list/notification-list";
 export { Fieldset } from "./fieldset/fieldset";
 export { PageColumn } from "./page-column/page-column";
 export { type ScreenSize, useMediaQuery, useScreenSize } from "./lib/use-media-query";

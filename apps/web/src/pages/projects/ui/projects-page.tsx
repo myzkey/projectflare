@@ -97,7 +97,7 @@ export function ProjectsPage() {
           />
         )}
       </ProjectList>
-      {!projects.length && <EmptyState>{t("empty")}</EmptyState>}
+      {!projects.length && <EmptyState mascot={true}>{t("empty")}</EmptyState>}
     </Stack>
   );
 }
