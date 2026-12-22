@@ -354,6 +354,15 @@ export type Milestone = {
   done_count?: number;
 };
 
+/** A kind of work in a project (design, build, docs), with its colour and how many tasks are in it. */
+export type TaskCategory = {
+  id: string;
+  project_id: string;
+  name: string;
+  color: string;
+  task_count?: number;
+};
+
 /** What a project export holds (`GET /api/projects/:projectId/export`). */
 export type ProjectExportManifest = {
   format: string;

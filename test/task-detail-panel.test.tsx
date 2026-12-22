@@ -77,6 +77,10 @@ const responses: Record<string, unknown> = {
     },
   ],
   "/api/projects/prj_1/statuses": statuses,
+  "/api/projects/prj_1/categories": [
+    { id: "cat_build", project_id: "prj_1", name: "Build", color: "#2563eb", task_count: 0 },
+    { id: "cat_docs", project_id: "prj_1", name: "Docs", color: "#16a34a", task_count: 0 },
+  ],
   "/api/projects/prj_1/tasks": tasks,
   "/api/projects/prj_1/dependencies": [],
   "/api/projects/prj_1/members": [],
@@ -511,10 +515,11 @@ describe("task list, board and detail panel", () => {
     await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/tasks/PF-1"));
     expect(await screen.findByRole("button", { name: "Back to tasks" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Subtasks" })).toBeTruthy();
-    // The key sits above the title, with a button that copies it alone.
+    // The key sits in the line above the surface; the ⋯ menu copies it alone.
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
-    fireEvent.click(await screen.findByRole("button", { name: "Copy PF-1" }));
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Copy PF-1" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("PF-1"));
     // A link with the key, in any case, opens the task once its key is known; one with the id moves to the key.
     cleanup();
@@ -580,18 +585,71 @@ describe("task list, board and detail panel", () => {
     expect(screen.queryByRole("dialog", { name: "Move Design React shell" })).toBeNull();
   });
 
-  it("folds the less used properties behind “All properties” on phones", async () => {
+  it("keeps the less used properties behind “Other properties”, summed up in a line and remembered when opened", async () => {
     window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_1");
     render(<App />);
 
     const panel = await screen.findByRole("dialog", { name: "Design React shell" });
+    // Status, assignee, due date and priority are tiles; the rest wait behind one row that lists their values.
     const details = within(panel).getByRole("region", { name: "Details" });
-    // Every property is in the document; phones hide the secondary ones until the button is pressed.
-    expect(within(details).getByText("Milestone")).toBeTruthy();
-    const more = within(details).getByRole("button", { name: /^All properties/ });
-    expect(more.textContent).toContain("Milestone");
+    expect(within(details).getByRole("combobox", { name: "Status" })).toBeTruthy();
+    expect(within(details).getByRole("button", { name: "Due" })).toBeTruthy();
+    const more = within(panel).getByRole("button", { name: /^Other properties/ });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(more.textContent).toContain("MVP");
+    expect(more.textContent).toContain("react");
+    expect(within(panel).queryByText("Milestone")).toBeNull();
+
     fireEvent.click(more);
-    expect(within(details).queryByRole("button", { name: /^All properties/ })).toBeNull();
+    expect(within(panel).getByText("Milestone")).toBeTruthy();
+    expect(localStorage.getItem("projectflare.taskDetail.moreProperties")).toBe("true");
+  });
+
+  it("picks the category from the project's categories", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_1");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Design React shell" });
+    fireEvent.click(within(panel).getByRole("button", { name: /^Other properties/ }));
+    const category = within(panel).getByRole("combobox", { name: "Category" }) as unknown as HTMLSelectElement;
+    await waitFor(() =>
+      expect([...category.options].map((option) => option.text)).toEqual(["No category", "Build", "Docs"]),
+    );
+    fireEvent.change(category, { target: { value: "cat_docs" } });
+    await waitFor(() =>
+      expect(requests("PATCH", "/api/tasks/tsk_1")).toContainEqual(expect.objectContaining({ categoryId: "cat_docs" })),
+    );
+  });
+
+  it("sets a due date from the calendar: a quick pick, a typed day, or none", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_1");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Design React shell" });
+    fireEvent.click(within(panel).getByRole("button", { name: "Due" }));
+    const calendar = screen.getByRole("dialog", { name: "Due" });
+    const typed = within(calendar).getByRole("textbox");
+    fireEvent.change(typed, { target: { value: "2026-12-25" } });
+    fireEvent.keyDown(typed, { key: "Enter" });
+    await waitFor(() => expect(requests("PATCH", "/api/tasks/tsk_1")).toContainEqual({ dueOn: "2026-12-25" }));
+    // Escape closes the calendar, not the panel.
+    fireEvent.click(within(panel).getByRole("button", { name: "Due" }));
+    fireEvent.keyDown(screen.getByRole("dialog", { name: "Due" }), { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Due" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Design React shell" })).toBeTruthy();
+  });
+
+  it("puts the empty sections in one line of buttons that open them", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_4");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Write docs" });
+    // No subtasks, dependencies or description: no sections saying so, a button for each instead.
+    expect(within(panel).queryByRole("region", { name: "Subtasks" })).toBeNull();
+    expect(within(panel).queryByText("No description")).toBeNull();
+    fireEvent.click(within(panel).getByRole("button", { name: "Subtask" }));
+    const subtasks = within(panel).getByRole("region", { name: "Subtasks" });
+    expect(within(subtasks).getByRole("textbox", { name: "Subtask title" })).toBeTruthy();
   });
 
   it("shows viewers the task without controls that change it", async () => {

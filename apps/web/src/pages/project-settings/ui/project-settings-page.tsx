@@ -31,6 +31,7 @@ import {
 import { isWorkspaceAdmin, usePermissions, useProjects, useSession } from "@/entities/project";
 import { EditProjectForm } from "@/features/edit-project";
 import { ExportProjectPanel } from "@/features/export-project";
+import { CategorySettings } from "@/features/manage-categories";
 import { MilestoneSettings } from "@/features/manage-milestones";
 import { StatusSettings, taskStatusesNs } from "@/features/manage-task-statuses";
 import type { ProjectRole } from "@/shared/api";
@@ -40,7 +41,16 @@ import { navigate } from "@/shared/routing";
 import { ProjectSettingsNav, useProjectSettingsTabs } from "@/widgets/project-settings-nav";
 import { projectMembersNs } from "../i18n";
 
-const tabs = ["general", "statuses", "milestones", "members", "integrations", "plugins", "export"] as const;
+const tabs = [
+  "general",
+  "statuses",
+  "milestones",
+  "categories",
+  "members",
+  "integrations",
+  "plugins",
+  "export",
+] as const;
 /**
  * ?tab=add: the members, with the dialog that adds people open (also where older links to the add tab lead).
  * ?tab=roles: the members, where what each role can do is told now (older links to the roles tab).
@@ -90,6 +100,7 @@ export function ProjectSettingsPage(props: { projectId: string; integrations: Re
         </Panel>
       )}
       {current === "milestones" && <MilestoneSettings projectId={projectId} />}
+      {current === "categories" && <CategorySettings projectId={projectId} />}
       {/* These two load with the settings; should one still be on its way, only the tab's own area waits for it. */}
       <Suspense fallback={<ListSkeleton label={commonT("loadingContent")} rows={3} rowHeight="lg" />}>
         {current === "integrations" && props.integrations}

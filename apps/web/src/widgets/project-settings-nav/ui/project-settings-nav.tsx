@@ -8,6 +8,7 @@ export const projectSettingsTabs = [
   "general",
   "statuses",
   "milestones",
+  "categories",
   "members",
   "integrations",
   "plugins",

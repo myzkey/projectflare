@@ -324,6 +324,7 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
               onOpenPage={() => navigate({ view: "task", projectId: props.projectId, taskId })}
               onEdit={() => navigate({ view: "editTask", projectId: props.projectId, taskId })}
               onOpenTask={openTask}
+              order={visibleTasks.map((row) => row.task.id)}
             />
           )
         }

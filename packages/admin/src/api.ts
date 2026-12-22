@@ -32,6 +32,7 @@ import type {
   TaskTimelineItem,
   ProjectExportManifest,
   Milestone,
+  TaskCategory,
   ProjectExportPage,
   TaskStatusDefinition,
   WebhookEndpoint,
@@ -232,6 +233,16 @@ export const api = {
   /** Removes a milestone; its tasks stay, in no milestone. */
   deleteMilestone: (projectId: string, milestoneId: string) =>
     deleteJson<void>(`/api/projects/${projectId}/milestones/${milestoneId}`),
+  /** The project's task categories, by name, with their tasks counted. */
+  categories: (projectId: string) => requestJson<TaskCategory[]>(`/api/projects/${projectId}/categories`),
+  createCategory: (projectId: string, body: { name: string; color?: string }) =>
+    postJson<TaskCategory>(`/api/projects/${projectId}/categories`, body),
+  /** Renames a category or changes its colour; what is left out stays. */
+  updateCategory: (projectId: string, categoryId: string, body: { name?: string; color?: string }) =>
+    patchJson<TaskCategory>(`/api/projects/${projectId}/categories/${categoryId}`, body),
+  /** Removes a category; its tasks stay, in no category. */
+  deleteCategory: (projectId: string, categoryId: string) =>
+    deleteJson<void>(`/api/projects/${projectId}/categories/${categoryId}`),
   /** What a project export holds: format, versions, the kinds of rows and their counts. Project admins only. */
   projectExport: (projectId: string) => requestJson<ProjectExportManifest>(`/api/projects/${projectId}/export`),
   /** One page of a project export's rows of a kind. */

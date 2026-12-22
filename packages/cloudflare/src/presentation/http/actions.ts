@@ -48,6 +48,13 @@ import {
   updateMilestoneUseCase,
 } from "@projectflare/core/application/usecases/manage-milestones";
 import { createMilestoneUseCasePorts } from "../../infrastructure/database/repositories/milestone-repository";
+import {
+  createTaskCategoryUseCase,
+  deleteTaskCategoryUseCase,
+  listTaskCategoriesUseCase,
+  updateTaskCategoryUseCase,
+} from "@projectflare/core/application/usecases/manage-task-categories";
+import { createTaskCategoryUseCasePorts } from "../../infrastructure/database/repositories/task-category-repository";
 import { createD1ProjectExportRepository } from "../../infrastructure/database/repositories/project-export-repository";
 import { taskTimelineUseCase } from "@projectflare/core/application/usecases/task-history";
 import { createD1TaskHistoryRepository } from "../../infrastructure/database/repositories/task-history-repository";
@@ -373,6 +380,38 @@ export async function updateMilestone(env: Env, projectId: string, milestoneId: 
 
 export async function deleteMilestone(env: Env, projectId: string, milestoneId: string) {
   await deleteMilestoneUseCase({ projectId, milestoneId }, createMilestoneUseCasePorts(env));
+}
+
+/** The project's task categories, by name, with how many tasks each has. */
+export async function listTaskCategories(env: Env, projectId: string) {
+  return listTaskCategoriesUseCase(projectId, createTaskCategoryUseCasePorts(env));
+}
+
+type CategoryBody = { name?: string | null; color?: string | null };
+
+export async function createTaskCategory(env: Env, projectId: string, input: unknown) {
+  const body = (input ?? {}) as CategoryBody;
+  return createTaskCategoryUseCase(
+    { projectId, name: body.name, color: body.color },
+    createTaskCategoryUseCasePorts(env),
+  );
+}
+
+export async function updateTaskCategory(env: Env, projectId: string, categoryId: string, input: unknown) {
+  const body = (input ?? {}) as CategoryBody;
+  return updateTaskCategoryUseCase(
+    {
+      projectId,
+      categoryId,
+      name: "name" in body ? body.name : undefined,
+      color: "color" in body ? body.color : undefined,
+    },
+    createTaskCategoryUseCasePorts(env),
+  );
+}
+
+export async function deleteTaskCategory(env: Env, projectId: string, categoryId: string) {
+  await deleteTaskCategoryUseCase({ projectId, categoryId }, createTaskCategoryUseCasePorts(env));
 }
 
 /** The project export's manifest: its format, the app and schema it comes from, and the counts. */

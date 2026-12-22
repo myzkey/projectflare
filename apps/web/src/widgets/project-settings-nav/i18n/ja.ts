@@ -5,6 +5,7 @@ export const projectSettingsNavJa = {
   tabs: {
     general: "一般",
     milestones: "マイルストーン",
+    categories: "カテゴリ",
     members: "メンバー",
     integrations: "連携",
     plugins: "プラグイン",

@@ -318,7 +318,9 @@ describe("React app", () => {
       expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({ assigneeUserId: "usr_2" });
     });
     vi.mocked(fetch).mockClear();
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    // Edit is in the ⋯ menu (and on E).
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Edit/ }));
     expect(window.location.pathname).toBe("/projects/mvp/tasks/tsk_1/edit");
     const title = screen.getByRole("textbox", { name: "Task title" }) as HTMLInputElement;
     expect(title.value).toBe("Design React shell");

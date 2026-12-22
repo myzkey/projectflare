@@ -81,6 +81,10 @@ import {
   createMilestone,
   updateMilestone,
   deleteMilestone,
+  listTaskCategories,
+  createTaskCategory,
+  updateTaskCategory,
+  deleteTaskCategory,
   projectExportRows,
   updateTaskComment,
   listTaskDependencies,
@@ -240,6 +244,16 @@ export const coreRoutes = {
     json(await updateMilestone(env, params.projectId, params.milestoneId, await request.json())),
   "DELETE /api/projects/:projectId/milestones/:milestoneId": async ({ env, params }) => {
     await deleteMilestone(env, params.projectId, params.milestoneId);
+    return new Response(null, { status: 204 });
+  },
+  "GET /api/projects/:projectId/categories": async ({ env, params }) =>
+    json(await listTaskCategories(env, params.projectId)),
+  "POST /api/projects/:projectId/categories": async ({ request, env, params }) =>
+    json(await createTaskCategory(env, params.projectId, await request.json()), 201),
+  "PATCH /api/projects/:projectId/categories/:categoryId": async ({ request, env, params }) =>
+    json(await updateTaskCategory(env, params.projectId, params.categoryId, await request.json())),
+  "DELETE /api/projects/:projectId/categories/:categoryId": async ({ env, params }) => {
+    await deleteTaskCategory(env, params.projectId, params.categoryId);
     return new Response(null, { status: 204 });
   },
   "GET /api/projects/:projectId/export": async ({ env, params }) =>

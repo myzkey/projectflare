@@ -8,6 +8,7 @@ export const projectSettingsNavEn = {
   tabs: {
     general: "General",
     milestones: "Milestones",
+    categories: "Categories",
     members: "Members",
     integrations: "Integrations",
     plugins: "Plugins",

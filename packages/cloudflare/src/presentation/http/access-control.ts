@@ -206,6 +206,11 @@ const rules = {
   "POST /api/projects/:projectId/milestones": project("editor"),
   "PATCH /api/projects/:projectId/milestones/:milestoneId": project("editor"),
   "DELETE /api/projects/:projectId/milestones/:milestoneId": project("editor"),
+  // Categories too: a task's form picks one, or makes a new one.
+  "GET /api/projects/:projectId/categories": project("viewer"),
+  "POST /api/projects/:projectId/categories": project("editor"),
+  "PATCH /api/projects/:projectId/categories/:categoryId": project("editor"),
+  "DELETE /api/projects/:projectId/categories/:categoryId": project("editor"),
   "GET /api/projects/:projectId/export": project("admin"),
   "GET /api/projects/:projectId/export/rows": project("admin"),
   "GET /api/projects/:projectId/members": project("viewer"),
