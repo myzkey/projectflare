@@ -1,6 +1,7 @@
 import { LoadingScreen } from "@projectflare/ui";
 import { useEffect } from "react";
-import { useCurrentProject, useProjects, useSession } from "@/entities/project";
+import { isWorkspaceAdmin, useCurrentProject, useProjects, useSession } from "@/entities/project";
+import { useOnboarding, WelcomeDialog } from "@/features/onboarding";
 import { AccountPage } from "@/pages/account";
 import { InboxPage } from "@/pages/inbox";
 import { NewProjectPage } from "@/pages/new-project";
@@ -8,6 +9,7 @@ import { IntegrationsPage } from "@/pages/integrations";
 import { AccessSetupPage, InvitePage, NoAccessPage } from "@/pages/join";
 import { MemberPage } from "@/pages/member";
 import { MyTasksPage } from "@/pages/my-tasks";
+import { OnboardingPage } from "@/pages/onboarding";
 import { RoadmapPage } from "@/pages/roadmap";
 import { MembersPage } from "@/pages/members";
 import { OverviewPage } from "@/pages/overview";
@@ -46,6 +48,8 @@ export function AppRouter() {
   const known = projects.some((project) => project.id === route.projectId);
   // The project opened last (or the first one), for "/" and for paths with an unknown project.
   const fallback = useCurrentProject();
+  const admin = isWorkspaceAdmin(session.workspace?.my_role);
+  const onboarding = useOnboarding(session.workspace?.id ?? null);
 
   const projectless =
     route.view === "settings" ||
@@ -71,10 +75,14 @@ export function AppRouter() {
   if (session.errorCode === "access_not_configured") return <AccessSetupPage />;
   if (session.isPending || isPending) return <LoadingScreen label={t("loading")} />;
   if (session.me && !session.workspace) return <NoAccessPage email={session.me.email} />;
+  // A fresh installation's first owner sets it up before anything else; members are not held up by the check.
+  if (admin && onboarding.isPending) return <LoadingScreen label={t("loading")} />;
+  if (admin && onboarding.onboarding && !onboarding.onboarding.onboarded) return <OnboardingPage />;
 
   const projectId = known ? route.projectId : null;
   return (
     <AppLayout headerAction={headerActions[route.view]}>
+      <WelcomeDialog />
       {route.view === "myTasks" && <MyTasksPage />}
       {route.view === "roadmap" && <RoadmapPage />}
       {route.view === "inbox" && <InboxPage />}

@@ -31,6 +31,7 @@ import { usePersonalSetting } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { ActivityFeed } from "@/widgets/activity-feed";
 import { FlowMetricsCard } from "@/widgets/flow-metrics";
+import { GettingStartedPanel } from "@/widgets/getting-started";
 import { overviewNs } from "../i18n";
 import { AboutCard, DueSoonCard, MemberLoadCard, MilestonesCard, useDueLabel } from "./overview-cards";
 import { createdThisWeek, memberLoad, milestoneProgress } from "../model/overview-figures";
@@ -268,6 +269,8 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
           </Button>
         </ArrangeBar>
       )}
+      {/* The organization's first steps, for its admins, until done or hidden. */}
+      {!editing && <GettingStartedPanel />}
       {editing ? layout.main.map((id) => frame(id, layout.main, mainDrag)) : mainCards()}
       {!editing && (
         <Inline justify="end">

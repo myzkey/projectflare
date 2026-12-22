@@ -90,6 +90,7 @@ import { handleMcpRequest } from "../mcp/mcp-route";
 import { healthResponse } from "./health";
 import { memberRoutes } from "./member-routes";
 import { tokenRoutes } from "./token-routes";
+import { onboardingRoutes } from "./onboarding-routes";
 import { systemUpdateRoutes } from "./system-update-routes";
 import { htmlResponse, json, jsonError } from "./responses";
 import {
@@ -249,6 +250,7 @@ export const apiHandlers = {
   ...historyRoutes,
   ...inboxRoutes,
   ...systemUpdateRoutes,
+  ...onboardingRoutes,
 } satisfies Record<ApiRoute, RouteHandler>;
 
 async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: Env): Promise<void> {
