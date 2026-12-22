@@ -106,14 +106,17 @@ Worker の URL を開き直すと、Access のログイン画面が出ます。�
 
 ## 4. 自動アップデートを有効にする
 
-作られたリポジトリには、本家の更新を毎日取り込むワークフローが入っています。GitHub は、コピーしたリポジトリのワークフローを最初は止めています。
+本家の更新を毎日取り込むワークフロー（`.github/workflows/sync-upstream.yml`）を使います。デプロイボタンが作るリポジトリには `.github/` がコピーされないので、最初に一度だけ手で追加します。
 
-1. GitHub で作られたリポジトリを開き、**Actions** タブを開きます。
-2. ワークフローを有効にするボタンを押します。
-3. 左の一覧から **Sync upstream** を選び、**Run workflow** で一度手動で実行して、成功することを確かめます。
+1. 本家の [`.github/workflows/sync-upstream.yml`](https://github.com/myzkey/projectflare/blob/main/.github/workflows/sync-upstream.yml) を開き、**Raw** の内容をコピーします。
+2. GitHub で作られたリポジトリを開き、**Add file → Create new file** を選びます。ファイル名に `.github/workflows/sync-upstream.yml` と入力し、コピーした内容を貼り付けて main にコミットします（このコミットでも一度デプロイが走ります）。
+3. **Actions** タブを開きます。ワークフローを有効にするボタンが出ていれば押します。
+4. 左の一覧から **Sync upstream** を選び、**Run workflow** で一度手動で実行して、成功することを確かめます。
+
+ワークフロー自体は自動では更新されません（GitHub の制限で、ワークフローは自分のファイルを書き換えられません）。本家のワークフローが変わったときは、同じ手順で貼り直してください。
 
 以後は毎日、本家の更新がコミットされ、そのたびに自動でデプロイされます。
-本家の更新で `wrangler.toml` が変わったときだけは自動では取り込まず、Issue でお知らせします。
+本家の更新で `wrangler.toml` が変わったときだけは自動では取り込まず、Issue でお知らせします。`wrangler.toml` と、デプロイボタンが書き換えた `package.json` の `name` は、更新でも上書きされません。
 
 ## うまくいかないとき
 

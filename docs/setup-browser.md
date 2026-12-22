@@ -83,12 +83,12 @@ In **Settings → Variables and Secrets**, add as **Secret**:
 
 ## Updates
 
-Your fork contains `.github/workflows/sync-upstream.yml`. Enable it once under the fork's **Actions** tab.
+Updates come from `.github/workflows/sync-upstream.yml`. A fork contains it: enable it once under the fork's **Actions** tab. A repository made by the deploy button does not, because the button leaves `.github/` out of the copy: add the file once by hand (**Add file → Create new file**, path `.github/workflows/sync-upstream.yml`, contents of the upstream file), then enable it.
 
 - Every day it checks the upstream repository. **stable** follows the latest release, **edge** the main branch. Choose with the repository variable `PROJECTFLARE_UPDATE_CHANNEL` (**Settings → Secrets and variables → Actions → Variables**).
 - **stable** follows `main` until the upstream repository publishes its first release.
 - When your fork has no changes of its own, it fast-forwards `main`, and Workers Builds deploys the update.
-- A repository made by the deploy button has a history of its own and its resource ids in `wrangler.toml`: the update is applied as one new commit with the upstream files, keeping your `wrangler.toml` and `.github/workflows`. If an update changes `wrangler.toml` itself, an issue asks you to copy that change by hand.
+- A repository made by the deploy button has a history of its own, its resource ids in `wrangler.toml` and its own `name` in `package.json`: the update is applied as one new commit with the upstream files, keeping your `wrangler.toml`, `.github/workflows` and that `name`. If an update changes `wrangler.toml` itself, an issue asks you to copy that change by hand.
 - When your fork has its own commits, it opens a pull request instead of overwriting them.
 - When an update changes the workflows themselves, or anything fails, it opens an issue. Your running app is not touched.
 
