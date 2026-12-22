@@ -4,9 +4,11 @@ export const projectSettingsNavJa = {
   overview: "概要",
   tabs: {
     general: "一般",
+    milestones: "マイルストーン",
     members: "メンバー",
     roles: "役割",
     integrations: "連携",
     plugins: "プラグイン",
+    export: "エクスポート",
   },
 } as const;

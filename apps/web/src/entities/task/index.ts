@@ -53,3 +53,4 @@ export {
 } from "./model/task-tree";
 export { DueDate } from "./ui/due-date";
 export { TaskChips } from "./ui/task-chips";
+export { milestonesKey, useMilestoneMutations, useMilestones } from "./api/milestone-queries";

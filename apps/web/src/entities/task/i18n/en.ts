@@ -38,6 +38,8 @@ export const taskEn = {
     parent: "Parent task",
     start: "Start",
     tags: "Tags",
+    created: "Created",
+    updated: "Updated",
     description: "Description",
   },
   noDescription: "No description",
@@ -45,6 +47,7 @@ export const taskEn = {
   noParent: "No parent",
   subtasks: "Subtasks",
   showSubtasks: "Show {{count}} subtasks",
+  resizeTitle: "Resize the title column (double-click to reset)",
   hideSubtasks: "Hide subtasks",
   count_one: "{{count}} task",
 } as const satisfies TranslationOf<typeof taskJa>;

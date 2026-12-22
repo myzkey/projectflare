@@ -79,7 +79,9 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
   const classifier = useTaskClassifier(props.projectId);
   const { me } = useSession();
   const [taskId, setTaskId] = useOpenTask();
-  const [filter, setFilter] = useTaskFilter();
+  // The list starts on the tasks not yet done; the board shows every column, done included.
+  const defaultFilter = props.view === "list" ? "open" : "all";
+  const [filter, setFilter] = useTaskFilter(defaultFilter);
   const [assignee, setAssignee] = useAssigneeFilter();
   const [milestone, setMilestone] = useMilestoneFilter();
   const [sort, setSort] = useTaskSort();
@@ -251,6 +253,7 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
               query={query}
               onQueryChange={(next) => refilter(setQuery)(next || null)}
               filter={filter}
+              defaultFilter={defaultFilter}
               counts={counts}
               onFilterChange={refilter(setFilter)}
               tasks={tasks}
@@ -307,6 +310,8 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
       </Toolbar>
 
       <SidePanelLayout
+        // The board is wide and scrolls sideways itself: the task opens over it, not beside it.
+        overlay={props.view === "board"}
         panel={
           taskId &&
           tasks.some((task) => task.id === taskId) && (

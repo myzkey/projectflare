@@ -4,13 +4,23 @@ import { useAppTranslation } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { projectSettingsNavNs } from "../i18n";
 
-export const projectSettingsTabs = ["general", "members", "roles", "integrations", "plugins"] as const;
+export const projectSettingsTabs = [
+  "general",
+  "milestones",
+  "members",
+  "roles",
+  "integrations",
+  "plugins",
+  "export",
+] as const;
 export type ProjectSettingsTab = (typeof projectSettingsTabs)[number];
 
-/** The tabs each person sees: changing the project and its integrations are its admins'. */
+const adminTabs = new Set<ProjectSettingsTab>(["general", "integrations", "export"]);
+
+/** The tabs each person sees: changing the project, its integrations and exporting it are its admins'. */
 export function useProjectSettingsTabs(projectId: string | null): ProjectSettingsTab[] {
   const { canManage } = usePermissions(projectId);
-  return projectSettingsTabs.filter((tab) => canManage || (tab !== "general" && tab !== "integrations"));
+  return projectSettingsTabs.filter((tab) => canManage || !adminTabs.has(tab));
 }
 
 /**

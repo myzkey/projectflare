@@ -29,6 +29,8 @@ import {
 } from "@/entities/member";
 import { isWorkspaceAdmin, usePermissions, useProjects, useSession } from "@/entities/project";
 import { EditProjectForm } from "@/features/edit-project";
+import { ExportProjectPanel } from "@/features/export-project";
+import { MilestoneSettings } from "@/features/manage-milestones";
 import type { ProjectRole } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
@@ -36,7 +38,7 @@ import { navigate } from "@/shared/routing";
 import { ProjectSettingsNav, useProjectSettingsTabs } from "@/widgets/project-settings-nav";
 import { projectMembersNs } from "../i18n";
 
-const tabs = ["general", "members", "roles", "integrations", "plugins"] as const;
+const tabs = ["general", "milestones", "members", "roles", "integrations", "plugins", "export"] as const;
 /** ?tab=add: the members, with the dialog that adds people open (also where older links to the add tab lead). */
 const tabParam = parseAsStringLiteral([...tabs, "add"] as const);
 
@@ -73,9 +75,11 @@ export function ProjectSettingsPage(props: { projectId: string; integrations: Re
           onAdding={(open) => void setTab(open ? "add" : "members")}
         />
       )}
+      {current === "milestones" && <MilestoneSettings projectId={projectId} />}
       {current === "roles" && <RoleHelp />}
       {current === "integrations" && props.integrations}
       {current === "plugins" && props.plugins}
+      {current === "export" && <ExportProjectPanel projectId={projectId} />}
     </PageColumn>
   );
 }

@@ -7,9 +7,11 @@ export const projectSettingsNavEn = {
   overview: "Overview",
   tabs: {
     general: "General",
+    milestones: "Milestones",
     members: "Members",
     roles: "Roles",
     integrations: "Integrations",
     plugins: "Plugins",
+    export: "Export",
   },
 } as const satisfies TranslationOf<typeof projectSettingsNavJa>;

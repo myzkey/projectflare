@@ -2,8 +2,8 @@ import { X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { cn } from "../lib/cn";
 
-/** How long a closing panel takes to leave: --animate-panel-out and the others in styles.css. */
-const leaveMs = 260;
+/** How long a closing panel takes to leave: its column closing (lg), or --animate-panel-out and the others in styles.css. */
+const leaveMs = 350;
 
 /** Whether things on screen may move (no "reduce motion" setting, and a browser that can tell). */
 const mayAnimate = () =>
@@ -33,19 +33,63 @@ function useLeavingPanel(panel: ReactNode) {
  * side by side and the panel stays in view while the content scrolls; on small screens the panel covers the page.
  * A closed panel slides away before it goes.
  */
-export function SidePanelLayout({ children, panel }: { children: ReactNode; panel?: ReactNode }) {
+export function SidePanelLayout({
+  children,
+  panel,
+  overlay = false,
+}: {
+  children: ReactNode;
+  panel?: ReactNode;
+  /**
+   * Docked (lg), the panel slides in over the content's end instead of narrowing it: for content that is wide by
+   * nature and scrolls sideways itself (e.g. a board's columns).
+   */
+  overlay?: boolean;
+}) {
   const { shown, leaving } = useLeavingPanel(panel);
+  // Docked (lg): the panel's column opens from nothing a frame after the panel is there, so the content beside it
+  // narrows as the panel comes in from the edge; it closes the same way while a closed panel leaves.
+  const [open, setOpen] = useState(false);
+  const visible = Boolean(shown) && !leaving;
+  if (!visible && open) setOpen(false);
+  useEffect(() => {
+    if (!visible) return;
+    // Two frames: the panel's content is built and painted first, so the opening is not slowed down by it.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setOpen(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [visible]);
   return (
     <div
       className={cn(
         "grid grid-cols-[minmax(0,1fr)] items-start gap-5",
-        shown && "lg:grid-cols-[minmax(0,1fr)_minmax(380px,440px)] 2xl:grid-cols-[minmax(0,1fr)_520px]",
+        // The panel keeps its width (--side-panel-w) while its column grows: the column's edge reveals it, the rest
+        // clipped. Both columns always exist, so the change of width can be animated.
+        "lg:overflow-x-clip lg:[--side-panel-w:420px] 2xl:[--side-panel-w:520px]",
+        overlay
+          ? "lg:relative"
+          : cn(
+              "lg:grid-cols-[minmax(0,1fr)_var(--side-panel-column)] lg:transition-[grid-template-columns,column-gap] lg:duration-[350ms] lg:ease-[cubic-bezier(0.45,0,0.2,1)] motion-reduce:transition-none",
+              open ? "lg:[--side-panel-column:var(--side-panel-w)]" : "lg:gap-x-0 lg:[--side-panel-column:0px]",
+            ),
       )}
     >
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">{children}</div>
       {shown && (
         // Leaving: the panel plays its way out and takes no more clicks; it is gone once that ends.
-        <div data-leaving={leaving || undefined} inert={leaving} className="group/panel contents">
+        <div
+          data-leaving={leaving || undefined}
+          inert={leaving}
+          className={cn(
+            "group/panel contents",
+            // Over the content: a layer along its end, the height of the content so the panel inside stays in view
+            // as the page scrolls; it slides in from beyond the edge.
+            overlay &&
+              "lg:absolute lg:inset-y-0 lg:end-0 lg:z-20 lg:block lg:w-(--side-panel-w) lg:transition-transform lg:duration-[350ms] lg:ease-[cubic-bezier(0.45,0,0.2,1)] motion-reduce:transition-none lg:[&>[role=dialog]]:shadow-panel",
+            overlay && !open && "lg:translate-x-[calc(100%+2rem)] rtl:lg:-translate-x-[calc(100%+2rem)]",
+          )}
+        >
           {shown}
         </div>
       )}
@@ -136,7 +180,7 @@ export function SidePanel({ label, eyebrow, actions, closeLabel, onClose, footer
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
         role="dialog"
         aria-label={label}
-        className="fixed inset-y-0 end-0 z-50 flex w-full min-w-0 animate-sheet-up flex-col bg-surface md:animate-slide-in-end rtl:md:animate-slide-in-start lg:animate-panel-in rtl:lg:animate-panel-in-rtl group-data-leaving/panel:animate-sheet-down md:group-data-leaving/panel:animate-slide-out-end rtl:md:group-data-leaving/panel:animate-slide-out-start lg:group-data-leaving/panel:animate-panel-out rtl:lg:group-data-leaving/panel:animate-panel-out-rtl md:w-[520px] md:border-s md:border-line md:shadow-panel lg:sticky lg:top-4 lg:z-auto lg:h-[var(--panel-height,calc(100dvh-2rem))] lg:w-auto lg:rounded-[10px] lg:border"
+        className="fixed inset-y-0 end-0 z-50 flex w-full min-w-0 animate-sheet-up flex-col bg-surface md:animate-slide-in-end rtl:md:animate-slide-in-start lg:animate-none group-data-leaving/panel:animate-sheet-down md:group-data-leaving/panel:animate-slide-out-end rtl:md:group-data-leaving/panel:animate-slide-out-start lg:group-data-leaving/panel:animate-none md:w-[520px] md:border-s md:border-line md:shadow-panel lg:sticky lg:end-auto lg:top-4 lg:z-auto lg:h-[var(--panel-height,calc(100dvh-2rem))] lg:w-(--side-panel-w) lg:rounded-[10px] lg:border"
       >
         <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line-soft ps-5 pe-3 max-lg:h-14 max-lg:ps-4 max-lg:pe-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-fg-subtle">{eyebrow}</div>
