@@ -93,6 +93,8 @@ Cloudflare ダッシュボードで **Zero Trust → Access → Applications** �
 
 保存すると Worker に反映されます。ProjectFlare は Access が発行するトークンをこの 2 つで検証します。
 
+この 2 つは必須です。設定するまでは誰もログインできません。ダッシュボードで追加した変数は、以降の自動更新（`pnpm run deploy`）でも消えずに残ります。
+
 > `AUTH_MODE` は設定しないでください。`development` にすると、訪れた人が全員オーナーとしてサインインできてしまいます。
 
 ## 3. 最初にサインインする

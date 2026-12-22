@@ -149,6 +149,10 @@ export function renderWranglerConfig(
     .replace(/^bucket_name\s*=\s*".*"$/m, `bucket_name = ${toml(settings.r2Bucket)}`)
     .replace(/^queue\s*=\s*".*"$/gm, `queue = ${toml(settings.queueName)}`);
 
+  // Keep the variables set in the dashboard (ACCESS_TEAM_DOMAIN, ACCESS_AUD, ...): without this, every deploy
+  // replaces them with [vars] below and nobody can sign in. A top-level key, so it goes right after the name.
+  if (!/^keep_vars\s*=/m.test(config)) config = config.replace(/^(name\s*=.*)$/m, "$1\nkeep_vars = true");
+
   if (settings.database === "postgres") {
     if (!values.hyperdriveId) throw new Error("A Postgres deployment needs a Hyperdrive config id.");
     // No D1 binding: the database is reached through Hyperdrive.
