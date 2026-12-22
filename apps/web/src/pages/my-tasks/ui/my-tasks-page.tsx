@@ -36,7 +36,7 @@ import { ChevronDown, ListFilter } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { type ReactNode, useMemo, useState } from "react";
 import { useWorkspaceMembers } from "@/entities/member";
-import { projectColor, useProjects, useSession } from "@/entities/project";
+import { projectLook, useProjectLook, useProjects, useSession } from "@/entities/project";
 import {
   type DueGroup,
   DueDate,
@@ -77,6 +77,7 @@ const groupLimit = 10;
  * Beside them, how the week looks.
  */
 export function MyTasksPage() {
+  const lookOf = useProjectLook();
   const { t, locale } = useAppTranslation(myTasksNs);
   const { t: commonT } = useAppTranslation(commonNs);
   const { workspace } = useSession();
@@ -211,7 +212,7 @@ export function MyTasksPage() {
               ...projects.map((project) => ({
                 value: project.id,
                 label: project.name,
-                leading: <Swatch color={projectColor(project.id)} size="sm" />,
+                leading: <Swatch color={projectLook(project).color} icon={projectLook(project).icon} size="sm" />,
               })),
             ]}
             onChange={(value) => void setProjectId(value || null)}
@@ -283,7 +284,7 @@ export function MyTasksPage() {
                 key={id}
                 title={projectName(id)}
                 count={grouped.length}
-                leading={<Swatch color={projectColor(id)} />}
+                leading={<Swatch color={lookOf(id).color} icon={lookOf(id).icon} />}
               >
                 <LimitedRows rows={grouped}>{(rows) => table(projectName(id), rows, false)}</LimitedRows>
               </GroupSection>
@@ -395,9 +396,10 @@ function TaskTable(props: {
 
 /** A project's colour and name, cut short when it does not fit. */
 function ProjectName({ id, name }: { id: string; name: string }) {
+  const lookOf = useProjectLook();
   return (
     <Inline gap="sm">
-      <Swatch color={projectColor(id)} size="sm" />
+      <Swatch color={lookOf(id).color} icon={lookOf(id).icon} size="sm" />
       <Text size="xs" tone="muted" truncate={true}>
         {name}
       </Text>

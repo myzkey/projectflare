@@ -1,5 +1,11 @@
 export const commonJa = {
   dismiss: "閉じる",
+  enlargeImage: "画像を拡大",
+  openOriginal: "元の画像を新しいタブで開く",
+  downloadImage: "画像をダウンロード",
+  copyImage: "画像をコピー",
+  imageCopied: "画像をコピーしました",
+  imageCopyFailed: "画像をコピーできませんでした",
   menu: "メニュー",
   closeMenu: "メニューを閉じる",
   loading: "ProjectFlare を読み込み中",

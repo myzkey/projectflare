@@ -48,11 +48,15 @@ function baseResponses(role: "owner" | "member" = "owner"): Record<string, unkno
       project("prj_1", "Cloudflare Native MVP", "mvp"),
       project("prj_2", "Billing API", "billing"),
     ],
-    // One open task in each project; Billing API's is past its due date, so it is behind.
     "/api/workspaces/ws_demo/tasks": {
       tasks: [openTask("tsk_1", "prj_1", null), openTask("tsk_2", "prj_2", "2020-01-01")],
       truncated: false,
     },
+    // One open task in each project, counted by the server; Billing API's is past its due date, so it is behind.
+    "/api/workspaces/ws_demo/task-figures": [
+      { projectId: "prj_1", open: 1, overdue: 0 },
+      { projectId: "prj_2", open: 1, overdue: 1 },
+    ],
     "/api/workspaces/ws_demo/inbox/unread-count": { count: 3 },
     "/api/projects/prj_1/statuses": [],
     "/api/projects/prj_1/tasks": [],
@@ -102,7 +106,8 @@ describe("responsive shell", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "Projects", level: 1 })).toBeTruthy();
-    const list = screen.getByRole("region", { name: /^All projects/ });
+    // The page loads on demand.
+    const list = await screen.findByRole("region", { name: /^All projects/ });
     const roadmap = within(screen.getByRole("main")).getByRole("button", { name: /^Roadmap/ });
     expect(roadmap.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const billing = await within(list).findByRole("button", { name: /^Billing API/ });
@@ -139,20 +144,11 @@ describe("responsive shell", () => {
     fireEvent.click(screen.getByRole("button", { name: "All pages" }));
     const sheet = screen.getByRole("dialog", { name: "All pages" });
     const pages = within(within(sheet).getByRole("navigation", { name: "All pages" })).getAllByRole("button");
-    // The project's eight pages (integrations for its admins), the current one marked.
-    expect(pages.map((page) => page.textContent)).toEqual([
-      "Overview",
-      "Tasks",
-      "Board",
-      "Gantt",
-      "Wiki",
-      "Integrations",
-      "Plugins",
-      "Members",
-    ]);
+    // The project's six pages, the current one marked; members, integrations and plugins are tabs of its settings.
+    expect(pages.map((page) => page.textContent)).toEqual(["Overview", "Tasks", "Board", "Gantt", "Wiki", "Settings"]);
     expect(pages[0]?.getAttribute("aria-current")).toBe("page");
-    fireEvent.click(within(sheet).getByRole("button", { name: "Members" }));
-    expect(window.location.pathname).toBe("/projects/mvp/members");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Settings" }));
+    expect(window.location.pathname).toBe("/projects/mvp/settings");
     expect(screen.queryByRole("dialog", { name: "All pages" })).toBeNull();
   });
 
@@ -168,9 +164,9 @@ describe("responsive shell", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["Integrations", "Plugins", "Members"]);
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Plugins" }));
-    expect(window.location.pathname).toBe("/projects/mvp/plugins");
+    ).toEqual(["Settings"]);
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Settings" }));
+    expect(window.location.pathname).toBe("/projects/mvp/settings");
     expect(screen.queryByRole("menu", { name: "More" })).toBeNull();
   });
 

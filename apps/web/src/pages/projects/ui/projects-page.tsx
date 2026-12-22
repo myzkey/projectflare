@@ -11,7 +11,7 @@ import {
 } from "@projectflare/ui";
 import { ArrowUpDown, Check, GanttChartSquare, Plus } from "lucide-react";
 import { useState } from "react";
-import { projectColor, projectNs, usePermissions, useProjectOrder, useProjects } from "@/entities/project";
+import { projectLook, projectNs, usePermissions, useProjectOrder, useProjects } from "@/entities/project";
 import { useAppTranslation } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { useProjectFigures } from "@/widgets/app-layout";
@@ -62,7 +62,8 @@ export function ProjectsPage() {
             <ProjectRow
               key={project.id}
               name={project.name}
-              color={projectColor(project.id)}
+              color={projectLook(project).color}
+              icon={projectLook(project).icon}
               meta={figuresPending ? <Skeleton shape="caption" width="sm" /> : t("open", { count: figure?.open ?? 0 })}
               status={
                 figuresPending ? (

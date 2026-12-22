@@ -76,6 +76,8 @@ export type MarkdownEditorProps = {
   /** Under the text, e.g. the document's attachments. */
   footer?: ReactNode;
   onUploadFiles?: (files: File[]) => Promise<string[]>;
+  /** focus: the formatting buttons show only while writing, so an idle box is one line (e.g. a comment bar). */
+  toolbar?: "always" | "focus";
   /** Called with the Markdown after each change (for drafts); the form still submits the hidden input. */
   onMarkdownChange?: (markdown: string) => void;
 };
@@ -125,7 +127,12 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   );
 
   return (
-    <div className={editorShellClass(variant)}>
+    <div
+      className={cn(
+        editorShellClass(variant),
+        props.toolbar === "focus" && "[&:not(:focus-within)>div:first-of-type]:hidden",
+      )}
+    >
       <input type="hidden" name={props.name} value={markdown} />
       <LexicalComposer initialConfig={initialConfig}>
         <EditorToolbar

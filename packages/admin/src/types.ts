@@ -95,6 +95,10 @@ export type Project = {
   slug: string;
   /** The start of its tasks' keys (PF-142): 2–6 uppercase letters or digits, unique in the organization. */
   key?: string | null;
+  /** One emoji that marks the project, or null. */
+  icon?: string | null;
+  /** blue, teal, violet, amber, rose or green; null: the colour that follows from its id. */
+  color?: string | null;
   description: string | null;
   status: string;
   starts_on: string | null;
@@ -165,9 +169,13 @@ export type TaskDependency = {
 export type TaskComment = {
   id: string;
   task_id: string;
+  /** Who wrote it; null for comments brought in from elsewhere (e.g. GitHub) or by a removed user. */
+  author_user_id?: string | null;
   author_name?: string | null;
   body: string;
   created_at: string;
+  /** Differs from created_at once the comment has been edited. */
+  updated_at?: string;
 };
 
 export type Attachment = {
@@ -334,6 +342,11 @@ export type ApiToken = {
 export type CreatedApiToken = { token: string; api_token: ApiToken };
 
 /** One recorded change of a task field ("created" for the creation). */
+/** One entry of a task's timeline: a comment, or one recorded change. `at` is an ISO time. */
+export type TaskTimelineItem =
+  | { kind: "comment"; at: string; comment: TaskComment }
+  | { kind: "event"; at: string; event: TaskEvent };
+
 export type TaskEvent = {
   id: string;
   task_id: string;
@@ -488,3 +501,6 @@ export type AnnouncementItem = {
 };
 
 export type AnnouncementList = { items: AnnouncementItem[]; unread_count: number };
+
+/** A project's open tasks, counted: how many, and how many are past their due date. */
+export type ProjectTaskFigures = { project_id: string; open: number; overdue: number };
