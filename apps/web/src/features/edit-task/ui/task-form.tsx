@@ -58,7 +58,8 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const dueError = start && due && due < start ? t("dueBeforeStart") : null;
 
   return (
-    <PageColumn>
+    // The whole width, like the task list and the task's own page it comes from.
+    <PageColumn width="wide">
       <div>
         <Button variant="ghost" size="sm" icon={<ArrowLeft />} onClick={cancel}>
           {commonT("cancel")}

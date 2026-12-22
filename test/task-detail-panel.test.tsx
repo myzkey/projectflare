@@ -314,8 +314,8 @@ describe("task list, board and detail panel", () => {
   });
 
   it("groups the list by status and shows keys and subtask counts", async () => {
-    // A plain list by default; grouping by status is chosen.
-    window.history.replaceState(null, "", "/projects/mvp/tasks?group=status");
+    // A plain list of the tasks not done by default; grouping by status and every task are chosen.
+    window.history.replaceState(null, "", "/projects/mvp/tasks?group=status&filter=all");
     render(<App />);
 
     expect(await screen.findByRole("button", { name: /^In Progress/, expanded: true })).toBeTruthy();
@@ -323,6 +323,21 @@ describe("task list, board and detail panel", () => {
     expect(screen.getByText("PF-1")).toBeTruthy();
     // One of the two children is done.
     expect(screen.getByRole("button", { name: "Show 2 subtasks" }).textContent).toContain("1/2");
+  });
+
+  it("starts the list on the tasks not done, and the board on every task", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks");
+    const { unmount } = render(<App />);
+    expect(await screen.findByText("Design React shell")).toBeTruthy();
+    // Its done child is left out until "all" is picked.
+    fireEvent.click(screen.getByRole("button", { name: /^Show \d subtasks?$/ }));
+    expect(await screen.findByText("Wire child tasks")).toBeTruthy();
+    expect(screen.queryByText("Ship it")).toBeNull();
+    unmount();
+
+    window.history.replaceState(null, "", "/projects/mvp/board");
+    render(<App />);
+    expect(await screen.findByText("Ship it")).toBeTruthy();
   });
 
   it("picks tasks with their checkboxes and changes them at once from the bar", async () => {
@@ -659,6 +674,37 @@ describe("task view helpers", () => {
     const statusOrder = ["todo", "in_progress", "done"];
     expect(ids(sortTasks(list, "status", "en", { statusOrder }))).toEqual(["b", "c", "a"]);
     expect(ids(sortTasks(list, "status", "en", { statusOrder, descending: true }))).toEqual(["a", "c", "b"]);
+  });
+
+  it("sorts by number, start date, creation and last change", () => {
+    const list = [
+      task({
+        id: "a",
+        number: 3,
+        starts_on: null,
+        created_at: "2026-06-01 00:00:00",
+        updated_at: "2026-06-09 00:00:00",
+      }),
+      task({
+        id: "b",
+        number: 1,
+        starts_on: "2026-06-05",
+        created_at: "2026-06-03 00:00:00",
+        updated_at: "2026-06-04 00:00:00",
+      }),
+      task({
+        id: "c",
+        number: 2,
+        starts_on: "2026-06-02",
+        created_at: "2026-06-02 00:00:00",
+        updated_at: "2026-06-05 00:00:00",
+      }),
+    ];
+    const ids = (sorted: Task[]) => sorted.map((item) => item.id);
+    expect(ids(sortTasks(list, "key"))).toEqual(["b", "c", "a"]);
+    expect(ids(sortTasks(list, "starts"))).toEqual(["c", "b", "a"]);
+    expect(ids(sortTasks(list, "created", "en", { descending: true }))).toEqual(["b", "c", "a"]);
+    expect(ids(sortTasks(list, "updated", "en", { descending: true }))).toEqual(["a", "c", "b"]);
   });
 
   it("sorts by due date with undated tasks last, and matches assignees", () => {

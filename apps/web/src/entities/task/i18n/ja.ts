@@ -35,6 +35,8 @@ export const taskJa = {
     parent: "親タスク",
     start: "開始日",
     tags: "タグ",
+    created: "作成日",
+    updated: "更新日",
     description: "説明",
   },
   noDescription: "説明なし",
@@ -43,4 +45,5 @@ export const taskJa = {
   subtasks: "子タスク",
   showSubtasks: "子タスク {{count}} 件を表示",
   hideSubtasks: "子タスクを隠す",
+  resizeTitle: "件名の幅を変更（ダブルクリックで元に戻す）",
 } as const;
