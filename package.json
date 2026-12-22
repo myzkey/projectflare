@@ -1,6 +1,6 @@
 {
   "name": "projectflare",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "private": true,
   "description": "Cloudflare-native lightweight project management for small teams.",
   "type": "module",
