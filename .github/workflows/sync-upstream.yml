@@ -6,10 +6,10 @@
 #
 # How the update is applied:
 # - a fork with no commits of its own is fast-forwarded;
-# - a repository whose files equal an upstream version except its own wrangler.toml and .github/workflows (a copy
-#   made by the "Deploy to Cloudflare" button, which writes its resource ids into wrangler.toml and has a history of
-#   its own) gets one new commit with the target's files, keeping those two; the commit records the upstream version
-#   in an "Upstream:" trailer so the next run starts from it;
+# - a repository whose files equal an upstream version except its own wrangler.toml, .github/workflows and the
+#   "name" of package.json (a copy made by the "Deploy to Cloudflare" button, which writes its resource ids into
+#   wrangler.toml, renames package.json and has a history of its own) gets one new commit with the target's files,
+#   keeping those; the commit records the upstream version in an "Upstream:" trailer so the next run starts from it;
 # - anything else (a fork with its own changes) gets a pull request instead, and nothing is overwritten.
 # Changes to .github/workflows cannot be pushed with GITHUB_TOKEN: a fast-forward that needs them opens an issue.
 # Pushing to main triggers Workers Builds, which migrates, deploys and verifies (see docs/setup-browser.md).
@@ -85,7 +85,12 @@ jobs:
           # The repository's own files, never replaced by an update.
           own=(wrangler.toml .github/workflows)
           exclude=(); for path in "${own[@]}"; do exclude+=(":(exclude)$path"); done
-          same_files() { git diff --quiet "$1" "$2" -- . "${exclude[@]}"; }
+          # The deploy button renames package.json, so its "name" is the repository's own too.
+          package_without_name() { git show "$1:package.json" 2>/dev/null | jq -S 'del(.name)'; }
+          same_files() {
+            git diff --quiet "$1" "$2" -- . "${exclude[@]}" ":(exclude)package.json" &&
+              [ "$(package_without_name "$1")" = "$(package_without_name "$2")" ]
+          }
 
           if git merge-base --is-ancestor "$TARGET_SHA" HEAD 2>/dev/null || same_files HEAD "$TARGET_SHA"; then
             echo "Already up to date with $TARGET_REF."
@@ -126,6 +131,10 @@ jobs:
               git rm -r -q -f --ignore-unmatch "$path"
               if git cat-file -e "HEAD:$path" 2>/dev/null; then git checkout HEAD -- "$path"; fi
             done
+            name="$(git show HEAD:package.json | jq -r .name)"
+            # Only the first "name" line is the package's own; the rest of the file stays as upstream wrote it.
+            sed -i -E "0,/^  \"name\": \"[^\"]*\"/s//  \"name\": \"${name}\"/" package.json
+            git add package.json
             git commit -q -m "Update ProjectFlare to $TARGET_REF" -m "Upstream: $TARGET_SHA"
             git push origin "HEAD:refs/heads/${DEFAULT_BRANCH}"
             echo "Updated ${DEFAULT_BRANCH} to $TARGET_REF, keeping ${own[*]}."
