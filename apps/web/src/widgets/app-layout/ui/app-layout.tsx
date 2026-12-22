@@ -173,7 +173,14 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
             />
           </>
         }
-        brand={<Brand name="ProjectFlare" tagline={workspace?.name ?? t("noWorkspace")} />}
+        brand={
+          <Brand
+            name="ProjectFlare"
+            tagline={workspace?.name ?? t("noWorkspace")}
+            label={t("nav.myTasks")}
+            onClick={() => goTo("myTasks")}
+          />
+        }
         switcher={
           <SearchButton label={t("search")} shortcut={isMac ? "⌘K" : "Ctrl K"} onClick={() => setPaletteOpen(true)} />
         }

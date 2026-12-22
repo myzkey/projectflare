@@ -2,6 +2,8 @@ export const onboardingPageJa = {
   progress: "ステップ {{step}} / {{total}}",
   organizationTitle: "ProjectFlare へようこそ",
   organizationHelp: "最初に、チームの組織とあなたの名前を決めましょう。どちらも後から設定で変えられます。",
+  language: "言語 / Language",
+  languageHelp: "このブラウザーでの表示言語です。後から個人設定で変えられます。",
   organizationName: "組織名",
   organizationPlaceholder: "例: 株式会社サンプル",
   yourName: "あなたの表示名",
@@ -17,6 +19,9 @@ export const onboardingPageJa = {
   projectPlaceholder: "例: Web サイトリニューアル",
   inviteTitle: "メンバーを招待する",
   inviteHelp: "一緒に使う人をメールアドレスで招待します。あとで「組織設定 → 招待中」からも招待できます。",
+  invitedSoFar: "招待した人（{{count}}）: {{emails}}",
+  unsentInvite:
+    "入力したメールアドレスにはまだ招待を送っていません。「招待を送る」を押すか、入力を消してから進んでください。",
   next: "次へ",
   back: "戻る",
   skip: "スキップ",

@@ -163,9 +163,23 @@ function CountBadge({ count, placement }: { count: number; placement: "tab" | "r
   );
 }
 
-export function Brand({ name, tagline }: { name: string; tagline?: string }) {
-  return (
-    <div className="flex min-w-0 items-center gap-2.5">
+/**
+ * The app's mark and name, with the organization under it. With `onClick` it is a button that goes home (e.g. to the
+ * person's own tasks), as a logo usually does; `label` names where it goes.
+ */
+export function Brand({
+  name,
+  tagline,
+  onClick,
+  label,
+}: {
+  name: string;
+  tagline?: string;
+  onClick?(): void;
+  label?: string;
+}) {
+  const content = (
+    <>
       {/* An ink tile with a small flame: the one place, with focus and today, where orange shows. */}
       <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-[7px] bg-ink md:max-lg:size-8">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
@@ -179,7 +193,19 @@ export function Brand({ name, tagline }: { name: string; tagline?: string }) {
         <strong className="block truncate text-base leading-tight font-semibold text-fg">{name}</strong>
         {tagline && <small className="block truncate text-xs leading-snug text-fg-subtle">{tagline}</small>}
       </div>
-    </div>
+    </>
+  );
+  if (!onClick) return <div className="flex min-w-0 items-center gap-2.5">{content}</div>;
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label ? `${label}: ${name}${tagline ? ` ${tagline}` : ""}` : undefined}
+      onClick={onClick}
+      className="-m-1 flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md p-1 text-start transition hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus/40 focus-visible:outline-none"
+    >
+      {content}
+    </button>
   );
 }
 
