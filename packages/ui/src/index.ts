@@ -39,6 +39,15 @@ export { Divider } from "./divider/divider";
 export { DocumentPanel } from "./document-panel/document-panel";
 export { Drawer } from "./drawer/drawer";
 export { EmptyState } from "./empty-state/empty-state";
+export {
+  BoardSkeleton,
+  DocumentSkeleton,
+  ListSkeleton,
+  Loading,
+  Skeleton,
+  SkeletonGrid,
+  SkeletonLines,
+} from "./skeleton/skeleton";
 export { Feed, FeedGroup, FeedItem } from "./feed/feed";
 export { Field } from "./field/field";
 export { FieldRow } from "./field-row/field-row";

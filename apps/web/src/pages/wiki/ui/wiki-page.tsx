@@ -5,10 +5,11 @@ import {
   DocumentLayout,
   DocumentOutline,
   DocumentPanel,
+  DocumentSkeleton,
   EmptyState,
   IconButton,
-  MarkdownView,
   type MarkdownHeading,
+  MarkdownView,
   Section,
   Text,
   TreeNav,
@@ -42,7 +43,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
   const { t, locale } = useAppTranslation(wikiNs);
   const { t: attachmentT } = useAppTranslation(attachmentNs);
   const { t: commonT } = useAppTranslation(commonNs);
-  const pages = useWikiPages(projectId);
+  const { pages, isPending } = useWikiPages(projectId);
   const [selectedId, setSelectedId] = useQueryState("wiki");
   // Reading is the default; editing and creating are modes in the URL so they survive a reload.
   const [mode, setMode] = useQueryState("mode", parseAsStringLiteral(modes).withDefault("view"));
@@ -55,7 +56,8 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
   const page = pages.find((item) => item.id === selectedId) ?? pages[0] ?? null;
   const revisions = useWikiRevisions(page?.id ?? null);
   const attachments = useAttachments({ kind: "wiki", id: page?.id ?? null });
-  const showForm = canEdit && (mode === "new" || (mode === "edit" && page) || !pages.length);
+  // Until the pages load, nothing is known about them: no form for a first page, no "no pages yet".
+  const showForm = canEdit && (mode === "new" || (mode === "edit" && page) || (!isPending && !pages.length));
   const editingId = showForm && mode !== "new" ? page?.id : null;
   const latest = [...revisions].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
   // The title is shown once, as the page's heading; a body that opens with the same H1 does not repeat it.
@@ -121,6 +123,14 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
     closeLabel: commonT("dismiss"),
     navKey: `${page?.id ?? ""}:${mode}`,
   };
+
+  if (isPending && mode !== "new") {
+    return (
+      <DocumentLayout nav={nav} {...small} trail={undefined}>
+        <DocumentSkeleton label={commonT("loadingContent")} />
+      </DocumentLayout>
+    );
+  }
 
   if (showForm) {
     return (

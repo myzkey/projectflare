@@ -9,7 +9,8 @@ import { type TaskGrouping, taskAssignees, type TaskSort, taskGroupings, taskSor
 /** Which tasks by state (all, open, due soon…), with how many each has. */
 export function TaskStatusFilter(props: {
   value: TaskFilter;
-  counts: Record<TaskFilter, number>;
+  /** null while the tasks load: the labels alone, never a count of zero that is not true. */
+  counts: Record<TaskFilter, number> | null;
   onChange(filter: TaskFilter): void;
 }) {
   const { t } = useAppTranslation(filterTasksNs);
@@ -26,7 +27,9 @@ export function TaskStatusFilter(props: {
           value={filter}
           title={filter === "dueSoon" ? taskT("dueSoonHint", { days: dueSoonDays }) : undefined}
         >
-          {t("withCount", { label: taskT(`filter.${filter}`), count: props.counts[filter] })}
+          {props.counts
+            ? t("withCount", { label: taskT(`filter.${filter}`), count: props.counts[filter] })
+            : taskT(`filter.${filter}`)}
         </option>
       ))}
     </FilterSelect>

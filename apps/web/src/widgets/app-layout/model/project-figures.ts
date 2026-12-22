@@ -11,12 +11,17 @@ const today = () => {
 
 /**
  * Open tasks across the projects, by project: how many, and how many are past their due date (the project is then
- * behind). The sidebar and the projects screen share the one request.
+ * behind). The sidebar and the projects screen share the one request. `isPending` until it has loaded: a project
+ * missing from the map then has no open tasks, but before that nothing is known.
  */
 export function useProjectFigures() {
   const { workspace } = useSession();
-  const { tasks } = useWorkspaceTasks(workspace?.id ?? null, { assignee: "any", status: "open", limit: 1000 });
-  return useMemo(() => {
+  const { tasks, isPending } = useWorkspaceTasks(workspace?.id ?? null, {
+    assignee: "any",
+    status: "open",
+    limit: 1000,
+  });
+  const figures = useMemo(() => {
     const figures = new Map<string, ProjectFigures>();
     const now = today();
     for (const task of tasks) {
@@ -27,4 +32,5 @@ export function useProjectFigures() {
     }
     return figures;
   }, [tasks]);
+  return { figures, isPending };
 }

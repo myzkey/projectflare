@@ -19,6 +19,9 @@ import {
   TabItem,
   Text,
   TextButton,
+  Loading,
+  Skeleton,
+  SkeletonLines,
 } from "@projectflare/ui";
 import { ArrowLeft, Link2, Maximize2, Pencil } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -196,11 +199,39 @@ export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
       {t("backToTasks")}
     </Button>
   );
+  if (!task && isPending) {
+    // The page's own layout, with grey lines where the title, the text and the properties will be.
+    return (
+      <PageColumn width="detail">
+        <div>{back}</div>
+        <Loading label={commonT("loadingContent")}>
+          <SplitLayout
+            stickyAside={true}
+            lead={
+              <Card density="roomy">
+                <Skeleton shape="title" width="2/3" />
+                <SkeletonLines count={3} />
+              </Card>
+            }
+            aside={
+              <Panel title={t("properties")}>
+                <SkeletonLines count={5} />
+              </Panel>
+            }
+          >
+            <Card density="roomy">
+              <SkeletonLines count={3} />
+            </Card>
+          </SplitLayout>
+        </Loading>
+      </PageColumn>
+    );
+  }
   if (!task) {
     return (
       <PageColumn width="detail">
         <div>{back}</div>
-        {!isPending && <EmptyState>{t("notFound")}</EmptyState>}
+        <EmptyState>{t("notFound")}</EmptyState>
       </PageColumn>
     );
   }

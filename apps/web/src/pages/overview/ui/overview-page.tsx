@@ -7,6 +7,8 @@ import {
   CardGrid,
   Inline,
   Panel,
+  Skeleton,
+  SkeletonLines,
   SplitLayout,
   StatCard,
   useDragReorder,
@@ -24,7 +26,7 @@ import {
   useTaskStatuses,
   useTasks,
 } from "@/entities/task";
-import { useAppTranslation } from "@/shared/i18n";
+import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { usePersonalSetting } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { ActivityFeed } from "@/widgets/activity-feed";
@@ -55,7 +57,8 @@ const localToday = () => {
 export function OverviewPage({ projectId }: { projectId: string | null }) {
   const { t } = useAppTranslation(overviewNs);
   const { t: notificationT } = useAppTranslation(notificationNs);
-  const { tasks } = useTasks(projectId);
+  const { t: commonT } = useAppTranslation(commonNs);
+  const { tasks, isPending } = useTasks(projectId);
   const { projects } = useProjects();
   const project = projects.find((candidate) => candidate.id === projectId) ?? null;
   const { members } = useProjectMembers(projectId);
@@ -112,6 +115,17 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
     setLayout(moveSection(layout, id as AsideSection, { index })),
   );
 
+  // While the tasks load, each card keeps its frame and title with grey lines in place of figures that would read
+  // as zero or "nothing due"; the figures then take the same place.
+  const figure = (value: ReactNode, width: "xs" | "md" = "xs") =>
+    isPending ? <Skeleton shape="figure" width={width} /> : value;
+  const caption = (value: ReactNode) => (isPending ? <Skeleton shape="caption" width="md" /> : value);
+  const loadingPanel = (title: string, lines = 4) => (
+    <Panel title={title}>
+      <SkeletonLines label={commonT("loadingContent")} count={lines} />
+    </Panel>
+  );
+
   const cards: Record<OverviewSection, { label: string; content: ReactNode }> = {
     stats: {
       label: t("summary"),
@@ -119,34 +133,34 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
         <CardGrid size="stats">
           <StatCard
             label={t("progress")}
-            value={`${progress}%`}
+            value={figure(`${progress}%`)}
             meter={progress}
-            caption={t("progressCaption", { done: counts.done, total: tasks.length })}
+            caption={caption(t("progressCaption", { done: counts.done, total: tasks.length }))}
             onClick={() => openTasks("all")}
           />
           <StatCard
             label={t("open")}
-            value={counts.open}
-            caption={t("openCaption", { count: createdThisWeek(tasks) })}
+            value={figure(counts.open)}
+            caption={caption(t("openCaption", { count: createdThisWeek(tasks) }))}
             onClick={() => openTasks("open")}
           />
           <StatCard
             label={t("overdue")}
-            value={counts.overdue}
+            value={figure(counts.overdue)}
             tone={counts.overdue ? "danger" : "default"}
-            caption={
+            caption={caption(
               overdueKeys.length
                 ? overdueKeys.join(" · ")
                 : counts.overdue
                   ? t("dueSoonCaption", { count: counts.dueSoon })
-                  : t("noOverdue")
-            }
+                  : t("noOverdue"),
+            )}
             onClick={() => openTasks("overdue")}
           />
           <StatCard
             label={t("nextMilestone")}
-            value={next?.name ?? "—"}
-            caption={next ? when(next.due) : t("noMilestone")}
+            value={figure(next?.name ?? "—", "md")}
+            caption={caption(next ? when(next.due) : t("noMilestone"))}
           />
         </CardGrid>
       ),
@@ -154,14 +168,17 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
     milestones: {
       label: t("milestones"),
       // Without milestones the card shows only while editing, so it can still be arranged.
-      content:
-        milestones.length || editing ? (
-          <MilestonesCard projectId={projectId} milestones={milestones} color={color} today={today} />
-        ) : null,
+      content: isPending ? (
+        loadingPanel(t("milestones"), 2)
+      ) : milestones.length || editing ? (
+        <MilestonesCard projectId={projectId} milestones={milestones} color={color} today={today} />
+      ) : null,
     },
     byStatus: {
       label: t("byStatus"),
-      content: (
+      content: isPending ? (
+        loadingPanel(t("byStatus"))
+      ) : (
         <Panel title={t("byStatus")}>
           <BarList items={byStatus} label={t("byStatus")} />
         </Panel>
@@ -169,7 +186,7 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
     },
     byMember: {
       label: t("byMember"),
-      content: <MemberLoadCard load={load} />,
+      content: isPending ? loadingPanel(t("byMember")) : <MemberLoadCard load={load} />,
     },
     flow: { label: t("flowMetrics"), content: <FlowMetricsCard projectId={projectId} /> },
     about: {
@@ -178,7 +195,7 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
     },
     dueSoon: {
       label: t("dueSoon"),
-      content: <DueSoonCard projectId={projectId} tasks={dueSoon} />,
+      content: isPending ? loadingPanel(t("dueSoon"), 5) : <DueSoonCard projectId={projectId} tasks={dueSoon} />,
     },
     activity: {
       label: notificationT("activity"),
