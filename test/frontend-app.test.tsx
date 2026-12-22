@@ -7,6 +7,14 @@ import { App } from "@/app/app";
 const responses: Record<string, unknown> = {
   "/api/me": { id: "usr_1", name: "Local User", email: "local@example.com", group: null },
   "/api/workspaces": [{ id: "ws_demo", name: "Demo Workspace", my_role: "owner" }],
+  // An organization already set up, with nothing left to do: no walk-through, list or welcome.
+  "/api/workspaces/ws_demo/onboarding": {
+    onboarded: true,
+    checklistDismissed: true,
+    welcomed: true,
+    sampleProjectId: null,
+    steps: { project: true, invite: true, updates: null },
+  },
   "/api/workspaces/ws_demo/projects": [
     {
       id: "prj_1",
@@ -1173,5 +1181,141 @@ describe("Loading", () => {
     releaseTasks();
     expect(await screen.findByText("Design React shell")).toBeTruthy();
     expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
+  });
+});
+
+describe("Onboarding", () => {
+  type State = {
+    onboarded: boolean;
+    checklistDismissed: boolean;
+    welcomed: boolean;
+    sampleProjectId: string | null;
+    steps: { project: boolean; invite: boolean; updates: boolean | null };
+  };
+  let state: State;
+  let role: string;
+  let calls: string[];
+  let failOnboarding: boolean;
+
+  beforeEach(() => {
+    localStorage.setItem("projectflare.locale", "en");
+    role = "owner";
+    failOnboarding = false;
+    calls = [];
+    state = {
+      onboarded: false,
+      checklistDismissed: false,
+      welcomed: false,
+      sampleProjectId: "prj_1",
+      steps: { project: false, invite: false, updates: false },
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
+        const url = (path.startsWith("http") ? new URL(path).pathname : path).split("?")[0];
+        const method = init?.method ?? "GET";
+        if (method !== "GET") calls.push(`${method} ${url}`);
+        const reply = (body: unknown, status = 200) =>
+          new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+        if (url === "/api/workspaces") return reply([{ id: "ws_demo", name: "ProjectFlare Demo", my_role: role }]);
+        if (url.startsWith("/api/workspaces/ws_demo/onboarding")) {
+          if (failOnboarding) return reply({ error: "internal_error" }, 500);
+          if (url.endsWith("/complete")) state = { ...state, onboarded: true, welcomed: true };
+          if (url.endsWith("/dismiss")) state = { ...state, checklistDismissed: true };
+          if (url.endsWith("/welcome")) state = { ...state, welcomed: true };
+          return reply(state);
+        }
+        if (url === "/api/workspaces/ws_demo/sample-project") {
+          state = { ...state, sampleProjectId: null };
+          return reply(state);
+        }
+        if (method === "POST" && url === "/api/workspaces/ws_demo/projects") {
+          return reply({
+            ...(responses["/api/workspaces/ws_demo/projects"] as object[])[0],
+            id: "prj_new",
+            slug: "new",
+          });
+        }
+        if (method === "PATCH") return reply({ id: "ws_demo", name: "Acme", email: "local@example.com" });
+        const body = responses[url as keyof typeof responses];
+        return body ? reply(body) : reply({ error: "not_found" }, 404);
+      }),
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, "", "/");
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it("walks the first owner through naming, the sample, a first project and invitations", async () => {
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Welcome to ProjectFlare" })).toBeTruthy();
+    expect(screen.getByText("Step 1 of 4")).toBeTruthy();
+    // The starting name is not offered as the organization's name.
+    expect((screen.getByLabelText("Organization name") as HTMLInputElement).value).toBe("");
+    fireEvent.change(screen.getByLabelText("Organization name"), { target: { value: "Acme" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(await screen.findByRole("heading", { name: "The sample project" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Remove it and start empty" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(await screen.findByRole("heading", { name: "Create your first project" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Project name"), { target: { value: "Website" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(await screen.findByRole("heading", { name: "Invite your team" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+
+    await waitFor(() => expect(calls).toContain("POST /api/workspaces/ws_demo/onboarding/complete"));
+    expect(calls).toEqual([
+      "PATCH /api/workspaces/ws_demo",
+      "DELETE /api/workspaces/ws_demo/sample-project",
+      "POST /api/workspaces/ws_demo/projects",
+      "POST /api/workspaces/ws_demo/onboarding/complete",
+    ]);
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Invite your team" })).toBeNull());
+  });
+
+  it("keeps what is left on the overview for admins, until hidden", async () => {
+    state = { ...state, onboarded: true, welcomed: true, steps: { project: true, invite: false, updates: false } };
+    window.history.replaceState(null, "", "/projects/mvp");
+    render(<App />);
+
+    const list = await screen.findByRole("list", { name: "Getting started" });
+    expect(within(list).getByText("Invite your team")).toBeTruthy();
+    expect(within(list).getByText("Remove the sample project")).toBeTruthy();
+    expect(screen.getByText("1 of 4 done")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Getting started" })).toBeNull());
+    expect(calls).toEqual(["POST /api/workspaces/ws_demo/onboarding/dismiss"]);
+  });
+
+  it("welcomes a member who joined later, once", async () => {
+    role = "member";
+    state = { ...state, onboarded: true, welcomed: false };
+    window.history.replaceState(null, "", "/projects/mvp");
+    render(<App />);
+
+    expect(await screen.findByRole("dialog", { name: "Welcome to ProjectFlare Demo" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Getting started" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls).toEqual(["POST /api/workspaces/ws_demo/onboarding/welcome"]);
+  });
+
+  it("still opens the app when the setup state cannot be loaded", async () => {
+    failOnboarding = true;
+    window.history.replaceState(null, "", "/projects/mvp");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" }, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Welcome to ProjectFlare" })).toBeNull();
   });
 });

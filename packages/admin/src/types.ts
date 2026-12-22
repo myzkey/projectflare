@@ -454,3 +454,20 @@ export type SystemUpdateOverview = {
   updates: SystemUpdate[];
   deployments: SystemDeployment[];
 };
+
+/** Where the organization and the signed-in member are in the first-run setup. */
+export type OnboardingState = {
+  /** The first owner went through the walk-through (or the organization was already in use). */
+  onboarded: boolean;
+  checklist_dismissed: boolean;
+  /** The signed-in member saw the welcome. */
+  welcomed: boolean;
+  /** The sample project, while the organization still has it. */
+  sample_project_id: string | null;
+  steps: {
+    project: boolean;
+    invite: boolean;
+    /** Null outside the installation's own organization, or for someone who cannot run updates. */
+    updates: boolean | null;
+  };
+};

@@ -49,6 +49,7 @@ export {
   SkeletonLines,
 } from "./skeleton/skeleton";
 export { Feed, FeedGroup, FeedItem } from "./feed/feed";
+export { SetupItem, type SetupItemProps, SetupList } from "./setup-list/setup-list";
 export { Field } from "./field/field";
 export { FieldRow } from "./field-row/field-row";
 export { FileButton } from "./file-button/file-button";

@@ -404,6 +404,7 @@ export type WorkspaceMembersTable = {
   user_id: string;
   role: string;
   created_at: Generated<string>;
+  welcomed_at: string | null;
 };
 
 export type WorkspacesTable = {
@@ -411,6 +412,8 @@ export type WorkspacesTable = {
   name: string;
   created_at: Generated<string>;
   updated_at: Generated<string>;
+  onboarded_at: string | null;
+  checklist_dismissed_at: string | null;
 };
 
 export type Database = {

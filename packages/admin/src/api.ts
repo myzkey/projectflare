@@ -2,6 +2,7 @@ import type {
   AccessUser,
   ApiToken,
   SystemUpdateOverview,
+  OnboardingState,
   AutomationRule,
   AutomationRun,
   ProjectMetrics,
@@ -277,6 +278,15 @@ export const api = {
   ) => postJson<CreatedApiToken>(`/api/workspaces/${workspaceId}/api-tokens`, body),
   revokeApiToken: (tokenId: string) => deleteJson<ApiToken>(`/api/api-tokens/${encodeURIComponent(tokenId)}`),
   /** Updating the installation (admins of the organization it was set up with). */
+  onboarding: (workspaceId: string) => requestJson<OnboardingState>(`/api/workspaces/${workspaceId}/onboarding`),
+  completeOnboarding: (workspaceId: string) =>
+    postJson<OnboardingState>(`/api/workspaces/${workspaceId}/onboarding/complete`, {}),
+  dismissChecklist: (workspaceId: string) =>
+    postJson<OnboardingState>(`/api/workspaces/${workspaceId}/onboarding/dismiss`, {}),
+  markWelcomed: (workspaceId: string) =>
+    postJson<OnboardingState>(`/api/workspaces/${workspaceId}/onboarding/welcome`, {}),
+  removeSampleProject: (workspaceId: string) =>
+    deleteJson<OnboardingState>(`/api/workspaces/${workspaceId}/sample-project`),
   systemUpdate: () => requestJson<SystemUpdateOverview>("/api/system/update"),
   checkSystemUpdate: () => postJson<SystemUpdateOverview>("/api/system/update/check", {}),
   requestSystemUpdate: (tag: string) => postJson<SystemUpdateOverview>("/api/system/update", { tag }),
