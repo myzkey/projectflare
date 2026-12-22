@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { RowCheckbox } from "../row-checkbox/row-checkbox";
 import { cn } from "../lib/cn";
@@ -17,10 +18,12 @@ export type ChecklistItemProps = {
   /** The checkbox's accessible name. */
   checkLabel: string;
   onCheckedChange(checked: boolean): void;
-  /** Opens the item; the title becomes a button. */
+  /** Opens the item: the rest of the row becomes one button, with a chevron at its end. */
   onOpen?(): void;
   disabled?: boolean;
-  /** At the end of the row, e.g. who and when. */
+  /** Before the title, e.g. the item's key. */
+  eyebrow?: ReactNode;
+  /** At the end of the row, e.g. its state, who and when. */
   trailing?: ReactNode;
 };
 
@@ -31,11 +34,23 @@ export function ChecklistItem({
   onCheckedChange,
   onOpen,
   disabled,
+  eyebrow,
   trailing,
 }: ChecklistItemProps) {
-  const titleClass = cn("min-w-0 truncate text-start", checked ? "text-fg-subtle line-through" : "text-fg");
+  const content = (
+    <>
+      {eyebrow && <span className="flex shrink-0 items-center">{eyebrow}</span>}
+      <span
+        title={title}
+        className={cn("min-w-0 flex-1 truncate text-start", checked ? "text-fg-subtle line-through" : "text-fg")}
+      >
+        {title}
+      </span>
+      {trailing && <span className="flex shrink-0 items-center gap-2 text-sm text-fg-subtle">{trailing}</span>}
+    </>
+  );
   return (
-    <li className="flex h-8 min-w-0 items-center gap-2.5 border-b border-line-soft max-md:h-auto max-md:min-h-12 max-md:text-md">
+    <li className="flex min-h-9 min-w-0 items-center gap-1.5 border-b border-line-soft last:border-b-0 max-md:min-h-12 max-md:text-md">
       <RowCheckbox
         aria-label={checkLabel}
         checked={checked}
@@ -45,18 +60,18 @@ export function ChecklistItem({
       {onOpen ? (
         <button
           type="button"
-          title={title}
-          className={cn(titleClass, "flex-1 cursor-pointer hover:underline hover:underline-offset-2")}
+          className="group/open -me-1.5 flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-1.5 transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus/40 focus-visible:outline-none max-md:min-h-11"
           onClick={onOpen}
         >
-          {title}
+          {content}
+          <ChevronRight
+            aria-hidden
+            className="size-4 shrink-0 text-fg-subtle transition-transform group-hover/open:translate-x-0.5 group-hover/open:text-fg rtl:-scale-x-100 rtl:group-hover/open:-translate-x-0.5"
+          />
         </button>
       ) : (
-        <span title={title} className={cn(titleClass, "flex-1")}>
-          {title}
-        </span>
+        <span className="flex min-w-0 flex-1 items-center gap-2 px-1.5">{content}</span>
       )}
-      {trailing && <span className="flex shrink-0 items-center gap-2">{trailing}</span>}
     </li>
   );
 }

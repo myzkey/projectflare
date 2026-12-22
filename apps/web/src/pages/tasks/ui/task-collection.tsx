@@ -312,6 +312,8 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
       <SidePanelLayout
         // The board is wide and scrolls sideways itself: the task opens over it, not beside it.
         overlay={props.view === "board"}
+        // A click on an empty place closes the task (a card or a row opens another one instead).
+        onOutsideClick={() => void setTaskId(null)}
         panel={
           taskId &&
           tasks.some((task) => task.id === taskId) && (

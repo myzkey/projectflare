@@ -29,6 +29,39 @@ function useLeavingPanel(panel: ReactNode) {
 }
 
 /**
+ * What a click on is meant for itself: a control, a link, a field, something that opens an item (a table row), or
+ * something inside a menu or a dialog.
+ */
+const interactive =
+  "a, button, input, select, textarea, label, summary, [role=button], [role=link], [role=menu], [role=menuitem], [role=listbox], [role=option], [role=tab], [role=checkbox], [role=switch], [contenteditable=true], [aria-modal=true], [draggable=true], [data-opens-item]";
+
+/**
+ * Docked (lg), calls `onOutsideClick` for a click outside the panel on nothing that is meant for it: the page's
+ * empty places, the background of the content. A click on a control or a card (which may open another item), a
+ * selection of text, and a click in a menu or a dialog leave the panel open.
+ */
+function useOutsideClick(panelRef: { current: HTMLElement | null }, active: boolean, onOutsideClick?: () => void) {
+  const callback = useRef(onOutsideClick);
+  useEffect(() => {
+    callback.current = onOutsideClick;
+  });
+  const listening = active && Boolean(onOutsideClick);
+  useEffect(() => {
+    if (!listening || typeof window.matchMedia !== "function") return;
+    const wide = window.matchMedia("(min-width: 1024px)");
+    const onClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (!wide.matches || event.button !== 0 || !(target instanceof Element) || !target.isConnected) return;
+      if (panelRef.current?.contains(target) || target.closest(interactive)) return;
+      if (window.getSelection()?.toString()) return;
+      callback.current?.();
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, [listening, panelRef]);
+}
+
+/**
  * The page's content with a panel docked at its end (e.g. the open item's details). On large screens the two sit
  * side by side and the panel stays in view while the content scrolls; on small screens the panel covers the page.
  * A closed panel slides away before it goes.
@@ -37,9 +70,12 @@ export function SidePanelLayout({
   children,
   panel,
   overlay = false,
+  onOutsideClick,
 }: {
   children: ReactNode;
   panel?: ReactNode;
+  /** Docked (lg): a click outside the panel on nothing meant for it (see useOutsideClick), e.g. to close it. */
+  onOutsideClick?(): void;
   /**
    * Docked (lg), the panel slides in over the content's end instead of narrowing it: for content that is wide by
    * nature and scrolls sideways itself (e.g. a board's columns).
@@ -47,6 +83,7 @@ export function SidePanelLayout({
   overlay?: boolean;
 }) {
   const { shown, leaving } = useLeavingPanel(panel);
+  const panelRef = useRef<HTMLDivElement>(null);
   // Docked (lg): the panel's column opens from nothing a frame after the panel is there, so the content beside it
   // narrows as the panel comes in from the edge; it closes the same way while a closed panel leaves.
   const [open, setOpen] = useState(false);
@@ -60,6 +97,7 @@ export function SidePanelLayout({
     });
     return () => cancelAnimationFrame(frame);
   }, [visible]);
+  useOutsideClick(panelRef, visible, onOutsideClick);
   return (
     <div
       className={cn(
@@ -79,6 +117,7 @@ export function SidePanelLayout({
       {shown && (
         // Leaving: the panel plays its way out and takes no more clicks; it is gone once that ends.
         <div
+          ref={panelRef}
           data-leaving={leaving || undefined}
           inert={leaving}
           className={cn(
@@ -108,6 +147,13 @@ export type SidePanelProps = {
   onClose(): void;
   /** Stays at the bottom while the content scrolls, e.g. a comment box. */
   footer?: ReactNode;
+  /** Which item it shows (default: its label): another one scrolls back to the top and comes in. */
+  itemKey?: string;
+  /**
+   * How the item now shown relates to the one before: "forward" (one inside it, e.g. a subtask) slides in from the
+   * end, "back" (the one it is in) from the start; otherwise it fades in.
+   */
+  step?: "forward" | "back" | null;
   children: ReactNode;
 };
 
@@ -116,7 +162,18 @@ export type SidePanelProps = {
  * sheet over the page (docs/design.md, "Responsive"): the whole screen on phones, 520px wide over a dimmed page on
  * tablets (a tap on the page closes it), with 44px buttons and the footer above the safe area.
  */
-export function SidePanel({ label, eyebrow, actions, closeLabel, onClose, footer, children }: SidePanelProps) {
+export function SidePanel({
+  label,
+  eyebrow,
+  actions,
+  closeLabel,
+  onClose,
+  footer,
+  itemKey,
+  step,
+  children,
+}: SidePanelProps) {
+  const item = itemKey ?? label;
   const ref = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   useEffect(() => {
@@ -165,7 +222,7 @@ export function SidePanel({ label, eyebrow, actions, closeLabel, onClose, footer
   // A scroll back to the top for each item, so a new one does not open half-way down.
   useEffect(() => {
     ref.current?.querySelector("[data-side-panel-body]")?.scrollTo?.({ top: 0 });
-  }, [label]);
+  }, [item]);
 
   return (
     <>
@@ -180,7 +237,7 @@ export function SidePanel({ label, eyebrow, actions, closeLabel, onClose, footer
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
         role="dialog"
         aria-label={label}
-        className="fixed inset-y-0 end-0 z-50 flex w-full min-w-0 animate-sheet-up flex-col bg-surface md:animate-slide-in-end rtl:md:animate-slide-in-start lg:animate-none group-data-leaving/panel:animate-sheet-down md:group-data-leaving/panel:animate-slide-out-end rtl:md:group-data-leaving/panel:animate-slide-out-start lg:group-data-leaving/panel:animate-none md:w-[520px] md:border-s md:border-line md:shadow-panel lg:sticky lg:end-auto lg:top-4 lg:z-auto lg:h-[var(--panel-height,calc(100dvh-2rem))] lg:w-(--side-panel-w) lg:rounded-[10px] lg:border"
+        className="fixed inset-y-0 end-0 z-50 flex w-full min-w-0 animate-sheet-up flex-col overflow-hidden bg-surface md:animate-slide-in-end rtl:md:animate-slide-in-start lg:animate-none group-data-leaving/panel:animate-sheet-down md:group-data-leaving/panel:animate-slide-out-end rtl:md:group-data-leaving/panel:animate-slide-out-start lg:group-data-leaving/panel:animate-none md:w-[520px] md:border-s md:border-line md:shadow-panel lg:sticky lg:end-auto lg:top-4 lg:z-auto lg:h-[var(--panel-height,calc(100dvh-2rem))] lg:w-(--side-panel-w) lg:rounded-[10px] lg:border"
       >
         <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line-soft ps-5 pe-3 max-lg:h-14 max-lg:ps-4 max-lg:pe-1.5">
           <div className="flex min-w-0 flex-1 items-center gap-1.5 text-sm text-fg-subtle">{eyebrow}</div>
@@ -198,10 +255,18 @@ export function SidePanel({ label, eyebrow, actions, closeLabel, onClose, footer
           </div>
         </header>
         <div
-          // Another item in the open panel: its content fades in.
-          key={label}
+          // Another item in the open panel: its content comes in (see `step`).
+          key={item}
           data-side-panel-body=""
-          className="min-h-0 flex-1 animate-content-in overflow-y-auto overscroll-contain px-6 py-5 max-md:px-4 max-md:pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto motion-reduce:animate-none",
+            step === "forward"
+              ? "animate-step-forward rtl:animate-step-back"
+              : step === "back"
+                ? "animate-step-back rtl:animate-step-forward"
+                : "animate-content-in",
+            "overscroll-contain px-6 py-5 max-md:px-4 max-md:pb-[max(1.25rem,env(safe-area-inset-bottom))]",
+          )}
         >
           {children}
         </div>

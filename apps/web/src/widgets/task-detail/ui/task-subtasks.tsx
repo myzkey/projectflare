@@ -1,13 +1,37 @@
-import { Button, Checklist, ChecklistItem, Input, MiniProgress, Section, Stack, Text } from "@projectflare/ui";
+import {
+  Avatar,
+  Button,
+  Checklist,
+  ChecklistItem,
+  IdLabel,
+  Input,
+  MiniProgress,
+  Pill,
+  Section,
+  Stack,
+  Text,
+} from "@projectflare/ui";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { usePermissions } from "@/entities/project";
-import { taskNs, useSaveTask, useTasks, useTaskStatuses, useUpdateTask } from "@/entities/task";
+import {
+  DueDate,
+  taskNs,
+  useSaveTask,
+  useStatusLabel,
+  useTaskClassifier,
+  useTasks,
+  useTaskStatuses,
+  useUpdateTask,
+} from "@/entities/task";
 import { doneToggle, isDoneStatus } from "@/features/change-task-status";
 import type { Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { taskDetailNs } from "../i18n";
+
+/** How deep subtasks may go: a task, its subtasks and theirs (the server refuses a fourth level). */
+const depthLimit = 3;
 
 /**
  * A task's children as a checklist: ticking one moves it into a done status (and back). Editors add a subtask by
@@ -26,6 +50,13 @@ export function TaskSubtasks({ task, onOpenTask }: { task: Task; onOpenTask(id: 
   const children = tasks.filter((candidate) => candidate.parent_task_id === task.id);
   const done = children.filter((child) => isDoneStatus(child, statuses)).length;
   const firstOpen = statuses.find((status) => !status.is_done && !status.is_archived);
+  const statusLabel = useStatusLabel();
+  const { dueState } = useTaskClassifier(task.project_id);
+  // This task's level: 1 at the top, 2 for a subtask, 3 for a subtask's subtask (which can have none).
+  let depth = 1;
+  for (let id = task.parent_task_id; id && depth <= depthLimit; depth += 1)
+    id = tasks.find((candidate) => candidate.id === id)?.parent_task_id ?? null;
+  const canNest = depth < depthLimit;
 
   const add = () => {
     const value = title.trim();
@@ -61,6 +92,7 @@ export function TaskSubtasks({ task, onOpenTask }: { task: Task; onOpenTask(id: 
           <Checklist label={taskT("subtasks")}>
             {children.map((child) => {
               const checked = isDoneStatus(child, statuses);
+              const status = statuses.find((candidate) => candidate.id === child.status);
               return (
                 <ChecklistItem
                   key={child.id}
@@ -69,6 +101,14 @@ export function TaskSubtasks({ task, onOpenTask }: { task: Task; onOpenTask(id: 
                   disabled={!canEdit}
                   checkLabel={child.title}
                   onOpen={() => onOpenTask(child.id)}
+                  eyebrow={child.task_key ? <IdLabel>{child.task_key}</IdLabel> : undefined}
+                  trailing={
+                    <>
+                      {!checked && status && <Pill color={status.color}>{statusLabel(status)}</Pill>}
+                      {child.due_on && !checked && <DueDate value={child.due_on} state={dueState(child)} />}
+                      {child.assignee_name && <Avatar name={child.assignee_name} size="sm" />}
+                    </>
+                  }
                   onCheckedChange={(next) => {
                     const patch = doneToggle(child, statuses, next);
                     if (patch) updateTask.mutate({ task: child, patch });
@@ -82,7 +122,13 @@ export function TaskSubtasks({ task, onOpenTask }: { task: Task; onOpenTask(id: 
             {t("noSubtasks")}
           </Text>
         )}
+        {canEdit && !canNest && (
+          <Text size="sm" tone="muted">
+            {t("subtaskLimit")}
+          </Text>
+        )}
         {canEdit &&
+          canNest &&
           (adding ? (
             <Input
               // Opened on purpose by the button just pressed, so focus follows.

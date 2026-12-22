@@ -14,6 +14,8 @@ export const taskDetailJa = {
   notFound: "このプロジェクトにそのタスクは見つかりませんでした。",
   openPage: "ページで開く",
   addSubtask: "子タスクを追加",
+  parentTasks: "親タスク",
+  subtaskLimit: "子タスクは 3 階層までです。",
   noSubtasks: "子タスクはありません。",
   history: "変更履歴",
   activity: "アクティビティ",
