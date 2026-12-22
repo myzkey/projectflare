@@ -205,6 +205,8 @@ export type ProjectsTable = {
   slug: Generated<string>;
   key: string | null;
   last_task_number: Generated<number>;
+  icon: string | null;
+  color: string | null;
 };
 
 export type SystemDeploymentsTable = {

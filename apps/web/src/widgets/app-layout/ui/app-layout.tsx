@@ -18,7 +18,7 @@ import {
 } from "@projectflare/ui";
 import { Bell, GanttChartSquare, Inbox, List, ListTodo, Plus, Search } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
-import { projectColor, projectNs, useCurrentProject, usePermissions, useSession } from "@/entities/project";
+import { projectLook, projectNs, useCurrentProject, usePermissions, useSession } from "@/entities/project";
 import { useUnreadNotificationCount } from "@/entities/inbox";
 import { useAnnouncements } from "@/features/announcements";
 import { useWorkspaceTasks } from "@/entities/task";
@@ -35,6 +35,7 @@ import { SidebarProjects } from "./sidebar-projects";
 
 /** Task pages that belong under "Tasks" in the navigation. */
 const taskViews = new Set<string>(["task", "newTask", "editTask"]);
+const projectSettingsViews = new Set<string>(["members", "integrations", "plugins"]);
 
 /** The primary button at the end of the page header. Each page picks its own; most have none. */
 export type HeaderAction = "newTask";
@@ -92,12 +93,13 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
   const { tasks: myOpenTasks } = useWorkspaceTasks(workspaceId, { assignee: "me", status: "open" });
   // The bell counts both tabs of the inbox: notifications and announcements.
   const unread = useUnreadNotificationCount(workspaceId) + useAnnouncements(workspaceId).unreadCount;
-  // Integrations hold secrets and settings: project admins only. The rest of the project is open to its members.
   // The organization settings are not about the project: they sit at the bottom, next to the signed-in person.
-  const projectViews = navigationViews.filter(
-    (view) => view !== "settings" && (view !== "integrations" || permissions.canManage),
-  );
-  const isActive = (view: NavigationView) => route.view === view || (taskViews.has(route.view) && view === "tasks");
+  const projectViews = navigationViews.filter((view) => view !== "settings");
+  const isActive = (view: NavigationView) =>
+    route.view === view ||
+    (taskViews.has(route.view) && view === "tasks") ||
+    // Integrations and plugins are tabs of the project's settings.
+    (projectSettingsViews.has(route.view) && view === "projectSettings");
   // Pages outside a project (organization, personal settings, a new project, the pages across projects): no
   // project is current, and its header and tabs are not shown.
   const organizationPage = route.view === "settings" || route.view === "member";
@@ -279,7 +281,8 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
           ) : (
             <ProjectHeader
               title={project?.name ?? t("noProject")}
-              color={project ? projectColor(project.id) : undefined}
+              color={project ? projectLook(project).color : undefined}
+              icon={project ? projectLook(project).icon : undefined}
               badge={
                 project &&
                 (figuresPending ? (

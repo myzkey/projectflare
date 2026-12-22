@@ -14,6 +14,15 @@ export {
   UserCard,
 } from "./app-shell/app-shell";
 export { Avatar } from "./avatar/avatar";
+export { type LookColor, ProjectLookPicker } from "./project-look-picker/project-look-picker";
+export { DropZone } from "./drop-zone/drop-zone";
+export { ImageViewerLabels, ZoomableImage } from "./image-viewer/image-viewer";
+export {
+  ActivityChange,
+  ActivityChangeLine,
+  ActivityComment,
+  ActivityTimeline,
+} from "./activity-timeline/activity-timeline";
 export { Swatch } from "./swatch/swatch";
 export { Sheet, type SheetProps } from "./sheet/sheet";
 export { PriorityBars } from "./priority-bars/priority-bars";
@@ -73,7 +82,7 @@ export { LoadingScreen } from "./loading-screen/loading-screen";
 // Rich text
 export { insertMarkdownSnippet } from "./markdown-editor/insert-markdown-snippet";
 export { LazyMarkdownEditor as MarkdownEditor } from "./markdown-editor/lazy-markdown-editor";
-export { MarkdownView } from "./markdown-view/markdown-view";
+export { LazyMarkdownView as MarkdownView } from "./markdown-view/lazy-markdown-view";
 export { MediaCard } from "./media-card/media-card";
 export { MetaItem } from "./meta-item/meta-item";
 export { NavLayout } from "./nav-layout/nav-layout";
@@ -137,8 +146,9 @@ export { type BreadcrumbItem, Breadcrumbs } from "./breadcrumbs/breadcrumbs";
 export { DocumentLayout } from "./document-layout/document-layout";
 export { DocumentOutline, type DocumentOutlineItem } from "./document-outline/document-outline";
 export { type TreeNavItem, TreeNav } from "./tree-nav/tree-nav";
+export { Textarea } from "./textarea/textarea";
 export { TitleInput } from "./title-input/title-input";
-export { type MarkdownHeading, headingSlug } from "./markdown-view/markdown-view";
+export { type MarkdownHeading, headingSlug } from "./markdown-view/heading-slug";
 export type { MarkdownToolbarLabels } from "./markdown-editor/editor-toolbar";
 export { ItemTitle } from "./item-title/item-title";
 export { FactList } from "./fact-list/fact-list";

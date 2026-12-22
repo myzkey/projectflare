@@ -186,6 +186,7 @@ const rules = {
   "GET /api/workspaces/:workspaceId/projects": workspaceMember,
   // Only tasks of projects the caller can see (listWorkspaceTasks filters them).
   "GET /api/workspaces/:workspaceId/tasks": workspaceMember,
+  "GET /api/workspaces/:workspaceId/task-figures": workspaceMember,
   // A task by its key (PF-142): the route also checks that the caller can see its project.
   "GET /api/workspaces/:workspaceId/tasks/:key": workspaceMember,
   // The caller's own inbox: the routes only ever read and change the caller's notifications.
@@ -228,10 +229,12 @@ const rules = {
   "POST /api/projects/:projectId/wiki": project("editor"),
   "PATCH /api/tasks/:taskId": via("task", "editor"),
   "GET /api/tasks/:taskId/history": via("task", "viewer"),
+  "GET /api/tasks/:taskId/timeline": via("task", "viewer"),
   "GET /api/tasks/:taskId/dependencies": via("task", "viewer"),
   "POST /api/tasks/:taskId/dependencies": via("task", "editor"),
   "GET /api/tasks/:taskId/comments": via("task", "viewer"),
   "POST /api/tasks/:taskId/comments": via("task", "editor"),
+  "PATCH /api/tasks/:taskId/comments/:commentId": via("task", "editor"),
   "GET /api/tasks/:taskId/attachments": via("task", "viewer"),
   "POST /api/tasks/:taskId/attachments": via("task", "editor"),
   "GET /api/wiki/:pageId": via("wiki_page", "viewer"),

@@ -91,7 +91,8 @@ export function AppShell({
         {footer && <div className="mt-auto grid min-w-0 shrink-0 gap-px">{footer}</div>}
       </aside>
 
-      <div className="flex min-w-0 flex-col">
+      {/* Clips sideways what reaches past the content area (e.g. the background of a page's bottom bar). */}
+      <div className="flex min-w-0 flex-col md:overflow-x-clip">
         {header && <div className="border-b border-line bg-surface px-1.5 sm:px-4 md:px-6">{header}</div>}
         <main
           className={cn(
@@ -301,6 +302,8 @@ export function NavItem(props: {
   icon?: ReactNode;
   /** A colour square in place of an icon, e.g. a project's colour. In the rail it becomes a tile with the initial. */
   swatch?: string;
+  /** With `swatch`: an emoji shown in place of the square (and of the initial in the rail), e.g. a project's icon. */
+  swatchIcon?: string | null;
   /** A number at the end, such as open tasks or unread notifications. */
   count?: number;
   /** The count needs attention (unread notifications): in the rail it stays, as a red badge on the icon. */
@@ -344,17 +347,25 @@ export function NavItem(props: {
     >
       {props.swatch ? (
         <>
-          <span
-            aria-hidden
-            className="size-2.5 shrink-0 rounded-[3px] md:max-lg:hidden"
-            style={{ background: props.swatch }}
-          />
+          {props.swatchIcon ? (
+            <span aria-hidden className="w-4 shrink-0 text-center text-[14px] leading-none md:max-lg:hidden">
+              {props.swatchIcon}
+            </span>
+          ) : (
+            <span
+              aria-hidden
+              className="size-2.5 shrink-0 rounded-[3px] md:max-lg:hidden"
+              style={{ background: props.swatch }}
+            />
+          )}
           <span
             aria-hidden
             className="hidden size-[22px] shrink-0 place-items-center rounded-md text-xs font-semibold text-white md:max-lg:grid"
-            style={{ background: props.swatch }}
+            style={{
+              background: props.swatchIcon ? `color-mix(in oklab, ${props.swatch} 18%, white)` : props.swatch,
+            }}
           >
-            {initial}
+            {props.swatchIcon ?? initial}
           </span>
         </>
       ) : (

@@ -53,6 +53,8 @@ export type ProjectHeaderProps = {
   title: string;
   /** The project's colour. */
   color?: string;
+  /** The project's emoji, in its colour's tile. */
+  icon?: string | null;
   /** From tablets up, before the title in place of a colour, e.g. an organization's <Avatar>. */
   leading?: ReactNode;
   /** Phones only: a button before the title, such as the account's <AvatarButton>. */
@@ -108,17 +110,27 @@ export function ProjectHeader(props: ProjectHeaderProps) {
         <div className="relative flex min-h-tap min-w-0 flex-1 items-center gap-2 px-1 md:contents">
           {props.color && (
             <>
-              <span
-                aria-hidden
-                className="size-2.5 shrink-0 rounded-[3px] md:hidden"
-                style={{ background: props.color }}
-              />
+              {props.icon ? (
+                <span aria-hidden className="shrink-0 text-[15px] leading-none md:hidden">
+                  {props.icon}
+                </span>
+              ) : (
+                <span
+                  aria-hidden
+                  className="size-2.5 shrink-0 rounded-[3px] md:hidden"
+                  style={{ background: props.color }}
+                />
+              )}
               <span
                 aria-hidden
                 className="hidden size-7 shrink-0 place-items-center rounded-[7px] md:grid"
                 style={{ background: `color-mix(in oklab, ${props.color} 14%, white)` }}
               >
-                <span className="size-2.5 rounded-[3px]" style={{ background: props.color }} />
+                {props.icon ? (
+                  <span className="text-[16px] leading-none">{props.icon}</span>
+                ) : (
+                  <span className="size-2.5 rounded-[3px]" style={{ background: props.color }} />
+                )}
               </span>
             </>
           )}

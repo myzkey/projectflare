@@ -15,7 +15,7 @@ import { LayoutDashboard } from "lucide-react";
 import { Fragment, type ReactNode, useMemo, useState } from "react";
 import { useProjectMembers } from "@/entities/member";
 import { notificationNs } from "@/entities/notification";
-import { projectColor, useProjects } from "@/entities/project";
+import { useProjectLook, useProjects } from "@/entities/project";
 import { useStatusLabel, useTaskClassifier, useTaskStatuses, useTasks } from "@/entities/task";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { usePersonalSetting } from "@/shared/lib";
@@ -57,7 +57,8 @@ export function OverviewPage({ projectId }: { projectId: string | null }) {
   const classifier = useTaskClassifier(projectId);
   const statusLabel = useStatusLabel();
   const [today] = useState(localToday);
-  const color = projectId ? projectColor(projectId) : "var(--color-fg-muted)";
+  const lookOf = useProjectLook();
+  const color = projectId ? lookOf(projectId).color : "var(--color-fg-muted)";
 
   const milestones = useMemo(() => milestoneProgress(tasks), [tasks]);
   const load = useMemo(
