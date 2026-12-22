@@ -105,6 +105,13 @@ describe("renderWranglerConfig", () => {
     expect(config).toContain('pattern = "pm.acme.test"');
   });
 
+  it("keeps the variables set in the dashboard, as a top-level key", () => {
+    expect(config).toMatch(/^name = "acme-pm"\nkeep_vars = true$/m);
+    const kept = renderWranglerConfig(`keep_vars = false\n${template}`, settings, { d1Id, version: "v", build: "b" });
+    expect(kept.match(/^keep_vars/gm)).toEqual(["keep_vars"]);
+    expect(kept).toContain("keep_vars = false");
+  });
+
   it("merges into a [vars] table the operator already has, instead of declaring it twice", () => {
     const withVars = `${template}\n[vars]\nINVITE_FROM_EMAIL = "invites@example.com"\n`;
     const merged = renderWranglerConfig(withVars, settings, { d1Id, version: "v", build: "b" });
