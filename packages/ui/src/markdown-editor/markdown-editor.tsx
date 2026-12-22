@@ -106,7 +106,10 @@ export function MarkdownEditor(props: MarkdownEditorProps) {
   );
 
   const editable = (
-    <div className={cn("relative min-w-0", previewing && "hidden")}>
+    // In a <Field> the editor sits in a <label>, which passes a click on the text to its first button (Heading):
+    // the text keeps its clicks. Lexical places the caret on mousedown, and handles check boxes itself.
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+    <div className={cn("relative min-w-0", previewing && "hidden")} onClick={(event) => event.preventDefault()}>
       <RichTextPlugin
         contentEditable={
           <ContentEditable

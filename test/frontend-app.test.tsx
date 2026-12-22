@@ -448,7 +448,7 @@ describe("React app", () => {
     expect(window.location.search).toBe("?milestone=ms_mvp");
     expect(await screen.findByText("Design React shell")).toBeTruthy();
     expect(screen.queryByText("Unplanned work")).toBeNull();
-    const select = screen.getByRole("combobox", { name: "Milestone" }) as HTMLSelectElement;
+    const select = screen.getByRole("combobox", { name: "Milestone" }) as unknown as HTMLSelectElement;
     expect(select.value).toBe("ms_mvp");
 
     fireEvent.change(select, { target: { value: "none" } });
@@ -1381,5 +1381,121 @@ describe("Onboarding", () => {
 
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" }, { timeout: 3000 })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Welcome to ProjectFlare" })).toBeNull();
+  });
+});
+
+describe("Announcements", () => {
+  type Item = Record<string, unknown> & { id: string; read: boolean };
+  let items: Item[];
+  let role: string;
+  let calls: Array<{ call: string; body: unknown }>;
+
+  beforeEach(() => {
+    localStorage.setItem("projectflare.locale", "en");
+    role = "owner";
+    calls = [];
+    items = [
+      {
+        id: "ann_1",
+        kind: "announcement",
+        title: "Maintenance on Friday",
+        body: "From **9pm**.",
+        authorName: "Owner",
+        createdAt: "2026-12-20T09:00:00Z",
+        read: false,
+        url: null,
+      },
+      {
+        id: "release:v0.0.2",
+        kind: "release",
+        title: "v0.0.2",
+        body: "",
+        authorName: null,
+        createdAt: "2026-12-19T09:00:00Z",
+        read: true,
+        url: "https://github.com/myzkey/projectflare/releases/tag/v0.0.2",
+      },
+    ];
+    const list = () => ({ items, unreadCount: items.filter((item) => !item.read).length });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const path = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
+        const url = (path.startsWith("http") ? new URL(path).pathname : path).split("?")[0];
+        const method = init?.method ?? "GET";
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+        if (method !== "GET") calls.push({ call: `${method} ${url}`, body });
+        const reply = (value: unknown, status = 200) =>
+          new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
+        if (url === "/api/workspaces") return reply([{ id: "ws_demo", name: "Demo Workspace", my_role: role }]);
+        if (url === "/api/workspaces/ws_demo/inbox/unread-count") return reply({ count: 2 });
+        if (url === "/api/workspaces/ws_demo/announcements/read") {
+          const ids: string[] = body?.itemIds ?? items.map((item) => item.id);
+          items = items.map((item) => (ids.includes(item.id) ? { ...item, read: true } : item));
+          return reply(list());
+        }
+        if (url === "/api/workspaces/ws_demo/announcements" && method === "POST") {
+          items = [{ ...items[0], id: "ann_2", title: body.title, body: body.body, read: true }, ...items];
+          return reply(list(), 201);
+        }
+        if (url === "/api/workspaces/ws_demo/announcements") return reply(list());
+        const fixture = responses[url as keyof typeof responses];
+        return fixture ? reply(fixture) : reply({ error: "not_found" }, 404);
+      }),
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, "", "/");
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it("splits the inbox into notifications and announcements, each with its unread count", async () => {
+    window.history.replaceState(null, "", "/inbox");
+    render(<App />);
+
+    // The bell (and the tab bar on phones) counts both.
+    expect((await screen.findAllByRole("button", { name: "Inbox (3 unread)" })).length).toBeGreaterThan(0);
+    expect(await screen.findByRole("button", { name: /^Notifications.*2 unread/ })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: /^Announcements.*1 unread/ }));
+    await waitFor(() => expect(window.location.search).toBe("?tab=announcements"));
+
+    const list = await screen.findByRole("list", { name: "Announcements" });
+    expect(within(list).getByText("Maintenance on Friday")).toBeTruthy();
+    expect(within(list).getByText("ProjectFlare was updated to v0.0.2")).toBeTruthy();
+    expect(within(list).getByRole("link", { name: "Release notes" }).getAttribute("href")).toContain("v0.0.2");
+
+    fireEvent.click(within(list).getByRole("button", { name: "Mark as read" }));
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        call: "POST /api/workspaces/ws_demo/announcements/read",
+        body: { itemIds: ["ann_1"] },
+      }),
+    );
+    expect((await screen.findAllByRole("button", { name: "Inbox (2 unread)" })).length).toBeGreaterThan(0);
+  });
+
+  it("lets admins write an announcement, and not members", async () => {
+    role = "member";
+    window.history.replaceState(null, "", "/inbox?tab=announcements");
+    const { unmount } = render(<App />);
+    expect(await screen.findByRole("list", { name: "Announcements" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Write an announcement" })).toBeNull();
+    unmount();
+
+    role = "owner";
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Write an announcement" }));
+    const dialog = screen.getByRole("dialog", { name: "Write an announcement" });
+    fireEvent.change(within(dialog).getByLabelText("Title"), { target: { value: "New office" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Post" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls[0]).toMatchObject({
+      call: "POST /api/workspaces/ws_demo/announcements",
+      body: { title: "New office" },
+    });
+    expect(await screen.findByText("New office")).toBeTruthy();
   });
 });

@@ -263,7 +263,7 @@ export function MyTasksPage() {
         )}
         {isPending && <ListSkeleton label={commonT("loadingContent")} rows={8} />}
         {!shown.length && !isPending && (
-          <EmptyState>{mine && status === "open" ? t("emptyMine") : t("empty")}</EmptyState>
+          <EmptyState mascot={true}>{mine && status === "open" ? t("emptyMine") : t("empty")}</EmptyState>
         )}
 
         {grouping === "due"

@@ -1,4 +1,4 @@
-import { Button, Dialog, Inline, Stack, StepList, Text } from "@projectflare/ui";
+import { Button, Dialog, Inline, Mascot, Stack, StepList, Text } from "@projectflare/ui";
 import { useSession } from "@/entities/project";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
@@ -29,7 +29,10 @@ export function WelcomeDialog() {
       closeLabel={commonT("dismiss")}
     >
       <Stack gap="md">
-        <Text tone="muted">{t("welcomeHelp")}</Text>
+        <Inline gap="md">
+          <Mascot size="sm" motion={true} />
+          <Text tone="muted">{t("welcomeHelp")}</Text>
+        </Inline>
         <StepList steps={[t("welcomeMyTasks"), t("welcomeMentions"), t("welcomeProfile")]} />
         <Inline gap="sm" justify="end">
           <Button

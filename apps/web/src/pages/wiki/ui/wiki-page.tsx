@@ -15,7 +15,7 @@ import {
   TreeNav,
   type TreeNavItem,
 } from "@projectflare/ui";
-import { BookOpenText, History, Link2, Plus } from "lucide-react";
+import { History, Link2, Plus } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments } from "@/entities/attachment";
@@ -155,7 +155,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
   if (!page) {
     return (
       <DocumentLayout nav={nav} padded={true} {...small}>
-        <EmptyState icon={<BookOpenText />} title={t("noPagesTitle")}>
+        <EmptyState mascot={true} title={t("noPagesTitle")}>
           {t("noPages")}
         </EmptyState>
       </DocumentLayout>

@@ -471,3 +471,20 @@ export type OnboardingState = {
     updates: boolean | null;
   };
 };
+
+/** One item of the announcements tab (docs/announcements.md). */
+export type AnnouncementItem = {
+  /** An announcement's id; "release:<tag>" or "release-available:<tag>" for the updates of ProjectFlare. */
+  id: string;
+  kind: "announcement" | "release" | "releaseAvailable";
+  /** The announcement's title, or the release's tag. */
+  title: string;
+  /** Markdown. */
+  body: string;
+  author_name: string | null;
+  created_at: string;
+  read: boolean;
+  url: string | null;
+};
+
+export type AnnouncementList = { items: AnnouncementItem[]; unread_count: number };

@@ -20,6 +20,7 @@ import { Bell, GanttChartSquare, Inbox, List, ListTodo, Plus, Search } from "luc
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { projectColor, projectNs, useCurrentProject, usePermissions, useSession } from "@/entities/project";
 import { useUnreadNotificationCount } from "@/entities/inbox";
+import { useAnnouncements } from "@/features/announcements";
 import { useWorkspaceTasks } from "@/entities/task";
 import { CommandPalette } from "@/features/command-palette";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
@@ -89,7 +90,8 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
   const workspaceId = workspace?.id ?? null;
   const { figures, isPending: figuresPending } = useProjectFigures();
   const { tasks: myOpenTasks } = useWorkspaceTasks(workspaceId, { assignee: "me", status: "open" });
-  const unread = useUnreadNotificationCount(workspaceId);
+  // The bell counts both tabs of the inbox: notifications and announcements.
+  const unread = useUnreadNotificationCount(workspaceId) + useAnnouncements(workspaceId).unreadCount;
   // Integrations hold secrets and settings: project admins only. The rest of the project is open to its members.
   // The organization settings are not about the project: they sit at the bottom, next to the signed-in person.
   const projectViews = navigationViews.filter(
