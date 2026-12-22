@@ -11,6 +11,7 @@ import {
   Pill,
   SegmentedControl,
   SegmentedItem,
+  Skeleton,
   Stack,
   Swatch,
   Text,
@@ -51,7 +52,7 @@ export function RoadmapPage() {
   const { t: ganttT, locale } = useAppTranslation(ganttNs);
   const { workspace } = useSession();
   const { projects } = useProjects();
-  const { tasks, truncated } = useWorkspaceTasks(workspace?.id ?? null, {
+  const { tasks, truncated, isPending } = useWorkspaceTasks(workspace?.id ?? null, {
     assignee: "any",
     status: "all",
     limit: 1000,
@@ -107,16 +108,22 @@ export function RoadmapPage() {
             ) : undefined,
           cells:
             row.kind === "project"
-              ? {
-                  state: row.state && <Pill color={stateColors[row.state]}>{t(`state.${row.state}`)}</Pill>,
-                  progress: `${row.progress}%`,
-                }
+              ? isPending
+                ? // Where a project stands is unknown until its tasks load: not "on track" at 0%.
+                  {
+                    state: <Skeleton shape="pill" width="sm" />,
+                    progress: <Skeleton shape="caption" width="xs" align="end" />,
+                  }
+                : {
+                    state: row.state && <Pill color={stateColors[row.state]}>{t(`state.${row.state}`)}</Pill>,
+                    progress: `${row.progress}%`,
+                  }
               : row.kind === "milestone"
                 ? { progress: range }
                 : undefined,
         };
       }),
-    [rows, locale, t],
+    [rows, locale, t, isPending],
   );
   const allOpen = visible.length > 0 && visible.every((project) => open.includes(project.id));
 

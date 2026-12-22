@@ -1131,3 +1131,47 @@ describe("System update", () => {
     expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
   });
 });
+
+describe("Loading", () => {
+  let releaseTasks: () => void;
+
+  beforeEach(() => {
+    localStorage.setItem("projectflare.locale", "en");
+    // The project's tasks (and the counts across projects) wait until the test lets them through.
+    const held = new Promise<void>((resolve) => {
+      releaseTasks = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
+        const url = (path.startsWith("http") ? new URL(path).pathname : path).split("?")[0];
+        if (url.endsWith("/tasks")) await held;
+        const body = responses[url as keyof typeof responses];
+        if (!body) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
+        return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+      }),
+    );
+  });
+
+  afterEach(() => {
+    cleanup();
+    window.history.replaceState(null, "", "/");
+    vi.unstubAllGlobals();
+    localStorage.clear();
+  });
+
+  it("shows the board's shape while its tasks load, never an empty board or a project on track", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/board");
+    render(<App />);
+
+    expect(await screen.findByRole("status", { name: "Loading" })).toBeTruthy();
+    expect(screen.queryByText("No tasks")).toBeNull();
+    expect(screen.queryByText("On track")).toBeNull();
+    expect(screen.getByRole("option", { name: "All" })).toBeTruthy();
+
+    releaseTasks();
+    expect(await screen.findByText("Design React shell")).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Loading" })).toBeNull();
+  });
+});

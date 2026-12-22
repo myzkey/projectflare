@@ -7,6 +7,7 @@ import {
   SegmentedControl,
   SegmentedItem,
   Text,
+  ListSkeleton,
 } from "@projectflare/ui";
 import { Bell, Check, CheckCheck, Undo2 } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
@@ -19,7 +20,7 @@ import {
 } from "@/entities/inbox";
 import { useSession } from "@/entities/project";
 import type { InboxNotification } from "@/shared/api";
-import { useAppTranslation } from "@/shared/i18n";
+import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { inboxPageNs } from "../i18n";
 
@@ -32,6 +33,7 @@ const filters = ["all", "unread"] as const;
 export function InboxPage() {
   const { t } = useAppTranslation(inboxPageNs);
   const { t: inboxT } = useAppTranslation(inboxNs);
+  const { t: commonT } = useAppTranslation(commonNs);
   const { workspace } = useSession();
   const workspaceId = workspace?.id ?? null;
   const [show, setShow] = useQueryState("show", parseAsStringLiteral(filters).withDefault("all"));
@@ -97,6 +99,7 @@ export function InboxPage() {
           ))}
         </NotificationList>
       )}
+      {isPending && <ListSkeleton label={commonT("loadingContent")} rows={5} rowHeight="xl" framed={false} />}
       {!notifications.length && !isPending && (
         <EmptyState>{show === "unread" ? t("emptyUnread") : t("empty")}</EmptyState>
       )}

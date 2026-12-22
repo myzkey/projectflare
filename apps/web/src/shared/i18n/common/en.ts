@@ -6,6 +6,7 @@ export const commonEn = {
   menu: "Menu",
   closeMenu: "Close menu",
   loading: "Loading ProjectFlare",
+  loadingContent: "Loading",
   unknown: "Unknown",
   edit: "Edit",
   save: "Save",

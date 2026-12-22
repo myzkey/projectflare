@@ -1,6 +1,8 @@
 import {
+  BoardSkeleton,
   Button,
   EmptyState,
+  ListSkeleton,
   GroupSection,
   Pagination,
   SearchField,
@@ -68,7 +70,7 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
   const { t: commonT } = useAppTranslation(commonNs);
   const { t: statusesT } = useAppTranslation(taskStatusesNs);
   const { t: editT } = useAppTranslation(editTaskNs);
-  const { tasks } = useTasks(props.projectId);
+  const { tasks, isPending } = useTasks(props.projectId);
   const statuses = useTaskStatuses(props.projectId);
   const statusLabel = useStatusLabel();
   const classifier = useTaskClassifier(props.projectId);
@@ -279,7 +281,7 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
           value={query}
           onChange={(event) => refilter(setQuery)(event.currentTarget.value || null)}
         />
-        <TaskStatusFilter value={filter} counts={counts} onChange={refilter(setFilter)} />
+        <TaskStatusFilter value={filter} counts={isPending ? null : counts} onChange={refilter(setFilter)} />
         <AssigneeFilter
           tasks={tasks}
           value={assignee}
@@ -302,7 +304,16 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
           )
         }
       >
-        {query && !filteredTasks.length ? (
+        {isPending ? (
+          props.view === "list" ? (
+            <ListSkeleton label={commonT("loadingContent")} />
+          ) : (
+            <BoardSkeleton
+              label={commonT("loadingContent")}
+              columns={statuses.length ? statuses.map(statusLabel) : [null, null, null, null]}
+            />
+          )
+        ) : query && !filteredTasks.length ? (
           <EmptyState>{t("noMatches")}</EmptyState>
         ) : props.view === "list" ? (
           listView

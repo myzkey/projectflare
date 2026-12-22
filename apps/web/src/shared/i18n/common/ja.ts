@@ -3,6 +3,7 @@ export const commonJa = {
   menu: "メニュー",
   closeMenu: "メニューを閉じる",
   loading: "ProjectFlare を読み込み中",
+  loadingContent: "読み込み中",
   unknown: "不明",
   edit: "編集",
   save: "保存",

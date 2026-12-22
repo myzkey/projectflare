@@ -1,4 +1,14 @@
-import { ActionRow, Badge, Button, EmptyState, LinkCard, ProjectList, ProjectRow, Stack } from "@projectflare/ui";
+import {
+  ActionRow,
+  Badge,
+  Button,
+  EmptyState,
+  LinkCard,
+  ProjectList,
+  ProjectRow,
+  Skeleton,
+  Stack,
+} from "@projectflare/ui";
 import { ArrowUpDown, Check, GanttChartSquare, Plus } from "lucide-react";
 import { useState } from "react";
 import { projectColor, projectNs, usePermissions, useProjectOrder, useProjects } from "@/entities/project";
@@ -17,7 +27,7 @@ export function ProjectsPage() {
   const { t: projectT } = useAppTranslation(projectNs);
   const { projects } = useProjects();
   const permissions = usePermissions(null);
-  const figures = useProjectFigures();
+  const { figures, isPending: figuresPending } = useProjectFigures();
   const order = useProjectOrder();
   const [arranging, setArranging] = useState(false);
 
@@ -53,9 +63,11 @@ export function ProjectsPage() {
               key={project.id}
               name={project.name}
               color={projectColor(project.id)}
-              meta={t("open", { count: figure?.open ?? 0 })}
+              meta={figuresPending ? <Skeleton shape="caption" width="sm" /> : t("open", { count: figure?.open ?? 0 })}
               status={
-                figure?.overdue ? (
+                figuresPending ? (
+                  <Skeleton shape="pill" width="sm" />
+                ) : figure?.overdue ? (
                   <Badge tone="danger">{t("behind")}</Badge>
                 ) : (
                   <Badge tone="success">{t("onTrack")}</Badge>
