@@ -7,6 +7,7 @@ import type {
 } from "@projectflare/core/ports/github-sync";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { findProjectIdForGitHubRepository } from "./github-repository";
 import { createD1TaskRepository } from "./task-repository";
 
 /**
@@ -33,7 +34,7 @@ export function createGitHubSyncPorts(
       list: (projectId) => createD1TaskRepository(env).listStatuses(projectId),
     },
     tasks: {
-      listByGitHubIssueUrl: (issueUrl) => listTasksByGitHubIssueUrl(env, issueUrl),
+      listByGitHubIssueUrl: (issueUrl, projectId) => listTasksByGitHubIssueUrl(env, issueUrl, projectId),
       createFromIssue: createTask,
       update: updateTask,
     },
@@ -78,25 +79,6 @@ export function createGitHubSyncPorts(
       notifyProject,
     },
   };
-}
-
-async function findProjectIdForGitHubRepository(env: Env, repositoryFullName: string): Promise<string | null> {
-  if (!hasDatabase(env)) return null;
-
-  const [owner, name] = repositoryFullName.split("/");
-  if (!owner || !name) return null;
-
-  const repo = await database(env)
-    .db.selectFrom("github_repositories")
-    .select("project_id")
-    .where("owner", "=", owner)
-    .where("name", "=", name)
-    .orderBy("updated_at", "desc")
-    .orderBy("id", "desc")
-    .limit(1)
-    .executeTakeFirst();
-
-  return repo?.project_id || null;
 }
 
 async function markWebhookEventProcessed(
@@ -191,17 +173,20 @@ function createGitHubIssueLinks(env: Env): GitHubSyncPorts["issueLinks"] {
   };
 }
 
-async function listTasksByGitHubIssueUrl(env: Env, issueUrl: string): Promise<GitHubTaskRecord[]> {
+async function listTasksByGitHubIssueUrl(env: Env, issueUrl: string, projectId: string): Promise<GitHubTaskRecord[]> {
   if (!hasDatabase(env) || !issueUrl) return [];
 
   return (
     database(env)
-      .db.selectFrom("tasks")
-      .select(["id", "project_id", "title", "description", "status"])
-      .where("github_issue_url", "=", issueUrl)
+      .db.selectFrom("tasks as t")
+      .innerJoin("projects as p", "p.id", "t.project_id")
+      .innerJoin("projects as source", "source.workspace_id", "p.workspace_id")
+      .select(["t.id", "t.project_id", "t.title", "t.description", "t.status"])
+      .where("source.id", "=", projectId)
+      .where("t.github_issue_url", "=", issueUrl)
       // Oldest first: of two tasks made for one issue before links, the first is the one linked.
-      .orderBy("created_at")
-      .orderBy("id")
+      .orderBy("t.created_at")
+      .orderBy("t.id")
       .execute()
   );
 }

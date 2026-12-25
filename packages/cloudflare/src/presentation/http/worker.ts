@@ -50,7 +50,10 @@ import { historyRoutes } from "./history-routes";
 import { inboxRoutes } from "./inbox-routes";
 import { createAttachmentUseCasePorts } from "../../infrastructure/database/repositories/attachment-repository";
 import { createGenericWebhookPorts } from "../../infrastructure/database/repositories/generic-webhook-adapter";
-import { createGitHubRepositoryUseCasePorts } from "../../infrastructure/database/repositories/github-repository";
+import {
+  createGitHubRepositoryUseCasePorts,
+  findProjectIdForGitHubRepository,
+} from "../../infrastructure/database/repositories/github-repository";
 import { createGitHubSyncPorts } from "../../infrastructure/database/repositories/github-sync-adapter";
 import { createNotificationUseCasePorts } from "../../infrastructure/database/repositories/notification-repository";
 import { createProjectUseCasePorts } from "../../infrastructure/database/repositories/project-repository";
@@ -125,7 +128,7 @@ import { onboardingRoutes } from "./onboarding-routes";
 import { announcementRoutes } from "./announcement-routes";
 import { systemUpdateRoutes } from "./system-update-routes";
 import { htmlResponse, json, jsonError } from "./responses";
-import { findProjectIdForGitHubRepository, listGitHubEvents } from "../../infrastructure/database/repositories/lookups";
+import { listGitHubEvents } from "../../infrastructure/database/repositories/lookups";
 import { maxBodyBytes, withLimitedBody } from "./request-limits";
 import { hasDatabase, withDatabase } from "../../infrastructure/database/database";
 import { readJsonObject, readOptionalJsonObject } from "./request-body";

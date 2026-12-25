@@ -79,21 +79,6 @@ export async function recordQueuedGitHubEvent(
     .execute();
 }
 
-export async function findProjectIdForGitHubRepository(env: Env, repositoryFullName: string) {
-  if (!hasDatabase(env)) return null;
-  const [owner, name] = repositoryFullName.split("/");
-  if (!owner || !name) return null;
-  const row = await database(env)
-    .db.selectFrom("github_repositories")
-    .select("project_id")
-    .where("owner", "=", owner)
-    .where("name", "=", name)
-    .orderBy("updated_at", "desc")
-    .limit(1)
-    .executeTakeFirst();
-  return row?.project_id || null;
-}
-
 export async function listAuditLogs(
   env: Env,
   input: { workspaceId: string; source: string | null; before: string | null; limit: number },

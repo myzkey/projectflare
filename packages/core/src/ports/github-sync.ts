@@ -55,8 +55,12 @@ export type GitHubSyncPorts = {
     list(projectId: string): Promise<TaskStatusDefinition[]>;
   };
   tasks: {
-    /** Every task linked to the issue (one per project at most, through issue sync, but links can be added by hand). */
-    listByGitHubIssueUrl(issueUrl: string): Promise<GitHubTaskRecord[]>;
+    /**
+     * The tasks linked to the issue in the organization of the project the webhook's repository is linked to (one
+     * per project at most, through issue sync, but links can be added by hand). Never another organization's: what
+     * a webhook names in its text is anybody's to write.
+     */
+    listByGitHubIssueUrl(issueUrl: string, projectId: string): Promise<GitHubTaskRecord[]>;
     /**
      * Creates the task as the app does: a "created" event, then automations, plugin hooks and the project's
      * notification.
