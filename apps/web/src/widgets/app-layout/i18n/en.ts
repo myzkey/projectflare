@@ -35,6 +35,7 @@ export const layoutEn = {
     board: "Board",
     calendar: "Calendar",
     plan: "Gantt",
+    report: "Report",
     wiki: "Wiki",
     integrations: "Integrations",
     plugins: "Plugins",

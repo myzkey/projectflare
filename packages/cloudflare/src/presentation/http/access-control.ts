@@ -251,6 +251,7 @@ const rules = {
   "PATCH /api/projects/:projectId/statuses/:statusId": project("admin"),
   "GET /api/projects/:projectId/dependencies": project("viewer"),
   "GET /api/projects/:projectId/metrics": project("viewer"),
+  "GET /api/projects/:projectId/report": project("viewer"),
   "GET /api/projects/:projectId/automations": project("viewer"),
   "POST /api/projects/:projectId/automations": project("admin"),
   "PATCH /api/projects/:projectId/automations/:ruleId": project("admin"),

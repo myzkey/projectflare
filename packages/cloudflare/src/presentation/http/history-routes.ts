@@ -3,6 +3,7 @@ import {
   deleteAutomationRuleUseCase,
   listTaskHistoryUseCase,
   projectMetricsUseCase,
+  projectReportUseCase,
   saveAutomationRuleUseCase,
 } from "@projectflare/core/application/usecases/task-history";
 import { createD1AutomationRepository } from "../../infrastructure/database/repositories/automation-repository";
@@ -10,6 +11,7 @@ import {
   createD1AutomationRuleRepository,
   createD1TaskHistoryRepository,
 } from "../../infrastructure/database/repositories/task-history-repository";
+import { createD1TaskRepository } from "../../infrastructure/database/repositories/task-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { RouteHandlers } from "./api-route";
 import { json } from "./responses";
@@ -38,6 +40,21 @@ export const historyRoutes = {
         { projectId: params.projectId, days: Number(url.searchParams.get("days")), now: new Date().toISOString() },
         createD1TaskHistoryRepository(env),
       ),
+    );
+  },
+  "GET /api/projects/:projectId/report": async ({ env, url, params }) => {
+    requireDatabase(env);
+    const input = {
+      projectId: params.projectId,
+      from: url.searchParams.get("from"),
+      to: url.searchParams.get("to"),
+      now: new Date().toISOString(),
+    };
+    return json(
+      await projectReportUseCase(input, {
+        history: createD1TaskHistoryRepository(env),
+        tasks: createD1TaskRepository(env),
+      }),
     );
   },
   "GET /api/projects/:projectId/automations": async ({ env, params }) => {

@@ -386,6 +386,32 @@ export type TaskTemplateBody = {
   tags?: string[];
 };
 
+/** A task as a project report lists it; `status` is its status at the end of the period. */
+export type ReportTask = {
+  id: string;
+  task_key: string | null;
+  title: string;
+  status: string;
+  assignee_name: string | null;
+  due_on: string | null;
+};
+
+/** What happened in a project in a period (`GET /api/projects/:projectId/report`). */
+export type ProjectReport = {
+  from: string;
+  to: string;
+  created: ReportTask[];
+  completed: Array<ReportTask & { completed_at: string }>;
+  transitions: Array<{ status: string; count: number }>;
+  open_with_due_date: ReportTask[];
+  flow: {
+    completed_count: number;
+    median_lead_time_hours: number | null;
+    median_cycle_time_hours: number | null;
+    rework_count: number;
+  };
+};
+
 export type SavedViewLayout = "list" | "board" | "calendar" | "gantt";
 
 /** A view's query (filters, search, sort, grouping, scale), versioned. */

@@ -63,16 +63,15 @@ export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
         new_value: parse(new_value_json),
       }));
     },
-    async listStatusChanges(projectId, since) {
-      const results = await db()
+    async listStatusChanges(projectId, since, until) {
+      let query = db()
         .selectFrom("task_events")
         .select(["task_id", "old_value_json", "new_value_json", "occurred_at as at"])
         .where("project_id", "=", projectId)
         .where("field", "=", "status")
-        .where("occurred_at", ">=", since)
-        .orderBy("occurred_at")
-        .orderBy("id")
-        .execute();
+        .where("occurred_at", ">=", since);
+      if (until) query = query.where("occurred_at", "<", until);
+      const results = await query.orderBy("occurred_at").orderBy("id").execute();
       return results.map((row) => ({
         task_id: row.task_id,
         from: jsonScalar(row.old_value_json) as string | null,
@@ -80,14 +79,16 @@ export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
         at: row.at,
       }));
     },
-    async listMetricsTasks(projectId, since) {
+    async listMetricsTasks(projectId, since, until) {
       const results = await db()
         .selectFrom("tasks as t")
         .select(["t.id", "t.status", "t.created_at"])
         .where("t.project_id", "=", projectId)
         .where((eb) =>
           eb.or([
-            eb("t.created_at", ">=", since),
+            until
+              ? eb.and([eb("t.created_at", ">=", since), eb("t.created_at", "<", until)])
+              : eb("t.created_at", ">=", since),
             eb(
               "t.id",
               "in",
@@ -96,7 +97,8 @@ export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
                 .select("task_id")
                 .where("project_id", "=", projectId)
                 .where("field", "=", "status")
-                .where("occurred_at", ">=", since),
+                .where("occurred_at", ">=", since)
+                .where("occurred_at", "<", until ?? "9999"),
             ),
           ]),
         )

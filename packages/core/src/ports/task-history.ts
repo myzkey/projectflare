@@ -4,10 +4,10 @@ import type { TaskEvent } from "../domain/task-history";
 
 export type TaskHistoryRepository = {
   listTaskEvents(taskId: string, page: { limit: number; before: string | null }): Promise<TaskEvent[]>;
-  /** Status changes of the project's tasks since a time (for metrics). */
-  listStatusChanges(projectId: string, since: string): Promise<StatusChange[]>;
-  /** Tasks created since a time, or still open. */
-  listMetricsTasks(projectId: string, since: string): Promise<MetricsTask[]>;
+  /** Status changes of the project's tasks since a time, and before `until` when given (for metrics and reports). */
+  listStatusChanges(projectId: string, since: string, until?: string): Promise<StatusChange[]>;
+  /** Tasks created since a time, or whose status changed since then (before `until` when given). */
+  listMetricsTasks(projectId: string, since: string, until?: string): Promise<MetricsTask[]>;
   listStatuses(projectId: string): Promise<MetricsStatus[]>;
 };
 
