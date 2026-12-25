@@ -64,6 +64,17 @@ import {
   updateTaskTemplateUseCase,
 } from "@projectflare/core/application/usecases/manage-task-templates";
 import { createTaskTemplateUseCasePorts } from "../../infrastructure/database/repositories/task-template-repository";
+import {
+  createSavedViewUseCase,
+  deleteSavedViewUseCase,
+  listSavedViewsUseCase,
+  reorderSavedViewsUseCase,
+  type SavedViewInput,
+  updateSavedViewUseCase,
+  type ViewActor,
+} from "@projectflare/core/application/usecases/manage-saved-views";
+import { hasProjectRole } from "@projectflare/core/domain/access";
+import { createSavedViewUseCasePorts } from "../../infrastructure/database/repositories/saved-view-repository";
 import { createD1ProjectExportRepository } from "../../infrastructure/database/repositories/project-export-repository";
 import { taskTimelineUseCase } from "@projectflare/core/application/usecases/task-history";
 import { createD1TaskHistoryRepository } from "../../infrastructure/database/repositories/task-history-repository";
@@ -466,6 +477,58 @@ export async function reorderTaskTemplates(env: Env, projectId: string, input: u
   return reorderTaskTemplatesUseCase(
     { projectId, ids: ((input ?? {}) as { ids?: unknown }).ids },
     createTaskTemplateUseCasePorts(env),
+  );
+}
+
+/** Who is asking about saved views: the user, and whether they may change the project's shared ones. */
+async function viewActor(
+  access: { user: { id: string }; projectRole(projectId: string): Promise<string | null> },
+  projectId: string,
+): Promise<ViewActor> {
+  const role = (await access.projectRole(projectId)) as Parameters<typeof hasProjectRole>[0];
+  return { userId: access.user.id, canEditShared: hasProjectRole(role, "editor") };
+}
+
+function viewInput(input: unknown): SavedViewInput {
+  const body = (input ?? {}) as Record<string, unknown>;
+  return { name: body.name, layout: body.layout, state: body.state, shared: body.shared };
+}
+
+type ViewAccess = Parameters<typeof viewActor>[0];
+
+export async function listSavedViews(env: Env, access: ViewAccess, projectId: string) {
+  return listSavedViewsUseCase(
+    { projectId, actor: await viewActor(access, projectId) },
+    createSavedViewUseCasePorts(env),
+  );
+}
+
+export async function createSavedView(env: Env, access: ViewAccess, projectId: string, input: unknown) {
+  return createSavedViewUseCase(
+    { projectId, actor: await viewActor(access, projectId), ...viewInput(input) },
+    createSavedViewUseCasePorts(env),
+  );
+}
+
+export async function updateSavedView(env: Env, access: ViewAccess, projectId: string, viewId: string, input: unknown) {
+  return updateSavedViewUseCase(
+    { projectId, viewId, actor: await viewActor(access, projectId), ...viewInput(input) },
+    createSavedViewUseCasePorts(env),
+  );
+}
+
+export async function deleteSavedView(env: Env, access: ViewAccess, projectId: string, viewId: string) {
+  await deleteSavedViewUseCase(
+    { projectId, viewId, actor: await viewActor(access, projectId) },
+    createSavedViewUseCasePorts(env),
+  );
+}
+
+export async function reorderSavedViews(env: Env, access: ViewAccess, projectId: string, input: unknown) {
+  const body = (input ?? {}) as { shared?: unknown; ids?: unknown };
+  return reorderSavedViewsUseCase(
+    { projectId, actor: await viewActor(access, projectId), shared: body.shared, ids: body.ids },
+    createSavedViewUseCasePorts(env),
   );
 }
 

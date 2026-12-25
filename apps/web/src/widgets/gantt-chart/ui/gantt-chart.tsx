@@ -21,6 +21,7 @@ import { CalendarDays, Link2, Maximize2 } from "lucide-react";
 import { parseAsBoolean, parseAsStringLiteral, useQueryState } from "nuqs";
 import { useMemo, useRef, useState } from "react";
 import { useDependencies } from "@/entities/dependency";
+import { SavedViewMenu } from "@/features/saved-views";
 import { usePermissions } from "@/entities/project";
 import {
   flattenTasks,
@@ -116,6 +117,7 @@ export function GanttChart(props: { projectId: string | null; onOpenTask(id: str
               checked={showUndated}
               onChange={(event) => setShowUndated(event.currentTarget.checked)}
             />
+            <SavedViewMenu projectId={props.projectId} layout="gantt" />
           </Inline>
           <Inline gap="sm" wrap={true}>
             <SegmentedControl label={t("scale.label")}>

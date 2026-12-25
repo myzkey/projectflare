@@ -7,6 +7,9 @@ export const filterTasksJa = {
   milestone: "マイルストーン",
   milestoneAll: "すべてのマイルストーン",
   milestoneNone: "マイルストーンなし",
+  category: "カテゴリ",
+  categoryAll: "すべてのカテゴリ",
+  categoryNone: "カテゴリなし",
   sort: "並び順",
   sortBy: "{{column}}で並べ替え",
   sorts: {

@@ -797,6 +797,65 @@ describe("React app", () => {
     );
   });
 
+  it("filters by category, saves the view and opens a saved one", async () => {
+    const view = (id: string, name: string, layout: string, params: Record<string, string>, owner: string | null) => ({
+      id,
+      project_id: "prj_1",
+      owner_user_id: owner,
+      name,
+      layout,
+      state: { version: 1, params },
+      position: 1,
+    });
+    const posted: unknown[] = [];
+    overrides = {
+      "/api/projects/prj_1/views": [
+        view("view_mine", "My product tasks", "list", { filter: "open", category: "cat_product" }, "usr_1"),
+        view("view_team", "Team review", "board", { filter: "review" }, null),
+        view("view_next", "From a newer version", "list", {}, null),
+      ],
+      "POST /api/projects/prj_1/views": (init?: RequestInit) => {
+        posted.push(JSON.parse(String(init?.body ?? "{}")));
+        return view("view_new", "Saved", "list", {}, "usr_1");
+      },
+    };
+    (overrides["/api/projects/prj_1/views"] as Array<{ state: { version: number } }>)[2]!.state.version = 2;
+    window.history.replaceState(null, "", "/projects/mvp/tasks?filter=open&category=cat_product&page=2");
+    render(<App />);
+
+    // The category filter offers the tasks' categories, and the query matches a saved view.
+    expect(await screen.findByRole("combobox", { name: "Category" })).toHaveProperty("value", "cat_product");
+    // The toolbar has it for phones and for wider screens: the same menu.
+    const menu = (await screen.findAllByRole("combobox", { name: "View" }))[0]!;
+    await waitFor(() => expect(menu).toHaveProperty("value", "view_mine"));
+    // A view saved by a newer version is listed but cannot be opened.
+    expect(within(menu).getByRole("option", { name: "From a newer version (needs a newer version)" })).toHaveProperty(
+      "disabled",
+      true,
+    );
+
+    // Saving keeps the filters but not the page number.
+    fireEvent.change(menu, { target: { value: "__save" } });
+    const dialog = await screen.findByRole("dialog", { name: "Save view" });
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Name" }), { target: { value: "Open product" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(posted).toEqual([
+        {
+          name: "Open product",
+          layout: "list",
+          state: { version: 1, params: { filter: "open", category: "cat_product" } },
+          shared: false,
+        },
+      ]),
+    );
+
+    // Another layout's view opens its page with its query.
+    fireEvent.change(screen.getAllByRole("combobox", { name: "View" })[0]!, { target: { value: "view_team" } });
+    await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/board"));
+    expect(window.location.search).toBe("?filter=review");
+  });
+
   it("explains the due-soon filter and offers fit and today on the Gantt chart", async () => {
     render(<App />);
 

@@ -386,6 +386,29 @@ export type TaskTemplateBody = {
   tags?: string[];
 };
 
+export type SavedViewLayout = "list" | "board" | "gantt";
+
+/** A view's query (filters, search, sort, grouping, scale), versioned. */
+export type SavedViewState = { version: number; params: Record<string, string> };
+
+/** A named task list, board or Gantt view. `owner_user_id` null: shared with the project. */
+export type SavedView = {
+  id: string;
+  project_id: string;
+  owner_user_id: string | null;
+  name: string;
+  layout: SavedViewLayout;
+  state: SavedViewState;
+  position: number;
+};
+
+export type SavedViewBody = {
+  name?: string;
+  layout?: SavedViewLayout;
+  state?: SavedViewState;
+  shared?: boolean;
+};
+
 /** What a project export holds (`GET /api/projects/:projectId/export`). */
 export type ProjectExportManifest = {
   format: string;

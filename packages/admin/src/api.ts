@@ -43,6 +43,8 @@ import type {
   Workspace,
   WorkspaceMember,
   WorkspaceRole,
+  SavedView,
+  SavedViewBody,
 } from "./types";
 
 /** A failed API call. `code` is the server's error code, e.g. "forbidden" or "last_owner". */
@@ -265,6 +267,20 @@ export const api = {
   /** Puts the templates in this order (every one of them, once). */
   reorderTaskTemplates: (projectId: string, ids: string[]) =>
     putJson<TaskTemplate[]>(`/api/projects/${projectId}/task-templates/order`, { ids }),
+  /** The project's views that the user may open: their own and the shared ones, each group in its order. */
+  savedViews: (projectId: string) => requestJson<SavedView[]>(`/api/projects/${projectId}/views`),
+  createSavedView: (
+    projectId: string,
+    body: SavedViewBody & Required<Pick<SavedViewBody, "name" | "layout" | "state">>,
+  ) => postJson<SavedView>(`/api/projects/${projectId}/views`, body),
+  /** Changes a view; what is left out stays. `shared` moves it between one's own and the shared ones. */
+  updateSavedView: (projectId: string, viewId: string, body: SavedViewBody) =>
+    patchJson<SavedView>(`/api/projects/${projectId}/views/${viewId}`, body),
+  deleteSavedView: (projectId: string, viewId: string) =>
+    deleteJson<void>(`/api/projects/${projectId}/views/${viewId}`),
+  /** Puts one's own views (or the shared ones) in this order: every one of the group, once. */
+  reorderSavedViews: (projectId: string, shared: boolean, ids: string[]) =>
+    putJson<SavedView[]>(`/api/projects/${projectId}/views/order`, { shared, ids }),
   /** What a project export holds: format, versions, the kinds of rows and their counts. Project admins only. */
   projectExport: (projectId: string) => requestJson<ProjectExportManifest>(`/api/projects/${projectId}/export`),
   /** One page of a project export's rows of a kind. */

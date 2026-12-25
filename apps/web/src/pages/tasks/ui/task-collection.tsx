@@ -28,6 +28,7 @@ import {
   withChildCounts,
 } from "@/entities/task";
 import { BulkTaskBar } from "@/features/bulk-edit-tasks";
+import { SavedViewMenu } from "@/features/saved-views";
 import { editTaskNs } from "@/features/edit-task";
 import {
   AssigneeFilter,
@@ -42,6 +43,9 @@ import {
   TaskStatusFilter,
   useAssigneeFilter,
   useMilestoneFilter,
+  useCategoryFilter,
+  matchesCategory,
+  CategoryFilter,
   matchesMilestone,
   MilestoneFilter,
   useTaskFilter,
@@ -84,6 +88,7 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
   const [filter, setFilter] = useTaskFilter(defaultFilter);
   const [assignee, setAssignee] = useAssigneeFilter();
   const [milestone, setMilestone] = useMilestoneFilter();
+  const [category, setCategory] = useCategoryFilter();
   const [sort, setSort] = useTaskSort();
   const [sortDirection, setSortDirection] = useTaskSortDescending();
   const descending = sortDirection === "desc";
@@ -98,9 +103,10 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
         (task) =>
           matchesQuery(task, query.trim()) &&
           matchesAssignee(task, assignee, me?.id ?? null) &&
-          matchesMilestone(task, milestone),
+          matchesMilestone(task, milestone) &&
+          matchesCategory(task, category),
       ),
-    [tasks, query, assignee, milestone, me],
+    [tasks, query, assignee, milestone, category, me],
   );
   const counts = useMemo(() => countTasks(searchedTasks, classifier.matches), [searchedTasks, classifier]);
   const filteredTasks = useMemo(
@@ -261,12 +267,15 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
               onAssigneeChange={(next) => refilter(setAssignee)(next === "all" ? null : next)}
               milestone={milestone}
               onMilestoneChange={(next) => refilter(setMilestone)(next === "all" ? null : next)}
+              category={category}
+              onCategoryChange={(next) => refilter(setCategory)(next === "all" ? null : next)}
               sort={sort}
               onSortChange={changeSort}
               grouping={props.view === "list" ? grouping : undefined}
               onGroupingChange={(next) => void setGrouping(next === "none" ? null : next)}
               resultCount={filteredTasks.length}
             />
+            <SavedViewMenu projectId={props.projectId} layout={props.view} />
             {canManage && (
               <ToolbarButton
                 label={statusesT("title")}
@@ -307,6 +316,12 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
           value={milestone}
           onChange={(next) => refilter(setMilestone)(next === "all" ? null : next)}
         />
+        <CategoryFilter
+          tasks={tasks}
+          value={category}
+          onChange={(next) => refilter(setCategory)(next === "all" ? null : next)}
+        />
+        <SavedViewMenu projectId={props.projectId} layout={props.view} />
       </Toolbar>
 
       <SidePanelLayout

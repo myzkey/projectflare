@@ -19,6 +19,7 @@ export const projectExportKinds = [
   "attachments",
   "automations",
   "task_templates",
+  "saved_views",
 ] as const;
 
 export type ProjectExportKind = (typeof projectExportKinds)[number];

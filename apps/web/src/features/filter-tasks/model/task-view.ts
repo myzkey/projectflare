@@ -74,6 +74,28 @@ export function matchesMilestone(task: Task, milestone: string) {
   return task.milestone_id === milestone;
 }
 
+/** Whether a task is in a category: "all", "none" (in none) or a category's id. */
+export function matchesCategory(task: Task, category: string) {
+  if (category === "all") return true;
+  if (category === "none") return !task.category_id;
+  return task.category_id === category;
+}
+
+/** The categories the tasks are in, by name, for the category filter. */
+export function taskCategories(tasks: Task[]): Array<{ id: string; name: string; color: string | null }> {
+  const categories = new Map<string, { id: string; name: string; color: string | null }>();
+  for (const task of tasks) {
+    if (task.category_id && !categories.has(task.category_id)) {
+      categories.set(task.category_id, {
+        id: task.category_id,
+        name: task.category_name || task.category_id,
+        color: task.category_color ?? null,
+      });
+    }
+  }
+  return [...categories.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /** The milestones the tasks are in, by due date, for the milestone filter. */
 export function taskMilestones(tasks: Task[]): Array<{ id: string; name: string }> {
   const milestones = new Map<string, { id: string; name: string; due: string }>();

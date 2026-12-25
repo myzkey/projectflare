@@ -90,6 +90,11 @@ import {
   updateTaskTemplate,
   deleteTaskTemplate,
   reorderTaskTemplates,
+  listSavedViews,
+  createSavedView,
+  updateSavedView,
+  deleteSavedView,
+  reorderSavedViews,
   projectExportRows,
   updateTaskComment,
   listTaskDependencies,
@@ -257,6 +262,18 @@ export const coreRoutes = {
     json(await createTaskCategory(env, params.projectId, await request.json()), 201),
   "PATCH /api/projects/:projectId/categories/:categoryId": async ({ request, env, params }) =>
     json(await updateTaskCategory(env, params.projectId, params.categoryId, await request.json())),
+  "GET /api/projects/:projectId/views": async ({ env, access, params }) =>
+    json(await listSavedViews(env, access, params.projectId)),
+  "POST /api/projects/:projectId/views": async ({ request, env, access, params }) =>
+    json(await createSavedView(env, access, params.projectId, await request.json()), 201),
+  "PUT /api/projects/:projectId/views/order": async ({ request, env, access, params }) =>
+    json(await reorderSavedViews(env, access, params.projectId, await request.json())),
+  "PATCH /api/projects/:projectId/views/:viewId": async ({ request, env, access, params }) =>
+    json(await updateSavedView(env, access, params.projectId, params.viewId, await request.json())),
+  "DELETE /api/projects/:projectId/views/:viewId": async ({ env, access, params }) => {
+    await deleteSavedView(env, access, params.projectId, params.viewId);
+    return new Response(null, { status: 204 });
+  },
   "GET /api/projects/:projectId/task-templates": async ({ env, params }) =>
     json(await listTaskTemplates(env, params.projectId)),
   "POST /api/projects/:projectId/task-templates": async ({ request, env, access, params }) =>
