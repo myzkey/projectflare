@@ -324,3 +324,13 @@ When adding or changing behavior:
 ## Next Extraction Targets
 
 - Optional: move remaining GitHub event lookup and webhook signature receipt details behind smaller ports
+
+## Automation Runs
+
+Each rule and trigger has one row in `automation_runs`, taken under a 20-minute lease. That is longer than a queue consumer can run.
+
+- When a rule's conditions match, its actions as they stand then are saved with the run. Each action that finishes is recorded in `automation_action_runs`.
+- A retry runs only the saved actions that have not finished, and does not evaluate the conditions again. A retry happens for a failed run (redelivered by the queue), or for a running run whose lease ran out because its worker stopped (sent again by the cron, at most 50 per pass).
+- Only the attempt that holds the run records its result. An attempt that was taken over cannot overwrite the result of the attempt that replaced it.
+- Rules are evaluated in the order they were made, each against the task as the rules before it left it. An action that runs after a task change in the same rule sees that change.
+- External steps are at least once. A webhook's `Idempotency-Key` is `runId:actionIndex`: the same on every retry, and different for each webhook of a rule. The body also carries `runId` and `actionIndex`. An in-app notification is made once, whatever the retries; its channel deliveries (Slack, webhooks) may repeat.

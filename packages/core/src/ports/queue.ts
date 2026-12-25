@@ -24,6 +24,8 @@ export type AutomationQueueMessage = {
   projectId: string;
   taskId: string;
   trigger: AutomationTriggerInput;
+  /** Only this rule: a stalled run sent again by the cron resumes, and other rules are not evaluated again. */
+  ruleId?: string;
 };
 
 export type ProjectFlareQueueMessage = GitHubQueueMessage | GenericWebhookQueueMessage | AutomationQueueMessage;
