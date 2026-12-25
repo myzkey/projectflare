@@ -677,6 +677,49 @@ describe("React app", () => {
     expect(screen.queryByRole("button", { name: "Restore input" })).toBeNull();
   });
 
+  it("adds a task from anywhere with C and a title, and again with Add another", async () => {
+    const created: string[] = [];
+    overrides = {
+      "POST /api/projects/prj_1/tasks": (init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        created.push(`${body.title}:${body.status}`);
+        return { id: `tsk_new${created.length}`, task_key: `PF-${9 + created.length}`, title: body.title };
+      },
+    };
+    window.history.replaceState(null, "", "/my-tasks");
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "My tasks" })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: "c" });
+    const dialog = await screen.findByRole("dialog", { name: "Quick add" });
+    // Outside a project: the first one tasks can be added to.
+    await waitFor(() =>
+      expect(within(dialog).getByRole("combobox", { name: "Project" })).toHaveProperty("value", "prj_1"),
+    );
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Add another" }));
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Task title" }), { target: { value: "First" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(created).toEqual(["First:todo"]));
+    // Still open, the title emptied for the next one.
+    await waitFor(() =>
+      expect(within(dialog).getByRole("textbox", { name: "Task title" })).toHaveProperty("value", ""),
+    );
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Task title" }), { target: { value: "Second" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(created).toEqual(["First:todo", "Second:todo"]));
+    expect(await screen.findByText("Created PF-11")).toBeTruthy();
+    // The full form takes the title along.
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Task title" }), { target: { value: "Longer one" } });
+    // C typed into a field is just a letter.
+    fireEvent.keyDown(within(dialog).getByRole("textbox", { name: "Task title" }), { key: "c" });
+    expect(screen.getAllByRole("dialog", { name: "Quick add" })).toHaveLength(1);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Open the full form" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/tasks/new"));
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "Task title" })).toHaveProperty("value", "Longer one"),
+    );
+  });
+
   it("explains the due-soon filter and offers fit and today on the Gantt chart", async () => {
     render(<App />);
 

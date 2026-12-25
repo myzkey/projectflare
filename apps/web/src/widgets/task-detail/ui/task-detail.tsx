@@ -43,7 +43,7 @@ import { flattenTasks, taskNs, useTasks } from "@/entities/task";
 import { CommentForm, useDropIntoComment } from "@/features/add-comment";
 import type { Task } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { notify, usePersonalSetting } from "@/shared/lib";
+import { isPageShortcut, notify, usePersonalSetting } from "@/shared/lib";
 import { navigate, routePath } from "@/shared/routing";
 import { taskDetailNs } from "../i18n";
 import { TaskDependencies, useTaskDependencies } from "./task-dependencies";
@@ -511,15 +511,8 @@ function useTaskKeys(enabled: boolean, actions: Partial<Record<"e" | "j" | "k", 
   useEffect(() => {
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
       const action = current.current[event.key as "e" | "j" | "k"];
-      if (!action) return;
-      const target = event.target as HTMLElement | null;
-      if (
-        target?.closest("input, textarea, select, [contenteditable='true'], [role='menu'], [role='dialog'][aria-modal]")
-      )
-        return;
-      if (document.querySelector("[aria-modal='true'], dialog[open]")) return;
+      if (!action || !isPageShortcut(event)) return;
       event.preventDefault();
       action();
     };

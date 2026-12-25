@@ -31,6 +31,8 @@ export type InitialValuesInput = {
   status?: string | null;
   /** ?parent= ("Add subtask"). */
   parentTaskId?: string | null;
+  /** ?title= (the quick add's "Open the full form"): a new task's title. */
+  title?: string | null;
   /** Put after a copied title, such as " (copy)". */
   copySuffix?: string;
 };
@@ -71,7 +73,7 @@ export function initialTaskValues(input: InitialValuesInput): TaskFormValues {
     };
   }
   return {
-    title: "",
+    title: input.title ?? "",
     description: "",
     status,
     priority: "medium",

@@ -12,5 +12,6 @@ export {
   writeEmergencyDraft,
 } from "./draft-store";
 export { type DiffLine, diffLines } from "./line-diff";
+export { isPageShortcut } from "./page-shortcut";
 export { applyOrder, moveId, parseIdList, usePersonalSetting } from "./personal-layout";
 export { crc32, createZip } from "./zip";
