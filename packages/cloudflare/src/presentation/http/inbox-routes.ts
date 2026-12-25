@@ -14,6 +14,7 @@ import { listProjects } from "./actions";
 import { demoTasks } from "./demo-data";
 import type { RouteHandlers } from "./api-route";
 import { json } from "./responses";
+import { readOptionalJsonObject } from "./request-body";
 
 /**
  * The signed-in person's inbox, and tasks found by key. Authorization is done by the route table before this;
@@ -60,7 +61,7 @@ export const inboxRoutes = {
     if (existing && access.token && access.token.workspaceId !== existing.workspace_id) {
       throw new ApplicationError("notification_not_found", 404);
     }
-    const body = await request.json<{ read?: unknown }>().catch(() => ({}) as { read?: unknown });
+    const body = await readOptionalJsonObject<{ read?: unknown }>(request);
     const input = { userId: access.user.id, notificationId: params.notificationId, read: body.read !== false };
     return json(await markInboxNotificationUseCase(input, ports));
   },

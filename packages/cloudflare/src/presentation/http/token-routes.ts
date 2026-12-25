@@ -11,6 +11,7 @@ import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
 import { listAuditLogs } from "../../infrastructure/database/repositories/lookups";
 import { hasDatabase } from "../../infrastructure/database/database";
+import { readJsonObject } from "./request-body";
 
 /** Only with Cloudflare Access, never with a token: a token caller is told the route does not exist. */
 function signedInWithDatabase({ env, access }: RouteContext) {
@@ -47,7 +48,7 @@ export const tokenRoutes = {
   "POST /api/workspaces/:workspaceId/api-tokens": async (context) => {
     signedInWithDatabase(context);
     const { env, access, params } = context;
-    const body = await context.request.json<Record<string, unknown>>();
+    const body = await readJsonObject<Record<string, unknown>>(context.request);
     const created = await createApiTokenUseCase(
       { ...body, workspaceId: params.workspaceId, userId: access.user.id },
       createApiTokenUseCasePorts(env),

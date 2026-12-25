@@ -26,7 +26,7 @@ describe.each(testDialects)("queue consumer on %s", (dialect) => {
     return { id, body, attempts, timestamp: new Date(), ack: vi.fn(), retry: vi.fn() };
   }
   async function consume(queue: string, messages: ReturnType<typeof message>[]) {
-    await worker.queue!({ queue, messages, ackAll: vi.fn(), retryAll: vi.fn() } as never, env, {} as never);
+    await worker.queue!({ queue, messages, ackAll: vi.fn(), retryAll: vi.fn() } as never, env);
   }
   const projectNotifications = async () =>
     ((await db.all("SELECT title FROM notifications WHERE project_id = 'prj_a'")) as any[]).length;

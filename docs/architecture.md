@@ -347,3 +347,26 @@ FROM tasks t
 LEFT JOIN task_statuses s ON s.project_id = t.project_id AND s.id = t.status
 WHERE s.id IS NULL;
 ```
+
+## Input Checks
+
+- **Bodies**: every route reads its JSON body with `readJsonObject` (`presentation/http/request-body.ts`). Broken JSON, or a body that is not an object (`null`, an array, a number), is `400 invalid_json`. The few routes whose body may be left out use `readOptionalJsonObject`, which reads a missing or broken body as no fields.
+- **Values**: values are checked in `core`, by the use case, so the REST API, MCP and webhooks give the same error code.
+  - Tasks use `checkTaskValues` in `domain/task-input.ts`:
+    - text must be a string, at most 500 characters for a title and 100,000 for a description
+    - priority must be one of the four
+    - progress must be a number from 0 to 100
+    - a date must be a `YYYY-MM-DD` that exists; a date with a time is stored as its date
+    - tags must be a string or a list of strings
+  - Comments, wiki pages and projects use `checkTextFields` and `checkDate` in `domain/input-checks.ts`.
+  - The errors are 400 with the field: `invalid_task_field`, `invalid_field`, `value_too_long`, `invalid_priority`, `invalid_progress`, `invalid_date`.
+- **Unexpected errors**: answered with `500 { error: "internal_error", requestId }`. The message stays in the log under that id (the request's `cf-ray`), because it can describe the database.
+- **Queue messages**: each type's required fields are checked before it is handled. A message without them fails and ends in the dead-letter queue.
+
+Dates saved before these checks are not changed. To find task dates that are not a `YYYY-MM-DD`:
+
+```sql
+SELECT id, starts_on, due_on FROM tasks
+WHERE (starts_on IS NOT NULL AND (length(starts_on) <> 10 OR starts_on NOT LIKE '____-__-__'))
+   OR (due_on IS NOT NULL AND (length(due_on) <> 10 OR due_on NOT LIKE '____-__-__'));
+```

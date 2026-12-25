@@ -1,4 +1,5 @@
 import { ApplicationError } from "../../domain/errors";
+import { checkTaskValues } from "../../domain/task-input";
 import { parseTaskKey } from "../../domain/project";
 import {
   type ChangeContext,
@@ -170,10 +171,12 @@ export async function createProjectTaskUseCase(
 
 /** Creates a task and records a "created" event; returns both (automations start from the events). */
 export async function createTaskWithHistoryUseCase(
-  input: TaskCreateInput,
+  sent: TaskCreateInput,
   ports: TaskUseCasePorts,
   context: ChangeContext = defaultChangeContext(null, ports.ids.create()),
 ): Promise<{ task: Task; events: TaskEvent[] }> {
+  // The same checks for every way in (REST, MCP, webhooks): 400 with the field, never a 500 or a silent default.
+  const input = checkTaskValues(sent);
   const statuses = await listTaskStatusesUseCase(input.projectId, ports);
   const parentTaskId = normalizeParentTaskId(input.parentTaskId);
 
@@ -237,10 +240,11 @@ export async function updateTaskUseCase(
 /** Updates a task and records one event per field that really changed; returns both. */
 export async function updateTaskWithHistoryUseCase(
   taskId: string,
-  input: TaskUpdateInput,
+  sent: TaskUpdateInput,
   ports: TaskUseCasePorts,
   context: ChangeContext = defaultChangeContext(null, ports.ids.create()),
 ): Promise<{ task: Task; events: TaskEvent[] }> {
+  const input = checkTaskValues(sent);
   const expectedVersion = input.expectedVersion ?? null;
   for (let attempt = 1; ; attempt++) {
     const existing = await ports.tasks.findById(taskId);

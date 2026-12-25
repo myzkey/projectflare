@@ -8,6 +8,7 @@ import { createSystemUpdatePorts } from "../../infrastructure/cloudflare/system-
 import { hasDatabase } from "../../infrastructure/database/database";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
+import { readOptionalJsonObject } from "./request-body";
 
 function ports({ env }: RouteContext) {
   // The request is kept in the database for the build to read: no update without one.
@@ -21,7 +22,7 @@ export const systemUpdateRoutes = {
   "POST /api/system/update/check": async (context) =>
     json(await checkForSystemUpdateUseCase(context.access.user.id, ports(context))),
   "POST /api/system/update": async (context) => {
-    const body = await context.request.json<{ tag?: unknown }>().catch(() => ({}) as { tag?: unknown });
+    const body = await readOptionalJsonObject<{ tag?: unknown }>(context.request);
     return json(await requestSystemUpdateUseCase({ tag: body.tag, userId: context.access.user.id }, ports(context)));
   },
 } satisfies RouteHandlers;

@@ -1,3 +1,4 @@
+import { checkDate, checkTextFields } from "../../domain/input-checks";
 import { ApplicationError } from "../../domain/errors";
 import { isProjectRole } from "../../domain/access";
 import {
@@ -44,6 +45,18 @@ export async function getProjectUseCase(projectId: string, ports: ProjectUseCase
   return ports.projects.findProject(projectId);
 }
 
+/** A project's text fields and their longest lengths. */
+const projectTextFields = {
+  name: 200,
+  slug: 100,
+  key: 20,
+  description: 10_000,
+  status: 50,
+  startsOn: null,
+  dueOn: null,
+  githubRepositoryUrl: 500,
+};
+
 export async function createProjectUseCase(
   input: {
     workspaceId: string;
@@ -63,6 +76,8 @@ export async function createProjectUseCase(
   },
   ports: ProjectUseCasePorts,
 ): Promise<Project> {
+  checkTextFields(input, projectTextFields);
+  for (const field of ["startsOn", "dueOn"] as const) checkDate(input[field], field);
   const name = input.name?.trim() || "Untitled project";
   const slug = input.slug?.trim()
     ? await requireFreeSlug(input.workspaceId, input.slug.trim(), ports)
@@ -178,6 +193,8 @@ export async function updateProjectUseCase(
   },
   ports: ProjectUseCasePorts,
 ): Promise<Project> {
+  checkTextFields(input, projectTextFields);
+  for (const field of ["startsOn", "dueOn"] as const) checkDate(input[field], field);
   const existing = await ports.projects.findProject(projectId);
   if (!existing) throw new ApplicationError("project_not_found", 404);
 
