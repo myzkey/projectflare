@@ -269,19 +269,21 @@ export async function acceptInvitationUseCase(
 
 /**
  * Run when a user signs in: open invitations for their email are accepted, so following the email link is optional.
- * The very first user of a fresh installation becomes the owner of the given organization.
+ * The very first user of a fresh installation becomes the owner of the given organization; with `onlyEmail`, only
+ * the person with that email does.
  */
 export async function admitSignedInUserUseCase(
   user: { id: string; email: string },
-  bootstrapWorkspaceId: string,
+  bootstrap: { workspaceId: string; onlyEmail?: string | null },
   ports: MemberUseCasePorts,
 ): Promise<void> {
   const now = ports.clock.now();
   for (const invitation of await ports.members.listOpenInvitationsForEmail(normalizeEmail(user.email), now)) {
     await joinByInvitation(invitation, user.id, ports);
   }
+  if (bootstrap.onlyEmail && normalizeEmail(bootstrap.onlyEmail) !== normalizeEmail(user.email)) return;
   if ((await ports.members.countWorkspaceMembers()) === 0) {
-    await ports.members.addWorkspaceMember(bootstrapWorkspaceId, user.id, "owner");
+    await ports.members.addFirstOwner(bootstrap.workspaceId, user.id);
   }
 }
 

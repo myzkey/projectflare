@@ -174,15 +174,17 @@ async function handleFetch(incoming: Request, env: Env): Promise<Response> {
       // Without the built app (ASSETS), the page says how to build it.
       if (path === "/") return htmlResponse(missingAssetsPage(), 503);
     }
-    // Routes that do not use the signed-in user: they check a signature or token of their own.
     if (path === "/api/health") return healthResponse(env);
+    // Routes that do not use the signed-in user: they check a signature or token of their own.
     if (request.method === "POST" && path === "/api/github/webhook") {
       return json(await handleGitHubWebhook(request, env), 202);
     }
     const generic = request.method === "POST" ? path.match(/^\/api\/webhooks\/generic\/([^/]+)$/) : null;
     if (generic) return json(await handleGenericWebhook(request, env, decodeURIComponent(generic[1] as string)), 202);
 
-    const access = createRequestAccess(env, await getOrCreateAccessUser(request, env));
+    const user = await getOrCreateAccessUser(request, env);
+    requireDatabaseWhenDeployed(env);
+    const access = createRequestAccess(env, user);
     const { route, params } = await authorizeApiRoute(request.method, path, access);
     return await apiHandlers[route]({ request, env, access, params, url });
   } catch (error) {
@@ -192,6 +194,11 @@ async function handleFetch(incoming: Request, env: Env): Promise<Response> {
     console.error(`request ${requestId} failed`, error);
     return json({ error: "internal_error", requestId }, 500);
   }
+}
+
+/** A deployed Worker without its database (a lost binding) is broken, not a demo: it would drop what is saved. */
+function requireDatabaseWhenDeployed(env: Env) {
+  if (!hasDatabase(env) && !isDevelopmentMode(env)) throw new ApplicationError("database_required", 503);
 }
 
 /** Organizations, projects, tasks, wiki pages, attachments, notifications, plugins and GitHub. */
@@ -802,6 +809,7 @@ async function handleGitHubWebhook(request: Request, env: Env) {
     return jsonError("github_webhook_secret_not_configured", 503);
   }
 
+  requireDatabaseWhenDeployed(env);
   let payload: GitHubWebhookPayload;
   try {
     payload = JSON.parse(rawBody) as GitHubWebhookPayload;

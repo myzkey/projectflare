@@ -141,4 +141,64 @@ describe.each(testDialects)("learning the Access application on %s", (dialect) =
     await expect(learned()).resolves.toBeUndefined();
     expect(await health()).toBe("jwt");
   });
+
+  it.each([
+    ["the team domain", { ACCESS_TEAM_DOMAIN: "acme.cloudflareaccess.com" }],
+    ["the audience", { ACCESS_AUD: "aud_acme" }],
+  ])("lets nobody in, and learns nothing, with only %s set", async (_name, variables) => {
+    env = { ...env, ...variables, ACCESS_TRUST_HEADERS: "true" } as Env;
+    expect((await me(await team.token("owner@acme.test"))).status).toBe(401);
+    expect((await me(await other.token("intruder@evil.test"))).status).toBe(401);
+    const byHeader = new Request("http://pf.test/api/me", {
+      headers: { "CF-Access-Authenticated-User-Email": "intruder@evil.test" },
+    });
+    expect((await worker.fetch(byHeader, env)).status).toBe(401);
+    expect(await learned()).toBeUndefined();
+    expect(await health()).toBe("unconfigured");
+  });
+
+  it("learns nothing once the first owner is named, even from a token with that email", async () => {
+    env = { ...env, INITIAL_OWNER_EMAIL: "owner@acme.test" } as Env;
+    expect((await me(await other.token("owner@acme.test"))).status).toBe(401);
+    expect(await learned()).toBeUndefined();
+    expect(await db.all("SELECT role FROM workspace_members")).toEqual([]);
+  });
+
+  it("makes only the named person the first owner", async () => {
+    env = {
+      ...env,
+      INITIAL_OWNER_EMAIL: "Owner@acme.test",
+      ACCESS_TEAM_DOMAIN: "acme.cloudflareaccess.com",
+      ACCESS_AUD: "aud_acme",
+    } as Env;
+    await me(await team.token("early@acme.test"));
+    expect(await db.all("SELECT role FROM workspace_members")).toEqual([]);
+    await me(await team.token("owner@acme.test"));
+    expect(await db.all("SELECT u.email, m.role FROM workspace_members m JOIN users u ON u.id = m.user_id")).toEqual([
+      { email: "owner@acme.test", role: "owner" },
+    ]);
+  });
+
+  it("makes one owner of several first sign-ins at once", async () => {
+    env = { ...env, ACCESS_TEAM_DOMAIN: "acme.cloudflareaccess.com", ACCESS_AUD: "aud_acme" } as Env;
+    const tokens = await Promise.all([1, 2, 3, 4].map((n) => team.token(`p${n}@acme.test`)));
+    await Promise.all(tokens.map((token) => me(token)));
+    expect(await db.all("SELECT role FROM workspace_members")).toEqual([{ role: "owner" }]);
+  });
+
+  it("ignores development mode on a deployed Worker", async () => {
+    env = { ...env, AUTH_MODE: "development", BUILD_ID: "abc1234" } as Env;
+    expect((await me()).status).toBe(401);
+    expect(await db.all("SELECT role FROM workspace_members")).toEqual([]);
+  });
+
+  it("answers 503 instead of demo data when a deployed Worker has lost its database", async () => {
+    env = { ACCESS_TRUST_HEADERS: "true", DATABASE_DRIVER: "postgres" } as Env;
+    const request = new Request("http://pf.test/api/projects", {
+      headers: { "CF-Access-Authenticated-User-Email": "a@acme.test" },
+    });
+    const response = await worker.fetch(request, env);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "database_required" });
+  });
 });

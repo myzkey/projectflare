@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
+import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { notificationPayloadFor } from "../packages/cloudflare/src/infrastructure/cloudflare/notifications/delivery";
+import { createTestDatabase } from "./support/databases";
 
 // Tests run as `wrangler dev` does: AUTH_MODE "development" signs in a local user without Cloudflare Access.
 const env = { AUTH_MODE: "development" };
@@ -131,7 +133,7 @@ describe("ProjectFlare worker", () => {
   it("accepts the Access header when trusting it is configured", async () => {
     const response = await worker.fetch(
       new Request("http://localhost/api/me", { headers: { "CF-Access-Authenticated-User-Email": "a@example.com" } }),
-      { ACCESS_TRUST_HEADERS: "true" },
+      { ...(await createTestDatabase("d1")).env, ACCESS_TRUST_HEADERS: "true" },
     );
 
     expect(response.status).toBe(200);
@@ -309,7 +311,7 @@ describe("ProjectFlare worker", () => {
         },
         body,
       }),
-      { GITHUB_WEBHOOK_SECRET: secret },
+      { ...(await createTestDatabase("d1")).env, GITHUB_WEBHOOK_SECRET: secret } as Env,
     );
 
     expect(response.status).toBe(202);

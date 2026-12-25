@@ -50,6 +50,9 @@ function createPorts(
       findWorkspace: async (id) => (id === "ws_1" ? { id, name: "Acme", created_at: now, updated_at: now } : null),
       updateWorkspace: async () => undefined,
       countWorkspaceMembers: async () => workspaceMembers.size,
+      addFirstOwner: async (_workspaceId, userId) => {
+        if (!workspaceMembers.size) workspaceMembers.set(userId, "owner");
+      },
       findWorkspaceRole: async (_workspaceId, userId) => workspaceMembers.get(userId) ?? null,
       listUserWorkspaceRoles: async (userId) =>
         workspaceMembers.has(userId)
@@ -296,8 +299,8 @@ describe("invitations", () => {
     await inviteMemberUseCase("ws_1", { email: "late@example.com" }, admin, context, ports);
     await revokeInvitationUseCase("inv_2", admin, ports);
 
-    await admitSignedInUserUseCase({ id: "usr_new", email: "new@example.com" }, "ws_1", ports);
-    await admitSignedInUserUseCase({ id: "usr_late", email: "late@example.com" }, "ws_1", ports);
+    await admitSignedInUserUseCase({ id: "usr_new", email: "new@example.com" }, { workspaceId: "ws_1" }, ports);
+    await admitSignedInUserUseCase({ id: "usr_late", email: "late@example.com" }, { workspaceId: "ws_1" }, ports);
 
     expect(workspaceMembers.get("usr_new")).toBe("member");
     expect(workspaceMembers.has("usr_late")).toBe(false);
@@ -305,8 +308,8 @@ describe("invitations", () => {
 
   it("makes the first user of an empty installation the owner, and nobody after that", async () => {
     const { ports, workspaceMembers } = createPorts({ members: {} });
-    await admitSignedInUserUseCase({ id: "usr_first", email: "first@example.com" }, "ws_1", ports);
-    await admitSignedInUserUseCase({ id: "usr_second", email: "second@example.com" }, "ws_1", ports);
+    await admitSignedInUserUseCase({ id: "usr_first", email: "first@example.com" }, { workspaceId: "ws_1" }, ports);
+    await admitSignedInUserUseCase({ id: "usr_second", email: "second@example.com" }, { workspaceId: "ws_1" }, ports);
     expect(workspaceMembers.get("usr_first")).toBe("owner");
     expect(workspaceMembers.has("usr_second")).toBe(false);
   });

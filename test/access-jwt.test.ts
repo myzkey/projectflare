@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearAccessKeyCache,
   verifyAccessJwt,
@@ -78,5 +78,26 @@ describe("verifyAccessJwt", () => {
     await expect(verifyAccessJwt(await sign(validClaims, "key_2"), config, { now, fetcher })).resolves.toBe(null);
     await expect(verifyAccessJwt(null, config, { now, fetcher })).resolves.toBe(null);
     await expect(verifyAccessJwt("not.a.jwt", config, { now, fetcher })).resolves.toBe(null);
+  });
+
+  describe("with a key it does not know", () => {
+    beforeEach(() => void vi.useFakeTimers({ now, toFake: ["Date"] }));
+    afterEach(() => void vi.useRealTimers());
+
+    it("fetches the keys again for a rotation, but not for every token somebody makes up", async () => {
+      const { sign, fetcher, fetches } = await setup();
+      await verifyAccessJwt(await sign(validClaims), config, { now, fetcher });
+      for (const kid of ["a", "b", "c"]) await verifyAccessJwt(await sign(validClaims, kid), config, { now, fetcher });
+      expect(fetches()).toBe(1);
+      vi.setSystemTime(now + 31_000);
+      await verifyAccessJwt(await sign(validClaims, "a"), config, { now, fetcher });
+      expect(fetches()).toBe(2);
+    });
+
+    it("refuses the token when the keys cannot be fetched", async () => {
+      const { sign } = await setup();
+      const fetcher = vi.fn().mockRejectedValue(new Error("network"));
+      await expect(verifyAccessJwt(await sign(validClaims), config, { now, fetcher })).resolves.toBe(null);
+    });
   });
 });

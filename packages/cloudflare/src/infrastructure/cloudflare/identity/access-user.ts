@@ -3,7 +3,7 @@ import { createMemberUseCasePorts } from "../../database/repositories/member-rep
 import { createD1UserRepository } from "../../database/repositories/user-repository";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { database, hasDatabase } from "../../database/database";
-import { accessMode, type Env, isDevelopmentMode } from "../env";
+import { accessHalfConfigured, accessMode, type Env, isDevelopmentMode } from "../env";
 import { findLearnedAccessConfig, learnAccessConfig } from "../../database/repositories/access-settings-repository";
 import { type AccessIdentity, accessConfigClaimedBy, accessJwtConfig, verifyAccessJwt } from "./access-jwt";
 import { stableId } from "../ids";
@@ -64,13 +64,16 @@ const identityOf = (verified: AccessIdentity | null): Identity | null =>
  * Without the variables, the Access application is the one of the first sign-in: while the installation has no
  * members, a token whose signature verifies against its own issuer's keys is trusted, and its team domain and
  * audience are recorded. From then on only tokens of that application are accepted, as if the variables were set.
- * Before that first sign-in, whoever signs in becomes the owner anyway, so this trusts nobody that was not already.
+ * Whoever signs in first owns the installation, through an Access team of their own too: to rule that out, set
+ * INITIAL_OWNER_EMAIL and the variables before the Worker can be reached (docs/deployment.md).
  */
 async function learnedIdentity(token: string | null, env: Env): Promise<Identity | null> {
-  if (!token || !hasDatabase(env)) return null;
+  if (!token || !hasDatabase(env) || accessHalfConfigured(env)) return null;
   const learned = await findLearnedAccessConfig(env);
   if (learned) return identityOf(await verifyAccessJwt(token, learned));
 
+  // With an owner named, whose Access it is must be named too: another team's could assert any email.
+  if (env.INITIAL_OWNER_EMAIL?.trim()) return null;
   const claimed = accessConfigClaimedBy(token);
   const verified = claimed ? await verifyAccessJwt(token, claimed) : null;
   if (!claimed || !verified) return null;
@@ -83,7 +86,7 @@ async function learnedIdentity(token: string | null, env: Env): Promise<Identity
 /** As accessMode, counting an Access application learned from the first sign-in. */
 export async function currentAccessMode(env: Env): Promise<ReturnType<typeof accessMode> | "learned"> {
   const mode = accessMode(env);
-  if (mode !== "unconfigured" || !hasDatabase(env)) return mode;
+  if (mode !== "unconfigured" || !hasDatabase(env) || accessHalfConfigured(env)) return mode;
   return (await findLearnedAccessConfig(env)) ? "learned" : "unconfigured";
 }
 
@@ -117,6 +120,10 @@ async function signIn(request: Request, env: Env): Promise<AccessUser> {
     return user;
   }
 
-  await admitSignedInUserUseCase(user, bootstrapWorkspaceId, createMemberUseCasePorts(env));
+  await admitSignedInUserUseCase(
+    user,
+    { workspaceId: bootstrapWorkspaceId, onlyEmail: env.INITIAL_OWNER_EMAIL?.trim() || null },
+    createMemberUseCasePorts(env),
+  );
   return user;
 }
