@@ -238,8 +238,11 @@ export function createD1AutomationRepository(env: Env) {
         .limit(limit)
         .execute();
     },
-    /** Open tasks past their due date, in projects that have an overdue rule. */
-    async listOverdueTasks(today: string, limit: number) {
+    /**
+     * Open tasks past their due date, in projects that have an overdue rule, by due date then id: a page of
+     * them, after the last one of the previous page.
+     */
+    async listOverdueTasks(today: string, limit: number, after: { dueOn: string; id: string } | null = null) {
       // The trigger type lives in JSON: read it here rather than with a dialect-specific JSON function.
       const rules = await db()
         .selectFrom("automation_rules")
@@ -252,7 +255,7 @@ export function createD1AutomationRepository(env: Env) {
         ),
       ];
       if (!projectIds.length) return [];
-      return db()
+      let query = db()
         .selectFrom("tasks as t")
         .innerJoin("task_statuses as s", (join) =>
           join.onRef("s.project_id", "=", "t.project_id").onRef("s.id", "=", "t.status"),
@@ -262,11 +265,18 @@ export function createD1AutomationRepository(env: Env) {
         .where("t.due_on", "<", today)
         .where("s.is_done", "=", 0)
         .where("s.is_archived", "=", 0)
-        .where("t.project_id", "in", projectIds)
-        .orderBy("t.due_on")
-        .orderBy("t.id")
-        .limit(limit)
-        .execute() as Promise<{ id: string; project_id: string; due_on: string }[]>;
+        .where("t.project_id", "in", projectIds);
+      if (after) {
+        query = query.where((eb) =>
+          eb.or([
+            eb("t.due_on", ">", after.dueOn),
+            eb.and([eb("t.due_on", "=", after.dueOn), eb("t.id", ">", after.id)]),
+          ]),
+        );
+      }
+      return query.orderBy("t.due_on").orderBy("t.id").limit(limit).execute() as Promise<
+        { id: string; project_id: string; due_on: string }[]
+      >;
     },
   };
 }
