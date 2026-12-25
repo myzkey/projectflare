@@ -36,8 +36,15 @@ export type AutomationOverdueScanMessage = {
   after: { dueOn: string; id: string };
 };
 
+/** The work of a saved task change, kept in outbox_messages: the message carries only the row's id. */
+export type OutboxQueueMessage = {
+  type: "outbox.dispatch";
+  id: string;
+};
+
 export type ProjectFlareQueueMessage =
   | GitHubQueueMessage
   | GenericWebhookQueueMessage
   | AutomationQueueMessage
-  | AutomationOverdueScanMessage;
+  | AutomationOverdueScanMessage
+  | OutboxQueueMessage;

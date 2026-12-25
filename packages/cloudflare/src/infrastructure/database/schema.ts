@@ -184,6 +184,19 @@ export type NotificationsTable = {
   created_at: Generated<string>;
 };
 
+export type OutboxMessagesTable = {
+  id: string;
+  type: string;
+  payload_json: string;
+  created_at: string;
+  available_at: string;
+  attempts: Generated<number>;
+  dispatched_at: string | null;
+  processed_at: string | null;
+  lease_until: string | null;
+  last_error: string | null;
+};
+
 export type PluginEventsTable = {
   id: string;
   workspace_id: string;
@@ -517,6 +530,7 @@ export type Database = {
   installed_plugins: InstalledPluginsTable;
   notification_channels: NotificationChannelsTable;
   notifications: NotificationsTable;
+  outbox_messages: OutboxMessagesTable;
   plugin_events: PluginEventsTable;
   plugin_kv: PluginKvTable;
   project_members: ProjectMembersTable;

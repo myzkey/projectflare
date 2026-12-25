@@ -58,7 +58,9 @@ import { createQueueFailureRepository } from "../../infrastructure/database/repo
 import {
   createWebhookEventRepository,
   finishedWebhookStatuses,
+  queueSendFailed,
 } from "../../infrastructure/database/repositories/webhook-event-repository";
+import { processOutbox, redeliverOutbox } from "../automation/task-outbox";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
 import { createUserUseCasePorts } from "../../infrastructure/database/repositories/user-repository";
 import { createWebhookEndpointUseCasePorts } from "../../infrastructure/database/repositories/webhook-endpoint-repository";
@@ -142,6 +144,9 @@ export default {
     ctx.waitUntil(
       withDatabase(env, async (scoped) => {
         await resumeStalledAutomations(scoped).catch((error: unknown) => console.error(error));
+        // The work of task changes that could not be sent (or done, without a queue) when they were saved.
+        await redeliverOutbox(scoped).catch((error: unknown) => console.error(error));
+        await resendUnsentGitHubEvents(scoped).catch((error: unknown) => console.error(error));
         // Finished webhook events are kept 30 days (a repeat within them is recognized), then deleted.
         await createWebhookEventRepository(scoped)
           .deleteFinishedBefore(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000))
@@ -406,6 +411,7 @@ const requiredQueueFields: Record<ProjectFlareQueueMessage["type"], string[]> = 
   "generic.task.created": ["projectId"],
   "automation.overdue_scan": ["today"],
   "automation.evaluate": ["projectId", "taskId"],
+  "outbox.dispatch": ["id"],
 };
 
 function checkQueueMessage(body: ProjectFlareQueueMessage) {
@@ -423,6 +429,8 @@ async function handleQueueMessage(env: Env, body: ProjectFlareQueueMessage): Pro
   switch (body?.type) {
     case "github.webhook":
       return processGitHubQueueMessage(env, body);
+    case "outbox.dispatch":
+      return processOutbox(env, body.id);
     case "generic.task.created":
       // No longer sent (a webhook's task is notified as any new task): kept for one release, for messages
       // still in the queue during the deploy.
@@ -838,8 +846,24 @@ async function handleGitHubWebhook(request: Request, env: Env) {
  * message holds at most 128 KB): the consumer reads the payload from webhook_events.
  */
 async function sendGitHubEvent(env: Env, message: GitHubQueueMessage) {
-  if (env.PROJECTFLARE_QUEUE) await env.PROJECTFLARE_QUEUE.send(message);
-  else await processGitHubQueueMessage(env, message);
+  if (!env.PROJECTFLARE_QUEUE) return processGitHubQueueMessage(env, message);
+  try {
+    await env.PROJECTFLARE_QUEUE.send(message);
+  } catch (error) {
+    // The event is kept: the cron sends it again, and the delivery is answered as received.
+    console.error(`github event ${message.eventId} not queued`, error);
+    if (!message.payload) await createWebhookEventRepository(env).markFailed(message.eventId, queueSendFailed);
+    else throw error;
+  }
+}
+
+/** GitHub events that could not be queued when they came: sent again by the cron. */
+async function resendUnsentGitHubEvents(env: Env, limit = 100) {
+  if (!env.PROJECTFLARE_QUEUE) return;
+  const events = createWebhookEventRepository(env);
+  for (const event of await events.listUnsent(limit)) {
+    if (event.project_id) await retryWebhookEvent(env, event.project_id, event.id);
+  }
 }
 
 async function processGitHubQueueMessage(env: Env, message: GitHubQueueMessage) {

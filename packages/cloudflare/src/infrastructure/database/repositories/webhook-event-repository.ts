@@ -28,6 +28,9 @@ const columns = [
   "processed_at",
 ] as const;
 
+/** The error of an event that could not be put on the queue when it came: the cron sends it again. */
+export const queueSendFailed = "queue_send_failed";
+
 /** Finished: a repeat of the same delivery does nothing. */
 export const finishedWebhookStatuses = ["processed", "skipped"];
 
@@ -115,6 +118,18 @@ export function createWebhookEventRepository(env: Env) {
         .where("project_id", "=", projectId);
       if (status) query = query.where("status", "=", status);
       return query.orderBy("created_at", "desc").orderBy("id", "desc").limit(limit).execute();
+    },
+    async listUnsent(limit: number) {
+      if (!hasDatabase(env)) return [];
+      return db()
+        .selectFrom("webhook_events")
+        .select(["id", "project_id"])
+        .where("source", "=", "github")
+        .where("status", "=", "failed")
+        .where("error", "=", queueSendFailed)
+        .orderBy("created_at")
+        .limit(limit)
+        .execute();
     },
     /** Finished events past their keeping: their sender's id may then be used again. */
     async deleteFinishedBefore(before: Date) {

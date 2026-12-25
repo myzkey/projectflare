@@ -1,17 +1,23 @@
 import type { NotificationChannel } from "@projectflare/core/domain/notification";
 import type { NotificationDelivery, ProjectNotificationInput } from "@projectflare/core/ports/notifications";
 
+/** How long a notification channel may take to answer. */
+export const notificationDeliveryTimeoutMs = 10_000;
+
 export function createNotificationDelivery(): NotificationDelivery {
   return {
     send: async (channel, input) => {
       const payload = notificationPayloadFor(channel, input);
 
       try {
-        await fetch(channel.target_url, {
+        const response = await fetch(channel.target_url, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify(payload),
+          // A slow receiver does not hold up the work that notified it.
+          signal: AbortSignal.timeout(notificationDeliveryTimeoutMs),
         });
+        if (!response.ok) console.warn("Notification channel answered", channel.id, response.status);
       } catch (error) {
         console.warn("Notification channel delivery failed", channel.id, error);
       }
