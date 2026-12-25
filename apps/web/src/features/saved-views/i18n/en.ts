@@ -9,7 +9,7 @@ export const savedViewsEn = {
   save: "Save current view…",
   manage: "Manage views…",
   cannotOpen: "{{name}} (needs a newer version)",
-  layouts: { list: "List", board: "Board", gantt: "Gantt" },
+  layouts: { list: "List", board: "Board", calendar: "Calendar", gantt: "Gantt" },
   saveTitle: "Save view",
   editTitle: "Edit view",
   name: "Name",

@@ -145,7 +145,15 @@ describe("responsive shell", () => {
     const sheet = screen.getByRole("dialog", { name: "All pages" });
     const pages = within(within(sheet).getByRole("navigation", { name: "All pages" })).getAllByRole("button");
     // The project's six pages, the current one marked; members, integrations and plugins are tabs of its settings.
-    expect(pages.map((page) => page.textContent)).toEqual(["Overview", "Tasks", "Board", "Gantt", "Wiki", "Settings"]);
+    expect(pages.map((page) => page.textContent)).toEqual([
+      "Overview",
+      "Tasks",
+      "Board",
+      "Calendar",
+      "Gantt",
+      "Wiki",
+      "Settings",
+    ]);
     expect(pages[0]?.getAttribute("aria-current")).toBe("page");
     fireEvent.click(within(sheet).getByRole("button", { name: "Settings" }));
     expect(window.location.pathname).toBe("/projects/mvp/settings");
@@ -164,7 +172,7 @@ describe("responsive shell", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["Settings"]);
+    ).toEqual(["Wiki", "Settings"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Settings" }));
     expect(window.location.pathname).toBe("/projects/mvp/settings");
     expect(screen.queryByRole("menu", { name: "More" })).toBeNull();

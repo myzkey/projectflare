@@ -172,5 +172,6 @@ export { StepList } from "./step-list/step-list";
 export { ArrangeBar, ArrangeFrame, type ArrangeLabels, type DragProps, useDragReorder } from "./arrange/arrange";
 export { ActionMenu, type ActionMenuItem } from "./action-menu/action-menu";
 export { DateField, type DateFieldLabels, parseTypedDate } from "./date-field/date-field";
+export { CalendarGrid, type CalendarItem, calendarMonthDays, calendarWeekStart } from "./calendar-grid/calendar-grid";
 export { ProgressRing } from "./progress-ring/progress-ring";
 export { DetailSurface } from "./detail-surface/detail-surface";

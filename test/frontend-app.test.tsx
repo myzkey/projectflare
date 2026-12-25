@@ -856,6 +856,47 @@ describe("React app", () => {
     expect(window.location.search).toBe("?filter=review");
   });
 
+  it("shows tasks on their due day in the calendar, by month and by week", async () => {
+    const tasks = responses["/api/projects/prj_1/tasks"] as Array<Record<string, unknown>>;
+    const base = tasks[0]!;
+    overrides["/api/projects/prj_1/tasks"] = [
+      ...tasks,
+      // No due date: stands on its start date.
+      { ...base, id: "tsk_start", key: "MVP-90", title: "Starts only", starts_on: "2026-06-03", due_on: null },
+      ...Array.from({ length: 4 }, (_, index) => ({
+        ...base,
+        id: `tsk_busy_${index}`,
+        key: `MVP-${91 + index}`,
+        title: `Busy ${index + 1}`,
+        starts_on: null,
+        due_on: "2026-06-18",
+      })),
+    ];
+    window.history.replaceState(null, "", "/projects/mvp/calendar?month=2026-06");
+    render(<App />);
+
+    const grid = await screen.findByRole("table", { name: "June 2026" });
+    expect(within(grid).getByRole("button", { name: "Starts only" })).toBeTruthy();
+    // The 18th has five tasks: three, then "2 more", which lists the day below.
+    expect(within(grid).getByRole("button", { name: "Design React shell" })).toBeTruthy();
+    fireEvent.click(within(grid).getByRole("button", { name: "2 more" }));
+    await waitFor(() => expect(window.location.search).toContain("day=2026-06-18"));
+    // The day's list, besides the phones' list of days (both are in the document; CSS shows one).
+    await waitFor(() => expect(screen.getAllByRole("heading", { name: /Jun 18/ })).toHaveLength(2));
+    // A task opens the detail panel.
+    fireEvent.click(within(grid).getByRole("button", { name: "Starts only" }));
+    await waitFor(() => expect(window.location.search).toContain("task=tsk_start"));
+
+    // Forward a month, then the week view.
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(await screen.findByRole("table", { name: "July 2026" })).toBeTruthy();
+    // nuqs writes the URL just after the state.
+    await waitFor(() => expect(window.location.search).toContain("month=2026-07"));
+    fireEvent.click(screen.getByRole("button", { name: "Week" }));
+    await waitFor(() => expect(window.location.search).toContain("week=2026-06-28"));
+    expect(window.location.search).not.toContain("month=");
+  });
+
   it("explains the due-soon filter and offers fit and today on the Gantt chart", async () => {
     render(<App />);
 

@@ -1,11 +1,12 @@
 import { ApplicationError } from "./errors";
 
-/** Where a saved view opens: the task list, the board or the Gantt chart. */
-export const savedViewLayouts = ["list", "board", "gantt"] as const;
+/** Where a saved view opens: the task list, the board, the calendar or the Gantt chart. */
+export const savedViewLayouts = ["list", "board", "calendar", "gantt"] as const;
 export type SavedViewLayout = (typeof savedViewLayouts)[number];
 
 /**
- * The URL query a view keeps: the task pages' filters, search, sort and grouping, and the Gantt chart's scale.
+ * The URL query a view keeps: the task pages' filters, search, sort and grouping, the calendar's month or week, and
+ * the Gantt chart's scale.
  * Not the page number, the open task or anything kept in the browser.
  */
 export const savedViewParams = [
@@ -19,6 +20,8 @@ export const savedViewParams = [
   "group",
   "scale",
   "undated",
+  "month",
+  "week",
 ] as const;
 export type SavedViewParam = (typeof savedViewParams)[number];
 

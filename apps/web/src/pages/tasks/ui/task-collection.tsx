@@ -60,6 +60,7 @@ import { TaskBoard } from "@/widgets/task-board";
 import { TaskDetailPanel } from "@/widgets/task-detail";
 import { TaskList } from "@/widgets/task-list";
 import { taskListNs } from "../i18n";
+import { TaskCalendar } from "./task-calendar";
 
 export const taskPageSize = 50;
 
@@ -72,7 +73,7 @@ export function useOpenTask() {
  * The project's tasks under a toolbar of search, filters, order and grouping: as a list in groups, or as a board
  * of status columns. A task opens in a panel beside them (?task=).
  */
-export function TaskCollection(props: { projectId: string | null; view: "list" | "board" }) {
+export function TaskCollection(props: { projectId: string | null; view: "list" | "board" | "calendar" }) {
   const { t, locale } = useAppTranslation(taskListNs);
   const { t: commonT } = useAppTranslation(commonNs);
   const { t: statusesT } = useAppTranslation(taskStatusesNs);
@@ -83,7 +84,7 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
   const classifier = useTaskClassifier(props.projectId);
   const { me } = useSession();
   const [taskId, setTaskId] = useOpenTask();
-  // The list starts on the tasks not yet done; the board shows every column, done included.
+  // The list starts on the tasks not yet done; the board and the calendar show every task, done included.
   const defaultFilter = props.view === "list" ? "open" : "all";
   const [filter, setFilter] = useTaskFilter(defaultFilter);
   const [assignee, setAssignee] = useAssigneeFilter();
@@ -184,7 +185,8 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
       onToggle={toggleTask}
       selectedTaskId={taskId}
       onOpenTask={openTask}
-      selection={canEdit ? { ids: checkedIds, onChange: changeChecked } : undefined}
+      // Picking tasks to change at once is the list's (its bar is not on the calendar).
+      selection={canEdit && props.view === "list" ? { ids: checkedIds, onChange: changeChecked } : undefined}
       sort={{ by: sort, descending, onSort: sortByColumn }}
     />
   );
@@ -325,8 +327,8 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
       </Toolbar>
 
       <SidePanelLayout
-        // The board is wide and scrolls sideways itself: the task opens over it, not beside it.
-        overlay={props.view === "board"}
+        // The board and the calendar are wide: the task opens over them, not beside them.
+        overlay={props.view !== "list"}
         // A click on an empty place closes the task (a card or a row opens another one instead).
         onOutsideClick={() => void setTaskId(null)}
         panel={
@@ -345,7 +347,7 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
         }
       >
         {isPending ? (
-          props.view === "list" ? (
+          props.view !== "board" ? (
             <ListSkeleton label={commonT("loadingContent")} />
           ) : (
             <BoardSkeleton
@@ -357,6 +359,15 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
           <EmptyState mascot={true}>{t("noMatches")}</EmptyState>
         ) : props.view === "list" ? (
           listView
+        ) : props.view === "calendar" ? (
+          <TaskCalendar
+            tasks={filteredTasks}
+            dueState={classifier.dueState}
+            isDone={classifier.matches.done}
+            selectedTaskId={taskId}
+            onOpenTask={openTask}
+            list={list}
+          />
         ) : (
           <TaskBoard projectId={props.projectId} tasks={filteredTasks} selectedTaskId={taskId} onOpenTask={openTask} />
         )}
