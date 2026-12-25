@@ -19,6 +19,7 @@ import {
   Toast,
 } from "@projectflare/ui";
 import { Eye, ImagePlus } from "lucide-react";
+import { useQueryState } from "nuqs";
 import { useEffect, useRef, useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments, useUploadAttachments } from "@/entities/attachment";
 import { stripLeadingTitle, useSaveWikiPage, wikiNs } from "@/entities/wiki-page";
@@ -34,8 +35,11 @@ import {
   formatTime,
   loadDraft,
   notify,
+  localDayKey,
   writeEmergencyDraft,
 } from "@/shared/lib";
+import { wikiTemplatesNs } from "../i18n";
+import { isWikiTemplateId, type WikiTemplateId, wikiTemplateIds } from "../model/wiki-templates";
 
 const editorName = "body_markdown";
 const autosaveDelayMs = 600;
@@ -80,12 +84,22 @@ export function WikiPageForm(props: {
   // The title field is the page's title: a body that opens with the same H1 is edited without it, so the title
   // is not shown twice. Saving then stores the body without that line.
   const pageMarkdown = page ? stripLeadingTitle(page.body_markdown, page.title) : "";
+  // A new page may start from a built-in template (?template=adr, or chosen above the title until one types).
+  const { t: templateT } = useAppTranslation(wikiTemplatesNs);
+  const [templateParam] = useQueryState("template");
+  const templateOf = (id: WikiTemplateId) => {
+    const date = localDayKey(new Date());
+    return { title: templateT(`${id}.title`, { date }), markdown: templateT(`${id}.body`, { date }) };
+  };
+  const startTemplate = !page && isWikiTemplateId(templateParam) ? templateOf(templateParam) : null;
+  const [template, setTemplate] = useState<WikiTemplateId | "">(startTemplate ? (templateParam as WikiTemplateId) : "");
+  const [typed, setTyped] = useState(false);
 
   const formRef = useRef<HTMLFormElement | null>(null);
-  const [title, setTitle] = useState(page?.title ?? "");
-  const [initialMarkdown, setInitialMarkdown] = useState(pageMarkdown);
+  const [title, setTitle] = useState(page?.title ?? startTemplate?.title ?? "");
+  const [initialMarkdown, setInitialMarkdown] = useState(startTemplate?.markdown ?? pageMarkdown);
   const [editorKey, setEditorKey] = useState(0);
-  const markdown = useRef(pageMarkdown);
+  const markdown = useRef(startTemplate?.markdown ?? pageMarkdown);
   const baseRevision = useRef<number | null>(page?.revision ?? null);
   const dirty = useRef(false);
   const [recovery, setRecovery] = useState<{ draft: Draft; conflict: boolean } | null>(null);
@@ -94,7 +108,7 @@ export function WikiPageForm(props: {
   // The Markdown shown while previewing; null while editing.
   const [preview, setPreview] = useState<string | null>(null);
 
-  const titleRef = useRef(page?.title ?? "");
+  const titleRef = useRef(page?.title ?? startTemplate?.title ?? "");
   const currentDraft = () =>
     draftOf(draftKey, { title: titleRef.current, markdown: markdown.current, baseRevision: baseRevision.current });
 
@@ -120,6 +134,7 @@ export function WikiPageForm(props: {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const changed = () => {
     dirty.current = true;
+    if (!page) setTyped(true);
     setDraftSaved(false);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(
@@ -307,6 +322,28 @@ export function WikiPageForm(props: {
                     date: formatTime(new Date(recovery.draft.updatedAt).toISOString(), locale),
                   })}
                 </Toast>
+              )}
+              {!page && !typed && (
+                <Field label={templateT("label")}>
+                  <Select
+                    value={template}
+                    onChange={(event) => {
+                      const id = event.currentTarget.value;
+                      setTemplate(isWikiTemplateId(id) ? id : "");
+                      loadIntoEditor({
+                        ...(isWikiTemplateId(id) ? templateOf(id) : { title: "", markdown: "" }),
+                        revision: null,
+                      });
+                    }}
+                  >
+                    <option value="">{templateT("blank")}</option>
+                    {wikiTemplateIds.map((id) => (
+                      <option key={id} value={id}>
+                        {templateT(`${id}.name`)}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
               )}
               <TitleInput
                 name="title"
