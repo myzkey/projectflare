@@ -121,6 +121,14 @@ const via =
   (kind: ProjectResourceKind, required: ProjectRole): Check =>
   (access, [id]) =>
     access.requireResource(kind, id, required);
+/**
+ * One's own things in a project, such as saved views: any member, but not with a read-only token. The use case
+ * checks whose they are, and that only editors change what the project shares.
+ */
+const ownInProject: Check = async (access, [projectId]) => {
+  await access.requireProject(projectId, "viewer");
+  if (access.token && access.token.accessLevel !== "write") throw new ApplicationError("token_read_only", 403);
+};
 /** Changing one's own inbox (the route finds the notification by id and caller): not with a read-only token. */
 const ownInbox: Check = async (access) => {
   if (access.token && access.token.accessLevel !== "write") throw new ApplicationError("token_read_only", 403);
@@ -211,6 +219,11 @@ const rules = {
   "POST /api/projects/:projectId/categories": project("editor"),
   "PATCH /api/projects/:projectId/categories/:categoryId": project("editor"),
   "DELETE /api/projects/:projectId/categories/:categoryId": project("editor"),
+  "GET /api/projects/:projectId/views": project("viewer"),
+  "POST /api/projects/:projectId/views": ownInProject,
+  "PUT /api/projects/:projectId/views/order": ownInProject,
+  "PATCH /api/projects/:projectId/views/:viewId": ownInProject,
+  "DELETE /api/projects/:projectId/views/:viewId": ownInProject,
   "GET /api/projects/:projectId/task-templates": project("viewer"),
   "POST /api/projects/:projectId/task-templates": project("editor"),
   "PUT /api/projects/:projectId/task-templates/order": project("editor"),

@@ -1,0 +1,87 @@
+import { ApplicationError } from "./errors";
+
+/** Where a saved view opens: the task list, the board or the Gantt chart. */
+export const savedViewLayouts = ["list", "board", "gantt"] as const;
+export type SavedViewLayout = (typeof savedViewLayouts)[number];
+
+/**
+ * The URL query a view keeps: the task pages' filters, search, sort and grouping, and the Gantt chart's scale.
+ * Not the page number, the open task or anything kept in the browser.
+ */
+export const savedViewParams = [
+  "filter",
+  "assignee",
+  "milestone",
+  "category",
+  "q",
+  "sort",
+  "dir",
+  "group",
+  "scale",
+  "undated",
+] as const;
+export type SavedViewParam = (typeof savedViewParams)[number];
+
+export const savedViewStateVersion = 1;
+
+/** What a view keeps, versioned so that later versions can read (or refuse) older ones. */
+export type SavedViewState = { version: number; params: Partial<Record<SavedViewParam, string>> };
+
+/**
+ * A named view of a project's tasks. `owner_user_id` is the person it belongs to, or null for one shared with
+ * the project's members.
+ */
+export type SavedView = {
+  id: string;
+  project_id: string;
+  owner_user_id: string | null;
+  name: string;
+  layout: SavedViewLayout;
+  state: SavedViewState;
+  position: number;
+  created_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export function checkViewName(value: unknown) {
+  const name = typeof value === "string" ? value.trim() : "";
+  if (!name) throw new ApplicationError("view_name_required", 400);
+  if (name.length > 60) throw new ApplicationError("view_name_too_long", 400);
+  return name;
+}
+
+export function checkViewLayout(value: unknown): SavedViewLayout {
+  if (!(savedViewLayouts as readonly unknown[]).includes(value)) throw new ApplicationError("view_layout_invalid", 400);
+  return value as SavedViewLayout;
+}
+
+/**
+ * The state as stored: this version, only the known query names with short text values. Unknown names are left
+ * out rather than refused, so a newer page can save what an older server keeps.
+ */
+export function checkViewState(value: unknown): SavedViewState {
+  const input = (value ?? {}) as { version?: unknown; params?: unknown };
+  if (input.version !== savedViewStateVersion || typeof input.params !== "object" || input.params === null) {
+    throw new ApplicationError("view_state_invalid", 400);
+  }
+  const params: Partial<Record<SavedViewParam, string>> = {};
+  for (const name of savedViewParams) {
+    const param = (input.params as Record<string, unknown>)[name];
+    if (param === undefined || param === null || param === "") continue;
+    if (typeof param !== "string" || param.length > 200) throw new ApplicationError("view_state_invalid", 400);
+    params[name] = param;
+  }
+  return { version: savedViewStateVersion, params };
+}
+
+/** A stored state, read back: one of an unknown version keeps its version (the page says it cannot open it). */
+export function parseViewState(json: string): SavedViewState {
+  try {
+    const parsed = JSON.parse(json) as SavedViewState;
+    if (parsed.version !== savedViewStateVersion) return { version: Number(parsed.version) || 0, params: {} };
+    return checkViewState(parsed);
+  } catch {
+    return { version: 0, params: {} };
+  }
+}

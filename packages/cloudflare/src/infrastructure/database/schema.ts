@@ -209,6 +209,19 @@ export type ProjectsTable = {
   color: string | null;
 };
 
+export type SavedViewsTable = {
+  id: string;
+  project_id: string;
+  owner_user_id: string | null;
+  name: string;
+  layout: string;
+  state_json: string;
+  position: Generated<number>;
+  created_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 export type SystemDeploymentsTable = {
   id: string;
   tag: string | null;
@@ -469,6 +482,7 @@ export type Database = {
   plugin_kv: PluginKvTable;
   project_members: ProjectMembersTable;
   projects: ProjectsTable;
+  saved_views: SavedViewsTable;
   system_deployments: SystemDeploymentsTable;
   system_release_checks: SystemReleaseChecksTable;
   system_updates: SystemUpdatesTable;

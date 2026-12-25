@@ -38,6 +38,13 @@ const kinds: Record<ProjectExportKind, { query(db: Db, projectId: string): Query
     query: (db, projectId) => db.selectFrom("task_categories").selectAll().where("project_id", "=", projectId),
     id: "id",
   },
+  // Only the views shared with the project: one's own are personal.
+  saved_views: {
+    query: (db, projectId) =>
+      db.selectFrom("saved_views").selectAll().where("project_id", "=", projectId).where("owner_user_id", "is", null),
+    id: "id",
+    order: ["position", "id"],
+  },
   task_templates: {
     query: (db, projectId) => db.selectFrom("task_templates").selectAll().where("project_id", "=", projectId),
     id: "id",

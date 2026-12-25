@@ -8,6 +8,7 @@ import { filterTasksNs } from "../i18n";
 import {
   type TaskGrouping,
   taskAssignees,
+  taskCategories,
   taskMilestones,
   type TaskSort,
   taskGroupings,
@@ -33,6 +34,8 @@ export type CompactTaskViewControlsProps = {
   onAssigneeChange(assignee: string): void;
   milestone: string;
   onMilestoneChange(milestone: string): void;
+  category: string;
+  onCategoryChange(category: string): void;
   sort: TaskSort;
   onSortChange(sort: TaskSort): void;
   /** Left out (with its button) where tasks are not grouped, e.g. on the board. */
@@ -53,7 +56,12 @@ export function CompactTaskViewControls(props: CompactTaskViewControlsProps) {
   const close = () => setOpen(null);
   const defaultFilter = props.defaultFilter ?? "all";
   const active =
-    Number(props.filter !== defaultFilter) + Number(props.assignee !== "all") + Number(props.milestone !== "all");
+    Number(props.filter !== defaultFilter) +
+    Number(props.assignee !== "all") +
+    Number(props.milestone !== "all") +
+    Number(props.category !== "all");
+  const categories = taskCategories(props.tasks);
+  const knownCategory = ["all", "none", ...categories.map((category) => category.id)].includes(props.category);
   const milestones = taskMilestones(props.tasks);
   const knownMilestone = ["all", "none", ...milestones.map((milestone) => milestone.id)].includes(props.milestone);
   const people = taskAssignees(props.tasks);
@@ -171,6 +179,19 @@ export function CompactTaskViewControls(props: CompactTaskViewControlsProps) {
                   ...(knownMilestone ? [] : [{ value: props.milestone, label: props.milestone }]),
                 ]}
                 onChange={props.onMilestoneChange}
+              />
+            )}
+            {(categories.length > 0 || props.category !== "all") && (
+              <ChoiceList
+                label={t("category")}
+                value={props.category}
+                options={[
+                  { value: "all", label: t("categoryAll") },
+                  { value: "none", label: t("categoryNone") },
+                  ...categories.map((category) => ({ value: category.id, label: category.name })),
+                  ...(knownCategory ? [] : [{ value: props.category, label: props.category }]),
+                ]}
+                onChange={props.onCategoryChange}
               />
             )}
           </Stack>

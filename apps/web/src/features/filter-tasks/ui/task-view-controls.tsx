@@ -7,6 +7,7 @@ import { filterTasksNs } from "../i18n";
 import {
   type TaskGrouping,
   taskAssignees,
+  taskCategories,
   taskMilestones,
   type TaskSort,
   taskGroupings,
@@ -88,6 +89,33 @@ export function MilestoneFilter(props: { tasks: Task[]; value: string; onChange(
       {milestones.map((milestone) => (
         <option key={milestone.id} value={milestone.id}>
           {milestone.name}
+        </option>
+      ))}
+      {!known && <option value={props.value}>{props.value}</option>}
+    </FilterSelect>
+  );
+}
+
+/**
+ * Which category's tasks: all, those in none, or one category's (of those the tasks are in). Left out where no task
+ * has a category, unless a link chose one.
+ */
+export function CategoryFilter(props: { tasks: Task[]; value: string; onChange(value: string): void }) {
+  const { t } = useAppTranslation(filterTasksNs);
+  const categories = taskCategories(props.tasks);
+  if (!categories.length && props.value === "all") return null;
+  const known = ["all", "none", ...categories.map((category) => category.id)].includes(props.value);
+  return (
+    <FilterSelect
+      label={t("category")}
+      value={props.value}
+      onChange={(event) => props.onChange(event.currentTarget.value)}
+    >
+      <option value="all">{t("categoryAll")}</option>
+      <option value="none">{t("categoryNone")}</option>
+      {categories.map((category) => (
+        <option key={category.id} value={category.id}>
+          {category.name}
         </option>
       ))}
       {!known && <option value={props.value}>{props.value}</option>}

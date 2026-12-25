@@ -17,6 +17,11 @@ export function useMilestoneFilter() {
   return useQueryState("milestone", parseAsString.withDefault("all"));
 }
 
+/** Which category's tasks are shown, kept in the URL (?category=): all, none (in no category) or its id. */
+export function useCategoryFilter() {
+  return useQueryState("category", parseAsString.withDefault("all"));
+}
+
 /** The order of the tasks, kept in the URL (?sort=). */
 export function useTaskSort() {
   return useQueryState("sort", parseAsStringLiteral(taskSorts).withDefault("default"));

@@ -10,6 +10,9 @@ export const filterTasksEn = {
   milestone: "Milestone",
   milestoneAll: "All milestones",
   milestoneNone: "No milestone",
+  category: "Category",
+  categoryAll: "All categories",
+  categoryNone: "No category",
   sort: "Sort",
   sortBy: "Sort by {{column}}",
   sorts: {
