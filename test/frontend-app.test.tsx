@@ -627,6 +627,26 @@ describe("React app", () => {
     expect(screen.getByRole("combobox", { name: "Status" })).toHaveProperty("value", "done");
   });
 
+  it("duplicates a task into a new task form that starts over", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/board?task=tsk_1");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Design React shell" });
+    fireEvent.click(within(panel).getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Duplicate" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/tasks/new"));
+    expect(window.location.search).toBe("?from=tsk_1");
+    expect(await screen.findByRole("region", { name: "New task" })).toBeTruthy();
+    // Its content is copied; its state starts over.
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "Task title" })).toHaveProperty("value", "Design React shell (copy)"),
+    );
+    expect(screen.getByRole("combobox", { name: "Priority" })).toHaveProperty("value", "high");
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveProperty("value", "todo");
+    expect(screen.getByRole("spinbutton", { name: "Progress" })).toHaveProperty("value", "0");
+    expect(screen.getByRole("textbox", { name: "Tags" })).toHaveProperty("value", "react, ui");
+  });
+
   it("explains the due-soon filter and offers fit and today on the Gantt chart", async () => {
     render(<App />);
 

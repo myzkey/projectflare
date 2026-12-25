@@ -29,6 +29,7 @@ import {
   ChevronRight,
   ChevronUp,
   Copy,
+  CopyPlus,
   Link2,
   Maximize2,
   Paperclip,
@@ -43,7 +44,7 @@ import { CommentForm, useDropIntoComment } from "@/features/add-comment";
 import type { Task } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { notify, usePersonalSetting } from "@/shared/lib";
-import { routePath } from "@/shared/routing";
+import { navigate, routePath } from "@/shared/routing";
 import { taskDetailNs } from "../i18n";
 import { TaskDependencies, useTaskDependencies } from "./task-dependencies";
 import { TaskLinks } from "./task-links";
@@ -398,7 +399,20 @@ function TaskMenu(props: { task: Task; canEdit: boolean; onEdit(): void; onOpenP
         ...(props.onOpenPage
           ? [{ label: t("openPage"), icon: <Maximize2 />, onSelect: props.onOpenPage, phoneOnly: true }]
           : []),
-        ...(props.canEdit ? [{ label: t("edit"), icon: <Pencil />, shortcut: "E", onSelect: props.onEdit }] : []),
+        ...(props.canEdit
+          ? [
+              { label: t("edit"), icon: <Pencil />, shortcut: "E", onSelect: props.onEdit },
+              {
+                label: t("duplicate"),
+                icon: <CopyPlus />,
+                onSelect: () =>
+                  navigate(
+                    { view: "newTask", projectId: task.project_id, taskId: null },
+                    { search: `?from=${encodeURIComponent(task.id)}` },
+                  ),
+              },
+            ]
+          : []),
         { label: t("copyLink"), icon: <Link2 />, onSelect: () => copyTaskLink(task, t("linkCopied")) },
         ...(key
           ? [{ label: t("copyKey", { key }), icon: <Copy />, onSelect: () => copyText(key, t("keyCopied", { key })) }]
