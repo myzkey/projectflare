@@ -141,7 +141,7 @@ function toolError(code: string, status: number, details?: Record<string, unknow
 /** Checks required properties, unknown properties and JSON types. Value rules are left to the use cases. */
 export function validateArguments(tool: McpToolDescriptor, args: Record<string, unknown>): string | null {
   const schema = tool.inputSchema as {
-    properties: Record<string, { type?: string | string[]; items?: { type?: string } }>;
+    properties: Record<string, PropertySchema>;
     required?: string[];
   };
   for (const key of schema.required ?? []) {
@@ -159,8 +159,35 @@ export function validateArguments(tool: McpToolDescriptor, args: Record<string, 
     ) {
       return `invalid_argument:${key}`;
     }
+    // The published schema's limits hold too: an enum, a range, a shortest length, a pattern.
+    if (value !== null && !withinLimits(property, value)) return `invalid_argument:${key}`;
   }
   return null;
+}
+
+type PropertySchema = {
+  type?: string | string[];
+  items?: { type?: string };
+  enum?: unknown[];
+  minimum?: number;
+  maximum?: number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+};
+
+function withinLimits(property: PropertySchema, value: unknown) {
+  if (property.enum && !property.enum.includes(value)) return false;
+  if (typeof value === "number") {
+    if (property.minimum !== undefined && value < property.minimum) return false;
+    if (property.maximum !== undefined && value > property.maximum) return false;
+  }
+  if (typeof value === "string") {
+    if (property.minLength !== undefined && value.length < property.minLength) return false;
+    if (property.maxLength !== undefined && value.length > property.maxLength) return false;
+    if (property.pattern !== undefined && !new RegExp(property.pattern).test(value)) return false;
+  }
+  return true;
 }
 
 function matchesType(type: string, value: unknown) {

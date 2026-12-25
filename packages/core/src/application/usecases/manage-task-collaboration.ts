@@ -1,3 +1,4 @@
+import { checkTextFields } from "../../domain/input-checks";
 import { ApplicationError } from "../../domain/errors";
 import type { TaskComment, TaskDependency } from "../../domain/task-collaboration";
 import type { Cursor } from "../../ports/pagination";
@@ -57,10 +58,14 @@ function normalizeCommentLimit(limit?: number | null) {
   return Math.min(Math.max(Math.floor(limit), 1), 50);
 }
 
+/** The longest comment, in characters. */
+const commentBodyLimit = 100_000;
+
 export async function createTaskCommentUseCase(
   input: { taskId: string; authorUserId: string; authorName: string; body?: string | null },
   ports: TaskCollaborationUseCasePorts,
 ): Promise<{ comment: TaskComment; notificationTarget: { project_id: string; title: string } | null }> {
+  checkTextFields(input, { body: commentBodyLimit });
   const body = input.body?.trim() || "";
   if (!body) throw new ApplicationError("comment_body_required", 400);
 
@@ -90,6 +95,7 @@ export async function updateTaskCommentUseCase(
   const comment = await ports.collaboration.findComment(input.commentId);
   if (!comment || comment.task_id !== input.taskId) throw new ApplicationError("comment_not_found", 404);
   if (comment.author_user_id !== input.userId) throw new ApplicationError("comment_not_yours", 403);
+  checkTextFields(input, { body: commentBodyLimit });
   const body = input.body?.trim() || "";
   if (!body) throw new ApplicationError("comment_body_required", 400);
   if (body === comment.body) return comment;

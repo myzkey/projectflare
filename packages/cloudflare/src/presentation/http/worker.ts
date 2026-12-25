@@ -125,6 +125,7 @@ import {
   recordQueuedGitHubEvent,
 } from "../../infrastructure/database/repositories/lookups";
 import { hasDatabase, withDatabase } from "../../infrastructure/database/database";
+import { readJsonObject, readOptionalJsonObject } from "./request-body";
 
 export default {
   /** Each entry point gets its own database connection (for Postgres), closed when it is done. */
@@ -152,7 +153,8 @@ async function handleFetch(request: Request, env: Env): Promise<Response> {
   const path = url.pathname;
 
   try {
-    if (path === "/mcp") return handleMcpRequest(request, env);
+    // Awaited, so an unexpected error is answered below like any other.
+    if (path === "/mcp") return await handleMcpRequest(request, env);
     if (!path.startsWith("/api/")) {
       if (env.ASSETS) return env.ASSETS.fetch(request);
       // Without the built app (ASSETS), the page says how to build it.
@@ -171,8 +173,10 @@ async function handleFetch(request: Request, env: Env): Promise<Response> {
     return await apiHandlers[route]({ request, env, access, params, url });
   } catch (error) {
     if (error instanceof ApplicationError) return jsonError(error.code, error.status, error.details);
-    console.error(error);
-    return json({ error: "internal_error", message: error instanceof Error ? error.message : "Unknown error" }, 500);
+    // The details stay in the log (they can describe the database); the answer gives an id to find them by.
+    const requestId = request.headers.get("cf-ray") ?? crypto.randomUUID();
+    console.error(`request ${requestId} failed`, error);
+    return json({ error: "internal_error", requestId }, 500);
   }
 }
 
@@ -230,9 +234,9 @@ export const coreRoutes = {
     json(await sendNotification(request, env, params.projectId), 202),
   "GET /api/projects/:projectId/tasks": async ({ env, params }) => json(await listTasks(env, params.projectId)),
   "POST /api/projects/:projectId/tasks": async ({ request, env, access, params }) =>
-    json(await createTask(env, params.projectId, await request.json(), restContext(access)), 201),
+    json(await createTask(env, params.projectId, await readJsonObject(request), restContext(access)), 201),
   "PATCH /api/projects/:projectId/tasks": async ({ request, env, access, params }) =>
-    json(await updateTasks(env, params.projectId, await request.json(), restContext(access))),
+    json(await updateTasks(env, params.projectId, await readJsonObject(request), restContext(access))),
   "GET /api/projects/:projectId/statuses": async ({ env, params }) =>
     json(await listTaskStatuses(env, params.projectId)),
   "POST /api/projects/:projectId/statuses": async ({ request, env, params }) =>
@@ -243,21 +247,21 @@ export const coreRoutes = {
     json(await listProjectDependencies(env, params.projectId)),
   "GET /api/projects/:projectId/wiki": async ({ env, params }) => json(await listWikiPages(env, params.projectId)),
   "POST /api/projects/:projectId/wiki": async ({ request, env, access, params }) =>
-    json(await createWikiPage(env, access.user, params.projectId, await request.json()), 201),
+    json(await createWikiPage(env, access.user, params.projectId, await readJsonObject(request)), 201),
   "PATCH /api/tasks/:taskId": async ({ request, env, access, params }) =>
-    json(await updateTask(env, params.taskId, await request.json(), restContext(access))),
+    json(await updateTask(env, params.taskId, await readJsonObject(request), restContext(access))),
   "GET /api/tasks/:taskId/dependencies": async ({ env, params }) =>
     json(await listTaskDependencies(env, params.taskId)),
   "POST /api/tasks/:taskId/dependencies": async ({ request, env, params }) =>
-    json(await createTaskDependency(env, params.taskId, await request.json()), 201),
+    json(await createTaskDependency(env, params.taskId, await readJsonObject(request)), 201),
   "GET /api/tasks/:taskId/comments": async ({ request, env, params }) =>
     json(await listTaskComments(env, params.taskId, commentPageFrom(request))),
   "GET /api/projects/:projectId/milestones": async ({ env, params }) =>
     json(await listMilestones(env, params.projectId)),
   "POST /api/projects/:projectId/milestones": async ({ request, env, params }) =>
-    json(await createMilestone(env, params.projectId, await request.json()), 201),
+    json(await createMilestone(env, params.projectId, await readJsonObject(request)), 201),
   "PATCH /api/projects/:projectId/milestones/:milestoneId": async ({ request, env, params }) =>
-    json(await updateMilestone(env, params.projectId, params.milestoneId, await request.json())),
+    json(await updateMilestone(env, params.projectId, params.milestoneId, await readJsonObject(request))),
   "DELETE /api/projects/:projectId/milestones/:milestoneId": async ({ env, params }) => {
     await deleteMilestone(env, params.projectId, params.milestoneId);
     return new Response(null, { status: 204 });
@@ -265,17 +269,17 @@ export const coreRoutes = {
   "GET /api/projects/:projectId/categories": async ({ env, params }) =>
     json(await listTaskCategories(env, params.projectId)),
   "POST /api/projects/:projectId/categories": async ({ request, env, params }) =>
-    json(await createTaskCategory(env, params.projectId, await request.json()), 201),
+    json(await createTaskCategory(env, params.projectId, await readJsonObject(request)), 201),
   "PATCH /api/projects/:projectId/categories/:categoryId": async ({ request, env, params }) =>
-    json(await updateTaskCategory(env, params.projectId, params.categoryId, await request.json())),
+    json(await updateTaskCategory(env, params.projectId, params.categoryId, await readJsonObject(request))),
   "GET /api/projects/:projectId/views": async ({ env, access, params }) =>
     json(await listSavedViews(env, access, params.projectId)),
   "POST /api/projects/:projectId/views": async ({ request, env, access, params }) =>
-    json(await createSavedView(env, access, params.projectId, await request.json()), 201),
+    json(await createSavedView(env, access, params.projectId, await readJsonObject(request)), 201),
   "PUT /api/projects/:projectId/views/order": async ({ request, env, access, params }) =>
-    json(await reorderSavedViews(env, access, params.projectId, await request.json())),
+    json(await reorderSavedViews(env, access, params.projectId, await readJsonObject(request))),
   "PATCH /api/projects/:projectId/views/:viewId": async ({ request, env, access, params }) =>
-    json(await updateSavedView(env, access, params.projectId, params.viewId, await request.json())),
+    json(await updateSavedView(env, access, params.projectId, params.viewId, await readJsonObject(request))),
   "DELETE /api/projects/:projectId/views/:viewId": async ({ env, access, params }) => {
     await deleteSavedView(env, access, params.projectId, params.viewId);
     return new Response(null, { status: 204 });
@@ -283,11 +287,11 @@ export const coreRoutes = {
   "GET /api/projects/:projectId/task-templates": async ({ env, params }) =>
     json(await listTaskTemplates(env, params.projectId)),
   "POST /api/projects/:projectId/task-templates": async ({ request, env, access, params }) =>
-    json(await createTaskTemplate(env, access.user, params.projectId, await request.json()), 201),
+    json(await createTaskTemplate(env, access.user, params.projectId, await readJsonObject(request)), 201),
   "PUT /api/projects/:projectId/task-templates/order": async ({ request, env, params }) =>
-    json(await reorderTaskTemplates(env, params.projectId, await request.json())),
+    json(await reorderTaskTemplates(env, params.projectId, await readJsonObject(request))),
   "PATCH /api/projects/:projectId/task-templates/:templateId": async ({ request, env, params }) =>
-    json(await updateTaskTemplate(env, params.projectId, params.templateId, await request.json())),
+    json(await updateTaskTemplate(env, params.projectId, params.templateId, await readJsonObject(request))),
   "DELETE /api/projects/:projectId/task-templates/:templateId": async ({ env, params }) => {
     await deleteTaskTemplate(env, params.projectId, params.templateId);
     return new Response(null, { status: 204 });
@@ -303,23 +307,23 @@ export const coreRoutes = {
   "GET /api/tasks/:taskId/timeline": async ({ env, url, params }) =>
     json(await listTaskTimeline(env, params.taskId, Number(url.searchParams.get("limit")))),
   "POST /api/tasks/:taskId/comments": async ({ request, env, access, params }) =>
-    json(await createTaskComment(env, access.user, params.taskId, await request.json()), 201),
+    json(await createTaskComment(env, access.user, params.taskId, await readJsonObject(request)), 201),
   "PATCH /api/tasks/:taskId/comments/:commentId": async ({ request, env, access, params }) =>
-    json(await updateTaskComment(env, access.user, params.taskId, params.commentId, await request.json())),
+    json(await updateTaskComment(env, access.user, params.taskId, params.commentId, await readJsonObject(request))),
   "GET /api/tasks/:taskId/attachments": async ({ env, params }) =>
     json(await listAttachments(env, "task", params.taskId)),
   "POST /api/tasks/:taskId/attachments": async ({ request, env, access, params }) =>
     json(await uploadAttachment(request, env, access.user, "task", params.taskId), 201),
   "GET /api/wiki/:pageId": async ({ env, params }) => json(await getWikiPage(env, params.pageId)),
   "PATCH /api/wiki/:pageId": async ({ request, env, access, params }) =>
-    json(await updateWikiPage(env, access.user, params.pageId, await request.json())),
+    json(await updateWikiPage(env, access.user, params.pageId, await readJsonObject(request))),
   "PATCH /api/wiki/:pageId/parent": async ({ request, env, params }) =>
-    json(await moveWikiPage(env, params.pageId, await request.json())),
+    json(await moveWikiPage(env, params.pageId, await readJsonObject(request))),
   "GET /api/wiki/:pageId/revisions": async ({ env, params }) => json(await listWikiRevisions(env, params.pageId)),
   "GET /api/wiki/:pageId/revisions/:revisionId": async ({ env, params }) =>
     json(await getWikiRevision(env, params.pageId, params.revisionId)),
   "POST /api/wiki/:pageId/revisions/:revisionId/restore": async ({ request, env, access, params }) => {
-    const body = await request.json().catch(() => ({}));
+    const body = await readOptionalJsonObject(request);
     return json(await restoreWikiRevision(env, access.user, params.pageId, params.revisionId, body));
   },
   "GET /api/wiki/:pageId/attachments": async ({ env, params }) =>
@@ -382,8 +386,27 @@ export function isDeadLetterQueue(queue: string) {
   return queue.endsWith("-dlq");
 }
 
+/** The fields each type needs, checked before it is handled: a message without them fails (and ends in the DLQ). */
+const requiredQueueFields: Record<ProjectFlareQueueMessage["type"], string[]> = {
+  "github.webhook": ["eventId", "eventName"],
+  "generic.task.created": ["projectId"],
+  "automation.overdue_scan": ["today"],
+  "automation.evaluate": ["projectId", "taskId"],
+};
+
+function checkQueueMessage(body: ProjectFlareQueueMessage) {
+  const message = body as unknown as Record<string, unknown>;
+  const fields = requiredQueueFields[body?.type];
+  if (!fields) return;
+  const missing = fields.filter((field) => typeof message[field] !== "string" || !message[field]);
+  if (body.type === "automation.evaluate" && typeof body.trigger?.kind !== "string") missing.push("trigger");
+  if (body.type === "automation.overdue_scan" && typeof body.after?.id !== "string") missing.push("after");
+  if (missing.length) throw new Error(`invalid ${body.type} message: missing ${missing.join(", ")}`);
+}
+
 async function handleQueueMessage(env: Env, body: ProjectFlareQueueMessage): Promise<void> {
-  switch (body.type) {
+  checkQueueMessage(body);
+  switch (body?.type) {
     case "github.webhook":
       return processGitHubQueueMessage(env, body);
     case "generic.task.created":
@@ -427,7 +450,7 @@ async function listWorkspaces(env: Env, access: RequestAccess) {
 }
 
 async function createWorkspace(request: Request, env: Env, user: AccessUser) {
-  const body = await request.json<Partial<Workspace>>();
+  const body = await readJsonObject<Partial<Workspace>>(request);
   return createWorkspaceUseCase(
     {
       name: body.name,
@@ -438,13 +461,13 @@ async function createWorkspace(request: Request, env: Env, user: AccessUser) {
 }
 
 async function installPlugin(request: Request, env: Env, workspaceId: string) {
-  const body = await request.json<{
+  const body = await readJsonObject<{
     pluginId?: string;
     plugin_id?: string;
     approvedCapabilities?: string[];
     approved_capabilities?: string[];
     settings?: Record<string, unknown> | null;
-  }>();
+  }>(request);
 
   return installPluginUseCase(
     {
@@ -458,14 +481,14 @@ async function installPlugin(request: Request, env: Env, workspaceId: string) {
 }
 
 async function setPluginEnabled(request: Request, env: Env, workspaceId: string, pluginId: string) {
-  const body = await request.json<{ enabled?: boolean }>();
+  const body = await readJsonObject<{ enabled?: boolean }>(request);
   return setPluginEnabledUseCase(workspaceId, pluginId, body.enabled !== false, createPluginPorts(env));
 }
 
 async function invokePluginRoute(request: Request, env: Env, workspaceId: string, pluginId: string, routeName: string) {
   const input =
     request.method === "POST" && request.headers.get("content-type")?.includes("application/json")
-      ? await request.json<Record<string, unknown>>()
+      ? await readJsonObject<Record<string, unknown>>(request)
       : Object.fromEntries(new URL(request.url).searchParams.entries());
 
   const result = await invokePluginRouteUseCase(
@@ -499,21 +522,21 @@ async function updateMe(request: Request, env: Env, access: RequestAccess) {
   if (!hasDatabase(env)) throw new ApplicationError("database_required", 503);
   const { name } = await updateProfileUseCase(
     access.user.id,
-    await request.json<{ name?: unknown }>(),
+    await readJsonObject<{ name?: unknown }>(request),
     createUserUseCasePorts(env),
   );
   access.user.name = name;
 }
 
 async function createProject(request: Request, env: Env, user: AccessUser, workspaceId: string) {
-  const body = await request.json<
+  const body = await readJsonObject<
     Partial<Project> & {
       startsOn?: string | null;
       dueOn?: string | null;
       githubRepositoryUrl?: string | null;
       members?: { userId?: unknown; role?: unknown }[];
     }
-  >();
+  >(request);
   return createProjectUseCase(
     {
       workspaceId,
@@ -533,13 +556,13 @@ async function createProject(request: Request, env: Env, user: AccessUser, works
 }
 
 async function updateProject(request: Request, env: Env, projectId: string) {
-  const body = await request.json<
+  const body = await readJsonObject<
     Partial<Project> & {
       startsOn?: string | null;
       dueOn?: string | null;
       githubRepositoryUrl?: string | null;
     }
-  >();
+  >(request);
   return updateProjectUseCase(
     projectId,
     {
@@ -565,14 +588,14 @@ async function listGitHubRepositories(env: Env, workspaceId: string) {
 }
 
 async function createGitHubRepository(request: Request, env: Env, workspaceId: string) {
-  const body = await request.json<{
+  const body = await readJsonObject<{
     projectId?: string | null;
     project_id?: string | null;
     owner?: string | null;
     name?: string | null;
     repositoryUrl?: string | null;
     repository_url?: string | null;
-  }>();
+  }>(request);
   return createGitHubRepositoryUseCase(
     {
       workspaceId,
@@ -591,12 +614,12 @@ async function listWebhookEndpoints(env: Env, projectId: string) {
 }
 
 async function createWebhookEndpoint(request: Request, env: Env, projectId: string) {
-  const body = await request.json<{
+  const body = await readJsonObject<{
     name?: string | null;
     defaultPriority?: string | null;
     default_priority?: string | null;
     source?: string | null;
-  }>();
+  }>(request);
   return createWebhookEndpointUseCase(
     {
       projectId,
@@ -614,9 +637,9 @@ async function listNotificationChannels(env: Env, projectId: string) {
 }
 
 async function createNotificationChannel(request: Request, env: Env, projectId: string) {
-  const body = await request.json<
+  const body = await readJsonObject<
     Partial<NotificationChannel> & { channelType?: string | null; targetUrl?: string | null }
-  >();
+  >(request);
   return createNotificationChannelUseCase(
     {
       projectId,
@@ -630,7 +653,7 @@ async function createNotificationChannel(request: Request, env: Env, projectId: 
 
 /** Sends a notification to the project's channels (the REST twin of the MCP notifications.send tool). */
 async function sendNotification(request: Request, env: Env, projectId: string) {
-  const body = await request.json<{ title?: unknown; body?: unknown }>();
+  const body = await readJsonObject<{ title?: unknown; body?: unknown }>(request);
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const text = typeof body.body === "string" ? body.body.trim() : "";
   if (!title || !text) throw new ApplicationError("notification_title_and_body_required", 400);
@@ -648,14 +671,14 @@ async function listTaskStatuses(env: Env, projectId: string) {
 }
 
 async function createTaskStatus(request: Request, env: Env, projectId: string) {
-  const body = await request.json<{
+  const body = await readJsonObject<{
     name?: string | null;
     color?: string | null;
     isDone?: boolean | null;
     isArchived?: boolean | null;
     is_done?: boolean | null;
     is_archived?: boolean | null;
-  }>();
+  }>(request);
   return createTaskStatusUseCase(
     {
       projectId,
@@ -669,7 +692,7 @@ async function createTaskStatus(request: Request, env: Env, projectId: string) {
 }
 
 async function updateTaskStatus(request: Request, env: Env, projectId: string, statusId: string) {
-  const body = await request.json<{
+  const body = await readJsonObject<{
     name?: string | null;
     color?: string | null;
     position?: number | null;
@@ -677,7 +700,7 @@ async function updateTaskStatus(request: Request, env: Env, projectId: string, s
     isArchived?: boolean | null;
     is_done?: boolean | null;
     is_archived?: boolean | null;
-  }>();
+  }>(request);
   return updateTaskStatusUseCase(
     {
       projectId,
@@ -835,7 +858,7 @@ function webhookContext(eventId: string) {
 }
 
 async function handleGenericWebhook(request: Request, env: Env, projectId: string) {
-  const payload = await request.json<Record<string, unknown>>();
+  const payload = await readJsonObject<Record<string, unknown>>(request);
 
   try {
     return await handleGenericWebhookUseCase(

@@ -1,3 +1,4 @@
+import { checkTextFields } from "../../domain/input-checks";
 import { ApplicationError } from "../../domain/errors";
 import type { WikiPage, WikiRevision } from "../../domain/wiki";
 import type { WikiUseCasePorts } from "../../ports/wiki";
@@ -10,6 +11,9 @@ export async function getWikiPageUseCase(pageId: string, ports: WikiUseCasePorts
   return ports.wiki.findPage(pageId);
 }
 
+/** A wiki page's text fields and their longest lengths. */
+const wikiTextFields = { title: 500, slug: 200, bodyMarkdown: 1_000_000, parentPageId: null };
+
 export async function createWikiPageUseCase(
   input: {
     projectId: string;
@@ -21,6 +25,7 @@ export async function createWikiPageUseCase(
   },
   ports: WikiUseCasePorts,
 ): Promise<WikiPage> {
+  checkTextFields(input, wikiTextFields);
   const title = input.title?.trim() || "Untitled page";
   const parentPageId = input.parentPageId || null;
   const pages = await ports.wiki.listPages(input.projectId);
@@ -67,6 +72,7 @@ export async function updateWikiPageUseCase(
   },
   ports: WikiUseCasePorts,
 ): Promise<WikiPage> {
+  checkTextFields(input, wikiTextFields);
   const existing = await ports.wiki.findPage(pageId);
   if (!existing) throw new ApplicationError("wiki_page_not_found", 404);
   const expected = input.expectedRevision ?? null;

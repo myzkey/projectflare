@@ -17,6 +17,7 @@ import {
 import { createMemberUseCasePorts } from "../../infrastructure/database/repositories/member-repository";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
+import { readJsonObject } from "./request-body";
 
 type Body = Record<string, unknown>;
 
@@ -26,7 +27,7 @@ function members({ request, env, access }: RouteContext) {
     ports: createMemberUseCasePorts(env),
     actor: { id: access.user.id, name: access.user.name },
     baseUrl: new URL(request.url).origin,
-    body: () => request.json<Body>(),
+    body: () => readJsonObject<Body>(request),
   };
 }
 

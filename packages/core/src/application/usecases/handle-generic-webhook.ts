@@ -29,7 +29,8 @@ export async function handleGenericWebhookUseCase(input: HandleGenericWebhookInp
     projectId,
     title: stringFrom(input.payload.title) ?? "Untitled webhook task",
     description: stringFrom(input.payload.description),
-    priority: normalizePriority(stringFrom(input.payload.priority) || mapping.defaultPriority),
+    // As sent (checked as any task's: a wrong one is 400 invalid_priority); else the endpoint's default.
+    priority: stringFrom(input.payload.priority) || normalizePriority(mapping.defaultPriority),
     dueOn: stringFrom(input.payload.dueDate) ?? stringFrom(input.payload.due_on),
     source,
     externalUrl: stringFrom(input.payload.externalUrl) ?? stringFrom(input.payload.external_url),

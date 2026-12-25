@@ -47,6 +47,8 @@ Each tool is authorized with the rule of its REST route (`authorizeApiRoute`) an
 
 Tool failures come back as results with `isError: true` and `structuredContent.error = { code, status }`, so the agent can read them.
 
+Arguments are checked against each tool's published schema before the tool runs: required and unknown arguments, types, `enum`, `minimum`/`maximum`, `minLength`/`maxLength` and `pattern`. A wrong one is refused as `invalid_argument:<name>`. Values the schema cannot express, such as a date that exists, are checked by the same use case as the REST route, so the error code is the same (for example `invalid_date`).
+
 ## Audit
 
 Every write tool call, successful or refused, is recorded in `audit_logs` with `source = 'mcp'`, the token id, the tool name and an operation id. Organization admins can read the log at `GET /api/workspaces/:id/audit-logs?source=mcp`. Creating and revoking tokens is audited too.

@@ -17,6 +17,7 @@ import type { Env } from "../../infrastructure/cloudflare/env";
 import type { RouteHandlers } from "./api-route";
 import { json } from "./responses";
 import { hasDatabase } from "../../infrastructure/database/database";
+import { readJsonObject } from "./request-body";
 
 function requireDatabase(env: Env) {
   if (!hasDatabase(env)) throw new ApplicationError("database_required", 503);
@@ -64,13 +65,13 @@ export const historyRoutes = {
   },
   "POST /api/projects/:projectId/automations": async ({ request, env, access, params }) => {
     requireDatabase(env);
-    const body = await request.json<Record<string, unknown>>();
+    const body = await readJsonObject<Record<string, unknown>>(request);
     const input = { projectId: params.projectId, ruleId: null, userId: access.user.id, body };
     return json(await saveAutomationRuleUseCase(input, automationPorts(env)), 201);
   },
   "PATCH /api/projects/:projectId/automations/:ruleId": async ({ request, env, access, params }) => {
     requireDatabase(env);
-    const body = await request.json<Record<string, unknown>>();
+    const body = await readJsonObject<Record<string, unknown>>(request);
     const input = { projectId: params.projectId, ruleId: params.ruleId, userId: access.user.id, body };
     return json(await saveAutomationRuleUseCase(input, automationPorts(env)));
   },

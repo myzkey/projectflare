@@ -220,7 +220,8 @@ describe("handleGenericWebhookUseCase", () => {
     expect(tasks).toContainEqual(
       expect.objectContaining({
         title: "Untitled webhook task",
-        priority: "medium",
+        // Passed on as sent: task creation refuses it (invalid_priority), as for every way in.
+        priority: "not-a-priority",
         source: "generic_webhook",
         externalUrl: "https://example.com/ticket/1",
       }),

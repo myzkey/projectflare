@@ -95,8 +95,8 @@ describe("task use cases", () => {
         projectId: "project_1",
         title: "  Launch checklist  ",
         priority: "urgent",
-        progress: 142,
-        dueOn: "2026-07-01",
+        progress: 99.6,
+        dueOn: "2026-07-01T09:00:00Z",
         categoryId: "cat_delivery",
         milestoneId: "ms_launch",
         tags: " launch, qa, launch ",
@@ -118,6 +118,16 @@ describe("task use cases", () => {
       }),
     );
     expect(tasks.get("task_new")).toEqual(task);
+    // Out of range or not a value at all: refused, not quietly changed.
+    await expect(
+      createProjectTaskUseCase({ projectId: "project_1", title: "x", progress: 142 }, ports),
+    ).rejects.toMatchObject({
+      code: "invalid_progress",
+      status: 400,
+    });
+    await expect(
+      createProjectTaskUseCase({ projectId: "project_1", title: "x", dueOn: "2026-13-01" }, ports),
+    ).rejects.toMatchObject({ code: "invalid_date", details: { field: "dueOn" } });
   });
 
   it("updates an existing task using validated fields", async () => {
@@ -150,8 +160,8 @@ describe("task use cases", () => {
       {
         title: "  New title  ",
         status: "review",
-        priority: "invalid",
-        progress: -10,
+        priority: "low",
+        progress: 0,
       },
       ports,
     );
@@ -160,10 +170,16 @@ describe("task use cases", () => {
       expect.objectContaining({
         title: "New title",
         status: "review",
-        priority: "medium",
+        priority: "low",
         progress: 0,
       }),
     );
+    await expect(updateTaskUseCase("task_1", { priority: "invalid" }, ports)).rejects.toMatchObject({
+      code: "invalid_priority",
+    });
+    await expect(updateTaskUseCase("task_1", { progress: -10 }, ports)).rejects.toMatchObject({
+      code: "invalid_progress",
+    });
   });
 
   it("completes a task moved into a done status", async () => {

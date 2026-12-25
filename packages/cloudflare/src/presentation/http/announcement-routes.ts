@@ -11,6 +11,7 @@ import { hasDatabase } from "../../infrastructure/database/database";
 import { createAnnouncementPorts } from "../../infrastructure/database/repositories/announcement-repository";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
+import { readOptionalJsonObject } from "./request-body";
 
 async function actor({ access, params }: RouteContext) {
   const workspaceId = params.workspaceId;
@@ -23,8 +24,7 @@ async function actor({ access, params }: RouteContext) {
   };
 }
 
-const body = (context: RouteContext) =>
-  context.request.json<Record<string, unknown>>().catch(() => ({}) as Record<string, unknown>);
+const body = (context: RouteContext) => readOptionalJsonObject(context.request);
 
 /** Without a database (the in-memory demo) there is nothing to announce, and nothing can be posted. */
 const empty = { items: [], unreadCount: 0 };
