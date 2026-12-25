@@ -4,7 +4,7 @@ import {
   statusForGitHub,
 } from "../packages/core/src/application/usecases/process-github-webhook";
 import type { TaskStatusDefinition } from "../packages/core/src/domain/task";
-import type { GitHubSyncPorts, GitHubTaskRecord } from "../packages/core/src/ports/github-sync";
+import type { GitHubIssueLink, GitHubSyncPorts, GitHubTaskRecord } from "../packages/core/src/ports/github-sync";
 
 /** A project with its own statuses: none of them has the ids "todo" or "done". */
 const status = (id: string, position: number, flags: { done?: boolean; archived?: boolean } = {}) =>
@@ -33,6 +33,9 @@ function createPorts(
   const notifications: unknown[] = [];
   const processedEvents: unknown[] = [];
   let task = options.task ?? null;
+  // In memory, as the database keeps them: one link per project and issue.
+  const links = new Map<string, GitHubIssueLink>();
+  const key = (projectId: string, issueUrl: string) => `${projectId} ${issueUrl}`;
 
   const ports: GitHubSyncPorts = {
     ids: { create: vi.fn(() => `id_${createdTasks.length + comments.length + 1}`) },
@@ -42,8 +45,8 @@ function createPorts(
       ),
     },
     webhookEvents: {
-      markProcessed: vi.fn(async (eventId, status) => {
-        processedEvents.push({ eventId, status });
+      markProcessed: vi.fn(async (eventId, status, reason) => {
+        processedEvents.push(reason ? { eventId, status, reason } : { eventId, status });
       }),
     },
     statuses: { list: vi.fn(async () => options.statuses ?? customStatuses) },
@@ -52,15 +55,42 @@ function createPorts(
       createFromIssue: vi.fn(async (input) => {
         createdTasks.push(input);
         task = { id: "tsk_issue", project_id: input.projectId, title: input.title, status: input.status };
+        return task.id;
       }),
       update: vi.fn(async (id, patch) => {
         updatedTasks.push({ id, ...patch });
       }),
     },
+    issueLinks: {
+      find: vi.fn(async (projectId, issueUrl) => links.get(key(projectId, issueUrl)) ?? null),
+      claim: vi.fn(async (projectId, issueUrl) => {
+        if (links.has(key(projectId, issueUrl))) return false;
+        links.set(key(projectId, issueUrl), { taskId: null, issueUpdatedAt: null, pullRequestUpdatedAt: null });
+        return true;
+      }),
+      release: vi.fn(async (projectId, issueUrl) => void links.delete(key(projectId, issueUrl))),
+      link: vi.fn(async (projectId, issueUrl, taskId) => {
+        const link = links.get(key(projectId, issueUrl));
+        links.set(key(projectId, issueUrl), {
+          taskId,
+          issueUpdatedAt: link?.issueUpdatedAt ?? null,
+          pullRequestUpdatedAt: link?.pullRequestUpdatedAt ?? null,
+        });
+      }),
+      markApplied: vi.fn(async (projectId, issueUrl, kind, updatedAt) => {
+        const link = links.get(key(projectId, issueUrl));
+        if (!link) return;
+        if (kind === "issue") link.issueUpdatedAt = updatedAt;
+        else link.pullRequestUpdatedAt = updatedAt;
+      }),
+    },
     comments: {
       createGitHubComment: vi.fn(async (input) => {
         comments.push(input);
+        return true;
       }),
+      updateGitHubComment: vi.fn(async () => {}),
+      deleteGitHubComment: vi.fn(async () => {}),
     },
     notifications: {
       notifyProject: vi.fn(async (_projectId, input) => {
@@ -129,7 +159,7 @@ describe("processGitHubWebhookUseCase", () => {
 
     expect(createdTasks).toHaveLength(0);
     expect(notifications).toHaveLength(0);
-    expect(processedEvents).toContainEqual({ eventId: "event_1", status: "no_project_match" });
+    expect(processedEvents).toContainEqual({ eventId: "event_1", status: "skipped", reason: "no_project_match" });
   });
 
   it("syncs GitHub comments to an existing task", async () => {

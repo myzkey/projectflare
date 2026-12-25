@@ -7,6 +7,8 @@ import type {
 import type { Task } from "@projectflare/core/domain/task";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { createD1TaskRepository } from "./task-repository";
+import { createWebhookEventRepository } from "./webhook-event-repository";
 
 /**
  * `createTask` makes a task as the app does (history, automations, hooks, notification); the Worker passes it in,
@@ -48,22 +50,32 @@ export function createGenericWebhookPorts(
       },
     },
     webhookEvents: {
-      recordGenericTaskCreated: async (input) => {
-        if (!hasDatabase(env)) return;
-        await database(env)
-          .db.insertInto("webhook_events")
-          .values({
-            id: input.eventId,
-            project_id: input.projectId,
-            source: input.source as string,
-            event_type: "generic.task.create",
-            payload_json: JSON.stringify({ endpointId: input.endpointId, payload: input.payload }),
-          })
-          .execute();
+      receive: async (input) => {
+        const events = createWebhookEventRepository(env);
+        const { event, repeat } = await events.receive({
+          id: input.eventId,
+          source: input.source ?? "generic_webhook",
+          // Keys are the sender's own: unique within the endpoint.
+          scope: input.endpointId,
+          externalId: input.idempotencyKey,
+          projectId: input.projectId,
+          endpointId: input.endpointId,
+          eventType: "generic.task.create",
+          payload: JSON.stringify({ endpointId: input.endpointId, payload: input.payload }),
+        });
+        return {
+          eventId: event?.id ?? input.eventId,
+          repeat,
+          status: event?.status ?? "queued",
+          taskId: event?.task_id ?? null,
+        };
       },
+      markProcessed: (eventId, taskId) => createWebhookEventRepository(env).markProcessed(eventId, taskId),
+      markFailed: (eventId, error) => createWebhookEventRepository(env).markFailed(eventId, error),
     },
     tasks: {
       create: createTask,
+      find: (taskId) => createD1TaskRepository(env).findById(taskId),
     },
   };
 }

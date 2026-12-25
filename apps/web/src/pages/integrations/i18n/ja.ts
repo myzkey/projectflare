@@ -27,6 +27,8 @@ export const integrationsJa = {
   emptyRepositories: "連携中のリポジトリはありません。",
   emptyEvents: "GitHub イベントはまだ届いていません。",
   emptyEndpoints: "エンドポイントはまだありません。",
+  idempotencyHint:
+    "再送するときは、同じ Idempotency-Key ヘッダーを付けてください。最初に作ったタスクを返し、2つ目は作りません。",
   emptyChannels: "通知チャンネルはまだありません。",
   emptyHistory: "通知はまだありません。",
 } as const;

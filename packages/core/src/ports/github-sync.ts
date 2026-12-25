@@ -5,7 +5,15 @@ export type GitHubTaskRecord = {
   id: string;
   project_id: string;
   title: string;
+  description?: string | null;
   status: TaskStatus;
+};
+
+/** The task of an issue in a project, and the updates already applied (ISO times from GitHub). */
+export type GitHubIssueLink = {
+  taskId: string | null;
+  issueUpdatedAt: string | null;
+  pullRequestUpdatedAt: string | null;
 };
 
 export type GitHubTaskCreateInput = {
@@ -39,7 +47,8 @@ export type GitHubSyncPorts = {
     findIdByRepositoryFullName(repositoryFullName: string): Promise<string | null>;
   };
   webhookEvents: {
-    markProcessed(eventId: string, status: string): Promise<void>;
+    /** processed, or skipped with the reason (no project, an older event). */
+    markProcessed(eventId: string, status: "processed" | "skipped", reason?: string | null): Promise<void>;
   };
   statuses: {
     /** The project's statuses, archived ones included. */
@@ -52,12 +61,35 @@ export type GitHubSyncPorts = {
      * Creates the task as the app does: a "created" event, then automations, plugin hooks and the project's
      * notification.
      */
-    createFromIssue(input: GitHubTaskCreateInput): Promise<void>;
+    createFromIssue(input: GitHubTaskCreateInput): Promise<string>;
     /** Changes the task as any other change: recorded in its history, completion and automations included. */
     update(taskId: string, patch: GitHubTaskPatch): Promise<void>;
   };
+  /** One task per issue and project, and the order of what was applied to it. */
+  issueLinks: {
+    find(projectId: string, issueUrl: string): Promise<GitHubIssueLink | null>;
+    /**
+     * Takes the issue to make its task: true for the one caller that may. A claim left without a task (its worker
+     * stopped) can be taken again after a while.
+     */
+    claim(projectId: string, issueUrl: string): Promise<boolean>;
+    /** Gives up a claim whose task could not be made. */
+    release(projectId: string, issueUrl: string): Promise<void>;
+    /** The issue's task (also for a task linked before links existed). */
+    link(projectId: string, issueUrl: string, taskId: string): Promise<void>;
+    markApplied(projectId: string, issueUrl: string, kind: "issue" | "pull_request", updatedAt: string): Promise<void>;
+  };
   comments: {
-    createGitHubComment(input: { id: string; taskId: string; author: string; body: string }): Promise<void>;
+    /** Made once per GitHub comment (`externalId`): false when it already is. */
+    createGitHubComment(input: {
+      id: string;
+      taskId: string;
+      author: string;
+      body: string;
+      externalId: string | null;
+    }): Promise<boolean>;
+    updateGitHubComment(input: { taskId: string; externalId: string; author: string; body: string }): Promise<void>;
+    deleteGitHubComment(input: { taskId: string; externalId: string }): Promise<void>;
   };
   notifications: {
     notifyProject(projectId: string, input: GitHubNotificationInput): Promise<void>;

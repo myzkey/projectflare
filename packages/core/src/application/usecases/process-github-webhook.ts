@@ -14,20 +14,45 @@ export async function processGitHubWebhookUseCase(
     : null;
 
   if (!projectId) {
-    await ports.webhookEvents.markProcessed(input.eventId, "no_project_match");
+    await ports.webhookEvents.markProcessed(input.eventId, "skipped", "no_project_match");
     return;
   }
 
+  let outcome: SyncOutcome = "processed";
   if (input.eventName === "issues" && input.payload.issue) {
-    await syncGitHubIssue(projectId, input.payload, ports);
+    outcome = await syncGitHubIssue(projectId, input.payload, ports);
   } else if (input.eventName === "issue_comment" && input.payload.issue && input.payload.comment) {
     await syncGitHubIssueComment(projectId, input.payload, ports);
   } else if (input.eventName === "pull_request" && input.payload.pull_request) {
     await syncGitHubPullRequest(input.payload, ports);
   }
 
-  await ports.webhookEvents.markProcessed(input.eventId, "processed");
+  if (outcome === "stale") await ports.webhookEvents.markProcessed(input.eventId, "skipped", "older_than_applied");
+  else await ports.webhookEvents.markProcessed(input.eventId, "processed");
 }
+
+type SyncOutcome = "processed" | "stale";
+
+/** Thrown while another worker makes the issue's task: the event is retried, then finds the task. */
+export class GitHubIssueBusyError extends Error {
+  constructor() {
+    super("github_issue_sync_in_progress");
+  }
+}
+
+/** The issue's link in the project; a task linked before links existed becomes the link. */
+async function issueLink(projectId: string, issueUrl: string, ports: GitHubSyncPorts) {
+  const link = await ports.issueLinks.find(projectId, issueUrl);
+  if (link) return link;
+  const legacy = (await ports.tasks.listByGitHubIssueUrl(issueUrl)).find((task) => task.project_id === projectId);
+  if (!legacy) return null;
+  await ports.issueLinks.link(projectId, issueUrl, legacy.id);
+  return ports.issueLinks.find(projectId, issueUrl);
+}
+
+/** Older than what was applied: an event that arrives late does not undo a newer one. */
+const isOlder = (updatedAt: string | undefined, applied: string | null) =>
+  Boolean(updatedAt && applied && updatedAt < applied);
 
 /**
  * The project's status for a GitHub state; statuses are the project's own, so they are found by kind, not by id.
@@ -47,8 +72,12 @@ export function statusForGitHub(
   return open[0]?.id;
 }
 
-async function syncGitHubIssue(projectId: string, payload: GitHubWebhookPayload, ports: GitHubSyncPorts) {
-  if (!payload.issue) return;
+async function syncGitHubIssue(
+  projectId: string,
+  payload: GitHubWebhookPayload,
+  ports: GitHubSyncPorts,
+): Promise<SyncOutcome> {
+  if (!payload.issue) return "processed";
 
   const issue = payload.issue;
   const issueUrl = issue.html_url || "";
@@ -56,48 +85,95 @@ async function syncGitHubIssue(projectId: string, payload: GitHubWebhookPayload,
   const title = issue.title || `GitHub Issue #${issue.number || ""}`.trim();
   const description = issue.body || issueUrl;
   const statuses = await ports.statuses.list(projectId);
-  const existing = (await ports.tasks.listByGitHubIssueUrl(issueUrl)).find((task) => task.project_id === projectId);
+  const link = await issueLink(projectId, issueUrl, ports);
+  if (link && isOlder(issue.updated_at, link.issueUpdatedAt)) return "stale";
+  const applied = async () => {
+    if (issue.updated_at) await ports.issueLinks.markApplied(projectId, issueUrl, "issue", issue.updated_at);
+  };
 
-  if (existing) {
-    const status = statusForGitHub(statuses, state, existing.status);
-    await ports.tasks.update(existing.id, { title, description, ...(status ? { status } : {}) });
-    await ports.notifications.notifyProject(projectId, {
-      title: "GitHub issue updated",
-      body: title,
-      source: "github",
-    });
-    return;
+  if (link?.taskId) {
+    const existing = (await ports.tasks.listByGitHubIssueUrl(issueUrl)).find((task) => task.id === link.taskId);
+    if (existing) {
+      const status = statusForGitHub(statuses, state, existing.status);
+      const changed =
+        existing.title !== title ||
+        (existing.description !== undefined && existing.description !== description) ||
+        (status !== undefined && status !== existing.status);
+      // The same issue again (a repeat, a retry): nothing to write, nobody to notify.
+      if (changed) {
+        await ports.tasks.update(existing.id, { title, description, ...(status ? { status } : {}) });
+        await ports.notifications.notifyProject(projectId, {
+          title: "GitHub issue updated",
+          body: title,
+          source: "github",
+        });
+      }
+      await applied();
+      return "processed";
+    }
   }
 
   const status = statusForGitHub(statuses, state, null) ?? statusForGitHub(statuses, "open", null);
-  if (!status) return;
-  // Notified as any new task ("Task created"), once.
-  await ports.tasks.createFromIssue({
-    projectId,
-    title,
-    description,
-    status,
-    done: Boolean(statuses.find((candidate) => candidate.id === status)?.is_done),
-    issueUrl,
-  });
+  if (!status) return "processed";
+  // One task per issue: another worker making it (GitHub sends "opened" and "labeled" at once) wins, and this
+  // event is retried, then finds the task.
+  if (!(await ports.issueLinks.claim(projectId, issueUrl))) throw new GitHubIssueBusyError();
+  let taskId: string;
+  try {
+    // Notified as any new task ("Task created"), once.
+    taskId = await ports.tasks.createFromIssue({
+      projectId,
+      title,
+      description,
+      status,
+      done: Boolean(statuses.find((candidate) => candidate.id === status)?.is_done),
+      issueUrl,
+    });
+  } catch (error) {
+    await ports.issueLinks.release(projectId, issueUrl);
+    throw error;
+  }
+  await ports.issueLinks.link(projectId, issueUrl, taskId);
+  await applied();
+  return "processed";
 }
+
+/** A GitHub comment's own id, so it is made once, edited and deleted with it. */
+const commentExternalId = (payload: GitHubWebhookPayload) =>
+  payload.comment?.id === undefined ? null : `github:${payload.comment.id}`;
 
 async function syncGitHubIssueComment(projectId: string, payload: GitHubWebhookPayload, ports: GitHubSyncPorts) {
   if (!payload.issue || !payload.comment) return;
 
   const issueUrl = payload.issue.html_url || "";
+  const link = await issueLink(projectId, issueUrl, ports);
   const task = (await ports.tasks.listByGitHubIssueUrl(issueUrl)).find(
-    (candidate) => candidate.project_id === projectId,
+    (candidate) => candidate.project_id === projectId && (!link?.taskId || candidate.id === link.taskId),
   );
   if (!task) return;
 
   const author = payload.comment.user?.login || payload.sender?.login || "github";
-  await ports.comments.createGitHubComment({
+  const body = payload.comment.body || "";
+  const externalId = commentExternalId(payload);
+  // Edited or deleted on GitHub: the same comment here (comments synced before ids were kept are left as they are).
+  if (payload.action === "edited" || payload.action === "deleted") {
+    if (!externalId) return;
+    if (payload.action === "edited") {
+      await ports.comments.updateGitHubComment({ taskId: task.id, externalId, author, body });
+    } else {
+      await ports.comments.deleteGitHubComment({ taskId: task.id, externalId });
+    }
+    return;
+  }
+  const created = await ports.comments.createGitHubComment({
     id: ports.ids.create(),
     taskId: task.id,
     author,
-    body: payload.comment.body || "",
+    body,
+    externalId,
   });
+  // Already synced (a repeat, a retry): not notified again.
+  if (!created) return;
   await ports.notifications.notifyProject(task.project_id, {
     title: "GitHub comment synced",
     body: `${author} commented on ${task.title}.`,
@@ -118,6 +194,13 @@ async function syncGitHubPullRequest(payload: GitHubWebhookPayload, ports: GitHu
 
   for (const issueUrl of linkedIssueUrls) {
     for (const task of await ports.tasks.listByGitHubIssueUrl(issueUrl)) {
+      // A pull request event older than the last one applied to this issue's task does not undo it.
+      const link = await issueLink(task.project_id, issueUrl, ports);
+      if (link?.taskId && link.taskId !== task.id) continue;
+      if (link && isOlder(pullRequest.updated_at, link.pullRequestUpdatedAt)) continue;
+      if (link && pullRequest.updated_at) {
+        await ports.issueLinks.markApplied(task.project_id, issueUrl, "pull_request", pullRequest.updated_at);
+      }
       const statuses = await ports.statuses.list(task.project_id);
       const status = statusForGitHub(statuses, state, task.status);
       if (!status || status === task.status) continue;

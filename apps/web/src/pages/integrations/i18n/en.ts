@@ -30,6 +30,8 @@ export const integrationsEn = {
   emptyRepositories: "No repositories linked yet.",
   emptyEvents: "No GitHub events received yet.",
   emptyEndpoints: "No endpoints yet.",
+  idempotencyHint:
+    "When you send a request again, give it the same Idempotency-Key header: you get the task made the first time, not a second one.",
   emptyChannels: "No channels yet.",
   emptyHistory: "No notifications yet.",
   eventCount_one: "{{count}} event",
