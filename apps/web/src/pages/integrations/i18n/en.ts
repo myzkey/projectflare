@@ -34,6 +34,10 @@ export const integrationsEn = {
     "When you send a request again, give it the same Idempotency-Key header: you get the task made the first time, not a second one.",
   emptyChannels: "No channels yet.",
   emptyHistory: "No notifications yet.",
+  deleteEndpoint: "Delete endpoint",
+  deleteEndpointConfirm: "Delete the endpoint “{{name}}”? Its token stops working at once.",
+  deleteChannel: "Delete channel",
+  deleteChannelConfirm: "Delete the channel “{{name}}”?",
   eventCount_one: "{{count}} event",
   endpointCount_one: "{{count}} endpoint",
 } as const satisfies TranslationOf<typeof integrationsJa>;

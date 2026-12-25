@@ -1,4 +1,5 @@
 import { ApplicationError } from "./errors";
+import { checkOutboundUrl, maskedUrl } from "./outbound-url";
 import type { Task } from "./task";
 import type { TaskEvent } from "./task-history";
 
@@ -101,11 +102,17 @@ function validateAction(action: AutomationAction, fail: (code: string) => never)
       }
       return;
     case "webhook":
-      if (typeof action.url !== "string" || !action.url.startsWith("https://")) fail("invalid_automation_actions");
+      if (typeof action.url !== "string") fail("invalid_automation_actions");
+      checkOutboundUrl(action.url, "invalid_automation_actions");
       return;
     default:
       fail("invalid_automation_actions");
   }
+}
+
+/** A rule's actions for those who may not edit it, and for exports: webhook URLs often carry a secret. */
+export function maskedActions(actions: AutomationAction[]): AutomationAction[] {
+  return actions.map((action) => (action.type === "webhook" ? { ...action, url: maskedUrl(action.url) } : action));
 }
 
 /** What started an evaluation: the events of one operation on one task, or a task found overdue. */

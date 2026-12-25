@@ -1,6 +1,8 @@
 export {
   useCreateNotificationChannel,
   useCreateWebhookEndpoint,
+  useDeleteNotificationChannel,
+  useDeleteWebhookEndpoint,
   useGitHubEvents,
   useGitHubRepositories,
   useLinkRepository,

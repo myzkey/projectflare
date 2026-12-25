@@ -59,3 +59,19 @@ export function useCreateNotificationChannel(projectId: string | null) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKey(projectId, "notification-channels") }),
   });
 }
+
+export function useDeleteWebhookEndpoint(projectId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (endpointId: string) => api.deleteWebhookEndpoint(projectId ?? "", endpointId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKey(projectId, "webhook-endpoints") }),
+  });
+}
+
+export function useDeleteNotificationChannel(projectId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (channelId: string) => api.deleteNotificationChannel(projectId ?? "", channelId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKey(projectId, "notification-channels") }),
+  });
+}

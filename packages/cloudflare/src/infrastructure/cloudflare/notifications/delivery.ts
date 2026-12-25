@@ -1,8 +1,6 @@
 import type { NotificationChannel } from "@projectflare/core/domain/notification";
+import { postToUserUrl } from "../outbound";
 import type { NotificationDelivery, ProjectNotificationInput } from "@projectflare/core/ports/notifications";
-
-/** How long a notification channel may take to answer. */
-export const notificationDeliveryTimeoutMs = 10_000;
 
 export function createNotificationDelivery(): NotificationDelivery {
   return {
@@ -10,16 +8,10 @@ export function createNotificationDelivery(): NotificationDelivery {
       const payload = notificationPayloadFor(channel, input);
 
       try {
-        const response = await fetch(channel.target_url, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(payload),
-          // A slow receiver does not hold up the work that notified it.
-          signal: AbortSignal.timeout(notificationDeliveryTimeoutMs),
-        });
-        if (!response.ok) console.warn("Notification channel answered", channel.id, response.status);
+        await postToUserUrl(channel.target_url, payload);
       } catch (error) {
-        console.warn("Notification channel delivery failed", channel.id, error);
+        // The message only: the URL is a secret.
+        console.warn(`notification channel ${channel.id} failed: ${error instanceof Error ? error.message : error}`);
       }
     },
   };

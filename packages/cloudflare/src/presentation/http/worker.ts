@@ -10,6 +10,7 @@ import {
 } from "@projectflare/core/application/usecases/manage-github-repositories";
 import {
   createNotificationChannelUseCase,
+  deleteNotificationChannelUseCase,
   listNotificationChannelsUseCase,
   listNotificationsUseCase,
 } from "@projectflare/core/application/usecases/manage-notifications";
@@ -34,6 +35,7 @@ import {
 } from "@projectflare/core/application/usecases/manage-tasks";
 import {
   createWebhookEndpointUseCase,
+  deleteWebhookEndpointUseCase,
   listWebhookEndpointsUseCase,
 } from "@projectflare/core/application/usecases/manage-webhook-endpoints";
 import { processGitHubWebhookUseCase } from "@projectflare/core/application/usecases/process-github-webhook";
@@ -269,10 +271,24 @@ export const coreRoutes = {
     json(await listWebhookEndpoints(env, params.projectId)),
   "POST /api/projects/:projectId/webhook-endpoints": async ({ request, env, params }) =>
     json(await createWebhookEndpoint(request, env, params.projectId), 201),
+  "DELETE /api/projects/:projectId/webhook-endpoints/:endpointId": async ({ env, params }) => {
+    await deleteWebhookEndpointUseCase(
+      { projectId: params.projectId, endpointId: params.endpointId },
+      createWebhookEndpointUseCasePorts(env),
+    );
+    return json({ ok: true });
+  },
   "GET /api/projects/:projectId/notification-channels": async ({ env, params }) =>
     json(await listNotificationChannels(env, params.projectId)),
   "POST /api/projects/:projectId/notification-channels": async ({ request, env, params }) =>
     json(await createNotificationChannel(request, env, params.projectId), 201),
+  "DELETE /api/projects/:projectId/notification-channels/:channelId": async ({ env, params }) => {
+    await deleteNotificationChannelUseCase(
+      { projectId: params.projectId, channelId: params.channelId },
+      createNotificationUseCasePorts(env),
+    );
+    return json({ ok: true });
+  },
   "GET /api/projects/:projectId/notifications": async ({ request, env, params }) =>
     json(await listNotifications(request, env, params.projectId)),
   "POST /api/projects/:projectId/notifications": async ({ request, env, params }) =>
@@ -402,7 +418,8 @@ async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: E
     for (const message of batch.messages) {
       try {
         await failures.recordDeadLetter(batch.queue, message, new Date().toISOString());
-        console.error(`dead letter ${message.id}: ${JSON.stringify(message.body)}`);
+        // The message itself is in queue_failures: it can hold a webhook's whole payload, which logs should not.
+        console.error(`dead letter ${message.id}: ${message.body?.type}`);
         message.ack();
       } catch (error) {
         console.error(error);

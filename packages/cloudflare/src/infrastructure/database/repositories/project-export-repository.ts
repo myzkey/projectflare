@@ -1,3 +1,4 @@
+import { maskedActions } from "@projectflare/core/domain/automation";
 import type { ProjectExportKind } from "@projectflare/core/domain/project-export";
 import { pagedExportKinds, projectExportKinds } from "@projectflare/core/domain/project-export";
 import type { ProjectExportRepository, ProjectExportRow } from "@projectflare/core/ports/project-export";
@@ -120,7 +121,13 @@ export function createD1ProjectExportRepository(env: Env): ProjectExportReposito
       } else {
         for (const column of order ?? [id]) select = select.orderBy(column);
       }
-      return (await select.execute()) as ProjectExportRow[];
+      const rows = (await select.execute()) as ProjectExportRow[];
+      // An export is passed around as a file: the secrets in webhook URLs stay here.
+      if (kind !== "automations") return rows;
+      return rows.map((row) => ({
+        ...row,
+        actions_json: JSON.stringify(maskedActions(JSON.parse(String(row.actions_json)))),
+      }));
     },
     async counts(projectId) {
       const counts = {} as Record<ProjectExportKind, number>;

@@ -31,4 +31,8 @@ export const integrationsJa = {
     "再送するときは、同じ Idempotency-Key ヘッダーを付けてください。最初に作ったタスクを返し、2つ目は作りません。",
   emptyChannels: "通知チャンネルはまだありません。",
   emptyHistory: "通知はまだありません。",
+  deleteEndpoint: "エンドポイントを削除",
+  deleteEndpointConfirm: "エンドポイント「{{name}}」を削除しますか？トークンはすぐに使えなくなります。",
+  deleteChannel: "チャンネルを削除",
+  deleteChannelConfirm: "チャンネル「{{name}}」を削除しますか？",
 } as const;

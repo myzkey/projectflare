@@ -10,6 +10,8 @@ export type ProjectNotificationInput = {
 export type NotificationRepository = {
   listChannels(projectId: string): Promise<NotificationChannel[]>;
   createChannel(channel: NotificationChannel): Promise<void>;
+  /** False when the project has no such channel. */
+  deleteChannel(projectId: string, channelId: string): Promise<boolean>;
   listNotifications(projectId: string, limit: number, before?: Cursor | null): Promise<Notification[]>;
   createNotification(notification: Notification): Promise<void>;
 };

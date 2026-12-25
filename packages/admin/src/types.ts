@@ -248,6 +248,7 @@ export type NotificationChannel = {
   id: string;
   name: string;
   channel_type: string;
+  /** Its host only: the whole URL is a secret and is not given out again. */
   target_url: string;
 };
 
