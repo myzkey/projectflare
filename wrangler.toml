@@ -2,7 +2,9 @@ name = "projectflare"
 main = "packages/cloudflare/src/index.ts"
 compatibility_date = "2026-06-01"
 # node-postgres (PostgreSQL through Hyperdrive) needs the Node.js APIs.
-compatibility_flags = ["nodejs_compat"]
+# With global_fetch_strictly_public, a webhook to a host of the Worker's own zone goes through Cloudflare (Access, WAF)
+# like anyone's request, instead of straight to the origin behind it.
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 
 [assets]
 binding = "ASSETS"
@@ -34,6 +36,16 @@ dead_letter_queue = "projectflare-events-dlq"
 [[queues.consumers]]
 queue = "projectflare-events-dlq"
 max_retries = 3
+
+# Requests per caller (user, or address for webhooks and MCP) and minute, counted per Cloudflare location. Optional:
+# without it nothing is limited. The period can be 10 or 60 seconds.
+[[ratelimits]]
+name = "RATE_LIMITER"
+namespace_id = "7601"
+
+[ratelimits.simple]
+limit = 600
+period = 60
 
 # Automation rules on overdue tasks (each task and due date runs once).
 [triggers]

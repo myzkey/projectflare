@@ -16,6 +16,8 @@ export type Env = {
   SQL?: SqlDatabase;
   FILES?: R2Bucket;
   PROJECTFLARE_QUEUE?: Queue<ProjectFlareQueueMessage>;
+  /** Limits requests per caller (see request-guards.ts); without the binding nothing is limited. */
+  RATE_LIMITER?: RateLimit;
   GITHUB_WEBHOOK_SECRET?: string;
   /**
    * "access" (the default) signs users in only through Cloudflare Access and refuses requests without it.

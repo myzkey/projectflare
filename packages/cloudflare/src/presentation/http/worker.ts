@@ -70,7 +70,14 @@ import { createWebhookEndpointUseCasePorts } from "../../infrastructure/database
 import { type Env, isDevelopmentMode } from "../../infrastructure/cloudflare/env";
 import { type AccessUser, getOrCreateAccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import { missingAssetsPage } from "../ui/missing-assets";
-import { type ApiRoute, authorizeApiRoute, createRequestAccess, type RequestAccess } from "./access-control";
+import {
+  type ApiRoute,
+  authorizeApiRoute,
+  createRequestAccess,
+  decodePathPart,
+  type RequestAccess,
+} from "./access-control";
+import { callerAddress, limitRate, refuseCrossSite, requireContentType } from "./request-guards";
 import type { RouteHandler, RouteHandlers } from "./api-route";
 import { demoGitHubRepositories, demoWebhookEndpoints, demoWorkspaces } from "./demo-data";
 import {
@@ -166,8 +173,8 @@ async function handleFetch(incoming: Request, env: Env): Promise<Response> {
   const path = url.pathname;
 
   try {
-    // Awaited, so an unexpected error is answered below like any other.
     const request = await withLimitedBody(incoming, maxBodyBytes(path));
+    // Awaited, so an unexpected error is answered below like any other.
     if (path === "/mcp") return await handleMcpRequest(request, env);
     if (!path.startsWith("/api/")) {
       if (env.ASSETS) return env.ASSETS.fetch(request);
@@ -177,15 +184,22 @@ async function handleFetch(incoming: Request, env: Env): Promise<Response> {
     if (path === "/api/health") return healthResponse(env);
     // Routes that do not use the signed-in user: they check a signature or token of their own.
     if (request.method === "POST" && path === "/api/github/webhook") {
+      await limitRate(request, env, `github:${callerAddress(request)}`);
       return json(await handleGitHubWebhook(request, env), 202);
     }
     const generic = request.method === "POST" ? path.match(/^\/api\/webhooks\/generic\/([^/]+)$/) : null;
-    if (generic) return json(await handleGenericWebhook(request, env, decodeURIComponent(generic[1] as string)), 202);
+    if (generic) {
+      await limitRate(request, env, `webhook:${callerAddress(request)}`);
+      return json(await handleGenericWebhook(request, env, decodePathPart(generic[1] as string)), 202);
+    }
 
+    refuseCrossSite(request);
     const user = await getOrCreateAccessUser(request, env);
+    await limitRate(request, env, `user:${user.id}`);
     requireDatabaseWhenDeployed(env);
     const access = createRequestAccess(env, user);
     const { route, params } = await authorizeApiRoute(request.method, path, access);
+    requireContentType(request, path);
     return await apiHandlers[route]({ request, env, access, params, url });
   } catch (error) {
     if (error instanceof ApplicationError) return jsonError(error.code, error.status, error.details);

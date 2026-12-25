@@ -1,10 +1,14 @@
 const jsonHeaders = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store",
+  "x-content-type-options": "nosniff",
 };
 
 export function jsonError(error: string, status: number, details?: Record<string, unknown>): Response {
-  return json(details ? { error, ...details } : { error }, status);
+  const response = json(details ? { error, ...details } : { error }, status);
+  // The rate limit counts per minute (wrangler.toml).
+  if (status === 429) response.headers.set("retry-after", "60");
+  return response;
 }
 
 export function json(data: unknown, status = 200): Response {

@@ -1,0 +1,106 @@
+import { readFileSync } from "node:fs";
+import { beforeEach, describe, expect, it } from "vitest";
+import worker from "../packages/cloudflare/src";
+import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
+import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+
+const signedIn = { "CF-Access-Authenticated-User-Email": "owner@example.com" };
+
+describe.each(testDialects)("requests on %s", (dialect) => {
+  let db: TestDatabase;
+  let env: Env;
+
+  const send = (method: string, path: string, headers: Record<string, string> = {}, body?: BodyInit) =>
+    worker.fetch(new Request(`https://pf.test${path}`, { method, headers: { ...signedIn, ...headers }, body }), env);
+  const rename = (headers: Record<string, string>) =>
+    send("PATCH", "/api/me", { "content-type": "application/json", ...headers }, JSON.stringify({ name: "New" }));
+  const error = async (response: Response) => ((await response.json()) as { error: string }).error;
+
+  beforeEach(async () => {
+    db = await createTestDatabase(dialect);
+    env = db.env;
+    await send("GET", "/api/me");
+  });
+
+  it.each([
+    [{ "sec-fetch-site": "cross-site", origin: "https://evil.test" }],
+    [{ "sec-fetch-site": "same-site", origin: "https://other.pf.test" }],
+    [{ origin: "https://evil.test" }],
+    [{ origin: "null" }],
+  ])("refuses a change sent from another site: %j", async (headers) => {
+    const response = await rename(headers as Record<string, string>);
+    expect(response.status).toBe(403);
+    expect(await error(response)).toBe("cross_site_request");
+    expect(await db.get("SELECT name FROM users WHERE email = 'owner@example.com'")).toEqual({ name: "owner" });
+  });
+
+  it.each([
+    ["the app", { "sec-fetch-site": "same-origin", origin: "https://pf.test" }],
+    // The Vite dev server passes requests on under another host.
+    ["the app behind a dev proxy", { "sec-fetch-site": "same-origin", origin: "http://localhost:5173" }],
+    ["the app in a browser without Sec-Fetch-Site", { origin: "https://pf.test" }],
+    ["a script", {}],
+  ])("takes a change from %s", async (_who, headers) => {
+    expect((await rename(headers as Record<string, string>)).status).toBe(200);
+  });
+
+  it("lets a link from another site open the app's data as before", async () => {
+    expect((await send("GET", "/api/me", { "sec-fetch-site": "cross-site" })).status).toBe(200);
+  });
+
+  it.each(["text/plain", "application/x-www-form-urlencoded", "application/json-evil"])(
+    "refuses a JSON body sent as %s",
+    async (type) => {
+      const response = await rename({ "content-type": type });
+      expect(response.status).toBe(415);
+      expect(await error(response)).toBe("unsupported_media_type");
+    },
+  );
+
+  it("refuses a body past the limit before it reads it", async () => {
+    const response = await rename({ "content-length": String(5 * 1024 * 1024) });
+    expect(response.status).toBe(413);
+  });
+
+  it("answers a path that is not valid encoding with 404", async () => {
+    expect((await send("GET", "/api/projects/%E0%A4%A")).status).toBe(404);
+    expect((await send("POST", "/api/webhooks/generic/%E0%A4%A", {}, "{}")).status).toBe(404);
+  });
+
+  it("limits each caller by the binding, and nobody without it", async () => {
+    const keys: string[] = [];
+    env = {
+      ...env,
+      RATE_LIMITER: { limit: async ({ key }: { key: string }) => (keys.push(key), { success: false }) },
+    } as unknown as Env;
+    const response = await send("GET", "/api/me");
+    expect(response.status).toBe(429);
+    expect(response.headers.get("retry-after")).toBe("60");
+    const address = { "cf-connecting-ip": "203.0.113.7", "content-type": "application/json" };
+    expect((await send("POST", "/api/webhooks/generic/whk", address, "{}")).status).toBe(429);
+    expect((await send("POST", "/api/github/webhook", address, "{}")).status).toBe(429);
+    expect((await send("POST", "/mcp", address, "{}")).status).toBe(429);
+    expect((await send("GET", "/api/health")).status).not.toBe(429);
+    expect(keys).toEqual([
+      expect.stringMatching(/^pf\.test:user:usr_/),
+      "pf.test:webhook:203.0.113.7",
+      "pf.test:github:203.0.113.7",
+      "pf.test:mcp:203.0.113.7",
+    ]);
+  });
+
+  it("marks every answer as not to be sniffed", async () => {
+    for (const path of ["/api/me", "/api/none", "/mcp"]) {
+      const response = await send(path === "/mcp" ? "POST" : "GET", path);
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    }
+  });
+});
+
+it("serves the app with a policy that runs only its own scripts and cannot be framed", () => {
+  const headers = readFileSync("apps/web/public/_headers", "utf8");
+  const policy = /Content-Security-Policy: (.*)/.exec(headers)?.[1] ?? "";
+  expect(policy).toContain("script-src 'self';");
+  expect(policy).toContain("frame-ancestors 'none'");
+  expect(readFileSync("apps/web/index.html", "utf8")).not.toMatch(/<script(?![^>]*\ssrc=)|\son\w+=/);
+});
