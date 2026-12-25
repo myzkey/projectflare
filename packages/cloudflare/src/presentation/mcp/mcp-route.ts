@@ -7,11 +7,16 @@ import { createD1AuditLog } from "../../infrastructure/database/repositories/aud
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import { createRequestAccess } from "../http/access-control";
+import { callerAddress, limitRate } from "../http/request-guards";
 import { executeMcpTool } from "./mcp-executor";
 import { findUserById } from "../../infrastructure/database/repositories/lookups";
 import { hasDatabase } from "../../infrastructure/database/database";
 
-const jsonHeaders = { "content-type": "application/json", "cache-control": "no-store" };
+const jsonHeaders = {
+  "content-type": "application/json",
+  "cache-control": "no-store",
+  "x-content-type-options": "nosniff",
+};
 
 function reply(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(body === null ? null : JSON.stringify(body), {
@@ -41,6 +46,14 @@ export async function handleMcpRequest(request: Request, env: Env): Promise<Resp
   }
   if (!hasDatabase(env)) return reply(503, rpcError(null, rpcErrors.internal, "database_required"));
 
+  try {
+    // Before the token is looked up, so guessing tokens is limited too.
+    await limitRate(request, env, `mcp:${callerAddress(request)}`);
+  } catch (error) {
+    if (!(error instanceof ApplicationError)) throw error;
+    return reply(error.status, rpcError(null, rpcErrors.invalidRequest, error.code), { "retry-after": "60" });
+  }
+
   const ports = createApiTokenUseCasePorts(env);
   let user: AccessUser;
   let restriction;
@@ -53,6 +66,7 @@ export async function handleMcpRequest(request: Request, env: Env): Promise<Resp
   } catch (error) {
     if (!(error instanceof ApplicationError)) throw error;
     const sent = Boolean(bearer(request));
+    if (sent) console.warn(`MCP token refused: ${error.code}`);
     return reply(401, rpcError(null, -32001, error.code), {
       "www-authenticate": `Bearer realm="ProjectFlare MCP"${sent ? `, error="invalid_token"` : ""}`,
     });

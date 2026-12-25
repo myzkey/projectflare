@@ -16,6 +16,8 @@ export type Env = {
   SQL?: SqlDatabase;
   FILES?: R2Bucket;
   PROJECTFLARE_QUEUE?: Queue<ProjectFlareQueueMessage>;
+  /** Limits requests per caller (see request-guards.ts); without the binding nothing is limited. */
+  RATE_LIMITER?: RateLimit;
   GITHUB_WEBHOOK_SECRET?: string;
   /**
    * "access" (the default) signs users in only through Cloudflare Access and refuses requests without it.
@@ -33,6 +35,12 @@ export type Env = {
    * ACCESS_TEAM_DOMAIN and ACCESS_AUD, nobody can sign in (the app shows how to set Access up).
    */
   ACCESS_TRUST_HEADERS?: string;
+  /**
+   * The email of the person who becomes the first owner. Set it (with ACCESS_TEAM_DOMAIN and ACCESS_AUD) before the
+   * Worker can be reached, and nobody else can claim the installation: without it, the first to sign in owns it. It
+   * is read only while the installation has no members, and the Access application is then never learned.
+   */
+  INITIAL_OWNER_EMAIL?: string;
   /** The deployed version, set by the deploy script (`git describe`), shown by /api/health. */
   APP_VERSION?: string;
   /** The build id (commit), compared by scripts/cloudflare/verify.ts with what was just deployed. */
@@ -65,15 +73,25 @@ export type EmailSendMessage = {
   text?: string;
 };
 
-/** True only when the operator opted in to development behaviour (local user, webhooks without secrets). */
 /** How the Worker learns who signs in: a verified Access JWT, trusted Access headers, or not set up yet. */
 export function accessMode(
   env: Pick<Env, "ACCESS_TEAM_DOMAIN" | "ACCESS_AUD" | "ACCESS_TRUST_HEADERS">,
 ): "jwt" | "headers" | "unconfigured" {
   if (env.ACCESS_TEAM_DOMAIN?.trim() && env.ACCESS_AUD?.trim()) return "jwt";
+  if (accessHalfConfigured(env)) return "unconfigured";
   return env.ACCESS_TRUST_HEADERS?.trim() === "true" ? "headers" : "unconfigured";
 }
 
-export function isDevelopmentMode(env: Pick<Env, "AUTH_MODE">): boolean {
-  return env.AUTH_MODE === "development";
+/** Only one of the two Access variables is set: nobody can sign in until the other is, rather than by other means. */
+export function accessHalfConfigured(env: Pick<Env, "ACCESS_TEAM_DOMAIN" | "ACCESS_AUD">): boolean {
+  return Boolean(env.ACCESS_TEAM_DOMAIN?.trim()) !== Boolean(env.ACCESS_AUD?.trim());
+}
+
+/**
+ * True only when the operator opted in to development behaviour (local user, webhooks without secrets). Never on a
+ * Worker the deploy script deployed, which has a build id: AUTH_MODE set there by mistake would make every visitor
+ * an owner.
+ */
+export function isDevelopmentMode(env: Pick<Env, "AUTH_MODE" | "BUILD_ID" | "CF_VERSION_METADATA">): boolean {
+  return env.AUTH_MODE === "development" && !env.BUILD_ID && !env.CF_VERSION_METADATA?.id;
 }

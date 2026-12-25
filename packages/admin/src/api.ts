@@ -358,10 +358,14 @@ export const api = {
     requestJson<WebhookEndpoint[]>(`/api/projects/${projectId}/webhook-endpoints`),
   createWebhookEndpoint: (projectId: string, body: unknown) =>
     postJson<WebhookEndpoint>(`/api/projects/${projectId}/webhook-endpoints`, body),
+  deleteWebhookEndpoint: (projectId: string, endpointId: string) =>
+    deleteJson<{ ok: true }>(`/api/projects/${projectId}/webhook-endpoints/${endpointId}`),
   notificationChannels: (projectId: string) =>
     requestJson<NotificationChannel[]>(`/api/projects/${projectId}/notification-channels`),
   createNotificationChannel: (projectId: string, body: unknown) =>
     postJson<NotificationChannel>(`/api/projects/${projectId}/notification-channels`, body),
+  deleteNotificationChannel: (projectId: string, channelId: string) =>
+    deleteJson<{ ok: true }>(`/api/projects/${projectId}/notification-channels/${channelId}`),
   notifications: (projectId: string, limit = 30, before?: PageCursor | null) =>
     requestJson<Notification[]>(`/api/projects/${projectId}/notifications?${pageQuery(limit, before)}`),
   /** The signed-in person's inbox in the organization, newest first; `unread` keeps only unread ones. */

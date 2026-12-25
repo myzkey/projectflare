@@ -10,6 +10,7 @@ import {
 } from "@projectflare/core/application/usecases/manage-github-repositories";
 import {
   createNotificationChannelUseCase,
+  deleteNotificationChannelUseCase,
   listNotificationChannelsUseCase,
   listNotificationsUseCase,
 } from "@projectflare/core/application/usecases/manage-notifications";
@@ -34,10 +35,11 @@ import {
 } from "@projectflare/core/application/usecases/manage-tasks";
 import {
   createWebhookEndpointUseCase,
+  deleteWebhookEndpointUseCase,
   listWebhookEndpointsUseCase,
 } from "@projectflare/core/application/usecases/manage-webhook-endpoints";
 import { processGitHubWebhookUseCase } from "@projectflare/core/application/usecases/process-github-webhook";
-import type { AttachmentOwnerType } from "@projectflare/core/domain/attachment";
+import { attachmentEtag, attachmentHeaders, type AttachmentOwnerType } from "@projectflare/core/domain/attachment";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { type GitHubWebhookPayload, repositoryFullNameFromPayload } from "@projectflare/core/domain/github";
 import type { NotificationChannel } from "@projectflare/core/domain/notification";
@@ -50,7 +52,10 @@ import { historyRoutes } from "./history-routes";
 import { inboxRoutes } from "./inbox-routes";
 import { createAttachmentUseCasePorts } from "../../infrastructure/database/repositories/attachment-repository";
 import { createGenericWebhookPorts } from "../../infrastructure/database/repositories/generic-webhook-adapter";
-import { createGitHubRepositoryUseCasePorts } from "../../infrastructure/database/repositories/github-repository";
+import {
+  createGitHubRepositoryUseCasePorts,
+  findProjectIdForGitHubRepository,
+} from "../../infrastructure/database/repositories/github-repository";
 import { createGitHubSyncPorts } from "../../infrastructure/database/repositories/github-sync-adapter";
 import { createNotificationUseCasePorts } from "../../infrastructure/database/repositories/notification-repository";
 import { createProjectUseCasePorts } from "../../infrastructure/database/repositories/project-repository";
@@ -67,7 +72,14 @@ import { createWebhookEndpointUseCasePorts } from "../../infrastructure/database
 import { type Env, isDevelopmentMode } from "../../infrastructure/cloudflare/env";
 import { type AccessUser, getOrCreateAccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import { missingAssetsPage } from "../ui/missing-assets";
-import { type ApiRoute, authorizeApiRoute, createRequestAccess, type RequestAccess } from "./access-control";
+import {
+  type ApiRoute,
+  createRequestAccess,
+  decodePathPart,
+  matchApiRoute,
+  type RequestAccess,
+} from "./access-control";
+import { callerAddress, limitRate, refuseCrossSite, requireContentType } from "./request-guards";
 import type { RouteHandler, RouteHandlers } from "./api-route";
 import { demoGitHubRepositories, demoWebhookEndpoints, demoWorkspaces } from "./demo-data";
 import {
@@ -125,7 +137,9 @@ import { onboardingRoutes } from "./onboarding-routes";
 import { announcementRoutes } from "./announcement-routes";
 import { systemUpdateRoutes } from "./system-update-routes";
 import { htmlResponse, json, jsonError } from "./responses";
-import { findProjectIdForGitHubRepository, listGitHubEvents } from "../../infrastructure/database/repositories/lookups";
+import { listGitHubEvents } from "../../infrastructure/database/repositories/lookups";
+import { withAudit } from "./route-audit";
+import { maxBodyBytes, withLimitedBody } from "./request-limits";
 import { hasDatabase, withDatabase } from "../../infrastructure/database/database";
 import { readJsonObject, readOptionalJsonObject } from "./request-body";
 
@@ -157,11 +171,12 @@ export default {
   },
 };
 
-async function handleFetch(request: Request, env: Env): Promise<Response> {
-  const url = new URL(request.url);
+async function handleFetch(incoming: Request, env: Env): Promise<Response> {
+  const url = new URL(incoming.url);
   const path = url.pathname;
 
   try {
+    const request = await withLimitedBody(incoming, maxBodyBytes(path));
     // Awaited, so an unexpected error is answered below like any other.
     if (path === "/mcp") return await handleMcpRequest(request, env);
     if (!path.startsWith("/api/")) {
@@ -169,24 +184,43 @@ async function handleFetch(request: Request, env: Env): Promise<Response> {
       // Without the built app (ASSETS), the page says how to build it.
       if (path === "/") return htmlResponse(missingAssetsPage(), 503);
     }
-    // Routes that do not use the signed-in user: they check a signature or token of their own.
     if (path === "/api/health") return healthResponse(env);
+    // Routes that do not use the signed-in user: they check a signature or token of their own.
     if (request.method === "POST" && path === "/api/github/webhook") {
+      await limitRate(request, env, `github:${callerAddress(request)}`);
       return json(await handleGitHubWebhook(request, env), 202);
     }
     const generic = request.method === "POST" ? path.match(/^\/api\/webhooks\/generic\/([^/]+)$/) : null;
-    if (generic) return json(await handleGenericWebhook(request, env, decodeURIComponent(generic[1] as string)), 202);
+    if (generic) {
+      await limitRate(request, env, `webhook:${callerAddress(request)}`);
+      return json(await handleGenericWebhook(request, env, decodePathPart(generic[1] as string)), 202);
+    }
 
-    const access = createRequestAccess(env, await getOrCreateAccessUser(request, env));
-    const { route, params } = await authorizeApiRoute(request.method, path, access);
-    return await apiHandlers[route]({ request, env, access, params, url });
+    refuseCrossSite(request);
+    const user = await getOrCreateAccessUser(request, env);
+    await limitRate(request, env, `user:${user.id}`);
+    requireDatabaseWhenDeployed(env);
+    const access = createRequestAccess(env, user);
+    const matched = matchApiRoute(request.method, path);
+    if (!matched) throw new ApplicationError("not_found", 404);
+    const { route, params } = matched;
+    return await withAudit({ request, env, access, route, params }, async () => {
+      await matched.check(access, matched.values);
+      requireContentType(request, path);
+      return apiHandlers[route]({ request, env, access, params, url });
+    });
   } catch (error) {
     if (error instanceof ApplicationError) return jsonError(error.code, error.status, error.details);
     // The details stay in the log (they can describe the database); the answer gives an id to find them by.
-    const requestId = request.headers.get("cf-ray") ?? crypto.randomUUID();
+    const requestId = incoming.headers.get("cf-ray") ?? crypto.randomUUID();
     console.error(`request ${requestId} failed`, error);
     return json({ error: "internal_error", requestId }, 500);
   }
+}
+
+/** A deployed Worker without its database (a lost binding) is broken, not a demo: it would drop what is saved. */
+function requireDatabaseWhenDeployed(env: Env) {
+  if (!hasDatabase(env) && !isDevelopmentMode(env)) throw new ApplicationError("database_required", 503);
 }
 
 /** Organizations, projects, tasks, wiki pages, attachments, notifications, plugins and GitHub. */
@@ -243,10 +277,24 @@ export const coreRoutes = {
     json(await listWebhookEndpoints(env, params.projectId)),
   "POST /api/projects/:projectId/webhook-endpoints": async ({ request, env, params }) =>
     json(await createWebhookEndpoint(request, env, params.projectId), 201),
+  "DELETE /api/projects/:projectId/webhook-endpoints/:endpointId": async ({ env, params }) => {
+    await deleteWebhookEndpointUseCase(
+      { projectId: params.projectId, endpointId: params.endpointId },
+      createWebhookEndpointUseCasePorts(env),
+    );
+    return json({ ok: true });
+  },
   "GET /api/projects/:projectId/notification-channels": async ({ env, params }) =>
     json(await listNotificationChannels(env, params.projectId)),
   "POST /api/projects/:projectId/notification-channels": async ({ request, env, params }) =>
     json(await createNotificationChannel(request, env, params.projectId), 201),
+  "DELETE /api/projects/:projectId/notification-channels/:channelId": async ({ env, params }) => {
+    await deleteNotificationChannelUseCase(
+      { projectId: params.projectId, channelId: params.channelId },
+      createNotificationUseCasePorts(env),
+    );
+    return json({ ok: true });
+  },
   "GET /api/projects/:projectId/notifications": async ({ request, env, params }) =>
     json(await listNotifications(request, env, params.projectId)),
   "POST /api/projects/:projectId/notifications": async ({ request, env, params }) =>
@@ -349,7 +397,8 @@ export const coreRoutes = {
     json(await listAttachments(env, "wiki_page", params.pageId)),
   "POST /api/wiki/:pageId/attachments": async ({ request, env, access, params }) =>
     json(await uploadAttachment(request, env, access.user, "wiki_page", params.pageId), 201),
-  "GET /api/attachments/:attachmentId/content": async ({ env, params }) => attachmentContent(env, params.attachmentId),
+  "GET /api/attachments/:attachmentId/content": async ({ request, env, params }) =>
+    attachmentContent(request, env, params.attachmentId),
 } satisfies RouteHandlers;
 
 /** The handler of every route in the access table: the compiler checks that none is missing. */
@@ -375,7 +424,8 @@ async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: E
     for (const message of batch.messages) {
       try {
         await failures.recordDeadLetter(batch.queue, message, new Date().toISOString());
-        console.error(`dead letter ${message.id}: ${JSON.stringify(message.body)}`);
+        // The message itself is in queue_failures: it can hold a webhook's whole payload, which logs should not.
+        console.error(`dead letter ${message.id}: ${message.body?.type}`);
         message.ack();
       } catch (error) {
         console.error(error);
@@ -758,7 +808,6 @@ async function uploadAttachment(
       ownerId,
       filename: file.name,
       contentType: file.type || "application/octet-stream",
-      byteSize: file.size,
       body: await file.arrayBuffer(),
       createdByUserId: user.id,
     },
@@ -766,14 +815,19 @@ async function uploadAttachment(
   );
 }
 
-async function attachmentContent(env: Env, attachmentId: string) {
+async function attachmentContent(request: Request, env: Env, attachmentId: string) {
+  // The caller's access was checked just now: a copy the browser kept may be shown again.
+  if (request.headers.get("if-none-match")?.includes(attachmentEtag(attachmentId))) {
+    return new Response(null, {
+      status: 304,
+      headers: { etag: attachmentEtag(attachmentId), "cache-control": "private, no-cache" },
+    });
+  }
   const content = await getAttachmentContentUseCase(attachmentId, createAttachmentUseCasePorts(env));
   return new Response(content.body, {
     headers: {
-      "content-type": content.contentType,
+      ...attachmentHeaders(content.attachment, content.contentType),
       "content-length": String(content.byteSize),
-      "cache-control": "private, max-age=31536000, immutable",
-      "content-disposition": `inline; filename="${content.attachment.filename.replaceAll('"', "")}"`,
     },
   });
 }
@@ -792,6 +846,7 @@ async function handleGitHubWebhook(request: Request, env: Env) {
     return jsonError("github_webhook_secret_not_configured", 503);
   }
 
+  requireDatabaseWhenDeployed(env);
   let payload: GitHubWebhookPayload;
   try {
     payload = JSON.parse(rawBody) as GitHubWebhookPayload;

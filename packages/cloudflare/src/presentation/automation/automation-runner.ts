@@ -31,6 +31,7 @@ import type { Task } from "@projectflare/core/domain/task";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { createD1AutomationRepository } from "../../infrastructure/database/repositories/automation-repository";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
+import { postToUserUrl } from "../../infrastructure/cloudflare/outbound";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { hasDatabase } from "../../infrastructure/database/database";
 
@@ -141,13 +142,11 @@ async function runAction(
   }
   if (action.type === "webhook") {
     const idempotencyKey = `${run.runId}:${run.index}`;
-    const response = await fetch(action.url, {
-      method: "POST",
-      headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
-      body: JSON.stringify({ rule: { id: rule.id, name: rule.name }, task, runId: run.runId, actionIndex: run.index }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) throw new Error(`webhook answered ${response.status}`);
+    await postToUserUrl(
+      action.url,
+      { rule: { id: rule.id, name: rule.name }, task, runId: run.runId, actionIndex: run.index },
+      { "idempotency-key": idempotencyKey },
+    );
   }
   return false;
 }

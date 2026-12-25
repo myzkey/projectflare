@@ -51,6 +51,16 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
         })
         .execute();
     },
+    deleteChannel: async (projectId, id) => {
+      if (!hasDatabase(env)) return false;
+      const deleted = await database(env)
+        .db.deleteFrom("notification_channels")
+        .where("id", "=", id)
+        .where("project_id", "=", projectId)
+        .returning("id")
+        .execute();
+      return deleted.length > 0;
+    },
     listNotifications: async (projectId, limit, before) => {
       if (!hasDatabase(env)) return [];
 

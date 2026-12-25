@@ -2,8 +2,9 @@ import { admitSignedInUserUseCase } from "@projectflare/core/application/usecase
 import { createMemberUseCasePorts } from "../../database/repositories/member-repository";
 import { createD1UserRepository } from "../../database/repositories/user-repository";
 import { ApplicationError } from "@projectflare/core/domain/errors";
+import { createD1AuditLog } from "../../database/repositories/audit-log-repository";
 import { database, hasDatabase } from "../../database/database";
-import { accessMode, type Env, isDevelopmentMode } from "../env";
+import { accessHalfConfigured, accessMode, type Env, isDevelopmentMode } from "../env";
 import { findLearnedAccessConfig, learnAccessConfig } from "../../database/repositories/access-settings-repository";
 import { type AccessIdentity, accessConfigClaimedBy, accessJwtConfig, verifyAccessJwt } from "./access-jwt";
 import { stableId } from "../ids";
@@ -64,13 +65,16 @@ const identityOf = (verified: AccessIdentity | null): Identity | null =>
  * Without the variables, the Access application is the one of the first sign-in: while the installation has no
  * members, a token whose signature verifies against its own issuer's keys is trusted, and its team domain and
  * audience are recorded. From then on only tokens of that application are accepted, as if the variables were set.
- * Before that first sign-in, whoever signs in becomes the owner anyway, so this trusts nobody that was not already.
+ * Whoever signs in first owns the installation, through an Access team of their own too: to rule that out, set
+ * INITIAL_OWNER_EMAIL and the variables before the Worker can be reached (docs/deployment.md).
  */
 async function learnedIdentity(token: string | null, env: Env): Promise<Identity | null> {
-  if (!token || !hasDatabase(env)) return null;
+  if (!token || !hasDatabase(env) || accessHalfConfigured(env)) return null;
   const learned = await findLearnedAccessConfig(env);
   if (learned) return identityOf(await verifyAccessJwt(token, learned));
 
+  // With an owner named, whose Access it is must be named too: another team's could assert any email.
+  if (env.INITIAL_OWNER_EMAIL?.trim()) return null;
   const claimed = accessConfigClaimedBy(token);
   const verified = claimed ? await verifyAccessJwt(token, claimed) : null;
   if (!claimed || !verified) return null;
@@ -83,7 +87,7 @@ async function learnedIdentity(token: string | null, env: Env): Promise<Identity
 /** As accessMode, counting an Access application learned from the first sign-in. */
 export async function currentAccessMode(env: Env): Promise<ReturnType<typeof accessMode> | "learned"> {
   const mode = accessMode(env);
-  if (mode !== "unconfigured" || !hasDatabase(env)) return mode;
+  if (mode !== "unconfigured" || !hasDatabase(env) || accessHalfConfigured(env)) return mode;
   return (await findLearnedAccessConfig(env)) ? "learned" : "unconfigured";
 }
 
@@ -92,6 +96,9 @@ async function signIn(request: Request, env: Env): Promise<AccessUser> {
   // Never fall back to the local user on a deployed Worker: that would make everyone an owner.
   if (!identity && !isDevelopmentMode(env)) {
     const unconfigured = (await currentAccessMode(env)) === "unconfigured";
+    // To the log only: anyone can cause this, so it must not write to the database. Never the token itself.
+    const sent = request.headers.has("Cf-Access-Jwt-Assertion") ? "refused token" : "no token";
+    console.warn(`sign-in refused: ${unconfigured ? "Access not configured" : sent}`);
     throw new ApplicationError(unconfigured ? "access_not_configured" : "unauthenticated", 401);
   }
   const accessEmail = identity?.email ?? null;
@@ -117,6 +124,24 @@ async function signIn(request: Request, env: Env): Promise<AccessUser> {
     return user;
   }
 
-  await admitSignedInUserUseCase(user, bootstrapWorkspaceId, createMemberUseCasePorts(env));
+  const joined = await admitSignedInUserUseCase(
+    user,
+    { workspaceId: bootstrapWorkspaceId, onlyEmail: env.INITIAL_OWNER_EMAIL?.trim() || null },
+    createMemberUseCasePorts(env),
+  );
+  for (const { workspaceId, invitationId, role } of joined) {
+    await createD1AuditLog(env).record({
+      workspaceId,
+      actorUserId: user.id,
+      actorType: "user",
+      source: "ui",
+      operationId: crypto.randomUUID(),
+      action: invitationId ? "invitation.accept" : "workspace.first_owner",
+      targetType: invitationId ? "invitation" : "user",
+      targetId: invitationId ?? user.id,
+      outcome: "success",
+      metadata: { role },
+    });
+  }
   return user;
 }

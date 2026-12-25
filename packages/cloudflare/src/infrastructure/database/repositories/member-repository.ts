@@ -92,6 +92,25 @@ export function createD1MemberRepository(env: Env): MemberRepository {
             )?.count ?? 0,
           )
         : 1,
+    addFirstOwner: async (workspaceId, userId) => {
+      if (!enabled) return;
+      const { db, dialect, batch } = database(env);
+      const workspace = db.selectFrom("workspaces").select("id").where("id", "=", workspaceId);
+      await batch([
+        // D1 runs batches one at a time; on Postgres the row's lock makes a second sign-in wait, then see the first.
+        ...(dialect === "postgres" ? [workspace.forUpdate()] : []),
+        db
+          .insertInto("workspace_members")
+          .columns(["workspace_id", "user_id", "role"])
+          .expression((eb) =>
+            eb
+              .selectFrom("workspaces as w")
+              .select(["w.id", eb.val(userId).as("user_id"), eb.val("owner").as("role")])
+              .where("w.id", "=", workspaceId)
+              .where((where) => where.not(where.exists(where.selectFrom("workspace_members").select("user_id")))),
+          ),
+      ]);
+    },
     findWorkspaceRole: async (workspaceId, userId) => {
       if (!enabled) return "owner";
       const row = await db()

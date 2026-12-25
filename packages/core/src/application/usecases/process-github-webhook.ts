@@ -24,7 +24,7 @@ export async function processGitHubWebhookUseCase(
   } else if (input.eventName === "issue_comment" && input.payload.issue && input.payload.comment) {
     await syncGitHubIssueComment(projectId, input.payload, ports);
   } else if (input.eventName === "pull_request" && input.payload.pull_request) {
-    await syncGitHubPullRequest(input.payload, ports);
+    await syncGitHubPullRequest(projectId, input.payload, ports);
   }
 
   if (outcome === "stale") await ports.webhookEvents.markProcessed(input.eventId, "skipped", "older_than_applied");
@@ -44,7 +44,9 @@ export class GitHubIssueBusyError extends Error {
 async function issueLink(projectId: string, issueUrl: string, ports: GitHubSyncPorts) {
   const link = await ports.issueLinks.find(projectId, issueUrl);
   if (link) return link;
-  const legacy = (await ports.tasks.listByGitHubIssueUrl(issueUrl)).find((task) => task.project_id === projectId);
+  const legacy = (await ports.tasks.listByGitHubIssueUrl(issueUrl, projectId)).find(
+    (task) => task.project_id === projectId,
+  );
   if (!legacy) return null;
   await ports.issueLinks.link(projectId, issueUrl, legacy.id);
   return ports.issueLinks.find(projectId, issueUrl);
@@ -92,7 +94,9 @@ async function syncGitHubIssue(
   };
 
   if (link?.taskId) {
-    const existing = (await ports.tasks.listByGitHubIssueUrl(issueUrl)).find((task) => task.id === link.taskId);
+    const existing = (await ports.tasks.listByGitHubIssueUrl(issueUrl, projectId)).find(
+      (task) => task.id === link.taskId,
+    );
     if (existing) {
       const status = statusForGitHub(statuses, state, existing.status);
       const changed =
@@ -147,7 +151,7 @@ async function syncGitHubIssueComment(projectId: string, payload: GitHubWebhookP
 
   const issueUrl = payload.issue.html_url || "";
   const link = await issueLink(projectId, issueUrl, ports);
-  const task = (await ports.tasks.listByGitHubIssueUrl(issueUrl)).find(
+  const task = (await ports.tasks.listByGitHubIssueUrl(issueUrl, projectId)).find(
     (candidate) => candidate.project_id === projectId && (!link?.taskId || candidate.id === link.taskId),
   );
   if (!task) return;
@@ -181,10 +185,17 @@ async function syncGitHubIssueComment(projectId: string, payload: GitHubWebhookP
   });
 }
 
-async function syncGitHubPullRequest(payload: GitHubWebhookPayload, ports: GitHubSyncPorts) {
+/** The most issues one pull request's text may move: each is a query, and anyone who can open one writes it. */
+const maxLinkedIssues = 20;
+
+/**
+ * A pull request moves the tasks of the issues its text links to: in its own project, and in the other projects of
+ * the same organization (a change in one repository that closes an issue of another).
+ */
+async function syncGitHubPullRequest(projectId: string, payload: GitHubWebhookPayload, ports: GitHubSyncPorts) {
   if (!payload.pull_request) return;
 
-  const linkedIssueUrls = extractGitHubIssueUrls(payload.pull_request.body || "");
+  const linkedIssueUrls = extractGitHubIssueUrls(payload.pull_request.body || "").slice(0, maxLinkedIssues);
   if (!linkedIssueUrls.length) return;
 
   // A pull request closed without merging does not finish the work it links to.
@@ -193,7 +204,7 @@ async function syncGitHubPullRequest(payload: GitHubWebhookPayload, ports: GitHu
   const state: GitHubState = pullRequest.merged ? "done" : "review";
 
   for (const issueUrl of linkedIssueUrls) {
-    for (const task of await ports.tasks.listByGitHubIssueUrl(issueUrl)) {
+    for (const task of await ports.tasks.listByGitHubIssueUrl(issueUrl, projectId)) {
       // A pull request event older than the last one applied to this issue's task does not undo it.
       const link = await issueLink(task.project_id, issueUrl, ports);
       if (link?.taskId && link.taskId !== task.id) continue;

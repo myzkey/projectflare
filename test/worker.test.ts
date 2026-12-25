@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
+import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { notificationPayloadFor } from "../packages/cloudflare/src/infrastructure/cloudflare/notifications/delivery";
+import { createTestDatabase } from "./support/databases";
 
 // Tests run as `wrangler dev` does: AUTH_MODE "development" signs in a local user without Cloudflare Access.
 const env = { AUTH_MODE: "development" };
@@ -131,7 +133,7 @@ describe("ProjectFlare worker", () => {
   it("accepts the Access header when trusting it is configured", async () => {
     const response = await worker.fetch(
       new Request("http://localhost/api/me", { headers: { "CF-Access-Authenticated-User-Email": "a@example.com" } }),
-      { ACCESS_TRUST_HEADERS: "true" },
+      { ...(await createTestDatabase("d1")).env, ACCESS_TRUST_HEADERS: "true" },
     );
 
     expect(response.status).toBe(200);
@@ -194,7 +196,10 @@ describe("ProjectFlare worker", () => {
     expect(await contentResponse.arrayBuffer()).toHaveProperty("byteLength", 4);
 
     const videoForm = new FormData();
-    videoForm.set("file", new File([new Uint8Array([0, 0, 0, 24])], "clip.mp4", { type: "video/mp4" }));
+    videoForm.set(
+      "file",
+      new File([new TextEncoder().encode("\0\0\0\x18ftypisom")], "clip.mp4", { type: "video/mp4" }),
+    );
 
     const videoResponse = await worker.fetch(
       new Request("http://localhost/api/tasks/tsk_ui/attachments", {
@@ -306,7 +311,7 @@ describe("ProjectFlare worker", () => {
         },
         body,
       }),
-      { GITHUB_WEBHOOK_SECRET: secret },
+      { ...(await createTestDatabase("d1")).env, GITHUB_WEBHOOK_SECRET: secret } as Env,
     );
 
     expect(response.status).toBe(202);

@@ -241,8 +241,10 @@ const rules = {
   "GET /api/projects/:projectId/webhook-events": project("admin"),
   "POST /api/projects/:projectId/webhook-events/:eventId/retry": project("admin"),
   "POST /api/projects/:projectId/webhook-endpoints": project("admin"),
+  "DELETE /api/projects/:projectId/webhook-endpoints/:endpointId": project("admin"),
   "GET /api/projects/:projectId/notification-channels": project("admin"),
   "POST /api/projects/:projectId/notification-channels": project("admin"),
+  "DELETE /api/projects/:projectId/notification-channels/:channelId": project("admin"),
   "GET /api/projects/:projectId/notifications": project("viewer"),
   "POST /api/projects/:projectId/notifications": project("editor"),
   "GET /api/projects/:projectId/tasks": project("viewer"),
@@ -294,13 +296,22 @@ const compiled = Object.entries(rules).map(([route, check]) => {
   return { route: route as ApiRoute, method, regex, names, check: check as Check };
 });
 
+/** A part of a path, decoded; one that is not valid encoding names nothing. */
+export function decodePathPart(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    throw new ApplicationError("not_found", 404);
+  }
+}
+
 /** The route a request is for, with its parameters by name (decoded); null when no route matches. */
 export function matchApiRoute(method: string, path: string) {
   for (const rule of compiled) {
     if (rule.method !== method) continue;
     const match = rule.regex.exec(path);
     if (!match) continue;
-    const values = match.slice(1).map(decodeURIComponent);
+    const values = match.slice(1).map(decodePathPart);
     const params = Object.fromEntries(rule.names.map((name, index) => [name, values[index] as string]));
     return { route: rule.route, params, values, check: rule.check };
   }

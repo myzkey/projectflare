@@ -1,3 +1,4 @@
+import { maskedActions } from "@projectflare/core/domain/automation";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import {
   deleteAutomationRuleUseCase,
@@ -59,9 +60,11 @@ export const historyRoutes = {
       }),
     );
   },
-  "GET /api/projects/:projectId/automations": async ({ env, params }) => {
+  "GET /api/projects/:projectId/automations": async ({ env, access, params }) => {
     requireDatabase(env);
-    return json(await createD1AutomationRuleRepository(env).listRules(params.projectId));
+    const rules = await createD1AutomationRuleRepository(env).listRules(params.projectId);
+    if ((await access.projectRole(params.projectId)) === "admin") return json(rules);
+    return json(rules.map((rule) => ({ ...rule, actions: maskedActions(rule.actions) })));
   },
   "POST /api/projects/:projectId/automations": async ({ request, env, access, params }) => {
     requireDatabase(env);

@@ -64,6 +64,8 @@ export type ProjectResourceKind = "task" | "wiki_page" | "attachment";
 export type MemberRepository = {
   findWorkspace(workspaceId: string): Promise<Workspace | null>;
   updateWorkspace(workspaceId: string, patch: { name: string }): Promise<void>;
+  /** Makes the user the owner if nobody is a member of anything yet: of several at once, one. */
+  addFirstOwner(workspaceId: string, userId: string): Promise<void>;
   countWorkspaceMembers(): Promise<number>;
   findWorkspaceRole(workspaceId: string, userId: string): Promise<WorkspaceRole | null>;
   listUserWorkspaceRoles(userId: string): Promise<{ workspace_id: string; role: WorkspaceRole }[]>;

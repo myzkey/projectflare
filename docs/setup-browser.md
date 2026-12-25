@@ -17,7 +17,7 @@ Then:
 
 1. Open the Worker's URL. It says Cloudflare Access is not set up yet: nobody can sign in until it is, because the
    `workers.dev` address is public. Follow [step 3](#3-protect-it-with-cloudflare-access).
-2. Sign in. The first person to sign in becomes the organization's owner.
+2. Sign in. The first person to sign in becomes the organization's owner. To name that person beforehand, see `INITIAL_OWNER_EMAIL` in [deployment.md](deployment.md#cloudflare-access).
 3. Enable the update workflow once under the new repository's **Actions** tab (see [Updates](#updates)).
 
 If the build fails, open **Workers & Pages → your Worker → Deployments** and read the build log; the most common cause

@@ -60,13 +60,60 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
         )
         .execute();
     },
-    linkProjectRepository: async (projectId, repositoryUrl) => {
+    projectInWorkspace: async (projectId, workspaceId) => {
+      if (!hasDatabase(env)) return true;
+      const row = await db()
+        .selectFrom("projects")
+        .select("id")
+        .where("id", "=", projectId)
+        .where("workspace_id", "=", workspaceId)
+        .executeTakeFirst();
+      return Boolean(row);
+    },
+    linkedElsewhere: async (workspaceId, owner, name) => {
+      if (!hasDatabase(env)) return false;
+      const row = await linkedRepositories(env, owner, name)
+        .where("p.workspace_id", "!=", workspaceId)
+        .limit(1)
+        .executeTakeFirst();
+      return Boolean(row);
+    },
+    linkProjectRepository: async (workspaceId, projectId, repositoryUrl) => {
       if (!hasDatabase(env)) return;
       await db()
         .updateTable("projects")
         .set({ github_repository_url: repositoryUrl, updated_at: sqlNow() })
         .where("id", "=", projectId)
+        .where("workspace_id", "=", workspaceId)
         .execute();
     },
   };
+}
+
+/**
+ * The projects a repository is linked to. Only links between an organization and its own project count: older
+ * versions could store one to another organization's. GitHub names ignore case.
+ */
+function linkedRepositories(env: Env, owner: string, name: string) {
+  return database(env)
+    .db.selectFrom("github_repositories as r")
+    .innerJoin("github_integrations as i", "i.id", "r.github_integration_id")
+    .innerJoin("projects as p", (join) =>
+      join.onRef("p.id", "=", "r.project_id").onRef("p.workspace_id", "=", "i.workspace_id"),
+    )
+    .select("r.project_id")
+    .where((eb) => eb(eb.fn("lower", ["r.owner"]), "=", owner.toLowerCase()))
+    .where((eb) => eb(eb.fn("lower", ["r.name"]), "=", name.toLowerCase()));
+}
+
+/** The project that a repository's webhooks change, or null. */
+export async function findProjectIdForGitHubRepository(env: Env, repositoryFullName: string): Promise<string | null> {
+  const [owner, name] = repositoryFullName.split("/");
+  if (!hasDatabase(env) || !owner || !name) return null;
+  const row = await linkedRepositories(env, owner, name)
+    .orderBy("r.updated_at", "desc")
+    .orderBy("r.id", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  return row?.project_id ?? null;
 }

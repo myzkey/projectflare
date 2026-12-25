@@ -1,4 +1,5 @@
 import { ApplicationError } from "../../domain/errors";
+import { checkOutboundUrl, maskedUrl } from "../../domain/outbound-url";
 import type { Notification, NotificationChannel } from "../../domain/notification";
 import type { NotificationUseCasePorts, ProjectNotificationInput } from "../../ports/notifications";
 import type { Cursor } from "../../ports/pagination";
@@ -7,8 +8,14 @@ export async function listNotificationChannelsUseCase(
   projectId: string,
   ports: NotificationUseCasePorts,
 ): Promise<NotificationChannel[]> {
-  return ports.notifications.listChannels(projectId);
+  return (await ports.notifications.listChannels(projectId)).map(publicChannel);
 }
+
+/** Without the secret part of the URL. */
+const publicChannel = (channel: NotificationChannel): NotificationChannel => ({
+  ...channel,
+  target_url: maskedUrl(channel.target_url),
+});
 
 export async function createNotificationChannelUseCase(
   input: {
@@ -32,9 +39,19 @@ export async function createNotificationChannelUseCase(
   };
 
   if (!channel.target_url) throw new ApplicationError("notification_target_url_required", 400);
+  checkOutboundUrl(channel.target_url, "invalid_notification_target_url");
 
   await ports.notifications.createChannel(channel);
-  return channel;
+  return publicChannel(channel);
+}
+
+export async function deleteNotificationChannelUseCase(
+  input: { projectId: string; channelId: string },
+  ports: NotificationUseCasePorts,
+): Promise<void> {
+  if (!(await ports.notifications.deleteChannel(input.projectId, input.channelId))) {
+    throw new ApplicationError("notification_channel_not_found", 404);
+  }
 }
 
 export async function listNotificationsUseCase(

@@ -28,6 +28,16 @@ export function createD1WebhookEndpointStore(env: Env): WebhookEndpointStore {
         .orderBy("id", "desc")
         .execute()) as WebhookEndpoint[];
     },
+    delete: async (projectId, id) => {
+      if (!hasDatabase(env)) return false;
+      const deleted = await database(env)
+        .db.deleteFrom("webhook_endpoints")
+        .where("id", "=", id)
+        .where("project_id", "=", projectId)
+        .returning("id")
+        .execute();
+      return deleted.length > 0;
+    },
     create: async (endpoint) => {
       if (!hasDatabase(env)) return;
       await database(env)

@@ -10,6 +10,8 @@ type Jwk = JsonWebKey & { kid?: string };
 
 const keyCache = new Map<string, { keys: Map<string, CryptoKey>; fetchedAt: number }>();
 const keyTtlMs = 10 * 60 * 1000;
+/** How long after a fetch an unknown key id is just refused: anyone can send one, and each would be a request. */
+const keyRefetchMs = 30 * 1000;
 
 export function accessJwtConfig(env: { ACCESS_TEAM_DOMAIN?: string; ACCESS_AUD?: string }): AccessJwtConfig | null {
   const teamDomain = env.ACCESS_TEAM_DOMAIN?.trim()
@@ -79,9 +81,13 @@ async function signingKey(teamDomain: string, kid: string, fetcher: typeof fetch
   const fresh = cached && Date.now() - cached.fetchedAt < keyTtlMs;
   if (fresh && cached.keys.has(kid)) return cached.keys.get(kid) ?? null;
 
-  // A key we have not seen may be a rotation: fetch the set again (at most once per call).
-  const response = await fetcher(`https://${teamDomain}/cdn-cgi/access/certs`);
-  if (!response.ok) return cached?.keys.get(kid) ?? null;
+  if (cached && Date.now() - cached.fetchedAt < keyRefetchMs) return null;
+
+  // A key we have not seen may be a rotation: fetch the set again. While that fails, the keys we know stay good.
+  const response = await fetcher(`https://${teamDomain}/cdn-cgi/access/certs`, {
+    signal: AbortSignal.timeout(5000),
+  }).catch(() => null);
+  if (!response?.ok) return cached?.keys.get(kid) ?? null;
   const body = (await response.json()) as { keys?: Jwk[] };
   const keys = new Map<string, CryptoKey>();
   for (const jwk of body.keys ?? []) {

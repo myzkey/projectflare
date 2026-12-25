@@ -3,6 +3,7 @@ import {
   EmptyState,
   Field,
   Form,
+  IconButton,
   Input,
   ItemList,
   ItemRow,
@@ -14,12 +15,14 @@ import {
   Text,
   TextButton,
 } from "@projectflare/ui";
-import { Bell, GitPullRequest, History, RadioTower } from "lucide-react";
+import { Bell, GitPullRequest, History, RadioTower, Trash2 } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import type { FormEvent } from "react";
 import {
   useCreateNotificationChannel,
   useCreateWebhookEndpoint,
+  useDeleteNotificationChannel,
+  useDeleteWebhookEndpoint,
   useGitHubEvents,
   useGitHubRepositories,
   useLinkRepository,
@@ -67,6 +70,8 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
   const linkRepository = useLinkRepository(workspace?.id ?? null);
   const createEndpoint = useCreateWebhookEndpoint(projectId);
   const createChannel = useCreateNotificationChannel(projectId);
+  const deleteEndpoint = useDeleteWebhookEndpoint(projectId);
+  const deleteChannel = useDeleteNotificationChannel(projectId);
   const labels = {
     github: "GitHub",
     webhooks: t("webhooks"),
@@ -201,6 +206,19 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
                   <ItemRow
                     key={endpoint.id}
                     title={endpoint.name}
+                    actions={
+                      <IconButton
+                        size="sm"
+                        variant="danger"
+                        label={t("deleteEndpoint")}
+                        icon={<Trash2 />}
+                        disabled={deleteEndpoint.isPending}
+                        onClick={() => {
+                          if (window.confirm(t("deleteEndpointConfirm", { name: endpoint.name })))
+                            deleteEndpoint.mutate(endpoint.id);
+                        }}
+                      />
+                    }
                     description={
                       <Text size="xs" tone="subtle" mono={true} breakAnywhere={true}>
                         {`${location.origin}/api/webhooks/generic/${endpoint.id}`}
@@ -236,7 +254,7 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
                 </Select>
               </Field>
               <Field label={t("targetUrl")}>
-                <Input name="target_url" placeholder={t("slackWebhookUrl")} required />
+                <Input name="target_url" type="url" placeholder={t("slackWebhookUrl")} required />
               </Field>
               <Button type="submit" icon={<Bell />}>
                 {t("addChannel")}
@@ -250,6 +268,19 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
                   <ItemRow
                     key={channel.id}
                     title={channel.name}
+                    actions={
+                      <IconButton
+                        size="sm"
+                        variant="danger"
+                        label={t("deleteChannel")}
+                        icon={<Trash2 />}
+                        disabled={deleteChannel.isPending}
+                        onClick={() => {
+                          if (window.confirm(t("deleteChannelConfirm", { name: channel.name })))
+                            deleteChannel.mutate(channel.id);
+                        }}
+                      />
+                    }
                     description={`${channel.channel_type} · ${channel.target_url}`}
                   />
                 ))}

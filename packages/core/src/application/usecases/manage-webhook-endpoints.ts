@@ -1,3 +1,4 @@
+import { ApplicationError } from "../../domain/errors";
 import { normalizePriority } from "../../domain/task";
 import type { PublicWebhookEndpoint, WebhookEndpoint } from "../../domain/webhook";
 import type { WebhookEndpointUseCasePorts } from "../../ports/webhook-endpoints";
@@ -43,6 +44,16 @@ export async function createWebhookEndpointUseCase(
     token,
     endpoint_url: new URL(`/api/webhooks/generic/${endpoint.id}`, input.baseUrl).toString(),
   };
+}
+
+/** Deletes an endpoint: its token stops working at once. To change a token, make a new endpoint and delete the old. */
+export async function deleteWebhookEndpointUseCase(
+  input: { projectId: string; endpointId: string },
+  ports: WebhookEndpointUseCasePorts,
+): Promise<void> {
+  if (!(await ports.webhookEndpoints.delete(input.projectId, input.endpointId))) {
+    throw new ApplicationError("webhook_endpoint_not_found", 404);
+  }
 }
 
 function toPublicEndpoint(endpoint: WebhookEndpoint): PublicWebhookEndpoint {

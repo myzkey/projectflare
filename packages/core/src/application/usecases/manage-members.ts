@@ -123,6 +123,11 @@ export async function removeWorkspaceMemberUseCase(
   });
   if (error) throw new ApplicationError(error, error === "last_owner" ? 409 : 403);
   await ports.members.removeWorkspaceMember(workspaceId, userId);
+  // An invitation still open for the same email would let them back in the next time they sign in.
+  const now = ports.clock.now();
+  for (const invitation of await ports.members.listOpenInvitationsForEmail(normalizeEmail(target.email), now)) {
+    if (invitation.workspace_id === workspaceId) await ports.members.revokeInvitation(invitation.id, now);
+  }
 }
 
 // ---- Invitations ----------------------------------------------------------------------------
@@ -269,20 +274,28 @@ export async function acceptInvitationUseCase(
 
 /**
  * Run when a user signs in: open invitations for their email are accepted, so following the email link is optional.
- * The very first user of a fresh installation becomes the owner of the given organization.
+ * The very first user of a fresh installation becomes the owner of the given organization; with `onlyEmail`, only
+ * the person with that email does. Returns what they joined just now.
  */
 export async function admitSignedInUserUseCase(
   user: { id: string; email: string },
-  bootstrapWorkspaceId: string,
+  bootstrap: { workspaceId: string; onlyEmail?: string | null },
   ports: MemberUseCasePorts,
-): Promise<void> {
+): Promise<{ workspaceId: string; invitationId: string | null; role: WorkspaceRole }[]> {
   const now = ports.clock.now();
+  const joined = [];
   for (const invitation of await ports.members.listOpenInvitationsForEmail(normalizeEmail(user.email), now)) {
     await joinByInvitation(invitation, user.id, ports);
+    joined.push({ workspaceId: invitation.workspace_id, invitationId: invitation.id, role: invitation.role });
   }
+  if (bootstrap.onlyEmail && normalizeEmail(bootstrap.onlyEmail) !== normalizeEmail(user.email)) return joined;
   if ((await ports.members.countWorkspaceMembers()) === 0) {
-    await ports.members.addWorkspaceMember(bootstrapWorkspaceId, user.id, "owner");
+    await ports.members.addFirstOwner(bootstrap.workspaceId, user.id);
+    // Another first sign-in at the same moment may have won.
+    const role = await ports.members.findWorkspaceRole(bootstrap.workspaceId, user.id);
+    if (role) joined.push({ workspaceId: bootstrap.workspaceId, invitationId: null, role });
   }
+  return joined;
 }
 
 async function joinByInvitation(invitation: Invitation, userId: string, ports: MemberUseCasePorts) {

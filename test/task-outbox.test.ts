@@ -225,6 +225,6 @@ describe("notification delivery", () => {
       { title: "Hi", body: "There", source: "app" } as never,
     );
     expect(fetchMock.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
-    expect(warn).toHaveBeenCalledWith("Notification channel answered", "ch_1", 502);
+    expect(warn).toHaveBeenCalledWith("notification channel ch_1 failed: webhook answered 502");
   });
 });

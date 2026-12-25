@@ -23,6 +23,7 @@ function createPorts(channels: NotificationChannel[] = []) {
       createChannel: vi.fn(async (channel) => {
         channels.push(channel);
       }),
+      deleteChannel: vi.fn(async () => true),
       listNotifications: vi.fn(async () => notifications),
       createNotification: vi.fn(async (notification) => {
         notifications.push(notification);
@@ -57,10 +58,10 @@ describe("notification use cases", () => {
         project_id: "project_1",
         name: "Slack alerts",
         channel_type: "slack",
-        target_url: "https://hooks.slack.test/services/demo",
+        target_url: "https://hooks.slack.test/…",
       }),
     );
-    expect(channels).toContainEqual(channel);
+    expect(channels).toContainEqual({ ...channel, target_url: "https://hooks.slack.test/services/demo" });
   });
 
   it("rejects notification channels without a target URL", async () => {
