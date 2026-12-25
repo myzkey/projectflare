@@ -26,6 +26,7 @@ Create the queue:
 
 ```sh
 wrangler queues create projectflare-events
+wrangler queues create projectflare-events-dlq
 ```
 
 ## Secrets

@@ -219,6 +219,18 @@ export type ProjectsTable = {
   task_tree_version: Generated<number>;
 };
 
+export type QueueFailuresTable = {
+  message_id: string;
+  queue: string;
+  message_type: string | null;
+  target_id: string | null;
+  body_json: string;
+  error: string | null;
+  attempts: Generated<number>;
+  last_failed_at: string | null;
+  dead_at: string | null;
+};
+
 export type SavedViewsTable = {
   id: string;
   project_id: string;
@@ -494,6 +506,7 @@ export type Database = {
   plugin_kv: PluginKvTable;
   project_members: ProjectMembersTable;
   projects: ProjectsTable;
+  queue_failures: QueueFailuresTable;
   saved_views: SavedViewsTable;
   system_deployments: SystemDeploymentsTable;
   system_release_checks: SystemReleaseChecksTable;

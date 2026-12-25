@@ -7,6 +7,7 @@ import {
   saveAutomationRuleUseCase,
 } from "@projectflare/core/application/usecases/task-history";
 import { createD1AutomationRepository } from "../../infrastructure/database/repositories/automation-repository";
+import { retryAutomationRun } from "../automation/automation-runner";
 import {
   createD1AutomationRuleRepository,
   createD1TaskHistoryRepository,
@@ -83,5 +84,9 @@ export const historyRoutes = {
     requireDatabase(env);
     const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 50, 1), 200);
     return json(await createD1AutomationRepository(env).listRuns(params.projectId, limit));
+  },
+  "POST /api/projects/:projectId/automation-runs/:runId/retry": async ({ env, params }) => {
+    requireDatabase(env);
+    return json(await retryAutomationRun(env, params.projectId, params.runId));
   },
 } satisfies RouteHandlers;

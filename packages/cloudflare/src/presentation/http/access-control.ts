@@ -257,6 +257,8 @@ const rules = {
   "PATCH /api/projects/:projectId/automations/:ruleId": project("admin"),
   "DELETE /api/projects/:projectId/automations/:ruleId": project("admin"),
   "GET /api/projects/:projectId/automation-runs": project("admin"),
+  // As editing the rules: a retry runs the rule's actions again.
+  "POST /api/projects/:projectId/automation-runs/:runId/retry": project("admin"),
   "GET /api/projects/:projectId/wiki": project("viewer"),
   "POST /api/projects/:projectId/wiki": project("editor"),
   "PATCH /api/tasks/:taskId": via("task", "editor"),

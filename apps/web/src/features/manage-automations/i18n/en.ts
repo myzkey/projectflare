@@ -141,6 +141,7 @@ export const manageAutomationsEn = {
     attempts: "{{count}} attempts",
     attempts_one: "{{count}} attempt",
     deletedRule: "Deleted rule",
+    retry: "Retry",
     status: {
       running: "Running",
       succeeded: "Succeeded",

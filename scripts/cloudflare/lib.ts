@@ -17,6 +17,8 @@ export type DeploySettings = {
   d1Id: string | null;
   r2Bucket: string;
   queueName: string;
+  /** Where messages go once their retries are used up: always the events queue's name + "-dlq" (the Worker knows it by that). */
+  deadLetterQueueName: string;
   route: string | null;
   channel: "stable" | "edge";
   url: string | null;
@@ -48,6 +50,7 @@ export function readSettings(env: Record<string, string | undefined>, template =
   const fromConfig = wranglerDefaults(template);
   const d1Name = value("D1_NAME");
   const explicitD1Id = value("D1_ID");
+  const queueName = value("QUEUE_NAME") ?? fromConfig.queueName ?? "projectflare-events";
   return {
     workerName: value("WORKER_NAME") ?? fromConfig.workerName ?? "projectflare",
     database: value("DATABASE") === "postgres" ? "postgres" : "d1",
@@ -57,7 +60,8 @@ export function readSettings(env: Record<string, string | undefined>, template =
     // A database named by a variable is looked up by that name, not taken from wrangler.toml.
     d1Id: isUuid(explicitD1Id) ? explicitD1Id : d1Name ? null : fromConfig.d1Id,
     r2Bucket: value("R2_BUCKET") ?? fromConfig.r2Bucket ?? "projectflare-files",
-    queueName: value("QUEUE_NAME") ?? fromConfig.queueName ?? "projectflare-events",
+    queueName,
+    deadLetterQueueName: `${queueName}-dlq`,
     route: value("ROUTE"),
     channel: channel === "edge" ? "edge" : "stable",
     url: value("URL"),
@@ -151,7 +155,13 @@ export function renderWranglerConfig(
         (rootFromConfig === "." ? "" : `\nmigrations_dir = ${toml(fromRoot("migrations"))}`),
     )
     .replace(/^bucket_name\s*=\s*".*"$/m, `bucket_name = ${toml(settings.r2Bucket)}`)
-    .replace(/^queue\s*=\s*".*"$/gm, `queue = ${toml(settings.queueName)}`);
+    // The events queue (producer, consumer), and its dead-letter queue (named in the consumer, and consumed too).
+    .replace(
+      /^queue\s*=\s*"(.*)"$/gm,
+      (_line, name: string) =>
+        `queue = ${toml(name.endsWith("-dlq") ? settings.deadLetterQueueName : settings.queueName)}`,
+    )
+    .replace(/^dead_letter_queue\s*=\s*".*"$/gm, `dead_letter_queue = ${toml(settings.deadLetterQueueName)}`);
 
   // Top-level keys, so they go right after the name. keep_vars keeps the variables set in the dashboard
   // (ACCESS_TEAM_DOMAIN, ACCESS_AUD, ...): without it, every deploy replaces them with [vars] below and nobody can sign in.

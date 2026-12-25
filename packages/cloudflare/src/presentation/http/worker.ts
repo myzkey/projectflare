@@ -54,6 +54,7 @@ import { createGitHubRepositoryUseCasePorts } from "../../infrastructure/databas
 import { createGitHubSyncPorts } from "../../infrastructure/database/repositories/github-sync-adapter";
 import { createNotificationUseCasePorts } from "../../infrastructure/database/repositories/notification-repository";
 import { createProjectUseCasePorts } from "../../infrastructure/database/repositories/project-repository";
+import { createQueueFailureRepository } from "../../infrastructure/database/repositories/queue-failure-repository";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
 import { createUserUseCasePorts } from "../../infrastructure/database/repositories/user-repository";
 import { createWebhookEndpointUseCasePorts } from "../../infrastructure/database/repositories/webhook-endpoint-repository";
@@ -340,38 +341,67 @@ export const apiHandlers = {
   ...announcementRoutes,
 } satisfies Record<ApiRoute, RouteHandler>;
 
+/**
+ * Each message is handled on its own: one that fails is retried by itself (with a growing delay) and the others
+ * are acknowledged. A message of a type this Worker does not know (sent by a newer one, before a rollback) is not
+ * dropped: it fails, and once its retries are used up it goes to the dead-letter queue, whose consumer records it.
+ */
 async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: Env): Promise<void> {
-  for (const message of batch.messages) {
-    if (message.body.type === "github.webhook") {
-      await processGitHubQueueMessage(env, message.body);
-    } else if (message.body.type === "generic.task.created") {
-      // No longer sent (a webhook's task is notified as any new task): kept for one release, for messages
-      // still in the queue during the deploy.
-      await notifyProject(env, message.body.projectId, {
-        title: "Webhook task created",
-        body: `A ${message.body.source || "generic"} webhook created a task.`,
-        source: "generic_webhook",
-      });
-    } else if (message.body.type === "automation.overdue_scan") {
-      // The scan goes on where the previous pass stopped; a failure retries this page onwards.
+  const failures = createQueueFailureRepository(env);
+  if (isDeadLetterQueue(batch.queue)) {
+    for (const message of batch.messages) {
       try {
-        await runOverdueAutomations(env, new Date(), { today: message.body.today, after: message.body.after });
+        await failures.recordDeadLetter(batch.queue, message, new Date().toISOString());
+        console.error(`dead letter ${message.id}: ${JSON.stringify(message.body)}`);
+        message.ack();
       } catch (error) {
         console.error(error);
-        message.retry({ delaySeconds: Math.min(300, 15 * 2 ** message.attempts) });
-        continue;
-      }
-    } else if (message.body.type === "automation.evaluate") {
-      try {
-        await evaluateAutomations(env, message.body);
-      } catch (error) {
-        // Finished runs are recorded, so a retry only re-runs the failed rules.
-        console.error(error);
-        message.retry({ delaySeconds: Math.min(300, 15 * 2 ** message.attempts) });
-        continue;
+        message.retry();
       }
     }
-    message.ack();
+    return;
+  }
+  for (const message of batch.messages) {
+    try {
+      await handleQueueMessage(env, message.body);
+      message.ack();
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      console.error(`queue message ${message.id} failed: ${reason}`);
+      message.retry({ delaySeconds: Math.min(300, 15 * 2 ** message.attempts) });
+      // Kept with its error, to find what failed; recording it must not stop the batch.
+      await failures
+        .recordFailure(batch.queue, message, reason.slice(0, 1000), new Date().toISOString())
+        .catch((recordError: unknown) => console.error(recordError));
+    }
+  }
+}
+
+/** The dead-letter queue is the events queue's name with "-dlq" (wrangler.toml, scripts/cloudflare). */
+export function isDeadLetterQueue(queue: string) {
+  return queue.endsWith("-dlq");
+}
+
+async function handleQueueMessage(env: Env, body: ProjectFlareQueueMessage): Promise<void> {
+  switch (body.type) {
+    case "github.webhook":
+      return processGitHubQueueMessage(env, body);
+    case "generic.task.created":
+      // No longer sent (a webhook's task is notified as any new task): kept for one release, for messages
+      // still in the queue during the deploy.
+      return notifyProject(env, body.projectId, {
+        title: "Webhook task created",
+        body: `A ${body.source || "generic"} webhook created a task.`,
+        source: "generic_webhook",
+      });
+    case "automation.overdue_scan":
+      // The scan goes on where the previous pass stopped; a failure retries this page onwards.
+      return runOverdueAutomations(env, new Date(), { today: body.today, after: body.after });
+    case "automation.evaluate":
+      // Finished runs and actions are recorded, so a retry only runs what is left.
+      return evaluateAutomations(env, body);
+    default:
+      throw new Error(`unknown queue message type: ${String((body as { type?: unknown }).type)}`);
   }
 }
 

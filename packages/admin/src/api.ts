@@ -310,6 +310,12 @@ export const api = {
     deleteJson<{ ok: true }>(`/api/projects/${projectId}/automations/${encodeURIComponent(ruleId)}`),
   automationRuns: (projectId: string, limit = 50) =>
     requestJson<AutomationRun[]>(`/api/projects/${projectId}/automation-runs?limit=${limit}`),
+  /** Runs a failed run again (its finished actions are skipped): queued, or run at once without a queue. */
+  retryAutomationRun: (projectId: string, runId: string) =>
+    postJson<{ queued: boolean; status: AutomationRun["status"] }>(
+      `/api/projects/${projectId}/automation-runs/${encodeURIComponent(runId)}/retry`,
+      {},
+    ),
   taskStatuses: (projectId: string) => requestJson<TaskStatusDefinition[]>(`/api/projects/${projectId}/statuses`),
   createTaskStatus: (projectId: string, body: unknown) =>
     postJson<TaskStatusDefinition>(`/api/projects/${projectId}/statuses`, body),

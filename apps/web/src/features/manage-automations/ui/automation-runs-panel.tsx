@@ -1,9 +1,9 @@
 import { Badge, Button, EmptyState, ItemList, ItemRow, Panel, Text } from "@projectflare/ui";
-import { History, RefreshCw } from "lucide-react";
+import { History, RefreshCw, RotateCcw } from "lucide-react";
 import type { AutomationRule, AutomationRun } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { formatDate } from "@/shared/lib";
-import { useAutomationRuns } from "../api/automation-queries";
+import { useAutomationRuns, useRetryAutomationRun } from "../api/automation-queries";
 import { manageAutomationsNs } from "../i18n";
 
 const statusTone = {
@@ -17,6 +17,7 @@ const statusTone = {
 export function AutomationRunsPanel({ projectId, rules }: { projectId: string | null; rules: AutomationRule[] }) {
   const { t, locale } = useAppTranslation(manageAutomationsNs);
   const { runs, isPending, isFetching, refetch } = useAutomationRuns(projectId);
+  const retry = useRetryAutomationRun(projectId);
   const ruleName = (run: AutomationRun) =>
     rules.find((rule) => rule.id === run.rule_id)?.name ?? run.rule_name ?? t("runs.deletedRule");
 
@@ -37,6 +38,19 @@ export function AutomationRunsPanel({ projectId, rules }: { projectId: string | 
               key={run.id}
               title={ruleName(run)}
               badges={<Badge tone={statusTone[run.status]}>{t(`runs.status.${run.status}`)}</Badge>}
+              actions={
+                run.status === "failed" && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    icon={<RotateCcw />}
+                    disabled={retry.isPending}
+                    onClick={() => retry.mutate(run.id)}
+                  >
+                    {t("runs.retry")}
+                  </Button>
+                )
+              }
               description={
                 <>
                   <Text size="xs" tone="muted">

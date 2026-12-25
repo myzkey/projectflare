@@ -216,6 +216,23 @@ export function createD1AutomationRepository(env: Env) {
         }
       });
     },
+    /** One run of the project's rules, with what a retry needs. */
+    async findRun(projectId: string, runId: string) {
+      const row = await db()
+        .selectFrom("automation_runs")
+        .select(["id", "rule_id", "status", "message_json"])
+        .where("id", "=", runId)
+        .where("project_id", "=", projectId)
+        .executeTakeFirst();
+      if (!row) return null;
+      let message: AutomationQueueMessage | null = null;
+      try {
+        message = row.message_json ? (JSON.parse(row.message_json) as AutomationQueueMessage) : null;
+      } catch {
+        message = null;
+      }
+      return { id: row.id, ruleId: row.rule_id, status: row.status, message };
+    },
     async listRuns(projectId: string, limit: number) {
       return db()
         .selectFrom("automation_runs as r")
