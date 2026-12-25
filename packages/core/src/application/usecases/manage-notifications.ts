@@ -51,9 +51,11 @@ export async function notifyProjectUseCase(
   projectId: string,
   input: ProjectNotificationInput,
   ports: NotificationUseCasePorts,
+  /** A fixed id makes the notification once only: sent again with it, no second one is made (automations). */
+  options: { id?: string } = {},
 ): Promise<Notification> {
   const notification: Notification = {
-    id: ports.ids.create(),
+    id: options.id ?? ports.ids.create(),
     project_id: projectId,
     title: input.title,
     body: input.body,

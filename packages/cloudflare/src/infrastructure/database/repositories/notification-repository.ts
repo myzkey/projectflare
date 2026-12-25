@@ -76,6 +76,8 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
           body: notification.body,
           source: notification.source,
         })
+        // Made once: a notification with a fixed id that is sent again (an automation's retry) is not doubled.
+        .onConflict((oc) => oc.column("id").doNothing())
         .execute();
     },
   };

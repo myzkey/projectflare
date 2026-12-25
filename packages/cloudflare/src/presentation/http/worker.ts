@@ -45,7 +45,7 @@ import type { PluginCapability } from "@projectflare/core/domain/plugin";
 import type { Project, Workspace } from "@projectflare/core/domain/project";
 import { verifyGitHubSignature } from "@projectflare/core/domain/security";
 import type { GitHubQueueMessage, ProjectFlareQueueMessage } from "@projectflare/core/ports/queue";
-import { evaluateAutomations, runOverdueAutomations } from "../automation/automation-runner";
+import { evaluateAutomations, resumeStalledAutomations, runOverdueAutomations } from "../automation/automation-runner";
 import { historyRoutes } from "./history-routes";
 import { inboxRoutes } from "./inbox-routes";
 import { createAttachmentUseCasePorts } from "../../infrastructure/database/repositories/attachment-repository";
@@ -135,9 +135,14 @@ export default {
     return withDatabase(env, (scoped) => handleQueue(batch, scoped));
   },
 
-  /** Cron (wrangler.toml [triggers]): rules on overdue tasks. */
+  /** Cron (wrangler.toml [triggers]): automation runs whose worker stopped, then rules on overdue tasks. */
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(withDatabase(env, (scoped) => runOverdueAutomations(scoped)));
+    ctx.waitUntil(
+      withDatabase(env, async (scoped) => {
+        await resumeStalledAutomations(scoped).catch((error: unknown) => console.error(error));
+        await runOverdueAutomations(scoped);
+      }),
+    );
   },
 };
 

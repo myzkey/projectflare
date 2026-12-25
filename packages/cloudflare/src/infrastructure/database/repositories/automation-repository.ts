@@ -1,4 +1,5 @@
-import type { AutomationRule } from "@projectflare/core/domain/automation";
+import type { AutomationAction, AutomationRule } from "@projectflare/core/domain/automation";
+import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
@@ -99,42 +100,121 @@ export function createD1AutomationRepository(env: Env) {
       return Number(result.numDeletedRows) === 1;
     },
     /**
-     * Takes the run for (rule, trigger). Returns its id, or null when it already ran or is running:
-     * a redelivered message or a second cron pass does nothing. A failed run can be taken again (retry).
+     * Takes up the run for (rule, trigger) again: a failed one (a retry), or a running one whose lease ran out
+     * (its worker stopped). Null when there is none to take: never run, finished, or running under a lease.
+     * The caller goes on from the actions stored with the run, and with the attempt number it returns.
      */
-    async claimRun(input: { ruleId: string; projectId: string; taskId: string; triggerKey: string; now: string }) {
+    async resumeRun(input: { ruleId: string; triggerKey: string; now: string; leaseExpiresAt: string }) {
+      const row = await db()
+        .updateTable("automation_runs")
+        .set((eb) => ({
+          status: "running",
+          attempts: eb("attempts", "+", 1),
+          error: null,
+          started_at: input.now,
+          finished_at: null,
+          lease_expires_at: input.leaseExpiresAt,
+        }))
+        .where("rule_id", "=", input.ruleId)
+        .where("trigger_key", "=", input.triggerKey)
+        .where((eb) =>
+          eb.or([
+            eb("status", "=", "failed"),
+            // A run from before leases has none: it stopped long ago.
+            eb.and([
+              eb("status", "=", "running"),
+              eb.or([eb("lease_expires_at", "is", null), eb("lease_expires_at", "<", input.now)]),
+            ]),
+          ]),
+        )
+        .returning(["id", "attempts", "actions_json"])
+        .executeTakeFirst();
+      if (!row) return null;
+      return { id: row.id, attempts: Number(row.attempts), actions: parseActions(row.actions_json) };
+    },
+    /**
+     * Starts the run for (rule, trigger), with the actions to run and the message to send again if it stalls.
+     * Null when the pair already has a run: a redelivered message or a second cron pass does nothing.
+     */
+    async claimRun(input: {
+      ruleId: string;
+      projectId: string;
+      taskId: string;
+      triggerKey: string;
+      now: string;
+      leaseExpiresAt: string;
+      actions: AutomationAction[];
+      message: AutomationQueueMessage;
+    }) {
+      const id = crypto.randomUUID();
       const row = await db()
         .insertInto("automation_runs")
         .values({
-          id: crypto.randomUUID(),
+          id,
           rule_id: input.ruleId,
           project_id: input.projectId,
           task_id: input.taskId,
           trigger_key: input.triggerKey,
           status: "running",
           started_at: input.now,
+          lease_expires_at: input.leaseExpiresAt,
+          actions_json: JSON.stringify(input.actions),
+          message_json: JSON.stringify(input.message),
         })
-        .onConflict((oc) =>
-          oc
-            .columns(["rule_id", "trigger_key"])
-            .doUpdateSet((eb) => ({
-              status: "running",
-              attempts: eb("automation_runs.attempts", "+", 1),
-              error: null,
-              started_at: eb.ref("excluded.started_at"),
-            }))
-            .where("automation_runs.status", "=", "failed"),
-        )
+        .onConflict((oc) => oc.columns(["rule_id", "trigger_key"]).doNothing())
         .returning("id")
         .executeTakeFirst();
-      return row?.id ?? null;
+      return row ? { id: row.id, attempts: 1, actions: input.actions } : null;
     },
-    async finishRun(runId: string, status: "succeeded" | "failed", error: string | null, now: string) {
+    /** Indexes of the run's actions that finished: a retry skips them. */
+    async finishedActions(runId: string) {
+      const rows = await db()
+        .selectFrom("automation_action_runs")
+        .select("action_index")
+        .where("run_id", "=", runId)
+        .execute();
+      return new Set(rows.map((row) => Number(row.action_index)));
+    },
+    async finishAction(runId: string, actionIndex: number, now: string) {
+      await db()
+        .insertInto("automation_action_runs")
+        .values({ run_id: runId, action_index: actionIndex, finished_at: now })
+        .onConflict((oc) => oc.columns(["run_id", "action_index"]).doNothing())
+        .execute();
+    },
+    /**
+     * Ends the attempt. Only the attempt that holds the run writes: one that was taken over after its lease ran
+     * out does not overwrite the newer attempt's result.
+     */
+    async finishRun(runId: string, attempt: number, status: "succeeded" | "failed", error: string | null, now: string) {
       await db()
         .updateTable("automation_runs")
-        .set({ status, error, finished_at: now })
+        .set({ status, error, finished_at: now, lease_expires_at: null })
         .where("id", "=", runId)
+        .where("attempts", "=", attempt)
+        .where("status", "=", "running")
         .execute();
+    },
+    /** Messages of runs that stalled (running, lease run out), oldest first: the cron sends them again. */
+    async listStalledRuns(now: string, limit: number) {
+      const rows = await db()
+        .selectFrom("automation_runs")
+        .select(["rule_id", "message_json"])
+        .where("status", "=", "running")
+        .where((eb) => eb.or([eb("lease_expires_at", "is", null), eb("lease_expires_at", "<", now)]))
+        .where("message_json", "is not", null)
+        .orderBy("started_at")
+        .orderBy("id")
+        .limit(limit)
+        .execute();
+      return rows.flatMap((row) => {
+        try {
+          const message = JSON.parse(row.message_json ?? "") as AutomationQueueMessage;
+          return [{ ...message, ruleId: row.rule_id }];
+        } catch {
+          return [];
+        }
+      });
     },
     async listRuns(projectId: string, limit: number) {
       return db()
@@ -189,6 +269,17 @@ export function createD1AutomationRepository(env: Env) {
         .execute() as Promise<{ id: string; project_id: string; due_on: string }[]>;
     },
   };
+}
+
+/** The actions stored with a run; null for a run from before they were stored (the rule's own then apply). */
+function parseActions(json: string | null): AutomationAction[] | null {
+  if (!json) return null;
+  try {
+    const actions = JSON.parse(json);
+    return Array.isArray(actions) ? (actions as AutomationAction[]) : null;
+  } catch {
+    return null;
+  }
 }
 
 function triggerType(triggerJson: string): unknown {

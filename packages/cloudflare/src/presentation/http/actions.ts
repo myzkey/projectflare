@@ -716,9 +716,10 @@ export async function notifyProject(
   env: Env,
   projectId: string,
   input: { title: string; body: string; source: string },
+  options: { id?: string } = {},
 ) {
   if (!hasDatabase(env)) return;
-  await notifyProjectUseCase(projectId, input, createNotificationUseCasePorts(env));
+  await notifyProjectUseCase(projectId, input, createNotificationUseCasePorts(env), options);
 }
 
 export async function findWorkspaceIdForProject(env: Env, projectId: string): Promise<string | null> {

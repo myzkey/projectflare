@@ -73,6 +73,12 @@ export type AuditLogsTable = {
   outcome: Generated<string>;
 };
 
+export type AutomationActionRunsTable = {
+  run_id: string;
+  action_index: Generated<number>;
+  finished_at: string;
+};
+
 export type AutomationRulesTable = {
   id: string;
   project_id: string;
@@ -98,6 +104,9 @@ export type AutomationRunsTable = {
   error: string | null;
   started_at: string;
   finished_at: string | null;
+  lease_expires_at: string | null;
+  message_json: string | null;
+  actions_json: string | null;
 };
 
 export type GithubIntegrationsTable = {
@@ -472,6 +481,7 @@ export type Database = {
   api_tokens: ApiTokensTable;
   attachments: AttachmentsTable;
   audit_logs: AuditLogsTable;
+  automation_action_runs: AutomationActionRunsTable;
   automation_rules: AutomationRulesTable;
   automation_runs: AutomationRunsTable;
   github_integrations: GithubIntegrationsTable;

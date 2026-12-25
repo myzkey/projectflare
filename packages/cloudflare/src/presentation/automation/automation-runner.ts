@@ -3,8 +3,18 @@
  * so they are validated, recorded in the history, and may trigger cascading rules up to the depth limit.
  *
  * Delivery: a Queue message per change when the queue is bound (retried on failure), inline otherwise.
- * Idempotency: each (rule, trigger) is claimed once in automation_runs; a webhook gets the run id as
- * Idempotency-Key, so a receiver can ignore a retried delivery.
+ *
+ * Runs: each (rule, trigger) has one row in automation_runs, taken under a lease. The actions the rule had when
+ * its conditions matched are stored with it; each action that finishes is recorded in automation_action_runs.
+ * A retry (a failed run, or a running one whose lease ran out because its worker stopped) runs the rest of the
+ * stored actions without evaluating the conditions again. The cron sends stalled runs' messages again.
+ *
+ * At least once: a step outside the database (a webhook, a notification channel) can happen and then not be
+ * recorded. A webhook gets `runId:actionIndex` as Idempotency-Key, the same on every retry and different for
+ * each webhook of a rule, so a receiver can drop a repeat. An in-app notification gets an id from the run and
+ * the action, and is made once.
+ *
+ * Order: rules are evaluated in the order they were made, each against the task as the rules before it left it.
  */
 import {
   type AutomationAction,
@@ -39,42 +49,82 @@ export async function scheduleAutomations(env: Env, projectId: string, taskId: s
   else await evaluateAutomations(env, message);
 }
 
+/** How long a run is held before another worker may take it over: longer than a queue consumer can run (15 min). */
+export const automationLeaseMs = 20 * 60 * 1000;
+
 /** Evaluates the rules for one trigger. Throws if an action failed, so the queue retries the message. */
 export async function evaluateAutomations(env: Env, message: AutomationQueueMessage) {
   const automations = createD1AutomationRepository(env);
-  const task = await createTaskUseCasePorts(env).tasks.findById(message.taskId);
-  if (!task || task.project_id !== message.projectId) return;
-  const rules = await automations.listRules(message.projectId, true);
+  const tasks = createTaskUseCasePorts(env).tasks;
+  const rules = (await automations.listRules(message.projectId, true)).filter(
+    (rule) => !message.ruleId || rule.id === message.ruleId,
+  );
+  // The message's own trigger and task: a stalled run sent again by the cron carries its rule id, not saved here.
+  const { ruleId: _ruleId, ...stored } = message;
   const failures: string[] = [];
   for (const rule of rules) {
-    if (!ruleMatches(rule, message.trigger, task)) continue;
-    const now = new Date().toISOString();
-    const runId = await automations.claimRun({
+    // Read again for each rule: it sees what the rules before it changed.
+    const task = await tasks.findById(message.taskId);
+    if (!task || task.project_id !== message.projectId) return;
+    const now = new Date();
+    const key = triggerKey(message.trigger, task.id);
+    const lease = new Date(now.getTime() + automationLeaseMs).toISOString();
+    // A run to go on with comes first, matching or not now: its conditions held when it started.
+    const resumed = await automations.resumeRun({
       ruleId: rule.id,
-      projectId: rule.project_id,
-      taskId: task.id,
-      triggerKey: triggerKey(message.trigger, task.id),
-      now,
+      triggerKey: key,
+      now: now.toISOString(),
+      leaseExpiresAt: lease,
     });
-    if (!runId) continue;
+    const run =
+      resumed ??
+      (ruleMatches(rule, message.trigger, task)
+        ? await automations.claimRun({
+            ruleId: rule.id,
+            projectId: rule.project_id,
+            taskId: task.id,
+            triggerKey: key,
+            now: now.toISOString(),
+            leaseExpiresAt: lease,
+            actions: rule.actions,
+            message: stored,
+          })
+        : null);
+    if (!run) continue;
     try {
-      for (const action of rule.actions) {
-        await runAction(env, { rule, action, task, runId, depth: triggerDepth(message.trigger) + 1 });
+      // A run from before actions were stored goes on with the rule's.
+      const actions = run.actions ?? rule.actions;
+      const finished = run.attempts > 1 ? await automations.finishedActions(run.id) : new Set<number>();
+      let current = task;
+      for (const [index, action] of actions.entries()) {
+        if (finished.has(index)) continue;
+        const changed = await runAction(env, {
+          rule,
+          action,
+          index,
+          task: current,
+          runId: run.id,
+          depth: triggerDepth(message.trigger) + 1,
+        });
+        await automations.finishAction(run.id, index, new Date().toISOString());
+        // The next action (a webhook's body, a notification's text) sees the change.
+        if (changed) current = (await tasks.findById(task.id)) ?? current;
       }
-      await automations.finishRun(runId, "succeeded", null, new Date().toISOString());
+      await automations.finishRun(run.id, run.attempts, "succeeded", null, new Date().toISOString());
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      await automations.finishRun(runId, "failed", reason.slice(0, 500), new Date().toISOString());
+      await automations.finishRun(run.id, run.attempts, "failed", reason.slice(0, 500), new Date().toISOString());
       failures.push(`${rule.name}: ${reason}`);
     }
   }
   if (failures.length) throw new Error(`automation failed: ${failures.join("; ")}`);
 }
 
+/** Runs one action. True when it changed the task. */
 async function runAction(
   env: Env,
-  run: { rule: AutomationRule; action: AutomationAction; task: Task; runId: string; depth: number },
-) {
+  run: { rule: AutomationRule; action: AutomationAction; index: number; task: Task; runId: string; depth: number },
+): Promise<boolean> {
   const { action, task, rule } = run;
   const patch = taskPatchFor(action, new Date().toISOString().slice(0, 10));
   if (patch) {
@@ -87,25 +137,45 @@ async function runAction(
       operationId: `auto_${run.runId}`,
       automationDepth: run.depth,
     });
-    return;
+    return true;
   }
   if (action.type === "notify") {
     const { notifyProject } = await import("../http/actions");
-    await notifyProject(env, task.project_id, {
-      title: renderTemplate(action.title, task),
-      body: renderTemplate(action.body, task),
-      source: "automation",
-    });
-    return;
+    await notifyProject(
+      env,
+      task.project_id,
+      {
+        title: renderTemplate(action.title, task),
+        body: renderTemplate(action.body, task),
+        source: "automation",
+      },
+      { id: `auto_${run.runId}_${run.index}` },
+    );
+    return false;
   }
   if (action.type === "webhook") {
+    const idempotencyKey = `${run.runId}:${run.index}`;
     const response = await fetch(action.url, {
       method: "POST",
-      headers: { "content-type": "application/json", "idempotency-key": run.runId },
-      body: JSON.stringify({ rule: { id: rule.id, name: rule.name }, task, runId: run.runId }),
+      headers: { "content-type": "application/json", "idempotency-key": idempotencyKey },
+      body: JSON.stringify({ rule: { id: rule.id, name: rule.name }, task, runId: run.runId, actionIndex: run.index }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) throw new Error(`webhook answered ${response.status}`);
+  }
+  return false;
+}
+
+/** The most stalled runs one cron pass sends again. */
+const stalledRunsPerPass = 50;
+
+/** Cron: sends again the messages of runs whose worker stopped (running, lease run out), for their rule only. */
+export async function resumeStalledAutomations(env: Env, now = new Date()) {
+  if (!hasDatabase(env)) return;
+  const automations = createD1AutomationRepository(env);
+  for (const message of await automations.listStalledRuns(now.toISOString(), stalledRunsPerPass)) {
+    if (env.PROJECTFLARE_QUEUE) await env.PROJECTFLARE_QUEUE.send(message);
+    else await evaluateAutomations(env, message).catch((error: unknown) => console.error(error));
   }
 }
 
