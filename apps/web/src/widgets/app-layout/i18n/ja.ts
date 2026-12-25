@@ -32,6 +32,7 @@ export const layoutJa = {
     board: "ボード",
     calendar: "カレンダー",
     plan: "ガントチャート",
+    report: "レポート",
     wiki: "Wiki",
     integrations: "連携",
     plugins: "プラグイン",

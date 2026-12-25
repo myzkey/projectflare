@@ -45,6 +45,7 @@ import type {
   WorkspaceRole,
   SavedView,
   SavedViewBody,
+  ProjectReport,
 } from "./types";
 
 /** A failed API call. `code` is the server's error code, e.g. "forbidden" or "last_owner". */
@@ -267,6 +268,9 @@ export const api = {
   /** Puts the templates in this order (every one of them, once). */
   reorderTaskTemplates: (projectId: string, ids: string[]) =>
     putJson<TaskTemplate[]>(`/api/projects/${projectId}/task-templates/order`, { ids }),
+  /** What happened in the period [from, to) (ISO times): new, completed, moves, open tasks with due dates, flow. */
+  projectReport: (projectId: string, from: string, to: string) =>
+    requestJson<ProjectReport>(`/api/projects/${projectId}/report?${new URLSearchParams({ from, to })}`),
   /** The project's views that the user may open: their own and the shared ones, each group in its order. */
   savedViews: (projectId: string) => requestJson<SavedView[]>(`/api/projects/${projectId}/views`),
   createSavedView: (

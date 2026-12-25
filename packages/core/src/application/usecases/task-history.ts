@@ -1,5 +1,7 @@
 import { type AutomationRule, validateAutomationRule } from "../../domain/automation";
 import { ApplicationError } from "../../domain/errors";
+import { buildProjectReport, checkReportPeriod, type ProjectReport } from "../../domain/project-report";
+import type { Task, TaskStatusDefinition } from "../../domain/task";
 import { projectFlowMetrics } from "../../domain/task-metrics";
 import { mergeTaskTimeline, type TaskTimelineItem } from "../../domain/task-timeline";
 import type { TaskCollaborationRepository } from "../../ports/task-collaboration";
@@ -28,6 +30,30 @@ export async function projectMetricsUseCase(
     history.listStatuses(input.projectId),
   ]);
   return { days, since, ...projectFlowMetrics(tasks, changes, statuses, input.now) };
+}
+
+/**
+ * What happened in a period [from, to): tasks created and completed, moves between statuses, open tasks with due
+ * dates and the flow metrics. Worked out from the history when read; nothing is stored for it.
+ */
+export async function projectReportUseCase(
+  input: { projectId: string; from: unknown; to: unknown; now: string },
+  ports: {
+    history: Pick<TaskHistoryRepository, "listStatusChanges">;
+    tasks: {
+      listByProjectId(projectId: string): Promise<Task[]>;
+      listStatuses(projectId: string): Promise<TaskStatusDefinition[]>;
+    };
+  },
+): Promise<ProjectReport> {
+  const period = checkReportPeriod(input.from, input.to);
+  const [tasks, changes, laterChanges, statuses] = await Promise.all([
+    ports.tasks.listByProjectId(input.projectId),
+    ports.history.listStatusChanges(input.projectId, period.from, period.to),
+    ports.history.listStatusChanges(input.projectId, period.to),
+    ports.tasks.listStatuses(input.projectId),
+  ]);
+  return buildProjectReport({ ...period, now: input.now, tasks, changes, laterChanges, statuses });
 }
 
 /** Rules may only point at this project's statuses and members. */

@@ -897,6 +897,84 @@ describe("React app", () => {
     expect(window.location.search).not.toContain("month=");
   });
 
+  it("reports a period's progress and copies it as Markdown", async () => {
+    const asked: string[] = [];
+    overrides["/api/projects/prj_1/report"] = (init?: RequestInit) => {
+      void init;
+      return {
+        from: "",
+        to: "",
+        created: [
+          { id: "tsk_9", task_key: "MVP-9", title: "Fresh", status: "todo", assignee_name: null, due_on: null },
+        ],
+        completed: [
+          {
+            id: "tsk_1",
+            task_key: "MVP-1",
+            title: "Design React shell",
+            status: "done",
+            assignee_name: "Platform Engineer",
+            due_on: "2026-06-18",
+            completed_at: "2026-06-17T03:00:00.000Z",
+          },
+        ],
+        transitions: [{ status: "done", count: 1 }],
+        open_with_due_date: [
+          {
+            id: "tsk_2",
+            task_key: "MVP-2",
+            title: "Late work",
+            status: "todo",
+            assignee_name: null,
+            due_on: "2026-06-16",
+          },
+          {
+            id: "tsk_3",
+            task_key: "MVP-3",
+            title: "Next week",
+            status: "todo",
+            assignee_name: null,
+            due_on: "2026-06-23",
+          },
+        ],
+        flow: { completed_count: 1, median_lead_time_hours: 30, median_cycle_time_hours: null, rework_count: 0 },
+      };
+    };
+    const fetchMock = vi.mocked(fetch);
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    window.history.replaceState(null, "", "/projects/mvp/report?date=2026-06-17");
+    render(<App />);
+
+    // The week from Monday that holds the date, asked for by its local bounds.
+    expect(await screen.findByText("Mon, Jun 15 – Sun, Jun 21")).toBeTruthy();
+    for (const [input] of fetchMock.mock.calls) if (String(input).includes("/report?")) asked.push(String(input));
+    const query = new URLSearchParams(asked.at(-1)?.split("?")[1]);
+    expect(new Date(query.get("from") ?? "").getTime()).toBe(new Date(2026, 5, 15).getTime());
+    expect(new Date(query.get("to") ?? "").getTime()).toBe(new Date(2026, 5, 22).getTime());
+
+    const overdue = await screen.findByRole("list", { name: "Open tasks past their due date" });
+    expect(within(overdue).getByRole("listitem", { name: "MVP-2 Late work" })).toBeTruthy();
+    const upcoming = screen.getByRole("list", { name: "Due in the next period" });
+    expect(within(upcoming).getByRole("listitem", { name: "MVP-3 Next week" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy Markdown" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const markdown = String((writeText.mock.calls[0] as unknown[])[0]);
+    expect(markdown).toContain("# Cloudflare Native MVP progress report");
+    expect(markdown).toContain("- Completed: 1\n- Overdue: 1");
+    expect(markdown).toContain("- MVP-1 Design React shell — Platform Engineer");
+    expect(markdown).toContain(
+      "## Due in the next period (Mon, Jun 22 – Sun, Jun 28)\n\n- MVP-3 Next week — due Tue, Jun 23",
+    );
+
+    // The month view, then the month before.
+    fireEvent.click(screen.getByRole("button", { name: "Month" }));
+    expect(await screen.findByText("Mon, Jun 1 – Tue, Jun 30")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Previous period" }));
+    expect(await screen.findByText("Fri, May 1 – Sun, May 31")).toBeTruthy();
+  });
+
   it("explains the due-soon filter and offers fit and today on the Gantt chart", async () => {
     render(<App />);
 
