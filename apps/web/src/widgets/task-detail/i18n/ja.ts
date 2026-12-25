@@ -53,6 +53,7 @@ export const taskDetailJa = {
   noDependencies: "依存関係はありません。",
   editDependencies: "依存関係を編集",
   edit: "編集",
+  duplicate: "複製",
   moreActions: "その他の操作",
   otherProperties: "他のプロパティ",
   noDate: "日付なし",

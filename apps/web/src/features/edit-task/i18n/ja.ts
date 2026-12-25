@@ -4,4 +4,5 @@ export const editTaskJa = {
   create: "タスクを追加",
   taskTitle: "タスク名",
   dueBeforeStart: "期日は開始日より後にしてください。",
+  copySuffix: "（コピー）",
 } as const;

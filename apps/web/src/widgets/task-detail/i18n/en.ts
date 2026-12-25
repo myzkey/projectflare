@@ -58,6 +58,7 @@ export const taskDetailEn = {
   noDependencies: "No dependencies.",
   editDependencies: "Edit dependencies",
   edit: "Edit",
+  duplicate: "Duplicate",
   moreActions: "More actions",
   otherProperties: "Other properties",
   noDate: "No date",

@@ -7,4 +7,5 @@ export const editTaskEn = {
   create: "Add task",
   taskTitle: "Task title",
   dueBeforeStart: "The due date must be on or after the start date.",
+  copySuffix: " (copy)",
 } as const satisfies TranslationOf<typeof editTaskJa>;

@@ -29,6 +29,7 @@ import {
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { editTaskNs } from "../i18n";
+import { initialTaskValues } from "../model/initial-values";
 import { newCategoryValue, readTaskForm, selfAndDescendants } from "../model/read-task-form";
 
 /** The page for creating a task, or for editing the one with `taskId`. Saving opens the task. */
@@ -44,8 +45,18 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const [parentParam] = useQueryState("parent");
   // "Add task" on a board column opens it with ?status=<status id>.
   const [statusParam] = useQueryState("status");
-  const initialStatus = statuses.some((status) => status.id === statusParam) ? statusParam : statuses[0]?.id;
+  // "Duplicate" opens it with ?from=<task id>: a new task that starts as a copy of that one.
+  const [fromParam] = useQueryState("from");
   const task = props.taskId ? (tasks.find((candidate) => candidate.id === props.taskId) ?? null) : null;
+  const source = !task && fromParam ? (tasks.find((candidate) => candidate.id === fromParam) ?? null) : null;
+  const initial = initialTaskValues({
+    task,
+    source,
+    firstStatus: statuses[0]?.id,
+    status: statuses.some((status) => status.id === statusParam) ? statusParam : null,
+    parentTaskId: parentParam,
+    copySuffix: t("copySuffix"),
+  });
   const rows = useMemo(() => flattenTasks(tasks), [tasks]);
   const blocked = useMemo(() => selfAndDescendants(task, tasks), [task, tasks]);
   const suggestions = {
@@ -54,12 +65,12 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const { categories } = useCategories(props.projectId);
   // The task's own category until another is chosen (the task may arrive after the form).
   const [chosenCategory, setCategory] = useState<string | null>(null);
-  const category = chosenCategory ?? task?.category_name ?? "";
+  const category = chosenCategory ?? initial.categoryName;
   const cancel = () => window.history.back();
   // Start and due are checked together: a due date before the start is shown on the due field and not sent.
   const [edited, setEdited] = useState<{ start?: string; due?: string }>({});
-  const start = edited.start ?? task?.starts_on?.slice(0, 10) ?? "";
-  const due = edited.due ?? task?.due_on?.slice(0, 10) ?? "";
+  const start = edited.start ?? initial.startsOn;
+  const due = edited.due ?? initial.dueOn;
   const dueError = start && due && due < start ? t("dueBeforeStart") : null;
 
   return (
@@ -72,7 +83,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
       </div>
       <Panel icon={task ? <Pencil /> : <Plus />} title={task ? t("editTask") : t("newTask")}>
         <Form
-          key={`${task?.id ?? "new"}-${statuses.length}`}
+          key={`${task?.id ?? source?.id ?? "new"}-${statuses.length}`}
           onSubmit={(event) => {
             event.preventDefault();
             if (dueError) return;
@@ -89,12 +100,12 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           }}
         >
           <Field label={t("taskTitle")}>
-            <Input name="title" defaultValue={task?.title} required />
+            <Input name="title" defaultValue={initial.title} required />
           </Field>
           <Field label={taskT("field.description")}>
             <MarkdownEditor
               name="description"
-              value={task?.description}
+              value={initial.description}
               placeholder={taskT("field.description")}
               ariaLabel={taskT("field.description")}
               size="md"
@@ -102,7 +113,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </Field>
           <FieldRow>
             <Field label={taskT("field.status")}>
-              <Select name="status" defaultValue={task?.status ?? initialStatus ?? undefined}>
+              <Select name="status" defaultValue={initial.status || undefined}>
                 {statuses.map((status) => (
                   <option key={status.id} value={status.id}>
                     {statusLabel(status)}
@@ -111,7 +122,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
               </Select>
             </Field>
             <Field label={taskT("field.priority")}>
-              <Select name="priority" defaultValue={task?.priority ?? "medium"}>
+              <Select name="priority" defaultValue={initial.priority}>
                 {priorities.map((priority) => (
                   <option key={priority} value={priority}>
                     {taskT(`priority.${priority}`)}
@@ -122,10 +133,10 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </FieldRow>
           <FieldRow>
             <Field label={taskT("field.assignee")}>
-              <Select name="assigneeUserId" defaultValue={task?.assignee_user_id ?? ""}>
+              <Select name="assigneeUserId" defaultValue={initial.assigneeUserId}>
                 <AssigneeOptions
                   projectId={props.projectId}
-                  current={task && { id: task.assignee_user_id, name: task.assignee_name }}
+                  current={initial.assigneeUserId ? { id: initial.assigneeUserId, name: initial.assigneeName } : null}
                 />
               </Select>
             </Field>
@@ -165,7 +176,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
               <Input
                 name="startsOn"
                 type="date"
-                defaultValue={task?.starts_on?.slice(0, 10) ?? ""}
+                defaultValue={initial.startsOn}
                 onChange={(event) => setEdited({ ...edited, start: event.currentTarget.value })}
               />
             </Field>
@@ -173,7 +184,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
               <Input
                 name="dueOn"
                 type="date"
-                defaultValue={task?.due_on?.slice(0, 10) ?? ""}
+                defaultValue={initial.dueOn}
                 aria-invalid={dueError ? true : undefined}
                 onChange={(event) => setEdited({ ...edited, due: event.currentTarget.value })}
               />
@@ -181,10 +192,10 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </FieldRow>
           <FieldRow>
             <Field label={taskT("field.milestone")}>
-              <Input name="milestoneName" list="task-milestones" defaultValue={task?.milestone_name ?? ""} />
+              <Input name="milestoneName" list="task-milestones" defaultValue={initial.milestoneName} />
             </Field>
             <Field label={taskT("field.parent")}>
-              <Select name="parentTaskId" defaultValue={task?.parent_task_id ?? parentParam ?? ""}>
+              <Select name="parentTaskId" defaultValue={initial.parentTaskId}>
                 <option value="">{taskT("noParent")}</option>
                 {rows
                   .filter(({ task: candidate, depth }) => depth < 2 && !blocked.has(candidate.id))
@@ -199,10 +210,10 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </FieldRow>
           <FieldRow>
             <Field label={taskT("field.tags")}>
-              <Input name="tags" placeholder="ui, api" defaultValue={task?.tags.join(", ") ?? ""} />
+              <Input name="tags" placeholder="ui, api" defaultValue={initial.tags} />
             </Field>
             <Field label={taskT("field.progress")}>
-              <Input name="progress" type="number" min={0} max={100} step={5} defaultValue={task?.progress ?? 0} />
+              <Input name="progress" type="number" min={0} max={100} step={5} defaultValue={initial.progress} />
             </Field>
           </FieldRow>
           {(["milestones"] as const).map((key) => (
