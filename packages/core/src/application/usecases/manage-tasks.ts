@@ -176,15 +176,6 @@ export async function createTaskWithHistoryUseCase(
 ): Promise<{ task: Task; events: TaskEvent[] }> {
   const statuses = await listTaskStatusesUseCase(input.projectId, ports);
   const parentTaskId = normalizeParentTaskId(input.parentTaskId);
-  if (parentTaskId) {
-    const projectTasks = await ports.tasks.listByProjectId(input.projectId);
-    validateTaskParent({
-      taskId: null,
-      projectId: input.projectId,
-      parentTaskId,
-      projectTasks,
-    });
-  }
 
   const categoryId = await ownedTaxonomyId("category", input.categoryId, input.projectId, ports);
   const milestoneId = await ownedTaxonomyId("milestone", input.milestoneId, input.projectId, ports);
@@ -220,7 +211,16 @@ export async function createTaskWithHistoryUseCase(
     ports.clock.now(),
     () => ports.ids.create(),
   );
-  await ports.tasks.create(task, events);
+  for (let attempt = 1; ; attempt++) {
+    // Under a parent, the tree is checked as of a version, and the task is written only if it is still that one.
+    const treeVersion = parentTaskId ? await ports.tasks.treeVersion(input.projectId) : undefined;
+    if (parentTaskId) {
+      const projectTasks = await ports.tasks.listByProjectId(input.projectId);
+      validateTaskParent({ taskId: null, projectId: input.projectId, parentTaskId, projectTasks });
+    }
+    if (await ports.tasks.create(task, events, { treeVersion })) break;
+    if (attempt >= maxWriteAttempts) throw new ApplicationError("task_version_conflict", 409);
+  }
   // Read back: the repository numbered it (number, task_key).
   return { task: (await ports.tasks.findById(task.id)) ?? task, events };
 }
@@ -241,8 +241,41 @@ export async function updateTaskWithHistoryUseCase(
   ports: TaskUseCasePorts,
   context: ChangeContext = defaultChangeContext(null, ports.ids.create()),
 ): Promise<{ task: Task; events: TaskEvent[] }> {
-  const existing = await ports.tasks.findById(taskId);
-  if (!existing) throw new ApplicationError("task_not_found", 404);
+  const expectedVersion = input.expectedVersion ?? null;
+  for (let attempt = 1; ; attempt++) {
+    const existing = await ports.tasks.findById(taskId);
+    if (!existing) throw new ApplicationError("task_not_found", 404);
+    if (expectedVersion !== null && versionOf(existing) !== expectedVersion) throw versionConflict(existing);
+    const result = await tryUpdateTask(existing, input, ports, context);
+    if (result) return result;
+    // Someone wrote in between. With the version the caller saw, a change to the task itself is theirs to look at.
+    const latest = await ports.tasks.findById(taskId);
+    if (!latest) throw new ApplicationError("task_not_found", 404);
+    if (expectedVersion !== null && versionOf(latest) !== expectedVersion) throw versionConflict(latest);
+    if (attempt >= maxWriteAttempts) throw versionConflict(latest);
+  }
+}
+
+/** Tries a write; how many times before giving up on a task that keeps changing. */
+const maxWriteAttempts = 3;
+
+const versionOf = (task: Task) => Number(task.version ?? 1);
+
+function versionConflict(current: Task) {
+  return new ApplicationError("task_version_conflict", 409, { currentVersion: versionOf(current), task: current });
+}
+
+/**
+ * The update applied to `existing` as read: only the fields that really change are written, and one event each,
+ * if the task (and, for a new parent, the project's task tree) is still as read. Null when it was not.
+ */
+async function tryUpdateTask(
+  existing: Task,
+  input: TaskUpdateInput,
+  ports: TaskUseCasePorts,
+  context: ChangeContext,
+): Promise<{ task: Task; events: TaskEvent[] } | null> {
+  const taskId = existing.id;
   const statuses = await listTaskStatusesUseCase(existing.project_id, ports);
 
   const hasParentUpdate = Object.hasOwn(input, "parentTaskId");
@@ -251,6 +284,9 @@ export async function updateTaskWithHistoryUseCase(
   const hasCategoryUpdate = Object.hasOwn(input, "categoryId");
   const hasMilestoneUpdate = Object.hasOwn(input, "milestoneId");
   const hasTagsUpdate = Object.hasOwn(input, "tags");
+  const parentChanges = hasParentUpdate && parentTaskId !== existing.parent_task_id;
+  // Read before the tasks it checks: the write applies only if no other tree change came in between.
+  const treeVersion = parentChanges ? await ports.tasks.treeVersion(existing.project_id) : undefined;
   if (hasParentUpdate) {
     const projectTasks = await ports.tasks.listByProjectId(existing.project_id);
     validateTaskParent({
@@ -270,7 +306,7 @@ export async function updateTaskWithHistoryUseCase(
   const reopened = status !== existing.status && isDoneStatus(existing.status) && !isDoneStatus(status);
   const progress = input.progress ?? (becameDone ? 100 : reopened && existing.progress === 100 ? 0 : existing.progress);
 
-  const patch: TaskUpdatePatch = {
+  const next: TaskUpdatePatch = {
     title: input.title?.trim() || existing.title,
     description: input.description ?? existing.description,
     status,
@@ -289,14 +325,20 @@ export async function updateTaskWithHistoryUseCase(
       : existing.milestone_id,
     tags: hasTagsUpdate ? normalizeTags(input.tags) : existing.tags,
   };
+  const changes = taskChanges(existing, next);
+  // Nothing changes: nothing is written (no new version, no event).
+  if (!changes.length) return { task: existing, events: [] };
+  // Only what changes: a field this update does not touch keeps whatever another write gave it.
+  const patch: Partial<TaskUpdatePatch> = Object.fromEntries(
+    changes.map((change) => [change.field, next[change.field]]),
+  );
   if (status !== existing.status) {
     if (isDoneStatus(status)) patch.completed_at = ports.clock.now();
     else if (isDoneStatus(existing.status)) patch.completed_at = null;
   }
-  const events = taskEventsFor(existing, taskChanges(existing, patch), context, ports.clock.now(), () =>
-    ports.ids.create(),
-  );
-  await ports.tasks.update(taskId, patch, events);
+  const events = taskEventsFor(existing, changes, context, ports.clock.now(), () => ports.ids.create());
+  const written = await ports.tasks.update(taskId, patch, events, { version: versionOf(existing), treeVersion });
+  if (!written) return null;
 
   const updated = await ports.tasks.findById(taskId);
   if (!updated) throw new ApplicationError("task_not_found", 404);

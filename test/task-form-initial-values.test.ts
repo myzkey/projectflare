@@ -55,3 +55,32 @@ describe("task form initial values", () => {
     expect(initialTaskValues({ firstStatus: "todo" }).status).toBe("todo");
   });
 });
+
+describe("what an edit sends", () => {
+  it("sends only the fields changed since the form opened", async () => {
+    const { changedTaskFields } = await import("../apps/web/src/features/edit-task/model/read-task-form");
+    const opened = initialTaskValues({ task });
+    const submitted = {
+      title: opened.title,
+      description: opened.description,
+      status: opened.status,
+      priority: "urgent",
+      assigneeUserId: opened.assigneeUserId || null,
+      categoryName: opened.categoryName,
+      milestoneName: opened.milestoneName,
+      parentTaskId: opened.parentTaskId,
+      tags: opened.tags,
+      startsOn: opened.startsOn || null,
+      dueOn: null,
+      progress: opened.progress,
+    };
+    // The priority was changed and the due date cleared; the rest, which someone else may have changed meanwhile, is left out.
+    expect(changedTaskFields(submitted, opened)).toEqual({
+      priority: "urgent",
+      ...(opened.dueOn ? { dueOn: null } : {}),
+    });
+    expect(changedTaskFields({ ...submitted, priority: opened.priority, dueOn: opened.dueOn || null }, opened)).toEqual(
+      {},
+    );
+  });
+});

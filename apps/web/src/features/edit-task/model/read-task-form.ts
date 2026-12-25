@@ -1,4 +1,5 @@
 import type { Task } from "@/shared/api";
+import type { TaskFormValues as OpenedTaskValues } from "./initial-values";
 
 /** What the form sends; the API accepts the same fields for creating and updating a task. */
 export type TaskFormValues = {
@@ -50,4 +51,30 @@ export function selfAndDescendants(task: Task | null, tasks: Task[]) {
   };
   visit(task.id);
   return ids;
+}
+
+/**
+ * Of what an edit form sends, only the fields that differ from what it opened with. Another person's change to a
+ * field this form did not touch is then kept, not put back to the value the form showed when it opened.
+ */
+export function changedTaskFields(submitted: TaskFormValues, opened: OpenedTaskValues): Partial<TaskFormValues> {
+  const before: TaskFormValues = {
+    title: opened.title.trim(),
+    description: opened.description,
+    status: opened.status,
+    priority: opened.priority,
+    assigneeUserId: opened.assigneeUserId || null,
+    categoryName: opened.categoryName,
+    milestoneName: opened.milestoneName,
+    parentTaskId: opened.parentTaskId,
+    tags: opened.tags.trim(),
+    startsOn: opened.startsOn || null,
+    dueOn: opened.dueOn || null,
+    progress: opened.progress,
+  };
+  return Object.fromEntries(
+    (Object.keys(submitted) as (keyof TaskFormValues)[])
+      .filter((key) => JSON.stringify(submitted[key]) !== JSON.stringify(before[key]))
+      .map((key) => [key, submitted[key]]),
+  );
 }

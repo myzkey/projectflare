@@ -35,19 +35,27 @@ const commandOf = (sql: string) =>
 
 export async function createTestPostgres(): Promise<{ sql: SqlDatabase; pg: PGlite }> {
   const pg = await freshPGlite();
-  // One connection, as PGlite has one: queries (and transactions) run one after another.
-  let queue: Promise<unknown> = Promise.resolve();
+  // One connection, as PGlite has one, lent to one holder at a time like a pool of one: a transaction keeps it
+  // until it ends, so transactions run one after another instead of mixing their statements.
+  let held: Promise<void> = Promise.resolve();
   const client = {
-    query: (sql: string, parameters: readonly unknown[]) => {
-      const run = queue.then(async () => {
-        const result = await pg.query<Record<string, unknown>>(sql, parameters as unknown[]);
-        return { command: commandOf(sql), rowCount: result.affectedRows ?? result.rows.length, rows: result.rows };
-      });
-      queue = run.catch(() => {});
-      return run;
+    query: async (sql: string, parameters: readonly unknown[]) => {
+      const result = await pg.query<Record<string, unknown>>(sql, parameters as unknown[]);
+      return { command: commandOf(sql), rowCount: result.affectedRows ?? result.rows.length, rows: result.rows };
     },
     release: () => {},
   };
-  const pool = { connect: async () => client, end: async () => {} };
+  const pool = {
+    connect: async () => {
+      let release = () => {};
+      const previous = held;
+      held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await previous;
+      return { ...client, release };
+    },
+    end: async () => {},
+  };
   return { sql: postgresDatabase(pool as never), pg };
 }

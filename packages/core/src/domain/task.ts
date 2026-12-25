@@ -49,6 +49,8 @@ export type Task = {
   completed_at?: string | null;
   /** Its number within the project, counted from 1 (see task_key). */
   number?: number | null;
+  /** Raised by every update; an update applies only to the version it read (optimistic concurrency). */
+  version?: number;
   /** The project's key and the task's number, e.g. "PF-142": how people refer to it. */
   task_key?: string | null;
 };

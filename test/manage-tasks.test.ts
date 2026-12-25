@@ -32,13 +32,16 @@ function createPorts(seedTasks: Task[] = []) {
       findByKey: vi.fn(async () => null),
       create: vi.fn(async (task) => {
         tasks.set(task.id, task);
+        return true;
       }),
+      treeVersion: vi.fn(async () => 0),
       // Ids ending in "_other" belong to another project.
       taxonomyBelongsToProject: vi.fn(async (_kind, id: string) => !id.endsWith("_other")),
-      update: vi.fn(async (id, patch: TaskUpdatePatch) => {
+      update: vi.fn(async (id, patch: Partial<TaskUpdatePatch>, _events, guard) => {
         const existing = tasks.get(id);
-        if (!existing) return;
-        tasks.set(id, { ...existing, ...patch });
+        if (!existing || Number(existing.version ?? 1) !== guard.version) return false;
+        tasks.set(id, { ...existing, ...patch, version: guard.version + 1 });
+        return true;
       }),
       listStatuses: vi.fn(async (projectId) => [
         {

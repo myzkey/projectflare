@@ -156,6 +156,8 @@ export type Task = {
   /** Its number within the project. */
   number?: number | null;
   /** How people refer to it: the project's key and its number, e.g. "PF-142". */
+  /** Raised by every change; send it back as expectedVersion to refuse a change if the task changed since. */
+  version?: number;
   task_key?: string | null;
 };
 

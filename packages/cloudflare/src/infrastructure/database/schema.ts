@@ -207,6 +207,7 @@ export type ProjectsTable = {
   last_task_number: Generated<number>;
   icon: string | null;
   color: string | null;
+  task_tree_version: Generated<number>;
 };
 
 export type SavedViewsTable = {
@@ -371,6 +372,7 @@ export type TasksTable = {
   updated_at: Generated<string>;
   completed_at: string | null;
   number: number | null;
+  version: Generated<number>;
 };
 
 export type UsersTable = {
