@@ -237,6 +237,9 @@ const rules = {
   "DELETE /api/projects/:projectId/members/:userId": project("admin"),
   "GET /api/projects/:projectId/github/events": project("viewer"),
   "GET /api/projects/:projectId/webhook-endpoints": project("admin"),
+  // Webhook events of the project (?status=failed), and sending a failed GitHub event again.
+  "GET /api/projects/:projectId/webhook-events": project("admin"),
+  "POST /api/projects/:projectId/webhook-events/:eventId/retry": project("admin"),
   "POST /api/projects/:projectId/webhook-endpoints": project("admin"),
   "GET /api/projects/:projectId/notification-channels": project("admin"),
   "POST /api/projects/:projectId/notification-channels": project("admin"),

@@ -38,13 +38,20 @@ export type GenericWebhookPorts = {
     listByProjectId(projectId: string): Promise<WebhookEndpointRecord[]>;
   };
   webhookEvents: {
-    recordGenericTaskCreated(input: {
+    /**
+     * Keeps the event, once per endpoint and Idempotency-Key (none: always a new one). A repeat gives the event
+     * received before under that key: its status and the task it made.
+     */
+    receive(input: {
       eventId: string;
       projectId: string;
       source: string | null;
-      endpointId: string | null;
+      endpointId: string;
+      idempotencyKey: string | null;
       payload: Record<string, unknown>;
-    }): Promise<void>;
+    }): Promise<{ eventId: string; repeat: boolean; status: string; taskId: string | null }>;
+    markProcessed(eventId: string, taskId: string): Promise<void>;
+    markFailed(eventId: string, error: string): Promise<void>;
   };
   tasks: {
     /**
@@ -52,5 +59,6 @@ export type GenericWebhookPorts = {
      * "created" event, then automations, plugin hooks and the project's notification.
      */
     create(input: GenericWebhookTaskInput): Promise<Task>;
+    find(taskId: string): Promise<Task | null>;
   };
 };

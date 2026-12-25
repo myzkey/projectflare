@@ -30,15 +30,19 @@ function createPorts(
       listByProjectId: vi.fn(async () => options.projectEndpoints ?? []),
     },
     webhookEvents: {
-      recordGenericTaskCreated: vi.fn(async (input) => {
+      receive: vi.fn(async (input) => {
         events.push(input);
+        return { eventId: input.eventId, repeat: false, status: "queued", taskId: null };
       }),
+      markProcessed: vi.fn(async () => {}),
+      markFailed: vi.fn(async () => {}),
     },
     tasks: {
       create: vi.fn(async (input) => {
         tasks.push(input);
         return { id: "tsk_new", project_id: input.projectId, title: input.title } as Task;
       }),
+      find: vi.fn(async () => null),
     },
   };
 

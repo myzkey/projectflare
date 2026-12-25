@@ -55,6 +55,10 @@ import { createGitHubSyncPorts } from "../../infrastructure/database/repositorie
 import { createNotificationUseCasePorts } from "../../infrastructure/database/repositories/notification-repository";
 import { createProjectUseCasePorts } from "../../infrastructure/database/repositories/project-repository";
 import { createQueueFailureRepository } from "../../infrastructure/database/repositories/queue-failure-repository";
+import {
+  createWebhookEventRepository,
+  finishedWebhookStatuses,
+} from "../../infrastructure/database/repositories/webhook-event-repository";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
 import { createUserUseCasePorts } from "../../infrastructure/database/repositories/user-repository";
 import { createWebhookEndpointUseCasePorts } from "../../infrastructure/database/repositories/webhook-endpoint-repository";
@@ -119,11 +123,7 @@ import { onboardingRoutes } from "./onboarding-routes";
 import { announcementRoutes } from "./announcement-routes";
 import { systemUpdateRoutes } from "./system-update-routes";
 import { htmlResponse, json, jsonError } from "./responses";
-import {
-  findProjectIdForGitHubRepository,
-  listGitHubEvents,
-  recordQueuedGitHubEvent,
-} from "../../infrastructure/database/repositories/lookups";
+import { findProjectIdForGitHubRepository, listGitHubEvents } from "../../infrastructure/database/repositories/lookups";
 import { hasDatabase, withDatabase } from "../../infrastructure/database/database";
 import { readJsonObject, readOptionalJsonObject } from "./request-body";
 
@@ -142,6 +142,10 @@ export default {
     ctx.waitUntil(
       withDatabase(env, async (scoped) => {
         await resumeStalledAutomations(scoped).catch((error: unknown) => console.error(error));
+        // Finished webhook events are kept 30 days (a repeat within them is recognized), then deleted.
+        await createWebhookEventRepository(scoped)
+          .deleteFinishedBefore(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000))
+          .catch((error: unknown) => console.error(error));
         await runOverdueAutomations(scoped);
       }),
     );
@@ -220,6 +224,16 @@ export const coreRoutes = {
     json(await updateProject(request, env, params.projectId)),
   "GET /api/projects/:projectId/github/events": async ({ env, params }) =>
     json(await listGitHubEvents(env, params.projectId)),
+  "GET /api/projects/:projectId/webhook-events": async ({ env, params, url }) =>
+    json(
+      await createWebhookEventRepository(env).list(
+        params.projectId,
+        url.searchParams.get("status"),
+        Math.min(Math.max(Number(url.searchParams.get("limit")) || 50, 1), 200),
+      ),
+    ),
+  "POST /api/projects/:projectId/webhook-events/:eventId/retry": async ({ env, params }) =>
+    json(await retryWebhookEvent(env, params.projectId, params.eventId)),
   "GET /api/projects/:projectId/webhook-endpoints": async ({ env, params }) =>
     json(await listWebhookEndpoints(env, params.projectId)),
   "POST /api/projects/:projectId/webhook-endpoints": async ({ request, env, params }) =>
@@ -779,34 +793,39 @@ async function handleGitHubWebhook(request: Request, env: Env) {
   const repositoryFullName = payload.repository?.full_name || repositoryFullNameFromPayload(payload);
   const projectId =
     hasDatabase(env) && repositoryFullName ? await findProjectIdForGitHubRepository(env, repositoryFullName) : null;
-  const eventId = crypto.randomUUID();
 
-  await recordQueuedGitHubEvent(env, {
-    id: eventId,
+  // Once per delivery: GitHub's "Redeliver" of a finished one does nothing; of one that failed or is still
+  // queued, it is sent again (a manual way to recover).
+  const events = createWebhookEventRepository(env);
+  const received = await events.receive({
+    id: crypto.randomUUID(),
+    source: "github",
+    scope: "",
+    externalId: deliveryId,
     projectId,
     eventType: `${eventName}.${payload.action || "received"}`,
     payload: rawBody,
   });
-
-  const message: GitHubQueueMessage = {
-    type: "github.webhook",
-    eventId,
-    deliveryId,
-    eventName,
-    action: payload.action || null,
-    repositoryFullName,
-    payload,
-  };
-
-  if (env.PROJECTFLARE_QUEUE) {
-    await env.PROJECTFLARE_QUEUE.send(message);
-  } else {
-    await processGitHubQueueMessage(env, message);
+  const eventId = received.event?.id ?? crypto.randomUUID();
+  const finished = received.repeat && finishedWebhookStatuses.includes(received.event?.status ?? "");
+  if (!finished) {
+    if (received.repeat) await events.markQueued(eventId);
+    await sendGitHubEvent(env, {
+      type: "github.webhook",
+      eventId,
+      deliveryId,
+      eventName,
+      action: payload.action || null,
+      repositoryFullName,
+      // Without a database there is nowhere to read it back from.
+      ...(received.event ? {} : { payload }),
+    });
   }
 
   return {
     accepted: true,
     eventId,
+    duplicate: received.repeat,
     queued: Boolean(env.PROJECTFLARE_QUEUE),
     repositoryFullName,
     projectId,
@@ -814,36 +833,83 @@ async function handleGitHubWebhook(request: Request, env: Env) {
   };
 }
 
+/**
+ * To the queue, or handled at once without one. The message carries the event's id, not its payload (a queue
+ * message holds at most 128 KB): the consumer reads the payload from webhook_events.
+ */
+async function sendGitHubEvent(env: Env, message: GitHubQueueMessage) {
+  if (env.PROJECTFLARE_QUEUE) await env.PROJECTFLARE_QUEUE.send(message);
+  else await processGitHubQueueMessage(env, message);
+}
+
 async function processGitHubQueueMessage(env: Env, message: GitHubQueueMessage) {
-  await processGitHubWebhookUseCase(
-    {
-      eventId: message.eventId,
-      eventName: message.eventName,
-      repositoryFullName: message.repositoryFullName,
-      payload: message.payload,
-    },
-    createGitHubSyncPorts(
-      env,
-      (projectId, input) => notifyProject(env, projectId, input),
-      async (taskId, patch) => void (await updateTask(env, taskId, patch, webhookContext(message.eventId))),
-      async (input) =>
-        void (await createTask(
-          env,
-          input.projectId,
-          {
-            title: input.title,
-            description: input.description,
-            status: input.status,
-            // A closed issue makes a finished task (the done status also sets its completion time).
-            progress: input.done ? 100 : 0,
-            source: "github",
-            external_url: input.issueUrl,
-            github_issue_url: input.issueUrl,
-          },
-          webhookContext(message.eventId),
-        )),
-    ),
-  );
+  const events = createWebhookEventRepository(env);
+  const event = await events.find(message.eventId);
+  // Finished already (a redelivered message): nothing to do again.
+  if (event && finishedWebhookStatuses.includes(event.status)) return;
+  // Messages sent before payloads stayed in the database carry theirs.
+  const payload = message.payload ?? (event ? (JSON.parse(event.payload_json) as GitHubWebhookPayload) : null);
+  if (!payload) return;
+  try {
+    await processGitHubWebhookUseCase(
+      {
+        eventId: message.eventId,
+        eventName: message.eventName,
+        repositoryFullName: message.repositoryFullName,
+        payload,
+      },
+      createGitHubSyncPorts(
+        env,
+        (projectId, input) => notifyProject(env, projectId, input),
+        async (taskId, patch) => void (await updateTask(env, taskId, patch, webhookContext(message.eventId))),
+        async (input) =>
+          (
+            await createTask(
+              env,
+              input.projectId,
+              {
+                title: input.title,
+                description: input.description,
+                status: input.status,
+                // A closed issue makes a finished task (the done status also sets its completion time).
+                progress: input.done ? 100 : 0,
+                source: "github",
+                external_url: input.issueUrl,
+                github_issue_url: input.issueUrl,
+              },
+              webhookContext(message.eventId),
+            )
+          ).id,
+      ),
+    );
+  } catch (error) {
+    // Kept with the error, to be found and retried; thrown again for the queue's own retries.
+    await events.markFailed(message.eventId, error instanceof Error ? error.message : String(error));
+    throw error;
+  }
+}
+
+/** Sends a failed GitHub event of the project again, from its saved payload. */
+async function retryWebhookEvent(env: Env, projectId: string, eventId: string) {
+  const events = createWebhookEventRepository(env);
+  const event = await events.find(eventId);
+  if (!event || event.project_id !== projectId || event.source !== "github") {
+    throw new ApplicationError("webhook_event_not_found", 404);
+  }
+  if (event.status !== "failed") throw new ApplicationError("webhook_event_not_failed", 409);
+  const payload = JSON.parse(event.payload_json) as GitHubWebhookPayload;
+  const [eventName = "unknown"] = event.event_type.split(".");
+  await events.markQueued(eventId);
+  await sendGitHubEvent(env, {
+    type: "github.webhook",
+    eventId,
+    deliveryId: null,
+    eventName,
+    action: payload.action || null,
+    repositoryFullName: payload.repository?.full_name || repositoryFullNameFromPayload(payload),
+  }).catch((error: unknown) => console.error(error));
+  const after = await events.find(eventId);
+  return { queued: Boolean(env.PROJECTFLARE_QUEUE), status: after?.status ?? "queued", error: after?.error ?? null };
 }
 
 /** A change made by a webhook (GitHub, or a generic endpoint): no person, one operation per event. */
@@ -866,6 +932,7 @@ async function handleGenericWebhook(request: Request, env: Env, projectId: strin
         endpointOrProjectId: projectId,
         token: bearerTokenFromRequest(request),
         payload,
+        idempotencyKey: request.headers.get("idempotency-key"),
       },
       createGenericWebhookPorts(env, (input) =>
         createTask(

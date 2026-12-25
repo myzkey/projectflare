@@ -192,19 +192,24 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
           {endpointsLoading ? (
             loadingRows
           ) : endpoints.length ? (
-            <ItemList label={t("endpoints")}>
-              {endpoints.map((endpoint) => (
-                <ItemRow
-                  key={endpoint.id}
-                  title={endpoint.name}
-                  description={
-                    <Text size="xs" tone="subtle" mono={true} breakAnywhere={true}>
-                      {`${location.origin}/api/webhooks/generic/${endpoint.id}`}
-                    </Text>
-                  }
-                />
-              ))}
-            </ItemList>
+            <>
+              <Text size="xs" tone="subtle">
+                {t("idempotencyHint")}
+              </Text>
+              <ItemList label={t("endpoints")}>
+                {endpoints.map((endpoint) => (
+                  <ItemRow
+                    key={endpoint.id}
+                    title={endpoint.name}
+                    description={
+                      <Text size="xs" tone="subtle" mono={true} breakAnywhere={true}>
+                        {`${location.origin}/api/webhooks/generic/${endpoint.id}`}
+                      </Text>
+                    }
+                  />
+                ))}
+              </ItemList>
+            </>
           ) : (
             <EmptyState icon={<RadioTower />}>{t("emptyEndpoints")}</EmptyState>
           )}

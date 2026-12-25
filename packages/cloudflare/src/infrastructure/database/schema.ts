@@ -118,6 +118,15 @@ export type GithubIntegrationsTable = {
   updated_at: Generated<string>;
 };
 
+export type GithubIssueLinksTable = {
+  project_id: string;
+  issue_url: string;
+  task_id: string | null;
+  claimed_at: string;
+  issue_updated_at: string | null;
+  pull_request_updated_at: string | null;
+};
+
 export type GithubRepositoriesTable = {
   id: string;
   github_integration_id: string;
@@ -299,6 +308,7 @@ export type TaskCommentsTable = {
   body: string;
   created_at: Generated<string>;
   updated_at: Generated<string>;
+  external_id: string | null;
 };
 
 export type TaskDependenciesTable = {
@@ -426,6 +436,10 @@ export type WebhookEventsTable = {
   status: Generated<string>;
   created_at: Generated<string>;
   processed_at: string | null;
+  external_id: string | null;
+  scope: Generated<string>;
+  error: string | null;
+  task_id: string | null;
 };
 
 export type WikiPagesTable = {
@@ -497,6 +511,7 @@ export type Database = {
   automation_rules: AutomationRulesTable;
   automation_runs: AutomationRunsTable;
   github_integrations: GithubIntegrationsTable;
+  github_issue_links: GithubIssueLinksTable;
   github_repositories: GithubRepositoriesTable;
   inbox_notifications: InboxNotificationsTable;
   installed_plugins: InstalledPluginsTable;

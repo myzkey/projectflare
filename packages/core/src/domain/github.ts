@@ -23,8 +23,11 @@ export type GitHubWebhookPayload = {
     body?: string | null;
     html_url?: string;
     state?: string;
+    /** When the issue last changed: an event older than the last one applied is skipped. */
+    updated_at?: string;
   };
   comment?: {
+    id?: number;
     body?: string;
     html_url?: string;
     user?: { login?: string };
@@ -35,6 +38,7 @@ export type GitHubWebhookPayload = {
     html_url?: string;
     state?: string;
     merged?: boolean;
+    updated_at?: string;
   };
   sender?: { login?: string };
 };

@@ -8,7 +8,8 @@ export type GitHubQueueMessage = {
   eventName: string;
   action: string | null;
   repositoryFullName: string | null;
-  payload: GitHubWebhookPayload;
+  /** Only in messages sent before payloads stayed in webhook_events (a queue message holds at most 128 KB). */
+  payload?: GitHubWebhookPayload;
 };
 
 export type GenericWebhookQueueMessage = {
