@@ -37,7 +37,7 @@ import {
   listWebhookEndpointsUseCase,
 } from "@projectflare/core/application/usecases/manage-webhook-endpoints";
 import { processGitHubWebhookUseCase } from "@projectflare/core/application/usecases/process-github-webhook";
-import type { AttachmentOwnerType } from "@projectflare/core/domain/attachment";
+import { attachmentEtag, attachmentHeaders, type AttachmentOwnerType } from "@projectflare/core/domain/attachment";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { type GitHubWebhookPayload, repositoryFullNameFromPayload } from "@projectflare/core/domain/github";
 import type { NotificationChannel } from "@projectflare/core/domain/notification";
@@ -126,6 +126,7 @@ import { announcementRoutes } from "./announcement-routes";
 import { systemUpdateRoutes } from "./system-update-routes";
 import { htmlResponse, json, jsonError } from "./responses";
 import { findProjectIdForGitHubRepository, listGitHubEvents } from "../../infrastructure/database/repositories/lookups";
+import { maxBodyBytes, withLimitedBody } from "./request-limits";
 import { hasDatabase, withDatabase } from "../../infrastructure/database/database";
 import { readJsonObject, readOptionalJsonObject } from "./request-body";
 
@@ -157,12 +158,13 @@ export default {
   },
 };
 
-async function handleFetch(request: Request, env: Env): Promise<Response> {
-  const url = new URL(request.url);
+async function handleFetch(incoming: Request, env: Env): Promise<Response> {
+  const url = new URL(incoming.url);
   const path = url.pathname;
 
   try {
     // Awaited, so an unexpected error is answered below like any other.
+    const request = await withLimitedBody(incoming, maxBodyBytes(path));
     if (path === "/mcp") return await handleMcpRequest(request, env);
     if (!path.startsWith("/api/")) {
       if (env.ASSETS) return env.ASSETS.fetch(request);
@@ -183,7 +185,7 @@ async function handleFetch(request: Request, env: Env): Promise<Response> {
   } catch (error) {
     if (error instanceof ApplicationError) return jsonError(error.code, error.status, error.details);
     // The details stay in the log (they can describe the database); the answer gives an id to find them by.
-    const requestId = request.headers.get("cf-ray") ?? crypto.randomUUID();
+    const requestId = incoming.headers.get("cf-ray") ?? crypto.randomUUID();
     console.error(`request ${requestId} failed`, error);
     return json({ error: "internal_error", requestId }, 500);
   }
@@ -349,7 +351,8 @@ export const coreRoutes = {
     json(await listAttachments(env, "wiki_page", params.pageId)),
   "POST /api/wiki/:pageId/attachments": async ({ request, env, access, params }) =>
     json(await uploadAttachment(request, env, access.user, "wiki_page", params.pageId), 201),
-  "GET /api/attachments/:attachmentId/content": async ({ env, params }) => attachmentContent(env, params.attachmentId),
+  "GET /api/attachments/:attachmentId/content": async ({ request, env, params }) =>
+    attachmentContent(request, env, params.attachmentId),
 } satisfies RouteHandlers;
 
 /** The handler of every route in the access table: the compiler checks that none is missing. */
@@ -758,7 +761,6 @@ async function uploadAttachment(
       ownerId,
       filename: file.name,
       contentType: file.type || "application/octet-stream",
-      byteSize: file.size,
       body: await file.arrayBuffer(),
       createdByUserId: user.id,
     },
@@ -766,14 +768,19 @@ async function uploadAttachment(
   );
 }
 
-async function attachmentContent(env: Env, attachmentId: string) {
+async function attachmentContent(request: Request, env: Env, attachmentId: string) {
+  // The caller's access was checked just now: a copy the browser kept may be shown again.
+  if (request.headers.get("if-none-match")?.includes(attachmentEtag(attachmentId))) {
+    return new Response(null, {
+      status: 304,
+      headers: { etag: attachmentEtag(attachmentId), "cache-control": "private, no-cache" },
+    });
+  }
   const content = await getAttachmentContentUseCase(attachmentId, createAttachmentUseCasePorts(env));
   return new Response(content.body, {
     headers: {
-      "content-type": content.contentType,
+      ...attachmentHeaders(content.attachment, content.contentType),
       "content-length": String(content.byteSize),
-      "cache-control": "private, max-age=31536000, immutable",
-      "content-disposition": `inline; filename="${content.attachment.filename.replaceAll('"', "")}"`,
     },
   });
 }

@@ -194,7 +194,10 @@ describe("ProjectFlare worker", () => {
     expect(await contentResponse.arrayBuffer()).toHaveProperty("byteLength", 4);
 
     const videoForm = new FormData();
-    videoForm.set("file", new File([new Uint8Array([0, 0, 0, 24])], "clip.mp4", { type: "video/mp4" }));
+    videoForm.set(
+      "file",
+      new File([new TextEncoder().encode("\0\0\0\x18ftypisom")], "clip.mp4", { type: "video/mp4" }),
+    );
 
     const videoResponse = await worker.fetch(
       new Request("http://localhost/api/tasks/tsk_ui/attachments", {

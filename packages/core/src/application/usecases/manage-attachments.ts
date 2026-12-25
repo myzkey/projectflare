@@ -1,8 +1,8 @@
 import {
   type Attachment,
   type AttachmentOwnerType,
-  assertMediaAttachment,
   attachmentObjectKey,
+  checkAttachment,
   type PublicAttachment,
   publicAttachment,
 } from "../../domain/attachment";
@@ -14,14 +14,15 @@ export async function uploadAttachmentUseCase(
     ownerType: AttachmentOwnerType;
     ownerId: string;
     filename: string;
+    /** What the uploader says it is; what is stored is the type its content has. */
     contentType: string;
-    byteSize: number;
-    body: ReadableStream | ArrayBuffer;
+    body: ArrayBuffer;
     createdByUserId: string | null;
   },
   ports: AttachmentUseCasePorts,
 ): Promise<PublicAttachment> {
-  assertMediaAttachment(input.contentType, input.byteSize);
+  const contentType = checkAttachment(input.contentType, new Uint8Array(input.body));
+  const byteSize = input.body.byteLength;
   const owner = await ports.attachments.findOwner(input.ownerType, input.ownerId);
   if (!owner) throw new ApplicationError("attachment_owner_not_found", 404);
 
@@ -40,8 +41,8 @@ export async function uploadAttachmentUseCase(
     project_id: owner.project_id,
     object_key: objectKey,
     filename: input.filename.trim() || "upload",
-    content_type: input.contentType,
-    byte_size: input.byteSize,
+    content_type: contentType,
+    byte_size: byteSize,
     attachable_type: input.ownerType,
     attachable_id: input.ownerId,
     created_by_user_id: input.createdByUserId,
@@ -50,8 +51,8 @@ export async function uploadAttachmentUseCase(
 
   await ports.storage.put(objectKey, {
     body: input.body,
-    contentType: input.contentType,
-    byteSize: input.byteSize,
+    contentType,
+    byteSize,
   });
   await ports.attachments.create(attachment);
   return publicAttachment(attachment);
