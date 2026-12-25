@@ -14,7 +14,7 @@ export type FormProps = {
   "aria-label"?: string;
   ref?: Ref<HTMLFormElement>;
   /** After any field changes (typing, choosing), e.g. to keep a draft. */
-  onInput?(): void;
+  onInput?(event: FormEvent<HTMLFormElement>): void;
 };
 
 export function Form({ children, onSubmit, onInput, ref, layout = "stack", align = "start", gap, ...rest }: FormProps) {
@@ -30,7 +30,7 @@ export function Form({ children, onSubmit, onInput, ref, layout = "stack", align
         gapClass[gap ?? (layout === "row" ? "sm" : "md")],
       )}
       onSubmit={onSubmit}
-      onInput={onInput ? () => onInput() : undefined}
+      onInput={onInput}
     >
       {children}
     </form>

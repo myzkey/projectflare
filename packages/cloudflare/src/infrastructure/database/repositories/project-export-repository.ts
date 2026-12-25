@@ -38,6 +38,11 @@ const kinds: Record<ProjectExportKind, { query(db: Db, projectId: string): Query
     query: (db, projectId) => db.selectFrom("task_categories").selectAll().where("project_id", "=", projectId),
     id: "id",
   },
+  task_templates: {
+    query: (db, projectId) => db.selectFrom("task_templates").selectAll().where("project_id", "=", projectId),
+    id: "id",
+    order: ["position", "id"],
+  },
   labels: {
     query: (db, projectId) =>
       db

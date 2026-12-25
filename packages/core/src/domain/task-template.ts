@@ -1,0 +1,64 @@
+import { ApplicationError } from "./errors";
+import { normalizePriority, type TaskPriority } from "./task";
+
+/**
+ * Starting values for the new task form, kept per project: a title, a Markdown description, a priority, a category
+ * and tags. Only what is the same each time: no assignee, milestone or dates.
+ */
+export type TaskTemplate = {
+  id: string;
+  project_id: string;
+  name: string;
+  title: string;
+  description: string;
+  priority: TaskPriority | null;
+  category_id: string | null;
+  /** The category's name, for showing it (read with the template). */
+  category_name?: string | null;
+  tags: string[];
+  position: number;
+  created_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TaskTemplateFields = Pick<
+  TaskTemplate,
+  "name" | "title" | "description" | "priority" | "category_id" | "tags"
+>;
+
+const maxTags = 20;
+
+export function checkTemplateName(value: unknown) {
+  const name = typeof value === "string" ? value.trim() : "";
+  if (!name) throw new ApplicationError("template_name_required", 400);
+  if (name.length > 60) throw new ApplicationError("template_name_too_long", 400);
+  return name;
+}
+
+/** Kept as typed, so a prefix such as "Bug: " leaves its space for what follows; only blank becomes empty. */
+export function checkTemplateTitle(value: unknown) {
+  const title = typeof value === "string" && value.trim() ? value.trimStart() : "";
+  if (title.length > 200) throw new ApplicationError("template_title_too_long", 400);
+  return title;
+}
+
+export function checkTemplateDescription(value: unknown) {
+  const description = typeof value === "string" ? value : "";
+  if (description.length > 50_000) throw new ApplicationError("template_description_too_long", 400);
+  return description;
+}
+
+export function checkTemplatePriority(value: unknown): TaskPriority | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (normalizePriority(value) !== value) throw new ApplicationError("template_priority_invalid", 400);
+  return value as TaskPriority;
+}
+
+/** Tags as a list or "a, b": trimmed, without duplicates, at most 20. */
+export function checkTemplateTags(value: unknown): string[] {
+  const items = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
+  const tags = [...new Set(items.map((item) => String(item).trim()).filter(Boolean))];
+  if (tags.length > maxTags) throw new ApplicationError("template_too_many_tags", 400);
+  return tags;
+}

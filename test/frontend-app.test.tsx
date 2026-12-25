@@ -720,6 +720,83 @@ describe("React app", () => {
     );
   });
 
+  it("fills a new task from a template, asking before it replaces typed input", async () => {
+    const bug = {
+      id: "tpl_bug",
+      project_id: "prj_1",
+      name: "Bug report",
+      title: "Bug: ",
+      description: "## Steps",
+      priority: "urgent",
+      category_id: "cat_product",
+      category_name: "Product",
+      tags: ["bug", "triage"],
+      position: 1,
+    };
+    overrides = { "/api/projects/prj_1/task-templates": [bug] };
+    window.history.replaceState(null, "", "/projects/mvp/tasks/new");
+    render(<App />);
+
+    const template = await screen.findByRole("combobox", { name: "Template" });
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Status" })).toHaveProperty("value", "todo"));
+    // On an untouched form, choosing one fills it at once.
+    fireEvent.input(template, { target: { value: "tpl_bug" } });
+    fireEvent.change(template, { target: { value: "tpl_bug" } });
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Task title" })).toHaveProperty("value", "Bug: "));
+    expect(screen.queryByRole("button", { name: "Replace" })).toBeNull();
+    fireEvent.change(screen.getByRole("combobox", { name: "Template" }), { target: { value: "" } });
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Task title" })).toHaveProperty("value", ""));
+    fireEvent.input(screen.getByRole("textbox", { name: "Task title" }), { target: { value: "Typed" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Template" }), { target: { value: "tpl_bug" } });
+    // Something was typed: it asks first.
+    fireEvent.click(await screen.findByRole("button", { name: "Replace" }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Task title" })).toHaveProperty("value", "Bug: "));
+    expect(window.location.search).toBe("?template=tpl_bug");
+    expect(screen.getByRole("combobox", { name: "Priority" })).toHaveProperty("value", "urgent");
+    expect(screen.getByRole("combobox", { name: "Category" })).toHaveProperty("value", "Product");
+    expect(screen.getByRole("textbox", { name: "Tags" })).toHaveProperty("value", "bug, triage");
+
+    // A link with ?template= opens the form filled.
+    cleanup();
+    window.history.replaceState(null, "", "/projects/mvp/tasks/new?template=tpl_bug");
+    render(<App />);
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "Task title" })).toHaveProperty("value", "Bug: "));
+  });
+
+  it("saves a task as a template from its menu", async () => {
+    const posted: unknown[] = [];
+    overrides = {
+      "/api/projects/prj_1/task-templates": [],
+      "POST /api/projects/prj_1/task-templates": (init?: RequestInit) => {
+        posted.push(JSON.parse(String(init?.body ?? "{}")));
+        return { id: "tpl_new", name: "Design React shell", tags: [] };
+      },
+    };
+    window.history.replaceState(null, "", "/projects/mvp/board?task=tsk_1");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Design React shell" });
+    fireEvent.click(within(panel).getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Save as template" }));
+    const dialog = await screen.findByRole("dialog", { name: "Save as template" });
+    expect(within(dialog).getByRole("textbox", { name: "Template name" })).toHaveProperty(
+      "value",
+      "Design React shell",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(posted).toEqual([
+        expect.objectContaining({
+          name: "Design React shell",
+          title: "Design React shell",
+          priority: "high",
+          categoryId: "cat_product",
+          tags: ["react", "ui"],
+        }),
+      ]),
+    );
+  });
+
   it("explains the due-soon filter and offers fit and today on the Gantt chart", async () => {
     render(<App />);
 

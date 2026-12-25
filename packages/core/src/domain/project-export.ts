@@ -18,6 +18,7 @@ export const projectExportKinds = [
   "wiki_revisions",
   "attachments",
   "automations",
+  "task_templates",
 ] as const;
 
 export type ProjectExportKind = (typeof projectExportKinds)[number];

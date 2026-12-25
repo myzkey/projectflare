@@ -53,6 +53,7 @@ export function createD1TaskCategoryRepository(env: Env): TaskCategoryRepository
       const { db, batch } = database(env);
       await batch([
         db.updateTable("tasks").set({ category_id: null }).where("category_id", "=", categoryId),
+        db.updateTable("task_templates").set({ category_id: null }).where("category_id", "=", categoryId),
         db.deleteFrom("task_categories").where("id", "=", categoryId),
       ]);
     },

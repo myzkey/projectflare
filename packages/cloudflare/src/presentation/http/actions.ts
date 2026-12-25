@@ -55,6 +55,15 @@ import {
   updateTaskCategoryUseCase,
 } from "@projectflare/core/application/usecases/manage-task-categories";
 import { createTaskCategoryUseCasePorts } from "../../infrastructure/database/repositories/task-category-repository";
+import {
+  createTaskTemplateUseCase,
+  deleteTaskTemplateUseCase,
+  listTaskTemplatesUseCase,
+  reorderTaskTemplatesUseCase,
+  type TaskTemplateInput,
+  updateTaskTemplateUseCase,
+} from "@projectflare/core/application/usecases/manage-task-templates";
+import { createTaskTemplateUseCasePorts } from "../../infrastructure/database/repositories/task-template-repository";
 import { createD1ProjectExportRepository } from "../../infrastructure/database/repositories/project-export-repository";
 import { taskTimelineUseCase } from "@projectflare/core/application/usecases/task-history";
 import { createD1TaskHistoryRepository } from "../../infrastructure/database/repositories/task-history-repository";
@@ -412,6 +421,52 @@ export async function updateTaskCategory(env: Env, projectId: string, categoryId
 
 export async function deleteTaskCategory(env: Env, projectId: string, categoryId: string) {
   await deleteTaskCategoryUseCase({ projectId, categoryId }, createTaskCategoryUseCasePorts(env));
+}
+
+/** The project's task templates, in their order. */
+export async function listTaskTemplates(env: Env, projectId: string) {
+  return listTaskTemplatesUseCase(projectId, createTaskTemplateUseCasePorts(env));
+}
+
+function templateInput(input: unknown): TaskTemplateInput {
+  const body = (input ?? {}) as Record<string, unknown>;
+  const pick = (...keys: string[]) => {
+    const key = keys.find((name) => Object.hasOwn(body, name));
+    return key ? body[key] : undefined;
+  };
+  return {
+    name: pick("name"),
+    title: pick("title"),
+    description: pick("description"),
+    priority: pick("priority"),
+    categoryId: pick("categoryId", "category_id"),
+    tags: pick("tags"),
+  };
+}
+
+export async function createTaskTemplate(env: Env, user: { id: string } | null, projectId: string, input: unknown) {
+  return createTaskTemplateUseCase(
+    { projectId, userId: user?.id ?? null, ...templateInput(input) },
+    createTaskTemplateUseCasePorts(env),
+  );
+}
+
+export async function updateTaskTemplate(env: Env, projectId: string, templateId: string, input: unknown) {
+  return updateTaskTemplateUseCase(
+    { projectId, templateId, ...templateInput(input) },
+    createTaskTemplateUseCasePorts(env),
+  );
+}
+
+export async function deleteTaskTemplate(env: Env, projectId: string, templateId: string) {
+  await deleteTaskTemplateUseCase({ projectId, templateId }, createTaskTemplateUseCasePorts(env));
+}
+
+export async function reorderTaskTemplates(env: Env, projectId: string, input: unknown) {
+  return reorderTaskTemplatesUseCase(
+    { projectId, ids: ((input ?? {}) as { ids?: unknown }).ids },
+    createTaskTemplateUseCasePorts(env),
+  );
 }
 
 /** The project export's manifest: its format, the app and schema it comes from, and the counts. */

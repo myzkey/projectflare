@@ -25,6 +25,7 @@ import {
   useSaveTask,
   useStatusLabel,
   useTaskStatuses,
+  useTaskTemplates,
   useTasks,
 } from "@/entities/task";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
@@ -50,6 +51,10 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const [statusParam] = useQueryState("status");
   // "Duplicate" opens it with ?from=<task id>: a new task that starts as a copy of that one.
   const [fromParam] = useQueryState("from");
+  // A project template fills a new task (?template=<id>, or chosen at the top of the form).
+  const [templateParam, setTemplateParam] = useQueryState("template");
+  const { templates } = useTaskTemplates(props.taskId ? null : props.projectId);
+  const template = templates.find((item) => item.id === templateParam) ?? null;
   // The quick add's "Open the full form" brings the title typed there.
   const [titleParam] = useQueryState("title");
   const task = props.taskId ? (tasks.find((candidate) => candidate.id === props.taskId) ?? null) : null;
@@ -61,6 +66,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
     status: statuses.some((status) => status.id === statusParam) ? statusParam : null,
     parentTaskId: parentParam,
     title: titleParam,
+    template,
     copySuffix: t("copySuffix"),
   });
   // Unsaved input is kept as a draft and offered back on the next visit; restoring it starts the form again.
@@ -76,13 +82,31 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
     read: () =>
       formRef.current ? readTaskFormValues(formRef.current, description.current ?? values.description) : null,
   });
-  const restoreDraft = () => {
-    const next = draft.restore();
-    if (!next) return;
+  const loadValues = (next: TaskFormValues) => {
     description.current = next.description;
+    typed.current = false;
     setCategory(null);
     setEdited({});
     setRestored((current) => ({ values: next, version: (current?.version ?? 0) + 1 }));
+  };
+  const restoreDraft = () => {
+    const next = draft.restore();
+    if (next) loadValues(next);
+  };
+  // Choosing a template over what was typed asks first.
+  const typed = useRef(false);
+  const [replacing, setReplacing] = useState<string | null>(null);
+  const applyTemplate = (id: string) => {
+    void setTemplateParam(id || null);
+    const chosen = templates.find((item) => item.id === id) ?? null;
+    loadValues(
+      initialTaskValues({
+        template: chosen,
+        firstStatus: statuses[0]?.id,
+        status: values.status,
+        parentTaskId: parentParam,
+      }),
+    );
   };
   const rows = useMemo(() => flattenTasks(tasks), [tasks]);
   const blocked = useMemo(() => selfAndDescendants(task, tasks), [task, tasks]);
@@ -113,9 +137,14 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
       </div>
       <Panel icon={task ? <Pencil /> : <Plus />} title={task ? t("editTask") : t("newTask")}>
         <Form
-          key={`${task?.id ?? source?.id ?? "new"}-${statuses.length}-${restored?.version ?? 0}`}
+          key={`${task?.id ?? source?.id ?? "new"}-${template?.id ?? ""}-${statuses.length}-${restored?.version ?? 0}`}
           ref={formRef}
-          onInput={draft.changed}
+          onInput={(event) => {
+            // Choosing a template is not typing.
+            if ((event.target as HTMLSelectElement).name === "template") return;
+            typed.current = true;
+            draft.changed();
+          }}
           onSubmit={(event) => {
             event.preventDefault();
             if (dueError) return;
@@ -150,6 +179,50 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
               {t(draft.recovery.conflict ? "draftFoundConflict" : "draftFound", {
                 date: formatTime(new Date(draft.recovery.draft.updatedAt).toISOString(), locale),
               })}
+            </Toast>
+          )}
+          {!task && templates.length > 0 && (
+            <Field label={t("template")}>
+              <Select
+                name="template"
+                value={template?.id ?? ""}
+                onChange={(event) => {
+                  const id = event.currentTarget.value;
+                  if (typed.current) setReplacing(id);
+                  else applyTemplate(id);
+                }}
+              >
+                <option value="">{t("noTemplate")}</option>
+                {templates.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          {replacing !== null && (
+            <Toast
+              tone="warning"
+              actions={
+                <>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      applyTemplate(replacing);
+                      setReplacing(null);
+                    }}
+                  >
+                    {t("replace")}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setReplacing(null)}>
+                    {commonT("cancel")}
+                  </Button>
+                </>
+              }
+            >
+              {t("replaceWithTemplate")}
             </Toast>
           )}
           <Field label={t("taskTitle")}>

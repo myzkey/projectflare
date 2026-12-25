@@ -1,4 +1,4 @@
-import type { Task } from "@/shared/api";
+import type { Task, TaskTemplate } from "@/shared/api";
 
 /** What the task form starts with, field by field, as its inputs hold them. */
 export type TaskFormValues = {
@@ -31,6 +31,8 @@ export type InitialValuesInput = {
   status?: string | null;
   /** ?parent= ("Add subtask"). */
   parentTaskId?: string | null;
+  /** A project template's starting values for a new task (title, description, priority, category, tags). */
+  template?: TaskTemplate | null;
   /** ?title= (the quick add's "Open the full form"): a new task's title. */
   title?: string | null;
   /** Put after a copied title, such as " (copy)". */
@@ -72,19 +74,20 @@ export function initialTaskValues(input: InitialValuesInput): TaskFormValues {
       parentTaskId: input.parentTaskId || copied.parentTaskId,
     };
   }
+  const template = input.template;
   return {
-    title: input.title ?? "",
-    description: "",
+    title: input.title || template?.title || "",
+    description: template?.description ?? "",
     status,
-    priority: "medium",
+    priority: template?.priority || "medium",
     assigneeUserId: "",
     assigneeName: "",
-    categoryName: "",
+    categoryName: template?.category_name ?? "",
     startsOn: "",
     dueOn: "",
     milestoneName: "",
     parentTaskId: input.parentTaskId ?? "",
-    tags: "",
+    tags: template?.tags.join(", ") ?? "",
     progress: 0,
   };
 }
