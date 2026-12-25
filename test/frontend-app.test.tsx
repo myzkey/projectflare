@@ -1130,6 +1130,48 @@ describe("React app", () => {
     expect(screen.queryByRole("heading", { name: "Architecture" })).toBeNull();
   });
 
+  it("starts a new wiki page from a built-in template, chosen or from ?template=", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/wiki?mode=new");
+    render(<App />);
+
+    const template = await screen.findByRole("combobox", { name: "Template" });
+    expect(
+      within(template)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual([
+      "Blank",
+      "Meeting notes",
+      "ADR (decision record)",
+      "Procedure",
+      "Retrospective",
+      "Specification",
+      "Incident report",
+    ]);
+    fireEvent.change(template, { target: { value: "retrospective" } });
+    const title = screen.getByRole("textbox", { name: "Page title" }) as HTMLInputElement;
+    expect(title.value).toMatch(/^Retrospective \d{4}-\d{2}-\d{2}$/);
+    await waitFor(() =>
+      expect(document.querySelector<HTMLInputElement>('input[name="body_markdown"]')?.value).toContain(
+        "## What went well",
+      ),
+    );
+    // Typing makes it the user's page: the choice goes away.
+    fireEvent.change(title, { target: { value: "Retro, sprint 12" } });
+    expect(screen.queryByRole("combobox", { name: "Template" })).toBeNull();
+
+    cleanup();
+    window.history.replaceState(null, "", "/projects/mvp/wiki?mode=new&template=adr");
+    render(<App />);
+    expect(await screen.findByRole("combobox", { name: "Template" })).toHaveProperty("value", "adr");
+    expect(screen.getByRole("textbox", { name: "Page title" })).toHaveProperty("value", "ADR: ");
+    cleanup();
+    window.history.replaceState(null, "", "/projects/mvp/wiki?mode=new&template=unknown");
+    render(<App />);
+    expect(await screen.findByRole("combobox", { name: "Template" })).toHaveProperty("value", "");
+    expect(screen.getByRole("textbox", { name: "Page title" })).toHaveProperty("value", "");
+  });
+
   it("shows the MCP endpoint as text and opens the token form on demand", async () => {
     overrides = { "/api/workspaces/ws_demo/api-tokens": [] };
     window.history.replaceState(null, "", "/account");
