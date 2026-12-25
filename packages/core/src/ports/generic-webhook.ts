@@ -9,17 +9,17 @@ export type WebhookEndpointRecord = {
   enabled: number;
 };
 
-export type GenericTaskCreatedMessage = {
-  type: "generic.task.created";
+/** A task a webhook asks for, as the payload and the endpoint's mapping give it. */
+export type GenericWebhookTaskInput = {
+  /** The webhook event's id: the change's operation in the task history. */
+  eventId: string;
   projectId: string;
-  taskId: string;
-  source: string | null;
-};
-
-export type ProjectNotificationInput = {
   title: string;
-  body: string;
-  source: string;
+  description?: string;
+  priority: string;
+  dueOn?: string;
+  source: string | null;
+  externalUrl?: string;
 };
 
 export type GenericWebhookPorts = {
@@ -47,12 +47,10 @@ export type GenericWebhookPorts = {
     }): Promise<void>;
   };
   tasks: {
-    create(task: Task): Promise<void>;
-  };
-  queue: {
-    enqueueGenericTaskCreated(message: GenericTaskCreatedMessage): Promise<boolean>;
-  };
-  notifications: {
-    notifyProject(projectId: string, input: ProjectNotificationInput): Promise<void>;
+    /**
+     * Creates the task as the app does: in one of the project's statuses (the first, none being given), with a
+     * "created" event, then automations, plugin hooks and the project's notification.
+     */
+    create(input: GenericWebhookTaskInput): Promise<Task>;
   };
 };

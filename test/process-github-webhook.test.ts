@@ -51,7 +51,7 @@ function createPorts(
       listByGitHubIssueUrl: vi.fn(async () => (task ? [task] : [])),
       createFromIssue: vi.fn(async (input) => {
         createdTasks.push(input);
-        task = { id: input.id, project_id: input.projectId, title: input.title, status: input.status };
+        task = { id: "tsk_issue", project_id: input.projectId, title: input.title, status: input.status };
       }),
       update: vi.fn(async (id, patch) => {
         updatedTasks.push({ id, ...patch });
@@ -111,7 +111,8 @@ describe("processGitHubWebhookUseCase", () => {
     expect(createdTasks).toContainEqual(
       expect.objectContaining({ projectId: "project_1", title: "Fix sync", status: "st_backlog", done: false }),
     );
-    expect(notifications).toContainEqual(expect.objectContaining({ title: "GitHub issue synced" }));
+    // Created as any task (its own "Task created" notification): no second one here.
+    expect(notifications).toEqual([]);
     expect(processedEvents).toContainEqual({ eventId: "event_1", status: "processed" });
   });
 

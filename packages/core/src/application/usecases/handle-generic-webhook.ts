@@ -1,5 +1,5 @@
 import { ApplicationError } from "../../domain/errors";
-import { createTask, normalizePriority } from "../../domain/task";
+import { normalizePriority } from "../../domain/task";
 import { parseWebhookMapping, stringFrom } from "../../domain/webhook";
 import type { GenericWebhookPorts } from "../../ports/generic-webhook";
 
@@ -14,41 +14,26 @@ export async function handleGenericWebhookUseCase(input: HandleGenericWebhookInp
   const projectId = endpoint.project_id;
 
   const mapping = parseWebhookMapping(endpoint.mapping_json || null);
-  const task = createTask({
-    id: ports.ids.create(),
+  const source = stringFrom(input.payload.source) ?? mapping.source;
+  const eventId = ports.ids.create();
+  await ports.webhookEvents.recordGenericTaskCreated({
+    eventId,
+    projectId,
+    source,
+    endpointId: endpoint.id,
+    payload: input.payload,
+  });
+  // The same path as a task made in the app: history, automations, hooks and one notification.
+  const task = await ports.tasks.create({
+    eventId,
     projectId,
     title: stringFrom(input.payload.title) ?? "Untitled webhook task",
     description: stringFrom(input.payload.description),
     priority: normalizePriority(stringFrom(input.payload.priority) || mapping.defaultPriority),
     dueOn: stringFrom(input.payload.dueDate) ?? stringFrom(input.payload.due_on),
-    source: stringFrom(input.payload.source) ?? mapping.source,
+    source,
     externalUrl: stringFrom(input.payload.externalUrl) ?? stringFrom(input.payload.external_url),
-    now: ports.clock.now(),
   });
-
-  await ports.webhookEvents.recordGenericTaskCreated({
-    eventId: ports.ids.create(),
-    projectId,
-    source: task.source,
-    endpointId: endpoint.id,
-    payload: input.payload,
-  });
-  await ports.tasks.create(task);
-
-  const queued = await ports.queue.enqueueGenericTaskCreated({
-    type: "generic.task.created",
-    projectId,
-    taskId: task.id,
-    source: task.source,
-  });
-
-  if (!queued) {
-    await ports.notifications.notifyProject(projectId, {
-      title: "Webhook task created",
-      body: `${task.title} was created from ${task.source || "generic webhook"}.`,
-      source: "generic_webhook",
-    });
-  }
 
   return { accepted: true, task };
 }

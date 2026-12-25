@@ -7,16 +7,17 @@ import type {
 } from "@projectflare/core/ports/github-sync";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { createD1TaskRepository, numberedTaskInsert } from "./task-repository";
+import { createD1TaskRepository } from "./task-repository";
 
 /**
- * `updateTask` changes a task as the app does (history, completion, automations); the Worker passes it in, so
- * GitHub changes take the same path as every other change.
+ * `createTask` and `updateTask` make and change a task as the app does (history, completion, automations, hooks);
+ * the Worker passes them in, so GitHub changes take the same path as every other change.
  */
 export function createGitHubSyncPorts(
   env: Env,
   notifyProject: (projectId: string, input: GitHubNotificationInput) => Promise<void>,
   updateTask: (taskId: string, patch: GitHubTaskPatch) => Promise<void>,
+  createTask: (input: GitHubTaskCreateInput) => Promise<void>,
 ): GitHubSyncPorts {
   return {
     ids: {
@@ -33,7 +34,7 @@ export function createGitHubSyncPorts(
     },
     tasks: {
       listByGitHubIssueUrl: (issueUrl) => listTasksByGitHubIssueUrl(env, issueUrl),
-      createFromIssue: (input) => createTaskFromGitHubIssue(env, input),
+      createFromIssue: createTask,
       update: updateTask,
     },
     comments: {
@@ -94,26 +95,4 @@ async function listTasksByGitHubIssueUrl(env: Env, issueUrl: string): Promise<Gi
     .select(["id", "project_id", "title", "status"])
     .where("github_issue_url", "=", issueUrl)
     .execute();
-}
-
-async function createTaskFromGitHubIssue(env: Env, input: GitHubTaskCreateInput): Promise<void> {
-  if (!hasDatabase(env)) return;
-
-  const { db, batch } = database(env);
-  // Numbered in its project like every task (PF-142).
-  await batch(
-    numberedTaskInsert(db, {
-      id: input.id,
-      project_id: input.projectId,
-      title: input.title,
-      description: input.description,
-      status: input.status,
-      priority: "medium",
-      progress: input.done ? 100 : 0,
-      completed_at: input.done ? new Date().toISOString() : null,
-      source: "github",
-      external_url: input.issueUrl,
-      github_issue_url: input.issueUrl,
-    }),
-  );
 }

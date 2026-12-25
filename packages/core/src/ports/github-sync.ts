@@ -9,7 +9,6 @@ export type GitHubTaskRecord = {
 };
 
 export type GitHubTaskCreateInput = {
-  id: string;
   projectId: string;
   title: string;
   description: string;
@@ -49,6 +48,10 @@ export type GitHubSyncPorts = {
   tasks: {
     /** Every task linked to the issue (one per project at most, through issue sync, but links can be added by hand). */
     listByGitHubIssueUrl(issueUrl: string): Promise<GitHubTaskRecord[]>;
+    /**
+     * Creates the task as the app does: a "created" event, then automations, plugin hooks and the project's
+     * notification.
+     */
     createFromIssue(input: GitHubTaskCreateInput): Promise<void>;
     /** Changes the task as any other change: recorded in its history, completion and automations included. */
     update(taskId: string, patch: GitHubTaskPatch): Promise<void>;
