@@ -109,6 +109,9 @@ export function TaskList(props: {
         <TableHeaderCell width="xs" sort={sortBy("due")}>
           {t("field.due")}
         </TableHeaderCell>
+        <TableHeaderCell width="sm" hideWhenNarrow="md">
+          {t("field.category")}
+        </TableHeaderCell>
         <TableHeaderCell width="lg" hideWhenNarrow="md">
           {t("field.tags")}
         </TableHeaderCell>
@@ -181,6 +184,13 @@ export function TaskList(props: {
               </TableCell>
               <TableCell>
                 <DueDate value={task.due_on} state={dueState(task)} />
+              </TableCell>
+              <TableCell hideWhenNarrow="md" card={false} title={task.category_name || undefined}>
+                {task.category_name ? (
+                  <TagList items={[]} category={{ name: task.category_name, color: task.category_color }} />
+                ) : (
+                  <TablePlaceholder />
+                )}
               </TableCell>
               <TableCell hideWhenNarrow="md" card={false} title={task.tags.join(", ") || undefined}>
                 {task.tags.length ? <TagList items={task.tags} oneLine={true} /> : <TablePlaceholder />}
