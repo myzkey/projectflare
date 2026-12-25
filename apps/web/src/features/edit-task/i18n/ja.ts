@@ -9,4 +9,8 @@ export const editTaskJa = {
   draftFoundConflict: "{{date}} の保存されていない入力があります。その後タスクがほかの人に更新されています。",
   restoreDraft: "入力を復元",
   discardDraft: "破棄",
+  template: "テンプレート",
+  noTemplate: "使わない",
+  replaceWithTemplate: "入力中の内容をテンプレートの値で置き換えますか？",
+  replace: "置き換える",
 } as const;

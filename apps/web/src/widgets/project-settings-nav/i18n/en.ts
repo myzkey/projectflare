@@ -9,6 +9,7 @@ export const projectSettingsNavEn = {
     general: "General",
     milestones: "Milestones",
     categories: "Categories",
+    templates: "Templates",
     members: "Members",
     integrations: "Integrations",
     plugins: "Plugins",

@@ -85,6 +85,11 @@ import {
   createTaskCategory,
   updateTaskCategory,
   deleteTaskCategory,
+  listTaskTemplates,
+  createTaskTemplate,
+  updateTaskTemplate,
+  deleteTaskTemplate,
+  reorderTaskTemplates,
   projectExportRows,
   updateTaskComment,
   listTaskDependencies,
@@ -252,6 +257,18 @@ export const coreRoutes = {
     json(await createTaskCategory(env, params.projectId, await request.json()), 201),
   "PATCH /api/projects/:projectId/categories/:categoryId": async ({ request, env, params }) =>
     json(await updateTaskCategory(env, params.projectId, params.categoryId, await request.json())),
+  "GET /api/projects/:projectId/task-templates": async ({ env, params }) =>
+    json(await listTaskTemplates(env, params.projectId)),
+  "POST /api/projects/:projectId/task-templates": async ({ request, env, access, params }) =>
+    json(await createTaskTemplate(env, access.user, params.projectId, await request.json()), 201),
+  "PUT /api/projects/:projectId/task-templates/order": async ({ request, env, params }) =>
+    json(await reorderTaskTemplates(env, params.projectId, await request.json())),
+  "PATCH /api/projects/:projectId/task-templates/:templateId": async ({ request, env, params }) =>
+    json(await updateTaskTemplate(env, params.projectId, params.templateId, await request.json())),
+  "DELETE /api/projects/:projectId/task-templates/:templateId": async ({ env, params }) => {
+    await deleteTaskTemplate(env, params.projectId, params.templateId);
+    return new Response(null, { status: 204 });
+  },
   "DELETE /api/projects/:projectId/categories/:categoryId": async ({ env, params }) => {
     await deleteTaskCategory(env, params.projectId, params.categoryId);
     return new Response(null, { status: 204 });

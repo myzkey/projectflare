@@ -30,6 +30,7 @@ import {
   ChevronUp,
   Copy,
   CopyPlus,
+  FileStack,
   Link2,
   Maximize2,
   Paperclip,
@@ -41,6 +42,7 @@ import { AttachmentGrid, attachmentNs, useAttachments, useUploadAttachments } fr
 import { usePermissions } from "@/entities/project";
 import { flattenTasks, taskNs, useTasks } from "@/entities/task";
 import { CommentForm, useDropIntoComment } from "@/features/add-comment";
+import { manageTaskTemplatesNs, TaskTemplateDialog } from "@/features/manage-task-templates";
 import type { Task } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { isPageShortcut, notify, usePersonalSetting } from "@/shared/lib";
@@ -390,35 +392,57 @@ function TaskSteps({
 /** ⋯: edit (E), copy the link, copy the key; with `openPage`, opening the page first on phones. */
 function TaskMenu(props: { task: Task; canEdit: boolean; onEdit(): void; onOpenPage?(): void }) {
   const { t } = useAppTranslation(taskDetailNs);
+  const { t: templateT } = useAppTranslation(manageTaskTemplatesNs);
   const { task } = props;
   const key = task.task_key;
+  const [savingTemplate, setSavingTemplate] = useState(false);
   return (
-    <ActionMenu
-      label={t("moreActions")}
-      items={[
-        ...(props.onOpenPage
-          ? [{ label: t("openPage"), icon: <Maximize2 />, onSelect: props.onOpenPage, phoneOnly: true }]
-          : []),
-        ...(props.canEdit
-          ? [
-              { label: t("edit"), icon: <Pencil />, shortcut: "E", onSelect: props.onEdit },
-              {
-                label: t("duplicate"),
-                icon: <CopyPlus />,
-                onSelect: () =>
-                  navigate(
-                    { view: "newTask", projectId: task.project_id, taskId: null },
-                    { search: `?from=${encodeURIComponent(task.id)}` },
-                  ),
-              },
-            ]
-          : []),
-        { label: t("copyLink"), icon: <Link2 />, onSelect: () => copyTaskLink(task, t("linkCopied")) },
-        ...(key
-          ? [{ label: t("copyKey", { key }), icon: <Copy />, onSelect: () => copyText(key, t("keyCopied", { key })) }]
-          : []),
-      ]}
-    />
+    <>
+      {savingTemplate && (
+        <TaskTemplateDialog
+          projectId={task.project_id}
+          open={true}
+          onClose={() => setSavingTemplate(false)}
+          heading={templateT("fromTaskTitle")}
+          initial={{
+            name: task.title.slice(0, 60),
+            title: task.title,
+            description: task.description ?? "",
+            priority: task.priority,
+            category_id: task.category_id,
+            category_name: task.category_name,
+            tags: task.tags,
+          }}
+        />
+      )}
+      <ActionMenu
+        label={t("moreActions")}
+        items={[
+          ...(props.onOpenPage
+            ? [{ label: t("openPage"), icon: <Maximize2 />, onSelect: props.onOpenPage, phoneOnly: true }]
+            : []),
+          ...(props.canEdit
+            ? [
+                { label: t("edit"), icon: <Pencil />, shortcut: "E", onSelect: props.onEdit },
+                {
+                  label: t("duplicate"),
+                  icon: <CopyPlus />,
+                  onSelect: () =>
+                    navigate(
+                      { view: "newTask", projectId: task.project_id, taskId: null },
+                      { search: `?from=${encodeURIComponent(task.id)}` },
+                    ),
+                },
+                { label: templateT("fromTaskTitle"), icon: <FileStack />, onSelect: () => setSavingTemplate(true) },
+              ]
+            : []),
+          { label: t("copyLink"), icon: <Link2 />, onSelect: () => copyTaskLink(task, t("linkCopied")) },
+          ...(key
+            ? [{ label: t("copyKey", { key }), icon: <Copy />, onSelect: () => copyText(key, t("keyCopied", { key })) }]
+            : []),
+        ]}
+      />
+    </>
   );
 }
 

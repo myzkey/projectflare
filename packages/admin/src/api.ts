@@ -33,6 +33,8 @@ import type {
   ProjectExportManifest,
   Milestone,
   TaskCategory,
+  TaskTemplate,
+  TaskTemplateBody,
   ProjectExportPage,
   TaskStatusDefinition,
   WebhookEndpoint,
@@ -74,6 +76,14 @@ function deleteJson<T>(path: string): Promise<T> {
 function postJson<T>(path: string, body: unknown): Promise<T> {
   return requestJson<T>(path, {
     method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(camelCaseKeys(body)),
+  });
+}
+
+function putJson<T>(path: string, body: unknown): Promise<T> {
+  return requestJson<T>(path, {
+    method: "PUT",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(camelCaseKeys(body)),
   });
@@ -243,6 +253,18 @@ export const api = {
   /** Removes a category; its tasks stay, in no category. */
   deleteCategory: (projectId: string, categoryId: string) =>
     deleteJson<void>(`/api/projects/${projectId}/categories/${categoryId}`),
+  /** The project's task templates, in their order. */
+  taskTemplates: (projectId: string) => requestJson<TaskTemplate[]>(`/api/projects/${projectId}/task-templates`),
+  createTaskTemplate: (projectId: string, body: TaskTemplateBody & { name: string }) =>
+    postJson<TaskTemplate>(`/api/projects/${projectId}/task-templates`, body),
+  /** Changes a template; what is left out stays. */
+  updateTaskTemplate: (projectId: string, templateId: string, body: TaskTemplateBody) =>
+    patchJson<TaskTemplate>(`/api/projects/${projectId}/task-templates/${templateId}`, body),
+  deleteTaskTemplate: (projectId: string, templateId: string) =>
+    deleteJson<void>(`/api/projects/${projectId}/task-templates/${templateId}`),
+  /** Puts the templates in this order (every one of them, once). */
+  reorderTaskTemplates: (projectId: string, ids: string[]) =>
+    putJson<TaskTemplate[]>(`/api/projects/${projectId}/task-templates/order`, { ids }),
   /** What a project export holds: format, versions, the kinds of rows and their counts. Project admins only. */
   projectExport: (projectId: string) => requestJson<ProjectExportManifest>(`/api/projects/${projectId}/export`),
   /** One page of a project export's rows of a kind. */

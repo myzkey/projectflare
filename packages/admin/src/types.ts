@@ -363,6 +363,29 @@ export type TaskCategory = {
   task_count?: number;
 };
 
+/** Starting values for the new task form, kept per project (`/api/projects/:projectId/task-templates`). */
+export type TaskTemplate = {
+  id: string;
+  project_id: string;
+  name: string;
+  title: string;
+  description: string;
+  priority: string | null;
+  category_id: string | null;
+  category_name?: string | null;
+  tags: string[];
+  position: number;
+};
+
+export type TaskTemplateBody = {
+  name?: string;
+  title?: string;
+  description?: string;
+  priority?: string | null;
+  category_id?: string | null;
+  tags?: string[];
+};
+
 /** What a project export holds (`GET /api/projects/:projectId/export`). */
 export type ProjectExportManifest = {
   format: string;

@@ -12,4 +12,8 @@ export const editTaskEn = {
   draftFoundConflict: "You have unsaved input from {{date}}. The task has been changed by someone else since.",
   restoreDraft: "Restore input",
   discardDraft: "Discard",
+  template: "Template",
+  noTemplate: "None",
+  replaceWithTemplate: "Replace what you have typed with the template's values?",
+  replace: "Replace",
 } as const satisfies TranslationOf<typeof editTaskJa>;

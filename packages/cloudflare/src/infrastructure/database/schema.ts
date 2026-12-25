@@ -320,6 +320,21 @@ export type TaskStatusesTable = {
   updated_at: Generated<string>;
 };
 
+export type TaskTemplatesTable = {
+  id: string;
+  project_id: string;
+  name: string;
+  title: Generated<string>;
+  description: Generated<string>;
+  priority: string | null;
+  category_id: string | null;
+  tags_json: Generated<string>;
+  position: Generated<number>;
+  created_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 export type TasksTable = {
   id: string;
   project_id: string;
@@ -465,6 +480,7 @@ export type Database = {
   task_labels: TaskLabelsTable;
   task_milestones: TaskMilestonesTable;
   task_statuses: TaskStatusesTable;
+  task_templates: TaskTemplatesTable;
   tasks: TasksTable;
   users: UsersTable;
   webhook_endpoints: WebhookEndpointsTable;

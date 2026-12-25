@@ -55,3 +55,4 @@ export { DueDate } from "./ui/due-date";
 export { TaskChips } from "./ui/task-chips";
 export { milestonesKey, useMilestoneMutations, useMilestones } from "./api/milestone-queries";
 export { categoriesKey, useCategories, useCategoryMutations } from "./api/category-queries";
+export { taskTemplatesKey, useTaskTemplateMutations, useTaskTemplates } from "./api/template-queries";
