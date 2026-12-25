@@ -350,6 +350,15 @@ async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: E
         body: `A ${message.body.source || "generic"} webhook created a task.`,
         source: "generic_webhook",
       });
+    } else if (message.body.type === "automation.overdue_scan") {
+      // The scan goes on where the previous pass stopped; a failure retries this page onwards.
+      try {
+        await runOverdueAutomations(env, new Date(), { today: message.body.today, after: message.body.after });
+      } catch (error) {
+        console.error(error);
+        message.retry({ delaySeconds: Math.min(300, 15 * 2 ** message.attempts) });
+        continue;
+      }
     } else if (message.body.type === "automation.evaluate") {
       try {
         await evaluateAutomations(env, message.body);

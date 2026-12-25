@@ -28,4 +28,15 @@ export type AutomationQueueMessage = {
   ruleId?: string;
 };
 
-export type ProjectFlareQueueMessage = GitHubQueueMessage | GenericWebhookQueueMessage | AutomationQueueMessage;
+/** The overdue scan of one day, going on after the last task (by due date, then id) the previous pass sent. */
+export type AutomationOverdueScanMessage = {
+  type: "automation.overdue_scan";
+  today: string;
+  after: { dueOn: string; id: string };
+};
+
+export type ProjectFlareQueueMessage =
+  | GitHubQueueMessage
+  | GenericWebhookQueueMessage
+  | AutomationQueueMessage
+  | AutomationOverdueScanMessage;

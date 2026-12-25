@@ -179,20 +179,52 @@ export async function resumeStalledAutomations(env: Env, now = new Date()) {
   }
 }
 
-/** Cron: evaluates overdue rules for open tasks past their due date (once per task and due date). */
-export async function runOverdueAutomations(env: Env, now = new Date()) {
+/** How many overdue tasks are read at a time, and how many one pass sends before it goes on in a queue message. */
+export const overdueScanLimits = { pageSize: 500, perPass: 5000 };
+
+/**
+ * Cron: evaluates overdue rules for open tasks past their due date (once per task and due date: the runs
+ * record it). Every such task is reached: pages go on from the last task sent (due date, then id). With a
+ * queue, a pass sends at most `perPass` tasks and leaves the rest to a scan message that goes on from there;
+ * without one, it evaluates every task inline.
+ */
+export async function runOverdueAutomations(
+  env: Env,
+  now = new Date(),
+  from: { today: string; after: { dueOn: string; id: string } } | null = null,
+  limits = overdueScanLimits,
+) {
   if (!hasDatabase(env)) return;
   const automations = createD1AutomationRepository(env);
-  const today = now.toISOString().slice(0, 10);
-  for (const task of await automations.listOverdueTasks(today, 500)) {
-    const trigger: AutomationTriggerInput = { kind: "overdue", dueOn: task.due_on };
-    const message: AutomationQueueMessage = {
+  const today = from?.today ?? now.toISOString().slice(0, 10);
+  const queue = env.PROJECTFLARE_QUEUE;
+  let after = from?.after ?? null;
+  let sent = 0;
+  for (;;) {
+    if (queue && sent >= limits.perPass && after) {
+      await queue.send({ type: "automation.overdue_scan", today, after });
+      return;
+    }
+    const tasks = await automations.listOverdueTasks(today, limits.pageSize, after);
+    const messages = tasks.map((task): AutomationQueueMessage => ({
       type: "automation.evaluate",
       projectId: task.project_id,
       taskId: task.id,
-      trigger,
-    };
-    if (env.PROJECTFLARE_QUEUE) await env.PROJECTFLARE_QUEUE.send(message);
-    else await evaluateAutomations(env, message).catch((error: unknown) => console.error(error));
+      trigger: { kind: "overdue", dueOn: task.due_on } satisfies AutomationTriggerInput,
+    }));
+    if (queue) {
+      // A queue takes at most 100 messages a batch.
+      for (let start = 0; start < messages.length; start += 100) {
+        await queue.sendBatch(messages.slice(start, start + 100).map((body) => ({ body })));
+      }
+    } else {
+      for (const message of messages) {
+        await evaluateAutomations(env, message).catch((error: unknown) => console.error(error));
+      }
+    }
+    sent += tasks.length;
+    const last = tasks.at(-1);
+    if (!last || tasks.length < limits.pageSize) return;
+    after = { dueOn: last.due_on, id: last.id };
   }
 }
