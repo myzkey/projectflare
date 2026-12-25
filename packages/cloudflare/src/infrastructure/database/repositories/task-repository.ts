@@ -3,7 +3,7 @@ import { taskKeyOf } from "@projectflare/core/domain/project";
 import type { Task, TaskStatusDefinition } from "@projectflare/core/domain/task";
 import type { TaskRepository, TaskUseCasePorts } from "@projectflare/core/ports/tasks";
 import { type Insertable, sql as sqlQuery } from "kysely";
-import { type Database, database, hasDatabase, sqlNow, type SqlDatabase } from "../database";
+import { type Database, database, hasDatabase, sqlList, sqlNow, type SqlDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 
 type TaskRow = Omit<Task, "tags"> & {
@@ -66,7 +66,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
     },
     listByProjectIds: async (projectIds, filter) => {
       if (!hasDatabase(env) || !projectIds.length) return [];
-      let query = tasks().where("t.project_id", "in", projectIds);
+      let query = tasks().where("t.project_id", "in", sqlList(sql().dialect, projectIds));
       if (filter.assigneeUserId) query = query.where("t.assignee_user_id", "=", filter.assigneeUserId);
       // A status that is no longer defined counts as open, as on the board.
       if (filter.openOnly) query = query.where((eb) => eb.or([eb("s.is_done", "is", null), eb("s.is_done", "=", 0)]));
@@ -97,7 +97,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
             )
             .as("overdue"),
         ])
-        .where("t.project_id", "in", projectIds)
+        .where("t.project_id", "in", sqlList(sql().dialect, projectIds))
         // A status that is no longer defined counts as open, as on the board.
         .where((eb) => eb.or([eb("s.is_done", "is", null), eb("s.is_done", "=", 0)]))
         .groupBy("t.project_id")

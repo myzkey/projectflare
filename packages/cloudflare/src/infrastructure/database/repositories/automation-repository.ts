@@ -1,7 +1,7 @@
 import type { AutomationAction, AutomationRule } from "@projectflare/core/domain/automation";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { sql as sqlQuery } from "kysely";
-import { database, hasDatabase, sqlNow } from "../database";
+import { database, hasDatabase, sqlList, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
 
 type RuleRow = {
@@ -265,7 +265,7 @@ export function createD1AutomationRepository(env: Env) {
         .where("t.due_on", "<", today)
         .where("s.is_done", "=", 0)
         .where("s.is_archived", "=", 0)
-        .where("t.project_id", "in", projectIds);
+        .where("t.project_id", "in", sqlList(database(env).dialect, projectIds));
       if (after) {
         query = query.where((eb) =>
           eb.or([

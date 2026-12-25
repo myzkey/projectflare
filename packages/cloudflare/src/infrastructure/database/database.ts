@@ -5,7 +5,15 @@
  * Repositories write one query set with Kysely. Where the dialects differ they branch on `dialect`, and atomic
  * writes use `batch` (a D1 batch, or a Postgres transaction): D1 has no interactive transactions.
  */
-import { type Compilable, type CompiledQuery, Kysely, PostgresDialect, type QueryResult } from "kysely";
+import {
+  type Compilable,
+  type CompiledQuery,
+  Kysely,
+  PostgresDialect,
+  type QueryResult,
+  type RawBuilder,
+  sql,
+} from "kysely";
 import type { Env } from "../cloudflare/env";
 import { D1Dialect, d1Result, d1Statement } from "./d1-dialect";
 import type { Database } from "./schema";
@@ -20,6 +28,29 @@ export type SqlDatabase = {
   batch(queries: (Compilable | CompiledQuery)[]): Promise<QueryResult<unknown>[]>;
   close(): Promise<void>;
 };
+
+/** D1 binds at most 100 parameters to one statement, in a batch too. */
+export const maxSqlParameters = 100;
+
+/**
+ * A list of values for `IN`, bound as one JSON parameter however long it is (D1 takes 100 parameters a
+ * statement): `.where("t.project_id", "in", sqlList(dialect, projectIds))`.
+ */
+export function sqlList(dialect: SqlDialectName, values: readonly string[]): RawBuilder<string> {
+  const json = JSON.stringify(values);
+  return dialect === "postgres"
+    ? sql<string>`(SELECT value FROM json_array_elements_text(CAST(${json} AS json)))`
+    : sql<string>`(SELECT value FROM json_each(${json}))`;
+}
+
+/** Rows split so that each insert binds at most 100 parameters (a row binds one per column, plus `extra`). */
+export function sqlRowChunks<T extends object>(rows: readonly T[], extra = 0): T[][] {
+  const columns = Math.max(1, ...rows.map((row) => Object.keys(row).length));
+  const perChunk = Math.max(1, Math.floor((maxSqlParameters - extra) / columns));
+  const chunks: T[][] = [];
+  for (let start = 0; start < rows.length; start += perChunk) chunks.push(rows.slice(start, start + perChunk));
+  return chunks;
+}
 
 const compiled = (query: Compilable | CompiledQuery): CompiledQuery => ("compile" in query ? query.compile() : query);
 
