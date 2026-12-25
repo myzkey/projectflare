@@ -1,0 +1,89 @@
+# CSV Import (design)
+
+Design for issue #44: bring tasks in from a generic CSV file, with a preview, per-row checks and protection against importing the same file twice. This memo settles the open questions; the work itself is tracked in issue #73.
+
+Scope: a generic CSV and ProjectFlare's own `tasks.csv` (from the project export) only. No converters for particular services (Jira, Backlog, Redmine…), no comments, attachments or history, no scheduled or repeated imports. Restoring a ProjectFlare backup to another instance (`docs/implementation-plan.md`, phase 5) is a different feature with a different format.
+
+## Decisions
+
+### 1. Parsing happens in the browser
+
+The page reads the file, parses it, shows the preview and sends the checked rows in chunks. The Worker never holds the whole file, so its CPU and memory limits do not bound the file size.
+
+- A small RFC 4180 reader of our own, the counterpart of `csvCell` in `features/export-project/model/build-project-export.ts`: quoted fields, `""` inside quotes, CRLF or LF, a leading BOM. No new dependency.
+- The file must be UTF-8 (with or without BOM). A file that is not valid UTF-8 is refused with a message that says to save it as "CSV UTF-8". Shift_JIS from older Excel is not decoded: `TextDecoder("shift_jis")` works in browsers, but guessing the encoding is unreliable, so we ask instead of guessing.
+- Empty lines are skipped. A row with more cells than the header is an error for that row.
+
+### 2. Column mapping
+
+Fields: title (required), description, status, priority, assignee, category, milestone, tags, start date, due date.
+
+- The page guesses the mapping from the header row. It matches the export's own names (`title`, `status`, `assignee`, `priority`, `starts_on`, `due_on`, `milestone`, `category`, `tags`) and common English and Japanese names (`Name`/`Summary`/`件名`/`タイトル`, `Due`/`期限`/`期限日`, `Assignee`/`担当者`…), ignoring case and spaces.
+- Each field has a select ("Not imported" or a column), so the guess can be changed. Columns not mapped are ignored. The export's `key`, `progress`, `parent`, `created_at`, `updated_at` and `completed_at` are not imported (see 5 and 7 for `key`).
+- Values: dates as `YYYY-MM-DD` or `YYYY/MM/DD` (a time part is dropped); priority as `low`/`medium`/`high`/`urgent` or `低`/`中`/`高`/`緊急`; tags split on commas (the export's format) and trimmed; status, category and milestone by name (case-insensitive) or id; assignee by e-mail, then by display name among the project's members.
+
+### 3. Checking: dry run on the server
+
+`POST /api/projects/:projectId/tasks/import` with `{ dryRun: true, rows: [...] }` returns, for each row, `ok` or a list of errors with a code and the field (`title_required`, `status_not_found`, `assignee_not_member`, `date_invalid`, `priority_invalid`, `milestone_not_found`, `title_too_long`…). Nothing is written.
+
+The preview shows the first rows and every row with an error, and the counts. Rows with errors can be left out, and the rest imported. The page checks the format itself first (dates, required title) so most mistakes show at once, but the server's check is the one that counts: names are resolved against the project as it is then.
+
+The same endpoint without `dryRun` checks again and writes. A row that fails then (for example, a status deleted in between) is reported and not written; the others in the chunk are written.
+
+### 4. References that do not exist
+
+| Field     | Not found                                                                                                                 |
+| --------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Status    | Error. Statuses are the project's workflow; making one from a typo would be worse than stopping. Empty: the first status. |
+| Assignee  | Error. Only members can be assigned; inviting people is not part of an import. Empty: unassigned.                         |
+| Category  | Created, as task create and update already do by name (`resolveTaskCategoryId`). The preview says which will be new.      |
+| Milestone | Created with no date, as `resolveTaskMilestoneId` does. The preview says which will be new.                               |
+| Priority  | Error for a value it does not know. Empty: medium.                                                                        |
+
+### 5. Importing the same file twice
+
+No new table or column. Two checks, both reported in the dry run:
+
+- **A `key` column that matches a task of this project** (a project's own export imported back into it): the row is skipped as "already exists". Keys from another project's export do not match, so those rows are imported as new tasks.
+- **A row with the same title and due date (or the same title without a due date) as a task already in the project, or as an earlier row of the file**: a warning, not an error. Such rows are left out by default, and a checkbox includes them.
+
+Option (a), a stored hash of each row, needs a table and still misses a file that was edited a little. Option (b), an import id on `tasks`, needs a column. The warning catches the common case (the same file twice) and leaves the decision to the person, who can see the rows.
+
+Each import has an id made by the page. It goes into the audit log entry and into `task_events` as the `operation_id` of the created tasks, so an import can be found and its tasks listed afterwards.
+
+### 6. Size and chunks
+
+- At most 5,000 rows per file; a larger file is refused before the preview, with the count.
+- The page sends 100 rows per request. The server creates them in one D1 batch, one `INSERT` per task, so D1's limit on bound parameters per statement is never reached. Each chunk is a transaction of its own.
+- The page shows progress by chunk. If a request fails (network, 5xx), the page stops and offers "Resume". Chunks already written are not sent again, because the page keeps which chunks succeeded. If the page is closed during an import, opening the file again and importing re-runs the duplicate check of 5, which shows the rows already imported.
+- Rows keep the file's order: within a chunk, and chunk by chunk, so task numbers follow the file.
+
+### 7. Parents and dependencies
+
+Not imported in the first version. They depend on the order of the rows and on keys that do not exist yet. A later version could map the export's `parent` column after all rows are written.
+
+### 8. Permissions and audit
+
+- Editors and above (`project("editor")` in the route table). A read-only API token is refused.
+- One audit log entry per import: action `tasks.imported`, with the import id, the file name, the counts (created, skipped, failed) and the new categories and milestones. Not one entry per task.
+- Each task has `source = "import"`, and its `created` event in `task_events` has source `import`, which is already an allowed value.
+- Automations run for imported tasks as for tasks created in the UI, because an import is a create. The audit entry says so, and the preview warns when the project has active rules on task creation.
+
+## API
+
+```
+POST /api/projects/:projectId/tasks/import
+{ "importId": "…", "dryRun": true, "rows": [{ "line": 2, "title": "…", "status": "…", … }] }
+
+200 { "rows": [{ "line": 2, "result": "ok" | "error" | "skipped" | "warning", "errors": [{ "field": "status", "code": "status_not_found" }], "taskId": "…" }],
+      "newCategories": ["…"], "newMilestones": ["…"] }
+```
+
+`line` is the row's line in the file, so messages can point at it. The response's order is the request's.
+
+## Tests
+
+- The CSV reader: quotes, `""`, CRLF and LF, BOM, empty lines, ragged rows, and a round trip with `tasksCsv` from the export.
+- Column guessing, from the export's header and from common English and Japanese headers.
+- API on D1 and PostgreSQL: dry run writes nothing; each error code; categories and milestones created; a project's own keys skipped; a chunk with a failing row writes the others; editor only; one audit entry.
+- E2E: choose a file, change a mapping, see an error row, leave it out, import, see the tasks.
