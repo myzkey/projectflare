@@ -258,7 +258,7 @@ packages/cloudflare/src/presentation/http/member-routes.ts  # HTTP for members a
 ```
 
 - Every `/api` route is one key, `"METHOD /path/:param"`, in the access table, with its rule. Handlers are maps under the same keys (`coreRoutes` in `worker.ts`, `memberRoutes`, `tokenRoutes`, `historyRoutes`, `inboxRoutes`), and the compiler checks that every route has a handler. Handlers get their parameters by name, decoded.
-- The router signs the user in, then `authorizeApiRoute` matches the route and checks its rule before any handler runs. Routes are deny-by-default: a route without a rule answers 404. The health check and the GitHub and generic webhooks are answered before sign-in: they check a signature or token of their own.
+- The router signs the user in, then matches the route and checks its rule before any handler runs (MCP tools do the same through `authorizeApiRoute`). Routes are deny-by-default: a route without a rule answers 404. The health check and the GitHub and generic webhooks are answered before sign-in: they check a signature or token of their own.
 - A project is invisible (404) to people outside it; a role that is too low gets 403.
 - A user's name is set from Cloudflare Access when they first sign in; after that it is theirs to change on `/account` (`PATCH /api/me`), and later sign-ins keep it.
 - Finer rules (only owners touch owners, keep one owner, only organization admins invite people into the organization) live in the use cases, so they hold for any caller.

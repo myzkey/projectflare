@@ -51,4 +51,4 @@ Arguments are checked against each tool's published schema before the tool runs:
 
 ## Audit
 
-Every write tool call, successful or refused, is recorded in `audit_logs` with `source = 'mcp'`, the token id, the tool name and an operation id. Organization admins can read the log at `GET /api/workspaces/:id/audit-logs?source=mcp`. Creating and revoking tokens is audited too.
+Every write tool call, successful or refused, is recorded in `audit_logs` with `source = 'mcp'`, the token id, the tool name and an operation id. Organization admins can read the log at `GET /api/workspaces/:id/audit-logs?source=mcp`. Creating and revoking tokens is audited too, as are changes of members and integrations (see [security.md](security.md#audit-log)).

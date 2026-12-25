@@ -1,0 +1,53 @@
+# Security
+
+What ProjectFlare checks, where, and what it leaves to whoever runs it. To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+
+## Requests
+
+| Check                                                                                 | Where                                     | Refused with                  |
+| ------------------------------------------------------------------------------------- | ----------------------------------------- | ----------------------------- |
+| Body size, before it is parsed: 33 MiB for an upload, 2 MiB for a webhook, else 4 MiB | `presentation/http/request-limits.ts`     | `413 request_too_large`       |
+| Changes sent by another site (`Sec-Fetch-Site`, or `Origin` without it)               | `presentation/http/request-guards.ts`     | `403 cross_site_request`      |
+| `Content-Type`: JSON, or `multipart/form-data` for an upload                          | the same                                  | `415 unsupported_media_type`  |
+| Requests per minute and caller                                                        | the same, with the `RATE_LIMITER` binding | `429 rate_limited`            |
+| Who may call the route                                                                | `presentation/http/access-control.ts`     | `403`, or `404` for outsiders |
+
+- A script that sends no `Origin` and no `Sec-Fetch-Site` header works as before, but has to send `Content-Type: application/json`.
+- The rate limit is 600 requests a minute for each user, and for each address that calls webhooks or `/mcp`. Cloudflare counts it per location and approximately: it stops floods, it is not a quota. Change it under `[[ratelimits]]` in `wrangler.toml`; without that table nothing is limited.
+- The app's files get their headers, with a Content-Security-Policy, from `apps/web/public/_headers`. Scripts of other sites do not run, Cloudflare Web Analytics' automatic script included; add its host to `script-src` and `connect-src` to use it.
+
+## Attachments
+
+- Images (PNG, JPEG, GIF, WebP, AVIF, HEIC) and videos (MP4, QuickTime, WebM) are accepted. The type is read from the file's content, and that type is stored. SVG is refused, since it can carry scripts.
+- Files are served from the app's own origin after the project's access check, with `nosniff` and a CSP that sandboxes them. Files stored before types were checked are downloaded instead of opened, unless their type is in the list; SVGs still show inside pages.
+- The browser asks the server again before it shows a kept copy, so someone removed from a project no longer sees its files.
+
+## GitHub
+
+- A repository can be linked to projects of one organization only. To move it, link it in the first organization without a project, then link it in the other.
+- A webhook changes the project its repository is linked to. A pull request also moves the tasks of issues it links to in other projects of the same organization, never in another organization.
+- `GITHUB_WEBHOOK_SECRET` is one secret for the whole installation. Whoever knows it can send events for any linked repository, so give it only to people you trust with all of them.
+
+## Webhooks and Notifications Sent Out
+
+- URLs must be `https`, with a public host name: no IP address, `localhost`, or internal name (`.local`, `.internal`, …). They are checked when saved and when sent.
+- Redirects are not followed. A `302` or `303` counts as delivered (Google Apps Script answers so); a `301`, `307` or `308` as failed: enter the new URL.
+- After it is saved, a notification channel's URL is shown by its host only. An automation's webhook URL is shown to the project's admins, and exports hold only its host.
+- To change a leaked webhook token or channel URL, make a new one and delete the old one under **Integrations**. Deleting works at once.
+
+## Audit Log
+
+Organization admins read it at `GET /api/workspaces/:id/audit-logs`. It records, with who did it and whether it was refused:
+
+- the first owner, invitations (sent, accepted, revoked), roles, and members added or removed
+- API tokens created and revoked, and every MCP write
+- plugins, GitHub links, webhook endpoints, notification channels and automations changed
+- projects created, changed and exported, and system updates requested
+
+It holds ids and roles, never tokens, URLs or addresses. Reading is not recorded. Refused sign-ins and API tokens are only in the Worker's log, because anyone can cause them. The routes are listed in `presentation/http/route-audit.ts`.
+
+## Left to You
+
+- Cloudflare Access: its policy, session length and cookie settings. Set the cookie to `HttpOnly` and `SameSite=Lax` or stricter as a second line behind the cross-site check.
+- Losing access: a person removed in Access can no longer sign in, but their API tokens work until you remove them from the organization or revoke the tokens, because `/mcp` is reached without Access.
+- Worker secrets: set them with `wrangler secret put`, never in `wrangler.toml`.
