@@ -71,19 +71,14 @@ async function syncGitHubIssue(projectId: string, payload: GitHubWebhookPayload,
 
   const status = statusForGitHub(statuses, state, null) ?? statusForGitHub(statuses, "open", null);
   if (!status) return;
+  // Notified as any new task ("Task created"), once.
   await ports.tasks.createFromIssue({
-    id: ports.ids.create(),
     projectId,
     title,
     description,
     status,
     done: Boolean(statuses.find((candidate) => candidate.id === status)?.is_done),
     issueUrl,
-  });
-  await ports.notifications.notifyProject(projectId, {
-    title: "GitHub issue synced",
-    body: title,
-    source: "github",
   });
 }
 

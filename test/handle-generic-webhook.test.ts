@@ -1,20 +1,23 @@
 import { describe, expect, it, vi } from "vitest";
 import { handleGenericWebhookUseCase } from "../packages/core/src/application/usecases/handle-generic-webhook";
 import { ApplicationError } from "../packages/core/src/domain/errors";
-import type { GenericWebhookPorts, WebhookEndpointRecord } from "../packages/core/src/ports/generic-webhook";
+import type { Task } from "../packages/core/src/domain/task";
+import type {
+  GenericWebhookPorts,
+  GenericWebhookTaskInput,
+  WebhookEndpointRecord,
+} from "../packages/core/src/ports/generic-webhook";
 
 function createPorts(
   endpoint: WebhookEndpointRecord | null,
-  options: { queue?: boolean; tokenValid?: boolean; projectEndpoints?: WebhookEndpointRecord[] } = {},
+  options: { tokenValid?: boolean; projectEndpoints?: WebhookEndpointRecord[] } = {},
 ) {
-  const tasks: unknown[] = [];
-  const events: unknown[] = [];
-  const notifications: unknown[] = [];
-  const queueMessages: unknown[] = [];
+  const tasks: GenericWebhookTaskInput[] = [];
+  const events: { eventId: string }[] = [];
 
   const ports: GenericWebhookPorts = {
     ids: {
-      create: vi.fn(() => `id_${tasks.length + events.length + queueMessages.length + 1}`),
+      create: vi.fn(() => `id_${tasks.length + events.length + 1}`),
     },
     clock: {
       now: vi.fn(() => "2026-06-11T00:00:00.000Z"),
@@ -32,28 +35,18 @@ function createPorts(
       }),
     },
     tasks: {
-      create: vi.fn(async (task) => {
-        tasks.push(task);
-      }),
-    },
-    queue: {
-      enqueueGenericTaskCreated: vi.fn(async (message) => {
-        queueMessages.push(message);
-        return options.queue ?? false;
-      }),
-    },
-    notifications: {
-      notifyProject: vi.fn(async (_projectId, input) => {
-        notifications.push(input);
+      create: vi.fn(async (input) => {
+        tasks.push(input);
+        return { id: "tsk_new", project_id: input.projectId, title: input.title } as Task;
       }),
     },
   };
 
-  return { ports, tasks, events, notifications, queueMessages };
+  return { ports, tasks, events };
 }
 
 describe("handleGenericWebhookUseCase", () => {
-  it("creates a mapped task and notification when no queue is available", async () => {
+  it("creates the mapped task through the app's task creation, as the webhook event's operation", async () => {
     const endpoint: WebhookEndpointRecord = {
       id: "endpoint_1",
       project_id: "project_1",
@@ -62,7 +55,7 @@ describe("handleGenericWebhookUseCase", () => {
       mapping_json: JSON.stringify({ source: "support", defaultPriority: "urgent" }),
       enabled: 1,
     };
-    const { ports, tasks, events, notifications, queueMessages } = createPorts(endpoint, { queue: false });
+    const { ports, tasks, events } = createPorts(endpoint);
 
     const result = await handleGenericWebhookUseCase(
       {
@@ -77,22 +70,18 @@ describe("handleGenericWebhookUseCase", () => {
     );
 
     expect(result.accepted).toBe(true);
-    expect(tasks).toContainEqual(
+    expect(result.task).toMatchObject({ id: "tsk_new" });
+    expect(tasks).toEqual([
       expect.objectContaining({
-        project_id: "project_1",
+        projectId: "project_1",
         title: "Customer report",
+        description: "A mapped webhook payload",
         priority: "urgent",
         source: "support",
+        eventId: events[0]?.eventId,
       }),
-    );
+    ]);
     expect(events).toHaveLength(1);
-    expect(queueMessages).toHaveLength(1);
-    expect(notifications).toContainEqual(
-      expect.objectContaining({
-        title: "Webhook task created",
-        source: "generic_webhook",
-      }),
-    );
   });
 
   it("rejects invalid endpoint tokens before creating side effects", async () => {
@@ -104,7 +93,7 @@ describe("handleGenericWebhookUseCase", () => {
       mapping_json: null,
       enabled: 1,
     };
-    const { ports, tasks, events, notifications } = createPorts(endpoint, { tokenValid: false });
+    const { ports, tasks, events } = createPorts(endpoint, { tokenValid: false });
 
     await expect(
       handleGenericWebhookUseCase(
@@ -119,7 +108,6 @@ describe("handleGenericWebhookUseCase", () => {
 
     expect(tasks).toHaveLength(0);
     expect(events).toHaveLength(0);
-    expect(notifications).toHaveLength(0);
   });
 
   it("accepts a legacy project-id URL only with the token of one of the project's enabled endpoints", async () => {
@@ -131,7 +119,7 @@ describe("handleGenericWebhookUseCase", () => {
       mapping_json: JSON.stringify({ source: "legacy" }),
       enabled: 1,
     };
-    const { ports, tasks } = createPorts(null, { queue: true, projectEndpoints: [legacyEndpoint] });
+    const { ports, tasks } = createPorts(null, { projectEndpoints: [legacyEndpoint] });
 
     await handleGenericWebhookUseCase(
       {
@@ -144,13 +132,12 @@ describe("handleGenericWebhookUseCase", () => {
 
     expect(ports.webhookEndpoints.listByProjectId).toHaveBeenCalledWith("prj_launch");
     expect(tasks).toContainEqual(
-      expect.objectContaining({ project_id: "prj_launch", title: "Legacy webhook task", source: "legacy" }),
+      expect.objectContaining({ projectId: "prj_launch", title: "Legacy webhook task", source: "legacy" }),
     );
-    expect(ports.notifications.notifyProject).not.toHaveBeenCalled();
   });
 
   it("refuses a legacy project-id URL without a token, so the legacy path never skips authentication", async () => {
-    const { ports, tasks, events } = createPorts(null, { queue: true });
+    const { ports, tasks, events } = createPorts(null);
 
     await expect(
       handleGenericWebhookUseCase({ endpointOrProjectId: "prj_launch", token: null, payload: { title: "x" } }, ports),
@@ -235,32 +222,8 @@ describe("handleGenericWebhookUseCase", () => {
         title: "Untitled webhook task",
         priority: "medium",
         source: "generic_webhook",
-        external_url: "https://example.com/ticket/1",
+        externalUrl: "https://example.com/ticket/1",
       }),
     );
-  });
-
-  it("does not create immediate notifications when queue accepts the event", async () => {
-    const endpoint: WebhookEndpointRecord = {
-      id: "endpoint_queued",
-      project_id: "project_1",
-      name: "Queued",
-      secret_hash: "hash",
-      mapping_json: null,
-      enabled: 1,
-    };
-    const { ports, queueMessages, notifications } = createPorts(endpoint, { queue: true });
-
-    await handleGenericWebhookUseCase(
-      {
-        endpointOrProjectId: "endpoint_queued",
-        token: "secret-token",
-        payload: { title: "Queued task" },
-      },
-      ports,
-    );
-
-    expect(queueMessages).toContainEqual(expect.objectContaining({ type: "generic.task.created" }));
-    expect(notifications).toHaveLength(0);
   });
 });

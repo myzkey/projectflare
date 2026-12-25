@@ -345,6 +345,8 @@ async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: E
     if (message.body.type === "github.webhook") {
       await processGitHubQueueMessage(env, message.body);
     } else if (message.body.type === "generic.task.created") {
+      // No longer sent (a webhook's task is notified as any new task): kept for one release, for messages
+      // still in the queue during the deploy.
       await notifyProject(env, message.body.projectId, {
         title: "Webhook task created",
         body: `A ${message.body.source || "generic"} webhook created a task.`,
@@ -770,13 +772,29 @@ async function processGitHubQueueMessage(env: Env, message: GitHubQueueMessage) 
     createGitHubSyncPorts(
       env,
       (projectId, input) => notifyProject(env, projectId, input),
-      async (taskId, patch) => void (await updateTask(env, taskId, patch, gitHubContext(message.eventId))),
+      async (taskId, patch) => void (await updateTask(env, taskId, patch, webhookContext(message.eventId))),
+      async (input) =>
+        void (await createTask(
+          env,
+          input.projectId,
+          {
+            title: input.title,
+            description: input.description,
+            status: input.status,
+            // A closed issue makes a finished task (the done status also sets its completion time).
+            progress: input.done ? 100 : 0,
+            source: "github",
+            external_url: input.issueUrl,
+            github_issue_url: input.issueUrl,
+          },
+          webhookContext(message.eventId),
+        )),
     ),
   );
 }
 
-/** A change made by a GitHub event: no person, one operation per event. */
-function gitHubContext(eventId: string) {
+/** A change made by a webhook (GitHub, or a generic endpoint): no person, one operation per event. */
+function webhookContext(eventId: string) {
   return {
     actorUserId: null,
     actorType: "system" as const,
@@ -796,7 +814,21 @@ async function handleGenericWebhook(request: Request, env: Env, projectId: strin
         token: bearerTokenFromRequest(request),
         payload,
       },
-      createGenericWebhookPorts(env, (projectId, input) => notifyProject(env, projectId, input)),
+      createGenericWebhookPorts(env, (input) =>
+        createTask(
+          env,
+          input.projectId,
+          {
+            title: input.title,
+            description: input.description,
+            priority: input.priority,
+            due_on: input.dueOn,
+            source: input.source,
+            external_url: input.externalUrl,
+          },
+          webhookContext(input.eventId),
+        ),
+      ),
     );
   } catch (error) {
     if (error instanceof ApplicationError) return jsonError(error.code, error.status, error.details);

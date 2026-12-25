@@ -1,16 +1,20 @@
 import { sha256Hex, timingSafeEqual } from "@projectflare/core/domain/security";
 import type {
   GenericWebhookPorts,
-  ProjectNotificationInput,
+  GenericWebhookTaskInput,
   WebhookEndpointRecord,
 } from "@projectflare/core/ports/generic-webhook";
+import type { Task } from "@projectflare/core/domain/task";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { numberedTaskInsert } from "./task-repository";
 
+/**
+ * `createTask` makes a task as the app does (history, automations, hooks, notification); the Worker passes it in,
+ * so a webhook's task takes the same path as every other.
+ */
 export function createGenericWebhookPorts(
   env: Env,
-  notifyProject: (projectId: string, input: ProjectNotificationInput) => Promise<void>,
+  createTask: (input: GenericWebhookTaskInput) => Promise<Task>,
 ): GenericWebhookPorts {
   return {
     ids: {
@@ -59,38 +63,7 @@ export function createGenericWebhookPorts(
       },
     },
     tasks: {
-      create: async (task) => {
-        if (!hasDatabase(env)) return;
-        const { db, batch } = database(env);
-        // Numbered in its project like every task (PF-142).
-        await batch(
-          numberedTaskInsert(db, {
-            id: task.id,
-            project_id: task.project_id,
-            title: task.title,
-            description: task.description,
-            status: task.status,
-            priority: task.priority,
-            starts_on: task.starts_on,
-            due_on: task.due_on,
-            progress: task.progress,
-            source: task.source,
-            external_url: task.external_url,
-            github_issue_url: task.github_issue_url,
-            backlog_issue_url: task.backlog_issue_url,
-          }),
-        );
-      },
-    },
-    queue: {
-      enqueueGenericTaskCreated: async (message) => {
-        if (!env.PROJECTFLARE_QUEUE) return false;
-        await env.PROJECTFLARE_QUEUE.send(message);
-        return true;
-      },
-    },
-    notifications: {
-      notifyProject,
+      create: createTask,
     },
   };
 }

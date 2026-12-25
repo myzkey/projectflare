@@ -334,3 +334,16 @@ Each rule and trigger has one row in `automation_runs`, taken under a 20-minute 
 - Only the attempt that holds the run records its result. An attempt that was taken over cannot overwrite the result of the attempt that replaced it.
 - Rules are evaluated in the order they were made, each against the task as the rules before it left it. An action that runs after a task change in the same rule sees that change.
 - External steps are at least once. A webhook's `Idempotency-Key` is `runId:actionIndex`: the same on every retry, and different for each webhook of a rule. The body also carries `runId` and `actionIndex`. An in-app notification is made once, whatever the retries; its channel deliveries (Slack, webhooks) may repeat.
+
+## Creating Tasks
+
+Every path makes a task with `createTaskWithHistoryUseCase`, through the `createTask` action: the REST API, MCP, a generic webhook and a GitHub issue. The task is always in one of the project's statuses; with none given, it gets the first. It has one `created` event, and afterwards it runs `task.created` automations and the `task:created` plugin hook and sends one "Task created" notification. Webhooks pass `createTask` to their adapters, as GitHub already did with `updateTask`. Their changes carry `source: "webhook"`, `actorType: "system"` and the webhook event's id as the operation. Only the task repository numbers and inserts tasks (`numberedTaskInsert`).
+
+Before this, a generic webhook made its tasks in the status `todo` whether or not the project had one. To find tasks whose status is not one of their project's:
+
+```sql
+SELECT t.id, t.project_id, t.status
+FROM tasks t
+LEFT JOIN task_statuses s ON s.project_id = t.project_id AND s.id = t.status
+WHERE s.id IS NULL;
+```
