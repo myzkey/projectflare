@@ -50,6 +50,8 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const [statusParam] = useQueryState("status");
   // "Duplicate" opens it with ?from=<task id>: a new task that starts as a copy of that one.
   const [fromParam] = useQueryState("from");
+  // The quick add's "Open the full form" brings the title typed there.
+  const [titleParam] = useQueryState("title");
   const task = props.taskId ? (tasks.find((candidate) => candidate.id === props.taskId) ?? null) : null;
   const source = !task && fromParam ? (tasks.find((candidate) => candidate.id === fromParam) ?? null) : null;
   const initial = initialTaskValues({
@@ -58,6 +60,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
     firstStatus: statuses[0]?.id,
     status: statuses.some((status) => status.id === statusParam) ? statusParam : null,
     parentTaskId: parentParam,
+    title: titleParam,
     copySuffix: t("copySuffix"),
   });
   // Unsaved input is kept as a draft and offered back on the next visit; restoring it starts the form again.

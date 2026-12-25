@@ -21,6 +21,7 @@ import { useUnreadNotificationCount } from "@/entities/inbox";
 import { useAnnouncements } from "@/features/announcements";
 import { useWorkspaceTasks } from "@/entities/task";
 import { CommandPalette } from "@/features/command-palette";
+import { QuickCreateTask, useQuickCreateShortcut } from "@/features/quick-create-task";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatLongDate } from "@/shared/lib";
 import { type NavigationView, navigate, navigationViews, useRoute } from "@/shared/routing";
@@ -83,6 +84,8 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
   // Stable, as the sheet keeps the focus while its onClose stays the same.
   const closeSheet = useCallback(() => setOpenSheet(null), []);
   usePaletteShortcut(() => setPaletteOpen(true));
+  const [quickCreate, setQuickCreate] = useState(false);
+  useQuickCreateShortcut(() => setQuickCreate(true));
   const projectId = project?.id ?? route.projectId;
   const permissions = usePermissions(projectId);
   // Open tasks across the projects: counts in the sidebar.
@@ -311,7 +314,15 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
           {children}
         </PageTransition>
       </AppShell>
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNewTask={() => {
+          setPaletteOpen(false);
+          setQuickCreate(true);
+        }}
+      />
+      <QuickCreateTask open={quickCreate} onClose={() => setQuickCreate(false)} projectId={projectId ?? null} />
       <ProjectsSheet
         open={sheet === "projects"}
         onClose={closeSheet}
