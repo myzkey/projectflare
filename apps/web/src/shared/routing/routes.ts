@@ -6,6 +6,7 @@ export const navigationViews = [
   "overview",
   "tasks",
   "board",
+  "calendar",
   "plan",
   "wiki",
   /** The project's settings: general, members, roles, integrations, plugins. */
@@ -72,6 +73,7 @@ const segments: Record<
 > = {
   tasks: "tasks",
   board: "board",
+  calendar: "calendar",
   plan: "gantt",
   wiki: "wiki",
   integrations: "integrations",

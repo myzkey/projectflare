@@ -7,7 +7,7 @@ import { AccessSetupPage, InvitePage, NoAccessPage } from "@/pages/join";
 import { MyTasksPage } from "@/pages/my-tasks";
 import { OverviewPage } from "@/pages/overview";
 import { TaskPage } from "@/pages/task";
-import { BoardPage, TasksPage } from "@/pages/tasks";
+import { BoardPage, CalendarPage, TasksPage } from "@/pages/tasks";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { navigate, useRoute, type View } from "@/shared/routing";
 import { AppLayout, type HeaderAction } from "@/widgets/app-layout";
@@ -38,6 +38,7 @@ const headerActions: Partial<Record<View, HeaderAction>> = {
   overview: "newTask",
   tasks: "newTask",
   board: "newTask",
+  calendar: "newTask",
   plan: "newTask",
   task: "newTask",
 };
@@ -131,6 +132,7 @@ export function AppRouter() {
             {route.view === "overview" && <OverviewPage projectId={projectId} />}
             {route.view === "tasks" && <TasksPage projectId={projectId} />}
             {route.view === "board" && <BoardPage projectId={projectId} />}
+            {route.view === "calendar" && <CalendarPage projectId={projectId} />}
             {route.view === "task" && <TaskPage projectId={projectId} taskId={route.taskId} />}
             {route.view === "newTask" && <TaskFormPage projectId={projectId} taskId={null} />}
             {route.view === "editTask" && <TaskFormPage projectId={projectId} taskId={route.taskId} />}

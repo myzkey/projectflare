@@ -386,7 +386,7 @@ export type TaskTemplateBody = {
   tags?: string[];
 };
 
-export type SavedViewLayout = "list" | "board" | "gantt";
+export type SavedViewLayout = "list" | "board" | "calendar" | "gantt";
 
 /** A view's query (filters, search, sort, grouping, scale), versioned. */
 export type SavedViewState = { version: number; params: Record<string, string> };

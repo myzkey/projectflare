@@ -33,6 +33,7 @@ export const layoutEn = {
     overview: "Overview",
     tasks: "Tasks",
     board: "Board",
+    calendar: "Calendar",
     plan: "Gantt",
     wiki: "Wiki",
     integrations: "Integrations",

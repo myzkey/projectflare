@@ -6,7 +6,7 @@ export const savedViewsJa = {
   save: "現在の条件をビューとして保存…",
   manage: "ビューを管理…",
   cannotOpen: "{{name}}（このバージョンでは開けません）",
-  layouts: { list: "一覧", board: "ボード", gantt: "ガント" },
+  layouts: { list: "一覧", board: "ボード", calendar: "カレンダー", gantt: "ガント" },
   saveTitle: "ビューを保存",
   editTitle: "ビューを編集",
   name: "名前",

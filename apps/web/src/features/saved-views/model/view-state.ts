@@ -13,6 +13,8 @@ export const viewParams = [
   "group",
   "scale",
   "undated",
+  "month",
+  "week",
 ] as const;
 
 export const viewStateVersion = 1;
@@ -48,7 +50,10 @@ export function viewSearch(state: SavedViewState) {
   return text ? `?${text}` : "";
 }
 
-const layoutViews = { list: "tasks", board: "board", gantt: "plan" } as const satisfies Record<SavedViewLayout, string>;
+const layoutViews = { list: "tasks", board: "board", calendar: "calendar", gantt: "plan" } as const satisfies Record<
+  SavedViewLayout,
+  string
+>;
 
 export function viewRoute(layout: SavedViewLayout, projectId: string): Route {
   return { view: layoutViews[layout], projectId, taskId: null };
