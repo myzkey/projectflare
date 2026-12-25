@@ -2,6 +2,7 @@ import { admitSignedInUserUseCase } from "@projectflare/core/application/usecase
 import { createMemberUseCasePorts } from "../../database/repositories/member-repository";
 import { createD1UserRepository } from "../../database/repositories/user-repository";
 import { ApplicationError } from "@projectflare/core/domain/errors";
+import { createD1AuditLog } from "../../database/repositories/audit-log-repository";
 import { database, hasDatabase } from "../../database/database";
 import { accessHalfConfigured, accessMode, type Env, isDevelopmentMode } from "../env";
 import { findLearnedAccessConfig, learnAccessConfig } from "../../database/repositories/access-settings-repository";
@@ -95,6 +96,9 @@ async function signIn(request: Request, env: Env): Promise<AccessUser> {
   // Never fall back to the local user on a deployed Worker: that would make everyone an owner.
   if (!identity && !isDevelopmentMode(env)) {
     const unconfigured = (await currentAccessMode(env)) === "unconfigured";
+    // To the log only: anyone can cause this, so it must not write to the database. Never the token itself.
+    const sent = request.headers.has("Cf-Access-Jwt-Assertion") ? "refused token" : "no token";
+    console.warn(`sign-in refused: ${unconfigured ? "Access not configured" : sent}`);
     throw new ApplicationError(unconfigured ? "access_not_configured" : "unauthenticated", 401);
   }
   const accessEmail = identity?.email ?? null;
@@ -120,10 +124,24 @@ async function signIn(request: Request, env: Env): Promise<AccessUser> {
     return user;
   }
 
-  await admitSignedInUserUseCase(
+  const joined = await admitSignedInUserUseCase(
     user,
     { workspaceId: bootstrapWorkspaceId, onlyEmail: env.INITIAL_OWNER_EMAIL?.trim() || null },
     createMemberUseCasePorts(env),
   );
+  for (const { workspaceId, invitationId, role } of joined) {
+    await createD1AuditLog(env).record({
+      workspaceId,
+      actorUserId: user.id,
+      actorType: "user",
+      source: "ui",
+      operationId: crypto.randomUUID(),
+      action: invitationId ? "invitation.accept" : "workspace.first_owner",
+      targetType: invitationId ? "invitation" : "user",
+      targetId: invitationId ?? user.id,
+      outcome: "success",
+      metadata: { role },
+    });
+  }
   return user;
 }

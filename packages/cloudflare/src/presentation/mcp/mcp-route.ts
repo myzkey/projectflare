@@ -66,6 +66,7 @@ export async function handleMcpRequest(request: Request, env: Env): Promise<Resp
   } catch (error) {
     if (!(error instanceof ApplicationError)) throw error;
     const sent = Boolean(bearer(request));
+    if (sent) console.warn(`MCP token refused: ${error.code}`);
     return reply(401, rpcError(null, -32001, error.code), {
       "www-authenticate": `Bearer realm="ProjectFlare MCP"${sent ? `, error="invalid_token"` : ""}`,
     });

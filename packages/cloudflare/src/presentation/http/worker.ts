@@ -74,9 +74,9 @@ import { type AccessUser, getOrCreateAccessUser } from "../../infrastructure/clo
 import { missingAssetsPage } from "../ui/missing-assets";
 import {
   type ApiRoute,
-  authorizeApiRoute,
   createRequestAccess,
   decodePathPart,
+  matchApiRoute,
   type RequestAccess,
 } from "./access-control";
 import { callerAddress, limitRate, refuseCrossSite, requireContentType } from "./request-guards";
@@ -138,6 +138,7 @@ import { announcementRoutes } from "./announcement-routes";
 import { systemUpdateRoutes } from "./system-update-routes";
 import { htmlResponse, json, jsonError } from "./responses";
 import { listGitHubEvents } from "../../infrastructure/database/repositories/lookups";
+import { withAudit } from "./route-audit";
 import { maxBodyBytes, withLimitedBody } from "./request-limits";
 import { hasDatabase, withDatabase } from "../../infrastructure/database/database";
 import { readJsonObject, readOptionalJsonObject } from "./request-body";
@@ -200,9 +201,14 @@ async function handleFetch(incoming: Request, env: Env): Promise<Response> {
     await limitRate(request, env, `user:${user.id}`);
     requireDatabaseWhenDeployed(env);
     const access = createRequestAccess(env, user);
-    const { route, params } = await authorizeApiRoute(request.method, path, access);
-    requireContentType(request, path);
-    return await apiHandlers[route]({ request, env, access, params, url });
+    const matched = matchApiRoute(request.method, path);
+    if (!matched) throw new ApplicationError("not_found", 404);
+    const { route, params } = matched;
+    return await withAudit({ request, env, access, route, params }, async () => {
+      await matched.check(access, matched.values);
+      requireContentType(request, path);
+      return apiHandlers[route]({ request, env, access, params, url });
+    });
   } catch (error) {
     if (error instanceof ApplicationError) return jsonError(error.code, error.status, error.details);
     // The details stay in the log (they can describe the database); the answer gives an id to find them by.
