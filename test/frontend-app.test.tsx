@@ -425,6 +425,10 @@ describe("React app", () => {
     expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
     fireEvent.click(within(screen.getByRole("navigation", { name: "Primary" })).getByRole("button", { name: /Tasks/ }));
     expect(await screen.findByText("Design React shell")).toBeTruthy();
+    // The category has its own column, before the tags.
+    expect(screen.getByRole("columnheader", { name: "Category" })).toBeTruthy();
+    const row = screen.getByText("Design React shell").closest("tr") as HTMLElement;
+    expect(within(row).getByText("Product")).toBeTruthy();
     // Child tasks are folded under their parent until expanded.
     expect(screen.queryByText("Wire child tasks")).toBeNull();
     const toggle = screen.getByRole("button", { name: "Show 1 subtasks" });
@@ -576,6 +580,12 @@ describe("React app", () => {
       effectAllowed: "",
     };
     const card = within(screen.getByRole("region", { name: "In Progress" })).getByRole("article");
+    // The card shows the task's category, before its tags.
+    expect(
+      within(card)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Product", "react", "ui"]);
     fireEvent.dragStart(card, { dataTransfer });
     fireEvent.dragOver(screen.getByRole("region", { name: "Done" }), { dataTransfer });
     fireEvent.drop(screen.getByRole("region", { name: "Done" }), { dataTransfer });

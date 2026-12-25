@@ -165,7 +165,14 @@ export function TaskBoard(props: {
                         ) : undefined
                       }
                     >
-                      {task.tags.length > 0 && <TagList items={task.tags} />}
+                      {(task.tags.length > 0 || task.category_name) && (
+                        <TagList
+                          items={task.tags}
+                          category={
+                            task.category_name ? { name: task.category_name, color: task.category_color } : null
+                          }
+                        />
+                      )}
                       {showProgress && (
                         <MiniProgress
                           value={task.progress}
