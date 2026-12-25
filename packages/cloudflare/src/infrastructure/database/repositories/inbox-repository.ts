@@ -1,7 +1,7 @@
 import { taskKeyOf } from "@projectflare/core/domain/project";
 import type { InboxNotification } from "@projectflare/core/domain/inbox";
 import type { InboxRepository, InboxUseCasePorts } from "@projectflare/core/ports/inbox";
-import { database, hasDatabase } from "../database";
+import { database, hasDatabase, sqlList, sqlRowChunks } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1MemberRepository } from "./member-repository";
 
@@ -24,7 +24,7 @@ export function createD1InboxRepository(env: Env): InboxRepository {
       .selectFrom("inbox_notifications as n")
       .where("n.user_id", "=", userId)
       .where("n.workspace_id", "=", workspaceId)
-      .where("n.project_id", "in", projectIds);
+      .where("n.project_id", "in", sqlList(database(env).dialect, projectIds));
 
   return {
     findTask: async (taskId) => {
@@ -45,24 +45,22 @@ export function createD1InboxRepository(env: Env): InboxRepository {
     },
     create: async (notifications) => {
       if (!enabled || !notifications.length) return;
-      await db()
-        .insertInto("inbox_notifications")
-        .values(
-          notifications.map((notification) => ({
-            id: notification.id,
-            workspace_id: notification.workspace_id,
-            user_id: notification.user_id,
-            kind: notification.kind,
-            project_id: notification.project_id,
-            task_id: notification.task_id,
-            comment_id: notification.comment_id,
-            actor_user_id: notification.actor_user_id,
-            excerpt: notification.excerpt,
-            read_at: notification.read_at,
-            created_at: notification.created_at,
-          })),
-        )
-        .execute();
+      const { db, batch } = database(env);
+      const rows = notifications.map((notification) => ({
+        id: notification.id,
+        workspace_id: notification.workspace_id,
+        user_id: notification.user_id,
+        kind: notification.kind,
+        project_id: notification.project_id,
+        task_id: notification.task_id,
+        comment_id: notification.comment_id,
+        actor_user_id: notification.actor_user_id,
+        excerpt: notification.excerpt,
+        read_at: notification.read_at,
+        created_at: notification.created_at,
+      }));
+      // However many people it reaches: in inserts of at most 100 parameters, all or none.
+      await batch(sqlRowChunks(rows).map((chunk) => db.insertInto("inbox_notifications").values(chunk)));
     },
     list: async (userId, workspaceId, options) => {
       if (!enabled || !options.projectIds.length) return [];

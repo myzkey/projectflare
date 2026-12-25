@@ -3,16 +3,17 @@
  * presentation code, and written once for every database.
  */
 import { sql } from "kysely";
-import { database, hasDatabase } from "../database";
+import { database, hasDatabase, sqlList } from "../database";
 import type { Env } from "../../cloudflare/env";
 
 /** The project of each task that exists, by task id. */
 export async function taskProjectIds(env: Env, taskIds: string[]) {
   if (!hasDatabase(env) || !taskIds.length) return new Map<string, string>();
-  const rows = await database(env)
-    .db.selectFrom("tasks")
+  const { db, dialect } = database(env);
+  const rows = await db
+    .selectFrom("tasks")
     .select(["id", "project_id"])
-    .where("id", "in", taskIds)
+    .where("id", "in", sqlList(dialect, taskIds))
     .execute();
   return new Map(rows.map((row) => [row.id, row.project_id]));
 }

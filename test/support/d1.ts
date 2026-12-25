@@ -1,12 +1,15 @@
 /**
  * A D1Database for tests, backed by node:sqlite with every migration applied (as D1 runs them, one transaction each).
- * Covers what the repositories use: prepare/bind/first/all/run, batch and exec.
+ * Covers what the repositories use: prepare/bind/first/all/run, batch and exec. Like D1, a statement takes at
+ * most 100 bound parameters.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 const migrationsDir = new URL("../../migrations/", import.meta.url);
 
+/** D1 binds at most this many parameters to one statement. */
+const d1MaxParameters = 100;
 export function createTestD1(): { db: D1Database; sqlite: DatabaseSync } {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON;");
@@ -21,6 +24,10 @@ export function createTestD1(): { db: D1Database; sqlite: DatabaseSync } {
   }
 
   const statement = (sql: string, values: unknown[] = []) => {
+    // As D1: at most 100 bound parameters a statement (also in a batch).
+    if (values.length > d1MaxParameters) {
+      throw new Error(`D1_ERROR: too many SQL variables (${values.length} > ${d1MaxParameters})`);
+    }
     const args = values.map((value) =>
       value === undefined ? null : typeof value === "boolean" ? Number(value) : value,
     ) as SQLInputValue[];

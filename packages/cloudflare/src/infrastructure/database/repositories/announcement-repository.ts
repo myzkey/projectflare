@@ -1,6 +1,6 @@
 import type { AnnouncementPorts, AnnouncementRepository } from "@projectflare/core/ports/announcements";
 import type { Env } from "../../cloudflare/env";
-import { database } from "../database";
+import { database, sqlRowChunks } from "../database";
 import { createD1AuditLog } from "./audit-log-repository";
 
 /** Announcements and who read them (migrations/0015_announcements.sql), and the releases from 0013. */
@@ -105,11 +105,21 @@ export function createAnnouncementRepository(env: Env): AnnouncementRepository {
     },
     async markRead(workspaceId, userId, itemIds, at) {
       if (!itemIds.length) return;
-      await db()
-        .insertInto("announcement_reads")
-        .values(itemIds.map((itemId) => ({ workspace_id: workspaceId, user_id: userId, item_id: itemId, read_at: at })))
-        .onConflict((oc) => oc.columns(["workspace_id", "user_id", "item_id"]).doNothing())
-        .execute();
+      const rows = itemIds.map((itemId) => ({
+        workspace_id: workspaceId,
+        user_id: userId,
+        item_id: itemId,
+        read_at: at,
+      }));
+      const sql = database(env);
+      await sql.batch(
+        sqlRowChunks(rows).map((chunk) =>
+          sql.db
+            .insertInto("announcement_reads")
+            .values(chunk)
+            .onConflict((oc) => oc.columns(["workspace_id", "user_id", "item_id"]).doNothing()),
+        ),
+      );
     },
     async memberSince(workspaceId, userId) {
       const row = await db()
