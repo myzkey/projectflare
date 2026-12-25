@@ -37,5 +37,5 @@ export async function withLimitedBody(request: Request, limit: number): Promise<
     chunks.push(value);
   }
   const { method, headers, url } = request;
-  return new Request(url, { method, headers, body: new Blob(chunks as BlobPart[]) });
+  return new Request(url, { method, headers, body: size ? new Blob(chunks as BlobPart[]) : undefined });
 }

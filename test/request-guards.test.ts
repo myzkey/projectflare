@@ -57,6 +57,21 @@ describe.each(testDialects)("requests on %s", (dialect) => {
     },
   );
 
+  it.each([
+    ["a length of 0, as Workers pass it on", { "content-length": "0" }],
+    ["no length", {}],
+  ])("needs no type for an empty body with %s", async (_what, headers) => {
+    const empty = new ReadableStream({ start: (controller) => controller.close() });
+    const request = new Request("https://pf.test/api/workspaces/ws_demo/onboarding/welcome", {
+      method: "POST",
+      headers: { ...signedIn, ...headers } as Record<string, string>,
+      body: empty,
+      duplex: "half",
+    } as RequestInit);
+    expect(request.body).not.toBeNull();
+    expect((await worker.fetch(request, env)).status).toBe(200);
+  });
+
   it("refuses a body past the limit before it reads it", async () => {
     const response = await rename({ "content-length": String(5 * 1024 * 1024) });
     expect(response.status).toBe(413);
