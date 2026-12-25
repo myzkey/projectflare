@@ -312,6 +312,7 @@ async function main() {
     else ensureD1(false);
     ensureNamed("r2", settings.r2Bucket, false);
     ensureNamed("queues", settings.queueName, false);
+    ensureNamed("queues", settings.deadLetterQueueName, false);
     return;
   }
 
@@ -324,6 +325,8 @@ async function main() {
 
   ensureNamed("r2", settings.r2Bucket, true);
   ensureNamed("queues", settings.queueName, true);
+  // Before the deploy: a consumer's dead-letter queue must exist.
+  ensureNamed("queues", settings.deadLetterQueueName, true);
 
   if (delegated) {
     // Started by an installation's deploy script for this release: deploy these files and report the version.

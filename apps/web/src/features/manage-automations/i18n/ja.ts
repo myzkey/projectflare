@@ -136,6 +136,7 @@ export const manageAutomationsJa = {
     refresh: "更新",
     attempts: "{{count}} 回試行",
     deletedRule: "削除されたルール",
+    retry: "再実行",
     status: {
       running: "実行中",
       succeeded: "成功",

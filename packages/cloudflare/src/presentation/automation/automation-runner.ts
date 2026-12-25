@@ -26,6 +26,7 @@ import {
   triggerDepth,
   triggerKey,
 } from "@projectflare/core/domain/automation";
+import { ApplicationError } from "@projectflare/core/domain/errors";
 import type { Task } from "@projectflare/core/domain/task";
 import type { TaskEvent } from "@projectflare/core/domain/task-history";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
@@ -164,6 +165,29 @@ async function runAction(
     if (!response.ok) throw new Error(`webhook answered ${response.status}`);
   }
   return false;
+}
+
+/**
+ * Runs a failed run again, from its saved message, for its rule only: the actions that finished are skipped
+ * (records per action, idempotency keys). Queued when the queue is bound; inline otherwise, its result read back.
+ */
+export async function retryAutomationRun(env: Env, projectId: string, runId: string) {
+  const automations = createD1AutomationRepository(env);
+  const run = await automations.findRun(projectId, runId);
+  if (!run) throw new ApplicationError("automation_run_not_found", 404);
+  if (run.status !== "failed") throw new ApplicationError("automation_run_not_failed", 409);
+  // A run from before messages were saved cannot be started again.
+  if (!run.message) throw new ApplicationError("automation_run_not_retryable", 409);
+  const rule = (await automations.listRules(projectId, true)).find((candidate) => candidate.id === run.ruleId);
+  if (!rule) throw new ApplicationError("automation_rule_disabled", 409);
+  const message: AutomationQueueMessage = { ...run.message, ruleId: run.ruleId };
+  if (env.PROJECTFLARE_QUEUE) {
+    await env.PROJECTFLARE_QUEUE.send(message);
+    return { queued: true, status: run.status };
+  }
+  // Failed again: the run records it, and the answer says so.
+  await evaluateAutomations(env, message).catch((error: unknown) => console.error(error));
+  return { queued: false, status: (await automations.findRun(projectId, runId))?.status ?? run.status };
 }
 
 /** The most stalled runs one cron pass sends again. */

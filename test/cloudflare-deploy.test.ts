@@ -28,6 +28,7 @@ describe("deploy settings", () => {
       d1Id: null,
       r2Bucket: "projectflare-files",
       queueName: "projectflare-events",
+      deadLetterQueueName: "projectflare-events-dlq",
       route: null,
       channel: "stable",
       url: null,
@@ -46,7 +47,8 @@ describe("deploy settings", () => {
       .replace('database_name = "projectflare"', 'database_name = "team-pm-db"')
       .replace(/database_id = ".*"/, `database_id = "${d1Id}"`)
       .replace('bucket_name = "projectflare-files"', 'bucket_name = "team-pm-files"')
-      .replaceAll('queue = "projectflare-events"', 'queue = "team-pm-events"');
+      .replaceAll('queue = "projectflare-events"', 'queue = "team-pm-events"')
+      .replaceAll('"projectflare-events-dlq"', '"team-pm-events-dlq"');
 
     expect(readSettings({}, button)).toMatchObject({
       workerName: "team-pm",
@@ -54,6 +56,7 @@ describe("deploy settings", () => {
       d1Id,
       r2Bucket: "team-pm-files",
       queueName: "team-pm-events",
+      deadLetterQueueName: "team-pm-events-dlq",
     });
     // The committed template's placeholder id is not an id; variables still win.
     expect(readSettings({}, template)).toMatchObject({ workerName: "projectflare", d1Id: null });
@@ -96,6 +99,17 @@ describe("renderWranglerConfig", () => {
     expect(config).toContain(`database_id = "${d1Id}"`);
     expect(config).not.toContain("replace-with-cloudflare-d1-database-id");
     expect(config.match(/queue = "projectflare-events"/g)).toHaveLength(2);
+    expect(config).toContain('dead_letter_queue = "projectflare-events-dlq"');
+    expect(config.match(/^queue = "projectflare-events-dlq"$/gm)).toHaveLength(1);
+  });
+
+  it("names the dead-letter queue after the events queue", () => {
+    const renamed = readSettings({ PROJECTFLARE_QUEUE_NAME: "team-events" });
+    const named = renderWranglerConfig(template, renamed, { d1Id, version: "v", build: "b" });
+    expect(named.match(/^queue = "team-events"$/gm)).toHaveLength(2);
+    expect(named).toContain('dead_letter_queue = "team-events-dlq"');
+    expect(named.match(/^queue = "team-events-dlq"$/gm)).toHaveLength(1);
+    expect(named).not.toContain("projectflare-events");
   });
 
   it("adds the version variables, version metadata and the custom route", () => {

@@ -27,6 +27,13 @@ queue = "projectflare-events"
 [[queues.consumers]]
 queue = "projectflare-events"
 max_retries = 5
+# A message that used up its retries goes here instead of being dropped (the events queue's name + "-dlq").
+dead_letter_queue = "projectflare-events-dlq"
+
+# Records each dead message in the database (queue_failures), where it stays after the queue drops it.
+[[queues.consumers]]
+queue = "projectflare-events-dlq"
+max_retries = 3
 
 # Automation rules on overdue tasks (each task and due date runs once).
 [triggers]

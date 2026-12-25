@@ -27,6 +27,15 @@ export function useAutomationRuns(projectId: string | null) {
   return { runs: query.data ?? [], isPending: query.isPending, refetch: query.refetch, isFetching: query.isFetching };
 }
 
+/** Runs a failed run again; the list is read again afterwards. An error shows as any other request's. */
+export function useRetryAutomationRun(projectId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (runId: string) => api.retryAutomationRun(projectId ?? "", runId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: automationKeys.runs(projectId) }),
+  });
+}
+
 function useInvalidateRules(projectId: string | null) {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: automationKeys.rules(projectId) });
