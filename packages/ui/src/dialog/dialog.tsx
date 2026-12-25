@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "../lib/cn";
 
 const sizes = {
@@ -44,7 +45,8 @@ export function Dialog(props: {
 
   if (!open) return null;
 
-  return (
+  // On the page's body: a dialog opened from a toolbar (its own stacking context) still covers the content below.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center p-4 sm:items-center sm:p-6">
       <button
         type="button"
@@ -83,6 +85,7 @@ export function Dialog(props: {
           {props.children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

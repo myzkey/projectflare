@@ -11,11 +11,17 @@ export function Toolbar({ children, end, compact }: { children: ReactNode; end?:
   return (
     // Its background and line reach the edges of the content area, also where a wide screen leaves room beside the
     // page's maximum width (the app shell clips it there, from md).
-    <div className="relative isolate -mx-4 -mt-5 mb-5 flex min-w-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-3 max-md:py-1 sm:-mx-6 sm:px-6 md:before:absolute md:before:-inset-x-[100vw] md:before:inset-y-0 md:before:-bottom-px md:before:-z-10 md:before:border-b md:before:border-line md:before:bg-surface">
+    <div className="@container relative isolate -mx-4 -mt-5 mb-5 flex min-w-0 flex-wrap items-center gap-2 md:flex-nowrap border-b border-line bg-surface px-4 py-3 max-md:py-1 sm:-mx-6 sm:px-6 md:before:absolute md:before:-inset-x-[100vw] md:before:inset-y-0 md:before:-bottom-px md:before:-z-10 md:before:border-b md:before:border-line md:before:bg-surface">
       {compact && <div className="-mx-2 flex min-w-0 flex-1 items-center gap-1 md:hidden">{compact}</div>}
-      <div className={cn("contents", compact && "max-md:hidden")}>
-        {children}
-        {end && <div className="ms-auto flex flex-wrap items-center gap-1.5">{end}</div>}
+      {/* One row from md: the controls scroll sideways when they do not fit, the end stays in view. (Filters are
+          native selects, whose lists are not clipped by the scrolling.) */}
+      <div
+        className={cn("flex min-w-0 flex-1 flex-wrap items-center gap-2 md:flex-nowrap", compact && "max-md:hidden")}
+      >
+        <div className="-m-0.5 flex min-w-0 flex-1 flex-wrap items-center gap-2 p-0.5 [scrollbar-width:thin] md:flex-nowrap md:overflow-x-auto">
+          {children}
+        </div>
+        {end && <div className="ms-auto flex shrink-0 items-center gap-1.5">{end}</div>}
       </div>
     </div>
   );
@@ -74,7 +80,7 @@ export type SearchFieldProps = Omit<ComponentProps<"input">, "className" | "styl
 /** A search box with a magnifier, for toolbars. */
 export function SearchField({ label, placeholder, ...props }: SearchFieldProps) {
   return (
-    <span className="relative inline-flex min-w-[180px] flex-[0_1_280px] items-center md:max-lg:basis-full">
+    <span className="relative inline-flex min-w-[160px] flex-[0_1_280px] items-center">
       <Search aria-hidden className="pointer-events-none absolute start-2.5 size-4 text-fg-subtle" />
       <input
         type="search"
@@ -87,9 +93,52 @@ export function SearchField({ label, placeholder, ...props }: SearchFieldProps) 
   );
 }
 
+/**
+ * Shown where the toolbar is wide enough for its filters side by side (72rem): the filters themselves. Where it is
+ * not, <ToolbarNarrow> takes their place (e.g. a <FilterButton> that opens them in a dialog). By the toolbar's own
+ * width, so an open or closed sidebar counts.
+ */
+export function ToolbarWide({ children }: { children: ReactNode }) {
+  return <div className="hidden @6xl:contents">{children}</div>;
+}
+
+/** Shown in place of <ToolbarWide> where the toolbar is narrower. */
+export function ToolbarNarrow({ children }: { children: ReactNode }) {
+  return <div className="contents @6xl:hidden">{children}</div>;
+}
+
+/** A chip that opens filters (in a dialog), with how many are on. */
+export function FilterButton(props: { label: string; icon: ReactNode; count?: number; onClick(): void }) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-label={props.count ? `${props.label} (${props.count})` : props.label}
+      className={cn(
+        "inline-flex shrink-0 cursor-pointer items-center gap-1.5 pe-2.5 text-sm font-medium whitespace-nowrap transition [&_svg]:size-3.5 [&_svg]:shrink-0",
+        filterVariantClass.chip,
+      )}
+      onClick={props.onClick}
+    >
+      {props.icon}
+      <span aria-hidden>{props.label}</span>
+      {props.count ? (
+        <span
+          aria-hidden
+          className="inline-grid h-4 min-w-4 place-items-center rounded-full bg-ink px-1 text-xs leading-none font-semibold text-white tabular-nums"
+        >
+          {props.count}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
 const filterVariantClass = {
   /** A bordered chip, for filters. */
   chip: "h-7 rounded-full border border-control bg-surface ps-2.5 text-[#33332f] hover:bg-hover",
+  /** A full-width field with the label at the start and the value at the end, for filters in a dialog. */
+  field: "h-9 w-full justify-between rounded-md border border-control bg-surface ps-3 text-[#33332f] hover:bg-hover",
   /** A quiet button look, for sorting and grouping. */
   ghost: "h-7 rounded-md border border-transparent ps-2.5 text-fg-muted hover:bg-todo-bg hover:text-fg",
 } as const;
@@ -114,7 +163,10 @@ export function FilterSelect({ label, icon, variant = "chip", ...props }: Filter
       <span className="text-fg-subtle">{label}</span>
       <select
         aria-label={label}
-        className="select-chevron field-sizing-content h-full max-w-48 min-w-0 cursor-pointer truncate bg-transparent pe-6 font-medium text-fg outline-none"
+        className={cn(
+          "select-chevron h-full min-w-0 cursor-pointer truncate bg-transparent pe-6 font-medium text-fg outline-none",
+          variant === "field" ? "flex-1 text-end" : "field-sizing-content max-w-48",
+        )}
         {...props}
       />
     </label>

@@ -9,18 +9,22 @@ export function formatDate(value: string, locale: Locale) {
   }).format(new Date(value));
 }
 
+/** A month or day of two digits: 08. */
+const twoDigits = (part: number | undefined) => String(part ?? "").padStart(2, "0");
+
 /**
- * A calendar day in tables and lists, as numbers: 12/22 (2027/1/10 in another year than this one). The same in every
- * language, so columns line up.
+ * A calendar day in tables and lists, as numbers of two digits: 12/08 (2027/01/10 in another year than this one).
+ * The same in every language, so columns line up.
  */
 export function formatShortDate(value: string, _locale?: Locale, now = new Date()) {
   const [year, month, day] = value.slice(0, 10).split("-").map(Number);
-  return year === now.getFullYear() ? `${month}/${day}` : `${year}/${month}/${day}`;
+  const monthDay = `${twoDigits(month)}/${twoDigits(day)}`;
+  return year === now.getFullYear() ? monthDay : `${year}/${monthDay}`;
 }
 
 /**
- * A calendar day with its weekday, for details and headings: 12/22（火） or Tue, Dec 22; with the year when it is
- * not this year (2027/1/15（金）, Fri, Jan 15, 2027).
+ * A calendar day with its weekday, for details and headings: 12/08（火） or Tue, Dec 8; with the year when it is
+ * not this year (2027/01/15（金）, Fri, Jan 15, 2027).
  */
 export function formatLongDate(value: string, locale: Locale, now = new Date()) {
   const [year, month, day] = value.slice(0, 10).split("-").map(Number);
@@ -28,7 +32,7 @@ export function formatLongDate(value: string, locale: Locale, now = new Date()) 
   const otherYear = year !== now.getFullYear();
   if (locale === "ja") {
     const weekday = new Intl.DateTimeFormat("ja-JP", { weekday: "short" }).format(date);
-    return `${otherYear ? `${year}/` : ""}${month}/${day}（${weekday}）`;
+    return `${otherYear ? `${year}/` : ""}${twoDigits(month)}/${twoDigits(day)}（${weekday}）`;
   }
   const options: Intl.DateTimeFormatOptions = {
     weekday: "short",

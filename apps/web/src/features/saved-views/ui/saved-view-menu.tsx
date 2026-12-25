@@ -1,4 +1,4 @@
-import { ControlRow, Dialog, FilterSelect, IconButton, Stack, Text } from "@projectflare/ui";
+import { Button, Dialog, FilterSelect, IconButton, ItemList, ItemRow, Stack, Text } from "@projectflare/ui";
 import { ArrowDown, ArrowUp, Bookmark, Pencil, RefreshCw, Trash2 } from "lucide-react";
 import { parseAsString, useQueryStates } from "nuqs";
 import { useState } from "react";
@@ -115,7 +115,13 @@ function ManageViewsDialog(props: {
   return (
     <Dialog open={true} onClose={props.onClose} title={t("manageTitle")} closeLabel={commonT("dismiss")} size="lg">
       <Stack gap="md">
-        {props.views.length === 0 && <Text tone="muted">{t("empty")}</Text>}
+        {props.views.length === 0 ? (
+          <Text tone="muted">{t("empty")}</Text>
+        ) : (
+          <Text size="sm" tone="muted">
+            {t("manageHint")}
+          </Text>
+        )}
         {groups.map(
           (group, groupIndex) =>
             group.length > 0 && (
@@ -123,86 +129,87 @@ function ManageViewsDialog(props: {
                 <Text size="sm" weight="medium" tone="muted">
                   {groupIndex === 0 ? t("mine") : t("shared")}
                 </Text>
-                {group.map((view, index) => {
-                  const changeable = view.owner_user_id !== null || canEdit;
-                  return (
-                    <ControlRow key={view.id}>
-                      <Stack gap="xs">
-                        <Text weight="medium" truncate={true}>
-                          {view.name}
-                        </Text>
-                        <Text size="sm" tone="muted">
-                          {t(`layouts.${view.layout}`)}
-                        </Text>
-                      </Stack>
-                      {changeable && (
-                        <>
-                          <IconButton
-                            size="sm"
-                            variant="ghost"
-                            label={t("moveUp", { name: view.name })}
-                            icon={<ArrowUp />}
-                            disabled={index === 0}
-                            onClick={() => move(group, index, -1)}
-                          />
-                          <IconButton
-                            size="sm"
-                            variant="ghost"
-                            label={t("moveDown", { name: view.name })}
-                            icon={<ArrowDown />}
-                            disabled={index === group.length - 1}
-                            onClick={() => move(group, index, 1)}
-                          />
-                          <IconButton
-                            size="sm"
-                            variant="ghost"
-                            label={t("updateToCurrent", { name: view.name })}
-                            icon={<RefreshCw />}
-                            onClick={() =>
-                              update.mutate(
-                                { viewId: view.id, layout: props.layout, state: props.state },
-                                {
-                                  onSuccess: () => notify.success(t("updated", { name: view.name })),
-                                  onError: fail,
-                                },
-                              )
-                            }
-                          />
-                          <IconButton
-                            size="sm"
-                            variant="ghost"
-                            label={t("edit", { name: view.name })}
-                            icon={<Pencil />}
-                            onClick={() => setEditing(view)}
-                          />
-                          <IconButton
-                            size="sm"
-                            label={t("remove", { name: view.name })}
-                            title={confirming === view.id ? t("removeConfirm") : t("remove", { name: view.name })}
-                            variant={confirming === view.id ? "danger" : "ghost"}
-                            icon={<Trash2 />}
-                            onBlur={() => setConfirming((value) => (value === view.id ? null : value))}
-                            onClick={() => {
-                              if (confirming !== view.id) return setConfirming(view.id);
-                              setConfirming(null);
-                              remove.mutate(view.id, {
-                                onSuccess: () => notify.success(t("removed", { name: view.name })),
-                                onError: fail,
-                              });
-                            }}
-                          />
-                        </>
-                      )}
-                    </ControlRow>
-                  );
-                })}
+                <ItemList label={groupIndex === 0 ? t("mine") : t("shared")}>
+                  {group.map((view, index) => {
+                    const changeable = view.owner_user_id !== null || canEdit;
+                    return (
+                      <ItemRow
+                        key={view.id}
+                        title={view.name}
+                        description={t("layoutOf", { layout: t(`layouts.${view.layout}`) })}
+                        actions={
+                          changeable && (
+                            <>
+                              <IconButton
+                                size="sm"
+                                variant="ghost"
+                                label={t("moveUp", { name: view.name })}
+                                icon={<ArrowUp />}
+                                disabled={index === 0}
+                                onClick={() => move(group, index, -1)}
+                              />
+                              <IconButton
+                                size="sm"
+                                variant="ghost"
+                                label={t("moveDown", { name: view.name })}
+                                icon={<ArrowDown />}
+                                disabled={index === group.length - 1}
+                                onClick={() => move(group, index, 1)}
+                              />
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                icon={<RefreshCw />}
+                                aria-label={t("updateToCurrent", { name: view.name })}
+                                onClick={() =>
+                                  update.mutate(
+                                    { viewId: view.id, layout: props.layout, state: props.state },
+                                    {
+                                      onSuccess: () => notify.success(t("updated", { name: view.name })),
+                                      onError: fail,
+                                    },
+                                  )
+                                }
+                              >
+                                {t("overwriteButton")}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                icon={<Pencil />}
+                                aria-label={t("edit", { name: view.name })}
+                                onClick={() => setEditing(view)}
+                              >
+                                {t("editButton")}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant={confirming === view.id ? "danger" : "ghost"}
+                                icon={<Trash2 />}
+                                aria-label={
+                                  confirming === view.id ? t("removeConfirm") : t("remove", { name: view.name })
+                                }
+                                onBlur={() => setConfirming((value) => (value === view.id ? null : value))}
+                                onClick={() => {
+                                  if (confirming !== view.id) return setConfirming(view.id);
+                                  setConfirming(null);
+                                  remove.mutate(view.id, {
+                                    onSuccess: () => notify.success(t("removed", { name: view.name })),
+                                    onError: fail,
+                                  });
+                                }}
+                              >
+                                {confirming === view.id ? t("removeConfirmButton") : t("removeButton")}
+                              </Button>
+                            </>
+                          )
+                        }
+                      />
+                    );
+                  })}
+                </ItemList>
               </Stack>
             ),
-        )}
-        {confirming && (
-          <Text size="sm" tone="danger" aria-live="polite">
-            {t("removeConfirm")}
-          </Text>
         )}
       </Stack>
       {editing && (

@@ -6,7 +6,7 @@ export const myTasksJa = {
   assignee: "担当者",
   me: "自分",
   anyone: "全員",
-  status: "状態",
+  status: "ステータス",
   open: "未完了",
   all: "すべて",
   project: "プロジェクト",

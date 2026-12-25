@@ -112,6 +112,7 @@ export function CompactTaskViewControls(props: CompactTaskViewControlsProps) {
                 props.onFilterChange(defaultFilter);
                 props.onAssigneeChange("all");
                 props.onMilestoneChange("all");
+                props.onCategoryChange("all");
               }}
             >
               {t("reset")}

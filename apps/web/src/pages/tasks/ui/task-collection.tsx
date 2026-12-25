@@ -9,9 +9,10 @@ import {
   SidePanelLayout,
   Swatch,
   Toolbar,
-  ToolbarButton,
+  ToolbarNarrow,
+  ToolbarWide,
 } from "@projectflare/ui";
-import { Plus, Settings2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
 import { useMemo, useState } from "react";
 import { usePermissions, useSession } from "@/entities/project";
@@ -40,6 +41,7 @@ import {
   TaskGroupSelect,
   type TaskSort,
   TaskSortSelect,
+  TaskFilterButton,
   TaskStatusFilter,
   useAssigneeFilter,
   useMilestoneFilter,
@@ -53,7 +55,6 @@ import {
   useTaskSort,
   useTaskSortDescending,
 } from "@/features/filter-tasks";
-import { StatusSettingsDialog, taskStatusesNs } from "@/features/manage-task-statuses";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { TaskBoard } from "@/widgets/task-board";
@@ -76,7 +77,6 @@ export function useOpenTask() {
 export function TaskCollection(props: { projectId: string | null; view: "list" | "board" | "calendar" }) {
   const { t, locale } = useAppTranslation(taskListNs);
   const { t: commonT } = useAppTranslation(commonNs);
-  const { t: statusesT } = useAppTranslation(taskStatusesNs);
   const { t: editT } = useAppTranslation(editTaskNs);
   const { tasks, isPending } = useTasks(props.projectId);
   const statuses = useTaskStatuses(props.projectId);
@@ -96,8 +96,7 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
   const [grouping, setGrouping] = useTaskGrouping();
   const [query, setQuery] = useQueryState("q", parseAsString.withDefault(""));
   const [pageParam, setPageParam] = useQueryState("page", parseAsInteger.withDefault(1));
-  const [statusSettingsOpen, setStatusSettingsOpen] = useState(false);
-  const { canEdit, canManage } = usePermissions(props.projectId);
+  const { canEdit } = usePermissions(props.projectId);
   const searchedTasks = useMemo(
     () =>
       tasks.filter(
@@ -278,25 +277,14 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
               resultCount={filteredTasks.length}
             />
             <SavedViewMenu projectId={props.projectId} layout={props.view} />
-            {canManage && (
-              <ToolbarButton
-                label={statusesT("title")}
-                icon={<Settings2 aria-hidden />}
-                onClick={() => setStatusSettingsOpen(true)}
-              />
-            )}
           </>
         }
         end={
           <>
-            <TaskSortSelect value={sort} onChange={changeSort} />
+            {/* The list sorts by its column headings; the board and the calendar have none. */}
+            {props.view !== "list" && <TaskSortSelect value={sort} onChange={changeSort} />}
             {props.view === "list" && (
               <TaskGroupSelect value={grouping} onChange={(next) => void setGrouping(next === "none" ? null : next)} />
-            )}
-            {canManage && (
-              <Button variant="ghost" size="sm" icon={<Settings2 />} onClick={() => setStatusSettingsOpen(true)}>
-                {statusesT("title")}
-              </Button>
             )}
           </>
         }
@@ -307,22 +295,40 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
           value={query}
           onChange={(event) => refilter(setQuery)(event.currentTarget.value || null)}
         />
-        <TaskStatusFilter value={filter} counts={isPending ? null : counts} onChange={refilter(setFilter)} />
-        <AssigneeFilter
-          tasks={tasks}
-          value={assignee}
-          onChange={(next) => refilter(setAssignee)(next === "all" ? null : next)}
-        />
-        <MilestoneFilter
-          tasks={tasks}
-          value={milestone}
-          onChange={(next) => refilter(setMilestone)(next === "all" ? null : next)}
-        />
-        <CategoryFilter
-          tasks={tasks}
-          value={category}
-          onChange={(next) => refilter(setCategory)(next === "all" ? null : next)}
-        />
+        <ToolbarWide>
+          <TaskStatusFilter value={filter} counts={isPending ? null : counts} onChange={refilter(setFilter)} />
+          <AssigneeFilter
+            tasks={tasks}
+            value={assignee}
+            onChange={(next) => refilter(setAssignee)(next === "all" ? null : next)}
+          />
+          <MilestoneFilter
+            tasks={tasks}
+            value={milestone}
+            onChange={(next) => refilter(setMilestone)(next === "all" ? null : next)}
+          />
+          <CategoryFilter
+            tasks={tasks}
+            value={category}
+            onChange={(next) => refilter(setCategory)(next === "all" ? null : next)}
+          />
+        </ToolbarWide>
+        <ToolbarNarrow>
+          <TaskFilterButton
+            filter={filter}
+            defaultFilter={defaultFilter}
+            counts={isPending ? null : counts}
+            onFilterChange={refilter(setFilter)}
+            tasks={tasks}
+            assignee={assignee}
+            onAssigneeChange={(next) => refilter(setAssignee)(next === "all" ? null : next)}
+            milestone={milestone}
+            onMilestoneChange={(next) => refilter(setMilestone)(next === "all" ? null : next)}
+            category={category}
+            onCategoryChange={(next) => refilter(setCategory)(next === "all" ? null : next)}
+            resultCount={filteredTasks.length}
+          />
+        </ToolbarNarrow>
         <SavedViewMenu projectId={props.projectId} layout={props.view} />
       </Toolbar>
 
@@ -375,12 +381,6 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
       {props.view === "list" && checkedTasks.length > 0 && (
         <BulkTaskBar projectId={props.projectId} tasks={checkedTasks} onClear={() => setCheckedIds(new Set())} />
       )}
-
-      <StatusSettingsDialog
-        projectId={props.projectId}
-        open={statusSettingsOpen}
-        onClose={() => setStatusSettingsOpen(false)}
-      />
     </>
   );
 }

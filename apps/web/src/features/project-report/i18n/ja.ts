@@ -22,7 +22,7 @@ export const projectReportJa = {
   completedTasks: "完了したタスク",
   overdueTasks: "期限を過ぎている未完了のタスク",
   upcomingTasks: "次の期間に期限が来るタスク",
-  transitions: "状態の変化（移った先ごとの回数）",
+  transitions: "ステータスの変化（移った先ごとの回数）",
   none: "なし",
   due: "期限 {{date}}",
   completedOn: "{{date}} 完了",
@@ -32,5 +32,5 @@ export const projectReportJa = {
   download: ".md をダウンロード",
   loading: "集計しています…",
   failed: "レポートを集計できませんでした。",
-  historyNote: "状態の変化は履歴の記録を始めてからのものだけを数えます。",
+  historyNote: "ステータスの変化は履歴の記録を始めてからのものだけを数えます。",
 } as const;

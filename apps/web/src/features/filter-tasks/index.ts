@@ -32,3 +32,4 @@ export {
   TaskStatusFilter,
 } from "./ui/task-view-controls";
 export { CompactTaskViewControls, type CompactTaskViewControlsProps } from "./ui/compact-task-view-controls";
+export { TaskFilterButton } from "./ui/task-filter-button";
