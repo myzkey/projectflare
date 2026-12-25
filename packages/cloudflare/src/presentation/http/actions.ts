@@ -4,10 +4,9 @@
  * Authorization is not checked here: callers run `authorizeApiRoute` (REST) or the same rule via the MCP executor.
  */
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import { notifyCommentUseCase, notifyTaskAssignedUseCase } from "@projectflare/core/application/usecases/manage-inbox";
+import { notifyCommentUseCase } from "@projectflare/core/application/usecases/manage-inbox";
 import { assignableUserIdUseCase } from "@projectflare/core/application/usecases/manage-members";
 import { notifyProjectUseCase } from "@projectflare/core/application/usecases/manage-notifications";
-import { dispatchPluginHookUseCase } from "@projectflare/core/application/usecases/manage-plugins";
 import { getProjectUseCase, listProjectsUseCase } from "@projectflare/core/application/usecases/manage-projects";
 import {
   createTaskCommentUseCase,
@@ -97,7 +96,8 @@ import { createWikiUseCasePorts } from "../../infrastructure/database/repositori
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import { createPluginCatalog, createPluginRuntime } from "../../infrastructure/cloudflare/plugins/builtin";
-import { scheduleAutomations } from "../automation/automation-runner";
+import { dispatchOutbox } from "../automation/task-outbox";
+import { taskOutboxId } from "../../infrastructure/database/repositories/outbox-repository";
 import type { RequestAccess } from "./access-control";
 import { demoComments, demoDependencies, demoProjects, demoTasks, demoWikiPages, demoWikiRevisions } from "./demo-data";
 import type { TaskComment } from "./types";
@@ -237,29 +237,9 @@ export async function createTask(env: Env, projectId: string, input: unknown, co
     createTaskUseCasePorts(env),
     context,
   );
-  await scheduleAutomations(env, projectId, task.id, events);
-  if (task.assignee_user_id) await notifyAssigned(env, task, context);
-
-  const workspaceId = await findWorkspaceIdForProject(env, projectId);
-  if (workspaceId) {
-    await dispatchPluginHookUseCase(
-      {
-        name: "task:created",
-        workspaceId,
-        projectId,
-        taskId: task.id,
-        title: task.title,
-        source: task.source,
-      },
-      createPluginPorts(env),
-    );
-  }
-  await notifyProject(env, projectId, {
-    title: "Task created",
-    body: `${task.title} was created.`,
-    source: task.source || "app",
-  });
-
+  // Saved with its outbox row: automations, the assignee's inbox, the plugin hook and the project notification
+  // follow from it, and a failure there does not fail the change.
+  await dispatchOutbox(env, taskOutboxId(events));
   return task;
 }
 
@@ -326,8 +306,7 @@ export async function updateTask(env: Env, taskId: string, input: unknown, conte
   };
 
   const { task, events } = await updateTaskWithHistoryUseCase(taskId, patch, createTaskUseCasePorts(env), context);
-  await scheduleAutomations(env, task.project_id, task.id, events);
-  if (events.some((event) => event.field === "assignee_user_id")) await notifyAssigned(env, task, context);
+  await dispatchOutbox(env, taskOutboxId(events));
   return task;
 }
 
@@ -371,16 +350,6 @@ export async function updateTasks(env: Env, projectId: string, input: unknown, c
   } = (body.patch ?? {}) as Record<string, unknown>;
   for (const taskId of taskIds) tasks.push(await updateTask(env, taskId, patch, context));
   return tasks;
-}
-
-/** Tells the new assignee (in their inbox) unless they assigned the task themselves. */
-async function notifyAssigned(env: Env, task: Task, context: ChangeContext | undefined) {
-  if (!hasDatabase(env)) return;
-  // The change is saved: a failed notification is logged, not reported as a failed change.
-  await notifyTaskAssignedUseCase(
-    { taskId: task.id, assigneeUserId: task.assignee_user_id, actorUserId: context?.actorUserId ?? null },
-    createInboxUseCasePorts(env),
-  ).catch((error: unknown) => console.error(error));
 }
 
 export async function listTaskComments(

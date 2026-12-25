@@ -5,6 +5,7 @@ import type { TaskRepository, TaskUseCasePorts } from "@projectflare/core/ports/
 import { type Insertable, sql as sqlQuery } from "kysely";
 import { type Database, database, hasDatabase, sqlList, sqlNow, type SqlDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { insertTaskOutbox } from "./outbox-repository";
 
 type TaskRow = Omit<Task, "tags"> & {
   tags_json?: string | null;
@@ -152,7 +153,8 @@ export function createD1TaskRepository(env: Env): TaskRepository {
           ? []
           : [treeGuard(db, dialect, guard.treeVersion).where("id", "=", task.project_id)];
       try {
-        await batch([...tree, ...insert, ...insertTaskEvents(db, events)]);
+        // The change, its history and the work that follows it (automations, notifications): all or none.
+        await batch([...tree, ...insert, ...insertTaskEvents(db, events), ...insertTaskOutbox(db, events)]);
         return true;
       } catch (failure) {
         if (guard.treeVersion === undefined) throw failure;
@@ -199,7 +201,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
             ];
       try {
         // A guard that does not hold fails its statement, which rolls back the whole batch: no event without its change.
-        await batch([...tree, update, ...insertTaskEvents(db, events)]);
+        await batch([...tree, update, ...insertTaskEvents(db, events), ...insertTaskOutbox(db, events)]);
         return true;
       } catch (failure) {
         const current = await db

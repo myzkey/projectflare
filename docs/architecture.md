@@ -360,6 +360,19 @@ Every webhook event is kept in `webhook_events`, once per sender's id (`external
 
 The columns follow `connector_event_receipts` and `connector_links` in the implementation plan (phase 6), to move there with the Connector SDK.
 
+## Task Outbox
+
+The work that follows a saved task change (automations, the new assignee's inbox, the `task:created` plugin hook and the "Task created" notification) is written as a row of `outbox_messages` in the same batch as the change and its history. So a change that was not saved leaves no row, and a saved change's work is not lost when sending it fails. The row is named after the change's first event (`obx_<event id>`) and holds its events; `task_events` itself keeps no delivery state.
+
+- After the batch, the row is sent to the queue as `{ type: "outbox.dispatch", id }` (only the id: a queue message holds at most 128 KB) and `dispatched_at` is set. Without a queue, its work is done at once. Either way a failure is logged and the API answers with the saved change; the row gets `attempts`, `last_error` and a later `available_at` (1 minute, doubling, at most a day).
+- The hourly cron sends again the rows that are due and not sent, up to 100 a run, and deletes rows done more than 7 days ago. The cron's interval is unchanged, so `wrangler.toml` is too: a queue that fails to accept a message is rare, and its work waits at most an hour.
+- Delivery is at least once. The consumer takes the row with a lease and sets `processed_at` when its work is done, so a second message for it (sent again before its sending was recorded) does nothing. Within the work, the notifications carry ids from the row and automations are kept once per trigger by their runs (see Automation Runs). Only a plugin hook can run again, when an automation after it failed and the row is tried again.
+- Whether any rule is on is decided when the row is handled, not when the change is written.
+- A GitHub delivery that the queue does not accept is answered 202; its event is kept as `failed` with `queue_send_failed`, and the cron sends it again.
+- Notification channels get 10 seconds to answer; an answer that is not 2xx is logged.
+
+**An `Idempotency-Key` for creating tasks (REST, MCP) is not added.** The outbox stops a failed send from answering 500, which was what made people send again. Tasks are mostly made from the app, where a lost answer is rare and the new task is visible. Generic webhooks, whose senders retry on their own, take the header already (see Webhook Events). If API clients need it, it can be added in the same way, kept per token.
+
 ## Input Checks
 
 - **Bodies**: every route reads its JSON body with `readJsonObject` (`presentation/http/request-body.ts`). Broken JSON, or a body that is not an object (`null`, an array, a number), is `400 invalid_json`. The few routes whose body may be left out use `readOptionalJsonObject`, which reads a missing or broken body as no fields.

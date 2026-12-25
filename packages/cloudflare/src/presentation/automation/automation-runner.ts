@@ -28,7 +28,6 @@ import {
 } from "@projectflare/core/domain/automation";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import type { Task } from "@projectflare/core/domain/task";
-import type { TaskEvent } from "@projectflare/core/domain/task-history";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { createD1AutomationRepository } from "../../infrastructure/database/repositories/automation-repository";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
@@ -36,20 +35,6 @@ import type { Env } from "../../infrastructure/cloudflare/env";
 import { hasDatabase } from "../../infrastructure/database/database";
 
 /** After a change: evaluate the project's rules for its events, if the project has any. */
-export async function scheduleAutomations(env: Env, projectId: string, taskId: string, events: TaskEvent[]) {
-  if (!events.length || !hasDatabase(env)) return;
-  const automations = createD1AutomationRepository(env);
-  if (!(await automations.hasEnabledRules(projectId))) return;
-  const message: AutomationQueueMessage = {
-    type: "automation.evaluate",
-    projectId,
-    taskId,
-    trigger: { kind: "events", events },
-  };
-  if (env.PROJECTFLARE_QUEUE) await env.PROJECTFLARE_QUEUE.send(message);
-  else await evaluateAutomations(env, message);
-}
-
 /** How long a run is held before another worker may take it over: longer than a queue consumer can run (15 min). */
 export const automationLeaseMs = 20 * 60 * 1000;
 
