@@ -70,7 +70,8 @@ export function GanttStacked({
     },
   }));
 
-  const shortDate = formatter(locale, { month: "numeric", day: "numeric" });
+  // Two digits, as in the task list: 12/08.
+  const shortDate = formatter(locale, { month: "2-digit", day: "2-digit" });
   const monthYear = formatter(locale, { year: "numeric", month: "short" });
   const weekday = formatter(locale, { weekday: "narrow" });
   const short = (day: number) => shortDate.format(dateOf(day));

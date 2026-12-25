@@ -25,7 +25,7 @@ export const taskJa = {
   count: "{{count}} 件",
   field: {
     title: "件名",
-    status: "状態",
+    status: "ステータス",
     priority: "優先度",
     progress: "進捗",
     due: "期限日",

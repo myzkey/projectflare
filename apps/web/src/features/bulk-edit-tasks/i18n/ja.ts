@@ -4,7 +4,7 @@ export const bulkEditTasksJa = {
   bar: "選択したタスクの一括変更",
   selected: "{{count}} 件選択中",
   clear: "選択を解除",
-  status: "状態",
+  status: "ステータス",
   priority: "優先度",
   assignee: "担当者",
   due: "期限日",

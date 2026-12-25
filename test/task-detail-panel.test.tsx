@@ -537,13 +537,15 @@ describe("task list, board and detail panel", () => {
     render(<App />);
 
     expect(await screen.findByText("Write docs")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    // The phone's button comes first; the desktop's narrow-toolbar one (hidden by a container query jsdom ignores) after it.
+    fireEvent.click(screen.getAllByRole("button", { name: "Filter" })[0]!);
     let sheet = screen.getByRole("dialog", { name: "Filter" });
     fireEvent.click(within(sheet).getByRole("radio", { name: "Me" }));
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("assignee")).toBe("me"));
     await waitFor(() => expect(screen.queryByText("Write docs")).toBeNull());
     // The toolbar counts the filters that are on, and the sheet resets them.
-    expect(screen.getByRole("button", { name: "Filter (1)" })).toBeTruthy();
+    // Both the phone's button and the narrow toolbar's count it.
+    expect(screen.getAllByRole("button", { name: "Filter (1)" })).toHaveLength(2);
     fireEvent.click(within(sheet).getByRole("button", { name: "Reset" }));
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("assignee")).toBeNull());
     fireEvent.click(within(sheet).getByRole("button", { name: /^Show \d+ tasks$/ }));
@@ -565,6 +567,15 @@ describe("task list, board and detail panel", () => {
     sheet = screen.getByRole("dialog", { name: "Search tasks" });
     fireEvent.change(within(sheet).getByRole("searchbox", { name: "Search tasks" }), { target: { value: "docs" } });
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("q")).toBe("docs"));
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    // A toolbar too narrow for the filters side by side opens them in a dialog.
+    fireEvent.click(screen.getAllByRole("button", { name: "Filter" })[1]!);
+    const dialog = screen.getByRole("dialog", { name: "Filter" });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Assignee" }), { target: { value: "me" } });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("assignee")).toBe("me"));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("assignee")).toBeNull());
   });
 
   it("moves a card to another status from its menu, for touch screens, and shows one column per tab", async () => {

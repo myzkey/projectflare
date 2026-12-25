@@ -99,7 +99,8 @@ function segments(
 export function headerRows(start: number, length: number, scale: GanttScale, locale: string) {
   const monthFormat = formatter(locale, { year: "numeric", month: "short" });
   const shortMonth = formatter(locale, { month: "short" });
-  const shortDate = formatter(locale, { month: "numeric", day: "numeric" });
+  // Two digits, as in the task list: 12/08.
+  const shortDate = formatter(locale, { month: "2-digit", day: "2-digit" });
   const monthKey = (date: Date) => `${date.getUTCFullYear()}-${date.getUTCMonth()}`;
 
   if (scale === "month") {

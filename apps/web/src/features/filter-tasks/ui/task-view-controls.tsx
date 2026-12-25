@@ -1,4 +1,4 @@
-import { FilterSelect } from "@projectflare/ui";
+import { FilterSelect, type FilterSelectProps } from "@projectflare/ui";
 import { ArrowUpDown, Rows3 } from "lucide-react";
 import { dueSoonDays, type TaskFilter, taskFilters, taskNs } from "@/entities/task";
 import type { Task } from "@/shared/api";
@@ -14,17 +14,22 @@ import {
   taskSorts,
 } from "../model/task-view";
 
+/** A chip in the toolbar, or a full-width field in the filter dialog. */
+type FilterVariant = FilterSelectProps["variant"];
+
 /** Which tasks by state (all, open, due soon…), with how many each has. */
 export function TaskStatusFilter(props: {
   value: TaskFilter;
   /** null while the tasks load: the labels alone, never a count of zero that is not true. */
   counts: Record<TaskFilter, number> | null;
   onChange(filter: TaskFilter): void;
+  variant?: FilterVariant;
 }) {
   const { t } = useAppTranslation(filterTasksNs);
   const { t: taskT } = useAppTranslation(taskNs);
   return (
     <FilterSelect
+      variant={props.variant}
       label={t("status")}
       value={props.value}
       onChange={(event) => props.onChange(event.currentTarget.value as TaskFilter)}
@@ -45,13 +50,19 @@ export function TaskStatusFilter(props: {
 }
 
 /** Whose tasks: anyone's, mine, unassigned, or one person's (of those the tasks are assigned to). */
-export function AssigneeFilter(props: { tasks: Task[]; value: string; onChange(value: string): void }) {
+export function AssigneeFilter(props: {
+  tasks: Task[];
+  value: string;
+  onChange(value: string): void;
+  variant?: FilterVariant;
+}) {
   const { t } = useAppTranslation(filterTasksNs);
   const people = taskAssignees(props.tasks);
   // A link may name someone who no longer has tasks here: keep them selectable so the select shows the truth.
   const known = ["all", "me", "none", ...people.map((person) => person.id)].includes(props.value);
   return (
     <FilterSelect
+      variant={props.variant}
       label={t("assignee")}
       value={props.value}
       onChange={(event) => props.onChange(event.currentTarget.value)}
@@ -73,13 +84,19 @@ export function AssigneeFilter(props: { tasks: Task[]; value: string; onChange(v
  * Which milestone's tasks: all, those in none, or one milestone's (of those the tasks are in). Left out where no
  * task has a milestone, unless a link chose one.
  */
-export function MilestoneFilter(props: { tasks: Task[]; value: string; onChange(value: string): void }) {
+export function MilestoneFilter(props: {
+  tasks: Task[];
+  value: string;
+  onChange(value: string): void;
+  variant?: FilterVariant;
+}) {
   const { t } = useAppTranslation(filterTasksNs);
   const milestones = taskMilestones(props.tasks);
   if (!milestones.length && props.value === "all") return null;
   const known = ["all", "none", ...milestones.map((milestone) => milestone.id)].includes(props.value);
   return (
     <FilterSelect
+      variant={props.variant}
       label={t("milestone")}
       value={props.value}
       onChange={(event) => props.onChange(event.currentTarget.value)}
@@ -100,13 +117,19 @@ export function MilestoneFilter(props: { tasks: Task[]; value: string; onChange(
  * Which category's tasks: all, those in none, or one category's (of those the tasks are in). Left out where no task
  * has a category, unless a link chose one.
  */
-export function CategoryFilter(props: { tasks: Task[]; value: string; onChange(value: string): void }) {
+export function CategoryFilter(props: {
+  tasks: Task[];
+  value: string;
+  onChange(value: string): void;
+  variant?: FilterVariant;
+}) {
   const { t } = useAppTranslation(filterTasksNs);
   const categories = taskCategories(props.tasks);
   if (!categories.length && props.value === "all") return null;
   const known = ["all", "none", ...categories.map((category) => category.id)].includes(props.value);
   return (
     <FilterSelect
+      variant={props.variant}
       label={t("category")}
       value={props.value}
       onChange={(event) => props.onChange(event.currentTarget.value)}

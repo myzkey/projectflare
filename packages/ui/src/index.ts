@@ -135,7 +135,15 @@ export { DayBars, type DayBarsItem } from "./day-bars/day-bars";
 export { GroupSection } from "./group-section/group-section";
 export { ControlRow } from "./control-row/control-row";
 export { RowCheckbox } from "./row-checkbox/row-checkbox";
-export { FilterSelect, SearchField, Toolbar } from "./toolbar/toolbar";
+export {
+  FilterButton,
+  FilterSelect,
+  type FilterSelectProps,
+  SearchField,
+  Toolbar,
+  ToolbarNarrow,
+  ToolbarWide,
+} from "./toolbar/toolbar";
 export { SidePanel, SidePanelLayout } from "./side-panel/side-panel";
 export { Checklist, ChecklistItem } from "./checklist/checklist";
 export { PropertyInput, PropertyList, PropertyMore, PropertyTiles } from "./property-list/property-list";
