@@ -8,4 +8,8 @@ export const editTaskEn = {
   taskTitle: "Task title",
   dueBeforeStart: "The due date must be on or after the start date.",
   copySuffix: " (copy)",
+  draftFound: "You have unsaved input from {{date}}.",
+  draftFoundConflict: "You have unsaved input from {{date}}. The task has been changed by someone else since.",
+  restoreDraft: "Restore input",
+  discardDraft: "Discard",
 } as const satisfies TranslationOf<typeof editTaskJa>;

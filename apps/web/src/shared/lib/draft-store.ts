@@ -11,6 +11,10 @@ export type Draft = {
   title: string;
   markdown: string;
   updatedAt: number;
+  /** Other fields of the form, by name, for forms with more than a title and a text (a task). */
+  fields?: Record<string, string>;
+  /** For records with no revision number (a task): its `updated_at` when the edit started. */
+  baseUpdatedAt?: string | null;
 };
 
 export type DraftStorage = {

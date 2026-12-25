@@ -647,6 +647,36 @@ describe("React app", () => {
     expect(screen.getByRole("textbox", { name: "Tags" })).toHaveProperty("value", "react, ui");
   });
 
+  it("keeps a new task's unsaved input as a draft and offers it back", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks/new");
+    render(<App />);
+
+    // Once the statuses are in, the form has what it starts with.
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Status" })).toHaveProperty("value", "todo"));
+    fireEvent.input(screen.getByRole("textbox", { name: "Task title" }), { target: { value: "Half-written task" } });
+    // The draft is written a moment after the last change.
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    cleanup();
+
+    window.history.replaceState(null, "", "/projects/mvp/tasks/new");
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Restore input" }));
+    await waitFor(() =>
+      expect(screen.getByRole("textbox", { name: "Task title" })).toHaveProperty("value", "Half-written task"),
+    );
+    // It stays until the task is saved or cancelled, or the draft is discarded.
+    cleanup();
+    window.history.replaceState(null, "", "/projects/mvp/tasks/new");
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "Discard" }));
+    cleanup();
+    window.history.replaceState(null, "", "/projects/mvp/tasks/new");
+    render(<App />);
+    expect(await screen.findByRole("textbox", { name: "Task title" })).toHaveProperty("value", "");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole("button", { name: "Restore input" })).toBeNull();
+  });
+
   it("explains the due-soon filter and offers fit and today on the Gantt chart", async () => {
     render(<App />);
 
