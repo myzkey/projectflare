@@ -10,10 +10,11 @@ import {
   Panel,
   Select,
   Stack,
+  Toast,
 } from "@projectflare/ui";
 import { ArrowLeft, Pencil, Plus, Save } from "lucide-react";
 import { useQueryState } from "nuqs";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { AssigneeOptions } from "@/entities/member";
 import {
   flattenTasks,
@@ -27,14 +28,16 @@ import {
   useTasks,
 } from "@/entities/task";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
+import { formatTime } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { editTaskNs } from "../i18n";
-import { initialTaskValues } from "../model/initial-values";
+import { initialTaskValues, type TaskFormValues } from "../model/initial-values";
 import { newCategoryValue, readTaskForm, selfAndDescendants } from "../model/read-task-form";
+import { readTaskFormValues, useTaskDraft } from "../model/use-task-draft";
 
 /** The page for creating a task, or for editing the one with `taskId`. Saving opens the task. */
 export function TaskForm(props: { projectId: string | null; taskId: string | null }) {
-  const { t } = useAppTranslation(editTaskNs);
+  const { t, locale } = useAppTranslation(editTaskNs);
   const { t: taskT } = useAppTranslation(taskNs);
   const { t: commonT } = useAppTranslation(commonNs);
   const { tasks } = useTasks(props.projectId);
@@ -57,6 +60,27 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
     parentTaskId: parentParam,
     copySuffix: t("copySuffix"),
   });
+  // Unsaved input is kept as a draft and offered back on the next visit; restoring it starts the form again.
+  const [restored, setRestored] = useState<{ values: TaskFormValues; version: number } | null>(null);
+  const values = restored?.values ?? initial;
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const description = useRef<string | null>(null);
+  const draft = useTaskDraft({
+    key: task ? `task:${task.id}` : `task:new:${props.projectId ?? ""}`,
+    initial,
+    updatedAt: task?.updated_at ?? null,
+    ready: statuses.length > 0 && (!props.taskId || Boolean(task)),
+    read: () =>
+      formRef.current ? readTaskFormValues(formRef.current, description.current ?? values.description) : null,
+  });
+  const restoreDraft = () => {
+    const next = draft.restore();
+    if (!next) return;
+    description.current = next.description;
+    setCategory(null);
+    setEdited({});
+    setRestored((current) => ({ values: next, version: (current?.version ?? 0) + 1 }));
+  };
   const rows = useMemo(() => flattenTasks(tasks), [tasks]);
   const blocked = useMemo(() => selfAndDescendants(task, tasks), [task, tasks]);
   const suggestions = {
@@ -65,12 +89,15 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const { categories } = useCategories(props.projectId);
   // The task's own category until another is chosen (the task may arrive after the form).
   const [chosenCategory, setCategory] = useState<string | null>(null);
-  const category = chosenCategory ?? initial.categoryName;
-  const cancel = () => window.history.back();
+  const category = chosenCategory ?? values.categoryName;
+  const cancel = () => {
+    draft.clear();
+    window.history.back();
+  };
   // Start and due are checked together: a due date before the start is shown on the due field and not sent.
   const [edited, setEdited] = useState<{ start?: string; due?: string }>({});
-  const start = edited.start ?? initial.startsOn;
-  const due = edited.due ?? initial.dueOn;
+  const start = edited.start ?? values.startsOn;
+  const due = edited.due ?? values.dueOn;
   const dueError = start && due && due < start ? t("dueBeforeStart") : null;
 
   return (
@@ -83,37 +110,64 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
       </div>
       <Panel icon={task ? <Pencil /> : <Plus />} title={task ? t("editTask") : t("newTask")}>
         <Form
-          key={`${task?.id ?? source?.id ?? "new"}-${statuses.length}`}
+          key={`${task?.id ?? source?.id ?? "new"}-${statuses.length}-${restored?.version ?? 0}`}
+          ref={formRef}
+          onInput={draft.changed}
           onSubmit={(event) => {
             event.preventDefault();
             if (dueError) return;
             saveTask.mutate(
               { taskId: task?.id ?? null, values: readTaskForm(event.currentTarget) },
               {
-                onSuccess: (saved) =>
+                onSuccess: (saved) => {
+                  draft.clear();
                   navigate(
                     { view: "task", projectId: props.projectId, taskId: task?.id ?? saved.id },
                     { replace: Boolean(task) },
-                  ),
+                  );
+                },
               },
             );
           }}
         >
+          {draft.recovery && (
+            <Toast
+              tone="warning"
+              actions={
+                <>
+                  <Button size="sm" variant="secondary" onClick={restoreDraft}>
+                    {t("restoreDraft")}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={draft.clear}>
+                    {t("discardDraft")}
+                  </Button>
+                </>
+              }
+            >
+              {t(draft.recovery.conflict ? "draftFoundConflict" : "draftFound", {
+                date: formatTime(new Date(draft.recovery.draft.updatedAt).toISOString(), locale),
+              })}
+            </Toast>
+          )}
           <Field label={t("taskTitle")}>
-            <Input name="title" defaultValue={initial.title} required />
+            <Input name="title" defaultValue={values.title} required />
           </Field>
           <Field label={taskT("field.description")}>
             <MarkdownEditor
               name="description"
-              value={initial.description}
+              value={values.description}
               placeholder={taskT("field.description")}
               ariaLabel={taskT("field.description")}
               size="md"
+              onMarkdownChange={(markdown) => {
+                description.current = markdown;
+                draft.changed();
+              }}
             />
           </Field>
           <FieldRow>
             <Field label={taskT("field.status")}>
-              <Select name="status" defaultValue={initial.status || undefined}>
+              <Select name="status" defaultValue={values.status || undefined}>
                 {statuses.map((status) => (
                   <option key={status.id} value={status.id}>
                     {statusLabel(status)}
@@ -122,7 +176,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
               </Select>
             </Field>
             <Field label={taskT("field.priority")}>
-              <Select name="priority" defaultValue={initial.priority}>
+              <Select name="priority" defaultValue={values.priority}>
                 {priorities.map((priority) => (
                   <option key={priority} value={priority}>
                     {taskT(`priority.${priority}`)}
@@ -133,10 +187,10 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </FieldRow>
           <FieldRow>
             <Field label={taskT("field.assignee")}>
-              <Select name="assigneeUserId" defaultValue={initial.assigneeUserId}>
+              <Select name="assigneeUserId" defaultValue={values.assigneeUserId}>
                 <AssigneeOptions
                   projectId={props.projectId}
-                  current={initial.assigneeUserId ? { id: initial.assigneeUserId, name: initial.assigneeName } : null}
+                  current={values.assigneeUserId ? { id: values.assigneeUserId, name: values.assigneeName } : null}
                 />
               </Select>
             </Field>
@@ -166,6 +220,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
                     placeholder={taskT("newCategoryName")}
                     required={true}
                     maxLength={60}
+                    defaultValue={values.newCategoryName}
                   />
                 )}
               </Stack>
@@ -176,7 +231,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
               <Input
                 name="startsOn"
                 type="date"
-                defaultValue={initial.startsOn}
+                defaultValue={values.startsOn}
                 onChange={(event) => setEdited({ ...edited, start: event.currentTarget.value })}
               />
             </Field>
@@ -184,7 +239,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
               <Input
                 name="dueOn"
                 type="date"
-                defaultValue={initial.dueOn}
+                defaultValue={values.dueOn}
                 aria-invalid={dueError ? true : undefined}
                 onChange={(event) => setEdited({ ...edited, due: event.currentTarget.value })}
               />
@@ -192,10 +247,10 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </FieldRow>
           <FieldRow>
             <Field label={taskT("field.milestone")}>
-              <Input name="milestoneName" list="task-milestones" defaultValue={initial.milestoneName} />
+              <Input name="milestoneName" list="task-milestones" defaultValue={values.milestoneName} />
             </Field>
             <Field label={taskT("field.parent")}>
-              <Select name="parentTaskId" defaultValue={initial.parentTaskId}>
+              <Select name="parentTaskId" defaultValue={values.parentTaskId}>
                 <option value="">{taskT("noParent")}</option>
                 {rows
                   .filter(({ task: candidate, depth }) => depth < 2 && !blocked.has(candidate.id))
@@ -210,10 +265,10 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </FieldRow>
           <FieldRow>
             <Field label={taskT("field.tags")}>
-              <Input name="tags" placeholder="ui, api" defaultValue={initial.tags} />
+              <Input name="tags" placeholder="ui, api" defaultValue={values.tags} />
             </Field>
             <Field label={taskT("field.progress")}>
-              <Input name="progress" type="number" min={0} max={100} step={5} defaultValue={initial.progress} />
+              <Input name="progress" type="number" min={0} max={100} step={5} defaultValue={values.progress} />
             </Field>
           </FieldRow>
           {(["milestones"] as const).map((key) => (

@@ -10,6 +10,8 @@ export type TaskFormValues = {
   /** For the assignee select to show the person while the members load. */
   assigneeName: string;
   categoryName: string;
+  /** The name typed for "+ New category…", when that is chosen. */
+  newCategoryName?: string;
   startsOn: string;
   dueOn: string;
   milestoneName: string;

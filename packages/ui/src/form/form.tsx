@@ -1,4 +1,4 @@
-import type { FormEvent, ReactNode } from "react";
+import type { FormEvent, ReactNode, Ref } from "react";
 import { cn } from "../lib/cn";
 import { gapClass, type Space } from "../lib/tokens";
 
@@ -12,11 +12,15 @@ export type FormProps = {
   /** Default: 12px between stacked fields, 8px in a row. */
   gap?: Space;
   "aria-label"?: string;
+  ref?: Ref<HTMLFormElement>;
+  /** After any field changes (typing, choosing), e.g. to keep a draft. */
+  onInput?(): void;
 };
 
-export function Form({ children, onSubmit, layout = "stack", align = "start", gap, ...rest }: FormProps) {
+export function Form({ children, onSubmit, onInput, ref, layout = "stack", align = "start", gap, ...rest }: FormProps) {
   return (
     <form
+      ref={ref}
       aria-label={rest["aria-label"]}
       className={cn(
         layout === "row" && (align === "end" ? "items-end" : "items-start"),
@@ -26,6 +30,7 @@ export function Form({ children, onSubmit, layout = "stack", align = "start", ga
         gapClass[gap ?? (layout === "row" ? "sm" : "md")],
       )}
       onSubmit={onSubmit}
+      onInput={onInput ? () => onInput() : undefined}
     >
       {children}
     </form>
