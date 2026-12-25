@@ -33,7 +33,7 @@ import { formatTime } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { editTaskNs } from "../i18n";
 import { initialTaskValues, type TaskFormValues } from "../model/initial-values";
-import { newCategoryValue, readTaskForm, selfAndDescendants } from "../model/read-task-form";
+import { changedTaskFields, newCategoryValue, readTaskForm, selfAndDescendants } from "../model/read-task-form";
 import { readTaskFormValues, useTaskDraft } from "../model/use-task-draft";
 
 /** The page for creating a task, or for editing the one with `taskId`. Saving opens the task. */
@@ -72,6 +72,10 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   // Unsaved input is kept as a draft and offered back on the next visit; restoring it starts the form again.
   const [restored, setRestored] = useState<{ values: TaskFormValues; version: number } | null>(null);
   const values = restored?.values ?? initial;
+  const formKey = `${task?.id ?? source?.id ?? "new"}-${template?.id ?? ""}-${statuses.length}-${restored?.version ?? 0}`;
+  // What this form opened with: an edit sends only what differs from it (the task may refresh meanwhile).
+  const [opened, setOpened] = useState({ key: formKey, values });
+  if (opened.key !== formKey) setOpened({ key: formKey, values });
   const formRef = useRef<HTMLFormElement | null>(null);
   const description = useRef<string | null>(null);
   const draft = useTaskDraft({
@@ -137,7 +141,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
       </div>
       <Panel icon={task ? <Pencil /> : <Plus />} title={task ? t("editTask") : t("newTask")}>
         <Form
-          key={`${task?.id ?? source?.id ?? "new"}-${template?.id ?? ""}-${statuses.length}-${restored?.version ?? 0}`}
+          key={formKey}
           ref={formRef}
           onInput={(event) => {
             // Choosing a template is not typing.
@@ -149,7 +153,12 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
             event.preventDefault();
             if (dueError) return;
             saveTask.mutate(
-              { taskId: task?.id ?? null, values: readTaskForm(event.currentTarget) },
+              {
+                taskId: task?.id ?? null,
+                values: task
+                  ? changedTaskFields(readTaskForm(event.currentTarget), opened.values)
+                  : readTaskForm(event.currentTarget),
+              },
               {
                 onSuccess: (saved) => {
                   draft.clear();

@@ -274,6 +274,8 @@ export async function updateTask(env: Env, taskId: string, input: unknown, conte
     milestoneName?: string | null;
     parentTaskId?: string | null;
     tags?: string | string[];
+    expectedVersion?: unknown;
+    expected_version?: unknown;
   };
   const progress =
     typeof body.progress === "number" ? Math.min(100, Math.max(0, Math.round(body.progress))) : undefined;
@@ -320,12 +322,21 @@ export async function updateTask(env: Env, taskId: string, input: unknown, conte
     ...(Object.hasOwn(body, "parentTaskId") || Object.hasOwn(body, "parent_task_id")
       ? { parentTaskId: body.parentTaskId ?? body.parent_task_id }
       : {}),
+    expectedVersion: expectedVersionOf(body.expectedVersion ?? body.expected_version),
   };
 
   const { task, events } = await updateTaskWithHistoryUseCase(taskId, patch, createTaskUseCasePorts(env), context);
   await scheduleAutomations(env, task.project_id, task.id, events);
   if (events.some((event) => event.field === "assignee_user_id")) await notifyAssigned(env, task, context);
   return task;
+}
+
+/** The version an edit was made against: a positive whole number, or none (the change applies to the latest task). */
+function expectedVersionOf(value: unknown): number | null {
+  if (value === undefined || value === null || value === "") return null;
+  const version = Number(value);
+  if (!Number.isInteger(version) || version < 1) throw new ApplicationError("invalid_expected_version", 400);
+  return version;
 }
 
 /** The most tasks that one bulk change may touch. */
@@ -352,7 +363,13 @@ export async function updateTasks(env: Env, projectId: string, input: unknown, c
     if (taskIds.some((id) => owners.get(id) !== projectId)) throw new ApplicationError("task_not_found", 404);
   }
   const tasks = [];
-  for (const taskId of taskIds) tasks.push(await updateTask(env, taskId, body.patch, context));
+  // One version cannot be every task's: a bulk change applies to each task as it is.
+  const {
+    expectedVersion: _expected,
+    expected_version: _expectedSnake,
+    ...patch
+  } = (body.patch ?? {}) as Record<string, unknown>;
+  for (const taskId of taskIds) tasks.push(await updateTask(env, taskId, patch, context));
   return tasks;
 }
 

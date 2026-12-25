@@ -34,6 +34,12 @@ export type TaskUpdateInput = {
   categoryId?: string | null;
   milestoneId?: string | null;
   tags?: unknown;
+  /**
+   * The version the change was made against (the edit form sends the one it opened). A task changed since is not
+   * changed again: 409 task_version_conflict with the current task. Left out, a conflicting write is retried on the
+   * latest task (other fields' changes are kept; for the same field the last write wins).
+   */
+  expectedVersion?: number | null;
 };
 
 export type TaskUpdatePatch = {
@@ -76,8 +82,20 @@ export type TaskRepository = {
   /** The task of the organization with this key (PF-142), given as the project's key and the number. */
   findByKey(workspaceId: string, projectKey: string, number: number): Promise<Task | null>;
   /** Writes the task and its history events together (one transaction). */
-  create(task: Task, events?: TaskEvent[]): Promise<void>;
-  update(id: string, patch: TaskUpdatePatch, events?: TaskEvent[]): Promise<void>;
+  /** With `guard.treeVersion` (a task made under a parent), written only if the project's tree is still at it. */
+  create(task: Task, events?: TaskEvent[], guard?: { treeVersion?: number }): Promise<boolean>;
+  /**
+   * Writes the fields in the patch (and the events) only if the task is still at `guard.version`, and, with
+   * `guard.treeVersion`, the project's task tree is still at it. False when either moved on: nothing is written.
+   */
+  update(
+    id: string,
+    patch: Partial<TaskUpdatePatch>,
+    events: TaskEvent[],
+    guard: { version: number; treeVersion?: number },
+  ): Promise<boolean>;
+  /** The project's task tree version: raised by every write that gives a task a parent or another parent. */
+  treeVersion(projectId: string): Promise<number>;
   listStatuses(projectId: string): Promise<TaskStatusDefinition[]>;
   /** Whether the category or milestone belongs to the project (ids from a request may name another project's). */
   taxonomyBelongsToProject(kind: "category" | "milestone", id: string, projectId: string): Promise<boolean>;

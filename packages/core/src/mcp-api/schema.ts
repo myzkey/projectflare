@@ -89,7 +89,7 @@ export const projectFlareMcpTools: McpToolDescriptor[] = [
     name: "projectflare.tasks.update",
     title: "Update a task",
     description:
-      "Change a task's title, description, priority, progress, dates or tags. Omitted fields keep their value.",
+      "Change a task's title, description, priority, progress, dates or tags. Omitted fields keep their value. Pass expectedVersion (the task's version as read) to refuse the change if someone changed the task since (task_version_conflict).",
     access: "write",
     requiredCapabilities: ["tasks:write"],
     inputSchema: object(
@@ -102,6 +102,7 @@ export const projectFlareMcpTools: McpToolDescriptor[] = [
         startsOn: nullableDate,
         dueOn: nullableDate,
         tags: { type: "array", items: { type: "string" } },
+        expectedVersion: { type: "integer", minimum: 1 },
       },
       ["taskId"],
     ),

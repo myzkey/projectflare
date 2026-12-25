@@ -1,7 +1,7 @@
 import type { TaskEvent } from "@projectflare/core/domain/task-history";
 import { taskKeyOf } from "@projectflare/core/domain/project";
 import type { Task, TaskStatusDefinition } from "@projectflare/core/domain/task";
-import type { TaskRepository, TaskUpdatePatch, TaskUseCasePorts } from "@projectflare/core/ports/tasks";
+import type { TaskRepository, TaskUseCasePorts } from "@projectflare/core/ports/tasks";
 import { type Insertable, sql as sqlQuery } from "kysely";
 import { type Database, database, hasDatabase, sqlNow, type SqlDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
@@ -122,10 +122,10 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         .executeTakeFirst()) as TaskRow | undefined;
       return row ? taskFromRow(row) : null;
     },
-    create: async (task, events = []) => {
-      if (!hasDatabase(env)) return;
+    create: async (task, events = [], guard = {}) => {
+      if (!hasDatabase(env)) return true;
 
-      const { db, batch } = sql();
+      const { db, batch, dialect } = sql();
       const insert = numberedTaskInsert(db, {
         id: task.id,
         project_id: task.project_id,
@@ -147,33 +147,83 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         backlog_issue_url: task.backlog_issue_url,
         completed_at: task.completed_at ?? null,
       });
-      await batch([...insert, ...insertTaskEvents(db, events)]);
+      const tree =
+        guard.treeVersion === undefined
+          ? []
+          : [treeGuard(db, dialect, guard.treeVersion).where("id", "=", task.project_id)];
+      try {
+        await batch([...tree, ...insert, ...insertTaskEvents(db, events)]);
+        return true;
+      } catch (failure) {
+        if (guard.treeVersion === undefined) throw failure;
+        const project = await db
+          .selectFrom("projects")
+          .select("task_tree_version")
+          .where("id", "=", task.project_id)
+          .executeTakeFirst();
+        if (project && Number(project.task_tree_version) === guard.treeVersion) throw failure;
+        return false;
+      }
     },
-    update: async (id, patch: TaskUpdatePatch, events = []) => {
-      if (!hasDatabase(env)) return;
+    update: async (id, patch, events, guard) => {
+      if (!hasDatabase(env)) return true;
 
-      const { db, batch } = sql();
+      const { db, batch, dialect } = sql();
+      const { tags, completed_at, ...fields } = patch;
       const update = db
         .updateTable("tasks")
-        .set({
-          title: patch.title,
-          description: patch.description,
-          status: patch.status,
-          priority: patch.priority,
-          assignee_user_id: patch.assignee_user_id,
-          starts_on: patch.starts_on,
-          due_on: patch.due_on,
-          progress: patch.progress,
-          parent_task_id: patch.parent_task_id,
-          category_id: patch.category_id,
-          milestone_id: patch.milestone_id,
-          tags_json: JSON.stringify(patch.tags),
+        .set((eb) => ({
+          // Only the fields that change: whatever another write gave the others stays.
+          ...fields,
+          ...(tags === undefined ? {} : { tags_json: JSON.stringify(tags) }),
           // completed_at only changes when the patch says so.
-          ...(patch.completed_at === undefined ? {} : { completed_at: patch.completed_at ?? null }),
+          ...(completed_at === undefined ? {} : { completed_at: completed_at ?? null }),
           updated_at: sqlNow(),
-        })
+          version: eb
+            .case()
+            .when("version", "=", guard.version)
+            .then(eb("version", "+", 1))
+            .else(failingValue(dialect))
+            .end(),
+        }))
         .where("id", "=", id);
-      await batch([update, ...insertTaskEvents(db, events)]);
+      const tree =
+        guard.treeVersion === undefined
+          ? []
+          : [
+              treeGuard(db, dialect, guard.treeVersion).where(
+                "id",
+                "=",
+                db.selectFrom("tasks").select("project_id").where("id", "=", id),
+              ),
+            ];
+      try {
+        // A guard that does not hold fails its statement, which rolls back the whole batch: no event without its change.
+        await batch([...tree, update, ...insertTaskEvents(db, events)]);
+        return true;
+      } catch (failure) {
+        const current = await db
+          .selectFrom("tasks as t")
+          .innerJoin("projects as p", "p.id", "t.project_id")
+          .select(["t.version", "p.task_tree_version"])
+          .where("t.id", "=", id)
+          .executeTakeFirst();
+        if (!current) return false;
+        const moved =
+          Number(current.version) !== guard.version ||
+          (guard.treeVersion !== undefined && Number(current.task_tree_version) !== guard.treeVersion);
+        if (moved) return false;
+        throw failure;
+      }
+    },
+    treeVersion: async (projectId) => {
+      if (!hasDatabase(env)) return 0;
+      const row = await sql()
+        .db.selectFrom("projects")
+        .select("task_tree_version")
+        .where("id", "=", projectId)
+        .executeTakeFirst();
+      return Number(row?.task_tree_version ?? 0);
     },
     taxonomyBelongsToProject: async (kind, id, projectId) => {
       if (!hasDatabase(env)) return true;
@@ -265,6 +315,28 @@ export function numberedTaskInsert(db: SqlDatabase["db"], values: Omit<Insertabl
       number: eb.selectFrom("projects").select("last_task_number").where("id", "=", values.project_id),
     })),
   ];
+}
+
+/**
+ * A value that fails the statement when it is read (and so rolls back its batch): the `else` of a guard. Both
+ * dialects evaluate CASE lazily; the column reference keeps PostgreSQL from folding it when planning.
+ */
+function failingValue(dialect: SqlDatabase["dialect"]) {
+  return dialect === "postgres"
+    ? sqlQuery<number>`CAST(CAST(id AS text) || ' write conflict' AS integer)`
+    : sqlQuery<number>`json('write conflict')`;
+}
+
+/** Raises the project's task tree version if it is still `expected`; fails the batch if it is not. */
+function treeGuard(db: SqlDatabase["db"], dialect: SqlDatabase["dialect"], expected: number) {
+  return db.updateTable("projects").set((eb) => ({
+    task_tree_version: eb
+      .case()
+      .when("task_tree_version", "=", expected)
+      .then(eb("task_tree_version", "+", 1))
+      .else(failingValue(dialect))
+      .end(),
+  }));
 }
 
 /** History rows, written in the same batch (transaction) as the change they describe. */

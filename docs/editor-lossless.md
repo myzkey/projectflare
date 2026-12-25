@@ -30,3 +30,13 @@ Drafts are deleted once saved.
 `test/markdown-lossless.test.ts` loads each fixture into the editor and exports it again: the Markdown must come back byte for byte, and stay stable on a second pass. Known differences are listed in the test with their exact output, so a fix or a new loss shows up there. Today: a `<` in text is exported as `&#60;` (the rendered page is the same).
 
 Add a fixture whenever the editor gains a node or a Markdown transformer.
+
+## Tasks: Changes at the Same Time
+
+Every task has a `version`, raised by each change. A change is written with `UPDATE … SET …, version = version + 1` guarded on the version it read, and only the fields that really change are written, with one `task_events` row each, in the same transaction. A guard that does not hold fails the statement, so the change and its events are written together or not at all.
+
+- Without `expectedVersion` (the API's default; MCP, webhooks and automations too), a change that lost the race is applied again to the latest task, up to three times: changes to different fields are all kept, and for the same field the last write wins. After three tries: `409 task_version_conflict`.
+- With `expectedVersion` (`PATCH /api/tasks/:id`, MCP `projectflare.tasks.update`), a task changed since is not changed: `409 task_version_conflict` with `currentVersion` and the current `task`. Nothing is written.
+- The edit form sends only the fields it changed, so a field someone else changed while the form was open is not put back.
+- Giving a task a parent (or a new task one) also raises the project's `task_tree_version` under the same guard, so two such changes checked against the same tree cannot both be written: no cycle, no nesting past the limit.
+- A change that changes nothing writes nothing: no new version, no event.
