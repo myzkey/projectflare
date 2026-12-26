@@ -117,6 +117,31 @@ describe.each(testDialects)("GitHub links between organizations on %s", (dialect
     expect(await db.all("SELECT id FROM tasks WHERE title = 'Planted'")).toEqual([]);
   });
 
+  it("lists a project's GitHub events to a viewer without the delivery's raw body", async () => {
+    await call("viewer@example.com", "GET", "/api/me");
+    const viewer = await db.get("SELECT id FROM users WHERE email = 'viewer@example.com'");
+    await db.exec(`
+      INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', '${viewer?.id}', 'member');
+      INSERT INTO project_members (project_id, user_id, role) VALUES ('pa', '${viewer?.id}', 'viewer');
+    `);
+    await link("a@example.com", "ws_demo", { projectId: "pa", owner: "acme", name: "app" });
+    const push = {
+      ref: "refs/heads/main",
+      commits: [{ message: "Private change", author: { email: "dev@acme.test" } }],
+    };
+    expect((await deliver("push", "acme/app", push)).status).toBe(202);
+
+    const response = await call("viewer@example.com", "GET", "/api/projects/pa/github/events");
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).not.toContain("dev@acme.test");
+    expect(body).not.toContain("Private change");
+    const events = JSON.parse(body) as Record<string, unknown>[];
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ eventType: "push.received" });
+    expect(events[0]).not.toHaveProperty("payloadJson");
+  });
+
   it("refuses a webhook that is not signed with the secret, and every webhook without one", async () => {
     expect((await deliver("issues", "acme/app", {}, "wrong")).status).toBe(401);
     env = { ...env, GITHUB_WEBHOOK_SECRET: undefined } as Env;
