@@ -21,6 +21,8 @@ export type AttachmentStorageObject = {
 export type AttachmentStorage = {
   put(key: string, object: AttachmentStorageObject): Promise<void>;
   get(key: string): Promise<AttachmentStorageObject | null>;
+  /** Removes an object whose record could not be saved (for example, over a limit). */
+  delete?(key: string): Promise<void>;
 };
 
 export type AttachmentUseCasePorts = {

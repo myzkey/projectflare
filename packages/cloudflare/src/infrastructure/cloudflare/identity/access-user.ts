@@ -9,6 +9,7 @@ import { findLearnedAccessConfig, learnAccessConfig } from "../../database/repos
 import { type AccessIdentity, accessConfigClaimedBy, accessJwtConfig, verifyAccessJwt } from "./access-jwt";
 import { stableId } from "../ids";
 import { signInManaged } from "./managed-user";
+import { keepInvitationsAtLimit } from "./invitation-limit";
 
 export type AccessUser = {
   id: string;
@@ -131,7 +132,7 @@ async function signIn(request: Request, env: Env): Promise<AccessUser> {
     user,
     { workspaceId: bootstrapWorkspaceId, onlyEmail: env.INITIAL_OWNER_EMAIL?.trim() || null },
     createMemberUseCasePorts(env),
-  );
+  ).catch(keepInvitationsAtLimit);
   for (const { workspaceId, invitationId, role } of joined) {
     await createD1AuditLog(env).record({
       workspaceId,
