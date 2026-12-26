@@ -13,6 +13,7 @@ The page reads the file, parses it, shows the preview and sends the checked rows
 - A small RFC 4180 reader of our own, the counterpart of `csvCell` in `features/export-project/model/build-project-export.ts`: quoted fields, `""` inside quotes, CRLF or LF, a leading BOM. No new dependency.
 - The file must be UTF-8 (with or without BOM). A file that is not valid UTF-8 is refused with a message that says to save it as "CSV UTF-8". Shift_JIS from older Excel is not decoded: `TextDecoder("shift_jis")` works in browsers, but guessing the encoding is unreliable, so we ask instead of guessing.
 - Empty lines are skipped. A row with more cells than the header is an error for that row.
+- The export puts a `'` before a cell a spreadsheet would read as a formula (one that starts with `=`, `+`, `-`, `@`, a tab or a carriage return; see `docs/security.md`). The reader takes off a `'` followed by one of these, so a project's own `tasks.csv` imports back as it was. Any other `'` at the start of a cell stays.
 
 ### 2. Column mapping
 

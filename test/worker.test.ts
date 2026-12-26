@@ -321,6 +321,32 @@ describe("ProjectFlare worker", () => {
     });
   });
 
+  it("refuses a signed GitHub delivery whose JSON is not an object", async () => {
+    const secret = "test-secret";
+    const env = { ...(await createTestDatabase("d1")).env, GITHUB_WEBHOOK_SECRET: secret } as Env;
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    for (const body of ["null", "1", "[]"]) {
+      const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
+      const signature = `sha256=${[...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+      const response = await worker.fetch(
+        new Request("http://localhost/api/github/webhook", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-github-event": "issues", "x-hub-signature-256": signature },
+          body,
+        }),
+        env,
+      );
+      expect(response.status).toBe(400);
+      await expect(readJson(response)).resolves.toMatchObject({ error: "invalid_json" });
+    }
+  });
+
   it("formats Slack notification channel payloads", () => {
     const payload = notificationPayloadFor(
       { channel_type: "slack" },
@@ -332,7 +358,7 @@ describe("ProjectFlare worker", () => {
     );
 
     expect(payload).toMatchObject({
-      text: "Task created: Ship <Phase 1> & notify everyone.",
+      text: "Task created: Ship &lt;Phase 1&gt; &amp; notify everyone.",
       blocks: [
         {
           type: "section",
@@ -346,6 +372,37 @@ describe("ProjectFlare worker", () => {
         },
       ],
     });
+  });
+
+  it("keeps other people's text from mentioning a whole channel or hiding a link", () => {
+    const input = {
+      title: "<!channel> urgent: <https://evil.example/login|Re-authenticate>",
+      body: '@here @everyone <@U123> <at user_id="all">all</at> mail me@all.example',
+      source: "github",
+    };
+    const slack = notificationPayloadFor({ channel_type: "slack" }, input) as {
+      text: string;
+      blocks: { text?: { text: string }; elements?: { text: string }[] }[];
+    };
+    const texts = [slack.text, slack.blocks[0]!.text!.text, slack.blocks[1]!.elements![0]!.text];
+    for (const text of texts) {
+      expect(text).not.toMatch(/[<>]/);
+      expect(text).not.toMatch(/(?<!\w)@(here|everyone)/);
+    }
+    expect(slack.text).toBe(
+      "&lt;!channel&gt; urgent: &lt;https://evil.example/login|Re-authenticate&gt;: " +
+        '@\u200bhere @\u200beveryone &lt;@U123&gt; &lt;at user_id="all"&gt;all&lt;/at&gt; mail me@all.example',
+    );
+
+    for (const type of ["webhook", "lark"] as const) {
+      const payload = notificationPayloadFor({ channel_type: type }, input) as unknown as Record<string, string>;
+      expect(payload.text).toContain("@\u200bhere @\u200beveryone");
+      expect(payload.text).toContain('<\u200bat user_id="all">');
+      expect(payload.text).toContain("me@all.example");
+      // The fields for programs stay as written.
+      expect(payload.title).toBe(input.title);
+      expect(payload.body).toBe(input.body);
+    }
   });
 
   it("keeps generic notification channel payloads backward compatible", () => {

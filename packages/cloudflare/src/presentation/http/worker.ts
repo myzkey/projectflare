@@ -992,6 +992,8 @@ async function handleGitHubWebhook(request: Request, env: Env) {
   } catch {
     return jsonError("invalid_json", 400);
   }
+  // Valid JSON that is not an object (null, a number, a list) is no delivery: refused, not a 500 below.
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return jsonError("invalid_json", 400);
   const repositoryFullName = payload.repository?.full_name || repositoryFullNameFromPayload(payload);
   const projectId =
     hasDatabase(env) && repositoryFullName ? await findProjectIdForGitHubRepository(env, repositoryFullName) : null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tasksCsv, wikiFiles } from "../apps/web/src/features/export-project/model/build-project-export";
+import { csvCell, tasksCsv, wikiFiles } from "../apps/web/src/features/export-project/model/build-project-export";
 import { crc32, createZip, safeEntryName, withSafeEntryNames } from "../apps/web/src/shared/lib/zip";
 
 const text = (value: string) => new TextEncoder().encode(value);
@@ -63,6 +63,45 @@ describe("project export files", () => {
     expect(lines[1]).toMatch(/^MOB-1,"Say ""hi"", then go",未着手,Dev,/);
     expect(lines[1]).toContain('"a, b"');
     expect(lines[2]).toContain(",MOB-1,");
+  });
+
+  it("puts a ' before cells a spreadsheet would read as formulas", () => {
+    expect(["=1+1", "+1", "-1", "@SUM(A1)", "\tx", "\rx"].map(csvCell)).toEqual([
+      "'=1+1",
+      "'+1",
+      "'-1",
+      "'@SUM(A1)",
+      "'\tx",
+      `"'\rx"`,
+    ]);
+    expect(csvCell('=HYPERLINK("https://x.example","a")')).toBe(`"'=HYPERLINK(""https://x.example"",""a"")"`);
+    expect(["a=1", "2026-01-02", "", null, 3].map(csvCell)).toEqual(["a=1", "2026-01-02", "", "", "3"]);
+    const csv = tasksCsv({
+      project: [{ id: "prj_a", key: "MOB" }],
+      statuses: [{ id: "todo", name: "=status" }],
+      members: [{ user_id: "usr_1", name: "@me" }],
+      milestones: [{ id: "m1", name: "+m" }],
+      categories: [{ id: "c1", name: "-c" }],
+      tasks: [
+        {
+          id: "tsk_1",
+          number: 1,
+          title: "=cmd|' /C calc'!A0",
+          status: "todo",
+          assignee_user_id: "usr_1",
+          milestone_id: "m1",
+          category_id: "c1",
+          tags_json: '["=x"]',
+        },
+      ],
+    });
+    const line = csv
+      .replace(/^\uFEFF/, "")
+      .trim()
+      .split("\r\n")[1]!;
+    expect(line.split(",").filter((cell) => /^[=+\-@]/.test(cell))).toEqual([]);
+    expect(line).toContain("'=cmd|' /C calc'!A0,'=status,'@me,");
+    expect(line).toContain(",'+m,'-c,'=x,");
   });
 
   it("puts wiki pages in folders by their parents, keeping same-named pages apart", () => {

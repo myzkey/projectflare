@@ -108,10 +108,18 @@ export function importRows(records: { line: number; cells: string[] }[], mapping
     const row: TaskImportRow = { line };
     for (const field of importFields) {
       const index = mapping[field];
-      if (index !== null && cells[index] !== undefined) row[field] = cells[index];
+      if (index !== null && cells[index] !== undefined) row[field] = withoutFormulaGuard(cells[index]);
     }
     return row;
   });
+}
+
+/**
+ * The cell without the ' that the export (`csvCell`) puts before a value a spreadsheet would read as a formula, so a
+ * project's own tasks.csv imports back as it was. Only a ' followed by =, +, -, @, a tab or a carriage return.
+ */
+export function withoutFormulaGuard(cell: string) {
+  return /^'[=+\-@\t\r]/.test(cell) ? cell.slice(1) : cell;
 }
 
 /** What the page can tell at once, before the server checks: a missing title, a bad date or priority, extra cells. */
