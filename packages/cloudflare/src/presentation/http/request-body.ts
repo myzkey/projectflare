@@ -1,4 +1,5 @@
 import { ApplicationError } from "@projectflare/core/domain/errors";
+import { bodyCutOff } from "./request-limits";
 
 /**
  * The request's JSON body, which must be an object: anything else (broken JSON, null, a number, an array) is the
@@ -10,13 +11,17 @@ export async function readJsonObject<T = Record<string, unknown>>(request: Reque
   try {
     body = JSON.parse(await request.text());
   } catch {
-    throw new ApplicationError("invalid_json", 400);
+    throw bodyCutOff(request) ?? new ApplicationError("invalid_json", 400);
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new ApplicationError("invalid_json", 400);
   return body as T;
 }
 
-/** A body that may be left out: an empty, broken or non-object body reads as no fields. */
+/** A body that may be left out: an empty, broken or non-object body reads as no fields; one past the limit is 413. */
 export async function readOptionalJsonObject<T = Record<string, unknown>>(request: Request): Promise<Partial<T>> {
-  return readJsonObject<T>(request).catch(() => ({}));
+  return readJsonObject<T>(request).catch(() => {
+    const cut = bodyCutOff(request);
+    if (cut) throw cut;
+    return {};
+  });
 }

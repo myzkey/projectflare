@@ -57,8 +57,8 @@ packages/cloudflare/src/presentation/http/worker.ts
 
 The Worker adapter builds the port implementation using Cloudflare D1, Queues, and notification delivery. The use case owns the business flow:
 
-- resolve endpoint or legacy project URL
-- verify token if endpoint exists
+- resolve the endpoint (the legacy project URL only when `GENERIC_WEBHOOK_PROJECT_URLS=true`)
+- verify the token before the body is parsed
 - apply mapping
 - create task
 - record webhook event

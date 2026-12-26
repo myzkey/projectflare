@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { attachmentHeaders, detectAttachmentType } from "../packages/core/src/domain/attachment";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
-import { withLimitedBody } from "../packages/cloudflare/src/presentation/http/request-limits";
+import { bodyCutOff, withLimitedBody } from "../packages/cloudflare/src/presentation/http/request-limits";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -83,9 +83,18 @@ describe("a request's body", () => {
     expect(request.bodyUsed).toBe(false);
   });
 
-  it("is cut off at the limit when it declares no size", async () => {
-    await expect(withLimitedBody(chunked(110), 100)).rejects.toMatchObject({ status: 413 });
-    expect((await (await withLimitedBody(chunked(100), 100)).arrayBuffer()).byteLength).toBe(100);
+  it("is cut off at the limit as it is read when it declares no size", async () => {
+    // Not read before the route asks for it: the caller may not be known yet.
+    const limited = await withLimitedBody(chunked(110), 100);
+    await expect(limited.arrayBuffer()).rejects.toBeDefined();
+    expect(bodyCutOff(limited)).toMatchObject({ code: "request_too_large", status: 413, details: { limit: 100 } });
+    const whole = await withLimitedBody(chunked(100), 100);
+    expect((await whole.arrayBuffer()).byteLength).toBe(100);
+    expect(bodyCutOff(whole)).toBeUndefined();
+  });
+
+  it("is dropped when it is empty and declares no size", async () => {
+    expect((await withLimitedBody(chunked(0), 100)).body).toBeNull();
   });
 });
 

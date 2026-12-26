@@ -20,6 +20,12 @@ export type Env = {
   RATE_LIMITER?: RateLimit;
   GITHUB_WEBHOOK_SECRET?: string;
   /**
+   * "true" still takes generic webhooks at the legacy URL that names a project instead of an endpoint
+   * (/api/webhooks/generic/<projectId>, with the token of one of its endpoints). Off by default: the app only hands
+   * out endpoint URLs.
+   */
+  GENERIC_WEBHOOK_PROJECT_URLS?: string;
+  /**
    * "access" (the default) signs users in only through Cloudflare Access and refuses requests without it.
    * "development" lets a request without Access act as a local owner, and lets webhooks skip their secrets:
    * set it only for `wrangler dev` and tests, never on a deployed Worker. "managed" signs people in with an OIDC ID
