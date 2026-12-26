@@ -6,6 +6,7 @@ import { type Insertable, sql as sqlQuery } from "kysely";
 import { type Database, database, hasDatabase, sqlList, sqlNow, type SqlDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { insertTaskOutbox } from "./outbox-repository";
+import { containsPattern, taskSortDefaults } from "@projectflare/core/domain/task-query";
 
 type TaskRow = Omit<Task, "tags"> & {
   tags_json?: string | null;
@@ -24,9 +25,35 @@ export function createTaskUseCasePorts(env: Env): TaskUseCasePorts {
   };
 }
 
+/** Every column of a task but its description, which can be long: lists across projects show none. */
+const columnsButDescription = [
+  "t.id",
+  "t.project_id",
+  "t.title",
+  "t.status",
+  "t.priority",
+  "t.assignee_user_id",
+  "t.category_id",
+  "t.milestone_id",
+  "t.starts_on",
+  "t.due_on",
+  "t.progress",
+  "t.parent_task_id",
+  "t.tags_json",
+  "t.source",
+  "t.external_url",
+  "t.github_issue_url",
+  "t.backlog_issue_url",
+  "t.created_at",
+  "t.updated_at",
+  "t.completed_at",
+  "t.number",
+  "t.version",
+] as const;
+
 export function createD1TaskRepository(env: Env): TaskRepository {
   const sql = () => database(env);
-  const tasks = () =>
+  const joined = () =>
     sql()
       .db.selectFrom("tasks as t")
       .leftJoin("users as u", "u.id", "t.assignee_user_id")
@@ -36,7 +63,6 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         join.onRef("s.project_id", "=", "t.project_id").onRef("s.id", "=", "t.status"),
       )
       .leftJoin("projects as p", "p.id", "t.project_id")
-      .selectAll("t")
       .select([
         "p.key as project_key",
         "u.name as assignee_name",
@@ -50,6 +76,12 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         "s.is_done as status_is_done",
         "s.is_archived as status_is_archived",
       ]);
+  const tasks = () => joined().selectAll("t");
+  /** A task's text, in lower case as `containsPattern` compares it (A–Z only, on both databases). */
+  const folded = (column: "t.title" | "t.description") =>
+    sql().dialect === "postgres"
+      ? sqlQuery<string>`lower(COALESCE(${sqlQuery.ref(column)}, '') COLLATE "C")`
+      : sqlQuery<string>`lower(COALESCE(${sqlQuery.ref(column)}, ''))`;
 
   return {
     listByProjectId: async (projectId) => {
@@ -65,9 +97,39 @@ export function createD1TaskRepository(env: Env): TaskRepository {
 
       return results.map(taskFromRow);
     },
+    search: async (projectId, search) => {
+      if (!hasDatabase(env)) return [];
+      let query = tasks().where("t.project_id", "=", projectId);
+      if (search.query) {
+        const pattern = containsPattern(search.query);
+        query = query.where(
+          sqlQuery<boolean>`(${folded("t.title")} LIKE ${pattern} ESCAPE '\\' OR ${folded("t.description")} LIKE ${pattern} ESCAPE '\\')`,
+        );
+      }
+      if (search.status) query = query.where("t.status", "=", search.status);
+      if (search.assigneeUserId) query = query.where("t.assignee_user_id", "=", search.assigneeUserId);
+      if (search.dueBefore) query = query.where("t.due_on", "is not", null).where("t.due_on", "<=", search.dueBefore);
+      if (search.after) {
+        const { statusPosition, dueOn, createdAt, id } = search.after;
+        query = query.where(
+          sqlQuery<boolean>`(COALESCE(s.position, ${taskSortDefaults.statusPosition}), COALESCE(t.due_on, ${taskSortDefaults.dueOn}), t.created_at, t.id) > (${statusPosition}, ${dueOn}, ${createdAt}, ${id})`,
+        );
+      }
+      const results = (await query
+        .orderBy(sqlQuery`COALESCE(s.position, 999)`, "asc")
+        .orderBy(sqlQuery`COALESCE(t.due_on, '9999-12-31')`, "asc")
+        .orderBy("t.created_at", "asc")
+        .orderBy("t.id", "asc")
+        .limit(search.limit)
+        .execute()) as TaskRow[];
+      return results.map(taskFromRow);
+    },
     listByProjectIds: async (projectIds, filter) => {
       if (!hasDatabase(env) || !projectIds.length) return [];
-      let query = tasks().where("t.project_id", "in", sqlList(sql().dialect, projectIds));
+      let query = joined()
+        .select(columnsButDescription)
+        .select(sqlQuery<null>`NULL`.as("description"))
+        .where("t.project_id", "in", sqlList(sql().dialect, projectIds));
       if (filter.assigneeUserId) query = query.where("t.assignee_user_id", "=", filter.assigneeUserId);
       // A status that is no longer defined counts as open, as on the board.
       if (filter.openOnly) query = query.where((eb) => eb.or([eb("s.is_done", "is", null), eb("s.is_done", "=", 0)]));

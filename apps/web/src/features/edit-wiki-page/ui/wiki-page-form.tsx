@@ -63,7 +63,7 @@ function draftOf(key: string, edit: { title: string; markdown: string; baseRevis
 export function WikiPageForm(props: {
   projectId: string | null;
   page: WikiPage | null;
-  attachTo: WikiPage | null;
+  attachTo: { id: string } | null;
   onSaved(page: WikiPage): void;
   /** Shows a Cancel button. */
   onCancel?(): void;

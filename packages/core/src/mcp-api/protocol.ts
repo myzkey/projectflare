@@ -106,6 +106,21 @@ export async function handleMcpMessage(message: unknown, context: McpContext): P
   }
 }
 
+const pageMark = Symbol("mcp page");
+type McpPage = { items: unknown[]; hasMore: boolean; nextCursor: string | null; [pageMark]: true };
+
+/**
+ * A page of a list tool's results. Its text is the items, as a list tool has always answered; its structured
+ * content adds `hasMore` and `nextCursor` (pass it as `cursor` for the next page).
+ */
+export function mcpPage(page: { items: unknown[]; hasMore: boolean; nextCursor: string | null }): McpPage {
+  return { ...page, [pageMark]: true };
+}
+
+function isPage(data: unknown): data is McpPage {
+  return typeof data === "object" && data !== null && pageMark in data;
+}
+
 /**
  * Tool failures are results with isError, so the model can read and react to them;
  * only an unknown tool is a protocol error.
@@ -122,6 +137,14 @@ async function callTool(params: Record<string, unknown>, context: McpContext) {
   if (invalid) return toolError(invalid, 400);
   try {
     const data = await context.callTool(tool, args as Record<string, unknown>);
+    if (isPage(data)) {
+      const { items, hasMore, nextCursor } = data;
+      return {
+        content: [{ type: "text", text: JSON.stringify(items) }],
+        structuredContent: { items, hasMore, nextCursor },
+        isError: false,
+      };
+    }
     const structured = Array.isArray(data) ? { items: data } : (data ?? {});
     return { content: [{ type: "text", text: JSON.stringify(data) }], structuredContent: structured, isError: false };
   } catch (error) {

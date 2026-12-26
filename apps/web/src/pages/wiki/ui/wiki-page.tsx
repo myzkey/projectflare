@@ -27,6 +27,7 @@ import {
   pageTree,
   stripLeadingTitle,
   useMoveWikiPage,
+  useWikiPage,
   useWikiPages,
   useWikiRevisions,
   wikiNs,
@@ -60,14 +61,16 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
   // The open page's headings, reported by the rendered Markdown, for the outline.
   const [outline, setOutline] = useState<{ pageId: string; headings: MarkdownHeading[] } | null>(null);
   const page = pages.find((item) => item.id === selectedId) ?? pages[0] ?? null;
+  // The list has no bodies: the open page's comes with the page itself.
+  const detail = useWikiPage(page?.id ?? null);
   const revisions = useWikiRevisions(page?.id ?? null);
   const attachments = useAttachments({ kind: "wiki", id: page?.id ?? null });
   // Until the pages load, nothing is known about them: no form for a first page, no "no pages yet".
-  const showForm = canEdit && (mode === "new" || (mode === "edit" && page) || (!isPending && !pages.length));
+  const showForm = canEdit && (mode === "new" || (mode === "edit" && detail) || (!isPending && !pages.length));
   const editingId = showForm && mode !== "new" ? page?.id : null;
   const latest = [...revisions].sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null;
   // The title is shown once, as the page's heading; a body that opens with the same H1 does not repeat it.
-  const body = page ? stripLeadingTitle(page.body_markdown ?? "", page.title) : "";
+  const body = detail ? stripLeadingTitle(detail.body_markdown ?? "", detail.title) : "";
 
   const open = (id: string) => {
     void setSelectedId(id);
@@ -195,7 +198,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
         <WikiPageForm
           key={mode === "new" ? `new:${newParent ?? ""}` : page?.id}
           projectId={projectId}
-          page={mode === "new" ? null : page}
+          page={mode === "new" ? null : detail}
           attachTo={page}
           parentOptions={(() => {
             // A page being edited cannot go under itself, nor under a page below it.
@@ -300,7 +303,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
           </>
         }
       >
-        {body.trim() ? (
+        {!detail ? null : body.trim() ? (
           <MarkdownView
             key={page.id}
             markdown={body}

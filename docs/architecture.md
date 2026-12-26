@@ -94,6 +94,17 @@ packages/core/src/ports/task-flow.ts
   the cron. Nothing in the backend imports a module of its own dynamically, and its imports have no cycle
   (`test/backend-imports.test.ts`).
 
+Lists and searches read what they show:
+
+- `GET /api/projects/:id/wiki?fields=summary` lists the pages without their bodies; the web app uses it for the
+  tree and reads the open page with `GET /api/wiki/:id`. Without `fields`, the list still carries the bodies.
+- The MCP task and wiki searches filter, sort and page in SQL (`TaskRepository.search`, `WikiRepository.searchPages`,
+  terms in `core/domain/task-query.ts`), with a cursor on the list's own order. Text is compared in lower case for
+  A–Z only (`lower()` on D1, `lower(... COLLATE "C")` on PostgreSQL), so both databases give the same results.
+- The list across projects (my tasks, the roadmap, ⌘K) does not select descriptions.
+- The board, Gantt chart and roadmap still load every task of a project: they need all of them, and saved views
+  filter on the page.
+
 Task collaboration:
 
 ```txt

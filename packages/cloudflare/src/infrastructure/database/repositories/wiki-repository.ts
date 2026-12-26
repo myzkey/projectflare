@@ -1,4 +1,5 @@
-import type { WikiPage, WikiRevision } from "@projectflare/core/domain/wiki";
+import { containsPattern } from "@projectflare/core/domain/task-query";
+import type { WikiPage, WikiPageSummary, WikiRevision, WikiSearchResult } from "@projectflare/core/domain/wiki";
 import type { WikiPageUpdatePatch, WikiRepository, WikiUseCasePorts } from "@projectflare/core/ports/wiki";
 import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase, sqlNow } from "../database";
@@ -28,6 +29,13 @@ const pageColumns = [
   "position",
 ] as const;
 
+const summaryColumns = pageColumns.filter(
+  (column): column is Exclude<(typeof pageColumns)[number], "body_markdown"> => column !== "body_markdown",
+);
+
+/** How much of a page's body a search result shows, in characters. */
+const excerptLength = 200;
+
 export function createD1WikiRepository(env: Env): WikiRepository {
   const sql = () => database(env);
   const revisions = () =>
@@ -46,7 +54,56 @@ export function createD1WikiRepository(env: Env): WikiRepository {
         .where("project_id", "=", projectId)
         .orderBy("position")
         .orderBy("updated_at", "desc")
+        .orderBy("id")
         .execute()) as WikiPage[];
+    },
+    listPageSummaries: async (projectId) => {
+      if (!hasDatabase(env)) return [];
+      return (await sql()
+        .db.selectFrom("wiki_pages")
+        .select(summaryColumns)
+        .where("project_id", "=", projectId)
+        .orderBy("position")
+        .orderBy("updated_at", "desc")
+        .orderBy("id")
+        .execute()) as WikiPageSummary[];
+    },
+    searchPages: async (projectId, search) => {
+      if (!hasDatabase(env)) return [];
+      const { dialect } = sql();
+      // The text in lower case as `containsPattern` compares it (A–Z only, on both databases).
+      const folded = (column: "title" | "body_markdown") =>
+        dialect === "postgres"
+          ? sqlQuery<string>`lower(${sqlQuery.ref(column)} COLLATE "C")`
+          : sqlQuery<string>`lower(${sqlQuery.ref(column)})`;
+      let query = sql()
+        .db.selectFrom("wiki_pages")
+        .select(summaryColumns)
+        .select(sqlQuery<string>`substr(body_markdown, 1, ${excerptLength})`.as("excerpt"))
+        .where("project_id", "=", projectId);
+      if (search.query) {
+        const pattern = containsPattern(search.query);
+        query = query.where(
+          sqlQuery<boolean>`(${folded("title")} LIKE ${pattern} ESCAPE '\\' OR ${folded("body_markdown")} LIKE ${pattern} ESCAPE '\\')`,
+        );
+      }
+      if (search.after) {
+        // Places go up and edits go back in time (newest first), then ids go up.
+        const { position, updatedAt, id } = search.after;
+        query = query.where((eb) =>
+          eb.or([
+            eb("position", ">", position),
+            eb.and([eb("position", "=", position), eb("updated_at", "<", updatedAt)]),
+            eb.and([eb("position", "=", position), eb("updated_at", "=", updatedAt), eb("id", ">", id)]),
+          ]),
+        );
+      }
+      return (await query
+        .orderBy("position")
+        .orderBy("updated_at", "desc")
+        .orderBy("id")
+        .limit(search.limit)
+        .execute()) as WikiSearchResult[];
     },
     findPage: async (pageId) => {
       if (!hasDatabase(env)) return null;

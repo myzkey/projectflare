@@ -1,10 +1,46 @@
 import { checkTextFields } from "../../domain/input-checks";
 import { ApplicationError } from "../../domain/errors";
-import type { WikiPage, WikiRevision } from "../../domain/wiki";
+import { encodeCursor, type SearchPage, searchLimit, searchText, wikiCursorKey } from "../../domain/task-query";
+import type { WikiPage, WikiPageSummary, WikiRevision, WikiSearchResult } from "../../domain/wiki";
 import type { WikiUseCasePorts } from "../../ports/wiki";
 
 export async function listWikiPagesUseCase(projectId: string, ports: WikiUseCasePorts): Promise<WikiPage[]> {
   return ports.wiki.listPages(projectId);
+}
+
+/** The project's pages without their bodies (the tree): a page's body is read when it is opened. */
+export async function listWikiPageSummariesUseCase(
+  projectId: string,
+  ports: WikiUseCasePorts,
+): Promise<WikiPageSummary[]> {
+  return ports.wiki.listPageSummaries(projectId);
+}
+
+/**
+ * The project's pages whose title or body holds `query` (all pages without one), a page of results at a time, each
+ * with an excerpt of its body instead of the body. The database does the filtering.
+ */
+export async function searchWikiPagesUseCase(
+  projectId: string,
+  input: { query?: unknown; limit?: unknown; cursor?: unknown },
+  ports: WikiUseCasePorts,
+): Promise<SearchPage<WikiSearchResult>> {
+  const limit = searchLimit(input.limit);
+  const found = await ports.wiki.searchPages(projectId, {
+    query: searchText(input.query),
+    limit: limit + 1,
+    after: wikiCursorKey(input.cursor),
+  });
+  const items = found.slice(0, limit);
+  const last = items.at(-1);
+  const hasMore = found.length > limit && last !== undefined;
+  return {
+    items,
+    hasMore,
+    nextCursor: hasMore
+      ? encodeCursor({ position: last.position ?? 0, updatedAt: last.updated_at, id: last.id })
+      : null,
+  };
 }
 
 export async function getWikiPageUseCase(pageId: string, ports: WikiUseCasePorts): Promise<WikiPage | null> {

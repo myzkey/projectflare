@@ -1,7 +1,7 @@
-import type { WikiPage } from "@/shared/api";
+import type { WikiPageSummary } from "@/shared/api";
 
 export type PageTreeRow = {
-  page: WikiPage;
+  page: WikiPageSummary;
   depth: number;
   /** Whether other pages sit under it. */
   hasChildren: boolean;
@@ -12,15 +12,15 @@ export type PageTreeRow = {
  * the server sent them. A page whose parent is missing (or that would loop back to itself) is shown at the top.
  * Pages under a collapsed page are left out.
  */
-export function pageTree(pages: WikiPage[], collapsed: ReadonlySet<string> = new Set()): PageTreeRow[] {
+export function pageTree(pages: WikiPageSummary[], collapsed: ReadonlySet<string> = new Set()): PageTreeRow[] {
   const ids = new Set(pages.map((page) => page.id));
-  const children = new Map<string | null, WikiPage[]>();
-  const parentOf = (page: WikiPage) => {
+  const children = new Map<string | null, WikiPageSummary[]>();
+  const parentOf = (page: WikiPageSummary) => {
     const parent = page.parent_page_id ?? null;
     return parent && parent !== page.id && ids.has(parent) && !loops(page) ? parent : null;
   };
   const byId = new Map(pages.map((page) => [page.id, page]));
-  function loops(page: WikiPage) {
+  function loops(page: WikiPageSummary) {
     const seen = new Set([page.id]);
     let parent = page.parent_page_id ?? null;
     while (parent) {
@@ -48,9 +48,9 @@ export function pageTree(pages: WikiPage[], collapsed: ReadonlySet<string> = new
 }
 
 /** The pages above this one, from the top down (not including it). */
-export function pageAncestors(pages: WikiPage[], page: WikiPage): WikiPage[] {
+export function pageAncestors(pages: WikiPageSummary[], page: WikiPageSummary): WikiPageSummary[] {
   const byId = new Map(pages.map((item) => [item.id, item]));
-  const path: WikiPage[] = [];
+  const path: WikiPageSummary[] = [];
   const seen = new Set([page.id]);
   let parent = page.parent_page_id ? byId.get(page.parent_page_id) : undefined;
   while (parent) {
@@ -64,7 +64,7 @@ export function pageAncestors(pages: WikiPage[], page: WikiPage): WikiPage[] {
 }
 
 /** The page and every page under it, at any depth: where it cannot be moved to. */
-export function pageAndDescendants(pages: WikiPage[], pageId: string): Set<string> {
+export function pageAndDescendants(pages: WikiPageSummary[], pageId: string): Set<string> {
   const found = new Set([pageId]);
   let grew = true;
   while (grew) {

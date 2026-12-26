@@ -160,16 +160,24 @@ const responses: Record<string, unknown> = {
     hoursInStatus: {},
     throughput: [],
   },
+  // The app lists pages without bodies (?fields=summary) and reads the open page's body on its own.
   "/api/projects/prj_1/wiki": [
     {
       id: "wiki_1",
       project_id: "prj_1",
       title: "Architecture",
       slug: "architecture",
-      body_markdown: "# Architecture",
       updated_at: "2026-06-11T00:00:00.000Z",
     },
   ],
+  "/api/wiki/wiki_1": {
+    id: "wiki_1",
+    project_id: "prj_1",
+    title: "Architecture",
+    slug: "architecture",
+    body_markdown: "# Architecture",
+    updated_at: "2026-06-11T00:00:00.000Z",
+  },
   "/api/workspaces/ws_demo/github/repositories": [],
   "/api/projects/prj_1/github/events": [],
   "/api/projects/prj_1/webhook-endpoints": [],

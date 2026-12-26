@@ -39,6 +39,7 @@ import type {
   TaskStatusDefinition,
   WebhookEndpoint,
   WikiPage,
+  WikiPageSummary,
   WikiRevision,
   Workspace,
   WorkspaceMember,
@@ -334,6 +335,10 @@ export const api = {
   uploadTaskAttachment: (taskId: string, body: FormData) =>
     postForm<Attachment>(`/api/tasks/${taskId}/attachments`, body),
   wikiPages: (projectId: string) => requestJson<WikiPage[]>(`/api/projects/${projectId}/wiki`),
+  /** The pages without their bodies, for the tree: a page's body comes with `wikiPage`. */
+  wikiPageSummaries: (projectId: string) =>
+    requestJson<WikiPageSummary[]>(`/api/projects/${projectId}/wiki?fields=summary`),
+  wikiPage: (pageId: string) => requestJson<WikiPage>(`/api/wiki/${pageId}`),
   saveWikiPage: (projectId: string, pageId: string | null, body: unknown) =>
     pageId
       ? patchJson<WikiPage>(`/api/wiki/${pageId}`, body)
