@@ -7,6 +7,7 @@ import { admitSignedInUserUseCase } from "@projectflare/core/application/usecase
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { createD1AuditLog } from "../../database/repositories/audit-log-repository";
 import { createMemberUseCasePorts } from "../../database/repositories/member-repository";
+import { instanceSettings } from "../../database/repositories/instance-settings-repository";
 import { database, hasDatabase, sqlNow } from "../../database/database";
 import { type Env, managedAuthConfig, type ManagedAuthConfig } from "../env";
 import { type OidcIdentity, verifyOidcJwt } from "./oidc-jwt";
@@ -77,12 +78,16 @@ async function userOfEmail(env: Env, email: string) {
  * The user of an identity, created on its first sign-in (with a random id). Never merged into a user found by email:
  * an email another user has is refused (identity_email_in_use).
  */
-async function bindIdentity(env: Env, identity: OidcIdentity): Promise<{ id: string; email: string; name: string }> {
+async function bindIdentity(
+  env: Env,
+  identity: OidcIdentity,
+  readOnly: boolean,
+): Promise<{ id: string; email: string; name: string }> {
   const fallbackName = identity.name ?? identity.email.split("@")[0] ?? identity.email;
   const found = await userOfIdentity(env, identity.issuer, identity.subject);
   if (found) {
-    // The provider's email follows a change there, unless another user has it already.
-    if (found.email !== identity.email && !(await userOfEmail(env, identity.email))) {
+    // The provider's email follows a change there, unless another user has it already (not while read-only).
+    if (!readOnly && found.email !== identity.email && !(await userOfEmail(env, identity.email))) {
       await database(env)
         .db.updateTable("users")
         .set({ email: identity.email, updated_at: sqlNow() })
@@ -94,6 +99,8 @@ async function bindIdentity(env: Env, identity: OidcIdentity): Promise<{ id: str
     return { id: found.id, email: found.email, name: found.name || fallbackName };
   }
   if (await userOfEmail(env, identity.email)) throw new ApplicationError("identity_email_in_use", 403);
+  // Read-only: a new user cannot be written; they sign in once the instance is active again.
+  if (readOnly) throw new ApplicationError("instance_read_only", 503);
 
   const id = `usr_${crypto.randomUUID().replaceAll("-", "")}`;
   const { db, batch } = database(env);
@@ -119,7 +126,10 @@ export async function signInManaged(request: Request, env: Env): Promise<SignedI
     console.warn(`sign-in refused: ${idToken(request) ? "refused token" : "no token"}`);
     throw new ApplicationError("unauthenticated", 401);
   }
-  const user = await bindIdentity(env, identity);
+  // Read-only (docs/limits.md): signing in writes nothing; invitations are accepted after.
+  const readOnly = (await instanceSettings(env)).state === "read_only";
+  const user = await bindIdentity(env, identity, readOnly);
+  if (readOnly) return { ...user, group: null };
   // Open invitations for the (verified) email are accepted; nobody becomes owner by signing in.
   const joined = await admitSignedInUserUseCase(user, null, createMemberUseCasePorts(env)).catch(
     keepInvitationsAtLimit,

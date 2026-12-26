@@ -219,6 +219,27 @@ async function restoreRun(env: Env, id: string) {
   return db.selectFrom("instance_restores").selectAll().where("id", "=", id).executeTakeFirst();
 }
 
+// Databases seen with a member and no restore running: a restore begins only on an instance without members.
+const settled = new WeakSet<object>();
+
+/**
+ * Whether a restore is running. Sign-in waits for it (as a managed instance waits for provisioning): a row it wrote
+ * would make the restore's counts differ, and a first owner would take the restored organization.
+ */
+export async function restoreInProgress(env: Env): Promise<boolean> {
+  const key = (env.SQL ?? env.DB ?? env) as object;
+  if (settled.has(key)) return false;
+  const { db } = database(env);
+  const running = await db
+    .selectFrom("instance_restores")
+    .select("id")
+    .where("status", "=", "in_progress")
+    .executeTakeFirst();
+  if (running) return true;
+  if (await db.selectFrom("workspace_members").select("user_id").limit(1).executeTakeFirst()) settled.add(key);
+  return false;
+}
+
 const restoreIdPattern = /^[A-Za-z0-9_-]{8,64}$/;
 
 /**

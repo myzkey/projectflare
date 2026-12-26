@@ -66,7 +66,8 @@ node scripts/cloudflare/backup.ts restore --url https://new.example.com --in ./b
 1. **Verify**: every table file and file against the manifest's counts and checksums, before anything is sent.
 2. **Begin**: refused unless the instance is unused (nobody signed in, no file stored) or this restore id is already
    in progress there. The rows the migrations add to a new instance (the default organization, D1's example project)
-   are removed first, so the restored rows are the only ones.
+   are removed first, so the restored rows are the only ones. Until the restore is finished, sign-in answers
+   `503 restore_in_progress`, so nobody writes a row (or becomes owner of the restored organization) in between.
 3. **Tables**, in an order where references come first; a row already there is left as it is, so sending a page
    again changes nothing. **Links** within a table (subtasks, wiki subpages) are set once all of its rows are in.
 4. **Files**, each stored again if it was before.
