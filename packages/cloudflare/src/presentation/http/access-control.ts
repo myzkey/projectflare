@@ -169,6 +169,7 @@ const rules = {
   "POST /api/workspaces/:workspaceId/onboarding/complete": workspaceAdmin,
   "POST /api/workspaces/:workspaceId/onboarding/dismiss": workspaceAdmin,
   "DELETE /api/workspaces/:workspaceId/sample-project": workspaceAdmin,
+  "GET /api/system/diagnostics": installationAdmin,
   "GET /api/system/update": installationAdmin,
   "POST /api/system/update/check": installationAdmin,
   "POST /api/system/update": installationAdmin,

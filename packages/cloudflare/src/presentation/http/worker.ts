@@ -75,6 +75,7 @@ import { createWebhookEndpointUseCasePorts } from "../../infrastructure/database
 import { type Env, isDevelopmentMode, isManagedMode } from "../../infrastructure/cloudflare/env";
 import { type AccessUser, getOrCreateAccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import {
+  hasProvisioningSecret,
   linkIdentity,
   provisionInstance,
   requireManagedReady,
@@ -139,7 +140,8 @@ import {
   moveWikiPage,
 } from "../actions";
 import { handleMcpRequest } from "../mcp/mcp-route";
-import { healthResponse } from "./health";
+import { healthResponse, livenessResponse, readinessResponse } from "./health";
+import { diagnostics } from "./diagnostics";
 import { memberRoutes } from "./member-routes";
 import { tokenRoutes } from "./token-routes";
 import { onboardingRoutes } from "./onboarding-routes";
@@ -184,7 +186,25 @@ export default {
   },
 };
 
+/**
+ * Every API answer says which request it was (`x-request-id`: Cloudflare's ray id, or a new id), so a failure the
+ * caller reports can be found in the log, where errors are written as one JSON line with that id.
+ */
 async function handleFetch(incoming: Request, env: Env): Promise<Response> {
+  const requestId = incoming.headers.get("cf-ray") ?? crypto.randomUUID();
+  const path = new URL(incoming.url).pathname;
+  const response = await respond(incoming, env, requestId);
+  if (path !== "/mcp" && !path.startsWith("/api/")) return response;
+  try {
+    response.headers.set("x-request-id", requestId);
+    return response;
+  } catch {
+    // A response with fixed headers (fetched from elsewhere): answered as it is.
+    return response;
+  }
+}
+
+async function respond(incoming: Request, env: Env, requestId: string): Promise<Response> {
   const url = new URL(incoming.url);
   const path = url.pathname;
 
@@ -199,7 +219,15 @@ async function handleFetch(incoming: Request, env: Env): Promise<Response> {
           path.endsWith("/provision") ? await provisionInstance(request, env) : await linkIdentity(request, env),
         );
       }
-      if (path !== "/api/health") await requireManagedReady(env);
+      // The control plane reads diagnostics with its secret, before anyone can sign in.
+      if (
+        request.method === "GET" &&
+        path === "/api/system/diagnostics" &&
+        (await hasProvisioningSecret(request, env))
+      ) {
+        return json(await diagnostics(env));
+      }
+      if (path !== "/api/health" && !path.startsWith("/api/health/")) await requireManagedReady(env);
     }
     // Awaited, so an unexpected error is answered below like any other.
     if (path === "/mcp") return await handleMcpRequest(request, env);
@@ -209,6 +237,8 @@ async function handleFetch(incoming: Request, env: Env): Promise<Response> {
       if (path === "/") return htmlResponse(missingAssetsPage(), 503);
     }
     if (path === "/api/health") return healthResponse(env);
+    if (path === "/api/health/live") return livenessResponse();
+    if (path === "/api/health/ready") return await readinessResponse(env);
     // Routes that do not use the signed-in user: they check a signature or token of their own.
     if (request.method === "POST" && path === "/api/github/webhook") {
       await limitRate(request, env, `github:${callerAddress(request)}`);
@@ -235,8 +265,18 @@ async function handleFetch(incoming: Request, env: Env): Promise<Response> {
     });
   } catch (error) {
     if (error instanceof ApplicationError) return jsonError(error.code, error.status, error.details);
-    // The details stay in the log (they can describe the database); the answer gives an id to find them by.
-    const requestId = incoming.headers.get("cf-ray") ?? crypto.randomUUID();
+    // The details stay in the log (they can describe the database); the answer gives an id to find them by. The
+    // JSON line holds no URL query, body or header: only what finds the failure.
+    console.error(
+      JSON.stringify({
+        event: "request_failed",
+        requestId,
+        method: incoming.method,
+        route: matchApiRoute(incoming.method, path)?.route ?? (path.startsWith("/api/") ? "unknown" : path),
+        status: 500,
+        error: error instanceof Error ? error.name : typeof error,
+      }),
+    );
     console.error(`request ${requestId} failed`, error);
     return json({ error: "internal_error", requestId }, 500);
   }

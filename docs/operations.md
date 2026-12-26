@@ -56,3 +56,63 @@ FROM queue_failures WHERE dead_at IS NOT NULL ORDER BY dead_at DESC;
 A failed automation run can be run again from **Settings → Automations → Recent runs** (Retry), or with `POST /api/projects/:projectId/automation-runs/:runId/retry` (project admins, the same as editing rules). The run continues from its saved actions: those that finished are skipped, and a webhook keeps its idempotency key.
 
 `pnpm deploy:cloudflare` creates the dead-letter queue if it is missing. **A repository made by the Deploy button** must copy the queue consumer changes from `wrangler.toml` by hand (the `dead_letter_queue` line and the second `[[queues.consumers]]`), because automatic updates do not change `wrangler.toml`. Without them the app still works, but a message that uses up its retries is dropped.
+
+## Monitoring
+
+What a monitor or a control plane can read from an instance, without reading its content.
+
+### Endpoints
+
+| Endpoint                      | Who                                                                                                                  | Answers                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health/live`        | anyone                                                                                                               | `200 {"ok":true}` while the Worker runs. Reads nothing: use it for liveness.                                                                                                                                                                                                                                                                                                                                           |
+| `GET /api/health/ready`       | anyone                                                                                                               | `200` when ready, `503` otherwise, with states only: `database` (`ok`, `missing`, `unreachable`), `schema` (`ok`, `behind`, `ahead`, `unknown`), `bindings` (`ok`, `missing`: a managed instance needs `FILES` and `PROJECTFLARE_QUEUE`), `auth` (`ok`, `not_configured`, `not_provisioned`). `ahead` (a newer release's migrations) still counts as ready: migrations only add.                                       |
+| `GET /api/health`             | anyone                                                                                                               | Unchanged: build, version and latest migration, for `scripts/cloudflare/verify.ts`.                                                                                                                                                                                                                                                                                                                                    |
+| `GET /api/system/diagnostics` | the installation's admins; in managed mode also the control plane with `Authorization: Bearer <PROVISIONING_SECRET>` | Versions (version, build, release, commit, channel), auth mode and managed status, readiness, migration latest/expected, bindings, and counts of background work: outbox pending/retrying and the oldest pending time, automation runs running/stalled/failed in the last day, queue failures retrying/dead, failed webhook events and recurrence runs, audit failures in the last day by action, and the last update. |
+
+A managed instance that is not configured or not provisioned is never ready, and never falls back to demo data:
+without a database it reports `database: "missing"`.
+
+Nothing here contains task titles, descriptions, comments, wiki text, emails, tokens, secrets or request bodies. No
+telemetry is sent anywhere: the diagnostics report says `"telemetry": "none"`, and there is no setting that turns
+sending on. Platform usage (requests, CPU, D1, R2, Queue) is the control plane's to read from Cloudflare's own
+analytics; an instance never holds credentials of the account that runs it.
+
+### Finding a failure
+
+Every `/api` and `/mcp` answer carries `x-request-id` (Cloudflare's ray id, or a new id), and an internal error also
+returns it as `requestId`. Errors are logged as one JSON line:
+
+```json
+{
+  "event": "request_failed",
+  "requestId": "…",
+  "method": "POST",
+  "route": "POST /api/projects/:projectId/tasks",
+  "status": 500,
+  "error": "Error"
+}
+```
+
+followed by the error itself. Search the Worker's logs (Workers Logs or `wrangler tail`) for the id. Refused
+requests answer a JSON error code (`{ "error": "…" }`):
+
+| Kind       | Codes                                                                                                                  | Status        |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------- | ------------- |
+| Sign-in    | `unauthenticated`, `access_not_configured`, `auth_not_configured`, `instance_not_provisioned`, `identity_email_in_use` | 401, 403, 503 |
+| Permission | `forbidden`, `not_found` (a resource the caller may not see)                                                           | 403, 404      |
+| Input      | `invalid_*`, `*_required`, `*_too_long`, `unsupported_media_type`, `request_too_large`                                 | 400, 413, 415 |
+| Limits     | `rate_limited`                                                                                                         | 429           |
+| Setup      | `database_required`, `database_not_ready`                                                                              | 503           |
+| Internal   | `internal_error` (with `requestId`)                                                                                    | 500           |
+
+Background work records its own failures: automation runs (`error`), webhook events (`status = 'failed'`), queue
+failures (`queue_failures`, see "Failed Queue Messages"), recurrence runs and the outbox (`last_error`). The audit log
+records each change with an operation id (`operation_id`), which `task_events` share.
+
+### After recovering
+
+1. `GET /api/health/ready` answers 200 (and `schema` is `ok` or `ahead`).
+2. `GET /api/system/diagnostics`: `work.outbox.pending` falls back towards 0, `work.automations.stalled` is 0, and
+   `work.queue.dead` has been looked at (retry or drop, as in "Failed Queue Messages").
+3. A sign-in works, and a change shows up in the project's history.
