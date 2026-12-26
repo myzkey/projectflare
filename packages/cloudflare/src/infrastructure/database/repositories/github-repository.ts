@@ -1,5 +1,7 @@
 import type { GitHubRepository } from "@projectflare/core/domain/github";
+import { deriveGitHubWebhookSecret, randomHex } from "@projectflare/core/domain/security";
 import type { GitHubRepositoryStore, GitHubRepositoryUseCasePorts } from "@projectflare/core/ports/github-repositories";
+import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
 
@@ -8,6 +10,11 @@ export function createGitHubRepositoryUseCasePorts(env: Env): GitHubRepositoryUs
     ids: { create: () => crypto.randomUUID() },
     clock: { now: () => new Date().toISOString() },
     repositories: createD1GitHubRepositoryStore(env),
+    webhookSecrets: {
+      createNonce: () => randomHex(16),
+      derive: async (integrationId, nonce) =>
+        env.GITHUB_WEBHOOK_SECRET ? deriveGitHubWebhookSecret(env.GITHUB_WEBHOOK_SECRET, integrationId, nonce) : null,
+    },
   };
 }
 
@@ -39,26 +46,43 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
       await db().insertInto("github_integrations").values({ id, workspace_id: workspaceId }).execute();
       return id;
     },
-    upsertRepository: async (repository) => {
-      if (!hasDatabase(env)) return;
-      await db()
-        .insertInto("github_repositories")
-        .values({
-          id: repository.id,
-          github_integration_id: repository.github_integration_id,
-          project_id: repository.project_id,
-          owner: repository.owner,
-          name: repository.name,
-          repository_url: repository.repository_url,
-        })
-        .onConflict((oc) =>
-          oc.columns(["github_integration_id", "owner", "name"]).doUpdateSet((eb) => ({
-            project_id: eb.ref("excluded.project_id"),
-            repository_url: eb.ref("excluded.repository_url"),
-            updated_at: sqlNow(),
-          })),
-        )
-        .execute();
+    upsertRepository: async (repository, workspaceId) => {
+      if (!hasDatabase(env)) return true;
+      const { db, dialect, batch } = database(env);
+      const owner = repository.owner.toLowerCase();
+      const name = repository.name.toLowerCase();
+      // Every organization's record of the repository (GitHub names ignore case), and those linked to a project of
+      // the organization that holds them.
+      const records = sqlQuery`SELECT 1 FROM github_repositories r
+        JOIN github_integrations i ON i.id = r.github_integration_id
+        WHERE lower(r.owner) = ${owner} AND lower(r.name) = ${name}`;
+      const links = sqlQuery`SELECT 1 FROM github_repositories r
+        JOIN github_integrations i ON i.id = r.github_integration_id
+        JOIN projects p ON p.id = r.project_id AND p.workspace_id = i.workspace_id
+        WHERE lower(r.owner) = ${owner} AND lower(r.name) = ${name}`;
+      // Written only if no other organization has it, or (older data) this one has it too and does not link it to a
+      // project while another does: checked by the write itself, so a link made a moment ago elsewhere counts.
+      const notLinkedElsewhere = repository.project_id
+        ? sqlQuery`AND NOT EXISTS (${links} AND i.workspace_id <> ${workspaceId})`
+        : sqlQuery``;
+      const insert = sqlQuery`INSERT INTO github_repositories
+          (id, github_integration_id, project_id, owner, name, repository_url)
+        SELECT CAST(${repository.id} AS TEXT), CAST(${repository.github_integration_id} AS TEXT),
+          CAST(${repository.project_id} AS TEXT), CAST(${repository.owner} AS TEXT),
+          CAST(${repository.name} AS TEXT), CAST(${repository.repository_url} AS TEXT)
+        WHERE NOT EXISTS (${records} AND i.workspace_id <> ${workspaceId})
+          OR (EXISTS (${records} AND i.workspace_id = ${workspaceId}) ${notLinkedElsewhere})
+        ON CONFLICT (github_integration_id, owner, name) DO UPDATE SET
+          project_id = excluded.project_id, repository_url = excluded.repository_url, updated_at = ${sqlNow()}`;
+      // D1 runs one statement at a time. Postgres does not: two transactions could each miss the other's new row,
+      // so they take turns on a lock for the repository's name first (released when the transaction ends).
+      const results = await batch([
+        ...(dialect === "postgres"
+          ? [sqlQuery`SELECT pg_advisory_xact_lock(hashtext(${`github:${owner}/${name}`}))`.compile(db)]
+          : []),
+        insert.compile(db),
+      ]);
+      return Number(results.at(-1)?.numAffectedRows ?? 0) > 0;
     },
     projectInWorkspace: async (projectId, workspaceId) => {
       if (!hasDatabase(env)) return true;
@@ -116,6 +140,48 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
         .where("workspace_id", "=", workspaceId)
         .execute();
     },
+    findWebhook: async (workspaceId) => {
+      if (!hasDatabase(env)) return null;
+      const rows = await db()
+        .selectFrom("github_integrations")
+        .select(["id", "webhook_secret_nonce", "webhook_secret_created_at"])
+        .where("workspace_id", "=", workspaceId)
+        .orderBy("created_at")
+        .orderBy("id")
+        .execute();
+      const row = rows.find((candidate) => candidate.webhook_secret_nonce) ?? rows[0];
+      if (!row) return null;
+      return { integrationId: row.id, nonce: row.webhook_secret_nonce, createdAt: row.webhook_secret_created_at };
+    },
+    saveWebhookNonce: async (integrationId, nonce, createdAt) => {
+      if (!hasDatabase(env)) throw new Error("database_required");
+      await db()
+        .updateTable("github_integrations")
+        .set({ webhook_secret_nonce: nonce, webhook_secret_created_at: createdAt, updated_at: sqlNow() })
+        .where("id", "=", integrationId)
+        .execute();
+    },
+  };
+}
+
+/**
+ * The organization of an integration's own webhook URL and the secret its deliveries are signed with; null when the
+ * integration does not exist or has no secret, or the installation has no GITHUB_WEBHOOK_SECRET to derive it from.
+ */
+export async function findGitHubWebhookTarget(
+  env: Env,
+  integrationId: string,
+): Promise<{ workspaceId: string; secret: string } | null> {
+  if (!hasDatabase(env) || !env.GITHUB_WEBHOOK_SECRET) return null;
+  const row = await database(env)
+    .db.selectFrom("github_integrations")
+    .select(["workspace_id", "webhook_secret_nonce"])
+    .where("id", "=", integrationId)
+    .executeTakeFirst();
+  if (!row?.webhook_secret_nonce) return null;
+  return {
+    workspaceId: row.workspace_id,
+    secret: await deriveGitHubWebhookSecret(env.GITHUB_WEBHOOK_SECRET, integrationId, row.webhook_secret_nonce),
   };
 }
 
@@ -145,14 +211,16 @@ function recordedRepositories(env: Env, owner: string, name: string) {
     .where((eb) => eb(eb.fn("lower", ["r.name"]), "=", name.toLowerCase()));
 }
 
-/** The project that a repository's webhooks change, or null. */
-export async function findProjectIdForGitHubRepository(env: Env, repositoryFullName: string): Promise<string | null> {
+/** The project that a repository's webhooks change, or null; in that organization only, when one is given. */
+export async function findProjectIdForGitHubRepository(
+  env: Env,
+  repositoryFullName: string,
+  workspaceId?: string | null,
+): Promise<string | null> {
   const [owner, name] = repositoryFullName.split("/");
   if (!hasDatabase(env) || !owner || !name) return null;
-  const row = await linkedRepositories(env, owner, name)
-    .orderBy("r.updated_at", "desc")
-    .orderBy("r.id", "desc")
-    .limit(1)
-    .executeTakeFirst();
+  let query = linkedRepositories(env, owner, name);
+  if (workspaceId) query = query.where("i.workspace_id", "=", workspaceId);
+  const row = await query.orderBy("r.updated_at", "desc").orderBy("r.id", "desc").limit(1).executeTakeFirst();
   return row?.project_id ?? null;
 }

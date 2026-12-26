@@ -78,7 +78,7 @@ ProjectFlare ne cherche pas à remplacer Jira, Linear, Notion, Redmine ou OpenPr
 ## Synchronisation GitHub
 
 - Lier un dépôt GitHub à un projet ProjectFlare
-- Recevoir les webhooks GitHub sur `/api/github/webhook`
+- Recevoir les webhooks GitHub sur l’URL propre à chaque organisation (`/api/webhooks/github/<id>`, avec son propre secret) ou sur `/api/github/webhook` pour toute l’installation
 - Vérifier `X-Hub-Signature-256` lorsque `GITHUB_WEBHOOK_SECRET` est configuré
 - Mettre en file le traitement des webhooks GitHub via Cloudflare Queues
 - Synchroniser les issues GitHub en tâches

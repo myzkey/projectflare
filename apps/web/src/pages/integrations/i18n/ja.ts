@@ -35,4 +35,19 @@ export const integrationsJa = {
   deleteEndpointConfirm: "エンドポイント「{{name}}」を削除しますか？トークンはすぐに使えなくなります。",
   deleteChannel: "チャンネルを削除",
   deleteChannelConfirm: "チャンネル「{{name}}」を削除しますか？",
+  deleteRepository: "リポジトリを解除",
+  deleteRepositoryConfirm:
+    "{{name}} をこの組織から解除しますか？Webhook でプロジェクトが変わらなくなり、ほかの組織が連携できるようになります。",
+  organizationWebhook: "組織の Webhook",
+  organizationWebhookHelp:
+    "GitHub のリポジトリ（または GitHub の Organization）の Webhook に、この URL と secret を設定してください（Content type は application/json）。届いたイベントは、この組織のリポジトリにだけ反映されます。",
+  payloadUrl: "Payload URL",
+  webhookSecret: "Secret",
+  webhookSecretOnce: "いまコピーしてください。この secret は二度と表示されません。",
+  webhookSecretCreated: "{{date}} に作成（secret は作成時にだけ表示されます）",
+  emptyOrganizationWebhook: "組織の Webhook secret はまだありません。",
+  createWebhookSecret: "Secret を作成",
+  rotateWebhookSecret: "Secret を作り直す",
+  rotateWebhookSecretConfirm:
+    "新しい secret を作りますか？今の secret はすぐに使えなくなるので、GitHub 側も更新してください。",
 } as const;

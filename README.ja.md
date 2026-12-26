@@ -78,8 +78,8 @@ Jira、Linear、Notion、Redmine、OpenProject の完全な置き換えを最初
 ## GitHub同期
 
 - GitHub RepositoryをProjectFlareプロジェクトへ紐づけ
-- `/api/github/webhook` でGitHub Webhookを受信
-- `GITHUB_WEBHOOK_SECRET` 設定時に `X-Hub-Signature-256` を検証
+- 組織ごとの URL（`/api/webhooks/github/<id>`、組織ごとの secret）か、インストール全体の `/api/github/webhook` でGitHub Webhookを受信
+- `GITHUB_WEBHOOK_SECRET` 設定時に `X-Hub-Signature-256` を検証（組織の secret はこれから導出）
 - Cloudflare Queues 経由でGitHub Webhookを非同期処理
 - GitHub Issueをタスクへ同期
 - GitHub Issue Commentをタスクコメントへ同期

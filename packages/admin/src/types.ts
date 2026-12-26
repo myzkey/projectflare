@@ -233,6 +233,16 @@ export type GitHubRepository = {
   repository_url: string;
 };
 
+/** An organization's own GitHub webhook URL; `secret` only in the answer that made it. */
+export type GitHubWebhook = {
+  id: string | null;
+  path: string | null;
+  url: string | null;
+  configured: boolean;
+  created_at: string | null;
+  secret?: string;
+};
+
 export type GitHubEvent = {
   id: string;
   event_type: string;

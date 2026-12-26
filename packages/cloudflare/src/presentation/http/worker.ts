@@ -7,7 +7,9 @@ import {
 import {
   createGitHubRepositoryUseCase,
   deleteGitHubRepositoryUseCase,
+  getGitHubWebhookUseCase,
   listGitHubRepositoriesUseCase,
+  rotateGitHubWebhookSecretUseCase,
 } from "@projectflare/core/application/usecases/manage-github-repositories";
 import {
   createNotificationChannelUseCase,
@@ -70,6 +72,7 @@ import { createAttachmentUseCasePorts } from "../../infrastructure/database/repo
 import { createGenericWebhookPorts } from "../../infrastructure/database/repositories/generic-webhook-adapter";
 import {
   createGitHubRepositoryUseCasePorts,
+  findGitHubWebhookTarget,
   findProjectIdForGitHubRepository,
 } from "../../infrastructure/database/repositories/github-repository";
 import { createGitHubSyncPorts } from "../../infrastructure/database/repositories/github-sync-adapter";
@@ -275,6 +278,16 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
       await requireWritable(env);
       return json(await handleGitHubWebhook(request, env), 202);
     }
+    // An organization's own URL: signed with its own secret, it reaches only its repositories.
+    const githubOrganization = request.method === "POST" ? path.match(/^\/api\/webhooks\/github\/([^/]+)$/) : null;
+    if (githubOrganization) {
+      await limitRate(request, env, `github:${callerAddress(request)}`);
+      if (!env.GITHUB_WEBHOOK_SECRET && !isDevelopmentMode(env)) {
+        return jsonError("github_webhook_secret_not_configured", 503);
+      }
+      await requireWritable(env);
+      return json(await handleGitHubWebhook(request, env, decodePathPart(githubOrganization[1] as string)), 202);
+    }
     const generic = request.method === "POST" ? path.match(/^\/api\/webhooks\/generic\/([^/]+)$/) : null;
     if (generic) {
       await limitRate(request, env, `webhook:${callerAddress(request)}`);
@@ -369,6 +382,16 @@ export const coreRoutes = {
     json(await getProject(env, access, params.projectId)),
   "PATCH /api/projects/:projectId": async ({ request, env, params }) =>
     json(await updateProject(request, env, params.projectId)),
+  "GET /api/workspaces/:workspaceId/github/webhook": async ({ env, params, url }) =>
+    json(
+      withWebhookUrl(await getGitHubWebhookUseCase(params.workspaceId, createGitHubRepositoryUseCasePorts(env)), url),
+    ),
+  "POST /api/workspaces/:workspaceId/github/webhook": async ({ env, params, url }) => {
+    requireDatabaseWhenDeployed(env);
+    if (!hasDatabase(env)) throw new ApplicationError("database_required", 503);
+    const created = await rotateGitHubWebhookSecretUseCase(params.workspaceId, createGitHubRepositoryUseCasePorts(env));
+    return json(withWebhookUrl(created, url), 201);
+  },
   "GET /api/projects/:projectId/github/events": async ({ env, params }) =>
     json(await listGitHubEvents(env, params.projectId)),
   "GET /api/projects/:projectId/webhook-events": async ({ env, params, url }) =>
@@ -804,6 +827,11 @@ async function updateProject(request: Request, env: Env, projectId: string) {
   );
 }
 
+/** The full URL to enter in GitHub, on this Worker's own origin. */
+function withWebhookUrl<T extends { path: string | null }>(webhook: T, url: URL): T & { url: string | null } {
+  return { ...webhook, url: webhook.path ? `${url.origin}${webhook.path}` : null };
+}
+
 /** The organization's repositories, but those linked to a project only to people who can open the project. */
 async function listGitHubRepositories(env: Env, access: RequestAccess, workspaceId: string) {
   const repositories = await listGitHubRepositoriesUseCase(workspaceId, createGitHubRepositoryUseCasePorts(env));
@@ -988,14 +1016,28 @@ async function attachmentContent(request: Request, env: Env, attachmentId: strin
   });
 }
 
-async function handleGitHubWebhook(request: Request, env: Env) {
+/**
+ * A GitHub delivery: to the installation-wide URL (signed with GITHUB_WEBHOOK_SECRET; the organization that recorded
+ * the repository gets it), or to an organization's own URL, `integrationId` (signed with that organization's secret;
+ * only its own repositories get it).
+ */
+async function handleGitHubWebhook(request: Request, env: Env, integrationId?: string) {
+  let workspaceId: string | null = null;
+  let secret = env.GITHUB_WEBHOOK_SECRET;
+  if (integrationId !== undefined) {
+    // Checked before the body is read. An unknown URL is answered as a wrong signature: it does not say which exist.
+    const target = await findGitHubWebhookTarget(env, integrationId);
+    if (!target) return jsonError("invalid_github_signature", 401);
+    workspaceId = target.workspaceId;
+    secret = target.secret;
+  }
   const rawBody = await request.text();
   const eventName = request.headers.get("X-GitHub-Event") || "unknown";
   const deliveryId = request.headers.get("X-GitHub-Delivery");
   const signature = request.headers.get("X-Hub-Signature-256");
 
-  if (env.GITHUB_WEBHOOK_SECRET) {
-    const verified = await verifyGitHubSignature(rawBody, signature, env.GITHUB_WEBHOOK_SECRET);
+  if (secret) {
+    const verified = await verifyGitHubSignature(rawBody, signature, secret);
     if (!verified) return jsonError("invalid_github_signature", 401);
   } else if (!isDevelopmentMode(env)) {
     // Without a secret anyone could post events: a deployed Worker refuses them until the secret is set.
@@ -1013,7 +1055,9 @@ async function handleGitHubWebhook(request: Request, env: Env) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return jsonError("invalid_json", 400);
   const repositoryFullName = payload.repository?.full_name || repositoryFullNameFromPayload(payload);
   const projectId =
-    hasDatabase(env) && repositoryFullName ? await findProjectIdForGitHubRepository(env, repositoryFullName) : null;
+    hasDatabase(env) && repositoryFullName
+      ? await findProjectIdForGitHubRepository(env, repositoryFullName, workspaceId)
+      : null;
 
   // Once per delivery: GitHub's "Redeliver" of a finished one does nothing; of one that failed or is still
   // queued, it is sent again (a manual way to recover).
@@ -1021,7 +1065,7 @@ async function handleGitHubWebhook(request: Request, env: Env) {
   const received = await events.receive({
     id: crypto.randomUUID(),
     source: "github",
-    scope: "",
+    scope: workspaceId ?? "",
     externalId: deliveryId,
     projectId,
     eventType: `${eventName}.${payload.action || "received"}`,
@@ -1038,6 +1082,7 @@ async function handleGitHubWebhook(request: Request, env: Env) {
       eventName,
       action: payload.action || null,
       repositoryFullName,
+      ...(workspaceId ? { workspaceId } : {}),
       // Without a database there is nowhere to read it back from.
       ...(received.event ? {} : { payload }),
     });
@@ -1050,7 +1095,7 @@ async function handleGitHubWebhook(request: Request, env: Env) {
     queued: Boolean(env.PROJECTFLARE_QUEUE),
     repositoryFullName,
     projectId,
-    signatureVerified: Boolean(env.GITHUB_WEBHOOK_SECRET),
+    signatureVerified: Boolean(secret),
   };
 }
 
@@ -1106,6 +1151,7 @@ async function processGitHubQueueMessage(env: Env, message: GitHubQueueMessage) 
         eventName: message.eventName,
         repositoryFullName: message.repositoryFullName,
         projectId: message.projectId ?? null,
+        workspaceId: message.workspaceId ?? null,
         payload,
       },
       createGitHubSyncPorts(
@@ -1161,6 +1207,8 @@ async function retryWebhookEvent(env: Env, projectId: string, eventId: string) {
     action: payload.action || null,
     repositoryFullName: payload.repository?.full_name || repositoryFullNameFromPayload(payload),
     projectId,
+    // Sent to an organization's own URL: still only that organization's repositories.
+    ...(event.scope ? { workspaceId: event.scope } : {}),
   }).catch((error: unknown) => console.error(error));
   const after = await events.find(eventId);
   return { queued: Boolean(env.PROJECTFLARE_QUEUE), status: after?.status ?? "queued", error: after?.error ?? null };

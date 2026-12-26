@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
+import { createD1GitHubRepositoryStore } from "../packages/cloudflare/src/infrastructure/database/repositories/github-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
 const issue = (repository: string, number = 1) => `https://github.com/${repository}/issues/${number}`;
@@ -23,7 +24,15 @@ describe.each(testDialects)("GitHub links between organizations on %s", (dialect
     );
   const link = (email: string, workspaceId: string, body: Record<string, unknown>) =>
     call(email, "POST", `/api/workspaces/${workspaceId}/github/repositories`, body);
-  async function deliver(event: string, repository: string, payload: Record<string, unknown>, signedWith = secret) {
+  const deliver = (event: string, repository: string, payload: Record<string, unknown>, signedWith = secret) =>
+    deliverTo("/api/github/webhook", signedWith, event, repository, payload);
+  async function deliverTo(
+    path: string,
+    signedWith: string,
+    event: string,
+    repository: string,
+    payload: Record<string, unknown>,
+  ) {
     const body = JSON.stringify({ repository: { full_name: repository }, ...payload });
     const key = await crypto.subtle.importKey(
       "raw",
@@ -34,7 +43,7 @@ describe.each(testDialects)("GitHub links between organizations on %s", (dialect
     );
     const mac = Buffer.from(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body))).toString("hex");
     return worker.fetch(
-      new Request("http://pf.test/api/github/webhook", {
+      new Request(`http://pf.test${path}`, {
         method: "POST",
         headers: { "x-github-event": event, "x-hub-signature-256": `sha256=${mac}` },
         body,
@@ -235,6 +244,132 @@ describe.each(testDialects)("GitHub links between organizations on %s", (dialect
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ eventType: "push.received" });
     expect(events[0]).not.toHaveProperty("payloadJson");
+  });
+
+  type Webhook = { id: string; path: string; url: string; secret?: string; configured: boolean };
+  const makeSecret = async (email: string, workspaceId: string) => {
+    const response = await call(email, "POST", `/api/workspaces/${workspaceId}/github/webhook`);
+    expect(response.status).toBe(201);
+    return (await response.json()) as Webhook & { secret: string };
+  };
+  const issueOpened = (repository: string, title: string) => ({
+    action: "opened",
+    issue: { title, state: "open", html_url: issue(repository, 7) },
+  });
+
+  it("routes a delivery to an organization's own URL only to that organization's repositories", async () => {
+    await link("a@example.com", "ws_demo", { projectId: "pa", owner: "acme", name: "app" });
+    const a = await makeSecret("a@example.com", "ws_demo");
+    const b = await makeSecret("b@example.com", "ws_b");
+    expect(a.path).toBe(`/api/webhooks/github/${a.id}`);
+    expect(a.url).toBe(`http://pf.test${a.path}`);
+    expect(a.secret).toMatch(/^pfgh_[0-9a-f]{64}$/);
+    expect(b.secret).not.toBe(a.secret);
+
+    // B's URL with B's secret: A's repository is not B's, so nothing happens.
+    const toB = await deliverTo(b.path, b.secret, "issues", "acme/app", issueOpened("acme/app", "Via B"));
+    expect(toB.status).toBe(202);
+    expect(await toB.json()).toMatchObject({ projectId: null });
+    // Signed with another secret, or to a URL that does not exist: refused alike.
+    expect((await deliverTo(b.path, a.secret, "issues", "acme/app", {})).status).toBe(401);
+    expect((await deliverTo(b.path, secret, "issues", "acme/app", {})).status).toBe(401);
+    expect((await deliverTo("/api/webhooks/github/nope", secret, "issues", "acme/app", {})).status).toBe(401);
+    expect(await db.all("SELECT id FROM tasks WHERE title = 'Via B'")).toEqual([]);
+
+    const toA = await deliverTo(a.path, a.secret, "issues", "acme/app", issueOpened("acme/app", "Via A"));
+    expect(await toA.json()).toMatchObject({ projectId: "pa", signatureVerified: true });
+    expect(await db.all("SELECT project_id FROM tasks WHERE title = 'Via A'")).toEqual([{ project_id: "pa" }]);
+    expect(await db.get("SELECT scope FROM webhook_events WHERE project_id = 'pa'")).toEqual({ scope: "ws_demo" });
+  });
+
+  it("does not give an organization the events of a repository it claimed first, when they come to the owner's URL", async () => {
+    // B records a repository nobody had yet; its owner, organization A, sends its webhook to A's own URL.
+    expect((await link("b@example.com", "ws_b", { projectId: "pb", owner: "acme", name: "fresh" })).status).toBe(201);
+    const a = await makeSecret("a@example.com", "ws_demo");
+    const response = await deliverTo(a.path, a.secret, "issues", "acme/fresh", issueOpened("acme/fresh", "Fresh"));
+    expect(await response.json()).toMatchObject({ projectId: null });
+    expect(await db.all("SELECT id FROM tasks WHERE title = 'Fresh'")).toEqual([]);
+  });
+
+  it("shows the secret once, rotates it, and records that in the audit log without it", async () => {
+    const shown = await call("a@example.com", "GET", "/api/workspaces/ws_demo/github/webhook");
+    expect(await shown.json()).toEqual({ id: null, path: null, url: null, configured: false, createdAt: null });
+    const first = await makeSecret("a@example.com", "ws_demo");
+    const again = (await (
+      await call("a@example.com", "GET", "/api/workspaces/ws_demo/github/webhook")
+    ).json()) as Webhook;
+    expect(again).toMatchObject({ id: first.id, path: first.path, configured: true });
+    expect(again).not.toHaveProperty("secret");
+
+    const second = await makeSecret("a@example.com", "ws_demo");
+    expect(second.id).toBe(first.id);
+    expect(second.secret).not.toBe(first.secret);
+    expect((await deliverTo(first.path, first.secret, "ping", "acme/app", {})).status).toBe(401);
+    expect((await deliverTo(second.path, second.secret, "ping", "acme/app", {})).status).toBe(202);
+
+    const logs = await db.all(
+      "SELECT target_id, metadata_json FROM audit_logs WHERE action = 'github_webhook.rotate_secret'",
+    );
+    expect(logs).toHaveLength(2);
+    expect(logs[0]?.target_id).toBe(first.id);
+    expect(JSON.stringify(logs)).not.toContain(first.secret);
+    expect(JSON.stringify(logs)).not.toContain(second.secret);
+  });
+
+  it("lets only organization admins see or make the webhook secret, and needs GITHUB_WEBHOOK_SECRET", async () => {
+    await call("member@example.com", "GET", "/api/me");
+    const member = await db.get("SELECT id FROM users WHERE email = 'member@example.com'");
+    await db.exec(
+      `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', '${member?.id}', 'member')`,
+    );
+    expect((await call("member@example.com", "POST", "/api/workspaces/ws_demo/github/webhook")).status).toBe(403);
+    expect((await call("member@example.com", "GET", "/api/workspaces/ws_demo/github/webhook")).status).toBe(403);
+    expect((await call("b@example.com", "POST", "/api/workspaces/ws_demo/github/webhook")).status).toBe(404);
+
+    const a = await makeSecret("a@example.com", "ws_demo");
+    env = { ...env, GITHUB_WEBHOOK_SECRET: undefined } as Env;
+    const refused = await call("a@example.com", "POST", "/api/workspaces/ws_demo/github/webhook");
+    expect(refused.status).toBe(503);
+    expect((await deliverTo(a.path, a.secret, "ping", "acme/app", {})).status).toBe(503);
+    // A new GITHUB_WEBHOOK_SECRET changes every organization's secret.
+    env = { ...env, GITHUB_WEBHOOK_SECRET: "another" } as Env;
+    expect((await deliverTo(a.path, a.secret, "ping", "acme/app", {})).status).toBe(401);
+  });
+
+  it("lets only one of two organizations linking the same repository at once have it", async () => {
+    const answers = await Promise.all([
+      link("a@example.com", "ws_demo", { projectId: "pa", owner: "acme", name: "race" }),
+      link("b@example.com", "ws_b", { projectId: "pb", owner: "acme", name: "race" }),
+    ]);
+    expect(answers.map((answer) => answer.status).sort()).toEqual([201, 409]);
+    expect(await db.all("SELECT id FROM github_repositories WHERE name = 'race'")).toHaveLength(1);
+  });
+
+  it("checks in the write itself that no other organization took the repository after the checks", async () => {
+    // As if B's checks ran before A's link was written: B's write must still not record it.
+    await link("a@example.com", "ws_demo", { owner: "acme", name: "late" });
+    const store = createD1GitHubRepositoryStore(env);
+    const integration = await store.ensureIntegration("ws_b");
+    const record = (projectId: string | null, owner = "Acme") => ({
+      id: crypto.randomUUID(),
+      github_integration_id: integration,
+      project_id: projectId,
+      owner,
+      name: "late",
+      repository_url: "https://github.com/acme/late",
+      created_at: "",
+      updated_at: "",
+    });
+    expect(await store.upsertRepository(record("pb"), "ws_b")).toBe(false);
+    expect(await store.upsertRepository(record(null), "ws_b")).toBe(false);
+    expect(await db.all("SELECT id FROM github_repositories WHERE name = 'late'")).toHaveLength(1);
+    expect(await store.upsertRepository(record("pb", "bee"), "ws_b")).toBe(true);
+    // Its own organization still changes its record.
+    const own = await store.ensureIntegration("ws_demo");
+    expect(await store.upsertRepository({ ...record("pa", "acme"), github_integration_id: own }, "ws_demo")).toBe(true);
+    expect(await db.get("SELECT project_id FROM github_repositories WHERE owner = 'acme' AND name = 'late'")).toEqual({
+      project_id: "pa",
+    });
   });
 
   it("refuses a webhook that is not signed with the secret, and every webhook without one", async () => {

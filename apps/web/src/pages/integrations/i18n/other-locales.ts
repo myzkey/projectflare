@@ -16,6 +16,20 @@ export const integrationsOtherLocales = {
     addChannel: "إضافة قناة",
     newToken: "رمز جديد: {{token}} / {{endpoint}}",
     hidden: "مخفي",
+    deleteRepository: "إلغاء ربط المستودع",
+    deleteRepositoryConfirm:
+      "هل تريد إلغاء ربط {{name}} بهذه المؤسسة؟ لن تغيّر خطافاته المشروع بعد الآن، ويمكن لمؤسسة أخرى ربطه.",
+    organizationWebhook: "Webhook المؤسسة",
+    organizationWebhookHelp:
+      "أدخل عنوان URL هذا والسر في Webhook مستودع GitHub (أو مؤسسة GitHub)، بنوع المحتوى application/json. الأحداث المرسلة إليه تغيّر مستودعات هذه المؤسسة فقط.",
+    payloadUrl: "Payload URL",
+    webhookSecret: "السر",
+    webhookSecretOnce: "انسخه الآن: لن يُعرض هذا السر مرة أخرى.",
+    webhookSecretCreated: "أُنشئ في {{date}} (يُعرض السر عند إنشائه فقط)",
+    emptyOrganizationWebhook: "لا يوجد سر Webhook للمؤسسة بعد.",
+    createWebhookSecret: "إنشاء سر",
+    rotateWebhookSecret: "إنشاء سر جديد",
+    rotateWebhookSecretConfirm: "هل تريد إنشاء سر جديد؟ يتوقف السر الحالي عن العمل فورًا: حدّثه في GitHub أيضًا.",
   },
   de: {
     eventCount: "{{count}} Ereignisse",
@@ -30,6 +44,21 @@ export const integrationsOtherLocales = {
     addChannel: "Kanal hinzufügen",
     newToken: "Neues Token: {{token}} / {{endpoint}}",
     hidden: "ausgeblendet",
+    deleteRepository: "Repository freigeben",
+    deleteRepositoryConfirm:
+      "{{name}} von dieser Organisation freigeben? Seine Webhooks ändern das Projekt nicht mehr, und eine andere Organisation kann es dann verknüpfen.",
+    organizationWebhook: "Organisations-Webhook",
+    organizationWebhookHelp:
+      "Trage diese URL und dieses Secret im Webhook des GitHub-Repositorys (oder der GitHub-Organisation) ein, mit Content type application/json. Ereignisse an diese URL ändern nur die Repositorys dieser Organisation.",
+    payloadUrl: "Payload URL",
+    webhookSecret: "Secret",
+    webhookSecretOnce: "Jetzt kopieren: Dieses Secret wird nicht noch einmal angezeigt.",
+    webhookSecretCreated: "Erstellt am {{date}} (das Secret wird nur beim Erstellen angezeigt)",
+    emptyOrganizationWebhook: "Noch kein Webhook-Secret für die Organisation.",
+    createWebhookSecret: "Secret erstellen",
+    rotateWebhookSecret: "Neues Secret erstellen",
+    rotateWebhookSecretConfirm:
+      "Ein neues Secret erstellen? Das aktuelle funktioniert sofort nicht mehr: Aktualisiere es auch in GitHub.",
   },
   "es-419": {
     eventCount: "{{count}} eventos",
@@ -45,6 +74,21 @@ export const integrationsOtherLocales = {
     addChannel: "Agregar canal",
     newToken: "Nuevo token: {{token}} / {{endpoint}}",
     hidden: "oculto",
+    deleteRepository: "Liberar repositorio",
+    deleteRepositoryConfirm:
+      "¿Liberar {{name}} de esta organización? Sus webhooks dejarán de cambiar el proyecto y otra organización podrá vincularlo.",
+    organizationWebhook: "Webhook de la organización",
+    organizationWebhookHelp:
+      "Pon esta URL y este secreto en el webhook del repositorio de GitHub (o de la organización de GitHub), con content type application/json. Los eventos enviados a ella solo cambian los repositorios de esta organización.",
+    payloadUrl: "Payload URL",
+    webhookSecret: "Secreto",
+    webhookSecretOnce: "Cópialo ahora: este secreto no se vuelve a mostrar.",
+    webhookSecretCreated: "Creado el {{date}} (el secreto solo se muestra al crearlo)",
+    emptyOrganizationWebhook: "Todavía no hay secreto de webhook de la organización.",
+    createWebhookSecret: "Crear secreto",
+    rotateWebhookSecret: "Crear un secreto nuevo",
+    rotateWebhookSecretConfirm:
+      "¿Crear un secreto nuevo? El actual deja de funcionar al instante: actualízalo también en GitHub.",
   },
   "es-ES": {
     eventCount: "{{count}} eventos",
@@ -60,6 +104,21 @@ export const integrationsOtherLocales = {
     addChannel: "Añadir canal",
     newToken: "Nuevo token: {{token}} / {{endpoint}}",
     hidden: "oculto",
+    deleteRepository: "Liberar repositorio",
+    deleteRepositoryConfirm:
+      "¿Liberar {{name}} de esta organización? Sus webhooks dejarán de cambiar el proyecto y otra organización podrá vincularlo.",
+    organizationWebhook: "Webhook de la organización",
+    organizationWebhookHelp:
+      "Pon esta URL y este secreto en el webhook del repositorio de GitHub (o de la organización de GitHub), con content type application/json. Los eventos enviados a ella solo cambian los repositorios de esta organización.",
+    payloadUrl: "Payload URL",
+    webhookSecret: "Secreto",
+    webhookSecretOnce: "Cópialo ahora: este secreto no se vuelve a mostrar.",
+    webhookSecretCreated: "Creado el {{date}} (el secreto solo se muestra al crearlo)",
+    emptyOrganizationWebhook: "Todavía no hay secreto de webhook de la organización.",
+    createWebhookSecret: "Crear secreto",
+    rotateWebhookSecret: "Crear un secreto nuevo",
+    rotateWebhookSecretConfirm:
+      "¿Crear un secreto nuevo? El actual deja de funcionar al momento: actualízalo también en GitHub.",
   },
   eu: {
     eventCount: "{{count}} gertaera",
@@ -74,6 +133,21 @@ export const integrationsOtherLocales = {
     addChannel: "Gehitu kanala",
     newToken: "Token berria: {{token}} / {{endpoint}}",
     hidden: "ezkutatuta",
+    deleteRepository: "Askatu biltegia",
+    deleteRepositoryConfirm:
+      "{{name}} erakunde honetatik askatu? Bere webhookek ez dute proiektua aldatuko, eta beste erakunde batek lotu ahal izango du.",
+    organizationWebhook: "Erakundearen webhooka",
+    organizationWebhookHelp:
+      "Jarri URL hau eta sekretu hau GitHub biltegiaren (edo GitHub erakundearen) webhookean, application/json content type-arekin. Hara bidalitako gertaerek erakunde honen biltegiak bakarrik aldatzen dituzte.",
+    payloadUrl: "Payload URL",
+    webhookSecret: "Sekretua",
+    webhookSecretOnce: "Kopiatu orain: sekretu hau ez da berriro erakutsiko.",
+    webhookSecretCreated: "{{date}} egunean sortua (sekretua sortzean bakarrik erakusten da)",
+    emptyOrganizationWebhook: "Erakundeak ez du webhook sekreturik oraindik.",
+    createWebhookSecret: "Sortu sekretua",
+    rotateWebhookSecret: "Sortu sekretu berria",
+    rotateWebhookSecretConfirm:
+      "Sekretu berria sortu? Oraingoak berehala uzten dio funtzionatzeari: eguneratu GitHub-en ere.",
   },
   fa: {
     eventCount: "{{count}} رویداد",
@@ -88,6 +162,21 @@ export const integrationsOtherLocales = {
     addChannel: "افزودن کانال",
     newToken: "توکن جدید: {{token}} / {{endpoint}}",
     hidden: "پنهان",
+    deleteRepository: "آزاد کردن مخزن",
+    deleteRepositoryConfirm:
+      "{{name}} از این سازمان آزاد شود؟ وب‌هوک‌های آن دیگر پروژه را تغییر نمی‌دهند و سازمان دیگری می‌تواند آن را متصل کند.",
+    organizationWebhook: "وب‌هوک سازمان",
+    organizationWebhookHelp:
+      "این URL و secret را در وب‌هوک مخزن GitHub (یا سازمان GitHub) با content type برابر application/json وارد کنید. رویدادهای ارسالی به آن فقط مخزن‌های این سازمان را تغییر می‌دهند.",
+    payloadUrl: "Payload URL",
+    webhookSecret: "Secret",
+    webhookSecretOnce: "همین حالا کپی کنید: این secret دوباره نمایش داده نمی‌شود.",
+    webhookSecretCreated: "ساخته‌شده در {{date}} (secret فقط هنگام ساخت نمایش داده می‌شود)",
+    emptyOrganizationWebhook: "هنوز secret وب‌هوک سازمان ساخته نشده است.",
+    createWebhookSecret: "ساخت secret",
+    rotateWebhookSecret: "ساخت secret جدید",
+    rotateWebhookSecretConfirm:
+      "secret جدید ساخته شود؟ secret فعلی بلافاصله از کار می‌افتد: آن را در GitHub هم به‌روز کنید.",
   },
   fr: {
     eventCount: "{{count}} événements",
@@ -102,6 +191,21 @@ export const integrationsOtherLocales = {
     addChannel: "Ajouter un canal",
     newToken: "Nouveau jeton : {{token}} / {{endpoint}}",
     hidden: "masqué",
+    deleteRepository: "Libérer le dépôt",
+    deleteRepositoryConfirm:
+      "Libérer {{name}} de cette organisation ? Ses webhooks ne modifient plus le projet, et une autre organisation peut alors le lier.",
+    organizationWebhook: "Webhook de l’organisation",
+    organizationWebhookHelp:
+      "Indiquez cette URL et ce secret dans le webhook du dépôt GitHub (ou de l’organisation GitHub), avec le content type application/json. Les événements envoyés à cette URL ne modifient que les dépôts de cette organisation.",
+    payloadUrl: "Payload URL",
+    webhookSecret: "Secret",
+    webhookSecretOnce: "Copiez-le maintenant : ce secret ne sera plus affiché.",
+    webhookSecretCreated: "Créé le {{date}} (le secret n’est affiché qu’à sa création)",
+    emptyOrganizationWebhook: "Pas encore de secret de webhook pour l’organisation.",
+    createWebhookSecret: "Créer le secret",
+    rotateWebhookSecret: "Créer un nouveau secret",
+    rotateWebhookSecretConfirm:
+      "Créer un nouveau secret ? L’actuel cesse aussitôt de fonctionner : mettez-le aussi à jour dans GitHub.",
   },
   id: {
     eventCount: "{{count}} event",
@@ -116,6 +220,21 @@ export const integrationsOtherLocales = {
     addChannel: "Tambah kanal",
     newToken: "Token baru: {{token}} / {{endpoint}}",
     hidden: "tersembunyi",
+    deleteRepository: "Lepaskan repositori",
+    deleteRepositoryConfirm:
+      "Lepaskan {{name}} dari organisasi ini? Webhook-nya tidak lagi mengubah proyek, dan organisasi lain dapat menghubungkannya.",
+    organizationWebhook: "Webhook organisasi",
+    organizationWebhookHelp:
+      "Masukkan URL dan secret ini ke webhook repositori GitHub (atau organisasi GitHub), dengan content type application/json. Event yang dikirim ke sana hanya mengubah repositori organisasi ini.",
+    payloadUrl: "Payload URL",
+    webhookSecret: "Secret",
+    webhookSecretOnce: "Salin sekarang: secret ini tidak ditampilkan lagi.",
+    webhookSecretCreated: "Dibuat pada {{date}} (secret hanya ditampilkan saat dibuat)",
+    emptyOrganizationWebhook: "Belum ada secret webhook organisasi.",
+    createWebhookSecret: "Buat secret",
+    rotateWebhookSecret: "Buat secret baru",
+    rotateWebhookSecretConfirm:
+      "Buat secret baru? Secret saat ini langsung berhenti berfungsi: perbarui juga di GitHub.",
   },
   ko: {
     eventCount: "{{count}}개 이벤트",
@@ -133,6 +252,20 @@ export const integrationsOtherLocales = {
     addChannel: "채널 추가",
     newToken: "새 토큰: {{token}} / {{endpoint}}",
     hidden: "숨김",
+    deleteRepository: "저장소 해제",
+    deleteRepositoryConfirm:
+      "{{name}}을(를) 이 조직에서 해제할까요? 웹훅이 더 이상 프로젝트를 바꾸지 않으며, 다른 조직이 연결할 수 있게 됩니다.",
+    organizationWebhook: "조직 웹훅",
+    organizationWebhookHelp:
+      "GitHub 저장소(또는 GitHub 조직)의 웹훅에 이 URL과 secret을 입력하세요(content type은 application/json). 이 URL로 온 이벤트는 이 조직의 저장소만 바꿉니다.",
+    payloadUrl: "Payload URL",
+    webhookSecret: "Secret",
+    webhookSecretOnce: "지금 복사하세요: 이 secret은 다시 표시되지 않습니다.",
+    webhookSecretCreated: "{{date}}에 생성됨(secret은 생성할 때만 표시됩니다)",
+    emptyOrganizationWebhook: "아직 조직 웹훅 secret이 없습니다.",
+    createWebhookSecret: "Secret 만들기",
+    rotateWebhookSecret: "새 secret 만들기",
+    rotateWebhookSecretConfirm: "새 secret을 만들까요? 현재 secret은 즉시 작동하지 않으니 GitHub에서도 바꿔 주세요.",
   },
   nb: {
     eventCount: "{{count}} hendelser",
@@ -147,6 +280,21 @@ export const integrationsOtherLocales = {
     addChannel: "Legg til kanal",
     newToken: "Ny token: {{token}} / {{endpoint}}",
     hidden: "skjult",
+    deleteRepository: "Frigi depot",
+    deleteRepositoryConfirm:
+      "Frigi {{name}} fra denne organisasjonen? Webhookene endrer ikke lenger prosjektet, og en annen organisasjon kan da koble det.",
+    organizationWebhook: "Organisasjonens webhook",
+    organizationWebhookHelp:
+      "Legg inn denne URL-en og hemmeligheten i webhooken til GitHub-depotet (eller GitHub-organisasjonen), med content type application/json. Hendelser sendt hit endrer bare denne organisasjonens depoter.",
+    payloadUrl: "Payload URL",
+    webhookSecret: "Hemmelighet",
+    webhookSecretOnce: "Kopier den nå: denne hemmeligheten vises ikke igjen.",
+    webhookSecretCreated: "Laget {{date}} (hemmeligheten vises bare når den lages)",
+    emptyOrganizationWebhook: "Ingen webhook-hemmelighet for organisasjonen ennå.",
+    createWebhookSecret: "Lag hemmelighet",
+    rotateWebhookSecret: "Lag ny hemmelighet",
+    rotateWebhookSecretConfirm:
+      "Lage en ny hemmelighet? Den nåværende slutter å virke med en gang: oppdater den i GitHub også.",
   },
   pl: {
     eventCount: "{{count}} zdarzeń",
@@ -161,6 +309,20 @@ export const integrationsOtherLocales = {
     addChannel: "Dodaj kanał",
     newToken: "Nowy token: {{token}} / {{endpoint}}",
     hidden: "ukryte",
+    deleteRepository: "Zwolnij repozytorium",
+    deleteRepositoryConfirm:
+      "Zwolnić {{name}} z tej organizacji? Jego webhooki przestaną zmieniać projekt, a inna organizacja będzie mogła je połączyć.",
+    organizationWebhook: "Webhook organizacji",
+    organizationWebhookHelp:
+      "Wpisz ten URL i sekret w webhooku repozytorium GitHub (lub organizacji GitHub), z content type application/json. Zdarzenia wysłane na ten adres zmieniają tylko repozytoria tej organizacji.",
+    payloadUrl: "Payload URL",
+    webhookSecret: "Sekret",
+    webhookSecretOnce: "Skopiuj go teraz: ten sekret nie zostanie pokazany ponownie.",
+    webhookSecretCreated: "Utworzono {{date}} (sekret jest pokazywany tylko przy tworzeniu)",
+    emptyOrganizationWebhook: "Organizacja nie ma jeszcze sekretu webhooka.",
+    createWebhookSecret: "Utwórz sekret",
+    rotateWebhookSecret: "Utwórz nowy sekret",
+    rotateWebhookSecretConfirm: "Utworzyć nowy sekret? Obecny od razu przestanie działać: zaktualizuj go też w GitHub.",
   },
   "pt-BR": {
     eventCount: "{{count}} eventos",
@@ -174,6 +336,21 @@ export const integrationsOtherLocales = {
     addChannel: "Adicionar canal",
     newToken: "Novo token: {{token}} / {{endpoint}}",
     hidden: "oculto",
+    deleteRepository: "Liberar repositório",
+    deleteRepositoryConfirm:
+      "Liberar {{name}} desta organização? Os webhooks dele deixam de alterar o projeto, e outra organização poderá vinculá-lo.",
+    organizationWebhook: "Webhook da organização",
+    organizationWebhookHelp:
+      "Informe esta URL e este segredo no webhook do repositório do GitHub (ou da organização do GitHub), com content type application/json. Os eventos enviados a ela alteram apenas os repositórios desta organização.",
+    payloadUrl: "Payload URL",
+    webhookSecret: "Segredo",
+    webhookSecretOnce: "Copie agora: este segredo não será mostrado de novo.",
+    webhookSecretCreated: "Criado em {{date}} (o segredo só é mostrado ao ser criado)",
+    emptyOrganizationWebhook: "Ainda não há segredo de webhook da organização.",
+    createWebhookSecret: "Criar segredo",
+    rotateWebhookSecret: "Criar novo segredo",
+    rotateWebhookSecretConfirm:
+      "Criar um novo segredo? O atual para de funcionar na hora: atualize-o também no GitHub.",
   },
   th: {
     eventCount: "{{count}} เหตุการณ์",
@@ -188,6 +365,19 @@ export const integrationsOtherLocales = {
     addChannel: "เพิ่มช่อง",
     newToken: "โทเคนใหม่: {{token}} / {{endpoint}}",
     hidden: "ซ่อน",
+    deleteRepository: "ปลดการเชื่อม repository",
+    deleteRepositoryConfirm: "ปลด {{name}} ออกจากองค์กรนี้หรือไม่? webhook ของมันจะไม่เปลี่ยนโปรเจกต์อีก และองค์กรอื่นจะเชื่อมได้",
+    organizationWebhook: "Webhook ขององค์กร",
+    organizationWebhookHelp:
+      "ใส่ URL และ secret นี้ใน webhook ของ repository บน GitHub (หรือองค์กรบน GitHub) โดยใช้ content type เป็น application/json เหตุการณ์ที่ส่งมาที่นี่จะเปลี่ยนเฉพาะ repository ขององค์กรนี้",
+    payloadUrl: "Payload URL",
+    webhookSecret: "Secret",
+    webhookSecretOnce: "คัดลอกตอนนี้: secret นี้จะไม่แสดงอีก",
+    webhookSecretCreated: "สร้างเมื่อ {{date}} (secret แสดงเฉพาะตอนสร้าง)",
+    emptyOrganizationWebhook: "องค์กรยังไม่มี webhook secret",
+    createWebhookSecret: "สร้าง secret",
+    rotateWebhookSecret: "สร้าง secret ใหม่",
+    rotateWebhookSecretConfirm: "สร้าง secret ใหม่หรือไม่? secret ปัจจุบันจะใช้ไม่ได้ทันที: อัปเดตใน GitHub ด้วย",
   },
   "zh-CN": {
     eventCount: "{{count}} 个事件",
@@ -203,6 +393,19 @@ export const integrationsOtherLocales = {
     addChannel: "添加频道",
     newToken: "新 token：{{token}} / {{endpoint}}",
     hidden: "隐藏",
+    deleteRepository: "解除仓库",
+    deleteRepositoryConfirm: "要将 {{name}} 从本组织解除吗？它的 Webhook 将不再更改项目，其他组织随后可以关联它。",
+    organizationWebhook: "组织 Webhook",
+    organizationWebhookHelp:
+      "在 GitHub 仓库（或 GitHub 组织）的 Webhook 中填写此 URL 和 secret，content type 选 application/json。发到这里的事件只会更改本组织的仓库。",
+    payloadUrl: "Payload URL",
+    webhookSecret: "Secret",
+    webhookSecretOnce: "请立即复制：此 secret 不会再次显示。",
+    webhookSecretCreated: "创建于 {{date}}（secret 仅在创建时显示）",
+    emptyOrganizationWebhook: "本组织还没有 Webhook secret。",
+    createWebhookSecret: "创建 secret",
+    rotateWebhookSecret: "创建新的 secret",
+    rotateWebhookSecretConfirm: "要创建新的 secret 吗？当前的 secret 会立即失效：请同时在 GitHub 中更新。",
   },
   "zh-TW": {
     eventCount: "{{count}} 個事件",
@@ -218,5 +421,18 @@ export const integrationsOtherLocales = {
     addChannel: "新增頻道",
     newToken: "新 token：{{token}} / {{endpoint}}",
     hidden: "隱藏",
+    deleteRepository: "解除儲存庫",
+    deleteRepositoryConfirm: "要將 {{name}} 從本組織解除嗎？它的 Webhook 將不再變更專案，其他組織之後可以連結它。",
+    organizationWebhook: "組織 Webhook",
+    organizationWebhookHelp:
+      "在 GitHub 儲存庫（或 GitHub 組織）的 Webhook 中填入此 URL 與 secret，content type 選 application/json。送到這裡的事件只會變更本組織的儲存庫。",
+    payloadUrl: "Payload URL",
+    webhookSecret: "Secret",
+    webhookSecretOnce: "請立即複製：此 secret 不會再次顯示。",
+    webhookSecretCreated: "建立於 {{date}}（secret 僅在建立時顯示）",
+    emptyOrganizationWebhook: "本組織尚未有 Webhook secret。",
+    createWebhookSecret: "建立 secret",
+    rotateWebhookSecret: "建立新的 secret",
+    rotateWebhookSecretConfirm: "要建立新的 secret 嗎？目前的 secret 會立即失效：請同時在 GitHub 中更新。",
   },
 } satisfies OtherLocaleTranslations<typeof integrationsJa>;

@@ -78,7 +78,7 @@ ProjectFlare 并不试图一次性替代 Jira、Linear、Notion、Redmine 或 Op
 ## GitHub 同步
 
 - 将 GitHub 仓库关联到 ProjectFlare 项目
-- 在 `/api/github/webhook` 接收 GitHub Webhook
+- 在各组织自己的 URL（`/api/webhooks/github/<id>`，使用该组织的 secret）或整个安装共用的 `/api/github/webhook` 接收 GitHub Webhook
 - 配置了 `GITHUB_WEBHOOK_SECRET` 时校验 `X-Hub-Signature-256`
 - 通过 Cloudflare Queues 排队处理 GitHub Webhook
 - 将 GitHub issue 同步为任务

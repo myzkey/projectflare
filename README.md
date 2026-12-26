@@ -87,8 +87,8 @@ ProjectFlare is not trying to replace Jira, Linear, Notion, Redmine, or OpenProj
 ## GitHub Sync
 
 - Link a GitHub repository to a ProjectFlare project
-- Receive GitHub webhooks at `/api/github/webhook`
-- Verify `X-Hub-Signature-256` when `GITHUB_WEBHOOK_SECRET` is configured
+- Receive GitHub webhooks at each organization's own URL (`/api/webhooks/github/<id>`, with its own secret), or at `/api/github/webhook` for the whole installation
+- Verify `X-Hub-Signature-256` when `GITHUB_WEBHOOK_SECRET` is configured (organizations' secrets are derived from it)
 - Queue GitHub webhook processing through Cloudflare Queues
 - Sync GitHub issues into tasks
 - Sync GitHub issue comments into task comments

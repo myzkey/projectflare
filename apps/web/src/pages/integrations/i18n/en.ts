@@ -40,4 +40,18 @@ export const integrationsEn = {
   deleteChannelConfirm: "Delete the channel “{{name}}”?",
   eventCount_one: "{{count}} event",
   endpointCount_one: "{{count}} endpoint",
+  deleteRepository: "Release repository",
+  deleteRepositoryConfirm:
+    "Release {{name}} from this organization? Its webhooks stop changing the project, and another organization may then link it.",
+  organizationWebhook: "Organization webhook",
+  organizationWebhookHelp:
+    "Give this URL and secret to the webhook of the GitHub repository (or GitHub organization), with content type application/json. Events sent to it change only this organization's repositories.",
+  payloadUrl: "Payload URL",
+  webhookSecret: "Secret",
+  webhookSecretOnce: "Copy it now: this secret is not shown again.",
+  webhookSecretCreated: "Made on {{date}} (the secret is shown only when it is made)",
+  emptyOrganizationWebhook: "No organization webhook secret yet.",
+  createWebhookSecret: "Create secret",
+  rotateWebhookSecret: "Make a new secret",
+  rotateWebhookSecretConfirm: "Make a new secret? The current one stops working at once: update it in GitHub too.",
 } as const satisfies TranslationOf<typeof integrationsJa>;

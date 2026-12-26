@@ -25,6 +25,33 @@ export async function verifyGitHubSignature(
   return timingSafeEqual(expected, signature);
 }
 
+/** Random bytes as hex: an id that cannot be guessed. */
+export function randomHex(byteCount = 16): string {
+  const bytes = new Uint8Array(byteCount);
+  crypto.getRandomValues(bytes);
+  return arrayBufferToHex(bytes.buffer);
+}
+
+/**
+ * An organization's GitHub webhook secret. HMAC needs the secret itself to check a delivery, and the installation
+ * has no key to encrypt stored secrets with, so it is not stored: it is derived from the installation's
+ * GITHUB_WEBHOOK_SECRET and a random value kept per organization (making a new one rotates the secret). The database
+ * alone does not give it away. The derivation key is itself derived, so an organization's secret is never a valid
+ * signature made with GITHUB_WEBHOOK_SECRET.
+ */
+export async function deriveGitHubWebhookSecret(rootSecret: string, integrationId: string, nonce: string) {
+  const derivationKey = await hmacHex(rootSecret, "projectflare:github-organization-webhook-secret:v1");
+  return `pfgh_${await hmacHex(derivationKey, `${integrationId}:${nonce}`)}`;
+}
+
+async function hmacHex(secret: string, message: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [
+    "sign",
+  ]);
+  return arrayBufferToHex(await crypto.subtle.sign("HMAC", key, encoder.encode(message)));
+}
+
 function arrayBufferToHex(buffer: ArrayBuffer): string {
   return [...new Uint8Array(buffer)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
