@@ -1,6 +1,7 @@
 {
   "name": "@projectflare/core",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "exports": {
     "./mcp-api": "./src/mcp-api/index.ts",

@@ -138,3 +138,7 @@ ProjectFlare lit `title`, `description`, `priority` (`low`, `medium`, `high`, `u
 ## Hors périmètre
 
 ProjectFlare évite délibérément de devenir un clone complet de Jira, Linear, Notion ou Redmine. La priorité est une base légère et native Cloudflare qui relie tâches, GitHub, notes wiki, planification Gantt, entrées webhook et agents IA avec une faible charge d’exploitation.
+
+## Licence
+
+ProjectFlare est distribué sous la [licence Apache 2.0](./LICENSE). L’auto-hébergement, la modification et la redistribution, y compris commerciale, sont permis selon ses termes ; joignez [`LICENSE`](./LICENSE), [`NOTICE`](./NOTICE) et [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) à chaque copie. L’offre hébergée utilise les mêmes versions sous la même licence. Voir [Licences](./docs/licensing.md), [Versions](./docs/releases.md) et [Contribuer](./CONTRIBUTING.md).

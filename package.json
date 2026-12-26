@@ -3,6 +3,7 @@
   "version": "0.0.4",
   "private": true,
   "description": "Cloudflare-native lightweight project management for small teams.",
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "dev": "pnpm build && wrangler dev --var AUTH_MODE:development",
@@ -25,7 +26,9 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "check": "pnpm typecheck && pnpm lint && pnpm test"
+    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "licenses:notices": "node scripts/licenses/notices.ts",
+    "licenses:check": "node scripts/licenses/notices.ts --check"
   },
   "dependencies": {
     "@lexical/code": "^0.54.0",

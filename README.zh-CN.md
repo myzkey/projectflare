@@ -138,3 +138,7 @@ ProjectFlare 会读取 `title`、`description`、`priority`（`low`、`medium`�
 ## 非目标
 
 ProjectFlare 有意避免成为 Jira、Linear、Notion 或 Redmine 的完整克隆。优先目标是一个轻量的 Cloudflare 原生基础，以较低的运维负担连接任务、GitHub、Wiki 笔记、甘特图规划、Webhook 接入和 AI agent。
+
+## 许可证
+
+ProjectFlare 采用 [Apache License 2.0](./LICENSE) 许可。在其条款下可以自行托管、修改和再分发（包括商业用途）；再分发时请附带 [`LICENSE`](./LICENSE)、[`NOTICE`](./NOTICE) 和 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。托管版使用相同的发布版本和相同的许可证。详见 [许可方针](./docs/licensing.md)、[发布](./docs/releases.md) 和 [贡献指南](./CONTRIBUTING.md)。
