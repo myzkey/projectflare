@@ -412,7 +412,7 @@ describe("React app", () => {
       within(list)
         .getAllByRole("button")
         .filter((item) => item.getAttribute("draggable") === "true")
-        .map((item) => item.getAttribute("title"));
+        .map((item) => item.dataset.tip);
     await waitFor(() => expect(names()[1]).toBe("Second Project"));
     const second = within(list).getByRole("button", { name: /^Second Project/ });
     expect(second.getAttribute("aria-keyshortcuts")).toBe("Alt+ArrowUp Alt+ArrowDown");

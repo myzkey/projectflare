@@ -43,6 +43,7 @@ export { ChipList } from "./chip-list/chip-list";
 export { CodeBlock } from "./code-block/code-block";
 export { Composer } from "./composer/composer";
 export { DescriptionList } from "./description-list/description-list";
+export { HoverCard } from "./hover-card/hover-card";
 export { Dialog } from "./dialog/dialog";
 export { Disclosure } from "./disclosure/disclosure";
 export { DiffView, type DiffViewLine } from "./diff-view/diff-view";

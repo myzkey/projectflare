@@ -1,8 +1,9 @@
 import type { DragProps } from "../arrange/arrange";
 import { ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { Avatar } from "../avatar/avatar";
 import { cn } from "../lib/cn";
+import { SidebarTips } from "./sidebar-tips";
 
 export type AppShellProps = {
   brand: ReactNode;
@@ -29,7 +30,7 @@ export type AppShellProps = {
 /**
  * The frame of the app (docs/design.md, "Responsive"):
  * - phones (below md): no sidebar; the page's own header is the top bar, and `bottomNav` is a tab bar at the bottom;
- * - tablets (md–lg): the sidebar as a 64px rail of icons, with their names as tooltips;
+ * - tablets (md–lg): the sidebar as a 64px rail of icons, with their names as tooltips (<SidebarTips>);
  * - desktop (lg): the sidebar, which can be shrunk to the same icons.
  */
 export function AppShell({
@@ -47,6 +48,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const sidebar = useRef<HTMLElement | null>(null);
   const toggleCollapsed = () => {
     setCollapsed(!collapsed);
     try {
@@ -60,9 +62,10 @@ export function AppShell({
     <div
       data-sidebar={collapsed ? "collapsed" : "expanded"}
       // --sidebar is the sidebar's width; bars fixed beside it (BottomBar) start after it.
-      className="group/shell min-h-screen md:grid md:grid-cols-[var(--sidebar)_minmax(0,1fr)] md:[--sidebar:var(--spacing-rail)] lg:[--sidebar:15.5rem] lg:data-[sidebar=collapsed]:[--sidebar:4rem]"
+      className="group/shell min-h-screen md:grid md:grid-cols-[var(--sidebar)_minmax(0,1fr)] md:transition-[grid-template-columns] md:duration-300 md:ease-(--ease-smooth) motion-reduce:transition-none md:[--sidebar:var(--spacing-rail)] lg:[--sidebar:15.5rem] lg:data-[sidebar=collapsed]:[--sidebar:4rem]"
     >
       <aside
+        ref={sidebar}
         className={cn(
           "hidden flex-col gap-4 border-e border-line bg-sidebar px-2.5 pt-3 pb-3.5",
           "md:sticky md:top-0 md:z-30 md:flex md:h-screen",
@@ -76,7 +79,8 @@ export function AppShell({
             <button
               type="button"
               aria-label={collapsed ? expandLabel : collapseLabel}
-              title={collapsed ? expandLabel : collapseLabel}
+              data-tip={collapsed ? expandLabel : collapseLabel}
+              data-tip-always=""
               aria-expanded={!collapsed}
               className="hidden size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition hover:bg-todo-bg hover:text-fg lg:inline-flex [&_svg]:size-4"
               onClick={toggleCollapsed}
@@ -89,6 +93,7 @@ export function AppShell({
         {nav}
         {sections && <div className="flex min-h-0 flex-1 flex-col">{sections}</div>}
         {footer && <div className="mt-auto grid min-w-0 shrink-0 gap-px">{footer}</div>}
+        <SidebarTips sidebar={sidebar} />
       </aside>
 
       {/* Clips sideways what reaches past the content area (e.g. the background of a page's bottom bar). */}
@@ -171,7 +176,8 @@ export function NotificationButton(props: {
     <button
       type="button"
       aria-label={name}
-      title={name}
+      data-tip={name}
+      data-tip-always=""
       aria-current={props.active ? "page" : undefined}
       onClick={props.onClick}
       className={cn(
@@ -240,7 +246,7 @@ export function Brand({
   return (
     <button
       type="button"
-      title={label}
+      data-tip={label}
       aria-label={label ? `${label}: ${name}${tagline ? ` ${tagline}` : ""}` : undefined}
       onClick={onClick}
       className="-m-1 flex min-w-0 cursor-pointer items-center gap-2.5 rounded-md p-1 text-start transition hover:bg-hover focus-visible:ring-3 focus-visible:ring-focus/40 focus-visible:outline-none"
@@ -255,7 +261,7 @@ export function SearchButton(props: { label: string; shortcut?: string; onClick(
   return (
     <button
       type="button"
-      title={props.label}
+      data-tip={props.label}
       className={cn(
         "flex h-8 w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-control bg-surface ps-2.5 pe-2 text-base text-fg-subtle transition hover:border-line-strong [&_svg]:size-[15px] [&_svg]:shrink-0",
         "md:max-lg:size-tap md:max-lg:justify-center md:max-lg:border-transparent md:max-lg:bg-transparent md:max-lg:px-0 md:max-lg:text-fg-muted md:max-lg:hover:bg-todo-bg md:max-lg:[&_svg]:size-5",
@@ -326,7 +332,7 @@ export function NavItem(props: {
       type="button"
       aria-current={props.active ? "page" : undefined}
       aria-keyshortcuts={onMove ? "Alt+ArrowUp Alt+ArrowDown" : undefined}
-      title={props.label}
+      data-tip={props.label}
       {...props.drag}
       onKeyDown={
         onMove
@@ -426,7 +432,7 @@ export function UserCard(props: {
   return (
     <button
       type="button"
-      title={props.label}
+      data-tip={props.label}
       aria-label={props.label}
       aria-current={props.active ? "page" : undefined}
       className={cn(className, "cursor-pointer transition hover:bg-todo-bg", props.active && "bg-muted")}
@@ -477,7 +483,8 @@ export function NavGroup(props: {
           type="button"
           aria-expanded={props.expanded}
           aria-label={props.toggleLabel}
-          title={props.toggleLabel}
+          data-tip={props.toggleLabel}
+          data-tip-always=""
           className={cn(
             "-me-1 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-fg-subtle transition hover:bg-todo-bg hover:text-fg [&_svg]:size-3.5",
             wideOnly,
@@ -524,7 +531,8 @@ export function NavSectionAction(props: { label: string; icon: ReactNode; onClic
     <button
       type="button"
       aria-label={props.label}
-      title={props.label}
+      data-tip={props.label}
+      data-tip-always=""
       className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition hover:bg-todo-bg hover:text-fg [&_svg]:size-3.5"
       onClick={props.onClick}
     >
