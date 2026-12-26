@@ -1019,6 +1019,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0031_instance_restores.sql",
-  postgres: "0023_instance_restores.sql",
+  sqlite: "0032_webhook_event_limits.sql",
+  postgres: "0024_webhook_event_limits.sql",
 } as const;

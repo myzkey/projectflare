@@ -60,5 +60,7 @@ export type GenericWebhookPorts = {
      */
     create(input: GenericWebhookTaskInput): Promise<Task>;
     find(taskId: string): Promise<Task | null>;
+    /** The task the event's operation created in the project, if one was written (its "created" history event). */
+    createdBy(operationId: string, projectId: string): Promise<string | null>;
   };
 };

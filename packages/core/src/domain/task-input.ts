@@ -3,8 +3,18 @@ import { checkDate } from "./input-checks";
 
 export { checkDate } from "./input-checks";
 
-/** The longest title and description a task takes. */
-export const taskTextLimits = { title: 500, description: 100_000 } as const;
+/**
+ * The longest text each field of a task takes: what a person writes (title, description) and what another system
+ * sends with it (where it came from, links to it). Checked for every way in, so nothing stores more.
+ */
+export const taskTextLimits = {
+  title: 500,
+  description: 100_000,
+  source: 100,
+  externalUrl: 2_000,
+  githubIssueUrl: 2_000,
+  backlogIssueUrl: 2_000,
+} as const;
 
 const priorities = ["low", "medium", "high", "urgent"];
 
@@ -22,6 +32,10 @@ type TaskValues = {
   categoryId?: unknown;
   milestoneId?: unknown;
   tags?: unknown;
+  source?: unknown;
+  externalUrl?: unknown;
+  githubIssueUrl?: unknown;
+  backlogIssueUrl?: unknown;
 };
 
 /**
@@ -40,8 +54,9 @@ export function checkTaskValues<T extends TaskValues>(input: T): T {
     if (typeof value !== "string") fail("invalid_task_field", field);
     if (max !== undefined && (value as string).length > max) fail("value_too_long", field);
   };
-  text("title", taskTextLimits.title);
-  text("description", taskTextLimits.description);
+  for (const field of ["title", "description", "source", "externalUrl", "githubIssueUrl", "backlogIssueUrl"] as const) {
+    text(field, taskTextLimits[field]);
+  }
   for (const field of ["status", "assigneeUserId", "parentTaskId", "categoryId", "milestoneId"] as const) text(field);
 
   if (input.priority !== undefined && input.priority !== null && input.priority !== "") {

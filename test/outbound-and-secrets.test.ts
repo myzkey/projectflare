@@ -162,7 +162,8 @@ describe.each(testDialects)("secrets of integrations on %s", (dialect) => {
     expect((await call(admin, "DELETE", `/api/projects/p2/webhook-endpoints/${endpoint.id}`)).status).toBe(404);
     expect((await call(admin, "DELETE", `${path}/${endpoint.id}`)).status).toBe(200);
     expect((await post()).status).toBe(401);
-    expect(await db.all("SELECT id FROM webhook_events")).toHaveLength(1);
+    // Its events go with it (docs/limits.md).
+    expect(await db.all("SELECT id FROM webhook_events")).toHaveLength(0);
   });
 
   it("deletes a channel of its own project only", async () => {

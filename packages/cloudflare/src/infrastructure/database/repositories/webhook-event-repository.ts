@@ -1,3 +1,4 @@
+import { genericWebhookLimits } from "@projectflare/core/domain/webhook";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
 
@@ -30,6 +31,9 @@ const columns = [
 
 /** The error of an event that could not be put on the queue when it came: the cron sends it again. */
 export const queueSendFailed = "queue_send_failed";
+
+/** The event type of a generic webhook's event. */
+export const genericWebhookEventType = "generic.task.create";
 
 /** Finished: a repeat of the same delivery does nothing. */
 export const finishedWebhookStatuses = ["processed", "skipped"];
@@ -79,7 +83,10 @@ export function createWebhookEventRepository(env: Env) {
         .onConflict((oc) => oc.columns(["source", "scope", "external_id"]).doNothing())
         .returning("id")
         .executeTakeFirst();
-      if (inserted) return { event: await find(event.id), repeat: false };
+      if (inserted) {
+        if (event.endpointId) await trimEndpointEvents(event.endpointId);
+        return { event: await find(event.id), repeat: false };
+      }
       const earlier = (await db()
         .selectFrom("webhook_events")
         .select(columns)
@@ -131,14 +138,57 @@ export function createWebhookEventRepository(env: Env) {
         .limit(limit)
         .execute();
     },
-    /** Finished events past their keeping: their sender's id may then be used again. */
-    async deleteFinishedBefore(before: Date) {
+    /**
+     * Events past their keeping (the hourly cron): finished ones before `finishedBefore` (their sender's id may then
+     * be used again), failed or still queued ones before `unfinishedBefore`, and generic webhook events whose
+     * endpoint is gone (deleted with its project).
+     */
+    async purge(input: { finishedBefore: Date; unfinishedBefore: Date }) {
       if (!hasDatabase(env)) return;
       await db()
         .deleteFrom("webhook_events")
         .where("status", "in", finishedWebhookStatuses)
-        .where("created_at", "<", sqlNow(before))
+        .where("created_at", "<", sqlNow(input.finishedBefore))
+        .execute();
+      await db()
+        .deleteFrom("webhook_events")
+        .where("status", "not in", finishedWebhookStatuses)
+        .where("created_at", "<", sqlNow(input.unfinishedBefore))
+        .execute();
+      await db()
+        .deleteFrom("webhook_events")
+        .where("event_type", "=", genericWebhookEventType)
+        .where("endpoint_id", "is", null)
         .execute();
     },
+    /** An endpoint's events, when the endpoint is deleted: nothing it received stays behind. */
+    async deleteByEndpoint(endpointId: string) {
+      if (!hasDatabase(env)) return;
+      await db().deleteFrom("webhook_events").where("endpoint_id", "=", endpointId).execute();
+    },
   };
+
+  /** Keeps at most `eventsPerEndpoint` events of an endpoint: the oldest past it are deleted. */
+  async function trimEndpointEvents(endpointId: string) {
+    const oldestKept = await db()
+      .selectFrom("webhook_events")
+      .select(["created_at", "id"])
+      .where("endpoint_id", "=", endpointId)
+      .orderBy("created_at", "desc")
+      .orderBy("id", "desc")
+      .limit(1)
+      .offset(genericWebhookLimits.eventsPerEndpoint - 1)
+      .executeTakeFirst();
+    if (!oldestKept) return;
+    await db()
+      .deleteFrom("webhook_events")
+      .where("endpoint_id", "=", endpointId)
+      .where((eb) =>
+        eb.or([
+          eb("created_at", "<", oldestKept.created_at),
+          eb.and([eb("created_at", "=", oldestKept.created_at), eb("id", "<", oldestKept.id)]),
+        ]),
+      )
+      .execute();
+  }
 }

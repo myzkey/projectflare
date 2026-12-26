@@ -43,6 +43,7 @@ function createPorts(
         return { id: "tsk_new", project_id: input.projectId, title: input.title } as Task;
       }),
       find: vi.fn(async () => null),
+      createdBy: vi.fn(async () => null),
     },
   };
 
@@ -288,5 +289,105 @@ describe("handleGenericWebhookUseCase", () => {
         externalUrl: "https://example.com/ticket/1",
       }),
     );
+  });
+
+  const endpoint: WebhookEndpointRecord = {
+    id: "endpoint_1",
+    project_id: "project_1",
+    name: "Support",
+    secret_hash: "hash",
+    mapping_json: null,
+    enabled: 1,
+  };
+  const send = (ports: GenericWebhookPorts, payload: Record<string, unknown>, idempotencyKey?: string) =>
+    handleGenericWebhookUseCase({ endpointOrProjectId: "endpoint_1", token: "t", payload, idempotencyKey }, ports);
+
+  it("refuses a source or Idempotency-Key past its limit before anything is kept", async () => {
+    const { ports, events, tasks } = createPorts(endpoint);
+    await expect(send(ports, { title: "x", source: "s".repeat(101) })).rejects.toEqual(
+      new ApplicationError("value_too_long", 400, { field: "source" }),
+    );
+    await expect(send(ports, { title: "x" }, "k".repeat(201))).rejects.toEqual(
+      new ApplicationError("value_too_long", 400, { field: "idempotencyKey" }),
+    );
+    expect(events).toHaveLength(0);
+    expect(tasks).toHaveLength(0);
+    // At the limits, accepted.
+    await send(ports, { title: "x", source: "s".repeat(100) }, "k".repeat(200));
+    expect(tasks).toHaveLength(1);
+  });
+
+  it("answers a repeat with which task was made, never the task as it is now", async () => {
+    const { ports } = createPorts(endpoint);
+    ports.webhookEvents.receive = vi.fn(async () => ({
+      eventId: "evt_1",
+      repeat: true,
+      status: "processed",
+      taskId: "tsk_1",
+    }));
+    ports.tasks.find = vi.fn(
+      async () =>
+        ({
+          id: "tsk_1",
+          task_key: "SUP-1",
+          created_at: "2026-06-11T00:00:00.000Z",
+          title: "Renamed later",
+          description: "Internal notes",
+          assignee_name: "Mia",
+        }) as unknown as Task,
+    );
+    const result = await send(ports, { title: "x" }, "order-1");
+    expect(result).toEqual({
+      accepted: true,
+      duplicate: true,
+      task: { id: "tsk_1", task_key: "SUP-1", created_at: "2026-06-11T00:00:00.000Z" },
+    });
+    expect(ports.tasks.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps a task written before a later step failed as the event's, so a repeat makes no second one", async () => {
+    const { ports } = createPorts(endpoint);
+    ports.tasks.create = vi.fn(async () => {
+      throw new Error("follow-up failed");
+    });
+    ports.tasks.createdBy = vi.fn(async () => "tsk_written");
+    ports.tasks.find = vi.fn(async () => ({ id: "tsk_written", task_key: "SUP-2" }) as Task);
+    const result = await send(ports, { title: "x" }, "order-2");
+    expect(result).toMatchObject({ accepted: true, duplicate: false, task: { id: "tsk_written" } });
+    expect(ports.tasks.createdBy).toHaveBeenCalledWith("id_1", "project_1");
+    expect(ports.webhookEvents.markProcessed).toHaveBeenCalledWith("id_1", "tsk_written");
+    expect(ports.webhookEvents.markFailed).not.toHaveBeenCalled();
+  });
+
+  it("does not mark the event failed when only recording its task fails; a repeat finds the task", async () => {
+    const { ports } = createPorts(endpoint);
+    ports.webhookEvents.markProcessed = vi.fn(async () => {
+      throw new Error("database busy");
+    });
+    await expect(send(ports, { title: "x" }, "order-3")).rejects.toThrow("database busy");
+    expect(ports.webhookEvents.markFailed).not.toHaveBeenCalled();
+
+    // The event stayed queued; the repeat finds the task by the event's operation instead of answering 409.
+    ports.webhookEvents.markProcessed = vi.fn(async () => {});
+    ports.webhookEvents.receive = vi.fn(async () => ({
+      eventId: "id_1",
+      repeat: true,
+      status: "queued",
+      taskId: null,
+    }));
+    ports.tasks.createdBy = vi.fn(async () => "tsk_new");
+    const again = await send(ports, { title: "x" }, "order-3");
+    expect(again).toEqual({ accepted: true, duplicate: true, task: { id: "tsk_new" } });
+    expect(ports.tasks.create).toHaveBeenCalledTimes(1);
+    expect(ports.webhookEvents.markProcessed).toHaveBeenCalledWith("id_1", "tsk_new");
+  });
+
+  it("marks the event failed when no task was written", async () => {
+    const { ports } = createPorts(endpoint);
+    ports.tasks.create = vi.fn(async () => {
+      throw new ApplicationError("invalid_priority", 400, { field: "priority" });
+    });
+    await expect(send(ports, { title: "x", priority: "x" })).rejects.toMatchObject({ code: "invalid_priority" });
+    expect(ports.webhookEvents.markFailed).toHaveBeenCalledWith("id_1", "invalid_priority");
   });
 });
