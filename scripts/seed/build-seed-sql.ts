@@ -8,7 +8,10 @@
 import { createHash } from "node:crypto";
 import { commentExcerpt, commentRecipients } from "../../packages/core/src/domain/inbox.ts";
 
-/** Same as the Worker's stableId: a signed-in Access email maps to the seeded user. */
+/**
+ * The ids earlier versions of the Worker gave users. Seeded people keep them; signing in finds a user by email, so a
+ * signed-in Access email maps to the seeded user whatever its id.
+ */
 export function stableId(prefix: string, value: string): string {
   let hash = 0;
   for (let index = 0; index < value.length; index += 1) {

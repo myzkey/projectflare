@@ -1,6 +1,8 @@
 import type { UserRepository, UserUseCasePorts } from "@projectflare/core/ports/users";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { newUserId } from "../../cloudflare/ids";
+import { ApplicationError } from "@projectflare/core/domain/errors";
 
 export function createUserUseCasePorts(env: Env): UserUseCasePorts {
   return { users: createD1UserRepository(env) };
@@ -15,21 +17,32 @@ export function createD1UserRepository(env: Env): UserRepository {
     async recordSignIn(input) {
       if (!hasDatabase(env)) return input;
       const now = sqlNow();
-      // The name is set when the user is created; after that it is theirs to change (Access may not send one).
-      await db()
-        .insertInto("users")
-        .values({ id: input.id, email: input.email, name: input.name, access_group: input.group, updated_at: now })
-        .onConflict((oc) =>
-          oc.column("email").doUpdateSet((eb) => ({ access_group: eb.ref("excluded.access_group"), updated_at: now })),
-        )
-        .execute();
-      // A user created earlier (seed data, older ids) keeps its id and name.
-      const stored = await db()
-        .selectFrom("users")
-        .select(["id", "email", "name"])
-        .where("email", "=", input.email)
-        .executeTakeFirst();
-      return stored ? { id: stored.id, email: stored.email, name: stored.name || input.name } : input;
+      // Found by email: a user created earlier (seed data, older ids) keeps its id and name. The name is set when the
+      // user is created; after that it is theirs to change (Access may not send one).
+      const find = () =>
+        db().selectFrom("users").select(["id", "email", "name"]).where("email", "=", input.email).executeTakeFirst();
+      let stored = await find();
+      if (stored) {
+        await db()
+          .updateTable("users")
+          .set({ access_group: input.group, updated_at: now })
+          .where("id", "=", stored.id)
+          .execute();
+      } else {
+        // A new user. Should the id be taken all the same, nothing is written (rather than an error on every sign-in)
+        // and another random id is tried. A sign-in of the same email at the same moment is found by email.
+        for (const id of [input.id, newUserId()]) {
+          await db()
+            .insertInto("users")
+            .values({ id, email: input.email, name: input.name, access_group: input.group, updated_at: now })
+            .onConflict((oc) => oc.doNothing())
+            .execute();
+          stored = await find();
+          if (stored) break;
+        }
+        if (!stored) throw new ApplicationError("sign_in_conflict", 409);
+      }
+      return { id: stored.id, email: stored.email, name: stored.name || input.name };
     },
     async updateName(userId, name) {
       await db().updateTable("users").set({ name, updated_at: sqlNow() }).where("id", "=", userId).execute();

@@ -37,26 +37,22 @@ export async function verifyOidcJwt(
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [headerPart, payloadPart, signaturePart] = parts as [string, string, string];
+  // Only the header (for the key) is read before the signature is verified; the claims are decoded after.
   const header = parseJson(headerPart);
-  const payload = parseJson(payloadPart);
-  if (!header || !payload || typeof header.kid !== "string") return null;
+  if (!header || typeof header.kid !== "string") return null;
   if (header.alg !== "RS256" && header.alg !== "ES256") return null;
+  const signature = base64UrlDecode(signaturePart);
+  if (!signature) return null;
 
   const key = await signingKey(config.jwksUrl, header.kid, options.fetcher ?? fetch);
   // The key decides the algorithm: a token cannot pick another one for it.
   if (!key || key.algorithm !== header.alg) return null;
-  let valid = false;
-  try {
-    valid = await crypto.subtle.verify(
-      verifyParams[key.algorithm],
-      key.key,
-      base64UrlDecode(signaturePart),
-      new TextEncoder().encode(`${headerPart}.${payloadPart}`),
-    );
-  } catch {
-    return null;
-  }
+  const valid = await crypto.subtle
+    .verify(verifyParams[key.algorithm], key.key, signature, new TextEncoder().encode(`${headerPart}.${payloadPart}`))
+    .catch(() => false);
   if (!valid) return null;
+  const payload = parseJson(payloadPart);
+  if (!payload) return null;
 
   const now = Math.floor((options.now ?? Date.now()) / 1000);
   const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];

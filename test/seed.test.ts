@@ -1,8 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { stableId as workerStableId } from "../packages/cloudflare/src/infrastructure/cloudflare/ids";
-import { buildSeedSql, seedPeople, stableId, userId } from "../scripts/seed/build-seed-sql";
+import { buildSeedSql, seedPeople, userId } from "../scripts/seed/build-seed-sql";
 
 const migrations = new URL("../migrations/", import.meta.url);
 
@@ -117,10 +116,5 @@ describe("demo seed", () => {
     expect(
       count(db, "SELECT COUNT(*) AS count FROM tasks") + count(db, "SELECT COUNT(*) AS count FROM task_comments"),
     ).toBe(before);
-  });
-
-  it("gives people the ids the Worker gives them when they sign in", () => {
-    expect(stableId("usr", "sato@example.com")).toBe(workerStableId("usr", "sato@example.com"));
-    expect(userId("local@example.com")).toBe(workerStableId("usr", "local@example.com"));
   });
 });

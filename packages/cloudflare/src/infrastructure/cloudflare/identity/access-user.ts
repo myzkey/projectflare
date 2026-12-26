@@ -7,7 +7,7 @@ import { database, hasDatabase } from "../../database/database";
 import { accessHalfConfigured, accessMode, type Env, isDevelopmentMode, isManagedMode } from "../env";
 import { findLearnedAccessConfig } from "../../database/repositories/access-settings-repository";
 import { type AccessIdentity, accessJwtConfig, verifyAccessJwt } from "./access-jwt";
-import { stableId } from "../ids";
+import { emailUserId, newUserId } from "../ids";
 import { signInManaged } from "./managed-user";
 import { keepInvitationsAtLimit } from "./invitation-limit";
 
@@ -99,10 +99,11 @@ async function signIn(request: Request, env: Env): Promise<AccessUser> {
   const email = accessEmail ?? "local@example.com";
   const fallbackName = identity?.name ?? email.split("@")[0] ?? email;
   const group = identity?.group ?? null;
-  if (!hasDatabase(env)) return { id: stableId("usr", email), email, name: fallbackName, group };
+  if (!hasDatabase(env)) return { id: await emailUserId(email), email, name: fallbackName, group };
 
+  // The id is used only if this is a new user: one signed in before is found by email and keeps its id.
   const stored = await createD1UserRepository(env).recordSignIn({
-    id: stableId("usr", email),
+    id: newUserId(),
     email,
     name: fallbackName,
     group,
