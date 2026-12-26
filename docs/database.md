@@ -54,4 +54,6 @@ Every change is an additive migration, written for **both** databases:
    unique indexes, or if `schema.ts` is out of date.
 
 Integration tests (`test/mcp.test.ts`, `test/task-history.test.ts`, `test/wiki-revisions.test.ts`, …) run against
-both databases: D1 through `node:sqlite`, PostgreSQL through PGlite (`test/support/databases.ts`).
+both databases: D1 through `node:sqlite`, PostgreSQL through PGlite (`test/support/databases.ts`). The PostgreSQL
+schema is built once per run (`test/support/postgres-template.ts`, a Vitest global setup) and every PGlite a test
+opens is closed after it (`test/support/open-databases.ts`): an open PGlite keeps about 250 MB.

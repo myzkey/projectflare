@@ -32,12 +32,15 @@ export function lazyPage<Props extends object>(load: () => Promise<ComponentType
   return Object.assign(Page, { preload });
 }
 
+/** Loads the code of every lazy page now (tests load it ahead, so no test waits for it). */
+export function preloadPages(): Promise<unknown[]> {
+  return Promise.all(loaders.map((load) => load()));
+}
+
 /** Once the first screen is up and the browser is idle, loads the other pages, so opening one does not wait. */
 export function usePrefetchPages() {
   useEffect(() => {
-    const prefetch = () => {
-      for (const load of loaders) void load().catch(() => {});
-    };
+    const prefetch = () => void preloadPages().catch(() => {});
     // Safari has no requestIdleCallback: a moment after the first screen instead.
     if (typeof window.requestIdleCallback === "function") {
       const id = window.requestIdleCallback(prefetch, { timeout: 5000 });

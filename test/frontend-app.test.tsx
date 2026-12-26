@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
+import { preloadPages } from "@/app/lazy-page";
+
+// The pages that load on demand are compiled the first time they are imported. Done here, once: otherwise the
+// test that opens a page first pays for it, and the app's idle prefetch (after 2 s in jsdom) compiles every page
+// in the middle of a test, which under a loaded full run took the first tests past their 5 s timeout.
+beforeAll(() => preloadPages(), 60_000);
 
 const responses: Record<string, unknown> = {
   "/api/me": { id: "usr_1", name: "Local User", email: "local@example.com", group: null },
@@ -760,7 +766,8 @@ describe("React app", () => {
     // Something was typed: it asks first.
     fireEvent.click(await screen.findByRole("button", { name: "Replace" }));
     await waitFor(() => expect(screen.getByRole("textbox", { name: "Task title" })).toHaveProperty("value", "Bug: "));
-    expect(window.location.search).toBe("?template=tpl_bug");
+    // nuqs writes the URL after the state, throttled (50 ms after its last write): wait for it, do not race it.
+    await waitFor(() => expect(window.location.search).toBe("?template=tpl_bug"));
     expect(screen.getByRole("combobox", { name: "Priority" })).toHaveProperty("value", "urgent");
     expect(screen.getByRole("combobox", { name: "Category" })).toHaveProperty("value", "Product");
     expect(screen.getByRole("textbox", { name: "Tags" })).toHaveProperty("value", "bug, triage");
@@ -1471,7 +1478,7 @@ describe("React app", () => {
       ),
     );
     // Typing makes it the user's page: the choice goes away.
-    fireEvent.change(title, { target: { value: "Retro, sprint 12" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Page title" }), { target: { value: "Retro, sprint 12" } });
     expect(screen.queryByRole("combobox", { name: "Template" })).toBeNull();
 
     cleanup();

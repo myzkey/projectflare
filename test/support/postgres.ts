@@ -2,30 +2,30 @@
  * PostgreSQL for tests: PGlite (Postgres compiled to WebAssembly, in process) with migrations-postgres/ applied,
  * behind the same pool interface as node-postgres. Repositories run against it exactly as against Hyperdrive.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { PGlite, types } from "@electric-sql/pglite";
+import { inject } from "vitest";
 import { postgresDatabase, type SqlDatabase } from "../../packages/cloudflare/src/infrastructure/database/database";
+import { closeWhenDone } from "./open-databases";
+import { buildPostgresTemplate } from "./postgres-template";
 
-const migrationsDir = new URL("../../migrations-postgres/", import.meta.url);
 let template: Promise<File | Blob> | null = null;
 
-/** Applying the schema takes a while; later databases start from a dump of the first. */
+/**
+ * Applying the schema takes a while; databases start from a dump of it, made once per run by the global setup
+ * (postgres-template.ts), or once per file if that did not run.
+ */
 async function freshPGlite() {
   template ??= (async () => {
-    const pg = new PGlite();
-    for (const file of readdirSync(migrationsDir)
-      .filter((name) => name.endsWith(".sql"))
-      .sort()) {
-      await pg.exec(readFileSync(new URL(file, migrationsDir), "utf8"));
-    }
-    const dump = await pg.dumpDataDir("none");
-    await pg.close();
-    return dump;
+    const file = inject("pgliteTemplate");
+    return file ? new Blob([readFileSync(file)]) : buildPostgresTemplate();
   })();
-  return new PGlite({
+  const pg = new PGlite({
     loadDataDir: await template,
     parsers: { [types.INT8]: (value: string) => Number(value), [types.NUMERIC]: (value: string) => Number(value) },
   });
+  closeWhenDone(pg);
+  return pg;
 }
 
 const commandOf = (sql: string) =>
