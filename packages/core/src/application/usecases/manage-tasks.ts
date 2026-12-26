@@ -2,6 +2,14 @@ import { ApplicationError } from "../../domain/errors";
 import { checkTaskValues } from "../../domain/task-input";
 import { parseTaskKey } from "../../domain/project";
 import {
+  encodeCursor,
+  type SearchPage,
+  searchLimit,
+  searchText,
+  taskCursorKey,
+  taskSortDefaults,
+} from "../../domain/task-query";
+import {
   type ChangeContext,
   defaultChangeContext,
   type TaskEvent,
@@ -28,6 +36,48 @@ const MAX_TASK_DEPTH = 3;
 
 export async function listProjectTasksUseCase(projectId: string, ports: TaskUseCasePorts): Promise<Task[]> {
   return ports.tasks.listByProjectId(projectId);
+}
+
+/**
+ * The project's tasks that match all the given filters (text in the title or description, status, assignee, due on
+ * or before a day), a page of results at a time in the board's order. The database does the filtering.
+ */
+export async function searchProjectTasksUseCase(
+  projectId: string,
+  input: {
+    query?: unknown;
+    status?: unknown;
+    assigneeUserId?: unknown;
+    dueBefore?: unknown;
+    limit?: unknown;
+    cursor?: unknown;
+  },
+  ports: TaskUseCasePorts,
+): Promise<SearchPage<Task>> {
+  const limit = searchLimit(input.limit);
+  const found = await ports.tasks.search(projectId, {
+    query: searchText(input.query),
+    status: searchText(input.status),
+    assigneeUserId: searchText(input.assigneeUserId),
+    dueBefore: searchText(input.dueBefore),
+    limit: limit + 1,
+    after: taskCursorKey(input.cursor),
+  });
+  const items = found.slice(0, limit);
+  const last = items.at(-1);
+  const hasMore = found.length > limit && last !== undefined;
+  return {
+    items,
+    hasMore,
+    nextCursor: hasMore
+      ? encodeCursor({
+          statusPosition: last.status_position ?? taskSortDefaults.statusPosition,
+          dueOn: last.due_on ?? taskSortDefaults.dueOn,
+          createdAt: last.created_at,
+          id: last.id,
+        })
+      : null,
+  };
 }
 
 const defaultWorkspaceTaskLimit = 300;

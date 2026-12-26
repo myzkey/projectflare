@@ -22,6 +22,7 @@ function createPorts(seedTasks: Task[] = []) {
     tasks: {
       listByProjectId: vi.fn(async (projectId) => [...tasks.values()].filter((task) => task.project_id === projectId)),
       figuresByProject: vi.fn(async () => []),
+      search: vi.fn(async () => []),
       listByProjectIds: vi.fn(async (projectIds, filter) =>
         [...tasks.values()]
           .filter((task) => projectIds.includes(task.project_id))

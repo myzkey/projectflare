@@ -45,6 +45,8 @@ A token acts as the person who created it and never has more than that person's 
 
 Each tool is authorized with the rule of its REST route (`authorizeApiRoute`) and calls the same action as that route (`presentation/actions.ts`), so MCP has no business logic or permission rules of its own.
 
+`projectflare.tasks.list` and `projectflare.wiki.list` search in the database and return at most `limit` results (default 50, at most 200). Their text is the list, as before; `structuredContent` adds `hasMore` and `nextCursor`, which goes back as `cursor` for the next page. A cursor the server did not make is refused as `invalid_cursor`. `query` matches text anywhere in the title or the description (the Markdown body for wiki pages): A–Z ignore case, other letters match as written (the same on D1 and PostgreSQL), and `%`, `_` and `\` match themselves. A wiki result carries the first 200 characters of its body as `excerpt` instead of the body.
+
 Tool failures come back as results with `isError: true` and `structuredContent.error = { code, status }`, so the agent can read them.
 
 Arguments are checked against each tool's published schema before the tool runs: required and unknown arguments, types, `enum`, `minimum`/`maximum`, `minLength`/`maxLength` and `pattern`. A wrong one is refused as `invalid_argument:<name>`. Values the schema cannot express, such as a date that exists, are checked by the same use case as the REST route, so the error code is the same (for example `invalid_date`).

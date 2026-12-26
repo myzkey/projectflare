@@ -43,6 +43,7 @@ function flowPorts() {
       listByProjectId: async () => [...tasks.values()],
       listByProjectIds: async () => [...tasks.values()],
       figuresByProject: async () => [],
+      search: async () => [],
       findById: async (id) => tasks.get(id) ?? null,
       findByKey: async () => null,
       create: async (task) => {

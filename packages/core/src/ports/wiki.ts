@@ -1,7 +1,12 @@
-import type { WikiPage, WikiRevision } from "../domain/wiki";
+import type { WikiSearch } from "../domain/task-query";
+import type { WikiPage, WikiPageSummary, WikiRevision, WikiSearchResult } from "../domain/wiki";
 
 export type WikiRepository = {
   listPages(projectId: string): Promise<WikiPage[]>;
+  /** The project's pages without their bodies, in the same order. */
+  listPageSummaries(projectId: string): Promise<WikiPageSummary[]>;
+  /** The project's pages that match, in the same order, each with the first 200 characters of its body. */
+  searchPages(projectId: string, search: WikiSearch): Promise<WikiSearchResult[]>;
   findPage(pageId: string): Promise<WikiPage | null>;
   createPage(page: WikiPage, revision: WikiRevision): Promise<void>;
   /**

@@ -31,6 +31,7 @@ import {
   restoreWikiRevisionUseCase,
   getWikiPageUseCase,
   listWikiPagesUseCase,
+  listWikiPageSummariesUseCase,
   listWikiRevisionsUseCase,
   moveWikiPageUseCase,
   updateWikiPageUseCase,
@@ -152,8 +153,8 @@ export async function listWorkspaceTasks(request: Request, env: Env, access: Req
     },
     createTaskUseCasePorts(env),
   );
-  // The lists across projects (my tasks, the roadmap, ⌘K) show no descriptions, which can be long: left out.
-  if (hasDatabase(env)) return { ...result, tasks: result.tasks.map((task) => ({ ...task, description: null })) };
+  // The lists across projects (my tasks, the roadmap, ⌘K) show no descriptions, which can be long: not read.
+  if (hasDatabase(env)) return result;
   // Demo mode (no database): the sample tasks, as for a project.
   const ids = new Set(projects.map((project) => project.id));
   return { tasks: demoTasks().filter((task) => ids.has(task.project_id)), truncated: false };
@@ -537,6 +538,12 @@ export async function createTaskComment(env: Env, user: AccessUser, taskId: stri
 export async function listWikiPages(env: Env, projectId: string) {
   const pages = await listWikiPagesUseCase(projectId, createWikiUseCasePorts(env));
   return hasDatabase(env) ? pages : demoWikiPages(projectId);
+}
+
+/** The pages without their bodies (the demo's, without a database). */
+export async function listWikiPageSummaries(env: Env, projectId: string) {
+  if (!hasDatabase(env)) return demoWikiPages(projectId).map(({ body_markdown: _body, ...page }) => page);
+  return listWikiPageSummariesUseCase(projectId, createWikiUseCasePorts(env));
 }
 
 export async function getWikiPage(env: Env, pageId: string) {

@@ -2,7 +2,7 @@ import { Button, Dialog, DiffView, EmptyState, Feed, FeedGroup, FeedItem, Inline
 import { PencilLine } from "lucide-react";
 import { useState } from "react";
 import { useRestoreWikiRevision, wikiNs } from "@/entities/wiki-page";
-import type { WikiPage, WikiRevision } from "@/shared/api";
+import type { WikiPageSummary, WikiRevision } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { diffLines, formatTime, groupByDay, notify } from "@/shared/lib";
 
@@ -10,7 +10,7 @@ import { diffLines, formatTime, groupByDay, notify } from "@/shared/lib";
 export function RevisionHistoryDialog(props: {
   open: boolean;
   onClose(): void;
-  page: WikiPage;
+  page: WikiPageSummary;
   projectId: string | null;
   /** Editors may put an earlier version back. */
   canRestore: boolean;

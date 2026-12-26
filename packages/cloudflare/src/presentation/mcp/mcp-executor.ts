@@ -2,13 +2,16 @@
  * Runs MCP tools as the token's user. Each tool is authorized by the rule of its REST route (authorizeApiRoute),
  * then calls the same action as that route: MCP adds no business logic or permission rules of its own.
  */
-import { listTaskStatusesUseCase } from "@projectflare/core/application/usecases/manage-tasks";
+import {
+  listTaskStatusesUseCase,
+  searchProjectTasksUseCase,
+} from "@projectflare/core/application/usecases/manage-tasks";
+import { searchWikiPagesUseCase } from "@projectflare/core/application/usecases/manage-wiki";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import type { Task } from "@projectflare/core/domain/task";
-import type { WikiPage } from "@projectflare/core/domain/wiki";
-import type { McpToolDescriptor } from "@projectflare/core/mcp-api";
+import { type McpToolDescriptor, mcpPage } from "@projectflare/core/mcp-api";
 import type { AuditLog } from "@projectflare/core/ports/audit";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
+import { createWikiUseCasePorts } from "../../infrastructure/database/repositories/wiki-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { authorizeApiRoute, type RequestAccess } from "../http/access-control";
 import {
@@ -21,8 +24,6 @@ import {
   listProjects,
   listTaskComments,
   listTaskDependencies,
-  listTasks,
-  listWikiPages,
   notifyProject,
   updateTask,
   updateWikiPage,
@@ -58,7 +59,7 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
       case "projectflare.tasks.list": {
         const projectId = str(args, "projectId");
         await authorize("GET", `/api/projects/${enc(projectId)}/tasks`);
-        return searchTasks(await listTasks(env, projectId), args);
+        return mcpPage(await searchProjectTasksUseCase(projectId, args, createTaskUseCasePorts(env)));
       }
       case "projectflare.tasks.get": {
         const taskId = str(args, "taskId");
@@ -95,7 +96,7 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
       case "projectflare.wiki.list": {
         const projectId = str(args, "projectId");
         await authorize("GET", `/api/projects/${enc(projectId)}/wiki`);
-        return searchWiki(await listWikiPages(env, projectId), str(args, "query"));
+        return mcpPage(await searchWikiPagesUseCase(projectId, args, createWikiUseCasePorts(env)));
       }
       case "projectflare.wiki.get": {
         const pageId = str(args, "pageId");
@@ -183,31 +184,6 @@ function targetOf(name: string, args: Args, result: unknown): { type: string; id
   if (name.startsWith("projectflare.comments.")) return { type: "task", id: str(args, "taskId") };
   if (name.startsWith("projectflare.wiki.")) return { type: "wiki_page", id: str(args, "pageId") || resultId };
   return { type: "project", id: str(args, "projectId") || null };
-}
-
-export function searchTasks(tasks: Task[], args: Args): Task[] {
-  const query = str(args, "query").toLowerCase();
-  const status = str(args, "status");
-  const assignee = str(args, "assigneeUserId");
-  const dueBefore = str(args, "dueBefore");
-  const limit = Math.min(Math.max(Number(args.limit ?? 50) || 50, 1), 200);
-  return tasks
-    .filter(
-      (task) =>
-        (!query || `${task.title}\n${task.description ?? ""}`.toLowerCase().includes(query)) &&
-        (!status || task.status === status) &&
-        (!assignee || task.assignee_user_id === assignee) &&
-        (!dueBefore || (task.due_on !== null && task.due_on <= dueBefore)),
-    )
-    .slice(0, limit);
-}
-
-/** Pages without their bodies (an excerpt instead), so a listing stays small. */
-export function searchWiki(pages: WikiPage[], query: string) {
-  const needle = query.toLowerCase();
-  return pages
-    .filter((page) => !needle || `${page.title}\n${page.body_markdown}`.toLowerCase().includes(needle))
-    .map(({ body_markdown, ...page }) => ({ ...page, excerpt: body_markdown.slice(0, 200) }));
 }
 
 /** Changes made by an agent: recorded under the token's user, with the MCP call's operation id. */

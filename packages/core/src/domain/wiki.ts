@@ -15,6 +15,12 @@ export type WikiPage = {
   position?: number;
 };
 
+/** A page without its body: what a list of pages (the tree) needs. */
+export type WikiPageSummary = Omit<WikiPage, "body_markdown">;
+
+/** A page found by a search: its summary and the start of its body. */
+export type WikiSearchResult = WikiPageSummary & { excerpt: string };
+
 export type WikiRevision = {
   id: string;
   wiki_page_id: string;

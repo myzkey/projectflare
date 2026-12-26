@@ -1,17 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type WikiPage, type WikiRevision } from "@/shared/api";
+import { api, type WikiPageSummary, type WikiRevision } from "@/shared/api";
 
-const noPages: WikiPage[] = [];
+const noPages: WikiPageSummary[] = [];
 const noRevisions: WikiRevision[] = [];
 export const wikiKey = (projectId: string | null) => ["projects", projectId, "wiki"] as const;
 
+/** The project's pages without their bodies (the tree). */
 export function useWikiPages(projectId: string | null) {
   const query = useQuery({
     queryKey: wikiKey(projectId),
-    queryFn: () => api.wikiPages(projectId ?? ""),
+    queryFn: () => api.wikiPageSummaries(projectId ?? ""),
     enabled: Boolean(projectId),
   });
   return { pages: query.data ?? noPages, isPending: query.isPending };
+}
+
+/** One page with its body: only the open page's is read. */
+export function useWikiPage(pageId: string | null) {
+  const query = useQuery({
+    queryKey: ["wiki", pageId],
+    queryFn: () => api.wikiPage(pageId ?? ""),
+    enabled: Boolean(pageId),
+  });
+  return query.data && query.data.id === pageId ? query.data : null;
 }
 
 export function useWikiRevisions(pageId: string | null) {
@@ -32,7 +43,7 @@ export function useSaveWikiPage(projectId: string | null) {
     onSuccess: (page) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: wikiKey(projectId) }),
-        queryClient.invalidateQueries({ queryKey: ["wiki", page.id, "revisions"] }),
+        queryClient.invalidateQueries({ queryKey: ["wiki", page.id] }),
       ]),
   });
 }
@@ -46,7 +57,7 @@ export function useRestoreWikiRevision(projectId: string | null) {
     onSuccess: (page) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: wikiKey(projectId) }),
-        queryClient.invalidateQueries({ queryKey: ["wiki", page.id, "revisions"] }),
+        queryClient.invalidateQueries({ queryKey: ["wiki", page.id] }),
       ]),
   });
 }
@@ -60,9 +71,9 @@ export function useMoveWikiPage(projectId: string | null) {
       api.moveWikiPage(input.pageId, input.parentPageId, input.beforePageId),
     onMutate: async ({ pageId, parentPageId, beforePageId }) => {
       await queryClient.cancelQueries({ queryKey: key });
-      const previous = queryClient.getQueryData<WikiPage[]>(key);
+      const previous = queryClient.getQueryData<WikiPageSummary[]>(key);
       // The list is in tree order among siblings: the page goes before `beforePageId`, or after its new siblings.
-      queryClient.setQueryData<WikiPage[]>(key, (pages) => {
+      queryClient.setQueryData<WikiPageSummary[]>(key, (pages) => {
         if (!pages) return pages;
         const page = pages.find((item) => item.id === pageId);
         if (!page) return pages;

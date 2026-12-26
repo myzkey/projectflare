@@ -1,5 +1,6 @@
 import type { Task, TaskStatusDefinition } from "../domain/task";
 import type { TaskEvent } from "../domain/task-history";
+import type { TaskSearch } from "../domain/task-query";
 
 export type TaskCreateInput = {
   projectId: string;
@@ -74,7 +75,9 @@ export type ProjectTaskFigures = { projectId: string; open: number; overdue: num
 
 export type TaskRepository = {
   listByProjectId(projectId: string): Promise<Task[]>;
-  /** Tasks of these projects, soonest due first (no due date last). */
+  /** The project's tasks that match, in the order of listByProjectId (the database does the filtering). */
+  search(projectId: string, search: TaskSearch): Promise<Task[]>;
+  /** Tasks of these projects, soonest due first (no due date last), without their descriptions (null). */
   listByProjectIds(projectIds: string[], filter: TaskListFilter): Promise<Task[]>;
   /** For each of these projects with open tasks: how many, and how many were due before `today` (YYYY-MM-DD). */
   figuresByProject(projectIds: string[], today: string): Promise<ProjectTaskFigures[]>;

@@ -211,6 +211,9 @@ export type WikiPage = {
   position?: number;
 };
 
+/** A page in the list of pages (the tree): everything but its body, which comes with the page itself. */
+export type WikiPageSummary = Omit<WikiPage, "body_markdown">;
+
 export type WikiRevision = {
   id: string;
   wiki_page_id: string;

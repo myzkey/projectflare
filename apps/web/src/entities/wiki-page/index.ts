@@ -2,6 +2,7 @@ export {
   useMoveWikiPage,
   useRestoreWikiRevision,
   useSaveWikiPage,
+  useWikiPage,
   useWikiPages,
   useWikiRevisions,
   wikiKey,

@@ -40,7 +40,7 @@ export const projectFlareMcpTools: McpToolDescriptor[] = [
     name: "projectflare.tasks.list",
     title: "Search tasks",
     description:
-      "List or search a project's tasks. Filters combine with AND; `query` matches the title and description.",
+      "List or search a project's tasks. Filters combine with AND; `query` matches the title and description (A-Z ignore case). When `hasMore` is true, pass `nextCursor` as `cursor` for the next page.",
     access: "read",
     requiredCapabilities: ["tasks:read"],
     inputSchema: object(
@@ -51,6 +51,7 @@ export const projectFlareMcpTools: McpToolDescriptor[] = [
         assigneeUserId: { type: "string" },
         dueBefore: { type: "string", description: "YYYY-MM-DD" },
         limit: { type: "integer", minimum: 1, maximum: 200 },
+        cursor: { type: "string", description: "nextCursor from the previous page" },
       },
       ["projectId"],
     ),
@@ -150,10 +151,19 @@ export const projectFlareMcpTools: McpToolDescriptor[] = [
   {
     name: "projectflare.wiki.list",
     title: "Search wiki pages",
-    description: "List a project's wiki pages; `query` matches titles and Markdown bodies.",
+    description:
+      "List a project's wiki pages, each with an excerpt of its body; `query` matches titles and Markdown bodies (A-Z ignore case). At most `limit` pages (default 50): when `hasMore` is true, pass `nextCursor` as `cursor` for the next page.",
     access: "read",
     requiredCapabilities: ["wiki:read"],
-    inputSchema: object({ projectId: id, query: { type: "string" } }, ["projectId"]),
+    inputSchema: object(
+      {
+        projectId: id,
+        query: { type: "string" },
+        limit: { type: "integer", minimum: 1, maximum: 200 },
+        cursor: { type: "string", description: "nextCursor from the previous page" },
+      },
+      ["projectId"],
+    ),
   },
   {
     name: "projectflare.wiki.get",
