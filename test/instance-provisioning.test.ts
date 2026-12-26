@@ -9,6 +9,7 @@ import {
   queueConsumers,
   queueOwnership,
   queueState,
+  r2MarkerHolder,
   redact,
   secretValues,
   siteConfig,
@@ -96,6 +97,30 @@ describe("who owns a resource", () => {
     expect(workerOwnership(true, { action: "reuse", ok: true })).toMatchObject({ action: "reuse", ok: true });
     expect(workerOwnership(true, { action: "create", ok: true })).toMatchObject({ ok: false });
     expect(workerOwnership(true, { action: "claim", ok: true })).toMatchObject({ ok: false });
+  });
+
+  it("never claims an existing R2 bucket it could not read the claim of, nor one without a claim", () => {
+    expect(r2MarkerHolder(true, '{"instanceId":"acme-prod"}')).toEqual({ kind: "claimed", instanceId: "acme-prod" });
+    expect(ownership("acme-prod", r2MarkerHolder(true, '{"instanceId":"acme-prod"}'))).toMatchObject({
+      action: "reuse",
+      ok: true,
+    });
+    expect(ownership("acme-prod", r2MarkerHolder(true, '{"instanceId":"globex"}'))).toMatchObject({ ok: false });
+    expect(r2MarkerHolder(true, "not json")).toEqual({ kind: "unclaimed" });
+    // No marker: Wrangler cannot list the bucket, so it may hold another's files. Only --adopt claims it.
+    const noMarker = r2MarkerHolder(false, "✘ [ERROR] The specified key does not exist.");
+    expect(noMarker).toMatchObject({ kind: "unclaimed" });
+    expect(ownership("acme-prod", noMarker)).toMatchObject({
+      ok: false,
+      reason: "exists without an instance claim and may hold objects (pass --adopt if it is this one)",
+    });
+    expect(ownership("acme-prod", noMarker, true)).toEqual({ action: "claim", ok: true });
+    // Any other failure is not known, and refused even with --adopt.
+    for (const failure of ["Authentication error [code: 10000]", "fetch failed", ""]) {
+      const holder = r2MarkerHolder(false, failure);
+      expect(holder).toEqual({ kind: "unknown", reason: "cannot read the R2 bucket's claim" });
+      expect(ownership("acme-prod", holder, true)).toMatchObject({ ok: false });
+    }
   });
 
   it("takes a Worker for absent only when Cloudflare says so, never when the call fails", () => {

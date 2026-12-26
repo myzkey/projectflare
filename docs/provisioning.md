@@ -56,6 +56,12 @@ nothing; after it, the resources are this instance's and the next run continues.
 `inspect` never takes a Worker or queue it could not see for absent: when its `wrangler` call fails for any reason
 other than "does not exist", the resource is refused, not created or replaced.
 
+An existing R2 bucket is this instance's only with its claim (`.projectflare/instance.json`, written by `claim`).
+Wrangler cannot list a bucket's objects, so a bucket without the claim is never taken for empty: it is refused unless
+you pass `--adopt`. That includes a rerun after a `claim` that created the bucket but failed to write the claim;
+pass `--adopt` then. If the claim cannot be read for any other reason than "does not exist", the bucket is refused
+even with `--adopt`.
+
 `--adopt` claims a resource that holds data but no claim (for example an instance created before claims). Never use
 it for a resource you are not sure about: a resource claimed by another instance is refused even with it.
 

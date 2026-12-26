@@ -34,6 +34,7 @@ import {
   parseManifest,
   queueOwnership,
   queueState,
+  r2MarkerHolder,
   redact,
   runsRelease,
   secretValues,
@@ -194,13 +195,7 @@ function r2Holder(manifest: InstanceManifest): Holder {
     "--remote",
     "--pipe",
   ]);
-  if (!marker.ok) return { kind: "empty" };
-  try {
-    const instanceId = (JSON.parse(marker.output) as { instanceId?: string }).instanceId;
-    return instanceId ? { kind: "claimed", instanceId } : { kind: "unclaimed" };
-  } catch {
-    return { kind: "unclaimed" };
-  }
+  return r2MarkerHolder(marker.ok, marker.output);
 }
 
 async function inspect(manifest: InstanceManifest) {

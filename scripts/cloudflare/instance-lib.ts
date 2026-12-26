@@ -136,7 +136,7 @@ export type Holder =
   | { kind: "absent" }
   | { kind: "empty" }
   | { kind: "claimed"; instanceId: string }
-  | { kind: "unclaimed" }
+  | { kind: "unclaimed"; reason?: string }
   | { kind: "unknown"; reason: string };
 
 export type Ownership =
@@ -161,7 +161,11 @@ export function ownership(instanceId: string, holder: Holder, adopt = false): Ow
     case "unclaimed":
       return adopt
         ? { action: "claim", ok: true }
-        : { action: "refuse", ok: false, reason: "holds data but no instance claim (pass --adopt if it is this one)" };
+        : {
+            action: "refuse",
+            ok: false,
+            reason: holder.reason ?? "holds data but no instance claim (pass --adopt if it is this one)",
+          };
     default:
       return { action: "refuse", ok: false, reason: holder.reason };
   }
@@ -175,6 +179,28 @@ export function workerExists(ok: boolean, output: string): boolean | null {
   if (ok) return true;
   // The Workers API's "script not found".
   return /\[code: 10007\]/.test(output) ? false : null;
+}
+
+/**
+ * Who an existing R2 bucket belongs to, from `wrangler r2 object get <bucket>/<marker> --remote --pipe`. Wrangler
+ * cannot list a bucket's objects, so a bucket without the marker is never taken for empty: it may hold another's
+ * files. Only Wrangler's "The specified key does not exist." means no marker; any other failure is not known.
+ */
+export function r2MarkerHolder(ok: boolean, output: string): Holder {
+  if (!ok) {
+    return /The specified key does not exist\./.test(output)
+      ? {
+          kind: "unclaimed",
+          reason: "exists without an instance claim and may hold objects (pass --adopt if it is this one)",
+        }
+      : { kind: "unknown", reason: "cannot read the R2 bucket's claim" };
+  }
+  try {
+    const instanceId = (JSON.parse(output) as { instanceId?: unknown }).instanceId;
+    return typeof instanceId === "string" && instanceId ? { kind: "claimed", instanceId } : { kind: "unclaimed" };
+  } catch {
+    return { kind: "unclaimed" };
+  }
 }
 
 /**
