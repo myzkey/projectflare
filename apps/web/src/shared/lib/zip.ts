@@ -1,8 +1,37 @@
 /**
+ * An entry name that stays inside the folder it is extracted to: forward slashes only, no empty, "." or ".."
+ * folders, no leading slash, no control characters, and no colons (drive letters such as "C:").
+ */
+export function safeEntryName(name: string): string {
+  const segments = name
+    .replace(/\p{Cc}/gu, "")
+    .replaceAll(":", "_")
+    .split(/[\\/]/)
+    .filter((segment) => segment !== "" && segment !== "." && segment !== "..");
+  return segments.join("/") || "file";
+}
+
+/** The files with safe entry names; two that end up the same keep apart by a number before the extension. */
+export function withSafeEntryNames<T extends { name: string }>(files: T[]): T[] {
+  const used = new Set<string>();
+  return files.map((file) => {
+    const safe = safeEntryName(file.name);
+    let name = safe;
+    for (let n = 2; used.has(name); n++) name = safe.replace(/(\.[^./]*)?$/, `-${n}$1`);
+    used.add(name);
+    return name === file.name ? file : { ...file, name };
+  });
+}
+
+/**
  * A ZIP archive of the given files, stored without compression (every unzip tool reads it). Names are UTF-8,
- * flagged as such, so Japanese file names survive.
+ * flagged as such, so Japanese file names survive. A name that could land outside the extraction folder is refused:
+ * pass names through `withSafeEntryNames` first.
  */
 export function createZip(files: Array<{ name: string; data: Uint8Array }>, now = new Date()): Blob {
+  for (const file of files) {
+    if (safeEntryName(file.name) !== file.name) throw new Error(`Unsafe ZIP entry name: ${JSON.stringify(file.name)}`);
+  }
   const encoder = new TextEncoder();
   const time = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
   const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();

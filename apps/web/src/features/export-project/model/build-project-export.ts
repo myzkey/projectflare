@@ -1,5 +1,5 @@
 import { api, type ProjectExportManifest } from "@/shared/api";
-import { createZip } from "@/shared/lib";
+import { createZip, withSafeEntryNames } from "@/shared/lib";
 
 type Row = Record<string, unknown>;
 type File = { name: string; data: Uint8Array };
@@ -34,9 +34,9 @@ export async function buildProjectExport(input: {
     data[kind] = rows;
   }
 
-  const files: File[] = [
+  let files: File[] = [
     ...Object.entries(data).map(([kind, rows]) => ({
-      name: `data/${kind}.json`,
+      name: `data/${safeName(kind) || "rows"}.json`,
       data: text(`${JSON.stringify(rows, null, 2)}\n`),
     })),
     { name: "tasks.csv", data: text(tasksCsv(data)) },
@@ -48,7 +48,7 @@ export async function buildProjectExport(input: {
       const response = await fetch(`/api/attachments/${str(attachment.id)}/content`);
       if (response.ok) {
         files.push({
-          name: `attachments/${str(attachment.id)}-${safeName(str(attachment.filename)) || "file"}`,
+          name: `attachments/${safeName(str(attachment.id))}-${safeName(str(attachment.filename)) || "file"}`,
           data: new Uint8Array(await response.arrayBuffer()),
         });
       }
@@ -56,6 +56,8 @@ export async function buildProjectExport(input: {
     }
   }
 
+  // Names come from what users typed: none may lead outside the folder the ZIP is extracted to.
+  files = withSafeEntryNames(files);
   const listed = await Promise.all(
     files.map(async (file) => ({ path: file.name, bytes: file.data.length, sha256: await sha256(file.data) })),
   );
@@ -152,7 +154,7 @@ export function wikiFiles(pages: Row[]): File[] {
     const seen = new Set<string>();
     for (let current: Row | undefined = page; current && !seen.has(str(current.id));) {
       seen.add(str(current.id));
-      names.unshift(safeName(str(current.title)) || str(current.slug) || str(current.id));
+      names.unshift(safeName(str(current.title)) || safeName(str(current.slug)) || safeName(str(current.id)) || "page");
       current = current.parent_page_id ? byId.get(str(current.parent_page_id)) : undefined;
     }
     return names;
@@ -160,7 +162,7 @@ export function wikiFiles(pages: Row[]): File[] {
   return pages.map((page) => {
     let name = `wiki/${path(page).join("/")}.md`;
     // Two pages of the same title in one place keep apart by id.
-    if (used.has(name)) name = name.replace(/\.md$/, `-${str(page.id)}.md`);
+    if (used.has(name)) name = name.replace(/\.md$/, `-${safeName(str(page.id))}.md`);
     used.add(name);
     return { name, data: text(str(page.body_markdown)) };
   });

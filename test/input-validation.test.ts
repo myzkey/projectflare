@@ -124,4 +124,22 @@ describe.each(testDialects)("input validation on %s", (dialect) => {
     }
     expect(results.filter((line) => !line.includes(" 400 "))).toEqual([]);
   });
+
+  it("stores a wiki slug only as letters, digits and hyphens, whatever is sent", async () => {
+    const created = await api("POST", "/api/projects/prj_a/wiki", {
+      title: ".",
+      slug: "../../../../Documents/notes/README",
+    });
+    expect(created.status).toBeLessThan(300);
+    const updated = await api("PATCH", `/api/wiki/${created.body.id}`, { slug: "..\\..\\evil", bodyMarkdown: "x" });
+    expect(updated.status).toBeLessThan(300);
+    const fromTitle = await api("POST", "/api/projects/prj_a/wiki", { title: ".." });
+    const slugs = (await db.all<{ slug: string }>("SELECT slug FROM wiki_pages WHERE project_id = 'prj_a'")).map(
+      (row) => row.slug,
+    );
+    expect(fromTitle.status).toBeLessThan(300);
+    expect(slugs).toHaveLength(2);
+    for (const slug of slugs) expect(slug).toMatch(/^[a-z0-9-]+$/);
+    expect(slugs).toContain("evil");
+  });
 });

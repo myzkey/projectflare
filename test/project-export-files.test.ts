@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { tasksCsv, wikiFiles } from "../apps/web/src/features/export-project/model/build-project-export";
-import { crc32, createZip } from "../apps/web/src/shared/lib/zip";
+import { crc32, createZip, safeEntryName, withSafeEntryNames } from "../apps/web/src/shared/lib/zip";
 
 const text = (value: string) => new TextEncoder().encode(value);
 
@@ -72,5 +72,49 @@ describe("project export files", () => {
       { id: "w3", title: "設計", slug: "design-2", body_markdown: "again" },
     ]);
     expect(files.map((file) => file.name)).toEqual(["wiki/設計.md", "wiki/設計/画面_URL.md", "wiki/設計-w3.md"]);
+  });
+
+  it("never names a wiki file outside wiki/, whatever the slug or id holds", () => {
+    const files = wikiFiles([
+      { id: "w1", title: ".", slug: "../../../../Documents/notes/README", body_markdown: "x" },
+      { id: "w2", title: "..", slug: "..\\..\\evil", body_markdown: "y" },
+      { id: "../w3", title: "", slug: "..", body_markdown: "z" },
+      { id: "w4", title: "  ", slug: "", parent_page_id: "w1", body_markdown: "c" },
+    ]);
+    for (const file of files) {
+      expect(file.name.startsWith("wiki/")).toBe(true);
+      expect(file.name.split("/")).not.toContain("..");
+      expect(file.name).not.toMatch(/[\\:]/);
+    }
+    expect(files.map((file) => file.name)).toEqual([
+      "wiki/_.._.._.._Documents_notes_README.md",
+      "wiki/_.._evil.md",
+      "wiki/_w3.md",
+      "wiki/_.._.._.._Documents_notes_README/w4.md",
+    ]);
+  });
+
+  it("makes entry names safe to extract and keeps them apart", () => {
+    expect(safeEntryName("wiki/../../../etc/x.md")).toBe("wiki/etc/x.md");
+    expect(safeEntryName("/abs/x.md")).toBe("abs/x.md");
+    expect(safeEntryName("C:\\Windows\\x.md")).toBe("C_/Windows/x.md");
+    expect(safeEntryName("a/./b\u0000\u001f/c.md")).toBe("a/b/c.md");
+    expect(safeEntryName("../..")).toBe("file");
+    expect(safeEntryName("wiki/設計/画面.md")).toBe("wiki/設計/画面.md");
+    const data = text("");
+    expect(
+      withSafeEntryNames([
+        { name: "wiki/a.md", data },
+        { name: "wiki/./a.md", data },
+        { name: "/wiki/a.md", data },
+        { name: "tasks.csv", data },
+      ]).map((file) => file.name),
+    ).toEqual(["wiki/a.md", "wiki/a-2.md", "wiki/a-3.md", "tasks.csv"]);
+  });
+
+  it("refuses to write an entry that could land outside the extraction folder", () => {
+    for (const name of ["../x.md", "wiki/../../x.md", "/x.md", "a\\b.md", "C:/x.md", "a\u0000.md"]) {
+      expect(() => createZip([{ name, data: text("") }])).toThrow(/Unsafe ZIP entry name/);
+    }
   });
 });
