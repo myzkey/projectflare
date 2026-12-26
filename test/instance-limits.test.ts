@@ -201,4 +201,34 @@ describe.each(testDialects)("instance limits and read-only on %s", (dialect) => 
     // The settings apply to the database, whatever the mode: a self-hosted admin sees them.
     await expect((await call("GET", "/api/system/instance")).json()).resolves.toMatchObject({ state: "read_only" });
   });
+
+  it("counts wrong control-plane secrets against the caller's address", async () => {
+    const keys: string[] = [];
+    let allowed = true;
+    const managed = {
+      ...env,
+      AUTH_MODE: "managed",
+      MANAGED_INSTANCE_ID: "inst_a",
+      OIDC_ISSUER: "https://idp.example.com/",
+      OIDC_AUDIENCE: "projectflare",
+      OIDC_JWKS_URL: "https://idp.example.com/jwks.json",
+      PROVISIONING_SECRET: secret,
+      RATE_LIMITER: { limit: async ({ key }: { key: string }) => (keys.push(key), { success: allowed }) },
+    } as unknown as Env;
+    const send = (path: string, key: string) =>
+      worker.fetch(
+        new Request(`http://pf.test${path}`, {
+          headers: { authorization: `Bearer ${key}`, "cf-connecting-ip": "203.0.113.9" },
+        }),
+        managed,
+      );
+    expect((await send("/api/system/state", secret)).status).toBe(200);
+    expect(keys).toEqual([]);
+    for (const path of ["/api/system/diagnostics", "/api/system/limits", "/api/system/state"]) {
+      expect((await send(path, "wrong")).status).toBe(503);
+    }
+    expect(keys).toEqual(Array(3).fill("pf.test:system:203.0.113.9"));
+    allowed = false;
+    expect((await send("/api/system/state", "wrong")).status).toBe(429);
+  });
 });

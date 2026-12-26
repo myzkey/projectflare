@@ -12,6 +12,7 @@ import {
   tagCommitUrl,
   tomlVars,
 } from "../scripts/cloudflare/release";
+import { readSettings, renderWranglerConfig } from "../scripts/cloudflare/lib";
 
 const sha = "0123456789abcdef0123456789abcdef01234567";
 
@@ -145,5 +146,54 @@ describe("mergeSiteConfig", () => {
 
   it("leaves a release config alone when the installation adds nothing", () => {
     expect(mergeSiteConfig(release, 'name = "acme-pm"\n')).toBe(release);
+  });
+
+  it("keeps the installation's own workers_dev, preview_urls, keep_vars and top-level routes", () => {
+    const own = [
+      'name = "acme-pm"',
+      "# off: only the custom domain, behind Access",
+      "workers_dev = false",
+      "  preview_urls = true",
+      "keep_vars = false",
+      "routes = [",
+      '  { pattern = "pm.acme.test", custom_domain = true }, # the app',
+      "]",
+      "",
+      "[vars]",
+      'X = "1"',
+    ].join("\n");
+    const withDefaults = `workers_dev = true\nroute = "old.example/*"\n${release}`;
+    const config = mergeSiteConfig(withDefaults, own);
+    const top = config.slice(0, config.indexOf("\n["));
+    expect(top).toContain("workers_dev = false\npreview_urls = true\nkeep_vars = false\nroutes = [");
+    expect(config).toContain('  { pattern = "pm.acme.test", custom_domain = true }, # the app\n]');
+    expect(config).not.toContain("workers_dev = true");
+    expect(config).not.toContain("old.example");
+    expect(config).toContain('name = "projectflare"');
+    expect(config).not.toContain("# off");
+
+    const rendered = renderWranglerConfig(
+      config,
+      { ...readSettings({}, own), route: "pm.acme.test" },
+      { d1Id: "11111111-2222-3333-4444-555555555555", version: "1.0.0", build: "b" },
+    );
+    expect(rendered.match(/^workers_dev\s*=/gm)).toEqual(["workers_dev ="]);
+    expect(rendered).toMatch(/^workers_dev = false$/m);
+    expect(rendered).toMatch(/^preview_urls = true$/m);
+    expect(rendered).toMatch(/^keep_vars = false$/m);
+    expect(rendered).not.toContain("[[routes]]");
+  });
+
+  it("replaces the release's value with the installation's, and leaves other keys to the deploy script", () => {
+    const config = mergeSiteConfig(`workers_dev = true\n${release}`, 'name = "acme-pm"\nworkers_dev = false\n');
+    expect(config.startsWith("workers_dev = false\n")).toBe(true);
+    expect(config).not.toContain("workers_dev = true");
+    const rendered = renderWranglerConfig(config, readSettings({}), {
+      d1Id: "11111111-2222-3333-4444-555555555555",
+      version: "1.0.0",
+      build: "b",
+    });
+    expect(rendered).toMatch(/^keep_vars = true$/m);
+    expect(rendered).toMatch(/^preview_urls = false$/m);
   });
 });

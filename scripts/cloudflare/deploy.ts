@@ -11,6 +11,7 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import pg from "pg";
@@ -28,6 +29,7 @@ import {
   placeholderD1Id,
   readSettings,
   renderWranglerConfig,
+  wranglerInvocation,
 } from "./lib.ts";
 import { migratePostgres } from "../db/migrate-postgres.ts";
 import {
@@ -61,8 +63,18 @@ const template = delegated
   ? mergeSiteConfig(readFileSync("wrangler.toml", "utf8"), readFileSync(siteConfigPath, "utf8"))
   : readFileSync("wrangler.toml", "utf8");
 
-function wrangler(args: string[], options: { allowFailure?: boolean; quiet?: boolean } = {}) {
-  const result = spawnSync("pnpm", ["exec", "wrangler", ...args], { encoding: "utf8" });
+/** Runs Wrangler. `secretArgs` (e.g. a database password) go to it without appearing on any command line. */
+function wrangler(args: string[], options: { allowFailure?: boolean; quiet?: boolean; secretArgs?: string[] } = {}) {
+  const invocation = wranglerInvocation(args, options.secretArgs ?? [], {
+    node: process.execPath,
+    // The Wrangler of this checkout, as `pnpm exec wrangler` would run it.
+    cli: options.secretArgs?.length ? createRequire(resolve("package.json")).resolve("wrangler") : "",
+    preload: join(import.meta.dirname, "wrangler-secret-args.cjs"),
+  });
+  const result = spawnSync(invocation.command, invocation.args, {
+    encoding: "utf8",
+    ...(invocation.env ? { env: { ...process.env, ...invocation.env } } : {}),
+  });
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
   if (!options.quiet) process.stdout.write(output);
   if (result.status !== 0 && !options.allowFailure) {
@@ -114,7 +126,10 @@ function ensureHyperdrive(create: boolean): string | null {
   }
   const url = postgresUrl();
   const created = parseCreatedHyperdriveId(
-    wrangler(["hyperdrive", "create", settings.hyperdriveName, `--connection-string=${url}`], { quiet: true }).output,
+    wrangler(["hyperdrive", "create", settings.hyperdriveName], {
+      quiet: true,
+      secretArgs: [`--connection-string=${url}`],
+    }).output,
   );
   if (!created) throw new Error("Could not read the id of the new Hyperdrive config.");
   log(`Hyperdrive ${settings.hyperdriveName}: created ${created}`);

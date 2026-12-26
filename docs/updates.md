@@ -51,6 +51,10 @@ versions and must stay compatible.
   A new resource is created by the release's own deploy script.
 - **`[vars]`** of the installation's `wrangler.toml` win over the release's. Tables only the installation has (for
   example an uncommented `[[send_email]]`, or `[[routes]]`) are added.
+- **`workers_dev`, `preview_urls`, `keep_vars` and a top-level `route` or `routes`** set at the top of the
+  installation's `wrangler.toml` stay as set
+  (see [deployment.md](deployment.md#cloudflare-access)): `workers_dev = false` keeps the `workers.dev` hostname off
+  after an update too.
 - **Variables and secrets set in the dashboard** stay: the generated config sets `keep_vars = true`, and secrets are
   never touched by a deploy.
 

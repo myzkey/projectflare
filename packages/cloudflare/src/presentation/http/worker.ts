@@ -235,6 +235,9 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
         if (request.method === "GET" && path === "/api/system/diagnostics") return json(await diagnostics(env));
         const answer = await controlPlaneInstanceRoute(request, env, path);
         if (answer) return answer;
+      } else if (controlPlane) {
+        // As at the backup endpoints (backup-routes.ts): guessing the secret here is limited too.
+        await limitRate(request, env, `system:${callerAddress(request)}`);
       }
       if (path !== "/api/health" && !path.startsWith("/api/health/")) await requireManagedReady(env);
     }
