@@ -47,6 +47,7 @@ import type { NotificationChannel } from "@projectflare/core/domain/notification
 import type { PluginCapability } from "@projectflare/core/domain/plugin";
 import type { Project, Workspace } from "@projectflare/core/domain/project";
 import { verifyGitHubSignature } from "@projectflare/core/domain/security";
+import { webhookEventRetentionDays } from "@projectflare/core/domain/webhook";
 import type { GitHubQueueMessage, ProjectFlareQueueMessage } from "@projectflare/core/ports/queue";
 import { evaluateAutomations, resumeStalledAutomations, runOverdueAutomations } from "../automation/automation-runner";
 import { runDueRecurrences, runRecurrence } from "../automation/recurrence-runner";
@@ -184,9 +185,13 @@ export default {
         // The work of task changes that could not be sent (or done, without a queue) when they were saved.
         await redeliverOutbox(scoped).catch((error: unknown) => console.error(error));
         await resendUnsentGitHubEvents(scoped).catch((error: unknown) => console.error(error));
-        // Finished webhook events are kept 30 days (a repeat within them is recognized), then deleted.
+        // Webhook events: finished ones kept 30 days (a repeat within them is recognized), failed or stale ones 7.
+        const day = 24 * 60 * 60 * 1000;
         await createWebhookEventRepository(scoped)
-          .deleteFinishedBefore(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000))
+          .purge({
+            finishedBefore: new Date(Date.now() - webhookEventRetentionDays.finished * day),
+            unfinishedBefore: new Date(Date.now() - webhookEventRetentionDays.unfinished * day),
+          })
           .catch((error: unknown) => console.error(error));
         await runOverdueAutomations(scoped);
         await runDueRecurrences(scoped).catch((error: unknown) => console.error(error));

@@ -3,6 +3,7 @@ import type { WebhookEndpoint } from "@projectflare/core/domain/webhook";
 import type { WebhookEndpointStore, WebhookEndpointUseCasePorts } from "@projectflare/core/ports/webhook-endpoints";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { createWebhookEventRepository } from "./webhook-event-repository";
 
 export function createWebhookEndpointUseCasePorts(env: Env): WebhookEndpointUseCasePorts {
   return {
@@ -30,6 +31,15 @@ export function createD1WebhookEndpointStore(env: Env): WebhookEndpointStore {
     },
     delete: async (projectId, id) => {
       if (!hasDatabase(env)) return false;
+      const endpoint = await database(env)
+        .db.selectFrom("webhook_endpoints")
+        .select("id")
+        .where("id", "=", id)
+        .where("project_id", "=", projectId)
+        .executeTakeFirst();
+      if (!endpoint) return false;
+      // Its events go with it (the schema would only unlink them); the cron removes any left over.
+      await createWebhookEventRepository(env).deleteByEndpoint(id);
       const deleted = await database(env)
         .db.deleteFrom("webhook_endpoints")
         .where("id", "=", id)

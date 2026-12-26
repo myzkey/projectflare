@@ -11,6 +11,8 @@ offering (its control plane), outside this repository.
 | Request body                             | 4 MiB; 33 MiB for attachment uploads; 2 MiB for webhooks                          | ProjectFlare (`request-limits.ts`), always              |
 | One attachment                           | 8 MiB for images, 32 MiB for videos; only checked types                           | ProjectFlare (`domain/attachment.ts`), always           |
 | Task text                                | title 500, description 100,000 characters                                         | ProjectFlare (`domain/task-input.ts`), always           |
+| Task fields another system sends         | `source` 100, `externalUrl` / GitHub / Backlog issue URL 2,000 characters         | ProjectFlare (`domain/task-input.ts`), always           |
+| Generic webhook events                   | see **Generic webhooks** below                                                    | ProjectFlare (`domain/webhook.ts`), always              |
 | CSV import                               | 5,000 rows a file, 100 a request                                                  | ProjectFlare (`domain/task-import.ts`), always          |
 | Requests per caller (API, MCP, webhooks) | the `RATE_LIMITER` binding's limit (429 `rate_limited`); none without the binding | Cloudflare Rate Limiting, set in `wrangler.toml`        |
 | Projects, people, storage, one file      | **instance limits** below (409 `limit_reached`); none unless set                  | ProjectFlare, set by the operator                       |
@@ -19,6 +21,26 @@ offering (its control plane), outside this repository.
 
 ProjectFlare does not count every request or compute usage for billing: what the platform measures (requests, CPU,
 storage, queue operations) is read from Cloudflare by the operator.
+
+## Generic webhooks
+
+A generic webhook endpoint's token only lets an outside system make tasks in one project. What its requests make
+the instance keep is bounded, so a token in the wrong hands cannot fill the database:
+
+- Every way of making a task (REST, MCP, webhooks, GitHub) checks the task fields in the table above; a value past
+  its limit is `400 value_too_long` with the `field`.
+- Before an event is kept, its `source` (100 characters) and `Idempotency-Key` header (200 characters) are checked:
+  past them the request answers `400 value_too_long` (`field`: `source` or `idempotencyKey`) and nothing is stored.
+- The event keeps at most the first 2,000 characters of the JSON body (`payload_json` then holds
+  `{ "endpointId", "truncated": true, "length", "preview" }`); the task holds the mapped fields.
+- Each endpoint keeps its newest 1,000 events: a new one deletes the oldest past that. A key whose event was deleted
+  this way is new again.
+- The hourly cron deletes webhook events (generic and GitHub) once processed or skipped for 30 days, failed or still
+  queued for 7 days, and generic events whose endpoint is gone (its project deleted). Deleting an endpoint deletes
+  its events. While the instance is read-only, the cron (and so this cleanup) waits.
+- A request sent again with the same `Idempotency-Key` answers with which task the first one made (`id`, `taskKey`,
+  `createdAt`), not the task as it is now. A first attempt that failed after its task was written is found by the
+  event's operation, so sending again never makes a second task.
 
 ## Instance limits
 
