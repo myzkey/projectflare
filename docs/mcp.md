@@ -43,7 +43,7 @@ A token acts as the person who created it and never has more than that person's 
 | `projectflare.dependencies.list`                                  | read   | `GET /api/{tasks,projects}/:id/dependencies` |
 | `projectflare.notifications.send`                                 | write  | `POST /api/projects/:id/notifications`       |
 
-Each tool is authorized with the rule of its REST route (`authorizeApiRoute`) and calls the same action as that route (`presentation/http/actions.ts`), so MCP has no business logic or permission rules of its own.
+Each tool is authorized with the rule of its REST route (`authorizeApiRoute`) and calls the same action as that route (`presentation/actions.ts`), so MCP has no business logic or permission rules of its own.
 
 Tool failures come back as results with `isError: true` and `structuredContent.error = { code, status }`, so the agent can read them.
 

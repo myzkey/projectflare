@@ -10,7 +10,7 @@ import { createTaskUseCasePorts } from "../../infrastructure/database/repositori
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { hasDatabase } from "../../infrastructure/database/database";
 import type { RequestAccess } from "./access-control";
-import { listProjects } from "./actions";
+import { listProjects } from "../actions";
 import { demoTasks } from "./demo-data";
 import type { RouteHandlers } from "./api-route";
 import { json } from "./responses";

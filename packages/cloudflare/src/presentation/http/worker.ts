@@ -65,7 +65,7 @@ import {
   finishedWebhookStatuses,
   queueSendFailed,
 } from "../../infrastructure/database/repositories/webhook-event-repository";
-import { processOutbox, redeliverOutbox } from "../automation/task-outbox";
+import { processOutbox, redeliverOutbox } from "../automation/task-flow";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
 import { createUserUseCasePorts } from "../../infrastructure/database/repositories/user-repository";
 import { createWebhookEndpointUseCasePorts } from "../../infrastructure/database/repositories/webhook-endpoint-repository";
@@ -128,7 +128,7 @@ import {
   updateTasks,
   updateWikiPage,
   moveWikiPage,
-} from "./actions";
+} from "../actions";
 import { handleMcpRequest } from "../mcp/mcp-route";
 import { healthResponse } from "./health";
 import { memberRoutes } from "./member-routes";

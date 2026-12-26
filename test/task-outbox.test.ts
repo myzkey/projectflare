@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../packages/cloudflare/src";
 import { createNotificationDelivery } from "../packages/cloudflare/src/infrastructure/cloudflare/notifications/delivery";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
-import { processOutbox, redeliverOutbox } from "../packages/cloudflare/src/presentation/automation/task-outbox";
+import { processOutbox, redeliverOutbox } from "../packages/cloudflare/src/presentation/automation/task-flow";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
 describe.each(testDialects)("the outbox of task changes on %s", (dialect) => {
