@@ -3,7 +3,12 @@ import type { GitHubRepository } from "../domain/github";
 export type GitHubRepositoryStore = {
   listRepositories(workspaceId: string): Promise<GitHubRepository[]>;
   ensureIntegration(workspaceId: string): Promise<string>;
-  upsertRepository(repository: GitHubRepository): Promise<void>;
+  /**
+   * Records the repository for the organization, or changes its record, in one atomic write: false (nothing written)
+   * when another organization holds it, even if it took it a moment ago. An organization that already has a record
+   * (older versions let two have one) may change it, but not link it to a project while another links it to one.
+   */
+  upsertRepository(repository: GitHubRepository, workspaceId: string): Promise<boolean>;
   projectInWorkspace(projectId: string, workspaceId: string): Promise<boolean>;
   /**
    * Whether another organization holds the repository (GitHub names ignore case): "linked" when it links it to one
@@ -15,7 +20,13 @@ export type GitHubRepositoryStore = {
   /** Deletes one of the organization's repository records; false when it has none with that id. */
   deleteRepository(workspaceId: string, repositoryId: string): Promise<boolean>;
   linkProjectRepository(workspaceId: string, projectId: string, repositoryUrl: string): Promise<void>;
+  /** The organization's integration with a webhook secret, else its first one; null when it has none. */
+  findWebhook(workspaceId: string): Promise<GitHubWebhookRecord | null>;
+  /** Stores the random value an organization's webhook secret is derived from (a new one rotates the secret). */
+  saveWebhookNonce(integrationId: string, nonce: string, createdAt: string): Promise<void>;
 };
+
+export type GitHubWebhookRecord = { integrationId: string; nonce: string | null; createdAt: string | null };
 
 export type GitHubRepositoryUseCasePorts = {
   ids: {
@@ -25,4 +36,10 @@ export type GitHubRepositoryUseCasePorts = {
     now(): string;
   };
   repositories: GitHubRepositoryStore;
+  webhookSecrets: {
+    /** A new random value to derive a secret from. */
+    createNonce(): string;
+    /** The secret for an integration and value; null when the installation has no GITHUB_WEBHOOK_SECRET. */
+    derive(integrationId: string, nonce: string): Promise<string | null>;
+  };
 };

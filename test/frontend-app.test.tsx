@@ -179,6 +179,7 @@ const responses: Record<string, unknown> = {
     updated_at: "2026-06-11T00:00:00.000Z",
   },
   "/api/workspaces/ws_demo/github/repositories": [],
+  "/api/workspaces/ws_demo/github/webhook": { id: null, path: null, url: null, configured: false, created_at: null },
   "/api/projects/prj_1/github/events": [],
   "/api/projects/prj_1/webhook-endpoints": [],
   "/api/projects/prj_1/notification-channels": [],
@@ -1241,6 +1242,56 @@ describe("React app", () => {
     expect(search.get("tab")).toBe("integrations");
     expect(search.get("section")).toBe("notifications");
     expect(await screen.findByPlaceholderText("Slack Incoming Webhook URL")).toBeTruthy();
+  });
+
+  it("releases a linked repository after a confirmation, and shows the organization's webhook secret once", async () => {
+    let webhook: Record<string, unknown> = { id: null, path: null, url: null, configured: false, created_at: null };
+    const made = {
+      id: "ghi_1",
+      path: "/api/webhooks/github/ghi_1",
+      url: "https://pf.example/api/webhooks/github/ghi_1",
+      configured: true,
+      created_at: "2026-12-27T00:00:00.000Z",
+    };
+    overrides = {
+      "/api/workspaces/ws_demo/github/repositories": [
+        { id: "ghr_1", project_id: "prj_1", owner: "acme", name: "app", repository_url: "https://github.com/acme/app" },
+      ],
+      "GET /api/workspaces/ws_demo/github/webhook": () => webhook,
+      "POST /api/workspaces/ws_demo/github/webhook": () => {
+        webhook = made;
+        return { ...made, secret: "pfgh_shown_once" };
+      },
+      "DELETE /api/workspaces/ws_demo/github/repositories/ghr_1": { deleted: true },
+    };
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal("confirm", confirm);
+    window.history.replaceState(null, "", "/projects/mvp/settings?tab=integrations");
+    render(<App />);
+
+    // The settings page loads on demand.
+    await screen.findByText("acme/app", {}, { timeout: 5000 });
+    fireEvent.click(await screen.findByRole("button", { name: "Release repository" }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("acme/app"));
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.some(
+            ([url, init]) =>
+              String(url).endsWith("/api/workspaces/ws_demo/github/repositories/ghr_1") && init?.method === "DELETE",
+          ),
+      ).toBe(true),
+    );
+
+    expect(await screen.findByText("No organization webhook secret yet.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Create secret" }));
+    expect(await screen.findByText("pfgh_shown_once")).toBeTruthy();
+    expect(await screen.findByText(made.url)).toBeTruthy();
+    // Making another one asks first: the current secret stops working.
+    confirm.mockReturnValueOnce(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Make a new secret" }));
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("stops working"));
   });
 
   it("switches the UI language to Japanese", async () => {

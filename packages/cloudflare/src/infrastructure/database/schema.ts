@@ -124,6 +124,8 @@ export type GithubIntegrationsTable = {
   webhook_secret_hash: string | null;
   created_at: Generated<string>;
   updated_at: Generated<string>;
+  webhook_secret_nonce: string | null;
+  webhook_secret_created_at: string | null;
 };
 
 export type GithubIssueLinksTable = {
@@ -735,7 +737,16 @@ export const tableColumns = {
     "message_json",
     "actions_json",
   ],
-  github_integrations: ["id", "workspace_id", "installation_id", "webhook_secret_hash", "created_at", "updated_at"],
+  github_integrations: [
+    "id",
+    "workspace_id",
+    "installation_id",
+    "webhook_secret_hash",
+    "created_at",
+    "updated_at",
+    "webhook_secret_nonce",
+    "webhook_secret_created_at",
+  ],
   github_issue_links: [
     "project_id",
     "issue_url",
@@ -1029,6 +1040,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0033_automation_budgets.sql",
-  postgres: "0025_automation_budgets.sql",
+  sqlite: "0034_github_webhook_secrets.sql",
+  postgres: "0026_github_webhook_secrets.sql",
 } as const;

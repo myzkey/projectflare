@@ -25,7 +25,8 @@ export function createGitHubSyncPorts(
       create: () => crypto.randomUUID(),
     },
     projects: {
-      findIdByRepositoryFullName: (repositoryFullName) => findProjectIdForGitHubRepository(env, repositoryFullName),
+      findIdByRepositoryFullName: (repositoryFullName, workspaceId) =>
+        findProjectIdForGitHubRepository(env, repositoryFullName, workspaceId),
     },
     webhookEvents: {
       markProcessed: (eventId, status, reason) => markWebhookEventProcessed(env, eventId, status, reason ?? null),

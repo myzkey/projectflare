@@ -78,7 +78,7 @@ ProjectFlare는 Jira, Linear, Notion, Redmine, OpenProject를 한 번에 대체�
 ## GitHub 동기화
 
 - GitHub 저장소를 ProjectFlare 프로젝트에 연결
-- `/api/github/webhook`에서 GitHub Webhook 수신
+- 조직별 URL(`/api/webhooks/github/<id>`, 조직별 secret) 또는 설치 전체용 `/api/github/webhook`에서 GitHub Webhook 수신
 - `GITHUB_WEBHOOK_SECRET`이 설정된 경우 `X-Hub-Signature-256` 검증
 - Cloudflare Queues를 통해 GitHub Webhook을 큐로 처리
 - GitHub 이슈를 작업으로 동기화

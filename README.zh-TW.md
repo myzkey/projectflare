@@ -78,7 +78,7 @@ ProjectFlare 並不打算一次取代 Jira、Linear、Notion、Redmine 或 OpenP
 ## GitHub 同步
 
 - 將 GitHub repository 連結到 ProjectFlare 專案
-- 在 `/api/github/webhook` 接收 GitHub Webhook
+- 在各組織自己的 URL（`/api/webhooks/github/<id>`，使用該組織的 secret）或整個安裝共用的 `/api/github/webhook` 接收 GitHub Webhook
 - 設定 `GITHUB_WEBHOOK_SECRET` 時驗證 `X-Hub-Signature-256`
 - 透過 Cloudflare Queues 排入佇列處理 GitHub Webhook
 - 將 GitHub issue 同步為任務

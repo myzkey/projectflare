@@ -15,22 +15,25 @@ import {
   Text,
   TextButton,
 } from "@projectflare/ui";
-import { Bell, GitPullRequest, History, RadioTower, Trash2 } from "lucide-react";
+import { Bell, GitPullRequest, History, KeyRound, RadioTower, Trash2 } from "lucide-react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
-import type { FormEvent } from "react";
+import { type FormEvent, useState } from "react";
 import {
   useCreateNotificationChannel,
   useCreateWebhookEndpoint,
   useDeleteNotificationChannel,
+  useDeleteRepository,
   useDeleteWebhookEndpoint,
   useGitHubEvents,
   useGitHubRepositories,
+  useGitHubWebhook,
   useLinkRepository,
   useNotificationChannels,
+  useRotateGitHubWebhookSecret,
   useWebhookEndpoints,
 } from "@/entities/integration";
 import { useLocalizeNotification, useNotifications } from "@/entities/notification";
-import { useSession } from "@/entities/project";
+import { usePermissions, useSession } from "@/entities/project";
 import { priorities, taskNs } from "@/entities/task";
 import { AutomationsPanel } from "@/features/manage-automations";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
@@ -67,7 +70,9 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
   // What is still on its way: rows in the shape of the list, never "none yet" before it has come.
   const loadingRows = <ListSkeleton label={commonT("loadingContent")} rows={2} rowHeight="lg" framed={false} />;
   const localize = useLocalizeNotification();
+  const { isWorkspaceAdmin } = usePermissions(projectId);
   const linkRepository = useLinkRepository(workspace?.id ?? null);
+  const deleteRepository = useDeleteRepository(workspace?.id ?? null);
   const createEndpoint = useCreateWebhookEndpoint(projectId);
   const createChannel = useCreateNotificationChannel(projectId);
   const deleteEndpoint = useDeleteWebhookEndpoint(projectId);
@@ -120,13 +125,34 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
             ) : repositories.length ? (
               <ItemList label={t("repositories")}>
                 {repositories.map((repo) => (
-                  <ItemRow key={repo.id} title={`${repo.owner}/${repo.name}`} description={repo.repository_url} />
+                  <ItemRow
+                    key={repo.id}
+                    title={`${repo.owner}/${repo.name}`}
+                    description={repo.repository_url}
+                    actions={
+                      // Releasing is the organization's (its admins'): another organization may then link it.
+                      isWorkspaceAdmin && (
+                        <IconButton
+                          size="sm"
+                          variant="danger"
+                          label={t("deleteRepository")}
+                          icon={<Trash2 />}
+                          disabled={deleteRepository.isPending}
+                          onClick={() => {
+                            if (window.confirm(t("deleteRepositoryConfirm", { name: `${repo.owner}/${repo.name}` })))
+                              deleteRepository.mutate(repo.id);
+                          }}
+                        />
+                      )
+                    }
+                  />
                 ))}
               </ItemList>
             ) : (
               <EmptyState icon={<GitPullRequest />}>{t("emptyRepositories")}</EmptyState>
             )}
           </Panel>
+          {isWorkspaceAdmin && <OrganizationWebhookPanel workspaceId={workspace?.id ?? null} />}
           <Panel
             icon={<History />}
             title={t("events")}
@@ -322,5 +348,71 @@ export function IntegrationsPage({ projectId }: { projectId: string }) {
 
       {section === "automations" && <AutomationsPanel projectId={projectId} />}
     </>
+  );
+}
+
+/**
+ * The organization's own GitHub webhook URL and secret: deliveries to it reach only the organization's repositories.
+ * The secret is shown once, when it is made; making another one replaces it at once.
+ */
+function OrganizationWebhookPanel({ workspaceId }: { workspaceId: string | null }) {
+  const { t, locale } = useAppTranslation(integrationsNs);
+  const { t: commonT } = useAppTranslation(commonNs);
+  const webhook = useGitHubWebhook(workspaceId, true);
+  const rotate = useRotateGitHubWebhookSecret(workspaceId);
+  const [secret, setSecret] = useState<string | null>(null);
+  const configured = webhook.data?.configured ?? false;
+  const url = webhook.data?.url ?? (webhook.data?.path ? `${location.origin}${webhook.data.path}` : null);
+
+  return (
+    <Panel icon={<KeyRound />} title={t("organizationWebhook")}>
+      <Text size="xs" tone="subtle">
+        {t("organizationWebhookHelp")}
+      </Text>
+      {webhook.isLoading ? (
+        <ListSkeleton label={commonT("loadingContent")} rows={1} rowHeight="lg" framed={false} />
+      ) : configured && url ? (
+        <ItemList label={t("organizationWebhook")}>
+          <ItemRow
+            title={t("payloadUrl")}
+            description={
+              <Text size="xs" tone="subtle" mono={true} breakAnywhere={true}>
+                {url}
+              </Text>
+            }
+          />
+          <ItemRow
+            title={t("webhookSecret")}
+            description={
+              secret ? (
+                <>
+                  <Text size="xs" tone="subtle" mono={true} breakAnywhere={true}>
+                    {secret}
+                  </Text>
+                  <Text size="xs">{t("webhookSecretOnce")}</Text>
+                </>
+              ) : (
+                t("webhookSecretCreated", { date: formatDate(webhook.data?.created_at ?? "", locale) })
+              )
+            }
+          />
+        </ItemList>
+      ) : (
+        <EmptyState icon={<KeyRound />}>{t("emptyOrganizationWebhook")}</EmptyState>
+      )}
+      <div>
+        <Button
+          type="button"
+          icon={<KeyRound />}
+          disabled={rotate.isPending || webhook.isLoading}
+          onClick={() => {
+            if (configured && !window.confirm(t("rotateWebhookSecretConfirm"))) return;
+            rotate.mutate(undefined, { onSuccess: (created) => setSecret(created.secret ?? null) });
+          }}
+        >
+          {configured ? t("rotateWebhookSecret") : t("createWebhookSecret")}
+        </Button>
+      </div>
+    </Panel>
   );
 }

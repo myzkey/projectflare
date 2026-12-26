@@ -10,7 +10,7 @@ export async function processGitHubWebhookUseCase(
   ports: GitHubSyncPorts,
 ): Promise<void> {
   const projectId = input.repositoryFullName
-    ? await ports.projects.findIdByRepositoryFullName(input.repositoryFullName)
+    ? await ports.projects.findIdByRepositoryFullName(input.repositoryFullName, input.workspaceId ?? null)
     : null;
 
   if (!projectId) {

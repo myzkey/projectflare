@@ -3,6 +3,7 @@ import { api } from "@/shared/api";
 
 const projectKey = (projectId: string | null, name: string) => ["projects", projectId, name] as const;
 const repositoryKey = (workspaceId: string | null) => ["workspaces", workspaceId, "github-repositories"] as const;
+const webhookKey = (workspaceId: string | null) => ["workspaces", workspaceId, "github-webhook"] as const;
 
 /** A list and whether it is still on its way: until it has come, an empty list does not mean there is none. */
 export type LoadedList<T> = { items: T[]; loading: boolean };
@@ -41,6 +42,32 @@ export function useLinkRepository(workspaceId: string | null) {
   return useMutation({
     mutationFn: (body: Record<string, unknown>) => api.createGitHubRepository(workspaceId ?? "", body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: repositoryKey(workspaceId) }),
+  });
+}
+
+export function useDeleteRepository(workspaceId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (repositoryId: string) => api.deleteGitHubRepository(workspaceId ?? "", repositoryId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: repositoryKey(workspaceId) }),
+  });
+}
+
+/** The organization's own GitHub webhook URL (organization admins only; the secret is never read back). */
+export function useGitHubWebhook(workspaceId: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: webhookKey(workspaceId),
+    queryFn: () => api.githubWebhook(workspaceId ?? ""),
+    enabled: Boolean(workspaceId) && enabled,
+  });
+}
+
+/** Makes the organization's webhook secret, or replaces it; the answer is the only time it is shown. */
+export function useRotateGitHubWebhookSecret(workspaceId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.rotateGitHubWebhookSecret(workspaceId ?? ""),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: webhookKey(workspaceId) }),
   });
 }
 

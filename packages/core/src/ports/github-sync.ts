@@ -44,7 +44,8 @@ export type GitHubSyncPorts = {
     create(): string;
   };
   projects: {
-    findIdByRepositoryFullName(repositoryFullName: string): Promise<string | null>;
+    /** The project the repository is linked to: in that organization only, when one is given. */
+    findIdByRepositoryFullName(repositoryFullName: string, workspaceId?: string | null): Promise<string | null>;
   };
   webhookEvents: {
     /** processed, or skipped with the reason (no project, an older event). */
@@ -106,5 +107,10 @@ export type ProcessGitHubWebhookInput = {
   repositoryFullName: string | null;
   /** When set, the only project the event may change (a retry is allowed for that project, not another). */
   projectId?: string | null;
+  /**
+   * Set for a delivery to an organization's own webhook URL: only that organization's repositories match. Without it
+   * (the installation-wide URL), the organization that recorded the repository does.
+   */
+  workspaceId?: string | null;
   payload: GitHubWebhookPayload;
 };

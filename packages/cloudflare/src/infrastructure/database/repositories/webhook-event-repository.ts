@@ -7,6 +7,8 @@ export type WebhookEventRow = {
   id: string;
   project_id: string | null;
   source: string;
+  /** A generic endpoint's id; for GitHub, the organization of its own webhook URL, or "" (the installation's). */
+  scope: string;
   event_type: string;
   payload_json: string;
   status: string;
@@ -20,6 +22,7 @@ const columns = [
   "id",
   "project_id",
   "source",
+  "scope",
   "event_type",
   "payload_json",
   "status",

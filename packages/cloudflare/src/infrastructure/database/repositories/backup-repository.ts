@@ -56,7 +56,12 @@ export const backupTables: BackupTable[] = [
   { name: "automation_rules", key: ["id"] },
   { name: "automation_runs", key: ["id"] },
   { name: "automation_action_runs", key: ["run_id", "action_index"] },
-  { name: "github_integrations", key: ["id"], cleared: ["webhook_secret_hash"] },
+  // An organization's webhook secret, like a webhook endpoint's, does not work after a restore: make a new one.
+  {
+    name: "github_integrations",
+    key: ["id"],
+    cleared: ["webhook_secret_hash", "webhook_secret_nonce", "webhook_secret_created_at"],
+  },
   { name: "github_repositories", key: ["id"] },
   { name: "github_issue_links", key: ["project_id", "issue_url"] },
   // Plugin settings may hold what a plugin was given to sign in elsewhere.

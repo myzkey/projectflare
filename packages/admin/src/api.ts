@@ -8,6 +8,7 @@ import type {
   CreatedApiToken,
   GitHubEvent,
   GitHubRepository,
+  GitHubWebhook,
   InboxNotification,
   InboxPage,
   InstalledPlugin,
@@ -398,6 +399,15 @@ export const api = {
     requestJson<GitHubRepository[]>(`/api/workspaces/${workspaceId}/github/repositories`),
   createGitHubRepository: (workspaceId: string, body: unknown) =>
     postJson<GitHubRepository>(`/api/workspaces/${workspaceId}/github/repositories`, body),
+  /** Releases the organization's record of a repository: another organization may then link it. */
+  deleteGitHubRepository: (workspaceId: string, repositoryId: string) =>
+    deleteJson<{ deleted: true }>(
+      `/api/workspaces/${workspaceId}/github/repositories/${encodeURIComponent(repositoryId)}`,
+    ),
+  githubWebhook: (workspaceId: string) => requestJson<GitHubWebhook>(`/api/workspaces/${workspaceId}/github/webhook`),
+  /** Makes the organization's webhook secret, or a new one in place of the old; returned this once. */
+  rotateGitHubWebhookSecret: (workspaceId: string) =>
+    postJson<GitHubWebhook>(`/api/workspaces/${workspaceId}/github/webhook`, {}),
   githubEvents: (projectId: string) => requestJson<GitHubEvent[]>(`/api/projects/${projectId}/github/events`),
   webhookEndpoints: (projectId: string) =>
     requestJson<WebhookEndpoint[]>(`/api/projects/${projectId}/webhook-endpoints`),

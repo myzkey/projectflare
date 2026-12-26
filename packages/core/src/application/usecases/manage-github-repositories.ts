@@ -14,10 +14,11 @@ export async function listGitHubRepositoriesUseCase(
  * webhooks then change that project, so both sides are checked: the project is the organization's own, and the
  * repository is not already another organization's, whose issues would otherwise start arriving here.
  *
- * Every delivery is signed with the one installation-wide secret, so nothing in a delivery says which
- * organization it is for: a repository belongs to the first organization that records it, with or without a
+ * A delivery to the installation-wide URL is signed with the one installation-wide secret, so nothing in it says
+ * which organization it is for: a repository belongs to the first organization that records it, with or without a
  * project, until that organization deletes its record. Giving it up by linking it to no project does not free
- * it, or another organization could take it in between and receive its issues.
+ * it, or another organization could take it in between and receive its issues. The checks below give the error;
+ * the write itself checks again atomically, so two organizations linking one repository at once cannot both win.
  */
 export async function createGitHubRepositoryUseCase(
   input: {
@@ -65,7 +66,9 @@ export async function createGitHubRepositoryUseCase(
     updated_at: ports.clock.now(),
   };
 
-  await ports.repositories.upsertRepository(repository);
+  if (!(await ports.repositories.upsertRepository(repository, input.workspaceId))) {
+    throw new ApplicationError("github_repository_linked_elsewhere", 409);
+  }
   if (projectId) {
     await ports.repositories.linkProjectRepository(input.workspaceId, projectId, repository.repository_url);
   }
@@ -83,4 +86,49 @@ export async function deleteGitHubRepositoryUseCase(
   if (!(await ports.repositories.deleteRepository(input.workspaceId, input.repositoryId))) {
     throw new ApplicationError("github_repository_not_found", 404);
   }
+}
+
+/** The path of an organization's own GitHub webhook URL. */
+export const githubWebhookPath = (integrationId: string) => `/api/webhooks/github/${integrationId}`;
+
+export type GitHubWebhookInfo = {
+  /** The integration the URL names; null until a secret has been made. */
+  id: string | null;
+  path: string | null;
+  configured: boolean;
+  created_at: string | null;
+};
+
+/** The organization's own GitHub webhook URL, without its secret (shown only when it is made). */
+export async function getGitHubWebhookUseCase(
+  workspaceId: string,
+  ports: GitHubRepositoryUseCasePorts,
+): Promise<GitHubWebhookInfo> {
+  const webhook = await ports.repositories.findWebhook(workspaceId);
+  if (!webhook?.nonce) return { id: null, path: null, configured: false, created_at: null };
+  return {
+    id: webhook.integrationId,
+    path: githubWebhookPath(webhook.integrationId),
+    configured: true,
+    created_at: webhook.createdAt,
+  };
+}
+
+/**
+ * Makes the organization's GitHub webhook secret, or a new one in place of the old, which stops working at once.
+ * Deliveries to its URL signed with it change only the organization's own repositories. The secret is returned
+ * this once.
+ */
+export async function rotateGitHubWebhookSecretUseCase(
+  workspaceId: string,
+  ports: GitHubRepositoryUseCasePorts,
+): Promise<GitHubWebhookInfo & { id: string; path: string; secret: string }> {
+  const nonce = ports.webhookSecrets.createNonce();
+  const existing = await ports.repositories.findWebhook(workspaceId);
+  const integrationId = existing?.integrationId ?? (await ports.repositories.ensureIntegration(workspaceId));
+  const secret = await ports.webhookSecrets.derive(integrationId, nonce);
+  if (!secret) throw new ApplicationError("github_webhook_secret_not_configured", 503);
+  const createdAt = ports.clock.now();
+  await ports.repositories.saveWebhookNonce(integrationId, nonce, createdAt);
+  return { id: integrationId, path: githubWebhookPath(integrationId), configured: true, created_at: createdAt, secret };
 }
