@@ -141,15 +141,21 @@ export async function signInManaged(request: Request, env: Env): Promise<SignedI
 const digest = async (value: string) =>
   new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
 
-/** The control plane's credential (Authorization: Bearer <PROVISIONING_SECRET>), compared in constant time. */
-async function requireProvisioningSecret(request: Request, env: Env) {
-  requireManagedConfig(env);
+/** Whether the request carries the control plane's secret (Authorization: Bearer), compared in constant time. */
+export async function hasProvisioningSecret(request: Request, env: Env): Promise<boolean> {
+  const expected = env.PROVISIONING_SECRET?.trim() ?? "";
   const header = request.headers.get("authorization") ?? "";
   const sent = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
-  const [a, b] = await Promise.all([digest(sent), digest(env.PROVISIONING_SECRET?.trim() ?? "")]);
-  let difference = sent ? 0 : 1;
+  const [a, b] = await Promise.all([digest(sent), digest(expected)]);
+  let difference = sent && expected ? 0 : 1;
   for (let index = 0; index < a.length; index += 1) difference |= (a[index] ?? 0) ^ (b[index] ?? 0);
-  if (difference !== 0) throw new ApplicationError("unauthenticated", 401);
+  return difference === 0;
+}
+
+/** The control plane's credential, or 401. */
+async function requireProvisioningSecret(request: Request, env: Env) {
+  requireManagedConfig(env);
+  if (!(await hasProvisioningSecret(request, env))) throw new ApplicationError("unauthenticated", 401);
 }
 
 type OwnerInput = { issuer?: unknown; subject?: unknown; email?: unknown; name?: unknown };

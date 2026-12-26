@@ -46,6 +46,20 @@ export function renderSchemaTypes(): string {
   lines.push("export type Database = {");
   for (const table of tables) lines.push(`  ${table}: ${pascal(table)}Table;`);
   lines.push("};", "");
+  // The newest migration this code was built with, per database: what readiness compares the database with.
+  const newest = (folder: string) =>
+    readdirSync(new URL(`${folder}/`, root))
+      .filter((name) => /^\d+_.+\.sql$/.test(name))
+      .sort()
+      .at(-1) ?? null;
+  lines.push(
+    "/** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */",
+    "export const expectedMigrations = {",
+    `  sqlite: ${JSON.stringify(newest("migrations"))},`,
+    `  postgres: ${JSON.stringify(newest("migrations-postgres"))},`,
+    "} as const;",
+    "",
+  );
   return lines.join("\n");
 }
 

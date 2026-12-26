@@ -612,3 +612,9 @@ export type Database = {
   workspace_members: WorkspaceMembersTable;
   workspaces: WorkspacesTable;
 };
+
+/** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
+export const expectedMigrations = {
+  sqlite: "0027_managed_identities.sql",
+  postgres: "0019_managed_identities.sql",
+} as const;
