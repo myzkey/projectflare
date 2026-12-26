@@ -66,6 +66,7 @@ import {
   updateTaskTemplateUseCase,
 } from "@projectflare/core/application/usecases/manage-task-templates";
 import { createTaskTemplateUseCasePorts } from "../infrastructure/database/repositories/task-template-repository";
+import { createRecurrenceRepository } from "../infrastructure/database/repositories/recurrence-repository";
 import {
   createSavedViewUseCase,
   deleteSavedViewUseCase,
@@ -421,6 +422,8 @@ export async function updateTaskTemplate(env: Env, projectId: string, templateId
 
 export async function deleteTaskTemplate(env: Env, projectId: string, templateId: string) {
   await deleteTaskTemplateUseCase({ projectId, templateId }, createTaskTemplateUseCasePorts(env));
+  // Its recurrences stop, with the reason shown, instead of making tasks without a template.
+  await createRecurrenceRepository(env).pauseWithoutTemplate(projectId, new Date().toISOString());
 }
 
 export async function reorderTaskTemplates(env: Env, projectId: string, input: unknown) {

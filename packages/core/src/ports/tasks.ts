@@ -85,8 +85,16 @@ export type TaskRepository = {
   /** The task of the organization with this key (PF-142), given as the project's key and the number. */
   findByKey(workspaceId: string, projectKey: string, number: number): Promise<Task | null>;
   /** Writes the task and its history events together (one transaction). */
-  /** With `guard.treeVersion` (a task made under a parent), written only if the project's tree is still at it. */
-  create(task: Task, events?: TaskEvent[], guard?: { treeVersion?: number }): Promise<boolean>;
+  /**
+   * With `guard.treeVersion` (a task made under a parent), written only if the project's tree is still at it.
+   * With `guard.recurrenceRun`, the recurrence run (still running) is marked created with this task in the same
+   * transaction: both or neither (a run no longer running fails the write).
+   */
+  create(
+    task: Task,
+    events?: TaskEvent[],
+    guard?: { treeVersion?: number; recurrenceRun?: { id: string; now: string } },
+  ): Promise<boolean>;
   /**
    * Writes the fields in the patch (and the events) only if the task is still at `guard.version`, and, with
    * `guard.treeVersion`, the project's task tree is still at it. False when either moved on: nothing is written.

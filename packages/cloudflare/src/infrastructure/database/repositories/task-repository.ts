@@ -214,9 +214,10 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         guard.treeVersion === undefined
           ? []
           : [treeGuard(db, dialect, guard.treeVersion).where("id", "=", task.project_id)];
+      const run = guard.recurrenceRun ? [recurrenceRunCreated(db, dialect, guard.recurrenceRun, task.id)] : [];
       try {
         // The change, its history and the work that follows it (automations, notifications): all or none.
-        await batch([...tree, ...insert, ...insertTaskEvents(db, events), ...insertTaskOutbox(db, events)]);
+        await batch([...tree, ...insert, ...insertTaskEvents(db, events), ...insertTaskOutbox(db, events), ...run]);
         return true;
       } catch (failure) {
         if (guard.treeVersion === undefined) throw failure;
@@ -391,6 +392,13 @@ function failingValue(dialect: SqlDatabase["dialect"]) {
     : sqlQuery<number>`json('write conflict')`;
 }
 
+/** The same for a text column (PostgreSQL wants both branches of the CASE to be text). */
+function failingText(dialect: SqlDatabase["dialect"]) {
+  return dialect === "postgres"
+    ? sqlQuery<string>`CAST(CAST(CAST(id AS text) || ' write conflict' AS integer) AS text)`
+    : sqlQuery<string>`json('write conflict')`;
+}
+
 /** Raises the project's task tree version if it is still `expected`; fails the batch if it is not. */
 function treeGuard(db: SqlDatabase["db"], dialect: SqlDatabase["dialect"], expected: number) {
   return db.updateTable("projects").set((eb) => ({
@@ -401,6 +409,24 @@ function treeGuard(db: SqlDatabase["db"], dialect: SqlDatabase["dialect"], expec
       .else(failingValue(dialect))
       .end(),
   }));
+}
+
+/** Marks a recurrence run created with its task; fails the batch when the run is no longer running. */
+function recurrenceRunCreated(
+  db: SqlDatabase["db"],
+  dialect: SqlDatabase["dialect"],
+  run: { id: string; now: string },
+  taskId: string,
+) {
+  return db
+    .updateTable("task_recurrence_runs")
+    .set((eb) => ({
+      status: eb.case().when("status", "=", "running").then("created").else(failingText(dialect)).end(),
+      task_id: taskId,
+      error: null,
+      updated_at: run.now,
+    }))
+    .where("id", "=", run.id);
 }
 
 /** History rows, written in the same batch (transaction) as the change they describe. */

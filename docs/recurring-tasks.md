@@ -1,6 +1,6 @@
 # Recurring Tasks (design)
 
-Design for issue #43: tasks made on a schedule (a weekly meeting's preparation, a monthly invoice, a daily check). A task made twice, or not at all, costs more trust than the feature gives, so this memo settles the open questions before any code. The work is tracked in #74 (data, rules and generation) and #75 (settings UI).
+Design for issue #43: tasks made on a schedule (a weekly meeting's preparation, a monthly invoice, a daily check). A task made twice, or not at all, costs more trust than the feature gives, so this memo settled the open questions before any code. The data, rules and generation (#74) are implemented as described here; the settings UI is #75.
 
 Scope: daily, weekly and monthly rules with an interval. No full RRULE, no holiday calendars, no sync with outside calendars.
 
@@ -156,3 +156,27 @@ Project settings → **Recurring** tab, next to Templates.
 - A dialog edits the rule, the time zone, the offsets, the assignee and `skip_if_open`. It previews the next five dates.
 - The recurrence's runs are listed, with failures and skipped or missed occurrences.
 - A task made by a recurrence shows "From recurrence: <name>" in its details.
+
+## Implementation (#74)
+
+- Rules and dates: `packages/core/src/domain/recurrence.ts` (`checkRecurrenceRule`, `nextOccurrence`, `occurrencesBetween`, `occurrenceInstant`, `localDate`, and `dueOccurrences` / `nextRunFrom` / `upcomingOccurrences`, which the cron, the API and a preview share). Weekdays are ISO numbers, 1 (Monday) to 7 (Sunday). `next_run_at` is an ISO 8601 UTC instant.
+- Use cases: `packages/core/src/application/usecases/manage-recurrences.ts`. The cron (`findDueRecurrencesUseCase`) sends a `recurrence.run` message per due recurrence, for its latest due date; the consumer (`runRecurrenceUseCase`) records the earlier ones as `missed`.
+- The task and its run's `created` are one write: `TaskRepository.create` takes the run with the task (`guard.recurrenceRun`), and the batch fails if the run is no longer `running`.
+- A failed attempt gives its run back with the error (the queue's retry takes it over at once); a run left `running` by a worker that stopped is taken over after 15 minutes. The fifth failed attempt records the run as `failed` with the error and moves the recurrence on.
+- Deleting a template pauses its recurrences at once (`template_deleted`); a run that finds its template gone does the same.
+
+### API
+
+Viewers read; editors and above change. Changes are in the audit log (`recurrence.create`, `.update`, `.delete`, `.pause`, `.resume`).
+
+| Method and path                                        | Body / result                                                                                                                        |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/projects/:projectId/recurrences`             | The recurrences, oldest first, each with `templateName` and `lastRun`                                                                |
+| `POST /api/projects/:projectId/recurrences`            | `{ templateId, rule, timezone, startsOn?, endsOn?, dueOffsetDays?, startOnOccurrence?, skipIfOpen?, assigneeUserId?, milestoneId? }` |
+| `PATCH /api/projects/:projectId/recurrences/:id`       | The fields to change. A change to `rule`, `timezone`, `startsOn` or `endsOn` moves `nextRunAt` to the first occurrence from now      |
+| `DELETE /api/projects/:projectId/recurrences/:id`      | Its runs go too; the tasks it made stay                                                                                              |
+| `POST /api/projects/:projectId/recurrences/:id/pause`  |                                                                                                                                      |
+| `POST /api/projects/:projectId/recurrences/:id/resume` | From the next occurrence ahead; `409 recurrence_template_missing` without a template                                                 |
+| `GET /api/projects/:projectId/recurrences/:id/runs`    | The latest 100 runs, newest first                                                                                                    |
+
+A rule is `{ "freq": "daily", "interval": 1 }`, `{ "freq": "weekly", "interval": 2, "weekdays": [1, 4] }`, `{ "freq": "monthly", "day": 31 }` or `{ "freq": "monthly", "week": -1, "weekday": 5 }`.

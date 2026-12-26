@@ -112,6 +112,32 @@ const audited: Partial<Record<ApiRoute, AuditedRoute>> = {
     targetType: "automation_rule",
     target: "ruleId",
   },
+  // Recurring tasks: what makes tasks on its own is recorded; each task made is in the tasks' history.
+  "POST /api/projects/:projectId/recurrences": {
+    action: "recurrence.create",
+    targetType: "recurrence",
+    fields: ["templateId", "timezone"],
+  },
+  "PATCH /api/projects/:projectId/recurrences/:recurrenceId": {
+    action: "recurrence.update",
+    targetType: "recurrence",
+    target: "recurrenceId",
+  },
+  "DELETE /api/projects/:projectId/recurrences/:recurrenceId": {
+    action: "recurrence.delete",
+    targetType: "recurrence",
+    target: "recurrenceId",
+  },
+  "POST /api/projects/:projectId/recurrences/:recurrenceId/pause": {
+    action: "recurrence.pause",
+    targetType: "recurrence",
+    target: "recurrenceId",
+  },
+  "POST /api/projects/:projectId/recurrences/:recurrenceId/resume": {
+    action: "recurrence.resume",
+    targetType: "recurrence",
+    target: "recurrenceId",
+  },
   // The first request of an export; its rows come in many more, which are not recorded.
   "GET /api/projects/:projectId/export": { action: "project.export", targetType: "project", target: "projectId" },
 };
