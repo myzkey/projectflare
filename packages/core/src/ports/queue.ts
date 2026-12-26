@@ -42,9 +42,18 @@ export type OutboxQueueMessage = {
   id: string;
 };
 
+/** Make the task of one occurrence of a recurrence (sent by the hourly cron; docs/recurring-tasks.md). */
+export type RecurrenceQueueMessage = {
+  type: "recurrence.run";
+  recurrenceId: string;
+  /** The occurrence's local date (YYYY-MM-DD) in the recurrence's time zone. */
+  occurrenceDate: string;
+};
+
 export type ProjectFlareQueueMessage =
   | GitHubQueueMessage
   | GenericWebhookQueueMessage
   | AutomationQueueMessage
   | AutomationOverdueScanMessage
-  | OutboxQueueMessage;
+  | OutboxQueueMessage
+  | RecurrenceQueueMessage;

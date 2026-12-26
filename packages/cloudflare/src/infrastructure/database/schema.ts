@@ -366,6 +366,39 @@ export type TaskMilestonesTable = {
   updated_at: Generated<string>;
 };
 
+export type TaskRecurrenceRunsTable = {
+  id: string;
+  recurrence_id: string;
+  occurrence_date: string;
+  status: string;
+  task_id: string | null;
+  attempts: Generated<number>;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TaskRecurrencesTable = {
+  id: string;
+  project_id: string;
+  template_id: string | null;
+  assignee_user_id: string | null;
+  milestone_id: string | null;
+  rule_json: string;
+  timezone: string;
+  starts_on: string;
+  ends_on: string | null;
+  due_offset_days: Generated<number>;
+  start_on_occurrence: Generated<number>;
+  skip_if_open: Generated<number>;
+  next_run_at: string | null;
+  paused_at: string | null;
+  paused_reason: string | null;
+  created_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 export type TaskStatusesTable = {
   id: string;
   project_id: string;
@@ -547,6 +580,8 @@ export type Database = {
   task_label_assignments: TaskLabelAssignmentsTable;
   task_labels: TaskLabelsTable;
   task_milestones: TaskMilestonesTable;
+  task_recurrence_runs: TaskRecurrenceRunsTable;
+  task_recurrences: TaskRecurrencesTable;
   task_statuses: TaskStatusesTable;
   task_templates: TaskTemplatesTable;
   tasks: TasksTable;

@@ -224,6 +224,8 @@ export async function createTaskWithHistoryUseCase(
   sent: TaskCreateInput,
   ports: TaskUseCasePorts,
   context: ChangeContext = defaultChangeContext(null, ports.ids.create()),
+  /** A recurrence run marked created with the task, in the same write. */
+  write: { recurrenceRun?: { id: string; now: string } } = {},
 ): Promise<{ task: Task; events: TaskEvent[] }> {
   // The same checks for every way in (REST, MCP, webhooks): 400 with the field, never a 500 or a silent default.
   const input = checkTaskValues(sent);
@@ -271,7 +273,7 @@ export async function createTaskWithHistoryUseCase(
       const projectTasks = await ports.tasks.listByProjectId(input.projectId);
       validateTaskParent({ taskId: null, projectId: input.projectId, parentTaskId, projectTasks });
     }
-    if (await ports.tasks.create(task, events, { treeVersion })) break;
+    if (await ports.tasks.create(task, events, { treeVersion, ...write })) break;
     if (attempt >= maxWriteAttempts) throw new ApplicationError("task_version_conflict", 409);
   }
   // Read back: the repository numbered it (number, task_key).

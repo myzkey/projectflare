@@ -48,6 +48,8 @@ import type { Project, Workspace } from "@projectflare/core/domain/project";
 import { verifyGitHubSignature } from "@projectflare/core/domain/security";
 import type { GitHubQueueMessage, ProjectFlareQueueMessage } from "@projectflare/core/ports/queue";
 import { evaluateAutomations, resumeStalledAutomations, runOverdueAutomations } from "../automation/automation-runner";
+import { runDueRecurrences, runRecurrence } from "../automation/recurrence-runner";
+import { recurrenceRoutes } from "./recurrence-routes";
 import { historyRoutes } from "./history-routes";
 import { inboxRoutes } from "./inbox-routes";
 import { createAttachmentUseCasePorts } from "../../infrastructure/database/repositories/attachment-repository";
@@ -154,7 +156,10 @@ export default {
     return withDatabase(env, (scoped) => handleQueue(batch, scoped));
   },
 
-  /** Cron (wrangler.toml [triggers]): automation runs whose worker stopped, then rules on overdue tasks. */
+  /**
+   * Cron (wrangler.toml [triggers], hourly): automation runs whose worker stopped, rules on overdue tasks, then the
+   * recurring tasks that are due.
+   */
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(
       withDatabase(env, async (scoped) => {
@@ -167,6 +172,7 @@ export default {
           .deleteFinishedBefore(new Date(Date.now() - 30 * 24 * 60 * 60 * 1000))
           .catch((error: unknown) => console.error(error));
         await runOverdueAutomations(scoped);
+        await runDueRecurrences(scoped).catch((error: unknown) => console.error(error));
       }),
     );
   },
@@ -418,6 +424,7 @@ export const apiHandlers = {
   ...systemUpdateRoutes,
   ...onboardingRoutes,
   ...announcementRoutes,
+  ...recurrenceRoutes,
 } satisfies Record<ApiRoute, RouteHandler>;
 
 /**
@@ -469,6 +476,7 @@ const requiredQueueFields: Record<ProjectFlareQueueMessage["type"], string[]> = 
   "automation.overdue_scan": ["today"],
   "automation.evaluate": ["projectId", "taskId"],
   "outbox.dispatch": ["id"],
+  "recurrence.run": ["recurrenceId", "occurrenceDate"],
 };
 
 function checkQueueMessage(body: ProjectFlareQueueMessage) {
@@ -502,6 +510,9 @@ async function handleQueueMessage(env: Env, body: ProjectFlareQueueMessage): Pro
     case "automation.evaluate":
       // Finished runs and actions are recorded, so a retry only runs what is left.
       return evaluateAutomations(env, body);
+    case "recurrence.run":
+      // The occurrence's run is recorded first: a message handled twice makes one task.
+      return runRecurrence(env, body);
     default:
       throw new Error(`unknown queue message type: ${String((body as { type?: unknown }).type)}`);
   }
