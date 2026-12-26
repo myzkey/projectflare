@@ -277,6 +277,15 @@ export type SystemDeploymentsTable = {
   deployed_at: string;
 };
 
+export type SystemProvisioningTable = {
+  id: string;
+  instance_id: string;
+  owner_issuer: string;
+  owner_subject: string;
+  owner_user_id: string;
+  provisioned_at: Generated<string>;
+};
+
 export type SystemReleaseChecksTable = {
   id: string;
   checked_at: string;
@@ -452,6 +461,13 @@ export type TasksTable = {
   version: Generated<number>;
 };
 
+export type UserIdentitiesTable = {
+  issuer: string;
+  subject: string;
+  user_id: string;
+  created_at: Generated<string>;
+};
+
 export type UsersTable = {
   id: string;
   email: string;
@@ -571,6 +587,7 @@ export type Database = {
   queue_failures: QueueFailuresTable;
   saved_views: SavedViewsTable;
   system_deployments: SystemDeploymentsTable;
+  system_provisioning: SystemProvisioningTable;
   system_release_checks: SystemReleaseChecksTable;
   system_updates: SystemUpdatesTable;
   task_categories: TaskCategoriesTable;
@@ -585,6 +602,7 @@ export type Database = {
   task_statuses: TaskStatusesTable;
   task_templates: TaskTemplatesTable;
   tasks: TasksTable;
+  user_identities: UserIdentitiesTable;
   users: UsersTable;
   webhook_endpoints: WebhookEndpointsTable;
   webhook_events: WebhookEventsTable;

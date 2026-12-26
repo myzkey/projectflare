@@ -106,7 +106,7 @@ export function clearAccessKeyCache() {
   keyCache.clear();
 }
 
-function parseJson(part: string): Record<string, unknown> | null {
+export function parseJson(part: string): Record<string, unknown> | null {
   try {
     const value: unknown = JSON.parse(new TextDecoder().decode(base64UrlDecode(part)));
     return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
@@ -115,7 +115,7 @@ function parseJson(part: string): Record<string, unknown> | null {
   }
 }
 
-function base64UrlDecode(value: string): Uint8Array<ArrayBuffer> {
+export function base64UrlDecode(value: string): Uint8Array<ArrayBuffer> {
   const base64 = value
     .replace(/-/g, "+")
     .replace(/_/g, "/")

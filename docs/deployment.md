@@ -109,3 +109,7 @@ INVITE_FROM_EMAIL = "invites@example.com"
 ```
 
 If sending fails (for example, the domain is not onboarded yet), the invitation is still created and its link is shown instead.
+
+## Managed Mode
+
+An instance run by a control plane for a customer signs in with an OIDC ID token from an external identity provider instead of Cloudflare Access: set `AUTH_MODE=managed` with `MANAGED_INSTANCE_ID`, `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL` and the secret `PROVISIONING_SECRET`. With any of them missing, every request is refused (503 `auth_not_configured`); until the control plane provisions the owner with `POST /api/system/provision`, every request is refused with 503 `instance_not_provisioned`. Nobody becomes owner by signing in first, the Access application is never learned and the development user is never used. `/api/health` reports `"authMode": "managed"` and whether the instance is configured and provisioned. The token's checks, key rotation, sessions, identities and the provisioning contract are in [ADR 0001](./adr/0001-managed-mode-authentication.md).
