@@ -16,7 +16,7 @@ import { Shapes, UserRound } from "lucide-react";
 import type { ReactNode } from "react";
 import { AssigneeOptions, useAssigneeName } from "@/entities/member";
 import { usePermissions } from "@/entities/project";
-import { taskNs, useCategories, useTaskClassifier, useUpdateTask } from "@/entities/task";
+import { taskNs, useCategories, useTaskClassifier, useTaskRecurrence, useUpdateTask } from "@/entities/task";
 import { PrioritySelect } from "@/features/change-task-priority";
 import { StatusSelect } from "@/features/change-task-status";
 import type { Task } from "@/shared/api";
@@ -44,6 +44,7 @@ export function TaskProperties({ task, layout }: { task: Task; layout: "panel" |
   const assigneeName = useAssigneeName(task.project_id);
   const [moreOpen, setMoreOpen] = usePersonalSetting(moreKey, parseOpen);
   const { categories } = useCategories(task.project_id);
+  const recurrence = useTaskRecurrence(task.id, task.source);
   const save = (patch: Partial<Task>) => updateTask.mutate({ task, patch });
   const none = <TablePlaceholder />;
 
@@ -168,6 +169,12 @@ export function TaskProperties({ task, layout }: { task: Task; layout: "panel" |
       summary: task.tags.length ? task.tags.join(", ") : null,
     },
   ];
+
+  // A task a recurrence made says which one (docs/recurring-tasks.md).
+  if (recurrence) {
+    const name = recurrence.template_name ?? t("recurrenceNoTemplate");
+    rest.push({ label: t("recurrence"), value: <Text>{name}</Text>, summary: t("recurrenceSummary", { name }) });
+  }
 
   if (layout === "page") {
     // Phones keep the four main rows in view; the rest wait behind "All properties".

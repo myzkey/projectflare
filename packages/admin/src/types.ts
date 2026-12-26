@@ -392,6 +392,68 @@ export type TaskTemplateBody = {
   tags?: string[];
 };
 
+/** A recurrence's rule (docs/recurring-tasks.md). Weekdays are ISO numbers, 1 (Monday) to 7 (Sunday). */
+export type RecurrenceRule =
+  | { version?: 1; freq: "daily"; interval: number }
+  | { version?: 1; freq: "weekly"; interval: number; weekdays: number[] }
+  | { version?: 1; freq: "monthly"; interval: number; day: number }
+  | { version?: 1; freq: "monthly"; interval: number; week: 1 | 2 | 3 | 4 | -1; weekday: number };
+
+export type RecurrenceRunStatus = "running" | "created" | "skipped" | "missed" | "failed";
+
+export type RecurrenceRun = {
+  id: string;
+  recurrence_id: string;
+  /** The occurrence's local date (YYYY-MM-DD). */
+  occurrence_date: string;
+  status: RecurrenceRunStatus;
+  task_id: string | null;
+  attempts: number;
+  error: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** A task made from a template on a schedule. */
+export type Recurrence = {
+  id: string;
+  project_id: string;
+  template_id: string | null;
+  template_name: string | null;
+  assignee_user_id: string | null;
+  milestone_id: string | null;
+  rule: RecurrenceRule;
+  timezone: string;
+  starts_on: string;
+  ends_on: string | null;
+  due_offset_days: number;
+  start_on_occurrence: boolean;
+  skip_if_open: boolean;
+  /** When the next task is made (UTC); null once it has ended. */
+  next_run_at: string | null;
+  paused_at: string | null;
+  paused_reason: "user" | "template_deleted" | null;
+  created_at: string;
+  updated_at: string;
+  last_run: RecurrenceRun | null;
+};
+
+export type RecurrenceBody = {
+  template_id?: string;
+  rule?: RecurrenceRule;
+  timezone?: string;
+  starts_on?: string;
+  ends_on?: string | null;
+  due_offset_days?: number;
+  start_on_occurrence?: boolean;
+  skip_if_open?: boolean;
+  assignee_user_id?: string | null;
+  milestone_id?: string | null;
+};
+
+/** The recurrence a task was made by, for its details. */
+export type TaskRecurrenceSource = { id: string; template_name: string | null; occurrence_date: string };
+
 /** A task as a project report lists it; `status` is its status at the end of the period. */
 export type ReportTask = {
   id: string;

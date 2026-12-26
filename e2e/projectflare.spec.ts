@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
     localStorage.setItem("projectflare.locale", "en");
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Cloudflare Native MVP" }).click();
+  await page.getByRole("button", { name: "Cloudflare Native MVP", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Cloudflare Native MVP" })).toBeVisible();
 });
 
@@ -233,3 +233,36 @@ async function pasteMedia(page: Page, target: Locator, filename: string) {
   }, filename);
   await page.waitForLoadState("networkidle");
 }
+
+test("sets up a recurring task from a template on a phone-width screen", async ({ page }) => {
+  const stamp = Date.now();
+  const templateName = `E2E recurring ${stamp}`;
+  await page.setViewportSize({ width: 390, height: 844 });
+  const settings = page.url().replace(/\/projects\/([^/]+).*$/, "/projects/$1/settings");
+
+  await page.goto(`${settings}?tab=templates`);
+  await page.getByRole("button", { name: "Add template" }).click();
+  const templateDialog = page.getByRole("dialog", { name: "New template" });
+  await templateDialog.getByLabel("Template name").fill(templateName);
+  await templateDialog.getByRole("button", { name: "Save" }).click();
+  await expect(templateDialog).toBeHidden();
+
+  await page.goto(`${settings}?tab=recurrences`);
+  await page.getByRole("button", { name: "Add recurring task" }).click();
+  const dialog = page.getByRole("dialog", { name: "New recurring task" });
+  await dialog.getByRole("combobox", { name: "Template", exact: true }).selectOption({ label: templateName });
+  await dialog.getByRole("combobox", { name: "Repeats", exact: true }).selectOption("monthly");
+  await dialog.getByRole("combobox", { name: "Day of the month", exact: true }).selectOption("weekday");
+  await dialog.getByRole("combobox", { name: "Week", exact: true }).selectOption("-1");
+  await dialog.getByRole("combobox", { name: "Weekday", exact: true }).selectOption("5");
+  await expect(dialog.getByRole("group", { name: "Next 5" }).getByText(/Fri/)).toHaveCount(5);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+
+  const row = page.getByText(templateName, { exact: true }).locator("xpath=ancestor::*[.//button][1]");
+  await expect(page.getByText("Monthly on the last Friday").first()).toBeVisible();
+  await row.getByRole("button", { name: `Pause ${templateName}` }).click();
+  await expect(row.getByText("Paused")).toBeVisible();
+  await row.getByRole("button", { name: `Resume ${templateName}` }).click();
+  await expect(row.getByText(/Next: /)).toBeVisible();
+});

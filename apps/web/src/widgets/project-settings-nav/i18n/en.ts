@@ -10,6 +10,7 @@ export const projectSettingsNavEn = {
     milestones: "Milestones",
     categories: "Categories",
     templates: "Templates",
+    recurrences: "Recurring",
     members: "Members",
     integrations: "Integrations",
     plugins: "Plugins",

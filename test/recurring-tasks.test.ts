@@ -209,6 +209,12 @@ describe.each(testDialects)("recurring tasks on %s", (dialect) => {
       source: "automation",
       operation_id: `recurrence:${recurrence.id}:2026-03-10`,
     });
+    const made = await db.get<{ id: string }>("SELECT id FROM tasks WHERE source = 'recurrence'");
+    expect((await api("GET", `/api/tasks/${made?.id}/recurrence`)).body).toEqual({
+      id: recurrence.id,
+      templateName: "Backup check",
+      occurrenceDate: "2026-03-10",
+    });
     const after = await api("GET", "/api/projects/prj_r/recurrences");
     expect(after.body[0]).toMatchObject({ nextRunAt: "2026-03-10T21:00:00.000Z", lastRun: { status: "created" } });
   });

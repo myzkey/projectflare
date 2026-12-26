@@ -297,6 +297,9 @@ importers:
       '@projectflare/admin':
         specifier: workspace:*
         version: link:../../packages/admin
+      '@projectflare/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@projectflare/ui':
         specifier: workspace:*
         version: link:../../packages/ui

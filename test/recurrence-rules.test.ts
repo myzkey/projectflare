@@ -177,3 +177,38 @@ describe("recurrence time zones", () => {
     expect(dueOccurrences(schedule, "2026-01-05T20:00:00.000Z", "2026-01-05").due).toBeNull();
   });
 });
+
+describe("recurrence preview and words in the settings", () => {
+  it("previews the dates the server schedules, and says the rule in each language", async () => {
+    const { previewOccurrences, describeRule } =
+      await import("../apps/web/src/features/manage-recurrences/model/rules");
+    const schedule = {
+      rule: rule({ freq: "monthly", day: 31 }),
+      starts_on: "2027-01-01",
+      ends_on: null,
+      timezone: "Europe/Berlin",
+    };
+    const now = "2027-01-15T12:00:00.000Z";
+    const preview = previewOccurrences(schedule, 5, now);
+    expect(preview).toEqual(["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30", "2027-05-31"]);
+    expect(occurrenceInstant(preview[0]!, "Europe/Berlin")).toBe(nextRunFrom(schedule, now));
+
+    const words = (value: unknown, locale: string, strings: Record<string, string>) =>
+      describeRule(
+        rule(value) as never,
+        (key, values = {}) =>
+          (strings[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(values[name])),
+        locale,
+      );
+    const ja = {
+      "rule.everyWeeks": "{{count}} 週間ごと {{days}}",
+      "rule.separator": "・",
+      "rule.monthlyWeekday": "毎月 {{nth}}{{weekday}}",
+      "rule.last": "最終",
+      "rule.nth": "第{{n}}",
+    };
+    expect(words({ freq: "weekly", interval: 2, weekdays: [1, 4] }, "ja", ja)).toBe("2 週間ごと 月・木");
+    expect(words({ freq: "monthly", week: -1, weekday: 5 }, "ja", ja)).toBe("毎月 最終金曜日");
+    expect(words({ freq: "monthly", week: 2, weekday: 2 }, "ja", ja)).toBe("毎月 第2火曜日");
+  });
+});

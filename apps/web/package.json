@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@projectflare/admin": "workspace:*",
+    "@projectflare/core": "workspace:*",
     "@projectflare/ui": "workspace:*",
     "@tanstack/react-query": "^5.108.6",
     "i18next": "^27.2.11",

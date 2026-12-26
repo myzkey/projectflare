@@ -33,6 +33,7 @@ import { EditProjectForm } from "@/features/edit-project";
 import { ExportProjectPanel } from "@/features/export-project";
 import { CategorySettings } from "@/features/manage-categories";
 import { TaskTemplateSettings } from "@/features/manage-task-templates";
+import { RecurrenceSettings } from "@/features/manage-recurrences";
 import { MilestoneSettings } from "@/features/manage-milestones";
 import { StatusSettings, taskStatusesNs } from "@/features/manage-task-statuses";
 import type { ProjectRole } from "@/shared/api";
@@ -48,6 +49,7 @@ const tabs = [
   "milestones",
   "categories",
   "templates",
+  "recurrences",
   "members",
   "integrations",
   "plugins",
@@ -104,6 +106,7 @@ export function ProjectSettingsPage(props: { projectId: string; integrations: Re
       {current === "milestones" && <MilestoneSettings projectId={projectId} />}
       {current === "categories" && <CategorySettings projectId={projectId} />}
       {current === "templates" && <TaskTemplateSettings projectId={projectId} />}
+      {current === "recurrences" && <RecurrenceSettings projectId={projectId} />}
       {/* These two load with the settings; should one still be on its way, only the tab's own area waits for it. */}
       <Suspense fallback={<ListSkeleton label={commonT("loadingContent")} rows={3} rowHeight="lg" />}>
         {current === "integrations" && props.integrations}
