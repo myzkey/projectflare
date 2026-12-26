@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -284,6 +285,62 @@ describe("PostgreSQL deployments", () => {
     expect(result.status).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual([["hyperdrive", "create", "pf", `--connection-string=${url}`], null]);
   });
+
+  // Canary for a Wrangler upgrade: the preload only works while Wrangler's CLI reads its arguments from process.argv
+  // after preloads have run. This runs the installed Wrangler the way deploy.ts does, with a connection string that
+  // has no password: Wrangler rejects that while it checks its arguments, before it signs in or sends any request,
+  // so the error proves it got the argument. Nothing can reach the network: Wrangler's update check, banner and
+  // telemetry are switched off, the environment has no Cloudflare credentials, and a second preload ends the
+  // process at the first attempt to open a socket or look up a name.
+  it("gets the secret arguments into the installed Wrangler", () => {
+    const folder = mkdtempSync(join(tmpdir(), "pf-wrangler-canary-"));
+    const guard = join(folder, "no-network.cjs");
+    writeFileSync(
+      guard,
+      [
+        'const net = require("node:net");',
+        'const dns = require("node:dns");',
+        "const stop = (what) => () => {",
+        "  process.stderr.write(`PF-NETWORK-ATTEMPT ${what}\\n`);",
+        "  process.exit(97);",
+        "};",
+        'net.Socket.prototype.connect = stop("connect");',
+        'dns.lookup = stop("lookup");',
+        'dns.promises.lookup = stop("lookup");',
+      ].join("\n"),
+    );
+    const run = wranglerInvocation(
+      ["hyperdrive", "create", "pf-canary"],
+      ["--connection-string=postgres://user@127.0.0.1:5432/db"],
+      {
+        node: process.execPath,
+        cli: createRequire(import.meta.url).resolve("wrangler"),
+        preload: new URL("../scripts/cloudflare/wrangler-secret-args.cjs", import.meta.url).pathname,
+      },
+    );
+    const result = spawnSync(run.command, run.args, {
+      cwd: folder,
+      encoding: "utf8",
+      timeout: 60_000,
+      // Only what Wrangler needs: no CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID or the user's own Wrangler login.
+      env: {
+        PATH: process.env.PATH ?? "",
+        HOME: folder,
+        XDG_CONFIG_HOME: folder,
+        WRANGLER_LOG_PATH: folder,
+        WRANGLER_SEND_METRICS: "false",
+        WRANGLER_SEND_ERROR_REPORTS: "false",
+        WRANGLER_HIDE_BANNER: "true",
+        NO_COLOR: "1",
+        NODE_OPTIONS: `--require ${guard}`,
+        ...run.env,
+      },
+    });
+    const output = `${result.stdout}${result.stderr}`;
+    expect(output).not.toContain("PF-NETWORK-ATTEMPT");
+    expect(result.status).toBe(1);
+    expect(output).toContain("You must provide a password");
+  }, 60_000);
 
   it("applies only the PostgreSQL migrations that have not run", () => {
     expect(pendingMigrations(["0002_b.sql", "0001_a.sql", "README.md"], new Set(["0001_a.sql"]))).toEqual([
