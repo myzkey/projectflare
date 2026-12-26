@@ -14,6 +14,7 @@ export const projectSettingsNavEn = {
     members: "Members",
     integrations: "Integrations",
     plugins: "Plugins",
+    import: "Import",
     export: "Export",
     statuses: "Statuses",
   },

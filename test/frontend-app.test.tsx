@@ -1689,6 +1689,69 @@ describe("React app", () => {
     expect(within(form).getByRole("combobox", { name: "Project to join (optional)" })).toHaveProperty("value", "prj_1");
     expect(within(form).getByRole("combobox", { name: "Project role" })).toHaveProperty("value", "editor");
   });
+  it("imports tasks from a CSV file: maps its columns, shows the rows the server refuses and sends the rest", async () => {
+    const sent: { dryRun: boolean; rows: { line: number; title: string }[] }[] = [];
+    let finished: unknown = null;
+    overrides = {
+      "POST /api/projects/prj_1/tasks/import": (init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        sent.push({ dryRun: body.dryRun, rows: body.rows });
+        return {
+          rows: body.rows.map((row: { line: number; status?: string }) =>
+            row.status === "Nope"
+              ? {
+                  line: row.line,
+                  result: "error",
+                  errors: [{ field: "status", code: "status_not_found" }],
+                  warnings: [],
+                }
+              : { line: row.line, result: "ok", errors: [], warnings: [], taskId: body.dryRun ? undefined : "t" },
+          ),
+          newCategories: ["Ops"],
+          newMilestones: [],
+        };
+      },
+      "POST /api/projects/prj_1/tasks/import/finish": (init?: RequestInit) => {
+        finished = JSON.parse(String(init?.body ?? "{}"));
+        return { created: 1 };
+      },
+    };
+    window.history.replaceState(null, "", "/projects/mvp/settings?tab=import");
+    render(<App />);
+
+    const input = (await screen.findAllByLabelText("Choose a CSV file")).find(
+      (element) => element.tagName === "INPUT",
+    ) as HTMLInputElement;
+    const csv = "Summary,State,Area\nShip it,Todo,Ops\nBroken,Nope,\n,Todo,\n";
+    fireEvent.change(input, { target: { files: [new File([csv], "tasks.csv", { type: "text/csv" })] } });
+    expect(await screen.findByText("tasks.csv (3 rows)")).toBeTruthy();
+    // "State" and "Area" are not guessed; map them by hand.
+    expect((screen.getByRole("combobox", { name: "Title" }) as unknown as HTMLSelectElement).value).toBe("0");
+    fireEvent.change(screen.getByRole("combobox", { name: "Status" }), { target: { value: "1" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Category" }), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check" }));
+
+    expect(await screen.findByText(/1 to import · 0 possible duplicates · 0 already here · 2 errors/)).toBeTruthy();
+    expect(screen.getByText("No status “Nope”")).toBeTruthy();
+    expect(screen.getByText("No title")).toBeTruthy();
+    expect(screen.getByText("New categories: Ops")).toBeTruthy();
+    // The row without a title is not sent: the page tells that itself.
+    expect(sent).toEqual([
+      {
+        dryRun: true,
+        rows: [
+          { line: 2, title: "Ship it", status: "Todo", category: "Ops" },
+          { line: 3, title: "Broken", status: "Nope", category: "" },
+        ],
+      },
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Import 1 tasks" }));
+    expect(await screen.findByText("Imported 1 tasks.", { selector: "output *" })).toBeTruthy();
+    expect(sent[1]).toEqual({ dryRun: false, rows: [{ line: 2, title: "Ship it", status: "Todo", category: "Ops" }] });
+    expect(finished).toMatchObject({ fileName: "tasks.csv", skipped: 0, failed: 2, newCategories: ["Ops"] });
+  });
+
   it("lists recurring tasks with their rule, next date and failed runs, and saves a new one with its preview", async () => {
     const posted: unknown[] = [];
     const template = { id: "tpl_check", project_id: "prj_1", name: "Backup check", title: "", tags: [], position: 1 };

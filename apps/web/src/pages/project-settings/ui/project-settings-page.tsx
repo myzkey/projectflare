@@ -31,6 +31,7 @@ import {
 import { isWorkspaceAdmin, usePermissions, useProjects, useSession } from "@/entities/project";
 import { EditProjectForm } from "@/features/edit-project";
 import { ExportProjectPanel } from "@/features/export-project";
+import { ImportTasksPanel } from "@/features/import-tasks";
 import { CategorySettings } from "@/features/manage-categories";
 import { TaskTemplateSettings } from "@/features/manage-task-templates";
 import { RecurrenceSettings } from "@/features/manage-recurrences";
@@ -53,6 +54,7 @@ const tabs = [
   "members",
   "integrations",
   "plugins",
+  "import",
   "export",
 ] as const;
 /**
@@ -112,6 +114,7 @@ export function ProjectSettingsPage(props: { projectId: string; integrations: Re
         {current === "integrations" && props.integrations}
         {current === "plugins" && props.plugins}
       </Suspense>
+      {current === "import" && <ImportTasksPanel projectId={projectId} />}
       {current === "export" && <ExportProjectPanel projectId={projectId} />}
     </PageColumn>
   );

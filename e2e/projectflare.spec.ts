@@ -266,3 +266,28 @@ test("sets up a recurring task from a template on a phone-width screen", async (
   await row.getByRole("button", { name: `Resume ${templateName}` }).click();
   await expect(row.getByText(/Next: /)).toBeVisible();
 });
+
+test("imports tasks from a CSV file, leaving out a row with an error", async ({ page }) => {
+  const stamp = Date.now();
+  const settings = page.url().replace(/\/projects\/([^/]+).*$/, "/projects/$1/settings");
+  await page.goto(`${settings}?tab=import`);
+  const csv = `件名,State,期限日\nCSV task ${stamp},,2026/04/01\nCSV broken ${stamp},No such status,\n`;
+  await page
+    .getByLabel("Choose a CSV file")
+    .and(page.locator("input"))
+    .setInputFiles({
+      name: "import.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(csv),
+    });
+  await expect(page.getByText("import.csv (2 rows)")).toBeVisible();
+  await page.getByRole("combobox", { name: "Status", exact: true }).selectOption({ label: "State" });
+  await page.getByRole("button", { name: "Check" }).click();
+  await expect(page.getByText("No status “No such status”")).toBeVisible();
+  await page.getByRole("button", { name: "Import 1 tasks" }).click();
+  await expect(page.getByText("Imported 1 tasks.").last()).toBeVisible();
+
+  await page.goto(settings.replace(/\/settings$/, "/tasks"));
+  await expect(page.getByRole("row").filter({ hasText: `CSV task ${stamp}` })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: `CSV broken ${stamp}` })).toHaveCount(0);
+});

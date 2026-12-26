@@ -12,6 +12,7 @@ export const projectSettingsNavJa = {
     integrations: "連携",
     plugins: "プラグイン",
     statuses: "ステータス",
+    import: "インポート",
     export: "エクスポート",
   },
 } as const;

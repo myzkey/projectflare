@@ -1,6 +1,6 @@
 # CSV Import (design)
 
-Design for issue #44: bring tasks in from a generic CSV file, with a preview, per-row checks and protection against importing the same file twice. This memo settles the open questions; the work itself is tracked in issue #73.
+Design for issue #44: bring tasks in from a generic CSV file, with a preview, per-row checks and protection against importing the same file twice. This memo settles the open questions; it is implemented (issue #73) as described, with the notes under "Implementation".
 
 Scope: a generic CSV and ProjectFlare's own `tasks.csv` (from the project export) only. No converters for particular services (Jira, Backlog, Redmine…), no comments, attachments or history, no scheduled or repeated imports. Restoring a ProjectFlare backup to another instance (`docs/implementation-plan.md`, phase 5) is a different feature with a different format.
 
@@ -80,6 +80,14 @@ POST /api/projects/:projectId/tasks/import
 ```
 
 `line` is the row's line in the file, so messages can point at it. The response's order is the request's.
+
+## Implementation
+
+- Server: `packages/core/src/domain/task-import.ts` (how values are read: dates, priorities, tags, names, the duplicate key) and `application/usecases/import-tasks.ts` (checking and writing a chunk; the audit entry). Routes in `packages/cloudflare/src/presentation/http/import-routes.ts`.
+- A chunk's tasks are written by `createTasksInOrder`, one D1 batch (a PostgreSQL transaction): each `INSERT` takes the project's next number, then its `created` event and outbox row. Categories and milestones are made by name first, one each however many rows name them.
+- The audit entry is written by `POST /api/projects/:projectId/tasks/import/finish`, which the page calls after its last chunk: `created` is counted from the `created` events with the import's id, so it is right even after a resume; `skipped`, `failed`, the file name and the new names are what the page reports. Called twice, it writes one entry.
+- A task whose status is a done status gets `completed_at` at once, as when it is created in that status in the app.
+- Browser: `apps/web/src/features/import-tasks` (the reader, the guessing and the page's own checks in `model/csv.ts`). Project settings → Import, for editors and above. Rows the page refuses itself (no title, a bad date or priority, more cells than the header) are not sent.
 
 ## Tests
 

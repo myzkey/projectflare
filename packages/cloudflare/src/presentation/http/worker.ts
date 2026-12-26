@@ -50,6 +50,7 @@ import type { GitHubQueueMessage, ProjectFlareQueueMessage } from "@projectflare
 import { evaluateAutomations, resumeStalledAutomations, runOverdueAutomations } from "../automation/automation-runner";
 import { runDueRecurrences, runRecurrence } from "../automation/recurrence-runner";
 import { recurrenceRoutes } from "./recurrence-routes";
+import { importRoutes } from "./import-routes";
 import { historyRoutes } from "./history-routes";
 import { inboxRoutes } from "./inbox-routes";
 import { createAttachmentUseCasePorts } from "../../infrastructure/database/repositories/attachment-repository";
@@ -425,6 +426,7 @@ export const apiHandlers = {
   ...onboardingRoutes,
   ...announcementRoutes,
   ...recurrenceRoutes,
+  ...importRoutes,
 } satisfies Record<ApiRoute, RouteHandler>;
 
 /**
