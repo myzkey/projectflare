@@ -140,8 +140,14 @@ export function tasksCsv(data: Record<string, Row[]>): string {
   return `\uFEFF${[header, ...lines].map((cells) => cells.join(",")).join("\r\n")}\r\n`;
 }
 
-function csvCell(value: unknown) {
-  const cell = str(value);
+/**
+ * One cell, quoted when it has to be. A cell a spreadsheet would read as a formula (it starts with =, +, -, @, a tab
+ * or a carriage return) gets a leading ' first, as OWASP's CSV injection guidance says: titles and names come from
+ * other people, and the export is opened by an admin. The import takes that ' off again (`importRows`).
+ */
+export function csvCell(value: unknown) {
+  const raw = str(value);
+  const cell = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return /[",\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
 }
 

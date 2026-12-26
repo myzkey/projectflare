@@ -36,6 +36,8 @@ What ProjectFlare checks, where, and what it leaves to whoever runs it. To repor
 - URLs must be `https`, with a public host name: no IP address, `localhost`, or internal name (`.local`, `.internal`, …). They are checked when saved and when sent.
 - Redirects are not followed. A `302` or `303` counts as delivered (Google Apps Script answers so); a `301`, `307` or `308` as failed: enter the new URL.
 - After it is saved, a notification channel's URL is shown by its host only. An automation's webhook URL is shown to the project's admins, and exports hold only its host.
+- Notification text comes from task titles, GitHub issue titles, webhooks and display names, so it is not trusted. In a Slack channel's message (`text`, the blocks and the context) `&`, `<` and `>` are escaped, so a title cannot mention `<!channel>`, `<!here>` or a person (`<@U…>`), or hide a link as `<url|label>`. In every channel type, `@everyone`, `@here`, `@channel` and `@all` get a zero-width space after the `@`, and Lark's `<at …>` tag is broken the same way, so no chat tool that posts the text as it comes (Discord's Slack-compatible URL, Mattermost, Lark-compatible bots) reads them as a mention of everyone. A generic webhook's `title`, `body` and `source` fields stay as written, for programs.
+- The project export's `tasks.csv` puts a `'` before a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, so a spreadsheet shows it as text instead of running it as a formula (OWASP's CSV injection guidance). The CSV import takes that `'` off again (see `docs/csv-import.md`).
 - To change a leaked webhook token or channel URL, make a new one and delete the old one under **Integrations**. Deleting works at once.
 
 ## Audit Log
