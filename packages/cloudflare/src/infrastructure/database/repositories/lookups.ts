@@ -50,9 +50,10 @@ export async function findUserById(env: Env, userId: string) {
 
 export async function listGitHubEvents(env: Env, projectId: string) {
   if (!hasDatabase(env)) return [];
+  // Not payload_json: the raw delivery holds repository content (code, commit emails) that viewers may not see.
   return database(env)
     .db.selectFrom("webhook_events")
-    .select(["id", "project_id", "source", "event_type", "status", "payload_json", "created_at", "processed_at"])
+    .select(["id", "project_id", "source", "event_type", "status", "created_at", "processed_at"])
     .where("source", "=", "github")
     .where("project_id", "=", projectId)
     .orderBy("created_at", "desc")
