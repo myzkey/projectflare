@@ -10,6 +10,8 @@ import { type AccessIdentity, accessJwtConfig, verifyAccessJwt } from "./access-
 import { emailUserId, newUserId } from "../ids";
 import { signInManaged } from "./managed-user";
 import { keepInvitationsAtLimit } from "./invitation-limit";
+import { instanceSettings } from "../../database/repositories/instance-settings-repository";
+import { restoreInProgress } from "../../database/repositories/backup-repository";
 
 export type AccessUser = {
   id: string;
@@ -29,7 +31,8 @@ export const bootstrapWorkspaceId = "ws_demo";
  * learnedIdentity). A request without an identity is refused (401; "access_not_configured" while nothing is set or
  * recorded), unless AUTH_MODE is
  * "development": then it is a local user who owns the demo organization. Signing in also accepts the open invitations
- * for the user's email.
+ * for the user's email. While the instance is read-only, signing in writes nothing (see signInWithoutWrites); while a
+ * restore runs, nobody signs in.
  */
 export function getOrCreateAccessUser(request: Request, env: Env): Promise<AccessUser> {
   // Handlers ask again for the user the router already resolved: sign in once per request.
@@ -100,6 +103,9 @@ async function signIn(request: Request, env: Env): Promise<AccessUser> {
   const fallbackName = identity?.name ?? email.split("@")[0] ?? email;
   const group = identity?.group ?? null;
   if (!hasDatabase(env)) return { id: await emailUserId(email), email, name: fallbackName, group };
+  // The restored rows must be the only ones, and its organization must not get a first owner (docs/backup.md).
+  if (await restoreInProgress(env)) throw new ApplicationError("restore_in_progress", 503);
+  if ((await instanceSettings(env)).state === "read_only") return signInWithoutWrites(env, email, group);
 
   // The id is used only if this is a new user: one signed in before is found by email and keeps its id.
   const stored = await createD1UserRepository(env).recordSignIn({
@@ -139,4 +145,18 @@ async function signIn(request: Request, env: Env): Promise<AccessUser> {
     });
   }
   return user;
+}
+
+/**
+ * Read-only (docs/limits.md): a user who exists signs in as they are, to read; nothing is recorded and invitations
+ * wait. Someone new is refused until the instance is active again, since their user cannot be written.
+ */
+async function signInWithoutWrites(env: Env, email: string, group: string | null): Promise<AccessUser> {
+  const stored = await database(env)
+    .db.selectFrom("users")
+    .select(["id", "email", "name"])
+    .where("email", "=", email)
+    .executeTakeFirst();
+  if (!stored) throw new ApplicationError("instance_read_only", 503);
+  return { id: stored.id, email: stored.email, name: stored.name || (email.split("@")[0] ?? email), group };
 }

@@ -5,6 +5,7 @@ import {
   clearOidcKeyCache,
   verifyOidcJwt,
 } from "../packages/cloudflare/src/infrastructure/cloudflare/identity/oidc-jwt";
+import { forgetInstanceSettings } from "../packages/cloudflare/src/infrastructure/database/repositories/instance-settings-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -299,6 +300,42 @@ describe.each(testDialects)("managed mode on %s", (dialect) => {
     await expect(renamed.json()).resolves.toMatchObject({ id: ownerId, email: "new-owner@example.com" });
     const collided = await asUser("/api/me", await tokenOf("owner-sub", "member@example.com"));
     await expect(collided.json()).resolves.toMatchObject({ id: ownerId, email: "new-owner@example.com" });
+  });
+
+  it("writes nothing on sign-in while read-only: existing people read, new ones and invitations wait", async () => {
+    await provision(owner);
+    const ownerToken = await tokenOf("owner-sub", "owner@example.com");
+    expect((await asUser("/api/me", ownerToken)).status).toBe(200);
+    const invited = await asUser("/api/workspaces/ws_demo/invitations", ownerToken, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "invitee@example.com", role: "member" }),
+    });
+    expect(invited.status).toBe(201);
+    await db.exec("INSERT INTO instance_settings (id, limits_json, state) VALUES ('instance', '{}', 'read_only')");
+    forgetInstanceSettings(env);
+    const rows = async () => ({
+      users: await db.all("SELECT id, email, updated_at FROM users ORDER BY id"),
+      identities: await db.all("SELECT subject FROM user_identities ORDER BY subject"),
+      members: await db.all("SELECT user_id FROM workspace_members ORDER BY user_id"),
+      invitations: await db.all("SELECT accepted_at FROM workspace_invitations"),
+      audits: await db.all("SELECT id FROM audit_logs ORDER BY id"),
+    });
+    const before = await rows();
+
+    // An email change at the provider waits too.
+    const renamed = await asUser("/api/me", await tokenOf("owner-sub", "renamed@example.com"));
+    expect(renamed.status).toBe(200);
+    await expect(renamed.json()).resolves.toMatchObject({ email: "owner@example.com" });
+    const invitee = await asUser("/api/me", await tokenOf("invitee-sub", "invitee@example.com"));
+    expect(invitee.status).toBe(503);
+    await expect(invitee.json()).resolves.toMatchObject({ error: "instance_read_only" });
+    expect(await rows()).toEqual(before);
+
+    await db.exec("UPDATE instance_settings SET state = 'active'");
+    forgetInstanceSettings(env);
+    expect((await asUser("/api/me", await tokenOf("invitee-sub", "invitee@example.com"))).status).toBe(200);
+    expect(await db.all("SELECT accepted_at FROM workspace_invitations WHERE accepted_at IS NULL")).toEqual([]);
   });
 
   it("lets new people in without any role, joins them by invitation, and keeps the existing authorization", async () => {
