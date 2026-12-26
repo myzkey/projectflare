@@ -9,7 +9,7 @@ import type { AccessUser } from "../../infrastructure/cloudflare/identity/access
 import { createRequestAccess } from "../http/access-control";
 import { callerAddress, limitRate } from "../http/request-guards";
 import { bodyCutOff } from "../http/request-limits";
-import { executeMcpTool } from "./mcp-executor";
+import { auditRefusedWrite, executeMcpTool } from "./mcp-executor";
 import { findUserById } from "../../infrastructure/database/repositories/lookups";
 import { hasDatabase } from "../../infrastructure/database/database";
 import { instanceSettings } from "../../infrastructure/database/repositories/instance-settings-repository";
@@ -88,11 +88,13 @@ export async function handleMcpRequest(request: Request, env: Env): Promise<Resp
   // Read-only (docs/limits.md): only the reading tools, whatever the token may do.
   const writable = restriction.accessLevel === "write" && (await instanceSettings(env)).state !== "read_only";
   const tools = projectFlareMcpTools.filter((tool) => tool.access === "read" || writable);
+  const toolCall = () => ({ env, access, audit, operationId: crypto.randomUUID() });
   const result = await handleMcpMessage(message, {
     protocolVersionHeader: request.headers.get("mcp-protocol-version"),
     serverVersion: env.APP_VERSION ?? "dev",
     tools,
-    callTool: (tool, args) => executeMcpTool(tool, args, { env, access, audit, operationId: crypto.randomUUID() }),
+    callTool: (tool, args) => executeMcpTool(tool, args, toolCall()),
+    writeRefused: (tool, args, code, status) => auditRefusedWrite(toolCall(), tool, args, code, status),
   });
   return reply(result.status, result.body);
 }

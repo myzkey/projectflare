@@ -47,7 +47,7 @@ Organization admins read it at `GET /api/workspaces/:id/audit-logs`. It records,
 - plugins, GitHub links, webhook endpoints, notification channels and automations changed
 - projects created, changed and exported, and system updates requested
 
-It holds ids and roles, never tokens, URLs or addresses. Reading is not recorded. Refused sign-ins and API tokens are only in the Worker's log, because anyone can cause them. The routes are listed in `presentation/http/route-audit.ts`.
+It holds ids and roles, never tokens, URLs or addresses. Reading is not recorded. Refused sign-ins and API tokens are only in the Worker's log, because anyone can cause them. A refused change is recorded only for members of the organization; a refused MCP write (a read-only token, or arguments that do not fit the tool's schema) is recorded for the token's organization, keeping only the argument names the tool knows. While the instance is read-only nothing is written to the log, refusals included ([limits.md](limits.md#read-only)). The routes are listed in `presentation/http/route-audit.ts`.
 
 ## Left to You
 

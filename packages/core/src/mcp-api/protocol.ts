@@ -29,6 +29,11 @@ export type McpContext = {
   callTool(tool: McpToolDescriptor, args: Record<string, unknown>): Promise<unknown>;
   /** The tools the caller may see (a read-only token does not list write tools). */
   tools: McpToolDescriptor[];
+  /**
+   * Told of a write tool's call that is refused before callTool runs (not among the caller's tools, or arguments
+   * that do not fit its schema), so that it can be audited like a write refused by callTool itself.
+   */
+  writeRefused?(tool: McpToolDescriptor, args: Record<string, unknown>, code: string, status: number): Promise<void>;
 };
 
 export function rpcError(id: JsonRpcId, code: number, message: string, data?: unknown) {
@@ -127,16 +132,23 @@ function isPage(data: unknown): data is McpPage {
  */
 async function callTool(params: Record<string, unknown>, context: McpContext) {
   const name = typeof params.name === "string" ? params.name : "";
+  const args = (params.arguments && typeof params.arguments === "object" ? params.arguments : {}) as Record<
+    string,
+    unknown
+  >;
+  const refuse = async (tool: McpToolDescriptor, code: string, status: number) => {
+    if (tool.access === "write") await context.writeRefused?.(tool, args, code, status);
+    return toolError(code, status);
+  };
   const tool = context.tools.find((candidate) => candidate.name === name);
   if (!tool) {
-    const known = projectFlareMcpTools.some((candidate) => candidate.name === name);
-    return toolError(known ? "token_read_only" : "unknown_tool", known ? 403 : 404);
+    const known = projectFlareMcpTools.find((candidate) => candidate.name === name);
+    return known ? refuse(known, "token_read_only", 403) : toolError("unknown_tool", 404);
   }
-  const args = params.arguments && typeof params.arguments === "object" ? params.arguments : {};
-  const invalid = validateArguments(tool, args as Record<string, unknown>);
-  if (invalid) return toolError(invalid, 400);
+  const invalid = validateArguments(tool, args);
+  if (invalid) return refuse(tool, invalid, 400);
   try {
-    const data = await context.callTool(tool, args as Record<string, unknown>);
+    const data = await context.callTool(tool, args);
     if (isPage(data)) {
       const { items, hasMore, nextCursor } = data;
       return {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
+import { forgetInstanceSettings } from "../packages/cloudflare/src/infrastructure/database/repositories/instance-settings-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
 describe.each(testDialects)("on %s", (dialect) => {
@@ -207,6 +208,53 @@ describe.each(testDialects)("on %s", (dialect) => {
           expect.objectContaining({ action: "comments.create" }),
         ]),
       );
+    });
+
+    it("audits write calls refused before they run, but not reads or unknown tools", async () => {
+      const read = await createToken({ accessLevel: "read" });
+      const write = await createToken({ accessLevel: "write" });
+      await call(read.token, "projectflare.tasks.update", { taskId: "tsk_a", title: "No" });
+      await call(write.token, "projectflare.tasks.create", { projectId: "prj_a" });
+      await call(write.token, "projectflare.wiki.update", { pageId: "pg", ["x".repeat(500)]: 1 });
+      await call(write.token, "projectflare.tasks.get", { taskId: "tsk_a", sql: "DROP" });
+      await call(write.token, "projectflare.nope", {});
+      const audit = (
+        await db.all<{ action: string; token_id: string; outcome: string; target_id: string; metadata_json: string }>(
+          "SELECT action, token_id, outcome, target_id, metadata_json FROM audit_logs WHERE source = 'mcp'",
+        )
+      ).map((row) => ({ ...row, metadata: JSON.parse(row.metadata_json) }));
+      expect(audit).toHaveLength(3);
+      expect(audit).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            action: "tasks.update",
+            token_id: read.apiToken.id,
+            outcome: "failure",
+            target_id: "tsk_a",
+            metadata: { arguments: ["taskId", "title"], error: "token_read_only" },
+          }),
+          expect.objectContaining({
+            action: "tasks.create",
+            token_id: write.apiToken.id,
+            outcome: "failure",
+            metadata: { arguments: ["projectId"], error: "missing_argument:title" },
+          }),
+          expect.objectContaining({ action: "wiki.update", outcome: "failure", target_id: "pg" }),
+        ]),
+      );
+      const wiki = audit.find((row) => row.action === "wiki.update");
+      expect(wiki?.metadata.arguments).toEqual(["pageId"]);
+      expect(wiki?.metadata.error.length).toBeLessThanOrEqual(200);
+    });
+
+    it("writes nothing to the audit log while the instance is read-only", async () => {
+      const { token } = await createToken({ accessLevel: "write" });
+      await db.exec("INSERT INTO instance_settings (id, limits_json, state) VALUES ('instance', '{}', 'read_only')");
+      forgetInstanceSettings(env);
+      const refused = await call(token, "projectflare.tasks.create", { projectId: "prj_a", title: "No" });
+      expect(refused.body.result.structuredContent.error.code).toBe("token_read_only");
+      await call(token, "projectflare.tasks.create", { projectId: "prj_a" });
+      expect(await db.all("SELECT id FROM audit_logs WHERE source = 'mcp'")).toEqual([]);
     });
 
     it("validates arguments and reports unknown tools", async () => {
