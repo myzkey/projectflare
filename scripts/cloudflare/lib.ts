@@ -116,6 +116,18 @@ export function parseCreatedHyperdriveId(output: string): string | null {
   return output.match(/\b[0-9a-f]{32}\b/i)?.[0] ?? null;
 }
 
+/**
+ * Wrangler arguments as they may be shown in an error, which ends up in build logs: the value of
+ * `--connection-string`, which carries the database password, is replaced.
+ */
+export function argsForLog(args: string[]): string[] {
+  return args.map((arg, index) => {
+    if (arg.startsWith("--connection-string=")) return "--connection-string=[redacted]";
+    if (args[index - 1] === "--connection-string") return "[redacted]";
+    return arg;
+  });
+}
+
 export type GeneratedValues = {
   /** The D1 id (D1) or the Hyperdrive config id (Postgres). */
   d1Id: string;

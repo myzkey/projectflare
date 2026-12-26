@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import pg from "pg";
 import {
+  argsForLog,
   deployedUrl,
   findD1Id,
   findHyperdriveId,
@@ -65,7 +66,7 @@ function wrangler(args: string[], options: { allowFailure?: boolean; quiet?: boo
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
   if (!options.quiet) process.stdout.write(output);
   if (result.status !== 0 && !options.allowFailure) {
-    throw new Error(`wrangler ${args.join(" ")} failed (exit ${result.status})`);
+    throw new Error(`wrangler ${argsForLog(args).join(" ")} failed (exit ${result.status})`);
   }
   return { ok: result.status === 0, output };
 }

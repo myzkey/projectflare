@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { pendingMigrations } from "../scripts/db/migrate-postgres";
 import {
+  argsForLog,
   findHyperdriveId,
   parseCreatedHyperdriveId,
   deployedUrl,
@@ -237,6 +238,20 @@ describe("PostgreSQL deployments", () => {
     expect(
       parseCreatedHyperdriveId('Created new Hyperdrive config\n{ "id": "a76a99bc342644deb02c38d66082262a" }'),
     ).toBe("a76a99bc342644deb02c38d66082262a");
+  });
+
+  it("keeps the connection string out of wrangler error messages", () => {
+    const url = "postgres://app:not-a-real-password@192.0.2.10:5432/pf";
+    const shown = argsForLog(["hyperdrive", "create", "projectflare", `--connection-string=${url}`]).join(" ");
+    expect(shown).toBe("hyperdrive create projectflare --connection-string=[redacted]");
+    expect(argsForLog(["hyperdrive", "create", "pf", "--connection-string", url])).toEqual([
+      "hyperdrive",
+      "create",
+      "pf",
+      "--connection-string",
+      "[redacted]",
+    ]);
+    expect(argsForLog(["d1", "list", "--json"])).toEqual(["d1", "list", "--json"]);
   });
 
   it("applies only the PostgreSQL migrations that have not run", () => {
