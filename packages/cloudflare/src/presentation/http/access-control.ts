@@ -208,6 +208,7 @@ const rules = {
   "POST /api/workspaces/:workspaceId/projects": workspaceAdmin,
   "GET /api/workspaces/:workspaceId/github/repositories": workspaceMember,
   "POST /api/workspaces/:workspaceId/github/repositories": workspaceAdmin,
+  "DELETE /api/workspaces/:workspaceId/github/repositories/:repositoryId": workspaceAdmin,
   "GET /api/projects": anyone,
   "GET /api/projects/:projectId": project("viewer"),
   "PATCH /api/projects/:projectId": project("admin"),

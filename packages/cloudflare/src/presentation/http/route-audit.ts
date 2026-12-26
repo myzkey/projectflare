@@ -64,6 +64,11 @@ const audited: Partial<Record<ApiRoute, AuditedRoute>> = {
     targetType: "github_repository",
     fields: ["projectId"],
   },
+  "DELETE /api/workspaces/:workspaceId/github/repositories/:repositoryId": {
+    action: "github_repository.delete",
+    targetType: "github_repository",
+    target: "repositoryId",
+  },
   "POST /api/workspaces/:workspaceId/projects": { action: "project.create", targetType: "project" },
   "PATCH /api/projects/:projectId": { action: "project.update", targetType: "project", target: "projectId" },
   "POST /api/projects/:projectId/members": {

@@ -17,6 +17,10 @@ export async function processGitHubWebhookUseCase(
     await ports.webhookEvents.markProcessed(input.eventId, "skipped", "no_project_match");
     return;
   }
+  if (input.projectId && input.projectId !== projectId) {
+    await ports.webhookEvents.markProcessed(input.eventId, "skipped", "repository_relinked");
+    return;
+  }
 
   let outcome: SyncOutcome = "processed";
   if (input.eventName === "issues" && input.payload.issue) {

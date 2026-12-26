@@ -24,7 +24,9 @@ What ProjectFlare checks, where, and what it leaves to whoever runs it. To repor
 
 ## GitHub
 
-- A repository can be linked to projects of one organization only. To move it, link it in the first organization without a project, then link it in the other.
+- A repository belongs to the first organization that records it, with or without a project: another organization cannot record or link it. Linking it to no project does not give it up. To move it, delete it in the first organization (`DELETE /api/workspaces/:workspaceId/github/repositories/:repositoryId`, an organization admin), then link it in the other.
+- Deliveries carry no sign of their organization, so an organization could still record a repository that no organization has yet and receive its events, if GitHub sends them. When the installation hosts organizations that do not trust each other, add webhooks per repository, not for a whole GitHub organization, and record each repository before you add its webhook.
+- Members see the repositories linked to projects they can open, and those linked to none; organization admins see all.
 - A webhook changes the project its repository is linked to. A pull request also moves the tasks of issues it links to in other projects of the same organization, never in another organization.
 - `GITHUB_WEBHOOK_SECRET` is one secret for the whole installation. Whoever knows it can send events for any linked repository, so give it only to people you trust with all of them.
 

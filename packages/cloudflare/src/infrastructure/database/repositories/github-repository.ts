@@ -70,13 +70,42 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
         .executeTakeFirst();
       return Boolean(row);
     },
-    linkedElsewhere: async (workspaceId, owner, name) => {
+    heldElsewhere: async (workspaceId, owner, name) => {
+      if (!hasDatabase(env)) return null;
+      if (
+        await linkedRepositories(env, owner, name)
+          .where("p.workspace_id", "!=", workspaceId)
+          .limit(1)
+          .executeTakeFirst()
+      ) {
+        return "linked";
+      }
+      const recorded = await recordedRepositories(env, owner, name)
+        .where("i.workspace_id", "!=", workspaceId)
+        .limit(1)
+        .executeTakeFirst();
+      return recorded ? "recorded" : null;
+    },
+    recordedHere: async (workspaceId, owner, name) => {
       if (!hasDatabase(env)) return false;
-      const row = await linkedRepositories(env, owner, name)
-        .where("p.workspace_id", "!=", workspaceId)
+      const row = await recordedRepositories(env, owner, name)
+        .where("i.workspace_id", "=", workspaceId)
         .limit(1)
         .executeTakeFirst();
       return Boolean(row);
+    },
+    deleteRepository: async (workspaceId, repositoryId) => {
+      if (!hasDatabase(env)) return false;
+      const row = await db()
+        .selectFrom("github_repositories as r")
+        .innerJoin("github_integrations as i", "i.id", "r.github_integration_id")
+        .select("r.id")
+        .where("r.id", "=", repositoryId)
+        .where("i.workspace_id", "=", workspaceId)
+        .executeTakeFirst();
+      if (!row) return false;
+      await db().deleteFrom("github_repositories").where("id", "=", row.id).execute();
+      return true;
     },
     linkProjectRepository: async (workspaceId, projectId, repositoryUrl) => {
       if (!hasDatabase(env)) return;
@@ -102,6 +131,16 @@ function linkedRepositories(env: Env, owner: string, name: string) {
       join.onRef("p.id", "=", "r.project_id").onRef("p.workspace_id", "=", "i.workspace_id"),
     )
     .select("r.project_id")
+    .where((eb) => eb(eb.fn("lower", ["r.owner"]), "=", owner.toLowerCase()))
+    .where((eb) => eb(eb.fn("lower", ["r.name"]), "=", name.toLowerCase()));
+}
+
+/** Every organization's record of a repository, with a project or not. GitHub names ignore case. */
+function recordedRepositories(env: Env, owner: string, name: string) {
+  return database(env)
+    .db.selectFrom("github_repositories as r")
+    .innerJoin("github_integrations as i", "i.id", "r.github_integration_id")
+    .select("r.id")
     .where((eb) => eb(eb.fn("lower", ["r.owner"]), "=", owner.toLowerCase()))
     .where((eb) => eb(eb.fn("lower", ["r.name"]), "=", name.toLowerCase()));
 }
