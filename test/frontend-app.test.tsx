@@ -1689,6 +1689,82 @@ describe("React app", () => {
     expect(within(form).getByRole("combobox", { name: "Project to join (optional)" })).toHaveProperty("value", "prj_1");
     expect(within(form).getByRole("combobox", { name: "Project role" })).toHaveProperty("value", "editor");
   });
+  it("lists recurring tasks with their rule, next date and failed runs, and saves a new one with its preview", async () => {
+    const posted: unknown[] = [];
+    const template = { id: "tpl_check", project_id: "prj_1", name: "Backup check", title: "", tags: [], position: 1 };
+    const recurrence = {
+      id: "rec_1",
+      project_id: "prj_1",
+      template_id: "tpl_check",
+      template_name: "Backup check",
+      assignee_user_id: null,
+      milestone_id: null,
+      rule: { version: 1, freq: "weekly", interval: 2, weekdays: [1, 4] },
+      timezone: "Asia/Tokyo",
+      starts_on: "2026-01-01",
+      ends_on: null,
+      due_offset_days: 0,
+      start_on_occurrence: true,
+      skip_if_open: false,
+      next_run_at: "2099-01-04T21:00:00.000Z",
+      paused_at: null,
+      paused_reason: null,
+      last_run: {
+        id: "run_1",
+        recurrence_id: "rec_1",
+        occurrence_date: "2026-03-10",
+        status: "failed",
+        task_id: null,
+        attempts: 5,
+        error: "database went away",
+      },
+    };
+    overrides = {
+      "/api/projects/prj_1/task-templates": [template],
+      "/api/projects/prj_1/recurrences": [recurrence],
+      "/api/projects/prj_1/recurrences/rec_1/runs": [recurrence.last_run],
+      "POST /api/projects/prj_1/recurrences": (init?: RequestInit) => {
+        posted.push(JSON.parse(String(init?.body ?? "{}")));
+        return { ...recurrence, id: "rec_2" };
+      },
+    };
+    window.history.replaceState(null, "", "/projects/mvp/settings?tab=recurrences");
+    render(<App />);
+
+    expect(await screen.findByText("Every 2 weeks on Mon, Thu")).toBeTruthy();
+    expect(screen.getByText(/Next: Mon, Jan 5, 2099/)).toBeTruthy();
+    expect(screen.getByText(/Last: .* Failed/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Runs of Backup check" }));
+    const runs = await screen.findByRole("dialog", { name: "Runs: Backup check" });
+    expect(await within(runs).findByText("database went away")).toBeTruthy();
+    expect(within(runs).getByText("5 attempts")).toBeTruthy();
+    fireEvent.click(within(runs).getByRole("button", { name: /Dismiss|Close/ }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Add recurring task" }));
+    const dialog = await screen.findByRole("dialog", { name: "New recurring task" });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Repeats" }), { target: { value: "monthly" } });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Day of the month" }), {
+      target: { value: "weekday" },
+    });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Week" }), { target: { value: "-1" } });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Weekday" }), { target: { value: "5" } });
+    // Five dates, each a Friday.
+    const preview = within(dialog).getByRole("group", { name: "Next 5" });
+    const dates = within(preview).getAllByText(/Fri/);
+    expect(dates).toHaveLength(5);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(posted).toEqual([
+        expect.objectContaining({
+          templateId: "tpl_check",
+          rule: { freq: "monthly", interval: 1, week: -1, weekday: 5 },
+          dueOffsetDays: 0,
+          startOnOccurrence: true,
+          skipIfOpen: false,
+        }),
+      ]),
+    );
+  });
 });
 
 describe("System update", () => {

@@ -1,6 +1,6 @@
 # Recurring Tasks (design)
 
-Design for issue #43: tasks made on a schedule (a weekly meeting's preparation, a monthly invoice, a daily check). A task made twice, or not at all, costs more trust than the feature gives, so this memo settled the open questions before any code. The data, rules and generation (#74) are implemented as described here; the settings UI is #75.
+Design for issue #43: tasks made on a schedule (a weekly meeting's preparation, a monthly invoice, a daily check). A task made twice, or not at all, costs more trust than the feature gives, so this memo settled the open questions before any code. The data, rules and generation (#74) and the settings UI (#75) are implemented as described here.
 
 Scope: daily, weekly and monthly rules with an interval. No full RRULE, no holiday calendars, no sync with outside calendars.
 
@@ -155,7 +155,8 @@ Project settings → **Recurring** tab, next to Templates.
 - The list shows each recurrence's template, its rule in words ("Every 2 weeks on Mon and Thu"), its next date and its last run.
 - A dialog edits the rule, the time zone, the offsets, the assignee and `skip_if_open`. It previews the next five dates.
 - The recurrence's runs are listed, with failures and skipped or missed occurrences.
-- A task made by a recurrence shows "From recurrence: <name>" in its details.
+- A task made by a recurrence shows "From recurrence: <name>" in its details (`GET /api/tasks/:taskId/recurrence`, asked only for tasks whose source is `recurrence`).
+- The dialog's preview calls `upcomingOccurrences` from `@projectflare/core` (the web app depends on the core package for it), so it shows the dates the server will schedule. Rule words and weekday names come from `Intl.DateTimeFormat`.
 
 ## Implementation (#74)
 

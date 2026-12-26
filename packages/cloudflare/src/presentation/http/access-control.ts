@@ -276,6 +276,7 @@ const rules = {
   "PATCH /api/tasks/:taskId": via("task", "editor"),
   "GET /api/tasks/:taskId/history": via("task", "viewer"),
   "GET /api/tasks/:taskId/timeline": via("task", "viewer"),
+  "GET /api/tasks/:taskId/recurrence": via("task", "viewer"),
   "GET /api/tasks/:taskId/dependencies": via("task", "viewer"),
   "POST /api/tasks/:taskId/dependencies": via("task", "editor"),
   "GET /api/tasks/:taskId/comments": via("task", "viewer"),

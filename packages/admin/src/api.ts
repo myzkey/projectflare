@@ -35,6 +35,11 @@ import type {
   TaskCategory,
   TaskTemplate,
   TaskTemplateBody,
+  Recurrence,
+  RecurrenceBody,
+  RecurrenceRule,
+  RecurrenceRun,
+  TaskRecurrenceSource,
   ProjectExportPage,
   TaskStatusDefinition,
   WebhookEndpoint,
@@ -269,6 +274,26 @@ export const api = {
   /** Puts the templates in this order (every one of them, once). */
   reorderTaskTemplates: (projectId: string, ids: string[]) =>
     putJson<TaskTemplate[]>(`/api/projects/${projectId}/task-templates/order`, { ids }),
+  /** The project's recurring tasks, each with its latest run. */
+  recurrences: (projectId: string) => requestJson<Recurrence[]>(`/api/projects/${projectId}/recurrences`),
+  createRecurrence: (
+    projectId: string,
+    body: RecurrenceBody & { template_id: string; rule: RecurrenceRule; timezone: string },
+  ) => postJson<Recurrence>(`/api/projects/${projectId}/recurrences`, body),
+  /** Changes a recurrence; what is left out stays. */
+  updateRecurrence: (projectId: string, recurrenceId: string, body: RecurrenceBody) =>
+    patchJson<Recurrence>(`/api/projects/${projectId}/recurrences/${recurrenceId}`, body),
+  deleteRecurrence: (projectId: string, recurrenceId: string) =>
+    deleteJson<void>(`/api/projects/${projectId}/recurrences/${recurrenceId}`),
+  pauseRecurrence: (projectId: string, recurrenceId: string) =>
+    postJson<Recurrence>(`/api/projects/${projectId}/recurrences/${recurrenceId}/pause`, {}),
+  resumeRecurrence: (projectId: string, recurrenceId: string) =>
+    postJson<Recurrence>(`/api/projects/${projectId}/recurrences/${recurrenceId}/resume`, {}),
+  /** A recurrence's latest runs, newest first. */
+  recurrenceRuns: (projectId: string, recurrenceId: string) =>
+    requestJson<RecurrenceRun[]>(`/api/projects/${projectId}/recurrences/${recurrenceId}/runs`),
+  /** The recurrence that made a task, or null. */
+  taskRecurrence: (taskId: string) => requestJson<TaskRecurrenceSource | null>(`/api/tasks/${taskId}/recurrence`),
   /** What happened in the period [from, to) (ISO times): new, completed, moves, open tasks with due dates, flow. */
   projectReport: (projectId: string, from: string, to: string) =>
     requestJson<ProjectReport>(`/api/projects/${projectId}/report?${new URLSearchParams({ from, to })}`),

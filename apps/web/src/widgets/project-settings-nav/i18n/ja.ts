@@ -7,6 +7,7 @@ export const projectSettingsNavJa = {
     milestones: "マイルストーン",
     categories: "カテゴリ",
     templates: "テンプレート",
+    recurrences: "繰り返し",
     members: "メンバー",
     integrations: "連携",
     plugins: "プラグイン",
