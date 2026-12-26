@@ -46,6 +46,18 @@ export function renderSchemaTypes(): string {
   lines.push("export type Database = {");
   for (const table of tables) lines.push(`  ${table}: ${pascal(table)}Table;`);
   lines.push("};", "");
+  // Every column of every table: what a restore accepts in a backup's rows (docs/backup.md).
+  lines.push("/** The columns of each table, from migrations/ (the PostgreSQL schema has the same ones). */");
+  lines.push("export const tableColumns = {");
+  for (const table of tables) {
+    const names = (sqlite.prepare(`PRAGMA table_info("${table}")`).all() as Column[]).map((column) => column.name);
+    const quoted = names.map((name) => JSON.stringify(name));
+    const line = `  ${table}: [${quoted.join(", ")}],`;
+    // As the formatter writes it: one line when it fits, else one column per line.
+    if (line.length <= 120) lines.push(line);
+    else lines.push(`  ${table}: [`, ...quoted.map((name) => `    ${name},`), "  ],");
+  }
+  lines.push("} as const satisfies Record<keyof Database, readonly string[]>;", "");
   // The newest migration this code was built with, per database: what readiness compares the database with.
   const newest = (folder: string) =>
     readdirSync(new URL(`${folder}/`, root))
