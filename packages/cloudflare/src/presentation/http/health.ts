@@ -23,8 +23,8 @@ export async function healthResponse(env: Env): Promise<Response> {
     authMode: managed ? "managed" : isDevelopmentMode(env) ? "development" : "access",
     // Managed mode: whether its settings are complete and its owner provisioned (it answers nothing else until then).
     ...(managed ? { managed: await managedStatus(env) } : {}),
-    // "unconfigured" until ACCESS_TEAM_DOMAIN and ACCESS_AUD (or ACCESS_TRUST_HEADERS) are set or the Access
-    // application is learned from the first sign-in ("learned").
+    // "unconfigured" until ACCESS_TEAM_DOMAIN and ACCESS_AUD (or ACCESS_TRUST_HEADERS) are set: nobody can sign in
+    // yet. "learned" when an earlier version recorded the Access application from the first sign-in.
     access,
     database: hasDatabase(env) ? (env.SQL?.dialect ?? (usesPostgres(env) ? "postgres" : "sqlite")) : null,
     bindings: { db: hasDatabase(env), files: Boolean(env.FILES), queue: Boolean(env.PROJECTFLARE_QUEUE) },
