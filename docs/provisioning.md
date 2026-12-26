@@ -53,6 +53,9 @@ provision → ready` (each stage is described in [updates](./updates.md#updates-
 after a failure, with the same `--operation-id`: every stage is safe to repeat. Stopping before `claim` changes
 nothing; after it, the resources are this instance's and the next run continues.
 
+`inspect` never takes a Worker or queue it could not see for absent: when its `wrangler` call fails for any reason
+other than "does not exist", the resource is refused, not created or replaced.
+
 `--adopt` claims a resource that holds data but no claim (for example an instance created before claims). Never use
 it for a resource you are not sure about: a resource claimed by another instance is refused even with it.
 

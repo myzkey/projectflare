@@ -32,8 +32,8 @@ import {
   ownership,
   type Ownership,
   parseManifest,
-  queueConsumers,
   queueOwnership,
+  queueState,
   redact,
   runsRelease,
   secretValues,
@@ -44,6 +44,7 @@ import {
   timeTravelBookmark,
   unlockSql,
   unsupportedBindings,
+  workerExists,
   workerOwnership,
 } from "./instance-lib.ts";
 import { findD1Id, latestMigration, parseCreatedD1Id } from "./lib.ts";
@@ -213,11 +214,12 @@ async function inspect(manifest: InstanceManifest) {
   const queues = Object.fromEntries(
     [manifest.resources.queue, `${manifest.resources.queue}-dlq`].map((name) => {
       const info = wrangler(manifest, ["queues", "info", name]);
-      return [name, queueOwnership(manifest.resources.worker, info.ok ? queueConsumers(info.output) : null)];
+      return [name, queueOwnership(manifest.resources.worker, queueState(info.ok, info.output))];
     }),
   ) as Record<string, Ownership>;
-  const workerExists = wrangler(manifest, ["deployments", "list", "--name", manifest.resources.worker, "--json"]).ok;
-  const worker = workerOwnership(workerExists, database);
+  const deployments = wrangler(manifest, ["deployments", "list", "--name", manifest.resources.worker, "--json"]);
+  const exists = workerExists(deployments.ok, deployments.output);
+  const worker = workerOwnership(exists, database);
   const plan = { database, bucket, queues, worker };
   const refused = [["d1", database], ["r2", bucket], ...Object.entries(queues), ["worker", worker]].filter(
     ([, decision]) => !(decision as Ownership).ok,
@@ -228,7 +230,8 @@ async function inspect(manifest: InstanceManifest) {
       `refused: ${refused.map(([name, decision]) => `${name} ${(decision as { reason: string }).reason}`).join("; ")}`,
     );
   }
-  return { plan, d1Id: d1.id, workerExists, databaseExists: d1.holder.kind !== "absent" };
+  // Not known is refused above.
+  return { plan, d1Id: d1.id, workerExists: exists === true, databaseExists: d1.holder.kind !== "absent" };
 }
 
 const migrationsFolder = (manifest: InstanceManifest) =>

@@ -8,10 +8,12 @@ import {
   parseManifest,
   queueConsumers,
   queueOwnership,
+  queueState,
   redact,
   secretValues,
   siteConfig,
   type Stage,
+  workerExists,
   workerOwnership,
 } from "../scripts/cloudflare/instance-lib";
 import { mergeSiteConfig } from "../scripts/cloudflare/release";
@@ -96,18 +98,53 @@ describe("who owns a resource", () => {
     expect(workerOwnership(true, { action: "claim", ok: true })).toMatchObject({ ok: false });
   });
 
+  it("takes a Worker for absent only when Cloudflare says so, never when the call fails", () => {
+    expect(workerExists(true, "[]")).toBe(true);
+    const notFound =
+      "✘ [ERROR] A request to the Cloudflare API failed.\n  This Worker does not exist on your account. [code: 10007]";
+    expect(workerExists(false, notFound)).toBe(false);
+    for (const failure of ["Authentication error [code: 10000]", "fetch failed", ""]) {
+      expect(workerExists(false, failure)).toBeNull();
+    }
+    expect(workerOwnership(null, { action: "reuse", ok: true })).toMatchObject({
+      ok: false,
+      reason: "cannot tell whether a Worker with this name exists",
+    });
+  });
+
   it("uses a queue nobody else consumes", () => {
-    expect(queueOwnership("pf-acme", null)).toMatchObject({ action: "create", ok: true });
-    expect(queueOwnership("pf-acme", [])).toMatchObject({ action: "claim", ok: true });
-    expect(queueOwnership("pf-acme", ["pf-acme"])).toMatchObject({ action: "reuse", ok: true });
-    expect(queueOwnership("pf-acme", ["pf-acme", "pf-globex"])).toMatchObject({
+    const info = (consumers: string[], count = consumers.length) =>
+      [
+        "Queue Name: pf-acme-events",
+        "Queue ID: 0123",
+        "Number of Producers: 1",
+        "Producers: worker:pf-globex",
+        `Number of Consumers: ${count}`,
+        ...(count > 0 ? [`Consumers: ${consumers.join(",")}`] : []),
+      ].join("\n");
+    const owner = (ok: boolean, output: string) => queueOwnership("pf-acme", queueState(ok, output));
+    expect(owner(false, '✘ [ERROR] Queue "pf-acme-events" does not exist. To create it, run: ...')).toMatchObject({
+      action: "create",
+      ok: true,
+    });
+    expect(owner(true, info([]))).toMatchObject({ action: "claim", ok: true });
+    expect(owner(true, info(["worker:pf-acme"]))).toMatchObject({ action: "reuse", ok: true });
+    expect(owner(true, info(["worker:pf-acme", "worker:pf-globex"]))).toMatchObject({
       ok: false,
       reason: "consumed by pf-globex",
     });
-    expect(queueConsumers('Consumers:\n  worker: pf-acme\n  {"script_name": "pf-globex"}')).toEqual([
-      "pf-acme",
-      "pf-globex",
-    ]);
+    // A producer is not a consumer; a consumer of another kind is never this instance's Worker.
+    expect(queueConsumers(info(["worker:pf-acme"]))).toEqual(["pf-acme"]);
+    expect(owner(true, `${info(["HTTP Pull Consumer."])}\nPull messages using:\ncurl ...`)).toMatchObject({
+      ok: false,
+    });
+    // What cannot be read is refused, not taken for a queue without consumers.
+    expect(owner(false, "Authentication error [code: 10000]")).toMatchObject({
+      ok: false,
+      reason: "cannot read the queue",
+    });
+    expect(owner(true, "something else")).toMatchObject({ ok: false });
+    expect(owner(true, info([], 1))).toMatchObject({ ok: false });
   });
 });
 
