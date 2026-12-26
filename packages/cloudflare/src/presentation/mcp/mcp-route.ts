@@ -8,6 +8,7 @@ import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import { createRequestAccess } from "../http/access-control";
 import { callerAddress, limitRate } from "../http/request-guards";
+import { bodyCutOff } from "../http/request-limits";
 import { executeMcpTool } from "./mcp-executor";
 import { findUserById } from "../../infrastructure/database/repositories/lookups";
 import { hasDatabase } from "../../infrastructure/database/database";
@@ -77,6 +78,8 @@ export async function handleMcpRequest(request: Request, env: Env): Promise<Resp
   try {
     message = await request.json();
   } catch {
+    const cut = bodyCutOff(request);
+    if (cut) throw cut;
     return reply(400, rpcError(null, rpcErrors.parse, "Parse error"));
   }
 

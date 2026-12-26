@@ -114,7 +114,61 @@ describe("handleGenericWebhookUseCase", () => {
     expect(events).toHaveLength(0);
   });
 
-  it("accepts a legacy project-id URL only with the token of one of the project's enabled endpoints", async () => {
+  it("reads the body only after the token is checked", async () => {
+    const endpoint: WebhookEndpointRecord = {
+      id: "endpoint_1",
+      project_id: "project_1",
+      name: "Support",
+      secret_hash: "hash",
+      mapping_json: null,
+      enabled: 1,
+    };
+    const refused = createPorts(endpoint, { tokenValid: false });
+    const unread = vi.fn(async () => ({ title: "Never read" }));
+    await expect(
+      handleGenericWebhookUseCase(
+        { endpointOrProjectId: "endpoint_1", token: "wrong", payload: unread },
+        refused.ports,
+      ),
+    ).rejects.toEqual(new ApplicationError("invalid_webhook_token", 401));
+    expect(unread).not.toHaveBeenCalled();
+
+    const { ports, tasks } = createPorts(endpoint);
+    const read = vi.fn(async () => ({ title: "Read after the token" }));
+    await handleGenericWebhookUseCase(
+      { endpointOrProjectId: "endpoint_1", token: "secret-token", payload: read },
+      ports,
+    );
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(tasks).toContainEqual(expect.objectContaining({ title: "Read after the token" }));
+  });
+
+  it("refuses a legacy project-id URL unless project URLs are allowed, without looking the project up", async () => {
+    const legacyEndpoint: WebhookEndpointRecord = {
+      id: "endpoint_legacy",
+      project_id: "prj_launch",
+      name: "Legacy",
+      secret_hash: "hash",
+      mapping_json: null,
+      enabled: 1,
+    };
+    const { ports, tasks, events } = createPorts(null, { projectEndpoints: [legacyEndpoint] });
+
+    for (const allowProjectUrls of [undefined, false]) {
+      await expect(
+        handleGenericWebhookUseCase(
+          { endpointOrProjectId: "prj_launch", token: "secret-token", payload: { title: "x" }, allowProjectUrls },
+          ports,
+        ),
+      ).rejects.toEqual(new ApplicationError("invalid_webhook_token", 401));
+    }
+    expect(ports.webhookEndpoints.listByProjectId).not.toHaveBeenCalled();
+    expect(ports.tokens.verify).not.toHaveBeenCalled();
+    expect(tasks).toHaveLength(0);
+    expect(events).toHaveLength(0);
+  });
+
+  it("accepts an allowed legacy project-id URL only with the token of one of the project's enabled endpoints", async () => {
     const legacyEndpoint: WebhookEndpointRecord = {
       id: "endpoint_legacy",
       project_id: "prj_launch",
@@ -130,6 +184,7 @@ describe("handleGenericWebhookUseCase", () => {
         endpointOrProjectId: "prj_launch",
         token: "secret-token",
         payload: { title: "Legacy webhook task", priority: "high" },
+        allowProjectUrls: true,
       },
       ports,
     );
@@ -140,17 +195,20 @@ describe("handleGenericWebhookUseCase", () => {
     );
   });
 
-  it("refuses a legacy project-id URL without a token, so the legacy path never skips authentication", async () => {
+  it("refuses an allowed legacy project-id URL without a token, so the legacy path never skips authentication", async () => {
     const { ports, tasks, events } = createPorts(null);
 
     await expect(
-      handleGenericWebhookUseCase({ endpointOrProjectId: "prj_launch", token: null, payload: { title: "x" } }, ports),
+      handleGenericWebhookUseCase(
+        { endpointOrProjectId: "prj_launch", token: null, payload: { title: "x" }, allowProjectUrls: true },
+        ports,
+      ),
     ).rejects.toEqual(new ApplicationError("invalid_webhook_token", 401));
     expect(tasks).toHaveLength(0);
     expect(events).toHaveLength(0);
   });
 
-  it("refuses a legacy project-id URL whose token matches no enabled endpoint", async () => {
+  it("refuses an allowed legacy project-id URL whose token matches no enabled endpoint", async () => {
     const disabled: WebhookEndpointRecord = {
       id: "endpoint_off",
       project_id: "prj_launch",
@@ -163,7 +221,7 @@ describe("handleGenericWebhookUseCase", () => {
 
     await expect(
       handleGenericWebhookUseCase(
-        { endpointOrProjectId: "prj_launch", token: "secret-token", payload: { title: "x" } },
+        { endpointOrProjectId: "prj_launch", token: "secret-token", payload: { title: "x" }, allowProjectUrls: true },
         ports,
       ),
     ).rejects.toEqual(new ApplicationError("invalid_webhook_token", 401));

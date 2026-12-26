@@ -16,9 +16,19 @@ export function maxBodyBytes(path: string): number {
   return 4 * mebibyte;
 }
 
+const cutOff = new WeakMap<Request, ApplicationError>();
+
+/**
+ * The 413 of a request whose body ran past its limit while it was read, if it did: the reader may have turned that
+ * error into another one (broken JSON, an empty body), but the answer is still 413.
+ */
+export const bodyCutOff = (request: Request): ApplicationError | undefined => cutOff.get(request);
+
 /**
  * The request, refused (413) when its body is larger than `limit`. The size is the declared one, which HTTP holds
- * the sender to; a body sent without one (chunked) is read here, and no further than the limit.
+ * the sender to. A body sent without one (chunked) is not read here, before the caller is known: it is counted as
+ * the route reads it, and the read fails with 413 past the limit. Only its first chunk is awaited, so that an empty
+ * body is dropped.
  */
 export async function withLimitedBody(request: Request, limit: number): Promise<Request> {
   const tooLarge = () => new ApplicationError("request_too_large", 413, { limit });
@@ -26,19 +36,29 @@ export async function withLimitedBody(request: Request, limit: number): Promise<
   if (declared !== null && Number(declared) > limit) throw tooLarge();
   if (declared !== null || !request.body) return request;
 
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  const reader = request.body.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel();
-      throw tooLarge();
-    }
-    chunks.push(value);
-  }
   const { method, headers, url } = request;
-  return new Request(url, { method, headers, body: size ? new Blob(chunks as BlobPart[]) : undefined });
+  const reader = request.body.getReader();
+  const first = await reader.read();
+  if (first.done) return new Request(url, { method, headers });
+
+  let next: Uint8Array | undefined = first.value;
+  let size = 0;
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const chunk = next ?? (await reader.read()).value;
+      next = undefined;
+      if (!chunk) return controller.close();
+      size += chunk.byteLength;
+      if (size > limit) {
+        const error = tooLarge();
+        cutOff.set(limited, error);
+        await reader.cancel();
+        return controller.error(error);
+      }
+      controller.enqueue(chunk);
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+  const limited = new Request(url, { method, headers, body, duplex: "half" } as RequestInit);
+  return limited;
 }

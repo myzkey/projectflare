@@ -49,7 +49,7 @@ EdgeEver から引き継がない点（調査で分かった落とし穴）:
 - 認証は失敗時に拒否する（fail closed）。Access の身元が取れない要求は、`development` 以外では `401 unauthenticated`。`local@example.com` へのフォールバックは開発モード限定。
 - `ACCESS_TEAM_DOMAIN` と `ACCESS_AUD` を設定すると、`Cf-Access-Jwt-Assertion` を Access の公開鍵（`/cdn-cgi/access/certs`、10 分キャッシュ）で RS256 検証し、`aud`・`iss`・`exp` を確認する。設定後はヘッダーのメールアドレスを信用しない（workers.dev 経由での偽装対策）。
 - GitHub Webhook: `GITHUB_WEBHOOK_SECRET` が無い場合、開発モード以外では `503 github_webhook_secret_not_configured`。不正な JSON は `400`。
-- 汎用 Webhook の旧 URL（`/api/webhooks/generic/<projectId>`）: プロジェクトの有効なエンドポイントのいずれかのトークンが一致した場合だけ受け付ける。トークンが無い場合とプロジェクトが無い場合はどちらも `401` で、存在を推測させない。ハッシュ比較は定数時間。
+- 汎用 Webhook の旧 URL（`/api/webhooks/generic/<projectId>`）: 既定では無効で、常に `401 invalid_webhook_token`。変数 `GENERIC_WEBHOOK_PROJECT_URLS=true` のときだけ、プロジェクトの有効なエンドポイントのいずれかのトークンが一致した場合に受け付ける。トークンが無い場合とプロジェクトが無い場合はどちらも `401` で、存在を推測させない。ハッシュ比較は定数時間。
 - データ分離: タスク依存関係は同じプロジェクトのタスク同士に限る。カテゴリ・マイルストーンの ID は、そのプロジェクトのものか検査する。
 - MCP・Webhook・プラグインの認可: フェーズ3・6で、すべて `RequestAccess` と use case を通す（下記）。
 

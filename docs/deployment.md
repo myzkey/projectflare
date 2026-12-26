@@ -39,6 +39,8 @@ wrangler secret put GITHUB_WEBHOOK_SECRET
 
 Local development (`AUTH_MODE=development`, set by `pnpm dev`) can omit this secret.
 
+Generic webhooks are posted to `/api/webhooks/generic/<endpointId>`. The legacy URL that names a project instead (`/api/webhooks/generic/<projectId>`, from older versions) answers `401 invalid_webhook_token` unless the Worker variable `GENERIC_WEBHOOK_PROJECT_URLS` is `true`; set it only while senders of that URL are moved to their endpoint URL.
+
 ## Migrate And Deploy
 
 Apply remote D1 migrations and deploy:

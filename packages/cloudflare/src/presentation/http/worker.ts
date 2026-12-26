@@ -156,7 +156,7 @@ import { systemUpdateRoutes } from "./system-update-routes";
 import { htmlResponse, json, jsonError } from "./responses";
 import { listGitHubEvents } from "../../infrastructure/database/repositories/lookups";
 import { withAudit } from "./route-audit";
-import { maxBodyBytes, withLimitedBody } from "./request-limits";
+import { bodyCutOff, maxBodyBytes, withLimitedBody } from "./request-limits";
 import { hasDatabase, withDatabase } from "../../infrastructure/database/database";
 import { readJsonObject, readOptionalJsonObject } from "./request-body";
 
@@ -216,8 +216,9 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
   const url = new URL(incoming.url);
   const path = url.pathname;
 
+  let request = incoming;
   try {
-    const request = await withLimitedBody(incoming, maxBodyBytes(path));
+    request = await withLimitedBody(incoming, maxBodyBytes(path));
     // Backups and restores, with the provisioning secret (docs/backup.md): a restore runs before provisioning.
     if (isBackupPath(path)) return await backupRoute(request, env, url);
     // A managed instance answers nothing but its health and provisioning until it is set up and provisioned.
@@ -254,6 +255,10 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
     // Routes that do not use the signed-in user: they check a signature or token of their own.
     if (request.method === "POST" && path === "/api/github/webhook") {
       await limitRate(request, env, `github:${callerAddress(request)}`);
+      // Without a secret the integration is off: refused before the body or the database is read.
+      if (!env.GITHUB_WEBHOOK_SECRET && !isDevelopmentMode(env)) {
+        return jsonError("github_webhook_secret_not_configured", 503);
+      }
       // Read-only: refused with 503, so the sender delivers it again later (docs/limits.md).
       await requireWritable(env);
       return json(await handleGitHubWebhook(request, env), 202);
@@ -281,6 +286,9 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
       return apiHandlers[route]({ request, env, access, params, url });
     });
   } catch (error) {
+    // A chunked body past its limit, whatever error its reader made of it.
+    const cut = bodyCutOff(request);
+    if (cut) return jsonError(cut.code, cut.status, cut.details);
     if (error instanceof ApplicationError) return jsonError(error.code, error.status, error.details);
     // The details stay in the log (they can describe the database); the answer gives an id to find them by. The
     // JSON line holds no URL query, body or header: only what finds the failure.
@@ -1115,15 +1123,15 @@ function webhookContext(eventId: string) {
 }
 
 async function handleGenericWebhook(request: Request, env: Env, projectId: string) {
-  const payload = await readJsonObject<Record<string, unknown>>(request);
-
   try {
     return await handleGenericWebhookUseCase(
       {
         endpointOrProjectId: projectId,
         token: bearerTokenFromRequest(request),
-        payload,
+        // Read once the token is checked: the body of a sender without a valid token is never parsed.
+        payload: () => readJsonObject<Record<string, unknown>>(request),
         idempotencyKey: request.headers.get("idempotency-key"),
+        allowProjectUrls: env.GENERIC_WEBHOOK_PROJECT_URLS?.trim() === "true",
       },
       createGenericWebhookPorts(env, (input) =>
         createTask(
