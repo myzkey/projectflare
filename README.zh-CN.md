@@ -135,6 +135,8 @@ D1、R2、Queues、Access、secrets、迁移和部署命令请参见 [部署](./
 
 ProjectFlare 会读取 `title`、`description`、`priority`（`low`、`medium`、`high`、`urgent`）、`dueDate`（或 `due_on`）、`source` 和 `externalUrl`（或 `external_url`）。完整的 payload 会随 Webhook 事件一起保存。
 
+旧版本还接受带有项目某个端点 token 的 `/api/webhooks/generic/:projectId`。该 URL 默认关闭（返回 `401 invalid_webhook_token`）；请把这类发送方改为使用端点的 URL，或设置 Worker 变量 `GENERIC_WEBHOOK_PROJECT_URLS=true` 以继续接受。
+
 ## 非目标
 
 ProjectFlare 有意避免成为 Jira、Linear、Notion 或 Redmine 的完整克隆。优先目标是一个轻量的 Cloudflare 原生基础，以较低的运维负担连接任务、GitHub、Wiki 笔记、甘特图规划、Webhook 接入和 AI agent。

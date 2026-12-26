@@ -135,6 +135,8 @@ D1、R2、Queues、Access、secrets、migration、deploy command は [デプロ�
 
 読み取る項目は `title`、`description`、`priority`（`low`、`medium`、`high`、`urgent`）、`dueDate`（または `due_on`）、`source`、`externalUrl`（または `external_url`）です。payload 全体は Webhook イベントとして保存されます。
 
+以前のバージョンでは、プロジェクトのいずれかのエンドポイントのトークンを付けた `/api/webhooks/generic/:projectId` も受け付けていました。この URL は既定で無効です（`401 invalid_webhook_token` を返します）。送信元をエンドポイントの URL に移すか、受け付け続ける場合は Worker の変数 `GENERIC_WEBHOOK_PROJECT_URLS=true` を設定してください。
+
 ## 作らないもの
 
 Jira、Linear、Notion、Redmine の完全代替は目指しません。ProjectFlare は、機能量よりも「Cloudflare だけで運用できる軽さ」と「タスク、GitHub、Webhook、Wiki、ガント、AIエージェントをつなぐレイヤー」であることを優先します。

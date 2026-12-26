@@ -135,6 +135,8 @@ Exemple :
 
 ProjectFlare lit `title`, `description`, `priority` (`low`, `medium`, `high`, `urgent`), `dueDate` (ou `due_on`), `source` et `externalUrl` (ou `external_url`). Le payload complet est conservé avec l’événement webhook.
 
+Les versions précédentes acceptaient aussi `/api/webhooks/generic/:projectId` avec le token de l’un des endpoints du projet. Cette URL est désactivée par défaut (`401 invalid_webhook_token`) : faites passer ces expéditeurs à l’URL de leur endpoint, ou définissez la variable du Worker `GENERIC_WEBHOOK_PROJECT_URLS=true` pour continuer à l’accepter.
+
 ## Hors périmètre
 
 ProjectFlare évite délibérément de devenir un clone complet de Jira, Linear, Notion ou Redmine. La priorité est une base légère et native Cloudflare qui relie tâches, GitHub, notes wiki, planification Gantt, entrées webhook et agents IA avec une faible charge d’exploitation.
