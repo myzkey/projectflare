@@ -163,6 +163,12 @@ export type InstalledPluginsTable = {
   updated_at: Generated<string>;
 };
 
+export type InstanceIdentityTable = {
+  id: string;
+  instance_id: string;
+  claimed_at: string;
+};
+
 export type InstanceSettingsTable = {
   id: string;
   limits_json: Generated<string>;
@@ -585,6 +591,7 @@ export type Database = {
   github_repositories: GithubRepositoriesTable;
   inbox_notifications: InboxNotificationsTable;
   installed_plugins: InstalledPluginsTable;
+  instance_identity: InstanceIdentityTable;
   instance_settings: InstanceSettingsTable;
   notification_channels: NotificationChannelsTable;
   notifications: NotificationsTable;
@@ -624,6 +631,6 @@ export type Database = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0028_instance_settings.sql",
-  postgres: "0020_instance_settings.sql",
+  sqlite: "0029_instance_identity.sql",
+  postgres: "0021_instance_identity.sql",
 } as const;
