@@ -4,10 +4,11 @@ import { createD1UserRepository } from "../../database/repositories/user-reposit
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { createD1AuditLog } from "../../database/repositories/audit-log-repository";
 import { database, hasDatabase } from "../../database/database";
-import { accessHalfConfigured, accessMode, type Env, isDevelopmentMode } from "../env";
+import { accessHalfConfigured, accessMode, type Env, isDevelopmentMode, isManagedMode } from "../env";
 import { findLearnedAccessConfig, learnAccessConfig } from "../../database/repositories/access-settings-repository";
 import { type AccessIdentity, accessConfigClaimedBy, accessJwtConfig, verifyAccessJwt } from "./access-jwt";
 import { stableId } from "../ids";
+import { signInManaged } from "./managed-user";
 
 export type AccessUser = {
   id: string;
@@ -92,6 +93,8 @@ export async function currentAccessMode(env: Env): Promise<ReturnType<typeof acc
 }
 
 async function signIn(request: Request, env: Env): Promise<AccessUser> {
+  // A managed instance signs in with its identity provider only: never Access, its learning or the local user.
+  if (isManagedMode(env)) return signInManaged(request, env);
   const identity = await accessIdentity(request, env);
   // Never fall back to the local user on a deployed Worker: that would make everyone an owner.
   if (!identity && !isDevelopmentMode(env)) {

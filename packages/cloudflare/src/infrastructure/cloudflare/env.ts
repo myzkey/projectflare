@@ -22,9 +22,23 @@ export type Env = {
   /**
    * "access" (the default) signs users in only through Cloudflare Access and refuses requests without it.
    * "development" lets a request without Access act as a local owner, and lets webhooks skip their secrets:
-   * set it only for `wrangler dev` and tests, never on a deployed Worker.
+   * set it only for `wrangler dev` and tests, never on a deployed Worker. "managed" signs people in with an OIDC ID
+   * token instead of Access (see MANAGED_INSTANCE_ID).
    */
   AUTH_MODE?: string;
+  /**
+   * Managed mode (AUTH_MODE "managed", docs/adr/0001-managed-mode-authentication.md): people sign in with an OIDC ID
+   * token of the identity provider below. All five are required: with one missing, every request is refused.
+   */
+  MANAGED_INSTANCE_ID?: string;
+  /** The issuer (an https:// URL), compared exactly with the token's `iss`. */
+  OIDC_ISSUER?: string;
+  /** The audience (client id) the token must name in `aud`. */
+  OIDC_AUDIENCE?: string;
+  /** Where the issuer's signing keys are (an https:// JWKS URL). */
+  OIDC_JWKS_URL?: string;
+  /** The control plane's secret for the provisioning endpoints: never a customer's credential. */
+  PROVISIONING_SECRET?: string;
   /** Cloudflare Access team domain (e.g. "acme.cloudflareaccess.com"); with ACCESS_AUD, Access JWTs are verified. */
   ACCESS_TEAM_DOMAIN?: string;
   /** The Application Audience (AUD) tag of the Access application in front of this Worker. */
@@ -93,5 +107,33 @@ export function accessHalfConfigured(env: Pick<Env, "ACCESS_TEAM_DOMAIN" | "ACCE
  * an owner.
  */
 export function isDevelopmentMode(env: Pick<Env, "AUTH_MODE" | "BUILD_ID" | "CF_VERSION_METADATA">): boolean {
+  // "development" only: managed mode, or any other value, never falls back to the local user.
   return env.AUTH_MODE === "development" && !env.BUILD_ID && !env.CF_VERSION_METADATA?.id;
+}
+
+export type ManagedAuthConfig = { instanceId: string; issuer: string; audience: string; jwksUrl: string };
+
+/** An instance a control plane runs: signed in with OIDC ID tokens, never through Access or the development user. */
+export function isManagedMode(env: Pick<Env, "AUTH_MODE">): boolean {
+  return env.AUTH_MODE?.trim() === "managed";
+}
+
+const httpsUrl = (value: string | undefined) => {
+  const text = value?.trim();
+  if (!text) return null;
+  try {
+    return new URL(text).protocol === "https:" ? text : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Managed mode's settings, or null when one is missing or not an https URL (then nobody can sign in). */
+export function managedAuthConfig(env: Env): ManagedAuthConfig | null {
+  const instanceId = env.MANAGED_INSTANCE_ID?.trim();
+  const issuer = httpsUrl(env.OIDC_ISSUER);
+  const audience = env.OIDC_AUDIENCE?.trim();
+  const jwksUrl = httpsUrl(env.OIDC_JWKS_URL);
+  if (!instanceId || !issuer || !audience || !jwksUrl || !env.PROVISIONING_SECRET?.trim()) return null;
+  return { instanceId, issuer, audience, jwksUrl };
 }

@@ -1,6 +1,7 @@
 import { latestMigration } from "../../infrastructure/database/repositories/lookups";
-import { accessMode, type Env, isDevelopmentMode } from "../../infrastructure/cloudflare/env";
+import { accessMode, type Env, isDevelopmentMode, isManagedMode } from "../../infrastructure/cloudflare/env";
 import { currentAccessMode } from "../../infrastructure/cloudflare/identity/access-user";
+import { managedStatus } from "../../infrastructure/cloudflare/identity/managed-user";
 import { hasDatabase, usesPostgres } from "../../infrastructure/database/database";
 import { json } from "./responses";
 
@@ -10,14 +11,17 @@ import { json } from "./responses";
  */
 export async function healthResponse(env: Env): Promise<Response> {
   // A database that is not ready answers below; the variables alone still say how sign-in is set up.
-  const access = isDevelopmentMode(env) ? null : await currentAccessMode(env).catch(() => accessMode(env));
+  const managed = isManagedMode(env);
+  const access = isDevelopmentMode(env) || managed ? null : await currentAccessMode(env).catch(() => accessMode(env));
   const base = {
     service: "projectflare",
     version: env.APP_VERSION ?? "dev",
     build: env.BUILD_ID ?? null,
     channel: env.UPDATE_CHANNEL ?? null,
     deployedAt: env.CF_VERSION_METADATA?.timestamp ?? null,
-    authMode: isDevelopmentMode(env) ? "development" : "access",
+    authMode: managed ? "managed" : isDevelopmentMode(env) ? "development" : "access",
+    // Managed mode: whether its settings are complete and its owner provisioned (it answers nothing else until then).
+    ...(managed ? { managed: await managedStatus(env) } : {}),
     // "unconfigured" until ACCESS_TEAM_DOMAIN and ACCESS_AUD (or ACCESS_TRUST_HEADERS) are set or the Access
     // application is learned from the first sign-in ("learned").
     access,

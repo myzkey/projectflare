@@ -72,8 +72,13 @@ import { processOutbox, redeliverOutbox } from "../automation/task-flow";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
 import { createUserUseCasePorts } from "../../infrastructure/database/repositories/user-repository";
 import { createWebhookEndpointUseCasePorts } from "../../infrastructure/database/repositories/webhook-endpoint-repository";
-import { type Env, isDevelopmentMode } from "../../infrastructure/cloudflare/env";
+import { type Env, isDevelopmentMode, isManagedMode } from "../../infrastructure/cloudflare/env";
 import { type AccessUser, getOrCreateAccessUser } from "../../infrastructure/cloudflare/identity/access-user";
+import {
+  linkIdentity,
+  provisionInstance,
+  requireManagedReady,
+} from "../../infrastructure/cloudflare/identity/managed-user";
 import { missingAssetsPage } from "../ui/missing-assets";
 import {
   type ApiRoute,
@@ -185,6 +190,17 @@ async function handleFetch(incoming: Request, env: Env): Promise<Response> {
 
   try {
     const request = await withLimitedBody(incoming, maxBodyBytes(path));
+    // A managed instance answers nothing but its health and provisioning until it is set up and provisioned.
+    if (isManagedMode(env) && (path === "/mcp" || path.startsWith("/api/"))) {
+      // The control plane's endpoints, with a secret of their own (docs/adr/0001-managed-mode-authentication.md).
+      if (request.method === "POST" && (path === "/api/system/provision" || path === "/api/system/identities")) {
+        await limitRate(request, env, `system:${callerAddress(request)}`);
+        return json(
+          path.endsWith("/provision") ? await provisionInstance(request, env) : await linkIdentity(request, env),
+        );
+      }
+      if (path !== "/api/health") await requireManagedReady(env);
+    }
     // Awaited, so an unexpected error is answered below like any other.
     if (path === "/mcp") return await handleMcpRequest(request, env);
     if (!path.startsWith("/api/")) {
