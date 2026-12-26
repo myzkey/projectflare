@@ -559,6 +559,10 @@ async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: E
       await handleQueueMessage(env, message.body);
       message.ack();
     } catch (error) {
+      if (error instanceof WebhookEventBusy) {
+        message.retry({ delaySeconds: Math.min(300, 15 * 2 ** message.attempts) });
+        continue;
+      }
       const reason = error instanceof Error ? error.message : String(error);
       console.error(`queue message ${message.id} failed: ${reason}`);
       message.retry({
@@ -598,6 +602,13 @@ function checkQueueMessage(body: ProjectFlareQueueMessage) {
 }
 
 /** A message from another version of the Worker (its type is not one this version handles). */
+/** Another consumer is handling the GitHub event: retried later, not recorded as a failure. */
+class WebhookEventBusy extends Error {
+  constructor(eventId: string) {
+    super(`webhook event ${eventId} is being processed`);
+  }
+}
+
 class UnknownQueueMessage extends Error {
   constructor(type: string) {
     super(`unknown queue message type: ${type}`);
@@ -1042,7 +1053,12 @@ async function handleGitHubWebhook(request: Request, env: Env) {
  * message holds at most 128 KB): the consumer reads the payload from webhook_events.
  */
 async function sendGitHubEvent(env: Env, message: GitHubQueueMessage) {
-  if (!env.PROJECTFLARE_QUEUE) return processGitHubQueueMessage(env, message);
+  if (!env.PROJECTFLARE_QUEUE) {
+    // Handled at once: another request handling the same event finishes it.
+    return processGitHubQueueMessage(env, message).catch((error: unknown) => {
+      if (!(error instanceof WebhookEventBusy)) throw error;
+    });
+  }
   try {
     await env.PROJECTFLARE_QUEUE.send(message);
   } catch (error) {
@@ -1070,6 +1086,13 @@ async function processGitHubQueueMessage(env: Env, message: GitHubQueueMessage) 
   // Messages sent before payloads stayed in the database carry theirs.
   const payload = message.payload ?? (event ? (JSON.parse(event.payload_json) as GitHubWebhookPayload) : null);
   if (!payload) return;
+  // One consumer at a time: a redelivery of an event still queued sends a second message, and two consumers must
+  // not handle it together. The one that does not get it is retried, and then finds it finished (or free again).
+  if (event && !(await events.claim(message.eventId))) {
+    const now = await events.find(message.eventId);
+    if (!now || finishedWebhookStatuses.includes(now.status)) return;
+    throw new WebhookEventBusy(message.eventId);
+  }
   try {
     await processGitHubWebhookUseCase(
       {

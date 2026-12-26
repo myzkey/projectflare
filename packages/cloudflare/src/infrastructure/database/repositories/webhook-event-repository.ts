@@ -38,9 +38,19 @@ export const genericWebhookEventType = "generic.task.create";
 /** Finished: a repeat of the same delivery does nothing. */
 export const finishedWebhookStatuses = ["processed", "skipped"];
 
+/** Not finished and not being handled: a consumer may take it (`received` is the status of rows before 0023). */
+export const claimableWebhookStatuses = ["queued", "failed", "received"];
+
+/**
+ * How long a consumer holds an event it took (`processing`). Past it the event may be taken again, so one whose
+ * consumer died is not stuck. Shorter than the queue's retries of a message that found the event taken
+ * (30 s, doubling, at most 300 s, 5 times), so the last of them finds it free.
+ */
+export const webhookEventLeaseMs = 5 * 60 * 1000;
+
 /**
  * Webhook events (GitHub, generic endpoints), each kept once per sender's id within its source and scope:
- * statuses queued → processed / skipped / failed (with the error).
+ * statuses queued → processing (a GitHub consumer took it) → processed / skipped / failed (with the error).
  */
 export function createWebhookEventRepository(env: Env) {
   const db = () => database(env).db;
@@ -96,9 +106,37 @@ export function createWebhookEventRepository(env: Env) {
         .executeTakeFirst()) as WebhookEventRow | undefined;
       return { event: earlier ?? null, repeat: true };
     },
+    /** Queued again; not one a consumer is handling (it keeps its claim) or one already finished. */
     async markQueued(id: string) {
       if (!hasDatabase(env)) return;
-      await db().updateTable("webhook_events").set({ status: "queued", error: null }).where("id", "=", id).execute();
+      await db()
+        .updateTable("webhook_events")
+        .set({ status: "queued", error: null })
+        .where("id", "=", id)
+        .where("status", "in", claimableWebhookStatuses)
+        .execute();
+    },
+    /**
+     * Takes the event for one consumer, in one conditional UPDATE: true for the one that changed the row, false
+     * when it is finished or another consumer holds it (and its lease has not run out). While `processing`,
+     * `processed_at` is when it was taken; finishing or failing sets it again. Without a database: always true.
+     */
+    async claim(id: string, now = new Date()): Promise<boolean> {
+      if (!hasDatabase(env)) return true;
+      const expired = sqlNow(new Date(now.getTime() - webhookEventLeaseMs));
+      const row = await db()
+        .updateTable("webhook_events")
+        .set({ status: "processing", processed_at: sqlNow(now) })
+        .where("id", "=", id)
+        .where((eb) =>
+          eb.or([
+            eb("status", "in", claimableWebhookStatuses),
+            eb.and([eb("status", "=", "processing"), eb("processed_at", "<", expired)]),
+          ]),
+        )
+        .returning("id")
+        .executeTakeFirst();
+      return Boolean(row);
     },
     async markFailed(id: string, error: string) {
       if (!hasDatabase(env)) return;
