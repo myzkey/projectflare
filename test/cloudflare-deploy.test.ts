@@ -1,4 +1,7 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { pendingMigrations } from "../scripts/db/migrate-postgres";
 import {
@@ -13,6 +16,8 @@ import {
   parseCreatedD1Id,
   readSettings,
   renderWranglerConfig,
+  secretArgsVariable,
+  wranglerInvocation,
 } from "../scripts/cloudflare/lib.ts";
 
 const template = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
@@ -252,6 +257,32 @@ describe("PostgreSQL deployments", () => {
       "[redacted]",
     ]);
     expect(argsForLog(["d1", "list", "--json"])).toEqual(["d1", "list", "--json"]);
+  });
+
+  it("hands the connection string to wrangler through the environment, never on a command line", () => {
+    const url = "postgres://app:not-a-real-password@192.0.2.10:5432/pf";
+    const preload = new URL("../scripts/cloudflare/wrangler-secret-args.cjs", import.meta.url).pathname;
+    const paths = { node: process.execPath, cli: "/repo/node_modules/wrangler/wrangler-dist/cli.js", preload };
+    expect(wranglerInvocation(["d1", "list"], [], paths)).toEqual({
+      command: "pnpm",
+      args: ["exec", "wrangler", "d1", "list"],
+    });
+    const invocation = wranglerInvocation(["hyperdrive", "create", "pf"], [`--connection-string=${url}`], paths);
+    expect(invocation.command).toBe(process.execPath);
+    expect(invocation.args).toEqual(["--no-warnings", "--require", preload, paths.cli, "hyperdrive", "create", "pf"]);
+    expect(invocation.args.join(" ")).not.toContain("not-a-real-password");
+
+    // The preload gives the process the arguments, and takes them out of the environment its children would get.
+    const folder = mkdtempSync(join(tmpdir(), "pf-secret-args-"));
+    const cli = join(folder, "cli.cjs");
+    writeFileSync(
+      cli,
+      `console.log(JSON.stringify([process.argv.slice(2), process.env.${secretArgsVariable} ?? null]));`,
+    );
+    const run = wranglerInvocation(["hyperdrive", "create", "pf"], [`--connection-string=${url}`], { ...paths, cli });
+    const result = spawnSync(run.command, run.args, { encoding: "utf8", env: { ...process.env, ...run.env } });
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual([["hyperdrive", "create", "pf", `--connection-string=${url}`], null]);
   });
 
   it("applies only the PostgreSQL migrations that have not run", () => {

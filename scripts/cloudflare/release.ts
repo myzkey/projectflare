@@ -141,7 +141,10 @@ export function tomlVars(text: string): Map<string, string> {
  * The release's wrangler.toml with what belongs to the installation: its [vars] (they win over the release's), and
  * tables the release does not have (e.g. an uncommented [[send_email]], or [[routes]]). Names and ids come in
  * through the settings read from the installation's file, as for any deploy. A table both have is the release's:
- * a binding the release adds or changes is never lost to an old copy.
+ * a binding the release adds or changes is never lost to an old copy. The top-level keys that the deploy script
+ * states unless the installation does (workers_dev, preview_urls, keep_vars: renderWranglerConfig in lib.ts), and a
+ * top-level route or routes, keep the installation's value, so that `workers_dev = false` still holds after an update
+ * from the app.
  */
 export function mergeSiteConfig(release: string, site: string): string {
   const releaseNames = new Set(tomlBlocks(release).map((block) => block.name));
@@ -159,5 +162,42 @@ export function mergeSiteConfig(release: string, site: string): string {
       .join("\n");
     merged = `${merged.trimEnd()}\n\n${table}`;
   }
-  return extra.length ? `${merged.trimEnd()}\n\n${extra.join("\n\n")}\n` : merged;
+  const withTables = extra.length ? `${merged.trimEnd()}\n\n${extra.join("\n\n")}\n` : merged;
+  return withOwnTopLevel(withTables, site);
+}
+
+/** The top-level keys the installation decides, when its wrangler.toml sets them (see mergeSiteConfig). */
+const ownTopLevelKey = /^\s*(workers_dev|preview_urls|keep_vars|routes?)\s*=/;
+
+/** The key an entry sets; `route` and `routes` are one setting (Wrangler takes one or the other). */
+const ownKey = (entry: string[]) => ownTopLevelKey.exec(entry[0] ?? "")?.[1]?.replace(/^route$/, "routes");
+
+/**
+ * The lines of a top-level block as entries: one line each, except an array (e.g. `routes = [`) that goes on over
+ * several lines until its brackets close.
+ */
+function topLevelEntries(lines: string[]): string[][] {
+  const entries: string[][] = [];
+  let open = 0;
+  for (const line of lines) {
+    if (open > 0) (entries.at(-1) as string[]).push(line);
+    else entries.push([line]);
+    const code = line.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, "").replace(/#.*$/, "");
+    open = Math.max(0, open + (code.match(/\[/g)?.length ?? 0) - (code.match(/\]/g)?.length ?? 0));
+  }
+  return entries;
+}
+
+/** The config with the installation's own entries for those keys, in place of any it has for the same keys. */
+function withOwnTopLevel(config: string, site: string): string {
+  const own = topLevelEntries(tomlBlocks(site)[0]?.lines ?? []).filter((entry) => ownKey(entry));
+  if (!own.length) return config;
+  const keys = new Set(own.map(ownKey));
+  const [top, ...tables] = tomlBlocks(config);
+  const kept = topLevelEntries(top?.lines ?? []).filter((entry) => !keys.has(ownKey(entry) ?? ""));
+  return [
+    ...own.flatMap(([first = "", ...rest]) => [first.trim(), ...rest]),
+    ...kept.flat(),
+    ...tables.map((block) => [block.header, ...block.lines].join("\n")),
+  ].join("\n");
 }
