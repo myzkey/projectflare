@@ -136,7 +136,7 @@ export type Holder =
   | { kind: "absent" }
   | { kind: "empty" }
   | { kind: "claimed"; instanceId: string }
-  | { kind: "unclaimed" }
+  | { kind: "unclaimed"; reason?: string }
   | { kind: "unknown"; reason: string };
 
 export type Ownership =
@@ -161,9 +161,45 @@ export function ownership(instanceId: string, holder: Holder, adopt = false): Ow
     case "unclaimed":
       return adopt
         ? { action: "claim", ok: true }
-        : { action: "refuse", ok: false, reason: "holds data but no instance claim (pass --adopt if it is this one)" };
+        : {
+            action: "refuse",
+            ok: false,
+            reason: holder.reason ?? "holds data but no instance claim (pass --adopt if it is this one)",
+          };
     default:
       return { action: "refuse", ok: false, reason: holder.reason };
+  }
+}
+
+/**
+ * Whether a Worker with this name exists, from `wrangler deployments list`: no answer is "not known", never "no",
+ * since a failed call (token, network, API) must not let apply replace a Worker it could not see.
+ */
+export function workerExists(ok: boolean, output: string): boolean | null {
+  if (ok) return true;
+  // The Workers API's "script not found".
+  return /\[code: 10007\]/.test(output) ? false : null;
+}
+
+/**
+ * Who an existing R2 bucket belongs to, from `wrangler r2 object get <bucket>/<marker> --remote --pipe`. Wrangler
+ * cannot list a bucket's objects, so a bucket without the marker is never taken for empty: it may hold another's
+ * files. Only Wrangler's "The specified key does not exist." means no marker; any other failure is not known.
+ */
+export function r2MarkerHolder(ok: boolean, output: string): Holder {
+  if (!ok) {
+    return /The specified key does not exist\./.test(output)
+      ? {
+          kind: "unclaimed",
+          reason: "exists without an instance claim and may hold objects (pass --adopt if it is this one)",
+        }
+      : { kind: "unknown", reason: "cannot read the R2 bucket's claim" };
+  }
+  try {
+    const instanceId = (JSON.parse(output) as { instanceId?: unknown }).instanceId;
+    return typeof instanceId === "string" && instanceId ? { kind: "claimed", instanceId } : { kind: "unclaimed" };
+  } catch {
+    return { kind: "unclaimed" };
   }
 }
 
@@ -171,7 +207,10 @@ export function ownership(instanceId: string, holder: Holder, adopt = false): Ow
  * A Worker that exists is replaced only when the database it would use is this instance's: otherwise the name could
  * be another customer's Worker.
  */
-export function workerOwnership(exists: boolean, database: Ownership): Ownership {
+export function workerOwnership(exists: boolean | null, database: Ownership): Ownership {
+  if (exists === null) {
+    return { action: "refuse", ok: false, reason: "cannot tell whether a Worker with this name exists" };
+  }
   if (!exists) return { action: "create", ok: true };
   if (database.ok && database.action === "reuse") return { action: "reuse", ok: true };
   return {
@@ -181,22 +220,47 @@ export function workerOwnership(exists: boolean, database: Ownership): Ownership
   };
 }
 
-/** A queue may be used when nothing consumes it, or only this instance's Worker does. */
-export function queueOwnership(worker: string, consumers: string[] | null): Ownership {
-  if (consumers === null) return { action: "create", ok: true };
-  const others = consumers.filter((name) => name !== worker);
-  return others.length
-    ? { action: "refuse", ok: false, reason: `consumed by ${others.join(", ")}` }
-    : { action: consumers.length ? "reuse" : "claim", ok: true };
+/** A queue as `wrangler queues info` shows it: absent, its consumers, or not known (the call failed). */
+export type QueueState =
+  | { kind: "absent" }
+  | { kind: "unknown"; reason: string }
+  | { kind: "present"; consumers: string[] };
+
+export function queueState(ok: boolean, output: string): QueueState {
+  if (!ok) {
+    return /Queue "[^"]*" does not exist/.test(output)
+      ? { kind: "absent" }
+      : { kind: "unknown", reason: "cannot read the queue" };
+  }
+  const consumers = queueConsumers(output);
+  return consumers ? { kind: "present", consumers } : { kind: "unknown", reason: "cannot read the queue's consumers" };
 }
 
-/** The Worker names in `wrangler queues info` output (its consumers), as far as they can be read. */
-export function queueConsumers(output: string): string[] {
-  const names = new Set<string>();
-  for (const match of output.matchAll(/(?:script|worker)(?:_name)?["']?\s*[:=]\s*["']?([a-z0-9][a-z0-9-]*)/gi)) {
-    names.add(match[1] as string);
-  }
-  return [...names];
+/** A queue may be used when nothing consumes it, or only this instance's Worker does. */
+export function queueOwnership(worker: string, state: QueueState): Ownership {
+  if (state.kind === "absent") return { action: "create", ok: true };
+  if (state.kind === "unknown") return { action: "refuse", ok: false, reason: state.reason };
+  const others = state.consumers.filter((name) => name !== worker);
+  return others.length
+    ? { action: "refuse", ok: false, reason: `consumed by ${others.join(", ")}` }
+    : { action: state.consumers.length ? "reuse" : "claim", ok: true };
+}
+
+/**
+ * The consumers in `wrangler queues info` output ("Number of Consumers: 2" and "Consumers: worker:pf-acme,..."): a
+ * Worker by its name, any other kind (an HTTP pull consumer, ...) as written, so it is never taken for this
+ * instance's Worker. Null when the output cannot be read, or lists fewer consumers than it counts.
+ */
+export function queueConsumers(output: string): string[] | null {
+  const count = /^Number of Consumers:\s*(\d+)\s*$/m.exec(output);
+  if (!count) return null;
+  const line = /^Consumers:(.*)$/m.exec(output)?.[1] ?? "";
+  const consumers = line
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => /^worker:([a-z0-9][a-z0-9-]*)$/i.exec(entry)?.[1] ?? entry);
+  return consumers.length >= Number(count[1]) ? consumers : null;
 }
 
 const toml = (value: string) => JSON.stringify(value);

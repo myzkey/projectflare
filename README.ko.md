@@ -135,6 +135,8 @@ D1, R2, Queues, Access, secrets, 마이그레이션, 배포 명령은 [배포](.
 
 ProjectFlare는 `title`, `description`, `priority`(`low`, `medium`, `high`, `urgent`), `dueDate`(또는 `due_on`), `source`, `externalUrl`(또는 `external_url`)을 읽습니다. payload 전체는 Webhook 이벤트와 함께 보관됩니다.
 
+이전 버전은 프로젝트 엔드포인트 중 하나의 토큰을 붙인 `/api/webhooks/generic/:projectId`도 받았습니다. 이 URL은 기본적으로 꺼져 있습니다(`401 invalid_webhook_token`). 이런 발신 측은 엔드포인트 URL로 옮기거나, 계속 받으려면 Worker 변수 `GENERIC_WEBHOOK_PROJECT_URLS=true`를 설정하세요.
+
 ## 비목표
 
 ProjectFlare는 Jira, Linear, Notion, Redmine의 완전한 복제품이 되는 것을 의도적으로 피합니다. 우선순위는 작업, GitHub, Wiki 노트, 간트 계획, Webhook 수신, AI 에이전트를 낮은 운영 부담으로 연결하는 가벼운 Cloudflare 네이티브 기반입니다.
