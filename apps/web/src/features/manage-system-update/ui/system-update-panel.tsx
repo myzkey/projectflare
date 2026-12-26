@@ -42,8 +42,16 @@ export function SystemUpdatePanel() {
           {t("help")}
         </Text>
         {overview && <Versions overview={overview} />}
-        {overview && !overview.hook_configured && <HookMissing />}
-        {overview?.active ? <Progress update={overview.active} /> : overview && <Actions overview={overview} />}
+        {overview?.managed_by ? (
+          <Text size="sm" tone="muted">
+            {t("managedByProvider")}
+          </Text>
+        ) : (
+          <>
+            {overview && !overview.hook_configured && <HookMissing />}
+            {overview?.active ? <Progress update={overview.active} /> : overview && <Actions overview={overview} />}
+          </>
+        )}
         {overview?.latest?.notes && <ReleaseNotes overview={overview} />}
       </Panel>
       {overview && <History updates={overview.updates} deployments={overview.deployments} />}

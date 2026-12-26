@@ -3,23 +3,31 @@
  * Run it in the source of the release the manifest names (its archive, installed and built):
  *
  *   node scripts/cloudflare/instance.ts plan  --manifest instance.json --result result.json
- *   node scripts/cloudflare/instance.ts apply --manifest instance.json --result result.json [--adopt]
+ *   node scripts/cloudflare/instance.ts apply --manifest instance.json --result result.json
+ *        [--operation-id <id>] [--adopt] [--rollback]
  *
- * `plan` only reads: it checks the manifest, the account and who owns each resource. `apply` runs the stages
- * validate → inspect → claim → deploy → secrets → provision → ready; each is safe to run again, so a failed run is
- * resumed by running it again. The result file is the machine-readable answer; it never holds a secret.
+ * `plan` only reads: it checks the manifest, the account, who owns each resource and whether the release may replace
+ * what runs. `apply` provisions a new instance or updates one (docs/updates.md, "Updates from a control plane"), in
+ * the stages validate → inspect → compatibility → claim → lock → backup → deploy → secrets → provision → ready; each
+ * is safe to run again, so a failed run is resumed by running it again with the same --operation-id. The result file
+ * is the machine-readable answer; it never holds a secret.
  * Wrangler is authenticated by CLOUDFLARE_API_TOKEN; secret values come from PROJECTFLARE_SECRET_<NAME>.
  */
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import pg from "pg";
 import {
+  compatibility,
   deployEnvironment,
   type Holder,
   type InstanceManifest,
   type InstanceResult,
+  isOperationId,
   lastStatementRows,
+  lockSql,
   overallStatus,
   ownership,
   type Ownership,
@@ -27,15 +35,19 @@ import {
   queueConsumers,
   queueOwnership,
   redact,
+  runsRelease,
   secretValues,
   siteConfig,
   type Stage,
   type StageName,
   stageNames,
+  timeTravelBookmark,
+  unlockSql,
+  unsupportedBindings,
   workerOwnership,
 } from "./instance-lib.ts";
-import { findD1Id, parseCreatedD1Id } from "./lib.ts";
-import { d1Rows, handOver, isMissingTable, sqlString } from "./release.ts";
+import { findD1Id, latestMigration, parseCreatedD1Id } from "./lib.ts";
+import { handOver, isMissingTable, sqlString } from "./release.ts";
 
 const command = process.argv[2];
 const arg = (name: string) => {
@@ -43,6 +55,8 @@ const arg = (name: string) => {
   return index > 0 ? (process.argv[index + 1] ?? null) : null;
 };
 const adopt = process.argv.includes("--adopt");
+const rollback = process.argv.includes("--rollback");
+const operationId = arg("operation-id") ?? `op_${randomUUID()}`;
 const resultPath = arg("result");
 const log = (message: string) => console.error(`[projectflare instance] ${message}`);
 
@@ -57,6 +71,9 @@ const result: InstanceResult = {
   resources: {},
   migration: null,
   versionId: null,
+  operationId,
+  compatibility: null,
+  backup: null,
   stages,
 };
 
@@ -104,27 +121,61 @@ const claimSql = (instanceId: string) =>
   `INSERT INTO instance_identity (id, instance_id, claimed_at) VALUES ('instance', ${sqlString(instanceId)}, ` +
   `${sqlString(new Date().toISOString())}) ON CONFLICT (id) DO NOTHING; SELECT instance_id FROM instance_identity`;
 
-/** Who the D1 database says it belongs to. */
-function d1Holder(manifest: InstanceManifest): { holder: Holder; id: string | null } {
-  const listed = wrangler(manifest, ["d1", "list", "--json"]);
-  if (!listed.ok) return { holder: { kind: "unknown", reason: "cannot list D1 databases" }, id: null };
-  const id = findD1Id(listed.output, manifest.resources.d1);
-  if (!id) return { holder: { kind: "absent" }, id: null };
-  const query = (sql: string) =>
-    wrangler(manifest, ["d1", "execute", manifest.resources.d1, "--remote", "--json", "--command", sql]);
-  const claimed = query("SELECT instance_id FROM instance_identity WHERE id = 'instance'");
-  if (claimed.ok) {
-    const [row] = d1Rows<{ instance_id: string }>(claimed.output) ?? [];
-    if (row) return { holder: { kind: "claimed", instanceId: row.instance_id }, id };
-  } else if (!isMissingTable(claimed.output)) {
-    return { holder: { kind: "unknown", reason: "cannot read the D1 database" }, id };
+type SqlAnswer<T> = { ok: true; rows: T[] } | { ok: false; missingTable: boolean };
+
+/** Runs SQL on the instance's database (D1 through wrangler, PostgreSQL directly); the last statement's rows. */
+async function query<T>(manifest: InstanceManifest, sql: string): Promise<SqlAnswer<T>> {
+  if (manifest.database === "postgres") {
+    const client = new pg.Client({ connectionString: postgresUrl() });
+    await client.connect();
+    try {
+      const answer = (await client.query(sql)) as unknown as pg.QueryResult | pg.QueryResult[];
+      const last = Array.isArray(answer) ? answer.at(-1) : answer;
+      return { ok: true, rows: (last?.rows ?? []) as T[] };
+    } catch (error) {
+      return { ok: false, missingTable: (error as { code?: string }).code === "42P01" };
+    } finally {
+      await client.end();
+    }
   }
-  const tables = query(
-    "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT IN ('d1_migrations', 'instance_identity')",
+  const run = wrangler(manifest, ["d1", "execute", manifest.resources.d1, "--remote", "--json", "--command", sql]);
+  const rows = run.ok ? lastStatementRows<T>(run.output) : null;
+  return rows ? { ok: true, rows } : { ok: false, missingTable: isMissingTable(run.output) };
+}
+
+function postgresUrl() {
+  const url = process.env.PROJECTFLARE_POSTGRES_URL?.trim();
+  if (!url) throw new Error("set PROJECTFLARE_POSTGRES_URL for an instance on PostgreSQL");
+  return url;
+}
+
+const ownTables = "('d1_migrations', 'schema_migrations', 'instance_identity', 'instance_operation_lock')";
+
+/** Who the database says it belongs to (its claim), or whether it is empty. */
+async function databaseHolder(manifest: InstanceManifest): Promise<{ holder: Holder; id: string | null }> {
+  let id: string | null = null;
+  if (manifest.database === "d1") {
+    const listed = wrangler(manifest, ["d1", "list", "--json"]);
+    if (!listed.ok) return { holder: { kind: "unknown", reason: "cannot list D1 databases" }, id: null };
+    id = findD1Id(listed.output, manifest.resources.d1);
+    if (!id) return { holder: { kind: "absent" }, id: null };
+  }
+  const claimed = await query<{ instance_id: string }>(
+    manifest,
+    "SELECT instance_id FROM instance_identity WHERE id = 'instance'",
   );
-  const [count] = (tables.ok ? d1Rows<{ n: number }>(tables.output) : null) ?? [];
-  if (!tables.ok) return { holder: { kind: "unknown", reason: "cannot read the D1 database" }, id };
-  return { holder: Number(count?.n ?? 0) === 0 ? { kind: "empty" } : { kind: "unclaimed" }, id };
+  if (claimed.ok && claimed.rows[0])
+    return { holder: { kind: "claimed", instanceId: claimed.rows[0].instance_id }, id };
+  if (!claimed.ok && !claimed.missingTable)
+    return { holder: { kind: "unknown", reason: "cannot read the database" }, id };
+  const tables = await query<{ n: number | string }>(
+    manifest,
+    manifest.database === "postgres"
+      ? `SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = 'public' AND table_name NOT IN ${ownTables}`
+      : `SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name NOT IN ${ownTables}`,
+  );
+  if (!tables.ok) return { holder: { kind: "unknown", reason: "cannot read the database" }, id };
+  return { holder: Number(tables.rows[0]?.n ?? 0) === 0 ? { kind: "empty" } : { kind: "unclaimed" }, id };
 }
 
 const markerKey = ".projectflare/instance.json";
@@ -151,12 +202,12 @@ function r2Holder(manifest: InstanceManifest): Holder {
   }
 }
 
-function inspect(manifest: InstanceManifest) {
+async function inspect(manifest: InstanceManifest) {
   const whoami = wrangler(manifest, ["whoami"]);
   if (!whoami.ok || !whoami.output.includes(manifest.accountId)) {
     throw new Error("wrangler is not authenticated for the manifest's account");
   }
-  const d1 = manifest.database === "d1" ? d1Holder(manifest) : { holder: { kind: "empty" } as Holder, id: null };
+  const d1 = await databaseHolder(manifest);
   const database = ownership(manifest.instanceId, d1.holder, adopt);
   const bucket = ownership(manifest.instanceId, r2Holder(manifest), adopt);
   const queues = Object.fromEntries(
@@ -177,33 +228,101 @@ function inspect(manifest: InstanceManifest) {
       `refused: ${refused.map(([name, decision]) => `${name} ${(decision as { reason: string }).reason}`).join("; ")}`,
     );
   }
-  return { plan, d1Id: d1.id };
+  return { plan, d1Id: d1.id, workerExists, databaseExists: d1.holder.kind !== "absent" };
+}
+
+const migrationsFolder = (manifest: InstanceManifest) =>
+  manifest.database === "postgres" ? "migrations-postgres" : "migrations";
+
+/** What runs now and what the database holds, against the release: refused before anything changes. */
+async function checkCompatibility(
+  manifest: InstanceManifest,
+  inspected: { workerExists: boolean; databaseExists: boolean },
+) {
+  const releaseToml = readFileSync("wrangler.toml", "utf8");
+  const unsupported = unsupportedBindings(releaseToml);
+  if (unsupported.length)
+    throw new Error(`the release needs bindings this script cannot provide: ${unsupported.join(", ")}`);
+  const health = inspected.workerExists
+    ? ((await fetch(`${manifest.url}/api/health`, { signal: AbortSignal.timeout(10_000) })
+        .then((response) => response.json())
+        .catch(() => null)) as { version?: string; build?: string | null } | null)
+    : null;
+  const applied = inspected.databaseExists
+    ? await query<{ name: string | null }>(
+        manifest,
+        `SELECT MAX(name) AS name FROM ${manifest.database === "postgres" ? "schema_migrations" : "d1_migrations"}`,
+      )
+    : null;
+  if (applied && !applied.ok && !applied.missingTable) throw new Error("cannot read the database's migrations");
+  const decision = compatibility(
+    {
+      workerExists: inspected.workerExists,
+      running: typeof health?.version === "string" ? { version: health.version, build: health.build ?? null } : null,
+      databaseMigration: applied?.ok ? (applied.rows[0]?.name ?? null) : null,
+      target: { ...manifest.release, migration: latestMigration(readdirSync(migrationsFolder(manifest))) },
+    },
+    { rollback },
+  );
+  result.compatibility = decision;
+  if (!decision.ok) throw new Error(decision.reason);
+  return decision;
+}
+
+/** One run at a time: an in-app update or another operation holding the lock refuses this one. */
+async function lock(manifest: InstanceManifest) {
+  const inApp = await query<{ n: number | string }>(
+    manifest,
+    "SELECT COUNT(*) AS n FROM system_updates WHERE active_lock = 'active'",
+  );
+  if (inApp.ok && Number(inApp.rows[0]?.n ?? 0) > 0) throw new Error("an update requested in the app is in progress");
+  const taken = await query<{ operation_id: string; expires_at: string }>(
+    manifest,
+    lockSql(operationId, "apply", new Date()),
+  );
+  if (!taken.ok) throw new Error("could not take the operation lock");
+  const holder = taken.rows.at(-1);
+  if (holder?.operation_id !== operationId) {
+    throw new Error(`operation ${holder?.operation_id ?? "unknown"} holds the lock until ${holder?.expires_at ?? "?"}`);
+  }
+  locked = manifest;
+}
+
+let locked: InstanceManifest | null = null;
+
+async function unlock() {
+  if (!locked) return;
+  const done = await query(locked, unlockSql(operationId)).catch(() => ({ ok: false }));
+  if (!done.ok) log(`could not free the operation lock; it expires by itself`);
+}
+
+/** A restore point before migrations: D1 Time Travel's bookmark; PostgreSQL's backups are its provider's. */
+function backup(manifest: InstanceManifest, databaseExisted: boolean) {
+  if (!databaseExisted) return skip("backup", "new database");
+  if (manifest.database === "postgres") {
+    result.backup = { kind: "external", note: "use the PostgreSQL provider's point-in-time recovery" };
+    return;
+  }
+  const info = wrangler(manifest, ["d1", "time-travel", "info", manifest.resources.d1, "--json"]);
+  const bookmark = info.ok ? timeTravelBookmark(info.output) : null;
+  if (!bookmark) throw new Error("could not read a D1 Time Travel bookmark before migrating");
+  result.backup = { kind: "d1_time_travel", bookmark };
 }
 
 /** Creates the D1 database if needed and claims it and the bucket for this instance, before anything else. */
-function claim(manifest: InstanceManifest, d1Id: string | null): string | null {
+async function claim(manifest: InstanceManifest, d1Id: string | null): Promise<string | null> {
   let id = d1Id;
-  if (manifest.database === "d1") {
-    if (!id) {
-      const created = wrangler(manifest, ["d1", "create", manifest.resources.d1]);
-      id =
-        parseCreatedD1Id(created.output) ??
-        findD1Id(wrangler(manifest, ["d1", "list", "--json"]).output, manifest.resources.d1);
-      if (!id) throw new Error("could not create the D1 database");
-    }
-    const claimed = wrangler(manifest, [
-      "d1",
-      "execute",
-      manifest.resources.d1,
-      "--remote",
-      "--json",
-      "--command",
-      claimSql(manifest.instanceId),
-    ]);
-    const rows = (claimed.ok ? lastStatementRows<{ instance_id: string }>(claimed.output) : null) ?? [];
-    // Another run may have claimed it a moment earlier: then it is not ours.
-    if (rows.at(-1)?.instance_id !== manifest.instanceId)
-      throw new Error("the D1 database was claimed by another instance");
+  if (manifest.database === "d1" && !id) {
+    const created = wrangler(manifest, ["d1", "create", manifest.resources.d1]);
+    id =
+      parseCreatedD1Id(created.output) ??
+      findD1Id(wrangler(manifest, ["d1", "list", "--json"]).output, manifest.resources.d1);
+    if (!id) throw new Error("could not create the D1 database");
+  }
+  const claimed = await query<{ instance_id: string }>(manifest, claimSql(manifest.instanceId));
+  // Another run may have claimed it a moment earlier: then it is not ours.
+  if (!claimed.ok || claimed.rows.at(-1)?.instance_id !== manifest.instanceId) {
+    throw new Error("the database was claimed by another instance");
   }
   const bucket = wrangler(manifest, ["r2", "bucket", "create", manifest.resources.r2]);
   if (!bucket.ok && !/already exists|already owned/i.test(bucket.output))
@@ -282,6 +401,25 @@ async function provision(manifest: InstanceManifest) {
   }
 }
 
+/**
+ * The deployed version, asked with the provisioning secret when the instance has one (diagnostics), else from the
+ * public health check: the run succeeds only when the release itself answers.
+ */
+async function deployedRelease(manifest: InstanceManifest) {
+  const secret = secrets.PROVISIONING_SECRET;
+  const response = await fetch(`${manifest.url}${secret ? "/api/system/diagnostics" : "/api/health"}`, {
+    headers: secret ? { authorization: `Bearer ${secret}` } : {},
+    signal: AbortSignal.timeout(10_000),
+  }).catch(() => null);
+  const answer = (await response?.json().catch(() => null)) as { version?: string; build?: string } | null;
+  if (!response?.ok || !runsRelease(answer, manifest.release)) {
+    throw new Error(
+      `the instance answers ${response?.status ?? "nothing"} with version ${answer?.version ?? "?"} (${answer?.build ?? "?"}), not ${manifest.release.tag}`,
+    );
+  }
+  return { checkedWith: secret ? "diagnostics" : "health" };
+}
+
 async function readiness(manifest: InstanceManifest) {
   // A new version can take a moment to answer everywhere.
   for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -300,6 +438,7 @@ async function main() {
   if (command !== "plan" && command !== "apply") throw new Error("usage: instance.ts plan|apply --manifest <file>");
   const manifestPath = arg("manifest");
   if (!manifestPath) throw new Error("--manifest is required");
+  if (!isOperationId(operationId)) throw new Error("--operation-id: 8–64 characters of A-Z, a-z, 0-9, _ and -");
   const manifest = await stage("validate", () => {
     const parsed = parseManifest(JSON.parse(readFileSync(manifestPath, "utf8")));
     if (command === "apply") secrets = secretValues(parsed, process.env);
@@ -308,20 +447,33 @@ async function main() {
   result.instanceId = manifest.instanceId;
   result.release = manifest.release;
   const inspected = await stage("inspect", () => inspect(manifest));
+  const decision = await stage("compatibility", () => checkCompatibility(manifest, inspected));
+  (stages.find((entry) => entry.name === "compatibility") as Stage).detail = { kind: decision.kind };
   if (command === "plan") {
-    for (const name of stageNames.slice(2)) skip(name, "plan only reads");
+    for (const name of stageNames.slice(3)) skip(name, "plan only reads");
     result.status = "planned";
     return;
   }
   const d1Id = await stage("claim", () => claim(manifest, inspected.d1Id));
   result.resources = { ...result.resources, d1Id };
-  await stage("deploy", () => deploy(manifest, d1Id));
-  await stage("secrets", () => putSecrets(manifest));
-  await stage("provision", () => provision(manifest));
-  const ready = await stage("ready", () => readiness(manifest));
-  (stages.at(-1) as Stage).detail = ready ? { checks: ready.checks } : { checks: null };
-  result.status = overallStatus(stages, ready);
-  if (result.status === "failed") (stages.at(-1) as Stage).status = "failed";
+  await stage("lock", () => lock(manifest));
+  try {
+    await stage("backup", () => backup(manifest, inspected.databaseExists));
+    await stage("deploy", () => deploy(manifest, d1Id));
+    await stage("secrets", () => putSecrets(manifest));
+    await stage("provision", () => provision(manifest));
+    const ready = await stage("ready", async () => {
+      const answer = await readiness(manifest);
+      const checked = answer?.ready || answer?.checks ? await deployedRelease(manifest) : null;
+      return { answer, checked };
+    });
+    (stages.at(-1) as Stage).detail = { checks: ready.answer?.checks ?? null, checkedWith: ready.checked?.checkedWith };
+    result.migration = latestMigration(readdirSync(migrationsFolder(manifest)));
+    result.status = overallStatus(stages, ready.answer);
+    if (result.status === "failed") (stages.at(-1) as Stage).status = "failed";
+  } finally {
+    await unlock();
+  }
 }
 
 main()

@@ -188,6 +188,13 @@ describe("deployment verification", () => {
     expect(healthProblems(502, null, expected)).toEqual(["/api/health answered 502 without JSON"]);
   });
 
+  it("accepts a newer schema, which a rollback runs an older release on", () => {
+    expect(healthProblems(200, { ...healthy, migration: { latest: "0009_newer.sql" } }, expected)).toEqual([]);
+    expect(healthProblems(200, { ...healthy, migration: null }, expected)).toEqual([
+      expect.stringContaining("latest applied migration is none"),
+    ]);
+  });
+
   it("finds the newest migration and the deployed URL", () => {
     expect(latestMigration(["0002_b.sql", "0010_c.sql", "0001_a.sql", "README.md"])).toBe("0010_c.sql");
     expect(deployedUrl("Deployed projectflare triggers\n  https://projectflare.acme.workers.dev\n")).toBe(

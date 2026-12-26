@@ -252,7 +252,18 @@ export function deployEnvironment(manifest: InstanceManifest): Record<string, st
   };
 }
 
-export const stageNames = ["validate", "inspect", "claim", "deploy", "secrets", "provision", "ready"] as const;
+export const stageNames = [
+  "validate",
+  "inspect",
+  "compatibility",
+  "claim",
+  "lock",
+  "backup",
+  "deploy",
+  "secrets",
+  "provision",
+  "ready",
+] as const;
 export type StageName = (typeof stageNames)[number];
 export type Stage = {
   name: StageName;
@@ -273,6 +284,11 @@ export type InstanceResult = {
   resources: Record<string, unknown>;
   migration: string | null;
   versionId: string | null;
+  /** The control plane's id of this run; passing the same one again resumes it (and its lock). */
+  operationId: string | null;
+  compatibility: Compatibility | null;
+  /** D1 Time Travel bookmark taken before migrating (restore point), or null. */
+  backup: { kind: "d1_time_travel"; bookmark: string } | { kind: "external"; note: string } | null;
   stages: Stage[];
 };
 
@@ -306,4 +322,152 @@ export function lastStatementRows<T>(output: string): T[] | null {
   } catch {
     return null;
   }
+}
+
+const releaseVersion = (tag: string) =>
+  tag
+    .match(/^v(\d+)\.(\d+)\.(\d+)$/)
+    ?.slice(1)
+    .map(Number) ?? null;
+
+/** Negative when a is older than b, 0 when equal, positive when newer; null when either is not a release tag. */
+export function compareReleases(a: string, b: string): number | null {
+  const x = releaseVersion(a);
+  const y = releaseVersion(b);
+  if (!x || !y) return null;
+  for (let index = 0; index < 3; index += 1)
+    if (x[index] !== y[index]) return (x[index] as number) - (y[index] as number);
+  return 0;
+}
+
+const migrationNumber = (name: string | null) => (name ? Number.parseInt(name, 10) : 0);
+
+export type Compatibility = {
+  ok: boolean;
+  kind: "install" | "rerun" | "upgrade" | "rollback" | "repair" | "refused";
+  /** The database has migrations newer than the release: allowed (they only add), never undone. */
+  schemaAhead: boolean;
+  running: { version: string; build: string | null } | null;
+  database: string | null;
+  target: string | null;
+  reason?: string;
+};
+
+/**
+ * Whether the release may be deployed over what runs (docs/updates.md, "Updates from a control plane"). Newer
+ * releases and re-runs go ahead; an older one only with --rollback, and the database is never downgraded; a tag
+ * that now points elsewhere is refused. With the running version unreadable (a broken deploy), a fix-forward is
+ * allowed when the database is not newer than the release.
+ */
+export function compatibility(
+  input: {
+    workerExists: boolean;
+    running: { version: string; build: string | null } | null;
+    databaseMigration: string | null;
+    target: { tag: string; commit: string; migration: string | null };
+  },
+  options: { rollback?: boolean } = {},
+): Compatibility {
+  const { running, databaseMigration, target } = input;
+  const schemaAhead = migrationNumber(databaseMigration) > migrationNumber(target.migration);
+  const base = { schemaAhead, running, database: databaseMigration, target: target.migration };
+  const refuse = (reason: string): Compatibility => ({ ...base, ok: false, kind: "refused", reason });
+  if (!input.workerExists && !databaseMigration) return { ...base, ok: true, kind: "install" };
+  const order = running ? compareReleases(target.tag, running.version) : null;
+  if (running && order === 0) {
+    return running.build && running.build !== target.commit.slice(0, 12)
+      ? refuse(`${target.tag} runs as build ${running.build}, not ${target.commit.slice(0, 12)}: the tag moved`)
+      : { ...base, ok: true, kind: "rerun" };
+  }
+  if ((order !== null && order < 0) || schemaAhead) {
+    if (!options.rollback) {
+      return refuse(
+        order !== null && order < 0
+          ? `${target.tag} is older than the running ${running?.version}: pass --rollback to deploy it`
+          : "the database has migrations newer than this release: pass --rollback to run it on them",
+      );
+    }
+    return { ...base, ok: true, kind: "rollback" };
+  }
+  if (order !== null && order > 0) return { ...base, ok: true, kind: "upgrade" };
+  // Not readable, or not a release (a build of a branch): go forward, the database is not newer.
+  return { ...base, ok: true, kind: running ? "upgrade" : "repair" };
+}
+
+// Tables of wrangler.toml the script and the deploy script provide or that need no resource.
+const knownTables = new Set([
+  "assets",
+  "d1_databases",
+  "r2_buckets",
+  "queues.producers",
+  "queues.consumers",
+  "ratelimits",
+  "ratelimits.simple",
+  "hyperdrive",
+  "send_email",
+  "triggers",
+  "vars",
+  "observability",
+  "placement",
+  "version_metadata",
+  "routes",
+]);
+
+/** Tables of the release's wrangler.toml this script does not know how to provide (a binding added later). */
+export function unsupportedBindings(releaseToml: string): string[] {
+  const tables = [...releaseToml.matchAll(/^\s*\[\[?\s*([a-z0-9_.]+)\s*\]\]?\s*$/gim)].map(
+    (match) => match[1] as string,
+  );
+  return [...new Set(tables.filter((name) => !knownTables.has(name)))];
+}
+
+export const lockMinutes = 90;
+
+/**
+ * Takes the instance's operation lock for this run, in one call: free, expired or already this operation's. The
+ * last statement answers who holds it.
+ */
+export function lockSql(operationId: string, command: string, now: Date) {
+  const started = now.toISOString();
+  const expires = new Date(now.getTime() + lockMinutes * 60_000).toISOString();
+  const text = (value: string) => `'${value.replaceAll("'", "''")}'`;
+  return (
+    "CREATE TABLE IF NOT EXISTS instance_operation_lock (id TEXT PRIMARY KEY CHECK (id = 'lock'), " +
+    "operation_id TEXT NOT NULL, command TEXT NOT NULL, started_at TEXT NOT NULL, expires_at TEXT NOT NULL); " +
+    "INSERT INTO instance_operation_lock (id, operation_id, command, started_at, expires_at) " +
+    `VALUES ('lock', ${text(operationId)}, ${text(command)}, ${text(started)}, ${text(expires)}) ` +
+    "ON CONFLICT (id) DO UPDATE SET operation_id = excluded.operation_id, command = excluded.command, " +
+    "started_at = excluded.started_at, expires_at = excluded.expires_at " +
+    "WHERE instance_operation_lock.expires_at < excluded.started_at " +
+    "OR instance_operation_lock.operation_id = excluded.operation_id; " +
+    "SELECT operation_id, expires_at FROM instance_operation_lock WHERE id = 'lock'"
+  );
+}
+
+export function unlockSql(operationId: string) {
+  return `DELETE FROM instance_operation_lock WHERE id = 'lock' AND operation_id = '${operationId.replaceAll("'", "''")}'`;
+}
+
+export function isOperationId(value: string | null): value is string {
+  return Boolean(value && /^[A-Za-z0-9_-]{8,64}$/.test(value));
+}
+
+/** The bookmark in `wrangler d1 time-travel info --json` output, or null. */
+export function timeTravelBookmark(output: string): string | null {
+  const start = output.indexOf("{");
+  if (start < 0) return null;
+  try {
+    const parsed = JSON.parse(output.slice(start)) as { bookmark?: unknown };
+    return typeof parsed.bookmark === "string" && parsed.bookmark ? parsed.bookmark : null;
+  } catch {
+    return output.match(/bookmark[^\w]+([0-9a-f-]{20,})/i)?.[1] ?? null;
+  }
+}
+
+/** Whether the deployed Worker is the release: its version is the tag and its build the commit's start. */
+export function runsRelease(
+  answer: { version?: unknown; build?: unknown } | null,
+  release: { tag: string; commit: string },
+) {
+  return answer?.version === release.tag && answer?.build === release.commit.slice(0, 12);
 }

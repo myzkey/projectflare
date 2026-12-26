@@ -22,6 +22,7 @@ export const manageSystemUpdateEn = {
   requested: "Asked for the update to {{tag}}.",
   releaseNotes: "Release notes",
   openRelease: "View on GitHub",
+  managedByProvider: "This instance is managed by its provider, who also updates it.",
   hookMissingTitle: "Updates need one setting first",
   hookMissing:
     "In the Cloudflare dashboard, open Workers & Pages → this Worker → Settings → Build → Deploy Hooks, create a deploy hook (branch main), and add its URL in Settings → Variables and Secrets as the secret DEPLOY_HOOK_URL.",
@@ -52,6 +53,7 @@ export const manageSystemUpdateEn = {
     deploy_hook_failed: "Calling the deploy hook failed. Check the DEPLOY_HOOK_URL secret.",
     release_check_failed: "Could not get the releases from GitHub.",
     build_not_started: "The build did not start",
+    managed_by_control_plane: "This instance is updated by its provider.",
     build_timed_out: "The build did not finish in time",
   },
 } as const satisfies TranslationOf<typeof manageSystemUpdateJa>;

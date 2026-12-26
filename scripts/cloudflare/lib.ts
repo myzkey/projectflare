@@ -238,7 +238,10 @@ export function healthProblems(
   if (expected.build && report.build !== expected.build) {
     problems.push(`running build ${report.build ?? "unknown"}, expected ${expected.build} (old version still live?)`);
   }
-  if (expected.migration && report.migration?.latest !== expected.migration) {
+  // A newer one is fine: migrations only add, and a rollback runs an older release on them (docs/updates.md).
+  const behind = (latest: string | null | undefined) =>
+    !latest || Number.parseInt(latest, 10) < Number.parseInt(expected.migration as string, 10);
+  if (expected.migration && behind(report.migration?.latest)) {
     problems.push(`latest applied migration is ${report.migration?.latest ?? "none"}, expected ${expected.migration}`);
   }
   return problems;

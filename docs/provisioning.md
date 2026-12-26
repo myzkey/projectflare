@@ -45,12 +45,13 @@ deploy logic is always the release's own.
 export CLOUDFLARE_API_TOKEN=…                         # the control plane's token, never given to the instance
 export PROJECTFLARE_SECRET_PROVISIONING_SECRET=…      # one variable per secret in the manifest
 node scripts/cloudflare/instance.ts plan  --manifest acme.json --result plan.json
-node scripts/cloudflare/instance.ts apply --manifest acme.json --result result.json
+node scripts/cloudflare/instance.ts apply --manifest acme.json --result result.json --operation-id op_acme_2026_12_26
 ```
 
-`plan` changes nothing. `apply` runs `validate → inspect → claim → deploy → secrets → provision → ready`. Run it again
-after a failure: every stage is safe to repeat. Stopping before `claim` changes nothing; after it, the resources are
-this instance's and the next run continues.
+`plan` changes nothing. `apply` runs `validate → inspect → compatibility → claim → lock → backup → deploy → secrets →
+provision → ready` (each stage is described in [updates](./updates.md#updates-from-a-control-plane)). Run it again
+after a failure, with the same `--operation-id`: every stage is safe to repeat. Stopping before `claim` changes
+nothing; after it, the resources are this instance's and the next run continues.
 
 `--adopt` claims a resource that holds data but no claim (for example an instance created before claims). Never use
 it for a resource you are not sure about: a resource claimed by another instance is refused even with it.
@@ -81,6 +82,8 @@ state (`docs/operations.md`, "Monitoring").
 
 ## Updating
 
-Run apply with the new release's source and a manifest naming that release: the claim is kept, migrations are
-applied (they only add), the Worker is replaced and readiness is checked again. Safe update and rollback rules are
-in `docs/updates.md`.
+Run apply with the new release's source and a manifest naming that release: the claim is kept, a backup point is
+recorded, migrations are applied (they only add), the Worker is replaced and the release's own version is checked.
+An older release needs `--rollback`; the database is never downgraded. See
+[updates](./updates.md#updates-from-a-control-plane) and
+[rollback](./updates.md#backups-rollback-and-fixing-forward).

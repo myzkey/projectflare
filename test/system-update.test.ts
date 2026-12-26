@@ -115,6 +115,31 @@ describe.each(testDialects)("system update API on %s", (dialect) => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
+  it("leaves a managed instance's updates to its control plane", async () => {
+    const { systemUpdateRoutes } = await import("../packages/cloudflare/src/presentation/http/system-update-routes");
+    const managed = { ...env, AUTH_MODE: "managed", MANAGED_INSTANCE_ID: "inst_a" } as Env;
+    const context = (method: string) =>
+      ({
+        env: managed,
+        request: new Request("http://pf.test/api/system/update", {
+          method,
+          body: method === "POST" ? "{}" : undefined,
+        }),
+        access: { user: { id: "usr_owner" } },
+      }) as never;
+    await expect(systemUpdateRoutes["POST /api/system/update"](context("POST"))).rejects.toMatchObject({
+      code: "managed_by_control_plane",
+      status: 403,
+    });
+    await expect(systemUpdateRoutes["POST /api/system/update/check"](context("POST"))).rejects.toMatchObject({
+      code: "managed_by_control_plane",
+    });
+    const overview = await systemUpdateRoutes["GET /api/system/update"](context("GET"));
+    await expect(overview.json()).resolves.toMatchObject({ managedBy: "control_plane" });
+    expect(hookCalls).toBe(0);
+    await expect(json(await owner("GET", "/api/system/update"))).resolves.toMatchObject({ managedBy: null });
+  });
+
   it("checks for a release and updates to it once, recording who asked", async () => {
     const checked = await json(await owner("POST", "/api/system/update/check"));
     expect(checked).toMatchObject({

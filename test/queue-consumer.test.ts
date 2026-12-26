@@ -61,6 +61,8 @@ describe.each(testDialects)("queue consumer on %s", (dialect) => {
       expect(failed.retry).toHaveBeenCalledOnce();
     }
     expect(broken.retry).toHaveBeenCalledWith({ delaySeconds: 60 });
+    // Another version's message waits longer, for that version to take it.
+    expect(unknown.retry).toHaveBeenCalledWith({ delaySeconds: 900 });
     const failures = (await db.all(
       "SELECT message_id, queue, message_type, target_id, error, attempts, dead_at FROM queue_failures ORDER BY message_id",
     )) as any[];
