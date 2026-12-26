@@ -1,4 +1,9 @@
-import type { AutomationAction, AutomationRule } from "@projectflare/core/domain/automation";
+import {
+  type AutomationAction,
+  type AutomationRule,
+  automationRuleLimitError,
+  type CountedRule,
+} from "@projectflare/core/domain/automation";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase, sqlList, sqlNow } from "../database";
@@ -48,6 +53,31 @@ export function createD1AutomationRepository(env: Env) {
     "actions_json",
     "cascades",
   ] as const;
+  /** Writes the rule (no limits): false when the rule to edit is not in the project. */
+  async function writeRule(rule: AutomationRule, userId: string | null, isNew: boolean) {
+    const values = {
+      name: rule.name,
+      enabled: rule.enabled ? 1 : 0,
+      trigger_json: JSON.stringify(rule.trigger),
+      conditions_json: JSON.stringify(rule.conditions),
+      actions_json: JSON.stringify(rule.actions),
+      cascades: rule.cascade ? 1 : 0,
+    };
+    if (isNew) {
+      await db()
+        .insertInto("automation_rules")
+        .values({ ...values, id: rule.id, project_id: rule.project_id, created_by_user_id: userId })
+        .execute();
+      return true;
+    }
+    const result = await db()
+      .updateTable("automation_rules")
+      .set({ ...values, updated_at: sqlNow() })
+      .where("id", "=", rule.id)
+      .where("project_id", "=", rule.project_id)
+      .executeTakeFirst();
+    return Number(result.numUpdatedRows) === 1;
+  }
   return {
     async hasEnabledRules(projectId: string) {
       if (!hasDatabase(env)) return false;
@@ -67,29 +97,46 @@ export function createD1AutomationRepository(env: Env) {
       const results: RuleRow[] = await query.orderBy("created_at").orderBy("id").execute();
       return results.map(ruleFromRow).filter((rule): rule is AutomationRule => rule !== null);
     },
+    /**
+     * Saves a rule within the project's limits (`automationRuleLimits`, docs/limits.md): every way a rule is saved
+     * comes here. Checked before the write, and counted again after it: if concurrent saves passed together, this
+     * one is undone and refused (at worst both are).
+     */
     async saveRule(rule: AutomationRule, userId: string | null, isNew: boolean) {
-      const values = {
-        name: rule.name,
-        enabled: rule.enabled ? 1 : 0,
-        trigger_json: JSON.stringify(rule.trigger),
-        conditions_json: JSON.stringify(rule.conditions),
-        actions_json: JSON.stringify(rule.actions),
-        cascades: rule.cascade ? 1 : 0,
-      };
-      if (isNew) {
-        await db()
-          .insertInto("automation_rules")
-          .values({ ...values, id: rule.id, project_id: rule.project_id, created_by_user_id: userId })
-          .execute();
-        return true;
+      const counted = async (): Promise<CountedRule[]> =>
+        (
+          await db()
+            .selectFrom("automation_rules")
+            .select(["id", "enabled", "cascades"])
+            .where("project_id", "=", rule.project_id)
+            .execute()
+        ).map((row) => ({ id: row.id, enabled: Boolean(row.enabled), cascade: Boolean(row.cascades) }));
+      const before = await counted();
+      const refused = automationRuleLimitError(rule, before);
+      if (refused) throw refused;
+      const previous = isNew
+        ? undefined
+        : await db()
+            .selectFrom("automation_rules")
+            .select(["name", "enabled", "trigger_json", "conditions_json", "actions_json", "cascades", "updated_at"])
+            .where("id", "=", rule.id)
+            .where("project_id", "=", rule.project_id)
+            .executeTakeFirst();
+      if (!isNew && !previous) return false;
+      const saved = await writeRule(rule, userId, isNew);
+      if (!saved) return false;
+      // The rule as it was before this save: only concurrent saves are counted against it now.
+      const was = before.find((other) => other.id === rule.id);
+      const after = (await counted()).filter((other) => other.id !== rule.id);
+      const raced = automationRuleLimitError(rule, was ? [...after, was] : after);
+      if (raced) {
+        if (isNew) await db().deleteFrom("automation_rules").where("id", "=", rule.id).execute();
+        else if (previous) {
+          await db().updateTable("automation_rules").set(previous).where("id", "=", rule.id).execute();
+        }
+        throw raced;
       }
-      const result = await db()
-        .updateTable("automation_rules")
-        .set({ ...values, updated_at: sqlNow() })
-        .where("id", "=", rule.id)
-        .where("project_id", "=", rule.project_id)
-        .executeTakeFirst();
-      return Number(result.numUpdatedRows) === 1;
+      return true;
     },
     async deleteRule(projectId: string, ruleId: string) {
       const result = await db()
@@ -186,7 +233,13 @@ export function createD1AutomationRepository(env: Env) {
      * Ends the attempt. Only the attempt that holds the run writes: one that was taken over after its lease ran
      * out does not overwrite the newer attempt's result.
      */
-    async finishRun(runId: string, attempt: number, status: "succeeded" | "failed", error: string | null, now: string) {
+    async finishRun(
+      runId: string,
+      attempt: number,
+      status: "succeeded" | "failed" | "skipped",
+      error: string | null,
+      now: string,
+    ) {
       await db()
         .updateTable("automation_runs")
         .set({ status, error, finished_at: now, lease_expires_at: null })
@@ -194,6 +247,66 @@ export function createD1AutomationRepository(env: Env) {
         .where("attempts", "=", attempt)
         .where("status", "=", "running")
         .execute();
+    },
+    async budgetSpent(keys: string[]) {
+      if (!keys.length) return false;
+      return Boolean(
+        await db()
+          .selectFrom("automation_budgets")
+          .select("budget_key")
+          .where("budget_key", "in", sqlList(database(env).dialect, keys))
+          .where("stopped_at", "is not", null)
+          .limit(1)
+          .executeTakeFirst(),
+      );
+    },
+    /**
+     * Each budget's count goes up only while it stays within its max (one statement, so concurrent runs cannot both
+     * pass it). A budget it does not fit in is marked used up, and what the budgets before it took is given back.
+     */
+    async reserveBudget(input: {
+      projectId: string;
+      budgets: { key: string; max: number }[];
+      amount: number;
+      now: string;
+    }) {
+      const { projectId, budgets, amount, now } = input;
+      for (const [index, budget] of budgets.entries()) {
+        await db()
+          .insertInto("automation_budgets")
+          .values({ budget_key: budget.key, project_id: projectId, used: 0, created_at: now })
+          .onConflict((oc) => oc.column("budget_key").doNothing())
+          .execute();
+        const row = await db()
+          .updateTable("automation_budgets")
+          .set((eb) => ({ used: eb("used", "+", amount) }))
+          .where("budget_key", "=", budget.key)
+          .where("stopped_at", "is", null)
+          .where((eb) => eb(eb("used", "+", amount), "<=", budget.max))
+          .returning("used")
+          .executeTakeFirst();
+        if (row) continue;
+        for (const taken of budgets.slice(0, index)) {
+          await db()
+            .updateTable("automation_budgets")
+            .set((eb) => ({ used: eb("used", "-", amount) }))
+            .where("budget_key", "=", taken.key)
+            .execute();
+        }
+        await db()
+          .updateTable("automation_budgets")
+          .set({ stopped_at: now })
+          .where("budget_key", "=", budget.key)
+          .where("stopped_at", "is", null)
+          .execute();
+        return { key: budget.key, max: budget.max };
+      }
+      return null;
+    },
+    /** Budgets are only needed while a chain runs: the cron deletes those older than this. */
+    async deleteBudgetsBefore(before: Date) {
+      if (!hasDatabase(env)) return;
+      await db().deleteFrom("automation_budgets").where("created_at", "<", before.toISOString()).execute();
     },
     /** Messages of runs that stalled (running, lease run out), oldest first: the cron sends them again. */
     async listStalledRuns(now: string, limit: number) {

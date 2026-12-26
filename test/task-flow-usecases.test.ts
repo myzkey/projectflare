@@ -209,6 +209,8 @@ describe("automation evaluation", () => {
         finishRun: async (_runId, _attempt, status, error) => {
           runs.push({ status, error });
         },
+        budgetSpent: async () => false,
+        reserveBudget: async () => null,
       },
       flow,
       notifications: notificationPorts().ports,
@@ -239,6 +241,8 @@ describe("automation evaluation", () => {
       actor_type: "automation",
       source: "automation",
       operation_id: "auto_run_1",
+      // The change it came from: the chain's budget is counted against it.
+      root_operation_id: followUps[0][0].operation_id,
     });
     expect(posted).toEqual([{ url: "https://hooks.example/close", headers: { "idempotency-key": "run_1:1" } }]);
     expect(finished).toEqual([0, 1]);

@@ -49,7 +49,12 @@ import type { Project, Workspace } from "@projectflare/core/domain/project";
 import { verifyGitHubSignature } from "@projectflare/core/domain/security";
 import { webhookEventRetentionDays } from "@projectflare/core/domain/webhook";
 import type { GitHubQueueMessage, ProjectFlareQueueMessage } from "@projectflare/core/ports/queue";
-import { evaluateAutomations, resumeStalledAutomations, runOverdueAutomations } from "../automation/automation-runner";
+import {
+  deleteOldAutomationBudgets,
+  evaluateAutomations,
+  resumeStalledAutomations,
+  runOverdueAutomations,
+} from "../automation/automation-runner";
 import { runDueRecurrences, runRecurrence } from "../automation/recurrence-runner";
 import { recurrenceRoutes } from "./recurrence-routes";
 import { importRoutes } from "./import-routes";
@@ -193,6 +198,7 @@ export default {
             unfinishedBefore: new Date(Date.now() - webhookEventRetentionDays.unfinished * day),
           })
           .catch((error: unknown) => console.error(error));
+        await deleteOldAutomationBudgets(scoped).catch((error: unknown) => console.error(error));
         await runOverdueAutomations(scoped);
         await runDueRecurrences(scoped).catch((error: unknown) => console.error(error));
       }),

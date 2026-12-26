@@ -378,6 +378,7 @@ Each rule and trigger has one row in `automation_runs`, taken under a 20-minute 
 - A retry runs only the saved actions that have not finished, and does not evaluate the conditions again. A retry happens for a failed run (redelivered by the queue), or for a running run whose lease ran out because its worker stopped (sent again by the cron, at most 50 per pass).
 - Only the attempt that holds the run records its result. An attempt that was taken over cannot overwrite the result of the attempt that replaced it.
 - Rules are evaluated in the order they were made, each against the task as the rules before it left it. An action that runs after a task change in the same rule sees that change.
+- Each new run counts its actions against the budgets of the change that started the chain (`automationBudget`, docs/limits.md); automation changes carry that change's operation as `root_operation_id` in their events (in the outbox and the run's message, not in `task_events`). A run that does not fit is recorded as `skipped`, and no more runs start for that chain.
 - External steps are at least once. A webhook's `Idempotency-Key` is `runId:actionIndex`: the same on every retry, and different for each webhook of a rule. The body also carries `runId` and `actionIndex`. An in-app notification is made once, whatever the retries; its channel deliveries (Slack, webhooks) may repeat.
 
 ## Creating Tasks

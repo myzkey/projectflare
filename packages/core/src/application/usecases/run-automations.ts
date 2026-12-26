@@ -12,11 +12,18 @@
  * the action, and is made once.
  *
  * Order: rules are evaluated in the order they were made, each against the task as the rules before it left it.
+ *
+ * Budget: every change an automation makes carries the operation that started the chain (`rootOperationOf`). A new
+ * run counts its actions against that change's and that operation's budgets (`automationBudget`) before it runs;
+ * one that does not fit is recorded as skipped, and no more runs start for the chain. So one change, or one bulk
+ * change, causes a bounded number of actions however many rules cascade.
  */
 import {
+  automationBudgetsFor,
   type AutomationAction,
   type AutomationRule,
   renderTemplate,
+  rootOperationOf,
   ruleMatches,
   taskPatchFor,
   triggerDepth,
@@ -35,11 +42,16 @@ export const automationLeaseMs = 20 * 60 * 1000;
 export async function evaluateAutomationsUseCase(message: AutomationQueueMessage, ports: AutomationPorts) {
   const { automations } = ports;
   const { tasks, clock } = ports.flow;
+  const budgets = automationBudgetsFor(message.trigger, message.taskId);
+  // A chain that used up its budget starts nothing more; a run sent again for its rule (a retry) still goes on.
+  let spent = await automations.budgetSpent(budgets.map((budget) => budget.key));
+  if (spent && !message.ruleId) return;
   const rules = (await automations.listRules(message.projectId, true)).filter(
     (rule) => !message.ruleId || rule.id === message.ruleId,
   );
   // The message's own trigger and task: a stalled run sent again by the cron carries its rule id, not saved here.
   const { ruleId: _ruleId, ...stored } = message;
+  const rootOperationId = rootOperationOf(message.trigger, message.taskId);
   const failures: string[] = [];
   for (const rule of rules) {
     // Read again for each rule: it sees what the rules before it changed.
@@ -52,7 +64,7 @@ export async function evaluateAutomationsUseCase(message: AutomationQueueMessage
     const resumed = await automations.resumeRun({ ruleId: rule.id, triggerKey: key, now, leaseExpiresAt: lease });
     const run =
       resumed ??
-      (ruleMatches(rule, message.trigger, task)
+      (!spent && ruleMatches(rule, message.trigger, task)
         ? await automations.claimRun({
             ruleId: rule.id,
             projectId: rule.project_id,
@@ -68,6 +80,21 @@ export async function evaluateAutomationsUseCase(message: AutomationQueueMessage
     try {
       // A run from before actions were stored goes on with the rule's.
       const actions = run.actions ?? rule.actions;
+      if (!resumed) {
+        // Counted once, when the run starts: a retry goes on with what it was counted for.
+        const over = await automations.reserveBudget({
+          projectId: rule.project_id,
+          budgets,
+          amount: actions.length,
+          now,
+        });
+        if (over) {
+          spent = true;
+          const reason = `automation_budget_exceeded: the change that started this chain reached its limit of ${over.max} automation actions (docs/limits.md)`;
+          await automations.finishRun(run.id, run.attempts, "skipped", reason, clock.now());
+          continue;
+        }
+      }
       const finished = run.attempts > 1 ? await automations.finishedActions(run.id) : new Set<number>();
       let current = task;
       for (const [index, action] of actions.entries()) {
@@ -79,6 +106,7 @@ export async function evaluateAutomationsUseCase(message: AutomationQueueMessage
           task: current,
           runId: run.id,
           depth: triggerDepth(message.trigger) + 1,
+          rootOperationId,
         });
         await automations.finishAction(run.id, index, clock.now());
         // The next action (a webhook's body, a notification's text) sees the change.
@@ -97,7 +125,15 @@ export async function evaluateAutomationsUseCase(message: AutomationQueueMessage
 /** Runs one action. True when it changed the task. */
 async function runAction(
   ports: AutomationPorts,
-  run: { rule: AutomationRule; action: AutomationAction; index: number; task: Task; runId: string; depth: number },
+  run: {
+    rule: AutomationRule;
+    action: AutomationAction;
+    index: number;
+    task: Task;
+    runId: string;
+    depth: number;
+    rootOperationId: string;
+  },
 ): Promise<boolean> {
   const { action, task, rule } = run;
   const patch = taskPatchFor(action, ports.flow.clock.now().slice(0, 10));
@@ -108,6 +144,7 @@ async function runAction(
       source: "automation",
       operationId: `auto_${run.runId}`,
       automationDepth: run.depth,
+      rootOperationId: run.rootOperationId,
     });
     return true;
   }

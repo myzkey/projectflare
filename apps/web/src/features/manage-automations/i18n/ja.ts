@@ -49,7 +49,8 @@ export const manageAutomationsJa = {
   templateHelp: "{{variables}} がタスクの値に置き換わります。",
   webhookUrl: "送信先 URL（https://）",
   cascade: "ほかのオートメーションによる変更にも反応する",
-  cascadeHelp: "連鎖しすぎないよう、自動の変更は 3 段階までで止まります。",
+  cascadeHelp:
+    "連鎖しすぎないよう、自動の変更は 3 段階まで、または 1 回の変更から自動の実行が 50 件に達した時点で止まります。",
   enabledField: "このルールを有効にする",
   save: "保存",
   cancel: "キャンセル",
@@ -129,6 +130,13 @@ export const manageAutomationsJa = {
     assignee_not_project_member: "担当者はプロジェクトのメンバーから選んでください。",
     automation_rule_not_found: "ルールが見つかりません。ほかの人が削除した可能性があります。",
     forbidden: "この操作はプロジェクト管理者だけが行えます。",
+  },
+  limit: {
+    enabledRules:
+      "このプロジェクトで有効にできるルールは {{max}} 件までです。ほかのルールを無効にするか削除してください。",
+    cascadingRules:
+      "ほかのオートメーションによる変更にも反応するルールは {{max}} 件までです。ほかのルールでこの設定を外してください。",
+    actionsPerRule: "1 つのルールに追加できる「実行すること」は {{max}} 件までです。",
   },
   runs: {
     title: "最近の実行",
