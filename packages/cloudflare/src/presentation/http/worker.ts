@@ -6,6 +6,7 @@ import {
 } from "@projectflare/core/application/usecases/manage-attachments";
 import {
   createGitHubRepositoryUseCase,
+  deleteGitHubRepositoryUseCase,
   listGitHubRepositoriesUseCase,
 } from "@projectflare/core/application/usecases/manage-github-repositories";
 import {
@@ -341,10 +342,17 @@ export const coreRoutes = {
     json(await listWorkspaceTasks(request, env, access, params.workspaceId)),
   "GET /api/workspaces/:workspaceId/task-figures": async ({ request, env, access, params }) =>
     json(await projectTaskFigures(request, env, access, params.workspaceId)),
-  "GET /api/workspaces/:workspaceId/github/repositories": async ({ env, params }) =>
-    json(await listGitHubRepositories(env, params.workspaceId)),
+  "GET /api/workspaces/:workspaceId/github/repositories": async ({ env, access, params }) =>
+    json(await listGitHubRepositories(env, access, params.workspaceId)),
   "POST /api/workspaces/:workspaceId/github/repositories": async ({ request, env, params }) =>
     json(await createGitHubRepository(request, env, params.workspaceId), 201),
+  "DELETE /api/workspaces/:workspaceId/github/repositories/:repositoryId": async ({ env, params }) => {
+    await deleteGitHubRepositoryUseCase(
+      { workspaceId: params.workspaceId, repositoryId: params.repositoryId },
+      createGitHubRepositoryUseCasePorts(env),
+    );
+    return json({ deleted: true });
+  },
   "GET /api/projects": async ({ env, access }) => json(await listProjects(env, access)),
   "GET /api/projects/:projectId": async ({ env, access, params }) =>
     json(await getProject(env, access, params.projectId)),
@@ -774,9 +782,15 @@ async function updateProject(request: Request, env: Env, projectId: string) {
   );
 }
 
-async function listGitHubRepositories(env: Env, workspaceId: string) {
+/** The organization's repositories, but those linked to a project only to people who can open the project. */
+async function listGitHubRepositories(env: Env, access: RequestAccess, workspaceId: string) {
   const repositories = await listGitHubRepositoriesUseCase(workspaceId, createGitHubRepositoryUseCasePorts(env));
-  return hasDatabase(env) ? repositories : demoGitHubRepositories(workspaceId);
+  if (!hasDatabase(env)) return demoGitHubRepositories(workspaceId);
+  const projectIds = [...new Set(repositories.flatMap((repository) => repository.project_id ?? []))];
+  const visible = new Set(
+    (await access.visibleProjects(projectIds.map((id) => ({ id, workspace_id: workspaceId })))).map(({ id }) => id),
+  );
+  return repositories.filter((repository) => !repository.project_id || visible.has(repository.project_id));
 }
 
 async function createGitHubRepository(request: Request, env: Env, workspaceId: string) {
@@ -1055,6 +1069,7 @@ async function processGitHubQueueMessage(env: Env, message: GitHubQueueMessage) 
         eventId: message.eventId,
         eventName: message.eventName,
         repositoryFullName: message.repositoryFullName,
+        projectId: message.projectId ?? null,
         payload,
       },
       createGitHubSyncPorts(
@@ -1088,7 +1103,10 @@ async function processGitHubQueueMessage(env: Env, message: GitHubQueueMessage) 
   }
 }
 
-/** Sends a failed GitHub event of the project again, from its saved payload. */
+/**
+ * Sends a failed GitHub event of the project again, from its saved payload. The caller may act on this project
+ * only: if the repository has since been linked to another project, the event is skipped there, not processed.
+ */
 async function retryWebhookEvent(env: Env, projectId: string, eventId: string) {
   const events = createWebhookEventRepository(env);
   const event = await events.find(eventId);
@@ -1106,6 +1124,7 @@ async function retryWebhookEvent(env: Env, projectId: string, eventId: string) {
     eventName,
     action: payload.action || null,
     repositoryFullName: payload.repository?.full_name || repositoryFullNameFromPayload(payload),
+    projectId,
   }).catch((error: unknown) => console.error(error));
   const after = await events.find(eventId);
   return { queued: Boolean(env.PROJECTFLARE_QUEUE), status: after?.status ?? "queued", error: after?.error ?? null };

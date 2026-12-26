@@ -8,6 +8,8 @@ export type GitHubQueueMessage = {
   eventName: string;
   action: string | null;
   repositoryFullName: string | null;
+  /** Set by a retry: the project it was allowed for. The event is skipped if the repository now feeds another. */
+  projectId?: string | null;
   /** Only in messages sent before payloads stayed in webhook_events (a queue message holds at most 128 KB). */
   payload?: GitHubWebhookPayload;
 };

@@ -104,5 +104,7 @@ export type ProcessGitHubWebhookInput = {
   eventId: string;
   eventName: string;
   repositoryFullName: string | null;
+  /** When set, the only project the event may change (a retry is allowed for that project, not another). */
+  projectId?: string | null;
   payload: GitHubWebhookPayload;
 };
