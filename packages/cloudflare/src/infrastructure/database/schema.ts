@@ -79,6 +79,14 @@ export type AutomationActionRunsTable = {
   finished_at: string;
 };
 
+export type AutomationBudgetsTable = {
+  budget_key: string;
+  project_id: string;
+  used: Generated<number>;
+  stopped_at: string | null;
+  created_at: string;
+};
+
 export type AutomationRulesTable = {
   id: string;
   project_id: string;
@@ -600,6 +608,7 @@ export type Database = {
   attachments: AttachmentsTable;
   audit_logs: AuditLogsTable;
   automation_action_runs: AutomationActionRunsTable;
+  automation_budgets: AutomationBudgetsTable;
   automation_rules: AutomationRulesTable;
   automation_runs: AutomationRunsTable;
   github_integrations: GithubIntegrationsTable;
@@ -697,6 +706,7 @@ export const tableColumns = {
     "outcome",
   ],
   automation_action_runs: ["run_id", "action_index", "finished_at"],
+  automation_budgets: ["budget_key", "project_id", "used", "stopped_at", "created_at"],
   automation_rules: [
     "id",
     "project_id",
@@ -1019,6 +1029,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0032_webhook_event_limits.sql",
-  postgres: "0024_webhook_event_limits.sql",
+  sqlite: "0033_automation_budgets.sql",
+  postgres: "0025_automation_budgets.sql",
 } as const;

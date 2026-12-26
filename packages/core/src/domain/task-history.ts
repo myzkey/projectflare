@@ -8,6 +8,8 @@ export type ChangeContext = {
   operationId: string;
   /** 0 for people; each automation step adds 1. */
   automationDepth: number;
+  /** For an automation's change: the operation that started the chain (it bounds the chain's work). */
+  rootOperationId?: string;
 };
 
 export type TaskEvent = {
@@ -23,6 +25,8 @@ export type TaskEvent = {
   operation_id: string;
   automation_depth: number;
   occurred_at: string;
+  /** Set on an automation's changes (`ChangeContext.rootOperationId`); carried with the change's follow-up work. */
+  root_operation_id?: string;
 };
 
 /** The task fields whose changes are recorded. */
@@ -69,6 +73,7 @@ export function taskEventsFor(
     operation_id: context.operationId,
     automation_depth: context.automationDepth,
     occurred_at: now,
+    ...(context.rootOperationId ? { root_operation_id: context.rootOperationId } : {}),
   }));
 }
 

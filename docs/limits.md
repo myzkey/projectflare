@@ -14,6 +14,7 @@ offering (its control plane), outside this repository.
 | Task fields another system sends         | `source` 100, `externalUrl` / GitHub / Backlog issue URL 2,000 characters         | ProjectFlare (`domain/task-input.ts`), always           |
 | Generic webhook events                   | see **Generic webhooks** below                                                    | ProjectFlare (`domain/webhook.ts`), always              |
 | CSV import                               | 5,000 rows a file, 100 a request                                                  | ProjectFlare (`domain/task-import.ts`), always          |
+| Automation rules and their runs          | **automation limits** below (409 `automation_limit_reached`; runs skipped)        | ProjectFlare (`domain/automation.ts`), always           |
 | Requests per caller (API, MCP, webhooks) | the `RATE_LIMITER` binding's limit (429 `rate_limited`); none without the binding | Cloudflare Rate Limiting, set in `wrangler.toml`        |
 | Projects, people, storage, one file      | **instance limits** below (409 `limit_reached`); none unless set                  | ProjectFlare, set by the operator                       |
 | Queue retries                            | `max_retries` and the dead-letter queue                                           | Cloudflare Queues, set in `wrangler.toml`               |
@@ -73,6 +74,47 @@ PUT /api/system/limits  { "limits": { "maxProjects": 50, "maxMembers": 25, "maxS
 `PUT` replaces the limits (a limit left out or `null` is removed); unknown names and values that are not whole numbers
 ≥ 0 are refused (400 `invalid_limits`). Changes apply within seconds on every Worker isolate. A self-hosted
 installation's admins see them (and the state) at `GET /api/system/instance`.
+
+## Automation limits
+
+Automation rules can react to each other's changes (`cascade`), so without limits one task edit could fan out
+into a number of changes that grows with the cube of the number of rules, filling the queue and the database that
+every project of the instance shares. Two kinds of limit stop that. They are fixed, not settings, and set well above
+what a project uses.
+
+**When a rule is saved** (`automationRuleLimits`), per project:
+
+| Limit            | Max | Counts                                                                      |
+| ---------------- | --- | --------------------------------------------------------------------------- |
+| `enabledRules`   | 50  | rules that are on                                                           |
+| `cascadingRules` | 10  | rules that are on and also react to changes made by automations (`cascade`) |
+| `actionsPerRule` | 10  | the actions of one rule                                                     |
+
+- Checked in the repository that writes rules (`saveRule`), so every way a rule is saved gets the same check; counted
+  again after the write, and undone if concurrent saves passed together.
+- The answer is `409 { "error": "automation_limit_reached", "limit": "enabledRules", "max": 50 }`.
+- Only turning a rule on (or making it cascade) is refused: rules that are off are not counted, and a rule that is
+  already counted can still be edited, turned off or deleted. A project that has more (from before the limits, or a
+  restored backup) keeps them; the budget below still bounds what they do.
+
+**When rules run** (`automationBudget`): every change an automation makes carries the operation that started the
+chain (a person's change, a webhook, an import, a recurrence, or a task found overdue). Before a rule's run starts,
+its actions (task changes, notifications and webhooks alike) are counted against two budgets:
+
+| Budget         | Max    | Counts the automation actions caused by                                       |
+| -------------- | ------ | ----------------------------------------------------------------------------- |
+| `perChange`    | 50     | one task's change, through every cascade                                      |
+| `perOperation` | 10,000 | one operation, all its tasks together (a bulk change of 100 tasks, an import) |
+
+- A run whose actions do not fit is not started: it is recorded as **skipped** in Recent runs, with the reason
+  `automation_budget_exceeded`. No more runs start for that change (or operation) after that; runs already started
+  finish, and a retry of a failed run goes on.
+- So one request causes at most 50 automation actions per task it changes, and at most 10,000 in all: a bulk change of
+  100 tasks at most 5,000, however the rules are set up. Each of those can make the project's rules be evaluated
+  once more, so the work is bounded by those numbers times `enabledRules`.
+- The counts are kept in `automation_budgets` (migrations 0033 / PostgreSQL 0025), one row per change and per
+  operation; the hourly cron deletes rows older than a week. They are not in backups.
+- The depth limit stays: an automation change made 3 steps after a person's is not evaluated.
 
 ## Read-only
 

@@ -53,7 +53,8 @@ export const manageAutomationsEn = {
   templateHelp: "{{variables}} are replaced with the task's values.",
   webhookUrl: "Target URL (https://)",
   cascade: "Also react to changes made by other automations",
-  cascadeHelp: "To avoid runaway chains, automatic changes stop after 3 steps.",
+  cascadeHelp:
+    "To avoid runaway chains, automatic changes stop after 3 steps, or once one change has caused 50 automatic actions.",
   enabledField: "Enable this rule",
   save: "Save",
   cancel: "Cancel",
@@ -133,6 +134,13 @@ export const manageAutomationsEn = {
     assignee_not_project_member: "Choose the assignee from the project's members.",
     automation_rule_not_found: "This rule no longer exists. Someone may have deleted it.",
     forbidden: "Only project admins can do this.",
+  },
+  limit: {
+    enabledRules:
+      "This project already has {{max}} rules turned on, the most it may have. Turn off or delete a rule first.",
+    cascadingRules:
+      "This project already has {{max}} rules turned on that also react to changes made by other automations, the most it may have. Turn that option off on another rule first.",
+    actionsPerRule: "A rule may do at most {{max}} things.",
   },
   runs: {
     title: "Recent runs",

@@ -54,6 +54,17 @@ export async function resumeStalledAutomations(env: Env, now = new Date()) {
   }
 }
 
+/** How long an automation budget is kept: only while its chain runs, with room for the queue's retries. */
+const automationBudgetDays = 7;
+
+/** Cron: deletes the automation budgets of chains that ended long ago (docs/limits.md). */
+export async function deleteOldAutomationBudgets(env: Env, now = new Date()) {
+  if (!hasDatabase(env)) return;
+  await createD1AutomationRepository(env).deleteBudgetsBefore(
+    new Date(now.getTime() - automationBudgetDays * 24 * 60 * 60 * 1000),
+  );
+}
+
 /** How many overdue tasks are read at a time, and how many one pass sends before it goes on in a queue message. */
 export const overdueScanLimits = { pageSize: 500, perPass: 5000 };
 

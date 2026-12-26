@@ -83,10 +83,22 @@ export type AutomationRunRepository = {
   finishRun(
     runId: string,
     attempt: number,
-    status: "succeeded" | "failed",
+    status: "succeeded" | "failed" | "skipped",
     error: string | null,
     now: string,
   ): Promise<void>;
+  /** Whether any of these budgets (`automationBudgetsFor`) was used up: no more runs start for them. */
+  budgetSpent(keys: string[]): Promise<boolean>;
+  /**
+   * Counts `amount` actions against every budget, all or none. Null when they fit; otherwise the budget they do
+   * not fit in, which is then marked used up.
+   */
+  reserveBudget(input: {
+    projectId: string;
+    budgets: { key: string; max: number }[];
+    amount: number;
+    now: string;
+  }): Promise<{ key: string; max: number } | null>;
 };
 
 export type AutomationPorts = {

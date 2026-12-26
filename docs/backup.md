@@ -28,7 +28,7 @@ backup/
   restore, old tokens and links do not work: create tokens, endpoints and channels again and configure plugins.
 - **Left out, because they belong to the instance**: deployments and updates, its limits and read-only state, its
   claims, provisioning (the new instance is provisioned by its control plane), deliveries in flight (outbox, failed
-  queue messages) and the Cloudflare Access settings.
+  queue messages, automation budgets) and the Cloudflare Access settings.
 
 `manifest.json` has `format: "projectflare-backup"` and `formatVersion: 1`. A newer format version, or rows with
 columns this version does not know (a backup of a newer release), are refused: restore into that release or a newer

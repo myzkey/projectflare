@@ -14,6 +14,19 @@ export const maxAutomationDepth = 3;
 const maxActions = 10;
 const maxConditions = 10;
 
+/**
+ * How many rules a project may have (docs/limits.md), checked where every rule is saved. Only rules that are on
+ * count; rules from before the limits keep running, and one that is already counted may still be edited.
+ */
+export const automationRuleLimits = { enabledRules: 50, cascadingRules: 10, actionsPerRule: maxActions } as const;
+
+/**
+ * How many automation actions one change may cause, through every cascade (docs/limits.md): per task changed by a
+ * person, webhook or import (the change), and per operation (a bulk change or an import covers many tasks). Once
+ * one is used up, no more runs start for it, and the run that would have passed it is recorded as skipped.
+ */
+export const automationBudget = { perChange: 50, perOperation: 10_000 } as const;
+
 export type AutomationTrigger =
   | { type: "task.created" }
   | { type: "task.status_changed"; from?: string; to?: string }
@@ -110,6 +123,29 @@ function validateAction(action: AutomationAction, fail: (code: string) => never)
   }
 }
 
+/** A saved rule, as far as the limits count it. */
+export type CountedRule = { id: string; enabled: boolean; cascade: boolean };
+
+/**
+ * Whether saving `rule` would pass a limit, given the project's rules as saved (`rule` itself among them when it is
+ * being edited): the error to answer with, or null. A rule that was already counted for a limit never passes it.
+ */
+export function automationRuleLimitError(rule: AutomationRule, saved: CountedRule[]): ApplicationError | null {
+  const reached = (limit: keyof typeof automationRuleLimits) =>
+    new ApplicationError("automation_limit_reached", 409, { limit, max: automationRuleLimits[limit] });
+  if (rule.actions.length > automationRuleLimits.actionsPerRule) return reached("actionsPerRule");
+  const before = saved.find((other) => other.id === rule.id);
+  const others = saved.filter((other) => other.id !== rule.id && other.enabled);
+  if (rule.enabled && !before?.enabled && others.length >= automationRuleLimits.enabledRules) {
+    return reached("enabledRules");
+  }
+  const cascading = others.filter((other) => other.cascade).length;
+  if (rule.enabled && rule.cascade && !(before?.enabled && before.cascade)) {
+    if (cascading >= automationRuleLimits.cascadingRules) return reached("cascadingRules");
+  }
+  return null;
+}
+
 /** A rule's actions for those who may not edit it, and for exports: webhook URLs often carry a secret. */
 export function maskedActions(actions: AutomationAction[]): AutomationAction[] {
   return actions.map((action) => (action.type === "webhook" ? { ...action, url: maskedUrl(action.url) } : action));
@@ -122,6 +158,25 @@ export type AutomationTriggerInput = { kind: "events"; events: TaskEvent[] } | {
 export function triggerKey(input: AutomationTriggerInput, taskId: string): string {
   if (input.kind === "overdue") return `overdue:${taskId}:${input.dueOn}`;
   return `op:${input.events[0]?.operation_id ?? ""}:${taskId}`;
+}
+
+/**
+ * The operation that started a chain of automation runs: a person's (or a webhook's, an import's) change, carried
+ * by every automation change that follows from it; for an overdue task, the task and due date.
+ */
+export function rootOperationOf(input: AutomationTriggerInput, taskId: string): string {
+  if (input.kind === "overdue") return `overdue:${taskId}:${input.dueOn}`;
+  const first = input.events[0];
+  return first?.root_operation_id ?? first?.operation_id ?? "";
+}
+
+/** The budgets (`automationBudget`) a run for this trigger counts against: the change's, then its operation's. */
+export function automationBudgetsFor(input: AutomationTriggerInput, taskId: string) {
+  const root = rootOperationOf(input, taskId);
+  return [
+    { key: `change:${root}:${taskId}`, max: automationBudget.perChange, name: "perChange" as const },
+    { key: `operation:${root}`, max: automationBudget.perOperation, name: "perOperation" as const },
+  ];
 }
 
 /** The depth the events were made at (0 for people). */

@@ -13,11 +13,18 @@ const known = [
   "forbidden",
 ] as const;
 
+/** The limits a saved rule can reach (docs/limits.md). */
+const limits = ["enabledRules", "cascadingRules", "actionsPerRule"] as const;
+
 /** A readable message for a failed automation request. */
 export function useAutomationErrorMessage() {
   const { t } = useAppTranslation(manageAutomationsNs);
   return (error: unknown) => {
     const code = error instanceof ApiError ? error.code : null;
+    if (error instanceof ApiError && code === "automation_limit_reached") {
+      const limit = limits.find((candidate) => candidate === error.details.limit) ?? "enabledRules";
+      return t(`limit.${limit}`, { max: Number(error.details.max) || 0 });
+    }
     const match = known.find((candidate) => candidate === code);
     return match ? t(`error.${match}`) : error instanceof Error ? error.message : String(error);
   };

@@ -38,11 +38,13 @@ export function createTestD1(): { db: D1Database; sqlite: DatabaseSync } {
         if (!row) return null;
         return (column ? row[column] : { ...row }) as T;
       },
-      all: async <T>() => ({
-        results: (sqlite.prepare(sql).all(...args) as Record<string, unknown>[]).map((row) => ({ ...row })) as T[],
-        success: true,
-        meta: {},
-      }),
+      all: async <T>() => {
+        const results = (sqlite.prepare(sql).all(...args) as Record<string, unknown>[]).map((row) => ({ ...row }));
+        // As D1: a write's meta says how many rows it changed (Kysely's numUpdatedRows / numDeletedRows).
+        const write = /^\s*(insert|update|delete|replace)\b/i.test(sql);
+        const changes = write ? Number((sqlite.prepare("SELECT changes() AS n").get() as { n: number }).n) : 0;
+        return { results: results as T[], success: true, meta: { changes } };
+      },
       run: async () => {
         const result = sqlite.prepare(sql).run(...args);
         return {
