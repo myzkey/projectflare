@@ -92,7 +92,7 @@ ProjectFlare is not trying to replace Jira, Linear, Notion, Redmine, or OpenProj
 - Queue GitHub webhook processing through Cloudflare Queues
 - Sync GitHub issues into tasks
 - Sync GitHub issue comments into task comments
-- Update linked tasks from pull request events when the PR body contains GitHub issue URLs
+- Update linked tasks from pull request events when a PR by a repository member closes issues of its own repository (`Fixes #12`)
 
 For local development, the GitHub webhook secret is optional. In production, set `GITHUB_WEBHOOK_SECRET` as a Worker secret.
 

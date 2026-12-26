@@ -83,7 +83,7 @@ ProjectFlare는 Jira, Linear, Notion, Redmine, OpenProject를 한 번에 대체�
 - Cloudflare Queues를 통해 GitHub Webhook을 큐로 처리
 - GitHub 이슈를 작업으로 동기화
 - GitHub 이슈 댓글을 작업 댓글로 동기화
-- PR 본문에 GitHub 이슈 URL이 포함된 경우 Pull Request 이벤트로 연결된 작업 업데이트
+- 저장소 멤버의 PR이 같은 저장소의 이슈를 닫는 경우(`Fixes #12`) Pull Request 이벤트로 연결된 작업 업데이트
 
 로컬 개발에서는 GitHub Webhook secret이 선택 사항입니다. 프로덕션에서는 `GITHUB_WEBHOOK_SECRET`을 Worker secret으로 설정하세요.
 

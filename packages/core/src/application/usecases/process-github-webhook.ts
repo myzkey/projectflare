@@ -1,4 +1,4 @@
-import { extractGitHubIssueUrls, type GitHubWebhookPayload } from "../../domain/github";
+import { closingIssueUrls, type GitHubWebhookPayload } from "../../domain/github";
 import type { TaskStatus, TaskStatusDefinition } from "../../domain/task";
 import type { GitHubSyncPorts, ProcessGitHubWebhookInput } from "../../ports/github-sync";
 
@@ -28,14 +28,16 @@ export async function processGitHubWebhookUseCase(
   } else if (input.eventName === "issue_comment" && input.payload.issue && input.payload.comment) {
     await syncGitHubIssueComment(projectId, input.payload, ports);
   } else if (input.eventName === "pull_request" && input.payload.pull_request) {
-    await syncGitHubPullRequest(projectId, input.payload, ports);
+    outcome = await syncGitHubPullRequest(projectId, input.repositoryFullName, input.payload, ports);
   }
 
   if (outcome === "stale") await ports.webhookEvents.markProcessed(input.eventId, "skipped", "older_than_applied");
-  else await ports.webhookEvents.markProcessed(input.eventId, "processed");
+  else if (outcome === "untrusted_author") {
+    await ports.webhookEvents.markProcessed(input.eventId, "skipped", "untrusted_pull_request_author");
+  } else await ports.webhookEvents.markProcessed(input.eventId, "processed");
 }
 
-type SyncOutcome = "processed" | "stale";
+type SyncOutcome = "processed" | "stale" | "untrusted_author";
 
 /** Thrown while another worker makes the issue's task: the event is retried, then finds the task. */
 export class GitHubIssueBusyError extends Error {
@@ -189,43 +191,71 @@ async function syncGitHubIssueComment(projectId: string, payload: GitHubWebhookP
   });
 }
 
-/** The most issues one pull request's text may move: each is a query, and anyone who can open one writes it. */
+/** The most issues one pull request's text may move: each is a query. */
 const maxLinkedIssues = 20;
 
 /**
- * A pull request moves the tasks of the issues its text links to: in its own project, and in the other projects of
- * the same organization (a change in one repository that closes an issue of another).
+ * Who may move tasks with a pull request: its author is the repository's owner, a member of its GitHub organization
+ * or a collaborator. Anyone else can open one on a public repository, and edit its text until (and after) it is
+ * merged, so their pull requests move nothing; GitHub still closes the issues on merge, and that issue event syncs.
  */
-async function syncGitHubPullRequest(projectId: string, payload: GitHubWebhookPayload, ports: GitHubSyncPorts) {
-  if (!payload.pull_request) return;
+const trustedAuthorAssociations = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 
-  const linkedIssueUrls = extractGitHubIssueUrls(payload.pull_request.body || "").slice(0, maxLinkedIssues);
-  if (!linkedIssueUrls.length) return;
-
-  // A pull request closed without merging does not finish the work it links to.
+/** Open, ready and still open: review. Merged (the "closed" event, with the text as merged): done. Else nothing. */
+function pullRequestState(payload: GitHubWebhookPayload): GitHubState | null {
   const pullRequest = payload.pull_request;
-  if (pullRequest.state === "closed" && !pullRequest.merged) return;
-  const state: GitHubState = pullRequest.merged ? "done" : "review";
+  if (!pullRequest) return null;
+  if (payload.action === "closed") return pullRequest.merged ? "done" : null;
+  const reviewActions = ["opened", "reopened", "ready_for_review", "edited"];
+  if (reviewActions.includes(payload.action ?? "") && pullRequest.state === "open" && !pullRequest.draft) {
+    return "review";
+  }
+  return null;
+}
 
+/**
+ * A trusted author's pull request moves the tasks of the issues of its own repository that it closes (GitHub's
+ * closing keywords), in the project the repository is linked to only. An open pull request never moves a finished
+ * task back.
+ */
+async function syncGitHubPullRequest(
+  projectId: string,
+  repositoryFullName: string | null,
+  payload: GitHubWebhookPayload,
+  ports: GitHubSyncPorts,
+): Promise<SyncOutcome> {
+  const pullRequest = payload.pull_request;
+  if (!pullRequest || !repositoryFullName) return "processed";
+  if (!trustedAuthorAssociations.has((pullRequest.author_association ?? "").toUpperCase())) return "untrusted_author";
+  const state = pullRequestState(payload);
+  if (!state) return "processed";
+
+  const linkedIssueUrls = closingIssueUrls(pullRequest.body || "", repositoryFullName).slice(0, maxLinkedIssues);
   for (const issueUrl of linkedIssueUrls) {
-    for (const task of await ports.tasks.listByGitHubIssueUrl(issueUrl, projectId)) {
+    const tasks = (await ports.tasks.listByGitHubIssueUrl(issueUrl, projectId)).filter(
+      (task) => task.project_id === projectId,
+    );
+    for (const task of tasks) {
       // A pull request event older than the last one applied to this issue's task does not undo it.
-      const link = await issueLink(task.project_id, issueUrl, ports);
+      const link = await issueLink(projectId, issueUrl, ports);
       if (link?.taskId && link.taskId !== task.id) continue;
       if (link && isOlder(pullRequest.updated_at, link.pullRequestUpdatedAt)) continue;
+      const statuses = await ports.statuses.list(projectId);
+      // Review is for open work: a finished task stays finished.
+      if (state === "review" && statuses.find((candidate) => candidate.id === task.status)?.is_done) continue;
       if (link && pullRequest.updated_at) {
-        await ports.issueLinks.markApplied(task.project_id, issueUrl, "pull_request", pullRequest.updated_at);
+        await ports.issueLinks.markApplied(projectId, issueUrl, "pull_request", pullRequest.updated_at);
       }
-      const statuses = await ports.statuses.list(task.project_id);
       const status = statusForGitHub(statuses, state, task.status);
       if (!status || status === task.status) continue;
       await ports.tasks.update(task.id, { status });
       const name = statuses.find((candidate) => candidate.id === status)?.name ?? status;
-      await ports.notifications.notifyProject(task.project_id, {
+      await ports.notifications.notifyProject(projectId, {
         title: "GitHub PR updated linked task",
         body: `${task.title} moved to ${name}.`,
         source: "github",
       });
     }
   }
+  return "processed";
 }

@@ -83,7 +83,7 @@ ProjectFlare 並不打算一次取代 Jira、Linear、Notion、Redmine 或 OpenP
 - 透過 Cloudflare Queues 排入佇列處理 GitHub Webhook
 - 將 GitHub issue 同步為任務
 - 將 GitHub issue 留言同步為任務留言
-- 當 PR 內文包含 GitHub issue URL 時，依 Pull Request 事件更新連結的任務
+- 當儲存庫成員的 PR 關閉同一儲存庫的 issue 時（`Fixes #12`），依 Pull Request 事件更新連結的任務
 
 本機開發時，GitHub Webhook secret 為選用。正式環境請將 `GITHUB_WEBHOOK_SECRET` 設為 Worker secret。
 

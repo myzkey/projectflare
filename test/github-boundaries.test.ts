@@ -43,7 +43,15 @@ describe.each(testDialects)("GitHub links between organizations on %s", (dialect
     );
   }
   const statusOf = async (id: string) => (await db.get("SELECT status FROM tasks WHERE id = ?", id))?.status;
-  const merged = (...urls: string[]) => ({ pull_request: { state: "closed", merged: true, body: urls.join("\n") } });
+  const merged = (author: string, ...urls: string[]) => ({
+    action: "closed",
+    pull_request: {
+      state: "closed",
+      merged: true,
+      author_association: author,
+      body: urls.map((url) => `Fixes ${url}`).join("\n"),
+    },
+  });
 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
@@ -171,14 +179,24 @@ describe.each(testDialects)("GitHub links between organizations on %s", (dialect
     expect((await link("a@example.com", "ws_demo", { projectId: "pa", ...body })).status).toBe(400);
   });
 
-  it("moves tasks of the pull request's organization only, across its projects", async () => {
+  it("moves tasks of the pull request's own repository and project only", async () => {
+    // Another organization's repository: nothing here.
     await link("b@example.com", "ws_b", { projectId: "pb", owner: "bee", name: "web" });
-    expect((await deliver("pull_request", "bee/web", merged(issue("acme/app")))).status).toBe(202);
-    expect([await statusOf("t_pa"), await statusOf("t_pa2"), await statusOf("t_pb")]).toEqual(["todo", "todo", "done"]);
-
+    expect((await deliver("pull_request", "bee/web", merged("MEMBER", issue("acme/app")))).status).toBe(202);
+    // Another repository of the same organization (a private one, linked to another project): nothing either.
     await link("a@example.com", "ws_demo", { projectId: "pa", owner: "acme", name: "web" });
-    await deliver("pull_request", "acme/web", merged(issue("acme/app")));
-    expect([await statusOf("t_pa"), await statusOf("t_pa2")]).toEqual(["done", "done"]);
+    await deliver("pull_request", "acme/web", merged("MEMBER", issue("acme/app")));
+    expect([await statusOf("t_pa"), await statusOf("t_pa2"), await statusOf("t_pb")]).toEqual(["todo", "todo", "todo"]);
+
+    // The repository's own issue, by an outsider: nothing; by a member: the linked project's task only.
+    await link("a@example.com", "ws_demo", { projectId: "pa2", owner: "acme", name: "app" });
+    await deliver("pull_request", "acme/app", merged("CONTRIBUTOR", issue("acme/app")));
+    expect([await statusOf("t_pa"), await statusOf("t_pa2"), await statusOf("t_pb")]).toEqual(["todo", "todo", "todo"]);
+    expect(await db.all("SELECT status FROM webhook_events WHERE error = 'untrusted_pull_request_author'")).toEqual([
+      { status: "skipped" },
+    ]);
+    await deliver("pull_request", "acme/app", merged("MEMBER", issue("acme/app")));
+    expect([await statusOf("t_pa"), await statusOf("t_pa2"), await statusOf("t_pb")]).toEqual(["todo", "done", "todo"]);
   });
 
   it("ignores a link to another organization's project stored by an older version", async () => {

@@ -83,7 +83,7 @@ ProjectFlare ne cherche pas à remplacer Jira, Linear, Notion, Redmine ou OpenPr
 - Mettre en file le traitement des webhooks GitHub via Cloudflare Queues
 - Synchroniser les issues GitHub en tâches
 - Synchroniser les commentaires d’issues GitHub en commentaires de tâches
-- Mettre à jour les tâches liées à partir des événements de pull request lorsque le corps de la PR contient des URL d’issues GitHub
+- Mettre à jour les tâches liées à partir des événements de pull request lorsqu’une PR d’un membre du dépôt ferme des issues de ce même dépôt (`Fixes #12`)
 
 En développement local, le secret du webhook GitHub est facultatif. En production, définissez `GITHUB_WEBHOOK_SECRET` comme secret du Worker.
 
