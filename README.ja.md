@@ -138,3 +138,7 @@ D1、R2、Queues、Access、secrets、migration、deploy command は [デプロ�
 ## 作らないもの
 
 Jira、Linear、Notion、Redmine の完全代替は目指しません。ProjectFlare は、機能量よりも「Cloudflare だけで運用できる軽さ」と「タスク、GitHub、Webhook、Wiki、ガント、AIエージェントをつなぐレイヤー」であることを優先します。
+
+## ライセンス
+
+ProjectFlare は [Apache License 2.0](./LICENSE) で提供します。セルフホスト、改変、商用を含む再配布はその条件のもとで自由です。再配布するときは [`LICENSE`](./LICENSE)、[`NOTICE`](./NOTICE)、[`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) を同梱してください。マネージド版も同じリリースを同じライセンスで使います。詳しくは [ライセンス方針](./docs/licensing.md)、[リリース](./docs/releases.md)、[コントリビューション](./CONTRIBUTING.md) を参照してください。

@@ -82,6 +82,7 @@ ProjectFlare is not trying to replace Jira, Linear, Notion, Redmine, or OpenProj
 - [Architecture](./docs/architecture.md)
 - [Design system](./docs/design.md)
 - [Remote MCP](./docs/mcp.md)
+- [Licensing](./docs/licensing.md) and [releases](./docs/releases.md)
 
 ## GitHub Sync
 
@@ -146,3 +147,7 @@ ProjectFlare reads `title`, `description`, `priority` (`low`, `medium`, `high`, 
 ## Non-Goals
 
 ProjectFlare deliberately avoids becoming a full Jira, Linear, Notion, or Redmine clone. The priority is a lightweight Cloudflare-native base that connects tasks, GitHub, wiki notes, Gantt planning, webhook intake, and AI agents with a low-operations footprint.
+
+## License
+
+ProjectFlare is licensed under the [Apache License 2.0](./LICENSE). Self-hosting, changes and redistribution, including commercial use, are allowed under its terms; keep [`LICENSE`](./LICENSE), [`NOTICE`](./NOTICE) and [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) with a copy. The hosted offering uses the same releases under the same license. See [Licensing](./docs/licensing.md), [Releases](./docs/releases.md) and [Contributing](./CONTRIBUTING.md).

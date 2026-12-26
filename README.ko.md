@@ -138,3 +138,7 @@ ProjectFlare는 `title`, `description`, `priority`(`low`, `medium`, `high`, `urg
 ## 비목표
 
 ProjectFlare는 Jira, Linear, Notion, Redmine의 완전한 복제품이 되는 것을 의도적으로 피합니다. 우선순위는 작업, GitHub, Wiki 노트, 간트 계획, Webhook 수신, AI 에이전트를 낮은 운영 부담으로 연결하는 가벼운 Cloudflare 네이티브 기반입니다.
+
+## 라이선스
+
+ProjectFlare는 [Apache License 2.0](./LICENSE)으로 제공됩니다. 셀프 호스팅, 수정, 상업적 이용을 포함한 재배포는 그 조건에 따라 허용됩니다. 재배포할 때는 [`LICENSE`](./LICENSE), [`NOTICE`](./NOTICE), [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)를 함께 포함하세요. 매니지드 서비스도 같은 릴리스를 같은 라이선스로 사용합니다. 자세한 내용은 [라이선스 정책](./docs/licensing.md), [릴리스](./docs/releases.md), [기여 안내](./CONTRIBUTING.md)를 참고하세요.
