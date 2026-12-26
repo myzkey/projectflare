@@ -87,3 +87,8 @@ recorded, migrations are applied (they only add), the Worker is replaced and the
 An older release needs `--rollback`; the database is never downgraded. See
 [updates](./updates.md#updates-from-a-control-plane) and
 [rollback](./updates.md#backups-rollback-and-fixing-forward).
+
+## Moving Or Recovering An Instance
+
+Back up the old instance and restore it into a new one before provisioning its owner: see
+[backup and restore](./backup.md).

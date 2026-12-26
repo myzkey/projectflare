@@ -16,6 +16,11 @@ export function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(camelCaseKeys(data), null, 2), { status, headers: jsonHeaders });
 }
 
+/** JSON as it is, keys included: for backups, whose rows keep the database's column names (docs/backup.md). */
+export function rawJson(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), { status, headers: jsonHeaders });
+}
+
 export function htmlResponse(markup: string, status = 200): Response {
   return new Response(markup, {
     status,

@@ -10,6 +10,9 @@ const mebibyte = 1024 * 1024;
 export function maxBodyBytes(path: string): number {
   if (/^\/api\/(tasks|wiki)\/[^/]+\/attachments$/.test(path)) return maxAttachmentBytes + mebibyte;
   if (path === "/api/github/webhook" || path.startsWith("/api/webhooks/")) return 2 * mebibyte;
+  // A restored file, or a page of rows (docs/backup.md).
+  if (path === "/api/system/restore/file") return maxAttachmentBytes + mebibyte;
+  if (path.startsWith("/api/system/restore/")) return 16 * mebibyte;
   return 4 * mebibyte;
 }
 

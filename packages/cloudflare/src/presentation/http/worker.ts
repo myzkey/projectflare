@@ -51,6 +51,7 @@ import { evaluateAutomations, resumeStalledAutomations, runOverdueAutomations } 
 import { runDueRecurrences, runRecurrence } from "../automation/recurrence-runner";
 import { recurrenceRoutes } from "./recurrence-routes";
 import { importRoutes } from "./import-routes";
+import { backupRoute, isBackupPath } from "./backup-routes";
 import { controlPlaneInstanceRoute, instanceRoutes } from "./instance-routes";
 import {
   instanceSettings,
@@ -217,6 +218,8 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
 
   try {
     const request = await withLimitedBody(incoming, maxBodyBytes(path));
+    // Backups and restores, with the provisioning secret (docs/backup.md): a restore runs before provisioning.
+    if (isBackupPath(path)) return await backupRoute(request, env, url);
     // A managed instance answers nothing but its health and provisioning until it is set up and provisioned.
     if (isManagedMode(env) && (path === "/mcp" || path.startsWith("/api/"))) {
       // The control plane's endpoints, with a secret of their own (docs/adr/0001-managed-mode-authentication.md).
