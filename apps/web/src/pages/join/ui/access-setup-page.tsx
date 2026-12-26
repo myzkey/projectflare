@@ -8,16 +8,14 @@ const setupGuideUrl =
 
 /**
  * Shown while the Worker has no Cloudflare Access settings (e.g. right after the deploy button): nobody can sign in
- * until Access is in front of it, so this says how to finish the setup. The first sign-in through Access records the
- * application; the variables are only needed when that cannot happen (the organization already has members).
+ * until Access is in front of it, so this says how to finish the setup.
  */
 export function AccessSetupPage() {
   const { t } = useAppTranslation(joinNs);
   return (
     <FocusScreen brand={<Brand name="ProjectFlare" />} title={t("setupTitle")}>
       <Text tone="muted">{t("setupHelp")}</Text>
-      <StepList steps={[t("setupAccessApp", { host: window.location.host }), t("setupSignIn")]} />
-      <Text tone="muted">{t("setupVariables")}</Text>
+      <StepList steps={[t("setupAccessApp", { host: window.location.host }), t("setupVariables"), t("setupSignIn")]} />
       <LinkChip href={setupGuideUrl} icon={<BookOpen />}>
         {t("setupGuide")}
       </LinkChip>

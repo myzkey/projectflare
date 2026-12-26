@@ -32,11 +32,11 @@ describe("Access setup page", () => {
 
     expect(await screen.findByRole("heading", { name: "Set up Cloudflare Access", level: 1 })).toBeTruthy();
     const steps = screen.getAllByRole("listitem");
-    expect(steps).toHaveLength(2);
+    expect(steps).toHaveLength(3);
     expect(steps[0]?.textContent).toContain(window.location.host);
-    expect(steps[1]?.textContent).toContain("first person to sign in");
-    // The variables are optional now: the first sign-in records the Access application.
-    expect(screen.getByText(/ACCESS_AUD/)).toBeTruthy();
+    // The variables are required: the Access application is never learned from a sign-in.
+    expect(steps[1]?.textContent).toContain("ACCESS_AUD");
+    expect(steps[2]?.textContent).toContain("first person to sign in");
     expect(screen.getByRole("link", { name: /setup guide/ }).getAttribute("href")).toContain("docs/setup-browser.md");
     expect(screen.getByRole("button", { name: "Reload" })).toBeTruthy();
   });

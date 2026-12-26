@@ -52,7 +52,7 @@ export type Env = {
   /**
    * The email of the person who becomes the first owner. Set it (with ACCESS_TEAM_DOMAIN and ACCESS_AUD) before the
    * Worker can be reached, and nobody else can claim the installation: without it, the first to sign in owns it. It
-   * is read only while the installation has no members, and the Access application is then never learned.
+   * is read only while the installation has no members.
    */
   INITIAL_OWNER_EMAIL?: string;
   /** The deployed version, set by the deploy script (`git describe`), shown by /api/health. */

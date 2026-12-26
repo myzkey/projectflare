@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
-import {
-  accessConfigClaimedBy,
-  clearAccessKeyCache,
-} from "../packages/cloudflare/src/infrastructure/cloudflare/identity/access-jwt";
+import { clearAccessKeyCache } from "../packages/cloudflare/src/infrastructure/cloudflare/identity/access-jwt";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -36,31 +33,12 @@ async function accessTeam(teamDomain: string, audience: string) {
   return { teamDomain, audience, jwk, token };
 }
 
-describe("accessConfigClaimedBy", () => {
-  const unsigned = (claims: Record<string, unknown>) => `${encode({ alg: "RS256" })}.${encode(claims)}.x`;
-
-  it("reads the team domain and the one audience", () => {
-    expect(accessConfigClaimedBy(unsigned({ iss: "https://Acme.cloudflareaccess.com", aud: ["a1"] }))).toEqual({
-      teamDomain: "acme.cloudflareaccess.com",
-      audience: "a1",
-    });
-  });
-
-  it.each([
-    ["another issuer", { iss: "https://evil.example.com", aud: ["a1"] }],
-    ["a look-alike issuer", { iss: "https://acme.cloudflareaccess.com.evil.example", aud: ["a1"] }],
-    ["several audiences", { iss: "https://acme.cloudflareaccess.com", aud: ["a1", "a2"] }],
-    ["no audience", { iss: "https://acme.cloudflareaccess.com" }],
-  ])("refuses %s", (_name, claims) => {
-    expect(accessConfigClaimedBy(unsigned(claims))).toBeNull();
-  });
-});
-
-describe.each(testDialects)("learning the Access application on %s", (dialect) => {
+describe.each(testDialects)("the Access application without its variables on %s", (dialect) => {
   let db: TestDatabase;
   let env: Env;
   let team: Awaited<ReturnType<typeof accessTeam>>;
   let other: Awaited<ReturnType<typeof accessTeam>>;
+  let fetched: string[];
 
   const me = (token?: string) =>
     worker.fetch(
@@ -76,7 +54,9 @@ describe.each(testDialects)("learning the Access application on %s", (dialect) =
     clearAccessKeyCache();
     team = await accessTeam("acme.cloudflareaccess.com", "aud_acme");
     other = await accessTeam("evil.cloudflareaccess.com", "aud_evil");
+    fetched = [];
     vi.stubGlobal("fetch", async (url: string) => {
+      fetched.push(url);
       const found = [team, other].find((candidate) => url === `https://${candidate.teamDomain}/cdn-cgi/access/certs`);
       return found ? Response.json({ keys: [found.jwk] }) : new Response("not found", { status: 404 });
     });
@@ -86,18 +66,32 @@ describe.each(testDialects)("learning the Access application on %s", (dialect) =
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("learns the application of the first sign-in, then accepts only its tokens", async () => {
+  it("learns nothing from the first sign-in, so a stranger's own Access team cannot claim the Worker", async () => {
     expect(await health()).toBe("unconfigured");
+    // Whoever reaches the Worker first, with a valid token of an Access team of their own.
+    const intruder = await me(await other.token("intruder@evil.test"));
+    expect(intruder.status).toBe(401);
+    await expect(intruder.json()).resolves.toMatchObject({ error: "access_not_configured" });
+    const owner = await me(await team.token("owner@acme.test"));
+    expect(owner.status).toBe(401);
+    await expect(owner.json()).resolves.toMatchObject({ error: "access_not_configured" });
+    // The issuer a token names is not even asked for its keys.
+    expect(fetched).toEqual([]);
+    await expect(learned()).resolves.toBeUndefined();
+    expect(await db.all("SELECT role FROM workspace_members")).toEqual([]);
+    expect(await health()).toBe("unconfigured");
+  });
+
+  it("accepts only the tokens of an application an earlier version recorded", async () => {
+    await db.exec(
+      "INSERT INTO access_settings (id, team_domain, audience, learned_by_email, learned_at) " +
+        "VALUES ('default', 'acme.cloudflareaccess.com', 'aud_acme', 'owner@acme.test', '2026-01-01T00:00:00.000Z');",
+    );
+    expect(await health()).toBe("learned");
     const first = await me(await team.token("owner@acme.test"));
     expect(first.status).toBe(200);
     await expect(first.json()).resolves.toMatchObject({ email: "owner@acme.test" });
-    await expect(learned()).resolves.toEqual({
-      team_domain: "acme.cloudflareaccess.com",
-      audience: "aud_acme",
-      learned_by_email: "owner@acme.test",
-    });
     expect(await db.get("SELECT role FROM workspace_members")).toEqual({ role: "owner" });
-    expect(await health()).toBe("learned");
 
     expect((await me(await team.token("second@acme.test"))).status).toBe(200);
     const foreign = await me(await other.token("intruder@evil.test"));
