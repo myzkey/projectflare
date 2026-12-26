@@ -99,12 +99,15 @@ export function SearchField({ label, placeholder, ...props }: SearchFieldProps) 
  * width, so an open or closed sidebar counts.
  */
 export function ToolbarWide({ children }: { children: ReactNode }) {
-  return <div className="hidden @6xl:contents">{children}</div>;
+  return <div className="hidden @6xl:contents motion-safe:[&>*]:animate-fade-in">{children}</div>;
 }
 
-/** Shown in place of <ToolbarWide> where the toolbar is narrower. */
+/**
+ * Shown in place of <ToolbarWide> where the toolbar is narrower. Either side fades in as it takes over (an animation
+ * starts again when its element is shown), so resizing the window does not snap from one to the other.
+ */
 export function ToolbarNarrow({ children }: { children: ReactNode }) {
-  return <div className="contents @6xl:hidden">{children}</div>;
+  return <div className="contents @6xl:hidden motion-safe:[&>*]:animate-fade-in">{children}</div>;
 }
 
 /** A chip that opens filters (in a dialog), with how many are on. */

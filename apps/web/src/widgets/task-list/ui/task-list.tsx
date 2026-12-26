@@ -23,6 +23,7 @@ import { filterTasksNs, type TaskSort } from "@/features/filter-tasks";
 import { useAppTranslation, useLocale } from "@/shared/i18n";
 import { formatDate, formatShortDate, localDayKey, usePersonalSetting } from "@/shared/lib";
 import { navigate, routePath } from "@/shared/routing";
+import { TaskHoverDetails } from "./task-hover-details";
 
 type SortableColumn = Exclude<TaskSort, "default">;
 
@@ -97,28 +98,24 @@ export function TaskList(props: {
         >
           {t("field.title")}
         </TableHeaderCell>
-        <TableHeaderCell width="lg" hideWhenNarrow="sm" sort={sortBy("assignee")}>
+        <TableHeaderCell width="lg" sort={sortBy("assignee")}>
           {t("field.assignee")}
         </TableHeaderCell>
         <TableHeaderCell width="sm" sort={sortBy("status")}>
           {t("field.status")}
         </TableHeaderCell>
-        <TableHeaderCell width="sm" hideWhenNarrow="sm" sort={sortBy("priority")}>
+        <TableHeaderCell width="sm" sort={sortBy("priority")}>
           {t("field.priority")}
         </TableHeaderCell>
         <TableHeaderCell width="xs" sort={sortBy("due")}>
           {t("field.due")}
         </TableHeaderCell>
-        <TableHeaderCell width="sm" hideWhenNarrow="md">
-          {t("field.category")}
-        </TableHeaderCell>
-        <TableHeaderCell width="lg" hideWhenNarrow="md">
-          {t("field.tags")}
-        </TableHeaderCell>
-        <TableHeaderCell width="xs" hideWhenNarrow="md" sort={sortBy("created")}>
+        <TableHeaderCell width="sm">{t("field.category")}</TableHeaderCell>
+        <TableHeaderCell width="lg">{t("field.tags")}</TableHeaderCell>
+        <TableHeaderCell width="xs" sort={sortBy("created")}>
           {t("field.created")}
         </TableHeaderCell>
-        <TableHeaderCell width="xs" hideWhenNarrow="md" sort={sortBy("updated")}>
+        <TableHeaderCell width="xs" sort={sortBy("updated")}>
           {t("field.updated")}
         </TableHeaderCell>
       </TableHead>
@@ -134,6 +131,7 @@ export function TaskList(props: {
               <TableCell primary={true} accent={false}>
                 <ListRowTitle
                   title={task.title}
+                  hoverCard={<TaskHoverDetails projectId={props.projectId} task={task} />}
                   depth={depth}
                   active={selected}
                   done={isDoneStatus(task, statuses)}
@@ -163,7 +161,7 @@ export function TaskList(props: {
                   }
                 />
               </TableCell>
-              <TableCell hideWhenNarrow="sm" card="fill" title={task.assignee_name || undefined}>
+              <TableCell card="fill" title={task.assignee_name || undefined}>
                 {task.assignee_name ? (
                   <Inline gap="sm">
                     <Avatar name={task.assignee_name} size="sm" />
@@ -179,27 +177,27 @@ export function TaskList(props: {
                 {/* Shown, not changed here: the status is changed on the board or in the task. */}
                 <StatusSelect task={task} readOnly={true} />
               </TableCell>
-              <TableCell tight={true} hideWhenNarrow="sm" card="icon">
+              <TableCell tight={true} card="icon">
                 <PrioritySelect task={task} />
               </TableCell>
               <TableCell>
                 <DueDate value={task.due_on} state={dueState(task)} />
               </TableCell>
-              <TableCell hideWhenNarrow="md" card={false} title={task.category_name || undefined}>
+              <TableCell card={false} title={task.category_name || undefined}>
                 {task.category_name ? (
                   <TagList items={[]} category={{ name: task.category_name, color: task.category_color }} />
                 ) : (
                   <TablePlaceholder />
                 )}
               </TableCell>
-              <TableCell hideWhenNarrow="md" card={false} title={task.tags.join(", ") || undefined}>
+              <TableCell card={false} title={task.tags.join(", ") || undefined}>
                 {task.tags.length ? <TagList items={task.tags} oneLine={true} /> : <TablePlaceholder />}
               </TableCell>
               {[task.created_at, task.updated_at].map((at, index) => (
                 <TableCell
                   // oxlint-disable-next-line react/no-array-index-key -- two fixed columns, always in this order.
                   key={index}
-                  hideWhenNarrow="md"
+
                   card={false}
                   title={at ? formatDate(utc(at), locale) : undefined}
                 >

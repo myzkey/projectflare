@@ -1,5 +1,6 @@
 import { ListTree } from "lucide-react";
 import type { ReactNode } from "react";
+import { HoverCard } from "../hover-card/hover-card";
 import { cn } from "../lib/cn";
 
 export type ListRowTitleProps = {
@@ -20,6 +21,8 @@ export type ListRowTitleProps = {
   leading?: ReactNode;
   /** After the title, e.g. counts. */
   trailing?: ReactNode;
+  /** More about the item, in a card while a mouse rests on the title (in place of the browser's tooltip). */
+  hoverCard?: ReactNode;
   /** For an item with child rows: shows or hides them; `text` is what it shows (2/3). */
   toggle?: { expanded: boolean; label: string; text: string; onToggle(): void };
 };
@@ -42,6 +45,29 @@ export function ListRowTitle(props: ListRowTitleProps) {
   const text = (
     <span className="max-md:line-clamp-2 max-md:whitespace-normal max-md:[overflow-wrap:anywhere]">{props.title}</span>
   );
+  const titleControl = props.href ? (
+    <a
+      href={props.href}
+      title={props.hoverCard ? undefined : props.title}
+      className={titleClass}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        event.preventDefault();
+        props.onClick();
+      }}
+    >
+      {text}
+    </a>
+  ) : (
+    <button
+      type="button"
+      title={props.hoverCard ? undefined : props.title}
+      className={titleClass}
+      onClick={props.onClick}
+    >
+      {text}
+    </button>
+  );
   return (
     <div className="relative flex min-w-0 items-center gap-2" style={{ paddingInlineStart: depth * indent }}>
       {depth > 0 && (
@@ -54,24 +80,7 @@ export function ListRowTitle(props: ListRowTitleProps) {
         />
       )}
       {props.leading}
-      {props.href ? (
-        <a
-          href={props.href}
-          title={props.title}
-          className={titleClass}
-          onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
-            event.preventDefault();
-            props.onClick();
-          }}
-        >
-          {text}
-        </a>
-      ) : (
-        <button type="button" title={props.title} className={titleClass} onClick={props.onClick}>
-          {text}
-        </button>
-      )}
+      {props.hoverCard ? <HoverCard content={props.hoverCard}>{titleControl}</HoverCard> : titleControl}
       {props.toggle && (
         <button
           type="button"

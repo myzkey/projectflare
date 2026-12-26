@@ -54,15 +54,22 @@ export function Table({
         <div className="overflow-x-auto rounded-lg border border-line bg-surface">
           <table
             aria-label={label}
-            style={firstColumnWidth ? ({ "--first-col-w": `${firstColumnWidth}px` } as CSSProperties) : undefined}
+            style={
+              {
+                ...(firstColumnWidth ? { "--first-col-w": `${firstColumnWidth}px` } : {}),
+                // A wide table keeps its title readable: the other columns scroll instead of squeezing it.
+                ...(wide ? { "--first-col-min": "20rem" } : {}),
+              } as CSSProperties
+            }
             className={cn(
               "w-full border-collapse text-base",
               wide
-                ? // The first column (the title) stays in view while the others scroll under it.
-                  "@xl:min-w-[960px] @xl:[&_tr>:first-child]:sticky @xl:[&_tr>:first-child]:start-0 @xl:[&_tr>:first-child]:z-1 @xl:[&_tr>:first-child]:shadow-[1px_0_0_var(--color-line)] @xl:[&_td:first-child]:bg-inherit @xl:[&_th:first-child]:bg-bg"
-                : "@xl:min-w-[560px]",
-              // A width set by dragging (or while dragging): the first column keeps exactly it.
-              "@xl:[&_tr>:first-child]:w-[var(--first-col-w,100%)]! @xl:[&_tr>:first-child]:max-w-[var(--first-col-w,0px)]! @xl:[&_tr>:first-child]:min-w-[var(--first-col-w,0px)]!",
+                ? // Everywhere but phones (which show cards), however narrow the table's own space is (a panel open
+                  // beside it): the first column (the title) keeps its width and stays in view while the others
+                  // scroll under it, instead of being squeezed.
+                  "md:min-w-[960px] md:[&_tr>:first-child]:sticky md:[&_tr>:first-child]:start-0 md:[&_tr>:first-child]:z-1 md:[&_tr>:first-child]:shadow-[1px_0_0_var(--color-line)] md:[&_td:first-child]:bg-inherit md:[&_th:first-child]:bg-bg md:[&_tr>:first-child]:w-[var(--first-col-w,100%)]! md:[&_tr>:first-child]:max-w-[var(--first-col-w,0px)]! md:[&_tr>:first-child]:min-w-[var(--first-col-w,var(--first-col-min,0px))]!"
+                : // A width set by dragging (or while dragging): the first column keeps exactly it.
+                  "@xl:min-w-[560px] @xl:[&_tr>:first-child]:w-[var(--first-col-w,100%)]! @xl:[&_tr>:first-child]:max-w-[var(--first-col-w,0px)]! @xl:[&_tr>:first-child]:min-w-[var(--first-col-w,var(--first-col-min,0px))]!",
             )}
           >
             {children}
