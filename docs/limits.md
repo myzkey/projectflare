@@ -1,0 +1,83 @@
+# Limits, Read-Only And Stopping An Instance
+
+Limits here protect an instance from overload and running out of room. They are not plans: a self-hosted
+installation has none unless its operator sets them, and billing or plan decisions belong to whoever runs a managed
+offering (its control plane), outside this repository.
+
+## What exists, and who limits what
+
+| What                                     | Limit                                                                             | Where                                                   |
+| ---------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Request body                             | 4 MiB; 33 MiB for attachment uploads; 2 MiB for webhooks                          | ProjectFlare (`request-limits.ts`), always              |
+| One attachment                           | 8 MiB for images, 32 MiB for videos; only checked types                           | ProjectFlare (`domain/attachment.ts`), always           |
+| Task text                                | title 500, description 100,000 characters                                         | ProjectFlare (`domain/task-input.ts`), always           |
+| CSV import                               | 5,000 rows a file, 100 a request                                                  | ProjectFlare (`domain/task-import.ts`), always          |
+| Requests per caller (API, MCP, webhooks) | the `RATE_LIMITER` binding's limit (429 `rate_limited`); none without the binding | Cloudflare Rate Limiting, set in `wrangler.toml`        |
+| Projects, people, storage, one file      | **instance limits** below (409 `limit_reached`); none unless set                  | ProjectFlare, set by the operator                       |
+| Queue retries                            | `max_retries` and the dead-letter queue                                           | Cloudflare Queues, set in `wrangler.toml`               |
+| CPU, requests, D1 / R2 / Queue usage     | the account's plan                                                                | Cloudflare; read from its analytics, never counted here |
+
+ProjectFlare does not count every request or compute usage for billing: what the platform measures (requests, CPU,
+storage, queue operations) is read from Cloudflare by the operator.
+
+## Instance limits
+
+Stored in one row (`instance_settings`, migrations 0028 / PostgreSQL 0020). Without the row, or with a limit left
+out, nothing is limited: existing installations behave as before.
+
+| Limit                | Counts                                          | Checked when                                                                         |
+| -------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `maxProjects`        | projects in the instance                        | a project is created (REST, MCP, the sample project)                                 |
+| `maxMembers`         | people who belong to at least one organization  | someone joins an organization (an invitation accepted; joining a second one is free) |
+| `maxStorageBytes`    | the size of all attachments                     | an attachment is uploaded                                                            |
+| `maxAttachmentBytes` | one attachment (below the built-in limits only) | an attachment is uploaded                                                            |
+
+- Each is checked in the repository that writes, so every way in (REST, MCP, invitations at sign-in) gets the same
+  check. A write is refused before it starts when the limit is already used up, and counted again after it: if
+  concurrent writes passed together, the one over the limit is undone and refused. The count never stays above a
+  limit; at worst two concurrent writes are both refused.
+- The answer is `409 { "error": "limit_reached", "limit": "maxProjects", "max": 10 }`.
+- An invitation that would pass `maxMembers` is not accepted: the person still signs in, and the invitation stays
+  open until there is room. An upload refused by a limit removes the file it stored.
+- Lowering a limit below what is used removes nothing: only new writes are refused.
+
+**Setting them.** In managed mode the control plane sets them with its secret (`PROVISIONING_SECRET`):
+
+```txt
+GET /api/system/limits                     Authorization: Bearer <secret>
+PUT /api/system/limits  { "limits": { "maxProjects": 50, "maxMembers": 25, "maxStorageBytes": 10737418240 } }
+```
+
+`PUT` replaces the limits (a limit left out or `null` is removed); unknown names and values that are not whole numbers
+≥ 0 are refused (400 `invalid_limits`). Changes apply within seconds on every Worker isolate. A self-hosted
+installation's admins see them (and the state) at `GET /api/system/instance`.
+
+## Read-only
+
+An instance can be made read-only, for a migration, a backup, a move or before it is stopped.
+
+| Way in   | While read-only                                                                                                                                                                                                                                                                                                                                                                   |
+| -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| REST     | `GET` works, exports included. Any change answers `503 instance_read_only`, except `PUT /api/system/state` (to resume).                                                                                                                                                                                                                                                           |
+| MCP      | Only the reading tools are listed and callable, whatever the token allows.                                                                                                                                                                                                                                                                                                        |
+| Webhooks | GitHub and generic webhooks answer 503, so the sender delivers them again later; nothing is stored.                                                                                                                                                                                                                                                                               |
+| Cron     | Does nothing.                                                                                                                                                                                                                                                                                                                                                                     |
+| Queue    | Work the database still holds is acknowledged and redone after (the outbox, due recurrences, the overdue scan, by cron); other messages are retried after 5 minutes. A read-only period longer than `max_retries` × 5 minutes sends those to the dead-letter queue, where they are kept in `queue_failures` and can be retried ("Failed Queue Messages" in `docs/operations.md`). |
+| Sign-in  | Works; signing in never needs to write anything it cannot do later (invitations are accepted after).                                                                                                                                                                                                                                                                              |
+
+**Switching.** A self-hosted installation's admins: `PUT /api/system/state { "state": "read_only", "reason": "…" }`
+and `{ "state": "active" }`. In managed mode only the control plane, with its secret, at the same path; the
+instance's own admins are refused (403 `managed_by_control_plane`).
+
+## Stopping is not deleting
+
+Read-only and limits never delete customer data. Taking an instance out of service is the operator's sequence:
+
+1. Make it read-only.
+2. Take what must be kept: the project exports (`GET /api/projects/:projectId/export…`) or a backup (see
+   `docs/operations.md`), while reads still work.
+3. Deleting the data and the resources (Worker, D1, R2, queues) is done by the operator or the control plane with
+   Cloudflare's own tools, after its own retention and confirmation rules. ProjectFlare has no endpoint that deletes
+   an instance.
+
+Resuming is `PUT /api/system/state { "state": "active" }`; background work catches up as described above.

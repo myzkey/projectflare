@@ -8,6 +8,8 @@ import type {
 } from "@projectflare/core/ports/attachments";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { ApplicationError } from "@projectflare/core/domain/errors";
+import { attachmentByteLimit, withinLimit } from "./instance-settings-repository";
 
 const memoryFiles = new Map<string, AttachmentStorageObject>();
 const memoryAttachments = new Map<string, Attachment>();
@@ -62,18 +64,31 @@ export function createD1AttachmentRepository(env: Env): AttachmentRepository {
         created_by_user_id: attachment.created_by_user_id,
         created_at: attachment.created_at,
       };
-      try {
-        await db()
-          .insertInto("attachments")
-          .values({ ...row, project_id: attachment.project_id })
-          .execute();
-      } catch (error) {
-        if (!String(error).includes("project_id")) throw error;
-        await db()
-          .insertInto("attachments")
-          .values(row as typeof row & { project_id: string })
-          .execute();
+      const largest = await attachmentByteLimit(env);
+      if (largest !== undefined && attachment.byte_size > largest) {
+        throw new ApplicationError("limit_reached", 409, { limit: "maxAttachmentBytes", max: largest });
       }
+      // Within the instance's storage limit (docs/limits.md); undone if concurrent uploads passed together.
+      await withinLimit(env, "maxStorageBytes", {
+        adds: attachment.byte_size,
+        write: async () => {
+          try {
+            await db()
+              .insertInto("attachments")
+              .values({ ...row, project_id: attachment.project_id })
+              .execute();
+          } catch (error) {
+            if (!String(error).includes("project_id")) throw error;
+            await db()
+              .insertInto("attachments")
+              .values(row as typeof row & { project_id: string })
+              .execute();
+          }
+        },
+        undo: async () => {
+          await db().deleteFrom("attachments").where("id", "=", attachment.id).execute();
+        },
+      });
     },
     listForOwner: async (ownerType, ownerId) => {
       if (!hasDatabase(env)) {
@@ -119,6 +134,13 @@ export function createR2AttachmentStorage(env: Env): AttachmentStorage {
         contentType: object.httpMetadata?.contentType || "application/octet-stream",
         byteSize: object.size,
       };
+    },
+    delete: async (key) => {
+      if (!env.FILES) {
+        memoryFiles.delete(key);
+        return;
+      }
+      await env.FILES.delete(key);
     },
   };
 }

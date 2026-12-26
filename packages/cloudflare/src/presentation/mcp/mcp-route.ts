@@ -11,6 +11,7 @@ import { callerAddress, limitRate } from "../http/request-guards";
 import { executeMcpTool } from "./mcp-executor";
 import { findUserById } from "../../infrastructure/database/repositories/lookups";
 import { hasDatabase } from "../../infrastructure/database/database";
+import { instanceSettings } from "../../infrastructure/database/repositories/instance-settings-repository";
 
 const jsonHeaders = {
   "content-type": "application/json",
@@ -81,7 +82,9 @@ export async function handleMcpRequest(request: Request, env: Env): Promise<Resp
 
   const access = createRequestAccess(env, user, restriction);
   const audit = createD1AuditLog(env);
-  const tools = projectFlareMcpTools.filter((tool) => tool.access === "read" || restriction.accessLevel === "write");
+  // Read-only (docs/limits.md): only the reading tools, whatever the token may do.
+  const writable = restriction.accessLevel === "write" && (await instanceSettings(env)).state !== "read_only";
+  const tools = projectFlareMcpTools.filter((tool) => tool.access === "read" || writable);
   const result = await handleMcpMessage(message, {
     protocolVersionHeader: request.headers.get("mcp-protocol-version"),
     serverVersion: env.APP_VERSION ?? "dev",

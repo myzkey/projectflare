@@ -51,6 +51,11 @@ import { evaluateAutomations, resumeStalledAutomations, runOverdueAutomations } 
 import { runDueRecurrences, runRecurrence } from "../automation/recurrence-runner";
 import { recurrenceRoutes } from "./recurrence-routes";
 import { importRoutes } from "./import-routes";
+import { controlPlaneInstanceRoute, instanceRoutes } from "./instance-routes";
+import {
+  instanceSettings,
+  requireWritable,
+} from "../../infrastructure/database/repositories/instance-settings-repository";
 import { historyRoutes } from "./history-routes";
 import { inboxRoutes } from "./inbox-routes";
 import { createAttachmentUseCasePorts } from "../../infrastructure/database/repositories/attachment-repository";
@@ -171,6 +176,8 @@ export default {
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(
       withDatabase(env, async (scoped) => {
+        // Read-only: no background work changes anything; it is all picked up again after (docs/limits.md).
+        if ((await instanceSettings(scoped)).state === "read_only") return;
         await resumeStalledAutomations(scoped).catch((error: unknown) => console.error(error));
         // The work of task changes that could not be sent (or done, without a queue) when they were saved.
         await redeliverOutbox(scoped).catch((error: unknown) => console.error(error));
@@ -219,13 +226,12 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
           path.endsWith("/provision") ? await provisionInstance(request, env) : await linkIdentity(request, env),
         );
       }
-      // The control plane reads diagnostics with its secret, before anyone can sign in.
-      if (
-        request.method === "GET" &&
-        path === "/api/system/diagnostics" &&
-        (await hasProvisioningSecret(request, env))
-      ) {
-        return json(await diagnostics(env));
+      // The control plane reads diagnostics and sets limits and the state with its secret, before anyone signs in.
+      const controlPlane = ["/api/system/diagnostics", "/api/system/limits", "/api/system/state"].includes(path);
+      if (controlPlane && (await hasProvisioningSecret(request, env))) {
+        if (request.method === "GET" && path === "/api/system/diagnostics") return json(await diagnostics(env));
+        const answer = await controlPlaneInstanceRoute(request, env, path);
+        if (answer) return answer;
       }
       if (path !== "/api/health" && !path.startsWith("/api/health/")) await requireManagedReady(env);
     }
@@ -242,11 +248,14 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
     // Routes that do not use the signed-in user: they check a signature or token of their own.
     if (request.method === "POST" && path === "/api/github/webhook") {
       await limitRate(request, env, `github:${callerAddress(request)}`);
+      // Read-only: refused with 503, so the sender delivers it again later (docs/limits.md).
+      await requireWritable(env);
       return json(await handleGitHubWebhook(request, env), 202);
     }
     const generic = request.method === "POST" ? path.match(/^\/api\/webhooks\/generic\/([^/]+)$/) : null;
     if (generic) {
       await limitRate(request, env, `webhook:${callerAddress(request)}`);
+      await requireWritable(env);
       return json(await handleGenericWebhook(request, env, decodePathPart(generic[1] as string)), 202);
     }
 
@@ -260,6 +269,8 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
     const { route, params } = matched;
     return await withAudit({ request, env, access, route, params }, async () => {
       await matched.check(access, matched.values);
+      // Read-only: reads (exports included) go on; changes wait, except switching the state back.
+      if (!["GET", "HEAD"].includes(request.method) && route !== "PUT /api/system/state") await requireWritable(env);
       requireContentType(request, path);
       return apiHandlers[route]({ request, env, access, params, url });
     });
@@ -483,6 +494,7 @@ export const apiHandlers = {
   ...announcementRoutes,
   ...recurrenceRoutes,
   ...importRoutes,
+  ...instanceRoutes,
 } satisfies Record<ApiRoute, RouteHandler>;
 
 /**
@@ -506,7 +518,15 @@ async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: E
     }
     return;
   }
+  const readOnly = (await instanceSettings(env)).state === "read_only";
   for (const message of batch.messages) {
+    if (readOnly) {
+      // Work the database still holds is redone after read-only ends (the outbox, due recurrences, the overdue
+      // scan, by cron); the rest waits in the queue (docs/limits.md).
+      if (["outbox.dispatch", "recurrence.run", "automation.overdue_scan"].includes(message.body?.type)) message.ack();
+      else message.retry({ delaySeconds: 300 });
+      continue;
+    }
     try {
       await handleQueueMessage(env, message.body);
       message.ack();

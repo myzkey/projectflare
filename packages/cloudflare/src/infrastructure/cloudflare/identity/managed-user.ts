@@ -10,6 +10,7 @@ import { createMemberUseCasePorts } from "../../database/repositories/member-rep
 import { database, hasDatabase, sqlNow } from "../../database/database";
 import { type Env, managedAuthConfig, type ManagedAuthConfig } from "../env";
 import { type OidcIdentity, verifyOidcJwt } from "./oidc-jwt";
+import { keepInvitationsAtLimit } from "./invitation-limit";
 
 /** The organization a fresh installation's owner owns (created by the first migration). */
 const instanceWorkspaceId = "ws_demo";
@@ -120,7 +121,9 @@ export async function signInManaged(request: Request, env: Env): Promise<SignedI
   }
   const user = await bindIdentity(env, identity);
   // Open invitations for the (verified) email are accepted; nobody becomes owner by signing in.
-  const joined = await admitSignedInUserUseCase(user, null, createMemberUseCasePorts(env));
+  const joined = await admitSignedInUserUseCase(user, null, createMemberUseCasePorts(env)).catch(
+    keepInvitationsAtLimit,
+  );
   for (const { workspaceId, invitationId, role } of joined) {
     await createD1AuditLog(env).record({
       workspaceId,

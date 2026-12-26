@@ -54,7 +54,13 @@ export async function uploadAttachmentUseCase(
     contentType,
     byteSize,
   });
-  await ports.attachments.create(attachment);
+  try {
+    await ports.attachments.create(attachment);
+  } catch (error) {
+    // Not recorded (a limit, a lost database): the stored file would be reachable by nobody, so it goes.
+    await ports.storage.delete?.(objectKey).catch(() => undefined);
+    throw error;
+  }
   return publicAttachment(attachment);
 }
 

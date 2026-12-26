@@ -3,6 +3,7 @@ import type { ProjectRepository, ProjectUpdatePatch, ProjectUseCasePorts } from 
 import type { Kysely } from "kysely";
 import { type Database, database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { withinLimit } from "./instance-settings-repository";
 
 export function createProjectUseCasePorts(env: Env): ProjectUseCasePorts {
   return {
@@ -51,27 +52,36 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
     createProject: async (project, ownerUserId, members) => {
       if (!hasDatabase(env)) return;
       const { db, batch } = database(env);
-      await batch([
-        db.insertInto("projects").values({
-          id: project.id,
-          workspace_id: project.workspace_id,
-          name: project.name,
-          slug: project.slug,
-          key: project.key ?? null,
-          description: project.description,
-          status: project.status,
-          starts_on: project.starts_on,
-          due_on: project.due_on,
-          github_repository_url: project.github_repository_url,
-        }),
-        db.insertInto("project_members").values({ project_id: project.id, user_id: ownerUserId, role: "admin" }),
-        ...members.map((member) =>
-          db
-            .insertInto("project_members")
-            .values({ project_id: project.id, user_id: member.userId, role: member.role }),
-        ),
-        ...defaultTaskStatusStatements(db, project.id),
-      ]);
+      // Within the instance's project limit (docs/limits.md); undone if concurrent creations passed together.
+      const write = () =>
+        batch([
+          db.insertInto("projects").values({
+            id: project.id,
+            workspace_id: project.workspace_id,
+            name: project.name,
+            slug: project.slug,
+            key: project.key ?? null,
+            description: project.description,
+            status: project.status,
+            starts_on: project.starts_on,
+            due_on: project.due_on,
+            github_repository_url: project.github_repository_url,
+          }),
+          db.insertInto("project_members").values({ project_id: project.id, user_id: ownerUserId, role: "admin" }),
+          ...members.map((member) =>
+            db
+              .insertInto("project_members")
+              .values({ project_id: project.id, user_id: member.userId, role: member.role }),
+          ),
+          ...defaultTaskStatusStatements(db, project.id),
+        ]).then(() => undefined);
+      await withinLimit(env, "maxProjects", {
+        adds: 1,
+        write,
+        undo: async () => {
+          await db.deleteFrom("projects").where("id", "=", project.id).execute();
+        },
+      });
     },
     projectSlugTaken: async (workspaceId, slug, exceptProjectId) => {
       if (!hasDatabase(env)) return false;

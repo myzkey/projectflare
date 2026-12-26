@@ -11,6 +11,7 @@ import type {
 } from "@projectflare/core/ports/members";
 import type { Kysely } from "kysely";
 import { type Database, database, hasDatabase, sqlNow } from "../database";
+import { withinLimit } from "./instance-settings-repository";
 import type { Env } from "../../cloudflare/env";
 import { createInvitationMailer } from "../../cloudflare/mail/invitation-mailer";
 
@@ -241,11 +242,30 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         : 1,
     addWorkspaceMember: async (workspaceId, userId, role) => {
       if (!enabled) return;
-      await db()
-        .insertInto("workspace_members")
-        .values({ workspace_id: workspaceId, user_id: userId, role })
-        .onConflict((oc) => oc.columns(["workspace_id", "user_id"]).doNothing())
+      const memberships = await db()
+        .selectFrom("workspace_members")
+        .select("workspace_id")
+        .where("user_id", "=", userId)
         .execute();
+      if (memberships.some((row) => row.workspace_id === workspaceId)) return;
+      // A new person counts against the instance's member limit (docs/limits.md); joining another organization does not.
+      await withinLimit(env, "maxMembers", {
+        adds: memberships.length ? 0 : 1,
+        write: async () => {
+          await db()
+            .insertInto("workspace_members")
+            .values({ workspace_id: workspaceId, user_id: userId, role })
+            .onConflict((oc) => oc.columns(["workspace_id", "user_id"]).doNothing())
+            .execute();
+        },
+        undo: async () => {
+          await db()
+            .deleteFrom("workspace_members")
+            .where("workspace_id", "=", workspaceId)
+            .where("user_id", "=", userId)
+            .execute();
+        },
+      });
     },
     setWorkspaceRole: async (workspaceId, userId, role) => {
       if (!enabled) return;
