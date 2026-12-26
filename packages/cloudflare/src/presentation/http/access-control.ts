@@ -229,6 +229,8 @@ const rules = {
   "PUT /api/projects/:projectId/task-templates/order": project("editor"),
   "PATCH /api/projects/:projectId/task-templates/:templateId": project("editor"),
   "DELETE /api/projects/:projectId/task-templates/:templateId": project("editor"),
+  "POST /api/projects/:projectId/tasks/import": project("editor"),
+  "POST /api/projects/:projectId/tasks/import/finish": project("editor"),
   "GET /api/projects/:projectId/recurrences": project("viewer"),
   "POST /api/projects/:projectId/recurrences": project("editor"),
   "PATCH /api/projects/:projectId/recurrences/:recurrenceId": project("editor"),

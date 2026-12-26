@@ -1,0 +1,205 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import worker from "../packages/cloudflare/src";
+import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
+import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+
+describe.each(testDialects)("importing tasks on %s", (dialect) => {
+  let env: Env;
+  let db: TestDatabase;
+  const importId = "import_0001";
+
+  async function api(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+    const response = await worker.fetch(
+      new Request(`http://pf.test${path}`, {
+        method,
+        headers: {
+          "CF-Access-Authenticated-User-Email": "owner@example.com",
+          ...(body ? { "content-type": "application/json" } : {}),
+          ...headers,
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+      env,
+    );
+    return { status: response.status, body: (await response.json().catch(() => null)) as any };
+  }
+  const send = (rows: unknown[], extra: Record<string, unknown> = {}) =>
+    api("POST", "/api/projects/prj_i/tasks/import", { importId, rows, ...extra });
+  const tasks = () =>
+    db.all<{ title: string; status: string; priority: string; due_on: string | null; source: string; number: number }>(
+      "SELECT title, status, priority, due_on, source, number FROM tasks WHERE project_id = 'prj_i' ORDER BY number",
+    );
+
+  beforeEach(async () => {
+    db = await createTestDatabase(dialect);
+    env = db.env;
+    const me = await api("GET", "/api/me");
+    if (me.status !== 200) throw new Error("sign-in failed");
+    await db.exec(`
+      INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_i', 'ws_demo', 'I', 'i', 'IMP');
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+        ('todo', 'prj_i', 'Todo', '#64748b', 1, 0, 0), ('done', 'prj_i', 'Done', '#16a34a', 2, 1, 0);
+      INSERT INTO task_categories (id, project_id, name, color) VALUES ('cat_ops', 'prj_i', 'Ops', '#000000');
+      INSERT INTO users (id, email, name) VALUES ('usr_dev', 'dev@example.com', 'Dev Person');
+      INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_dev', 'member');
+      INSERT INTO project_members (project_id, user_id, role) VALUES ('prj_i', 'usr_dev', 'editor');
+    `);
+  });
+
+  it("checks rows in a dry run without writing, with each error by line and field", async () => {
+    const checked = await send(
+      [
+        {
+          line: 2,
+          title: "Ship it",
+          status: "done",
+          priority: "高",
+          assignee: "dev@example.com",
+          dueOn: "2026/03/05 10:00",
+          category: "ops",
+          milestone: "v1",
+          tags: "a, b, a",
+        },
+        {
+          line: 3,
+          title: "",
+          status: "Nope",
+          priority: "huge",
+          assignee: "stranger@example.com",
+          startsOn: "2026-02-30",
+        },
+        { line: 4, title: "By name", assignee: "dev person", category: "New area" },
+      ],
+      { dryRun: true },
+    );
+    expect(checked.status).toBe(200);
+    expect(checked.body.rows).toEqual([
+      { line: 2, result: "ok", errors: [], warnings: [] },
+      {
+        line: 3,
+        result: "error",
+        errors: [
+          { field: "title", code: "title_required" },
+          { field: "status", code: "status_not_found" },
+          { field: "priority", code: "priority_invalid" },
+          { field: "assignee", code: "assignee_not_member" },
+          { field: "startsOn", code: "date_invalid" },
+        ],
+        warnings: [],
+      },
+      { line: 4, result: "ok", errors: [], warnings: [] },
+    ]);
+    expect(checked.body.newCategories).toEqual(["New area"]);
+    expect(checked.body.newMilestones).toEqual(["v1"]);
+    expect(await tasks()).toEqual([]);
+  });
+
+  it("writes the rows that pass, in order, making missing categories and milestones once", async () => {
+    const written = await send([
+      {
+        line: 2,
+        title: "First",
+        status: "Done",
+        priority: "urgent",
+        dueOn: "2026-03-05",
+        milestone: "v1",
+        category: "Ops",
+      },
+      { line: 3, title: "Broken", status: "Gone" },
+      { line: 4, title: "Second", milestone: "V1", category: "New area", tags: "x,y" },
+    ]);
+    expect(written.body.rows.map((row: { result: string }) => row.result)).toEqual(["ok", "error", "ok"]);
+    expect(written.body.rows[0].taskId).toBeTruthy();
+    expect(await tasks()).toEqual([
+      { title: "First", status: "done", priority: "urgent", due_on: "2026-03-05", source: "import", number: 1 },
+      { title: "Second", status: "todo", priority: "medium", due_on: null, source: "import", number: 2 },
+    ]);
+    const milestones = await db.all<{ name: string }>("SELECT name FROM task_milestones WHERE project_id = 'prj_i'");
+    expect(milestones.map((row) => row.name)).toEqual(["v1"]);
+    const categories = await db.all<{ name: string }>(
+      "SELECT name FROM task_categories WHERE project_id = 'prj_i' ORDER BY name",
+    );
+    expect(categories.map((row) => row.name)).toEqual(["New area", "Ops"]);
+    const events = await db.all<{ source: string; operation_id: string }>(
+      "SELECT source, operation_id FROM task_events WHERE field = 'created' AND project_id = 'prj_i'",
+    );
+    expect(events).toEqual([
+      { source: "import", operation_id: importId },
+      { source: "import", operation_id: importId },
+    ]);
+    const done = await db.get<{ completed_at: string | null }>("SELECT completed_at FROM tasks WHERE title = 'First'");
+    expect(done?.completed_at).toBeTruthy();
+  });
+
+  it("skips rows whose key is one of the project's tasks and warns about likely duplicates", async () => {
+    await send([{ line: 2, title: "Existing", dueOn: "2026-04-01" }]);
+    const again = await send(
+      [
+        { line: 2, key: "IMP-1", title: "Existing", dueOn: "2026-04-01" },
+        { line: 3, key: "OTHER-1", title: "Existing", dueOn: "2026-04-01" },
+        { line: 4, title: "Fresh" },
+        { line: 5, title: "fresh" },
+      ],
+      { dryRun: true },
+    );
+    expect(again.body.rows.map((row: { result: string }) => row.result)).toEqual([
+      "skipped",
+      "warning",
+      "ok",
+      "warning",
+    ]);
+    expect(again.body.rows[0].warnings).toEqual([{ field: "key", code: "task_exists" }]);
+  });
+
+  it("refuses viewers, read-only tokens, too many rows and a bad import id, and audits an import once", async () => {
+    await db.exec(`
+      INSERT INTO users (id, email, name) VALUES ('usr_v', 'viewer@example.com', 'Viewer');
+      INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_v', 'member');
+      INSERT INTO project_members (project_id, user_id, role) VALUES ('prj_i', 'usr_v', 'viewer');
+    `);
+    const row = { line: 2, title: "X" };
+    expect((await send([row], { dryRun: true })).status).toBe(200);
+    const viewer = await api(
+      "POST",
+      "/api/projects/prj_i/tasks/import",
+      { importId, rows: [row] },
+      {
+        "CF-Access-Authenticated-User-Email": "viewer@example.com",
+      },
+    );
+    expect(viewer.status).toBe(403);
+    const token = (await api("POST", "/api/workspaces/ws_demo/api-tokens", { name: "reader", accessLevel: "read" }))
+      .body.token;
+    const byToken = await worker.fetch(
+      new Request("http://pf.test/api/projects/prj_i/tasks/import", {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+        body: JSON.stringify({ importId, rows: [row] }),
+      }),
+      env,
+    );
+    expect([401, 403]).toContain(byToken.status);
+    expect((await send(Array.from({ length: 101 }, (_, index) => ({ line: index + 2, title: "X" })))).body.error).toBe(
+      "import_too_many_rows",
+    );
+    expect((await api("POST", "/api/projects/prj_i/tasks/import", { importId: "x", rows: [row] })).body.error).toBe(
+      "import_id_invalid",
+    );
+    expect(await tasks()).toEqual([]);
+
+    await send([row, { line: 3, title: "Y" }]);
+    const finish = { importId, fileName: "tasks.csv", skipped: 1, failed: 0, newCategories: [], newMilestones: [] };
+    expect((await api("POST", "/api/projects/prj_i/tasks/import/finish", finish)).body).toEqual({ created: 2 });
+    await api("POST", "/api/projects/prj_i/tasks/import/finish", finish);
+    const audits = await db.all<{ metadata_json: string }>(
+      "SELECT metadata_json FROM audit_logs WHERE action = 'tasks.imported'",
+    );
+    expect(audits).toHaveLength(1);
+    expect(JSON.parse(audits[0]!.metadata_json)).toMatchObject({
+      importId,
+      fileName: "tasks.csv",
+      created: 2,
+      skipped: 1,
+    });
+  });
+});

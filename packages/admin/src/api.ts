@@ -41,6 +41,8 @@ import type {
   RecurrenceRun,
   TaskRecurrenceSource,
   ProjectExportPage,
+  TaskImportResult,
+  TaskImportRow,
   TaskStatusDefinition,
   WebhookEndpoint,
   WikiPage,
@@ -342,6 +344,19 @@ export const api = {
       `/api/projects/${projectId}/automation-runs/${encodeURIComponent(runId)}/retry`,
       {},
     ),
+  importTasks: (projectId: string, body: { import_id: string; dry_run: boolean; rows: TaskImportRow[] }) =>
+    postJson<TaskImportResult>(`/api/projects/${projectId}/tasks/import`, body),
+  finishTaskImport: (
+    projectId: string,
+    body: {
+      import_id: string;
+      file_name: string;
+      skipped: number;
+      failed: number;
+      new_categories: string[];
+      new_milestones: string[];
+    },
+  ) => postJson<{ created: number }>(`/api/projects/${projectId}/tasks/import/finish`, body),
   taskStatuses: (projectId: string) => requestJson<TaskStatusDefinition[]>(`/api/projects/${projectId}/statuses`),
   createTaskStatus: (projectId: string, body: unknown) =>
     postJson<TaskStatusDefinition>(`/api/projects/${projectId}/statuses`, body),

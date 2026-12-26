@@ -680,3 +680,33 @@ export type AnnouncementList = { items: AnnouncementItem[]; unread_count: number
 
 /** A project's open tasks, counted: how many, and how many are past their due date. */
 export type ProjectTaskFigures = { project_id: string; open: number; overdue: number };
+
+/** One row of a CSV file, by field, as the import page sends it (docs/csv-import.md). */
+export type TaskImportRow = {
+  line: number;
+  key?: string;
+  title?: string;
+  description?: string;
+  status?: string;
+  priority?: string;
+  assignee?: string;
+  category?: string;
+  milestone?: string;
+  tags?: string;
+  starts_on?: string;
+  due_on?: string;
+};
+
+export type TaskImportIssue = { field: string; code: string };
+
+export type TaskImportResult = {
+  rows: {
+    line: number;
+    result: "ok" | "error" | "skipped" | "warning";
+    errors: TaskImportIssue[];
+    warnings: TaskImportIssue[];
+    task_id?: string;
+  }[];
+  new_categories: string[];
+  new_milestones: string[];
+};

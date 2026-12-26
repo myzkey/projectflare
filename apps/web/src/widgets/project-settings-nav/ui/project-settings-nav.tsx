@@ -14,16 +14,23 @@ export const projectSettingsTabs = [
   "members",
   "integrations",
   "plugins",
+  "import",
   "export",
 ] as const;
 export type ProjectSettingsTab = (typeof projectSettingsTabs)[number];
 
 const adminTabs = new Set<ProjectSettingsTab>(["general", "statuses", "integrations", "export"]);
 
-/** The tabs each person sees: changing the project, its statuses, its integrations and exporting it are its admins'. */
+/** Importing tasks creates them: editors and above. */
+const editorTabs = new Set<ProjectSettingsTab>(["import"]);
+
+/**
+ * The tabs each person sees: changing the project, its statuses, its integrations and exporting it are its admins';
+ * importing tasks is its editors'.
+ */
 export function useProjectSettingsTabs(projectId: string | null): ProjectSettingsTab[] {
-  const { canManage } = usePermissions(projectId);
-  return projectSettingsTabs.filter((tab) => canManage || !adminTabs.has(tab));
+  const { canManage, canEdit } = usePermissions(projectId);
+  return projectSettingsTabs.filter((tab) => canManage || (!adminTabs.has(tab) && (canEdit || !editorTabs.has(tab))));
 }
 
 /**

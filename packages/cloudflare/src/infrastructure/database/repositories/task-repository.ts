@@ -448,3 +448,39 @@ export function insertTaskEvents(db: SqlDatabase["db"], events: TaskEvent[]) {
     }),
   );
 }
+
+/**
+ * New tasks, in order, with their history and follow-up work, in one transaction (an import's chunk). Each takes
+ * the project's next number, so the numbers follow the order given.
+ */
+export async function createTasksInOrder(env: Env, items: { task: Task; events: TaskEvent[] }[]) {
+  if (!hasDatabase(env) || !items.length) return;
+  const { db, batch } = database(env);
+  await batch(
+    items.flatMap(({ task, events }) => [
+      ...numberedTaskInsert(db, {
+        id: task.id,
+        project_id: task.project_id,
+        title: task.title,
+        description: task.description,
+        status: task.status,
+        priority: task.priority,
+        assignee_user_id: task.assignee_user_id,
+        starts_on: task.starts_on,
+        due_on: task.due_on,
+        progress: task.progress,
+        parent_task_id: task.parent_task_id,
+        category_id: task.category_id,
+        milestone_id: task.milestone_id,
+        tags_json: JSON.stringify(task.tags),
+        source: task.source,
+        external_url: task.external_url,
+        github_issue_url: task.github_issue_url,
+        backlog_issue_url: task.backlog_issue_url,
+        completed_at: task.completed_at ?? null,
+      }),
+      ...insertTaskEvents(db, events),
+      ...insertTaskOutbox(db, events),
+    ]),
+  );
+}
