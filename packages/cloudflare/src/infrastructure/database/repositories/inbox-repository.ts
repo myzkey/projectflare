@@ -15,6 +15,17 @@ export function createInboxUseCasePorts(env: Env): InboxUseCasePorts {
 
 type InboxRow = InboxNotification & { project_key?: string | null; task_number?: number | null };
 
+/** Whether a notification with this id was made (one made under a fixed id is made once). */
+export async function inboxNotificationExists(env: Env, id: string): Promise<boolean> {
+  if (!hasDatabase(env)) return false;
+  const row = await database(env)
+    .db.selectFrom("inbox_notifications")
+    .select("id")
+    .where("id", "=", id)
+    .executeTakeFirst();
+  return Boolean(row);
+}
+
 /** Without a database (demo mode) nobody has notifications. */
 export function createD1InboxRepository(env: Env): InboxRepository {
   const enabled = hasDatabase(env);

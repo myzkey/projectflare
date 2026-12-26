@@ -1,0 +1,131 @@
+/**
+ * Runs automation rules. Changes go through the same task flow as people's (source "automation", depth + 1),
+ * so they are validated, recorded in the history, and may trigger cascading rules up to the depth limit.
+ *
+ * Runs: each (rule, trigger) has one row, taken under a lease. The actions the rule had when its conditions matched
+ * are stored with it; each action that finishes is recorded. A retry (a failed run, or a running one whose lease
+ * ran out because its worker stopped) runs the rest of the stored actions without evaluating the conditions again.
+ *
+ * At least once: a step outside the database (a webhook, a notification channel) can happen and then not be
+ * recorded. A webhook gets `runId:actionIndex` as Idempotency-Key, the same on every retry and different for
+ * each webhook of a rule, so a receiver can drop a repeat. An in-app notification gets an id from the run and
+ * the action, and is made once.
+ *
+ * Order: rules are evaluated in the order they were made, each against the task as the rules before it left it.
+ */
+import {
+  type AutomationAction,
+  type AutomationRule,
+  renderTemplate,
+  ruleMatches,
+  taskPatchFor,
+  triggerDepth,
+  triggerKey,
+} from "../../domain/automation";
+import type { Task } from "../../domain/task";
+import type { AutomationQueueMessage } from "../../ports/queue";
+import type { AutomationPorts, TaskUpdateRequest } from "../../ports/task-flow";
+import { notifyProjectUseCase } from "./manage-notifications";
+import { updateTaskFlowUseCase } from "./task-flow";
+
+/** How long a run is held before another worker may take it over: longer than a queue consumer can run (15 min). */
+export const automationLeaseMs = 20 * 60 * 1000;
+
+/** Evaluates the rules for one trigger. Throws if an action failed, so the queue retries the message. */
+export async function evaluateAutomationsUseCase(message: AutomationQueueMessage, ports: AutomationPorts) {
+  const { automations } = ports;
+  const { tasks, clock } = ports.flow;
+  const rules = (await automations.listRules(message.projectId, true)).filter(
+    (rule) => !message.ruleId || rule.id === message.ruleId,
+  );
+  // The message's own trigger and task: a stalled run sent again by the cron carries its rule id, not saved here.
+  const { ruleId: _ruleId, ...stored } = message;
+  const failures: string[] = [];
+  for (const rule of rules) {
+    // Read again for each rule: it sees what the rules before it changed.
+    const task = await tasks.findById(message.taskId);
+    if (!task || task.project_id !== message.projectId) return;
+    const now = clock.now();
+    const key = triggerKey(message.trigger, task.id);
+    const lease = new Date(Date.parse(now) + automationLeaseMs).toISOString();
+    // A run to go on with comes first, matching or not now: its conditions held when it started.
+    const resumed = await automations.resumeRun({ ruleId: rule.id, triggerKey: key, now, leaseExpiresAt: lease });
+    const run =
+      resumed ??
+      (ruleMatches(rule, message.trigger, task)
+        ? await automations.claimRun({
+            ruleId: rule.id,
+            projectId: rule.project_id,
+            taskId: task.id,
+            triggerKey: key,
+            now,
+            leaseExpiresAt: lease,
+            actions: rule.actions,
+            message: stored,
+          })
+        : null);
+    if (!run) continue;
+    try {
+      // A run from before actions were stored goes on with the rule's.
+      const actions = run.actions ?? rule.actions;
+      const finished = run.attempts > 1 ? await automations.finishedActions(run.id) : new Set<number>();
+      let current = task;
+      for (const [index, action] of actions.entries()) {
+        if (finished.has(index)) continue;
+        const changed = await runAction(ports, {
+          rule,
+          action,
+          index,
+          task: current,
+          runId: run.id,
+          depth: triggerDepth(message.trigger) + 1,
+        });
+        await automations.finishAction(run.id, index, clock.now());
+        // The next action (a webhook's body, a notification's text) sees the change.
+        if (changed) current = (await tasks.findById(task.id)) ?? current;
+      }
+      await automations.finishRun(run.id, run.attempts, "succeeded", null, clock.now());
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      await automations.finishRun(run.id, run.attempts, "failed", reason.slice(0, 500), clock.now());
+      failures.push(`${rule.name}: ${reason}`);
+    }
+  }
+  if (failures.length) throw new Error(`automation failed: ${failures.join("; ")}`);
+}
+
+/** Runs one action. True when it changed the task. */
+async function runAction(
+  ports: AutomationPorts,
+  run: { rule: AutomationRule; action: AutomationAction; index: number; task: Task; runId: string; depth: number },
+): Promise<boolean> {
+  const { action, task, rule } = run;
+  const patch = taskPatchFor(action, ports.flow.clock.now().slice(0, 10));
+  if (patch) {
+    await updateTaskFlowUseCase(task.id, patch as TaskUpdateRequest, ports.flow, {
+      actorUserId: null,
+      actorType: "automation",
+      source: "automation",
+      operationId: `auto_${run.runId}`,
+      automationDepth: run.depth,
+    });
+    return true;
+  }
+  if (action.type === "notify") {
+    await notifyProjectUseCase(
+      task.project_id,
+      { title: renderTemplate(action.title, task), body: renderTemplate(action.body, task), source: "automation" },
+      ports.notifications,
+      { id: `auto_${run.runId}_${run.index}` },
+    );
+    return false;
+  }
+  if (action.type === "webhook") {
+    await ports.webhooks.post(
+      action.url,
+      { rule: { id: rule.id, name: rule.name }, task, runId: run.runId, actionIndex: run.index },
+      { "idempotency-key": `${run.runId}:${run.index}` },
+    );
+  }
+  return false;
+}

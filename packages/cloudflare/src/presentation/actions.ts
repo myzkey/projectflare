@@ -4,12 +4,10 @@
  * Authorization is not checked here: callers run `authorizeApiRoute` (REST) or the same rule via the MCP executor.
  */
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import { notifyCommentUseCase } from "@projectflare/core/application/usecases/manage-inbox";
 import { assignableUserIdUseCase } from "@projectflare/core/application/usecases/manage-members";
 import { notifyProjectUseCase } from "@projectflare/core/application/usecases/manage-notifications";
 import { getProjectUseCase, listProjectsUseCase } from "@projectflare/core/application/usecases/manage-projects";
 import {
-  createTaskCommentUseCase,
   updateTaskCommentUseCase,
   createTaskDependencyUseCase,
   listProjectDependenciesUseCase,
@@ -17,12 +15,16 @@ import {
   listTaskDependenciesUseCase,
 } from "@projectflare/core/application/usecases/manage-task-collaboration";
 import {
-  createTaskWithHistoryUseCase,
   listProjectTasksUseCase,
   listWorkspaceTasksUseCase,
   projectTaskFiguresUseCase,
-  updateTaskWithHistoryUseCase,
 } from "@projectflare/core/application/usecases/manage-tasks";
+import {
+  createTaskCommentFlowUseCase,
+  createTaskFlowUseCase,
+  updateTaskFlowUseCase,
+} from "@projectflare/core/application/usecases/task-flow";
+import type { TaskUpdateRequest } from "@projectflare/core/ports/task-flow";
 import {
   createWikiPageUseCase,
   getWikiRevisionUseCase,
@@ -46,14 +48,14 @@ import {
   listMilestonesUseCase,
   updateMilestoneUseCase,
 } from "@projectflare/core/application/usecases/manage-milestones";
-import { createMilestoneUseCasePorts } from "../../infrastructure/database/repositories/milestone-repository";
+import { createMilestoneUseCasePorts } from "../infrastructure/database/repositories/milestone-repository";
 import {
   createTaskCategoryUseCase,
   deleteTaskCategoryUseCase,
   listTaskCategoriesUseCase,
   updateTaskCategoryUseCase,
 } from "@projectflare/core/application/usecases/manage-task-categories";
-import { createTaskCategoryUseCasePorts } from "../../infrastructure/database/repositories/task-category-repository";
+import { createTaskCategoryUseCasePorts } from "../infrastructure/database/repositories/task-category-repository";
 import {
   createTaskTemplateUseCase,
   deleteTaskTemplateUseCase,
@@ -62,7 +64,7 @@ import {
   type TaskTemplateInput,
   updateTaskTemplateUseCase,
 } from "@projectflare/core/application/usecases/manage-task-templates";
-import { createTaskTemplateUseCasePorts } from "../../infrastructure/database/repositories/task-template-repository";
+import { createTaskTemplateUseCasePorts } from "../infrastructure/database/repositories/task-template-repository";
 import {
   createSavedViewUseCase,
   deleteSavedViewUseCase,
@@ -73,41 +75,37 @@ import {
   type ViewActor,
 } from "@projectflare/core/application/usecases/manage-saved-views";
 import { hasProjectRole } from "@projectflare/core/domain/access";
-import { createSavedViewUseCasePorts } from "../../infrastructure/database/repositories/saved-view-repository";
-import { createD1ProjectExportRepository } from "../../infrastructure/database/repositories/project-export-repository";
+import { createSavedViewUseCasePorts } from "../infrastructure/database/repositories/saved-view-repository";
+import { createD1ProjectExportRepository } from "../infrastructure/database/repositories/project-export-repository";
 import { taskTimelineUseCase } from "@projectflare/core/application/usecases/task-history";
-import { createD1TaskHistoryRepository } from "../../infrastructure/database/repositories/task-history-repository";
+import { createD1TaskHistoryRepository } from "../infrastructure/database/repositories/task-history-repository";
 import type { WikiPage } from "@projectflare/core/domain/wiki";
-import { createInboxUseCasePorts } from "../../infrastructure/database/repositories/inbox-repository";
-import { createD1MemberRepository } from "../../infrastructure/database/repositories/member-repository";
-import { createNotificationUseCasePorts } from "../../infrastructure/database/repositories/notification-repository";
-import { createPluginRepository } from "../../infrastructure/database/repositories/plugin-repository";
-import { createProjectUseCasePorts } from "../../infrastructure/database/repositories/project-repository";
+import { createD1MemberRepository } from "../infrastructure/database/repositories/member-repository";
+import { createNotificationUseCasePorts } from "../infrastructure/database/repositories/notification-repository";
+import { createPluginRepository } from "../infrastructure/database/repositories/plugin-repository";
+import { createProjectUseCasePorts } from "../infrastructure/database/repositories/project-repository";
 import {
   createD1TaskCollaborationRepository,
   createTaskCollaborationUseCasePorts,
-} from "../../infrastructure/database/repositories/task-collaboration-repository";
+} from "../infrastructure/database/repositories/task-collaboration-repository";
+import { createTaskUseCasePorts } from "../infrastructure/database/repositories/task-repository";
+import { createWikiUseCasePorts } from "../infrastructure/database/repositories/wiki-repository";
+import type { Env } from "../infrastructure/cloudflare/env";
+import type { AccessUser } from "../infrastructure/cloudflare/identity/access-user";
+import { createPluginCatalog, createPluginRuntime } from "../infrastructure/cloudflare/plugins/builtin";
+import { commentFlowPorts, taskFlowPorts } from "./automation/task-flow";
+import type { RequestAccess } from "./http/access-control";
 import {
-  resolveTaskCategoryId,
-  resolveTaskMilestoneId,
-} from "../../infrastructure/database/repositories/task-metadata";
-import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
-import { createWikiUseCasePorts } from "../../infrastructure/database/repositories/wiki-repository";
-import type { Env } from "../../infrastructure/cloudflare/env";
-import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
-import { createPluginCatalog, createPluginRuntime } from "../../infrastructure/cloudflare/plugins/builtin";
-import { dispatchOutbox } from "../automation/task-outbox";
-import { taskOutboxId } from "../../infrastructure/database/repositories/outbox-repository";
-import type { RequestAccess } from "./access-control";
-import { demoComments, demoDependencies, demoProjects, demoTasks, demoWikiPages, demoWikiRevisions } from "./demo-data";
-import type { TaskComment } from "./types";
-import {
-  latestMigration,
-  projectWorkspaceId,
-  taskProjectId,
-  taskProjectIds,
-} from "../../infrastructure/database/repositories/lookups";
-import { hasDatabase } from "../../infrastructure/database/database";
+  demoComments,
+  demoDependencies,
+  demoProjects,
+  demoTasks,
+  demoWikiPages,
+  demoWikiRevisions,
+} from "./http/demo-data";
+import type { TaskComment } from "./http/types";
+import { latestMigration, projectWorkspaceId, taskProjectIds } from "../infrastructure/database/repositories/lookups";
+import { hasDatabase } from "../infrastructure/database/database";
 
 /** The projects the user can open, each with the user's role there (my_role). */
 export async function listProjects(env: Env, access: RequestAccess, workspaceId?: string) {
@@ -202,45 +200,32 @@ export async function createTask(env: Env, projectId: string, input: unknown, co
     assigneeUserId?: string | null;
     tags?: string | string[];
   };
-  const categoryId =
-    body.category_id || (await resolveTaskCategoryId(env, projectId, body.categoryName ?? body.category_name));
-  const milestoneId =
-    body.milestone_id ||
-    (await resolveTaskMilestoneId(
-      env,
-      projectId,
-      body.milestoneName ?? body.milestone_name,
-      body.milestoneDueOn ?? body.milestone_due_on,
-    ));
-  // The assignee is a project member, given by id.
-  const assigneeUserId = await assignableUserId(env, projectId, body.assigneeUserId);
-  const { task, events } = await createTaskWithHistoryUseCase(
+  return createTaskFlowUseCase(
     {
       projectId,
       title: body.title,
       description: body.description,
       status: body.status,
       priority: body.priority,
-      assigneeUserId,
+      assigneeUserId: body.assigneeUserId,
       startsOn: body.starts_on ?? (body as { startsOn?: string }).startsOn,
       dueOn: body.due_on || body.dueOn || body.dueDate,
       progress: body.progress,
       parentTaskId: body.parent_task_id ?? body.parentTaskId,
-      categoryId,
-      milestoneId,
+      categoryId: body.category_id,
+      categoryName: body.categoryName ?? body.category_name,
+      milestoneId: body.milestone_id,
+      milestoneName: body.milestoneName ?? body.milestone_name,
+      milestoneDueOn: body.milestoneDueOn ?? body.milestone_due_on,
       tags: body.tags,
       source: body.source,
       externalUrl: body.external_url,
       githubIssueUrl: body.github_issue_url,
       backlogIssueUrl: body.backlog_issue_url,
     },
-    createTaskUseCasePorts(env),
+    taskFlowPorts(env),
     context,
   );
-  // Saved with its outbox row: automations, the assignee's inbox, the plugin hook and the project notification
-  // follow from it, and a failure there does not fail the change.
-  await dispatchOutbox(env, taskOutboxId(events));
-  return task;
 }
 
 export async function updateTask(env: Env, taskId: string, input: unknown, context?: ChangeContext) {
@@ -257,57 +242,35 @@ export async function updateTask(env: Env, taskId: string, input: unknown, conte
     expectedVersion?: unknown;
     expected_version?: unknown;
   };
-  const progress =
-    typeof body.progress === "number" ? Math.min(100, Math.max(0, Math.round(body.progress))) : undefined;
+  const has = (...keys: string[]) => keys.some((key) => Object.hasOwn(body, key));
 
   // Sample data is not saved: the answer only echoes the change.
-  if (!hasDatabase(env))
+  if (!hasDatabase(env)) {
+    const progress =
+      typeof body.progress === "number" ? Math.min(100, Math.max(0, Math.round(body.progress))) : undefined;
     return { id: taskId, status: typeof body.status === "string" ? body.status : undefined, progress };
+  }
 
-  // Category and milestone can also be given by name, as when creating a task; an empty name clears them.
-  const hasCategoryName = Object.hasOwn(body, "categoryName");
-  const hasMilestoneName = Object.hasOwn(body, "milestoneName");
-  const hasAssignee = Object.hasOwn(body, "assigneeUserId");
-  const projectId =
-    hasCategoryName || hasMilestoneName || hasAssignee ? ((await taskProjectId(env, taskId)) ?? undefined) : undefined;
-  // The assignee is a project member, given by id; null unassigns.
-  const assigneeUserId = hasAssignee && projectId ? await assignableUserId(env, projectId, body.assigneeUserId) : null;
-  const categoryByName =
-    projectId && hasCategoryName ? await resolveTaskCategoryId(env, projectId, body.categoryName ?? undefined) : null;
-  const milestoneByName =
-    projectId && hasMilestoneName
-      ? await resolveTaskMilestoneId(env, projectId, body.milestoneName ?? undefined, undefined)
-      : null;
-  const patch = {
+  const request: TaskUpdateRequest = {
     title: body.title,
     description: body.description,
     status: body.status,
     priority: body.priority,
-    ...(hasAssignee ? { assigneeUserId } : {}),
     // A date given as null clears it; a date left out keeps it.
-    startsOn: Object.hasOwn(body, "startsOn") ? body.startsOn : body.starts_on,
-    dueOn: Object.hasOwn(body, "dueOn") ? body.dueOn : body.due_on,
+    startsOn: has("startsOn") ? body.startsOn : body.starts_on,
+    dueOn: has("dueOn") ? body.dueOn : body.due_on,
     progress: body.progress,
-    ...(Object.hasOwn(body, "categoryId") || Object.hasOwn(body, "category_id")
-      ? { categoryId: body.categoryId ?? body.category_id }
-      : hasCategoryName
-        ? { categoryId: categoryByName }
-        : {}),
-    ...(Object.hasOwn(body, "milestoneId") || Object.hasOwn(body, "milestone_id")
-      ? { milestoneId: body.milestoneId ?? body.milestone_id }
-      : hasMilestoneName
-        ? { milestoneId: milestoneByName }
-        : {}),
-    ...(Object.hasOwn(body, "tags") ? { tags: body.tags } : {}),
-    ...(Object.hasOwn(body, "parentTaskId") || Object.hasOwn(body, "parent_task_id")
-      ? { parentTaskId: body.parentTaskId ?? body.parent_task_id }
-      : {}),
     expectedVersion: expectedVersionOf(body.expectedVersion ?? body.expected_version),
   };
-
-  const { task, events } = await updateTaskWithHistoryUseCase(taskId, patch, createTaskUseCasePorts(env), context);
-  await dispatchOutbox(env, taskOutboxId(events));
-  return task;
+  // A key left out keeps the field: only the keys sent are passed on.
+  if (has("assigneeUserId")) request.assigneeUserId = body.assigneeUserId;
+  if (has("categoryId", "category_id")) request.categoryId = body.categoryId ?? body.category_id;
+  else if (has("categoryName")) request.categoryName = body.categoryName;
+  if (has("milestoneId", "milestone_id")) request.milestoneId = body.milestoneId ?? body.milestone_id;
+  else if (has("milestoneName")) request.milestoneName = body.milestoneName;
+  if (has("tags")) request.tags = body.tags;
+  if (has("parentTaskId", "parent_task_id")) request.parentTaskId = body.parentTaskId ?? body.parent_task_id;
+  return updateTaskFlowUseCase(taskId, request, taskFlowPorts(env), context);
 }
 
 /** The version an edit was made against: a positive whole number, or none (the change applies to the latest task). */
@@ -568,31 +531,7 @@ export async function updateTaskComment(env: Env, user: AccessUser, taskId: stri
 
 export async function createTaskComment(env: Env, user: AccessUser, taskId: string, input: unknown) {
   const body = input as Partial<TaskComment>;
-  const { comment, notificationTarget } = await createTaskCommentUseCase(
-    {
-      taskId,
-      authorUserId: user.id,
-      authorName: user.name,
-      body: body.body,
-    },
-    createTaskCollaborationUseCasePorts(env),
-  );
-  if (hasDatabase(env)) {
-    // Mentions and the assignee, in their inboxes. The comment is saved: a failure is logged, not reported.
-    await notifyCommentUseCase(
-      { taskId, commentId: comment.id, authorUserId: user.id, body: comment.body },
-      createInboxUseCasePorts(env),
-    ).catch((error: unknown) => console.error(error));
-  }
-  if (notificationTarget) {
-    await notifyProject(env, notificationTarget.project_id, {
-      title: "Task comment added",
-      body: `${user.name} commented on ${notificationTarget.title}.`,
-      source: "app",
-    });
-  }
-
-  return comment;
+  return createTaskCommentFlowUseCase({ taskId, author: user, body: body.body }, commentFlowPorts(env));
 }
 
 export async function listWikiPages(env: Env, projectId: string) {

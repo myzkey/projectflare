@@ -26,7 +26,7 @@ import {
   notifyProject,
   updateTask,
   updateWikiPage,
-} from "../http/actions";
+} from "../actions";
 import { hasDatabase } from "../../infrastructure/database/database";
 
 type Args = Record<string, unknown>;

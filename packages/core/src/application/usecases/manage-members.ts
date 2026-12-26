@@ -333,7 +333,7 @@ function invitationUrl(baseUrl: string, token: string) {
 export async function assignableUserIdUseCase(
   projectId: string,
   userId: string | null | undefined,
-  ports: Pick<MemberUseCasePorts, "members">,
+  ports: { members: Pick<MemberUseCasePorts["members"], "findProjectAccess"> },
 ): Promise<string | null> {
   if (!userId) return null;
   const access = await ports.members.findProjectAccess(projectId, userId);

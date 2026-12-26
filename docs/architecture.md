@@ -74,6 +74,26 @@ packages/cloudflare/src/presentation/http/worker.ts
       <- packages/cloudflare/src/infrastructure/database/repositories/task-repository.ts
 ```
 
+Task flows (creating, changing and commenting on tasks, and running automations):
+
+```txt
+packages/cloudflare/src/presentation/http/worker.ts          (REST, the queue consumer, the cron, webhooks)
+packages/cloudflare/src/presentation/mcp/mcp-executor.ts     (MCP)
+  -> packages/cloudflare/src/presentation/actions.ts         (reads camelCase / snake_case bodies, demo data)
+    -> packages/core/src/application/usecases/task-flow.ts   (save with history, then ask for the follow-ups)
+packages/core/src/application/usecases/task-follow-ups.ts    (notification, inbox, plugin hook, automations)
+  -> packages/core/src/application/usecases/run-automations.ts
+    -> packages/core/src/application/usecases/task-flow.ts   (an action changes the task as people do)
+packages/core/src/ports/task-flow.ts
+  <- packages/cloudflare/src/presentation/automation/task-flow.ts (builds every port; delivers the outbox)
+```
+
+- The flows decide the order of the side effects; the ways in only read their input. A new way in (a queue
+  message, recurring tasks, an import) calls `actions.ts` or the flow, never an HTTP module.
+- `presentation/automation/task-flow.ts` is the one place that builds these ports, for HTTP, MCP, the queue and
+  the cron. Nothing in the backend imports a module of its own dynamically, and its imports have no cycle
+  (`test/backend-imports.test.ts`).
+
 Task collaboration:
 
 ```txt
@@ -303,8 +323,9 @@ apps/web/src/entities/inbox, widgets/mentions-panel, pages/inbox
   `@` (`@mia`), case ignored. The `@` must not follow a Latin letter, digit or `_.+-` (so `a@b.com` is no mention),
   and the name must not run on into a Latin letter, digit or `_`; the longest matching name wins. Only people who
   can see the task's project can be mentioned.
-- The actions (`createTask`, `updateTask`, `createTaskComment`) notify after the change is saved, for the REST API
-  and MCP alike; a failed notification is logged, not reported as a failed change.
+- The task flows (`createTaskFlowUseCase`, `updateTaskFlowUseCase`, `createTaskCommentFlowUseCase`) notify after
+  the change is saved, for the REST API and MCP alike; a failed notification is logged, not reported as a failed
+  change.
 - API (only the caller's own notifications; listing leaves out projects the caller can no longer see):
   `GET /api/workspaces/:id/inbox?limit=&before=&beforeId=&unread=1` → `{ items, unreadCount, hasMore }`,
   `GET /api/workspaces/:id/inbox/unread-count` → `{ count }`, `POST /api/workspaces/:id/inbox/read-all`,
@@ -337,7 +358,7 @@ Each rule and trigger has one row in `automation_runs`, taken under a 20-minute 
 
 ## Creating Tasks
 
-Every path makes a task with `createTaskWithHistoryUseCase`, through the `createTask` action: the REST API, MCP, a generic webhook and a GitHub issue. The task is always in one of the project's statuses; with none given, it gets the first. It has one `created` event, and afterwards it runs `task.created` automations and the `task:created` plugin hook and sends one "Task created" notification. Webhooks pass `createTask` to their adapters, as GitHub already did with `updateTask`. Their changes carry `source: "webhook"`, `actorType: "system"` and the webhook event's id as the operation. Only the task repository numbers and inserts tasks (`numberedTaskInsert`).
+Every path makes a task with `createTaskWithHistoryUseCase`, through `createTaskFlowUseCase` (the `createTask` action): the REST API, MCP, a generic webhook and a GitHub issue. The task is always in one of the project's statuses; with none given, it gets the first. It has one `created` event, and afterwards it runs `task.created` automations and the `task:created` plugin hook and sends one "Task created" notification. Webhooks pass `createTask` to their adapters, as GitHub already did with `updateTask`. Their changes carry `source: "webhook"`, `actorType: "system"` and the webhook event's id as the operation. Only the task repository numbers and inserts tasks (`numberedTaskInsert`).
 
 Before this, a generic webhook made its tasks in the status `todo` whether or not the project had one. To find tasks whose status is not one of their project's:
 
