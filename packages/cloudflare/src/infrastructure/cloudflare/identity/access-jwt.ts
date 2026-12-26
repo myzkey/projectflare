@@ -31,19 +31,20 @@ export async function verifyAccessJwt(
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   const [headerPart, payloadPart, signaturePart] = parts as [string, string, string];
+  // Only the header (for the key) is read before the signature is verified; the claims are decoded after.
   const header = parseJson(headerPart);
-  const payload = parseJson(payloadPart);
-  if (!header || !payload || header.alg !== "RS256" || typeof header.kid !== "string") return null;
+  if (!header || header.alg !== "RS256" || typeof header.kid !== "string") return null;
+  const signature = base64UrlDecode(signaturePart);
+  if (!signature) return null;
 
   const key = await signingKey(config.teamDomain, header.kid, options.fetcher ?? fetch);
   if (!key) return null;
-  const valid = await crypto.subtle.verify(
-    "RSASSA-PKCS1-v1_5",
-    key,
-    base64UrlDecode(signaturePart),
-    new TextEncoder().encode(`${headerPart}.${payloadPart}`),
-  );
+  const valid = await crypto.subtle
+    .verify("RSASSA-PKCS1-v1_5", key, signature, new TextEncoder().encode(`${headerPart}.${payloadPart}`))
+    .catch(() => false);
   if (!valid) return null;
+  const payload = parseJson(payloadPart);
+  if (!payload) return null;
 
   const nowSeconds = Math.floor((options.now ?? Date.now()) / 1000);
   const audiences = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
@@ -93,20 +94,30 @@ export function clearAccessKeyCache() {
 }
 
 export function parseJson(part: string): Record<string, unknown> | null {
+  const bytes = base64UrlDecode(part);
+  if (!bytes) return null;
   try {
-    const value: unknown = JSON.parse(new TextDecoder().decode(base64UrlDecode(part)));
+    const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
     return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
   } catch {
     return null;
   }
 }
 
-export function base64UrlDecode(value: string): Uint8Array<ArrayBuffer> {
-  const base64 = value
-    .replace(/-/g, "+")
-    .replace(/_/g, "/")
-    .padEnd(Math.ceil(value.length / 4) * 4, "=");
-  const binary = atob(base64);
+/** The bytes of a base64url string, or null when it is not one (a token anyone can send must not throw). */
+export function base64UrlDecode(value: string): Uint8Array<ArrayBuffer> | null {
+  if (!/^[A-Za-z0-9_-]*={0,2}$/.test(value)) return null;
+  let binary: string;
+  try {
+    binary = atob(
+      value
+        .replace(/-/g, "+")
+        .replace(/_/g, "/")
+        .padEnd(Math.ceil(value.length / 4) * 4, "="),
+    );
+  } catch {
+    return null;
+  }
   const bytes = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
   return bytes;
