@@ -83,7 +83,7 @@ Jira、Linear、Notion、Redmine、OpenProject の完全な置き換えを最初
 - Cloudflare Queues 経由でGitHub Webhookを非同期処理
 - GitHub Issueをタスクへ同期
 - GitHub Issue Commentをタスクコメントへ同期
-- PR本文にGitHub Issue URLが含まれる場合、PRイベントから関連タスクの状態を更新
+- リポジトリのメンバーが出したPRが同じリポジトリのIssueを閉じるとき（`Fixes #12`）、PRイベントから関連タスクの状態を更新
 
 ローカル開発ではGitHub Webhook secretは任意です。本番ではWorker secretとして設定してください。
 

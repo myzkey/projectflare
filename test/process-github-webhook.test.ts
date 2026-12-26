@@ -3,6 +3,7 @@ import {
   processGitHubWebhookUseCase,
   statusForGitHub,
 } from "../packages/core/src/application/usecases/process-github-webhook";
+import { closingIssueUrls } from "../packages/core/src/domain/github";
 import type { TaskStatusDefinition } from "../packages/core/src/domain/task";
 import type { GitHubIssueLink, GitHubSyncPorts, GitHubTaskRecord } from "../packages/core/src/ports/github-sync";
 
@@ -25,7 +26,12 @@ const customStatuses = [
 ];
 
 function createPorts(
-  options: { projectId?: string | null; task?: GitHubTaskRecord | null; statuses?: TaskStatusDefinition[] } = {},
+  options: {
+    projectId?: string | null;
+    task?: GitHubTaskRecord | null;
+    tasks?: GitHubTaskRecord[];
+    statuses?: TaskStatusDefinition[];
+  } = {},
 ) {
   const createdTasks: unknown[] = [];
   const updatedTasks: unknown[] = [];
@@ -51,7 +57,7 @@ function createPorts(
     },
     statuses: { list: vi.fn(async () => options.statuses ?? customStatuses) },
     tasks: {
-      listByGitHubIssueUrl: vi.fn(async () => (task ? [task] : [])),
+      listByGitHubIssueUrl: vi.fn(async () => options.tasks ?? (task ? [task] : [])),
       createFromIssue: vi.fn(async (input) => {
         createdTasks.push(input);
         task = { id: "tsk_issue", project_id: input.projectId, title: input.title, status: input.status };
@@ -108,11 +114,63 @@ const issueEvent = (issue: Record<string, unknown>) => ({
   repositoryFullName: "owner/repo",
   payload: { issue: { html_url: "https://github.com/owner/repo/issues/12", ...issue } },
 });
-const pullRequestEvent = (pullRequest: Record<string, unknown>) => ({
+/** By a member of the repository's organization unless the test says otherwise. */
+const pullRequestEvent = (pullRequest: Record<string, unknown>, action = "opened") => ({
   eventId: "event_5",
   eventName: "pull_request",
   repositoryFullName: "owner/repo",
-  payload: { pull_request: { body: "Closes https://github.com/owner/repo/issues/16", ...pullRequest } },
+  payload: {
+    action,
+    pull_request: {
+      body: "Closes https://github.com/owner/repo/issues/16",
+      author_association: "MEMBER",
+      ...pullRequest,
+    },
+  },
+});
+const mergedEvent = (pullRequest: Record<string, unknown> = {}) =>
+  pullRequestEvent({ state: "closed", merged: true, ...pullRequest }, "closed");
+const doingTask = { id: "task_1", project_id: "project_1", title: "Linked task", status: "st_doing" };
+
+describe("closingIssueUrls", () => {
+  const url = (number: number) => `https://github.com/Owner/Repo/issues/${number}`;
+
+  it("reads GitHub's closing keywords for the repository's own issues", () => {
+    expect(
+      closingIssueUrls(
+        [
+          "Fixes #1, closes owner/repo#2 and RESOLVED: https://github.com/owner/repo/issues/3.",
+          "fix #4 close #5 resolve #6 fixed #7",
+          "Fixes #1 again",
+        ].join("\n"),
+        "Owner/Repo",
+      ),
+    ).toEqual([1, 2, 3, 4, 5, 6, 7].map(url));
+  });
+
+  it("leaves out other repositories, references without a keyword, and text hidden in comments or code", () => {
+    const text = [
+      "Fixes https://github.com/owner/private/issues/1 and other/repo#2",
+      "See https://github.com/owner/repo/issues/3 and #4; prefixes #5",
+      "<!-- Fixes #6 -->",
+      "<!--",
+      "Closes #7",
+      "-->",
+      "`Fixes #8`",
+      "```",
+      "Fixes #9",
+      "```",
+      "~~~~md",
+      "Fixes #10",
+      "~~~",
+      "still code: Fixes #11",
+      "~~~~",
+      "Fixes #12abc, Fixes #13",
+      "<!-- an unterminated comment hides the rest: Fixes #14",
+    ].join("\n");
+    expect(closingIssueUrls(text, "Owner/Repo")).toEqual([url(13)]);
+    expect(closingIssueUrls("```\nFixes #1", "owner/repo")).toEqual([]);
+  });
 });
 
 describe("statusForGitHub", () => {
@@ -216,6 +274,10 @@ describe("processGitHubWebhookUseCase", () => {
     await processGitHubWebhookUseCase(pullRequestEvent({ state: "open" }), ports);
 
     expect(updatedTasks).toEqual([{ id: "task_1", status: "review" }]);
+    expect(ports.tasks.listByGitHubIssueUrl).toHaveBeenCalledWith(
+      "https://github.com/owner/repo/issues/16",
+      "project_1",
+    );
     expect(notifications).toContainEqual(
       expect.objectContaining({ title: "GitHub PR updated linked task", body: "Linked task moved to REVIEW." }),
     );
@@ -225,15 +287,107 @@ describe("processGitHubWebhookUseCase", () => {
     const merged = createPorts({
       task: { id: "task_1", project_id: "project_1", title: "Merged task", status: "st_doing" },
     });
-    await processGitHubWebhookUseCase(pullRequestEvent({ state: "closed", merged: true }), merged.ports);
+    await processGitHubWebhookUseCase(mergedEvent(), merged.ports);
     expect(merged.updatedTasks).toEqual([{ id: "task_1", status: "st_shipped" }]);
 
     const abandoned = createPorts({
       task: { id: "task_1", project_id: "project_1", title: "Abandoned task", status: "st_doing" },
     });
-    await processGitHubWebhookUseCase(pullRequestEvent({ state: "closed", merged: false }), abandoned.ports);
+    await processGitHubWebhookUseCase(pullRequestEvent({ state: "closed", merged: false }, "closed"), abandoned.ports);
     expect(abandoned.updatedTasks).toEqual([]);
     expect(abandoned.notifications).toEqual([]);
+  });
+
+  it.each([["CONTRIBUTOR"], ["FIRST_TIME_CONTRIBUTOR"], ["NONE"], [undefined]])(
+    "moves nothing for a pull request by an author who is %s, merged or not",
+    async (author) => {
+      const { ports, updatedTasks, notifications, processedEvents } = createPorts({
+        task: doingTask,
+        statuses: [...customStatuses, status("review", 4)],
+      });
+      // An outsider's merged pull request: the text may have changed after the review (auto-merge) or hide links.
+      await processGitHubWebhookUseCase(mergedEvent({ author_association: author }), ports);
+      await processGitHubWebhookUseCase(pullRequestEvent({ state: "open", author_association: author }), ports);
+      expect(updatedTasks).toEqual([]);
+      expect(notifications).toEqual([]);
+      expect(ports.tasks.listByGitHubIssueUrl).not.toHaveBeenCalled();
+      expect(processedEvents).toContainEqual({
+        eventId: "event_5",
+        status: "skipped",
+        reason: "untrusted_pull_request_author",
+      });
+    },
+  );
+
+  it("ignores issues of other repositories, even ones the organization links to another project", async () => {
+    const { ports, updatedTasks } = createPorts({ task: doingTask });
+    await processGitHubWebhookUseCase(
+      mergedEvent({
+        body: "Fixes https://github.com/owner/private/issues/1\nCloses owner/private#2\nResolves other/repo#3",
+      }),
+      ports,
+    );
+    expect(ports.tasks.listByGitHubIssueUrl).not.toHaveBeenCalled();
+    expect(updatedTasks).toEqual([]);
+  });
+
+  it("moves the linked project's task only, not another project's task linked to the same issue", async () => {
+    const { ports, updatedTasks, notifications } = createPorts({
+      tasks: [{ ...doingTask, id: "task_other", project_id: "project_2" }, doingTask],
+    });
+    await processGitHubWebhookUseCase(mergedEvent(), ports);
+    expect(updatedTasks).toEqual([{ id: "task_1", status: "st_shipped" }]);
+    expect(notifications).toHaveLength(1);
+    expect(ports.statuses.list).not.toHaveBeenCalledWith("project_2");
+  });
+
+  it("ignores links hidden in HTML comments or code, and links without a closing keyword", async () => {
+    const { ports, updatedTasks } = createPorts({ task: doingTask });
+    for (const body of [
+      "Tidy up <!-- Fixes https://github.com/owner/repo/issues/16 -->",
+      "```\nFixes #16\n```",
+      "Mentions `Fixes #16`",
+      "Related to https://github.com/owner/repo/issues/16",
+    ]) {
+      await processGitHubWebhookUseCase(mergedEvent({ body }), ports);
+    }
+    expect(updatedTasks).toEqual([]);
+
+    await processGitHubWebhookUseCase(mergedEvent({ body: "Fixes #16" }), ports);
+    expect(updatedTasks).toEqual([{ id: "task_1", status: "st_shipped" }]);
+  });
+
+  it("ignores a merged pull request's later events, such as its text edited after the merge", async () => {
+    const { ports, updatedTasks } = createPorts({ task: doingTask });
+    for (const action of ["edited", "labeled", "synchronize", "reopened"]) {
+      await processGitHubWebhookUseCase(pullRequestEvent({ state: "closed", merged: true }, action), ports);
+    }
+    expect(updatedTasks).toEqual([]);
+  });
+
+  it("never moves a finished task back because of an open pull request", async () => {
+    for (const statuses of [customStatuses, [...customStatuses, status("review", 4)]]) {
+      const { ports, updatedTasks, notifications } = createPorts({
+        task: { ...doingTask, status: "st_shipped" },
+        statuses,
+      });
+      for (const action of ["opened", "reopened", "ready_for_review", "edited"]) {
+        await processGitHubWebhookUseCase(pullRequestEvent({ state: "open" }, action), ports);
+      }
+      expect(updatedTasks).toEqual([]);
+      expect(notifications).toEqual([]);
+    }
+  });
+
+  it("waits for a draft to be ready for review", async () => {
+    const { ports, updatedTasks } = createPorts({
+      task: doingTask,
+      statuses: [...customStatuses, status("review", 4)],
+    });
+    await processGitHubWebhookUseCase(pullRequestEvent({ state: "open", draft: true }), ports);
+    expect(updatedTasks).toEqual([]);
+    await processGitHubWebhookUseCase(pullRequestEvent({ state: "open", draft: false }, "ready_for_review"), ports);
+    expect(updatedTasks).toEqual([{ id: "task_1", status: "review" }]);
   });
 
   it("ignores issue comments when no linked task exists", async () => {

@@ -162,6 +162,19 @@ packages/cloudflare/src/presentation/http/worker.ts
   the task to the project's first done status; an open issue keeps open work where it is (else the first open
   status); an open pull request moves it to a status with the id `review` if the project has one. A pull request
   closed without merging changes nothing.
+- A pull request moves only the tasks of the issues it closes, read as GitHub reads closing keywords (`Fixes #12`,
+  `Closes owner/repo#12`, `Resolves https://github.com/owner/repo/issues/12`; also close/closed, fix/fixed,
+  resolve/resolved, with an optional colon). Only issues of the pull request's own repository count, and only the
+  task in the project that repository is linked to moves: never a task in another project or of another
+  repository. Mentions without a keyword, and text in HTML comments, fenced code blocks or inline code, are ignored.
+- Only pull requests whose author is the repository's `OWNER`, a `MEMBER` of its GitHub organization or a
+  `COLLABORATOR` (GitHub's `author_association`) move tasks; for anyone else the event is skipped
+  (`untrusted_pull_request_author`). When an outsider's pull request is merged into the default branch, GitHub
+  closes the issues it names itself, and that `issues` event finishes the task.
+- Which events: `closed` with `merged` (done, with the text as it was merged); `opened`, `reopened`,
+  `ready_for_review` and `edited` of an open pull request that is not a draft (review). Any other action, and
+  every event of a merged pull request after the merge (an edited text), changes nothing. An open pull request
+  never moves a task that is in a done status.
 - Changes go through the app's task update (`updateTask`, source `webhook`), so they are in the task's history,
   set or clear the completion time and run automations.
 
@@ -382,7 +395,7 @@ WHERE s.id IS NULL;
 
 ## Webhook Events
 
-Every webhook event is kept in `webhook_events`, once per sender's id (`external_id`) within its source and `scope`: GitHub's `X-GitHub-Delivery` (scope `""`), or a generic endpoint's `Idempotency-Key` header (scope: the endpoint). An event without one is always new, as before (NULLs are distinct in the unique index, in D1 and PostgreSQL alike). Its `status` is `queued`, then `processed`, `skipped` (with the reason in `error`: `no_project_match`, `older_than_applied`, or `repository_relinked` when a retry finds the repository linked to another project than the event's) or `failed` (with the error). Finished events are deleted after 30 days by the cron.
+Every webhook event is kept in `webhook_events`, once per sender's id (`external_id`) within its source and `scope`: GitHub's `X-GitHub-Delivery` (scope `""`), or a generic endpoint's `Idempotency-Key` header (scope: the endpoint). An event without one is always new, as before (NULLs are distinct in the unique index, in D1 and PostgreSQL alike). Its `status` is `queued`, then `processed`, `skipped` (with the reason in `error`: `no_project_match`, `older_than_applied`, `untrusted_pull_request_author` (a pull request by an author outside the repository: see GitHub webhook processing), or `repository_relinked` when a retry finds the repository linked to another project than the event's) or `failed` (with the error). Finished events are deleted after 30 days by the cron.
 
 - **GitHub**: a delivery already finished answers 202 with `duplicate: true` and does nothing; one still queued or failed is queued again, so GitHub's "Redeliver" stays a way to recover. The queue message carries the event's id, not its payload (a message holds at most 128 KB): the consumer reads `payload_json`. A failed event can also be sent again with `POST /api/projects/:projectId/webhook-events/:eventId/retry` (project admin); `GET /api/projects/:projectId/webhook-events?status=failed` lists them.
 - **Generic**: a request sent again with the same key answers with the task made the first time (`duplicate: true`); while the first is still being made, 409 `webhook_event_in_progress`. The event keeps the endpoint and the task it made.

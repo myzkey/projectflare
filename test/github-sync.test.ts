@@ -78,13 +78,13 @@ describe.each(testDialects)("GitHub sync on %s", (dialect) => {
     });
     await deliver("pull_request", {
       action: "closed",
-      pull_request: { body: `Fixes ${issueUrl}`, state: "closed", merged: false },
+      pull_request: { body: `Fixes ${issueUrl}`, state: "closed", merged: false, author_association: "MEMBER" },
     });
     expect(await task()).toMatchObject({ status: "st_backlog", completed_at: null });
 
     await deliver("pull_request", {
       action: "closed",
-      pull_request: { body: `Fixes ${issueUrl}`, state: "closed", merged: true },
+      pull_request: { body: `Fixes ${issueUrl}`, state: "closed", merged: true, author_association: "MEMBER" },
     });
     expect(await task()).toMatchObject({ status: "st_shipped", progress: 100 });
   });
