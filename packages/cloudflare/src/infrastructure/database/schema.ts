@@ -169,6 +169,14 @@ export type InstanceIdentityTable = {
   claimed_at: string;
 };
 
+export type InstanceOperationLockTable = {
+  id: string;
+  operation_id: string;
+  command: string;
+  started_at: string;
+  expires_at: string;
+};
+
 export type InstanceSettingsTable = {
   id: string;
   limits_json: Generated<string>;
@@ -592,6 +600,7 @@ export type Database = {
   inbox_notifications: InboxNotificationsTable;
   installed_plugins: InstalledPluginsTable;
   instance_identity: InstanceIdentityTable;
+  instance_operation_lock: InstanceOperationLockTable;
   instance_settings: InstanceSettingsTable;
   notification_channels: NotificationChannelsTable;
   notifications: NotificationsTable;
@@ -631,6 +640,6 @@ export type Database = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0029_instance_identity.sql",
-  postgres: "0021_instance_identity.sql",
+  sqlite: "0030_instance_operation_lock.sql",
+  postgres: "0022_instance_operation_lock.sql",
 } as const;

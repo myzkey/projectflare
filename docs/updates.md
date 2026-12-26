@@ -79,6 +79,75 @@ creating), and asking for a broader API token just for this was not worth it.
 - Behind Cloudflare Access, `/api/health` cannot be read from the build: the deploy script then checks through the
   Cloudflare API that the new version is the one live and that D1 has no migration left to apply.
 
+## Compatibility Between Versions
+
+These rules let an update stop at any point without breaking what runs, and let an older release run again.
+
+- **Migrations only add** (tables, columns with defaults, indexes). The running version keeps working on the new
+  schema while the new one is deployed, and after a rollback. Nothing removes or renames a column a released
+  version reads; that takes two releases (stop reading, then remove).
+- **The database is never downgraded.** No script applies "down" migrations. A rollback deploys older code on the
+  newer schema; `/api/health/ready` reports the schema as `ahead`, which counts as ready.
+- **Queue messages of another version**: messages are kept in the queue during a deploy, so a Worker can receive one
+  that a newer version sent. A type it does not know is retried after 15 minutes (for the newer version to take it),
+  then ends in the dead-letter queue and in `queue_failures` with its body. A new message type is added one release
+  before it is sent, and an old type is still handled one release after it is no longer sent.
+- **The deploy check** accepts a schema newer than the release's and requires the release's own build to answer.
+
+## Updates From A Control Plane
+
+A managed instance (`AUTH_MODE=managed`, see [provisioning](./provisioning.md)) is updated by its control plane, not
+from the app: the System tab says so, and `POST /api/system/update` and `/check` answer `403
+managed_by_control_plane`. The control plane runs `scripts/cloudflare/instance.ts apply` from the new release's
+source, with a manifest naming that release:
+
+| Stage           | What it does                                                                                        |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| `validate`      | Checks the manifest and that every secret value is given.                                           |
+| `inspect`       | Checks the account and that every resource is this instance's (ADR 0002).                           |
+| `compatibility` | Compares the running version (`/api/health`), the database's latest migration and the release.      |
+| `claim`         | Creates missing resources and records the instance's claim (kept on updates).                       |
+| `lock`          | Takes the instance's operation lock; refuses while an update from the app or another run holds one. |
+| `backup`        | D1: records a Time Travel bookmark (the restore point). PostgreSQL: the provider's recovery.        |
+| `deploy`        | The release's own deploy script: resources, migrations, Worker, health check.                       |
+| `secrets`       | Sets the manifest's secrets.                                                                        |
+| `provision`     | Provisions the owner, if the manifest has one (again on updates: it answers the same owner).        |
+| `ready`         | `/api/health/ready`, then the version: with the provisioning secret through diagnostics.            |
+
+`compatibility` allows an install, a re-run of the same release, an upgrade, and a repair (the running version cannot
+be read, the database is not newer than the release). It refuses a release older than the running one or than the
+database unless `--rollback` is given, and a tag that now runs as another build (the tag moved). It refuses a release
+whose `wrangler.toml` needs a binding the script does not provide.
+
+The lock (`instance_operation_lock`) lasts 90 minutes. A run that stopped keeps it until then; running again with the
+same `--operation-id` takes it back at once, so the control plane retries an operation under one id. Every stage is
+safe to repeat: migrations are applied once (D1's `d1_migrations`, PostgreSQL's `schema_migrations`), the Worker and
+secrets are replaced with the same values.
+
+The run succeeds (`status: "ready"`, or `"pending"` while the owner is not provisioned) only after the instance
+answers with the release's own version and build. The result's `stages` say where a failed run stopped.
+
+## Backups, Rollback And Fixing Forward
+
+Before an update:
+
+- **D1**: Time Travel keeps 30 days (7 on the free plan) of history. `instance.ts` records the bookmark before
+  migrating (`backup.bookmark` in the result); by hand: `wrangler d1 time-travel info <database>`.
+- **PostgreSQL**: check that the provider's backups or point-in-time recovery cover the time of the update.
+- **R2** is not changed by updates.
+
+When an update fails:
+
+1. **Before `deploy`**, nothing changed: fix the cause and run again.
+2. **During `deploy`**, migrations may have run while the old Worker kept serving (they only add). Running again
+   continues; deploying the previous release with `--rollback` also works.
+3. **After a bad release went live**, prefer **fixing forward** (a new release with the fix). To go back, deploy the
+   previous release with `--rollback` (or `wrangler rollback` for the Worker alone): the schema stays as it is.
+4. **Restoring the database** (`wrangler d1 time-travel restore <database> --bookmark=<bookmark>`, or the PostgreSQL
+   provider's recovery) is the last resort: it loses every change made since the bookmark. Set the instance
+   read-only first (`docs/limits.md`), restore, deploy the release that matches the restored schema with
+   `--rollback`, then make it active again.
+
 ## Moving An Existing Installation
 
 An installation made before this needs the new deploy script in its repository once:

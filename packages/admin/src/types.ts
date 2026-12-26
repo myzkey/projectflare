@@ -639,6 +639,8 @@ export type SystemUpdateOverview = {
   check_error: string | null;
   update_available: boolean;
   hook_configured: boolean;
+  /** "control_plane": a managed instance, updated by its provider and not from the app. */
+  managed_by?: "control_plane" | null;
   active: SystemUpdate | null;
   updates: SystemUpdate[];
   deployments: SystemDeployment[];

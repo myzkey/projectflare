@@ -19,6 +19,7 @@ export const manageSystemUpdateJa = {
   requested: "{{tag}} への更新を依頼しました。",
   releaseNotes: "リリースノート",
   openRelease: "GitHub で見る",
+  managedByProvider: "このインスタンスは提供元が管理しており、アップデートも提供元が行います。",
   hookMissingTitle: "アップデートの準備が必要です",
   hookMissing:
     "初回だけ設定が必要です。Cloudflare ダッシュボードの Workers & Pages → この Worker → Settings → Build → Deploy Hooks で Deploy Hook を作り（ブランチは main）、表示された URL を Settings → Variables and Secrets に Secret「DEPLOY_HOOK_URL」として追加してください。",
@@ -49,6 +50,7 @@ export const manageSystemUpdateJa = {
     deploy_hook_failed: "Deploy Hook の呼び出しに失敗しました。Secret「DEPLOY_HOOK_URL」を確認してください。",
     release_check_failed: "GitHub からリリースを取得できませんでした。",
     build_not_started: "ビルドが始まりませんでした",
+    managed_by_control_plane: "このインスタンスのアップデートは提供元が行います。",
     build_timed_out: "ビルドが時間内に終わりませんでした",
   },
 } as const;

@@ -499,8 +499,9 @@ export const apiHandlers = {
 
 /**
  * Each message is handled on its own: one that fails is retried by itself (with a growing delay) and the others
- * are acknowledged. A message of a type this Worker does not know (sent by a newer one, before a rollback) is not
- * dropped: it fails, and once its retries are used up it goes to the dead-letter queue, whose consumer records it.
+ * are acknowledged. A message of a type this Worker does not know (sent by a newer one, during a rollout or before a
+ * rollback) is not dropped: it waits longer between tries, so the newer version can take it once it runs everywhere,
+ * and once its retries are used up it goes to the dead-letter queue, whose consumer records it (docs/updates.md).
  */
 async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: Env): Promise<void> {
   const failures = createQueueFailureRepository(env);
@@ -533,7 +534,9 @@ async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: E
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       console.error(`queue message ${message.id} failed: ${reason}`);
-      message.retry({ delaySeconds: Math.min(300, 15 * 2 ** message.attempts) });
+      message.retry({
+        delaySeconds: error instanceof UnknownQueueMessage ? 900 : Math.min(300, 15 * 2 ** message.attempts),
+      });
       // Kept with its error, to find what failed; recording it must not stop the batch.
       await failures
         .recordFailure(batch.queue, message, reason.slice(0, 1000), new Date().toISOString())
@@ -567,6 +570,13 @@ function checkQueueMessage(body: ProjectFlareQueueMessage) {
   if (missing.length) throw new Error(`invalid ${body.type} message: missing ${missing.join(", ")}`);
 }
 
+/** A message from another version of the Worker (its type is not one this version handles). */
+class UnknownQueueMessage extends Error {
+  constructor(type: string) {
+    super(`unknown queue message type: ${type}`);
+  }
+}
+
 async function handleQueueMessage(env: Env, body: ProjectFlareQueueMessage): Promise<void> {
   checkQueueMessage(body);
   switch (body?.type) {
@@ -592,7 +602,7 @@ async function handleQueueMessage(env: Env, body: ProjectFlareQueueMessage): Pro
       // The occurrence's run is recorded first: a message handled twice makes one task.
       return runRecurrence(env, body);
     default:
-      throw new Error(`unknown queue message type: ${String((body as { type?: unknown }).type)}`);
+      throw new UnknownQueueMessage(String((body as { type?: unknown }).type));
   }
 }
 
