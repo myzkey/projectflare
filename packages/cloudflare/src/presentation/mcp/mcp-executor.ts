@@ -34,6 +34,7 @@ type Args = Record<string, unknown>;
 
 const str = (args: Args, key: string) => (typeof args[key] === "string" ? (args[key] as string) : "");
 const enc = encodeURIComponent;
+const short = (value: string | null) => (value ? value.slice(0, 200) : null);
 
 export type ToolCall = { env: Env; access: RequestAccess; audit: AuditLog; operationId: string };
 
@@ -138,7 +139,7 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
   };
 
   if (tool.access === "read") return run();
-  // Every write is audited, refused or not, with the token that made it.
+  // Every write is audited, refused or not, with the token that made it (refusals before this: auditRefusedWrite).
   try {
     const result = await run();
     await auditWrite(call, tool, args, "success", result);
@@ -147,6 +148,21 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
     await auditWrite(call, tool, args, "failure", null, error);
     throw error;
   }
+}
+
+/**
+ * A write tool's call refused before it ran: a write tool a read-only token (or any token while the instance is
+ * read-only) may not call, or arguments that do not fit its schema. Recorded as a failed write, as a refusal while
+ * running is; while the instance is read-only the audit log takes nothing (createD1AuditLog).
+ */
+export function auditRefusedWrite(
+  call: ToolCall,
+  tool: McpToolDescriptor,
+  args: Args,
+  code: string,
+  status: number,
+): Promise<void> {
+  return auditWrite(call, tool, args, "failure", null, new ApplicationError(code, status));
 }
 
 async function auditWrite(
@@ -158,9 +174,11 @@ async function auditWrite(
   error?: unknown,
 ) {
   const target = targetOf(tool.name, args, result);
+  // A refused call's arguments were never checked: only the schema's own names, and nothing long, are kept.
+  const known = (tool.inputSchema as { properties?: Record<string, unknown> }).properties ?? {};
   await call.audit.record({
     workspaceId: call.access.token?.workspaceId ?? null,
-    projectId: str(args, "projectId") || null,
+    projectId: short(str(args, "projectId")),
     actorUserId: call.access.user.id,
     actorType: "token",
     tokenId: call.access.token?.tokenId ?? null,
@@ -168,12 +186,12 @@ async function auditWrite(
     operationId: call.operationId,
     action: tool.name.replace(/^projectflare\./, ""),
     targetType: target.type,
-    targetId: target.id,
+    targetId: short(target.id),
     toolName: tool.name,
     outcome,
     metadata: {
-      arguments: Object.keys(args),
-      ...(error instanceof ApplicationError ? { error: error.code } : error ? { error: "internal_error" } : {}),
+      arguments: Object.keys(args).filter((key) => Object.hasOwn(known, key)),
+      ...(error instanceof ApplicationError ? { error: short(error.code) } : error ? { error: "internal_error" } : {}),
     },
   });
 }

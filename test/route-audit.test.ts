@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
+import { createD1AuditLog } from "../packages/cloudflare/src/infrastructure/database/repositories/audit-log-repository";
+import { forgetInstanceSettings } from "../packages/cloudflare/src/infrastructure/database/repositories/instance-settings-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
 const owner = "owner@example.com";
@@ -94,6 +96,40 @@ describe.each(testDialects)("the audit log of settings on %s", (dialect) => {
     expect((await call(stranger, "GET", "/api/projects/p1/export")).status).toBe(404);
     await call(owner, "GET", "/api/workspaces/ws_demo/members");
     expect(await entries()).toHaveLength(before);
+  });
+
+  it("takes nothing from any writer while the instance is read-only", async () => {
+    const setState = async (state: string) => {
+      await db.exec(
+        `INSERT INTO instance_settings (id, limits_json, state) VALUES ('instance', '{}', '${state}') ON CONFLICT (id) DO UPDATE SET state = excluded.state`,
+      );
+      forgetInstanceSettings(env);
+    };
+    const entry = {
+      workspaceId: "ws_demo",
+      actorUserId: null,
+      actorType: "system" as const,
+      source: "automation" as const,
+      operationId: "op",
+      action: "test.write",
+      targetType: "workspace",
+      outcome: "success" as const,
+    };
+    // Cached as active in this isolate first: the guard does not rely on the cache.
+    await call(owner, "GET", "/api/workspaces/ws_demo");
+    await db.exec(
+      "INSERT INTO instance_settings (id, limits_json, state) VALUES ('instance', '{}', 'read_only') ON CONFLICT (id) DO UPDATE SET state = excluded.state",
+    );
+    await createD1AuditLog(env).record(entry);
+    await setState("read_only");
+    await call(owner, "POST", "/api/workspaces/ws_demo/api-tokens", { name: "t", accessLevel: "read" });
+    await call(owner, "DELETE", `/api/workspaces/ws_demo/members/${memberId}`);
+    expect(await last("test.write")).toEqual([]);
+    expect(await last("member.remove")).toEqual([]);
+    expect((await entries()).filter((row) => row.action.startsWith("api_token"))).toEqual([]);
+    await setState("active");
+    await createD1AuditLog(env).record(entry);
+    expect(await last("test.write")).toHaveLength(1);
   });
 
   it("does not let a removed member back in by an invitation left open", async () => {
