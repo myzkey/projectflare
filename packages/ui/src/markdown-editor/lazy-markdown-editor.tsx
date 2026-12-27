@@ -3,7 +3,13 @@ import { cn } from "../lib/cn";
 import { editorInputClass, editorShellClass, editorToolbarClass } from "./editor-styles";
 import type { MarkdownEditorProps } from "./markdown-editor";
 
-const MarkdownEditor = lazy(() => import("./markdown-editor"));
+const load = () => import("./markdown-editor");
+const MarkdownEditor = lazy(load);
+
+/** Starts loading the editor's code now (tests load it ahead, so no test waits for it). */
+export function preloadMarkdownEditor(): Promise<unknown> {
+  return load();
+}
 
 export function LazyMarkdownEditor(props: MarkdownEditorProps) {
   return (

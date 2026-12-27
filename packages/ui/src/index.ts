@@ -84,8 +84,8 @@ export { ListItem } from "./list-item/list-item";
 export { LoadingScreen } from "./loading-screen/loading-screen";
 // Rich text
 export { insertMarkdownSnippet } from "./markdown-editor/insert-markdown-snippet";
-export { LazyMarkdownEditor as MarkdownEditor } from "./markdown-editor/lazy-markdown-editor";
-export { LazyMarkdownView as MarkdownView } from "./markdown-view/lazy-markdown-view";
+export { LazyMarkdownEditor as MarkdownEditor, preloadMarkdownEditor } from "./markdown-editor/lazy-markdown-editor";
+export { LazyMarkdownView as MarkdownView, preloadMarkdownView } from "./markdown-view/lazy-markdown-view";
 export { MediaCard } from "./media-card/media-card";
 export { MetaItem } from "./meta-item/meta-item";
 export { NavLayout } from "./nav-layout/nav-layout";

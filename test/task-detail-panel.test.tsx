@@ -7,10 +7,14 @@ import { preloadPages } from "@/app/lazy-page";
 import { doneToggle } from "@/features/change-task-status";
 import { groupRows, matchesAssignee, matchesQuery, sortTasks } from "@/features/filter-tasks";
 import type { Task, TaskStatusDefinition } from "@/shared/api";
+import { preloadMarkdownEditor, preloadMarkdownView } from "../packages/ui/src";
 
-// Pages load on demand (lazyPage); compile them once before the tests, so a loaded run does not time out on a
-// page that is still being compiled (see automation-ui-render.test.tsx).
-beforeAll(() => preloadPages(), 60_000);
+// Pages load on demand (lazyPage), and so do the Markdown editor and renderer (React.lazy in @projectflare/ui):
+// compile them all once before the tests, so a loaded run does not time out on code that is still being compiled.
+// Without the last two, the first test to open a comment's editor ("editor not loaded") or to show an image in a
+// comment (no "Enlarge image" button yet: the plain-text fallback shows meanwhile) waited for lexical or
+// react-markdown inside a 1 s findBy/waitFor (see automation-ui-render.test.tsx).
+beforeAll(() => Promise.all([preloadPages(), preloadMarkdownEditor(), preloadMarkdownView()]), 60_000);
 
 const status = (id: string, name: string, position: number, isDone = 0) => ({
   id,

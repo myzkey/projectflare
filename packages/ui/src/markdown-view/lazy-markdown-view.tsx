@@ -3,7 +3,13 @@ import { cn } from "../lib/cn";
 import type { MarkdownViewProps } from "./markdown-view";
 
 // The Markdown parser (react-markdown, remark-gfm) is a large part of the app: it loads with the first text shown.
-const MarkdownView = lazy(() => import("./markdown-view").then((module) => ({ default: module.MarkdownView })));
+const load = () => import("./markdown-view");
+const MarkdownView = lazy(() => load().then((module) => ({ default: module.MarkdownView })));
+
+/** Starts loading the renderer's code now (tests load it ahead, so no test waits for it). */
+export function preloadMarkdownView(): Promise<unknown> {
+  return load();
+}
 
 const fallbackClass = {
   sm: "text-base text-fg",
