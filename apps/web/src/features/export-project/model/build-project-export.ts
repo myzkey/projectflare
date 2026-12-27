@@ -31,7 +31,7 @@ export async function buildProjectExport(input: {
       after = page.next;
       input.onProgress?.({ kind, done: rows.length, total: manifest.counts[kind] ?? rows.length });
     } while (after);
-    data[kind] = rows;
+    data[kind] = inFileOrder(kind, rows);
   }
 
   let files: File[] = [
@@ -74,6 +74,15 @@ function exportFileName(manifest: ProjectExportManifest, project: Row | undefine
   const at = new Date(manifest.exported_at);
   const day = `${at.getFullYear()}${String(at.getMonth() + 1).padStart(2, "0")}${String(at.getDate()).padStart(2, "0")}`;
   return `${safeName(str(project?.slug ?? project?.key ?? manifest.project_id)) || "project"}-export-${day}.zip`;
+}
+
+/**
+ * A kind's rows in the order the file holds them, the API's order, except comments: the API gives them a task at a
+ * time, and the file keeps them in id order (by code unit, as the database orders the ids; not by locale).
+ */
+export function inFileOrder(kind: string, rows: Row[]): Row[] {
+  if (kind !== "comments") return rows;
+  return rows.sort((a, b) => (str(a.id) < str(b.id) ? -1 : str(a.id) > str(b.id) ? 1 : 0));
 }
 
 /** Tasks as CSV (UTF-8 with a BOM, so Excel reads Japanese), names in place of ids, the key first. */

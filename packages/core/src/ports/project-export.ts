@@ -1,16 +1,16 @@
-import type { ProjectExportKind } from "../domain/project-export";
+import type { ProjectExportCursor, ProjectExportKind } from "../domain/project-export";
 
 export type ProjectExportRow = Record<string, unknown>;
 
 export type ProjectExportRepository = {
   /**
-   * The project's rows of a kind. Paged kinds are ordered by id and start after `after`; the others come whole and
-   * ignore the page.
+   * The project's rows of a kind. Paged kinds are ordered by id (comments by their task's id, then their own) and
+   * start after `after`; the others come whole and ignore the page.
    */
   rows(
     projectId: string,
     kind: ProjectExportKind,
-    page: { after: string | null; limit: number },
+    page: { after: ProjectExportCursor | null; limit: number },
   ): Promise<ProjectExportRow[]>;
   counts(projectId: string): Promise<Record<ProjectExportKind, number>>;
 };

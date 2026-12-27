@@ -2,6 +2,8 @@ import { ApplicationError } from "../../domain/errors";
 import {
   isProjectExportKind,
   pagedExportKinds,
+  parseProjectExportCursor,
+  projectExportCursor,
   projectExportFormat,
   projectExportFormatVersion,
   projectExportKinds,
@@ -26,8 +28,8 @@ export async function projectExportManifestUseCase(
 }
 
 /**
- * One page of a kind's rows (1–1000, 500 by default), and where the next starts (null at the end). Kinds that are
- * not paged come whole, with no next.
+ * One page of a kind's rows (1–1000, 500 by default), and where the next starts (null at the end): pass `next` back
+ * as `after` as it is. Kinds that are not paged come whole, with no next.
  */
 export async function projectExportRowsUseCase(
   input: { projectId: string; kind?: string | null; after?: string | null; limit?: number | null },
@@ -36,10 +38,12 @@ export async function projectExportRowsUseCase(
   if (!isProjectExportKind(input.kind)) throw new ApplicationError("invalid_export_kind", 400);
   const paged = pagedExportKinds.has(input.kind);
   const limit = Math.min(Math.max(Math.floor(Number(input.limit)) || 500, 1), 1000);
+  const after = paged && input.after ? parseProjectExportCursor(input.kind, input.after) : null;
+  if (paged && input.after && !after) throw new ApplicationError("invalid_export_cursor", 400);
   const rows = await exports.rows(input.projectId, input.kind, {
-    after: paged ? input.after || null : null,
+    after,
     limit: paged ? limit : Number.MAX_SAFE_INTEGER,
   });
   const last = rows.at(-1);
-  return { rows, next: paged && rows.length === limit && last ? String(last.id) : null };
+  return { rows, next: paged && rows.length === limit && last ? projectExportCursor(input.kind, last) : null };
 }

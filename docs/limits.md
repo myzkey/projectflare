@@ -189,6 +189,16 @@ most 50,000 status changes (`maxStatusChanges`): past that it uses the newest on
 look past its period, the oldest) and answers `"truncated": true`; otherwise `false`. Metrics consider at most
 10,000 tasks.
 
+**Project export.** `GET /api/projects/:projectId/export/rows` gives the large kinds (tasks, comments, events, wiki
+pages and revisions, attachments) a page at a time (`limit` 1–1000, 500 by default). Pass `next` back as `after` as
+it is. A page of tasks, comments or events reads about its own rows from an index
+(`migrations/0040_export_paging_indexes.sql`), so their export grows with their number, not its square. Comments
+come a task at a time: ordered by task id, then by their own id, and their `next` names both
+(`["<task id>","<comment id>"]`, so a page goes on correctly even if its last comment was deleted meanwhile); a bare
+comment id there is `400 invalid_export_cursor`. The app sorts them by id again, so `data/comments.json` holds them in
+id order, as before. Until this version, the API gave comments in id order and read all of the project's comments
+for every page.
+
 ## Instance limits
 
 Stored in one row (`instance_settings`, migrations 0028 / PostgreSQL 0020). Without the row, or with a limit left
