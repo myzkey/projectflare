@@ -66,7 +66,6 @@ export { SetupItem, type SetupItemProps, SetupList } from "./setup-list/setup-li
 export { Field } from "./field/field";
 export { FieldRow } from "./field-row/field-row";
 export { FileButton } from "./file-button/file-button";
-export { type FilterTabItem, FilterTabs } from "./filter-tabs/filter-tabs";
 export { FocusScreen } from "./focus-screen/focus-screen";
 export { Form } from "./form/form";
 export { Gantt, type GanttHandle, type GanttLink, type GanttRow, type GanttScale } from "./gantt/gantt";
