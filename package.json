@@ -26,10 +26,11 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "check": "pnpm typecheck && pnpm lint && pnpm i18n:validate --strict && pnpm test",
+    "check": "pnpm typecheck && pnpm lint && pnpm i18n:validate --strict && pnpm i18n:usage --strict && pnpm test",
     "licenses:notices": "node scripts/licenses/notices.ts",
     "licenses:check": "node scripts/licenses/notices.ts --check",
-    "i18n:validate": "node scripts/i18n/validate.ts"
+    "i18n:validate": "node scripts/i18n/validate.ts",
+    "i18n:usage": "node scripts/i18n/usage.ts"
   },
   "dependencies": {
     "@formatjs/intl-datetimeformat": "^9.0.1",
