@@ -1501,6 +1501,49 @@ describe("React app", () => {
     expect(screen.queryByRole("heading", { name: "Architecture" })).toBeNull();
   });
 
+  it("draws a wiki page's children only when it is open, and opens the way to the page being read", async () => {
+    const summary = (id: string, title: string, parent: string | null = null) => ({
+      id,
+      project_id: "prj_1",
+      parent_page_id: parent,
+      title,
+      slug: id,
+      updated_at: "2026-06-11T00:00:00.000Z",
+    });
+    overrides = {
+      "/api/projects/prj_1/wiki": [
+        summary("wiki_1", "Architecture"),
+        summary("wiki_2", "Guides"),
+        summary("wiki_3", "Setup", "wiki_2"),
+        summary("wiki_4", "Local setup", "wiki_3"),
+        summary("wiki_5", "Notes", "wiki_1"),
+      ],
+      "/api/wiki/wiki_4": { ...summary("wiki_4", "Local setup", "wiki_3"), body_markdown: "Steps." },
+      "/api/wiki/wiki_4/revisions": [],
+    };
+    window.history.replaceState(null, "", "/projects/mvp/wiki?wiki=wiki_4");
+    render(<App />);
+
+    await screen.findByRole("heading", { name: "Local setup" });
+    const list = screen.getByRole("navigation", { name: "Pages" });
+    // The page being read shows, with the pages above it open…
+    expect(within(list).getByRole("button", { name: "Local setup" }).getAttribute("aria-current")).toBe("page");
+    expect(within(list).getByRole("button", { name: "Pages under Guides" }).getAttribute("aria-expanded")).toBe("true");
+    expect(within(list).getByRole("button", { name: "Pages under Setup" }).getAttribute("aria-expanded")).toBe("true");
+    // …and the other pages' children are not drawn until they are opened.
+    const architecture = within(list).getByRole("button", { name: "Pages under Architecture" });
+    expect(architecture.getAttribute("aria-expanded")).toBe("false");
+    expect(within(list).queryByRole("button", { name: "Notes" })).toBeNull();
+    fireEvent.click(architecture);
+    expect(architecture.getAttribute("aria-expanded")).toBe("true");
+    expect(within(list).getByRole("button", { name: "Notes" })).not.toBeNull();
+
+    // Closing a page above the open one is kept: its children leave the list.
+    fireEvent.click(within(list).getByRole("button", { name: "Pages under Guides" }));
+    expect(within(list).queryByRole("button", { name: "Setup" })).toBeNull();
+    expect(within(list).queryByRole("button", { name: "Local setup" })).toBeNull();
+  });
+
   it("reads a wiki revision's body only when its changes are opened", async () => {
     const revision = (id: string, number: number) => ({
       id,

@@ -18,7 +18,7 @@ import {
 } from "@projectflare/ui";
 import { History, Link2, Plus } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments } from "@/entities/attachment";
 import { usePermissions } from "@/entities/project";
 import {
@@ -57,10 +57,20 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
   const { canEdit } = usePermissions(projectId);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  // The pages whose children are shown. Others start closed, so a large wiki draws only the rows in view; the open
+  // page and the pages above it are opened whenever it changes (below), so it is always in the list.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   // The open page's headings, reported by the rendered Markdown, for the outline.
   const [outline, setOutline] = useState<{ pageId: string; headings: MarkdownHeading[] } | null>(null);
   const page = pages.find((item) => item.id === selectedId) ?? pages[0] ?? null;
+  const ancestors = useMemo(() => (page ? pageAncestors(pages, page) : []), [pages, page]);
+  // Opens the way to the open page when it, or where it sits, changes; closing one of them afterwards is kept.
+  const path = page ? [...ancestors.map((item) => item.id), page.id].join("\n") : "";
+  const [revealed, setRevealed] = useState("");
+  if (path !== revealed) {
+    setRevealed(path);
+    if (path) setExpanded((current) => withAll(current, path.split("\n")));
+  }
   // The list has no bodies: the open page's comes with the page itself.
   const detail = useWikiPage(page?.id ?? null);
   const revisions = useWikiRevisions(page?.id ?? null);
@@ -88,24 +98,21 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
     const next = siblings[siblings.findIndex((item) => item.id === target.id) + 1];
     return { parentPageId, beforePageId: next?.id ?? null };
   };
-  const expand = (id: string) =>
-    setCollapsed((current) => {
-      const next = new Set(current);
-      next.delete(id);
-      return next;
-    });
+  const expand = (id: string) => setExpanded((current) => withAll(current, [id]));
+  // Built again only when the pages or what is open change, not on every render (typing in the filter, the outline).
+  const rows = useMemo(() => pageTree(pages, expanded), [pages, expanded]);
 
   const needle = query.trim().toLowerCase();
   const items: TreeNavItem[] = needle
     ? pages
         .filter((item) => item.title.toLowerCase().includes(needle))
         .map((item) => ({ id: item.id, title: item.title, depth: 0, active: mode !== "new" && item.id === page?.id }))
-    : pageTree(pages, collapsed).map((row) => ({
+    : rows.map((row) => ({
         id: row.page.id,
         title: row.page.title,
         depth: row.depth,
         active: mode !== "new" && row.page.id === page?.id,
-        expanded: row.hasChildren ? !collapsed.has(row.page.id) : undefined,
+        expanded: row.hasChildren ? expanded.has(row.page.id) : undefined,
         note: row.page.id === editingId ? t("editing") : undefined,
       }));
 
@@ -115,7 +122,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
       items={items}
       onSelect={open}
       onToggle={(id) =>
-        setCollapsed((current) => {
+        setExpanded((current) => {
           const next = new Set(current);
           if (!next.delete(id)) next.add(id);
           return next;
@@ -172,10 +179,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
   );
 
   // Phones and tablets: the page list opens from a bar that shows where the open page is.
-  const trail =
-    mode === "new" || !page
-      ? t("newPage")
-      : [...pageAncestors(pages, page), page].map((item) => item.title).join(" / ");
+  const trail = mode === "new" || !page ? t("newPage") : [...ancestors, page].map((item) => item.title).join(" / ");
   const small = {
     navLabel: t("pages"),
     trail: pages.length ? trail : undefined,
@@ -246,10 +250,10 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
         breadcrumb={
           // Only for pages under another: a lone crumb would repeat the title.
           page.parent_page_id &&
-          pageAncestors(pages, page).length > 0 && (
+          ancestors.length > 0 && (
             <Breadcrumbs
               label={t("breadcrumb")}
-              items={[...pageAncestors(pages, page), page].map((item) => ({
+              items={[...ancestors, page].map((item) => ({
                 id: item.id,
                 label: item.title,
                 onSelect: () => open(item.id),
@@ -329,4 +333,10 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
       />
     </DocumentLayout>
   );
+}
+
+/** The set with these ids added, or the same set when it has them all (so nothing is drawn again). */
+function withAll(set: ReadonlySet<string>, ids: string[]): ReadonlySet<string> {
+  if (ids.every((id) => set.has(id))) return set;
+  return new Set([...set, ...ids]);
 }
