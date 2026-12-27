@@ -19,7 +19,6 @@ export default {
   createProject: "만들기",
   inviteTitle: "멤버 초대",
   inviteHelp: "이메일 주소로 초대합니다. 메일이 도착하지 않으면 초대 링크를 전달할 수도 있습니다.",
-  invite: "초대",
   updatesTitle: "업데이트 준비",
   updatesHelp: "Deploy Hook을 한 번만 등록해 두면 새 릴리스가 나왔을 때 관리 화면에서 업데이트할 수 있습니다.",
   openUpdates: "설정 열기",

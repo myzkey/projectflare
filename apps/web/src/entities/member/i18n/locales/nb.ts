@@ -8,11 +8,6 @@ export default {
     admin: "Administrator",
     member: "Medlem",
   },
-  workspaceRoleHelp: {
-    owner: "Administrerer alt i organisasjonen, også eierne.",
-    admin: "Administrerer organisasjonens innstillinger, invitasjoner og alle prosjekter.",
-    member: "Ser bare prosjektene de er med i.",
-  },
   projectRole: {
     admin: "Administrator",
     editor: "Redaktør",
@@ -27,8 +22,6 @@ export default {
   role: "Rolle",
   projectRoleLabel: "Prosjektrolle",
   remove: "Fjern",
-  email: "E-post",
-  noName: "Uten navn",
   error: {
     forbidden: "Du har ikke tilgang til å gjøre dette.",
     owner_required: "Bare eiere kan legge til eller endre eiere.",

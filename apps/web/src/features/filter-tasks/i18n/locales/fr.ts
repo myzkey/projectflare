@@ -36,7 +36,6 @@ export default {
     none: "Aucun",
   },
   withCount: "{{label}} ({{count}})",
-  search: "Rechercher",
   filter: "Filtrer",
   reset: "Réinitialiser",
   close: "Fermer",

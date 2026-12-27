@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { inboxJa } from "../ja";
 
 export default {
-  title: "Powiadomienia",
   unread: "Nieprzeczytane",
   action: {
     assigned: "Przypisano Ci {{task}} · {{actor}}",

@@ -29,5 +29,4 @@ export const editProjectEn = {
   failed: "Could not save: {{message}}",
   periodRule: "The end date must be on or after the start date.",
   saved: "Project updated.",
-  adminsOnly: "Only the project's admins can edit it.",
 } as const satisfies TranslationOf<typeof editProjectJa>;

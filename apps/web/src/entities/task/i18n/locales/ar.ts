@@ -25,12 +25,6 @@ export default {
   },
   dueSoonHint: "المهام المستحقة خلال {{days}} يوم",
   tasks: "المهام",
-  count: "{{count}} مهمة",
-  count_zero: "لا توجد مهام",
-  count_one: "مهمة واحدة",
-  count_two: "مهمتان",
-  count_few: "{{count}} مهام",
-  count_many: "{{count}} مهمة",
   field: {
     title: "العنوان",
     status: "الحالة",

@@ -11,8 +11,6 @@ export const commonEn = {
   imageCopyFailed: "The image could not be copied",
   loadExternalImage: "Load external image",
   externalImageNotLoaded: "External image not loaded",
-  menu: "Menu",
-  closeMenu: "Close menu",
   loading: "Loading ProjectFlare",
   loadingContent: "Loading",
   unknown: "Unknown",
@@ -22,14 +20,12 @@ export const commonEn = {
   loadMore: "Load more",
   today: "Today",
   yesterday: "Yesterday",
-  viewAll: "View all",
   pagination: {
     label: "Task pages",
     previous: "Previous page",
     next: "Next page",
     summary: "{{from}}–{{to}} of {{total}}",
   },
-  language: "Language",
   apiErrors: {
     forbidden: "You don't have permission to do this.",
     unauthenticated: "Your sign-in has expired. Reload the page to sign in again.",

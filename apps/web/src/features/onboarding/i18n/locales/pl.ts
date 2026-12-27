@@ -20,7 +20,6 @@ export default {
   createProject: "Utwórz",
   inviteTitle: "Zaproś zespół",
   inviteHelp: "Zapraszaj osoby przez e-mail. Gdy nie można wysłać wiadomości, możesz udostępnić link z zaproszeniem.",
-  invite: "Zaproś",
   updatesTitle: "Przygotuj się na aktualizacje",
   updatesHelp: "Zarejestruj raz deploy hook, a nowe wydania będzie można instalować z panelu administracyjnego.",
   openUpdates: "Otwórz ustawienia",

@@ -25,8 +25,6 @@ export default {
   },
   dueSoonHint: "وظیفه‌هایی که تا {{days}} روز دیگر سررسید دارند",
   tasks: "وظایف",
-  count: "{{count}} وظیفه",
-  count_one: "{{count}} وظیفه",
   field: {
     title: "عنوان",
     status: "وضعیت",

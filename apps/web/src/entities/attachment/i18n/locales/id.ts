@@ -4,7 +4,6 @@ import type { attachmentJa } from "../ja";
 export default {
   title: "Media",
   mediaFile: "File gambar atau video",
-  upload: "Unggah media",
   empty: "Belum ada media.",
   insert: "Sisipkan",
   attach: "Lampirkan gambar atau video",

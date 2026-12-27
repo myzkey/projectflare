@@ -11,8 +11,6 @@ export default {
   imageCopyFailed: "Gambar tidak dapat disalin",
   loadExternalImage: "Muat gambar eksternal",
   externalImageNotLoaded: "Gambar eksternal tidak dimuat",
-  menu: "Menu",
-  closeMenu: "Tutup menu",
   loading: "Memuat ProjectFlare",
   loadingContent: "Memuat",
   unknown: "Tidak diketahui",
@@ -22,14 +20,12 @@ export default {
   loadMore: "Muat lebih banyak",
   today: "Hari ini",
   yesterday: "Kemarin",
-  viewAll: "Lihat semua",
   pagination: {
     label: "Halaman tugas",
     previous: "Halaman sebelumnya",
     next: "Halaman berikutnya",
     summary: "{{from}}–{{to}} dari {{total}}",
   },
-  language: "Bahasa",
   apiErrors: {
     forbidden: "Anda tidak memiliki izin untuk melakukan ini.",
     unauthenticated: "Sesi masuk Anda telah berakhir. Muat ulang halaman untuk masuk lagi.",

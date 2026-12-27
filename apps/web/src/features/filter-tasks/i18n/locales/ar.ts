@@ -36,7 +36,6 @@ export default {
     none: "بلا",
   },
   withCount: "{{label}} ({{count}})",
-  search: "بحث",
   filter: "تصفية",
   reset: "إعادة تعيين",
   close: "إغلاق",

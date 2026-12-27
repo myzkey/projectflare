@@ -1,5 +1,4 @@
 export const projectReportJa = {
-  title: "レポート",
   description: "期間ごとの進捗を、タスクの履歴からその場で集計します。Markdown にして定例や報告に貼り付けられます。",
   heading: "{{project}} 進捗レポート",
   kind: "期間の種類",

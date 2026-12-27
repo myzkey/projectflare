@@ -11,8 +11,6 @@ export default {
   imageCopyFailed: "이미지를 복사하지 못했습니다",
   loadExternalImage: "외부 이미지 불러오기",
   externalImageNotLoaded: "외부 이미지를 불러오지 않았습니다",
-  menu: "메뉴",
-  closeMenu: "메뉴 닫기",
   loading: "ProjectFlare 불러오는 중",
   loadingContent: "불러오는 중",
   unknown: "알 수 없음",
@@ -22,14 +20,12 @@ export default {
   loadMore: "더 불러오기",
   today: "오늘",
   yesterday: "어제",
-  viewAll: "모두 보기",
   pagination: {
     label: "작업 페이지",
     previous: "이전 페이지",
     next: "다음 페이지",
     summary: "{{total}}개 중 {{from}}–{{to}}",
   },
-  language: "언어",
   apiErrors: {
     forbidden: "이 작업을 할 권한이 없습니다.",
     unauthenticated: "로그인이 만료되었습니다. 페이지를 새로고침해 다시 로그인하세요.",

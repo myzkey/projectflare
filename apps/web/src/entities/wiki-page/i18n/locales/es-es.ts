@@ -3,12 +3,6 @@ import type { wikiJa } from "../ja";
 
 export default {
   pages: "Páginas",
-  pageCount_one: "{{count}} página",
-  pageCount_many: "{{count}} páginas",
-  pageCount: "{{count}} páginas",
-  revisionCount_one: "{{count}} revisión",
-  revisionCount_many: "{{count}} revisiones",
-  revisionCount: "{{count}} revisiones",
   pageTitle: "Título de página",
   slug: "slug",
   advanced: "Configuración avanzada",

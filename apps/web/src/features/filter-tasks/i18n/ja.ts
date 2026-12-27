@@ -33,7 +33,6 @@ export const filterTasksJa = {
     none: "なし",
   },
   withCount: "{{label}}（{{count}}）",
-  search: "検索",
   filter: "フィルター",
   reset: "リセット",
   close: "閉じる",

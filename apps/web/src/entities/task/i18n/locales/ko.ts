@@ -25,7 +25,6 @@ export default {
   },
   dueSoonHint: "{{days}}일 이내에 마감되는 작업",
   tasks: "작업",
-  count: "작업 {{count}}개",
   field: {
     title: "제목",
     status: "상태",

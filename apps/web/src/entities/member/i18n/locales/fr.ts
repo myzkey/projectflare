@@ -8,11 +8,6 @@ export default {
     admin: "Administrateur",
     member: "Membre",
   },
-  workspaceRoleHelp: {
-    owner: "Gère tout dans l’organisation, y compris ses propriétaires.",
-    admin: "Gère les paramètres de l’organisation, les invitations et tous les projets.",
-    member: "Ne voit que les projets dont il fait partie.",
-  },
   projectRole: {
     admin: "Administrateur",
     editor: "Éditeur",
@@ -27,8 +22,6 @@ export default {
   role: "Rôle",
   projectRoleLabel: "Rôle dans le projet",
   remove: "Retirer",
-  email: "E-mail",
-  noName: "Sans nom",
   error: {
     forbidden: "Vous n’avez pas l’autorisation d’effectuer cette action.",
     owner_required: "Seuls les propriétaires peuvent ajouter ou modifier des propriétaires.",

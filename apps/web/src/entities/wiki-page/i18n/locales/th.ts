@@ -3,8 +3,6 @@ import type { wikiJa } from "../ja";
 
 export default {
   pages: "หน้า",
-  pageCount: "{{count}} หน้า",
-  revisionCount: "{{count}} เวอร์ชัน",
   pageTitle: "ชื่อหน้า",
   slug: "slug",
   advanced: "การตั้งค่าขั้นสูง",

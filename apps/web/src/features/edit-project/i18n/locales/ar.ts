@@ -29,5 +29,4 @@ export default {
   failed: "تعذّر الحفظ: {{message}}",
   periodRule: "يجب أن يكون تاريخ الانتهاء في تاريخ البدء أو بعده.",
   saved: "تم تحديث المشروع.",
-  adminsOnly: "لا يمكن إلا لمشرفي المشروع تعديله.",
 } satisfies LocaleTranslation<typeof editProjectJa, "ar">;

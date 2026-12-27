@@ -25,9 +25,6 @@ export default {
   },
   dueSoonHint: "Tareas que vencen dentro de {{days}} días",
   tasks: "Tareas",
-  count_one: "{{count}} tarea",
-  count_many: "{{count}} tareas",
-  count: "{{count}} tareas",
   field: {
     title: "Título",
     status: "Estado",

@@ -3,8 +3,6 @@ import type { wikiJa } from "../ja";
 
 export default {
   pages: "页面",
-  pageCount: "{{count}} 个页面",
-  revisionCount: "{{count}} 个版本",
   pageTitle: "页面标题",
   slug: "Slug",
   advanced: "高级设置",

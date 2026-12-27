@@ -8,11 +8,6 @@ export default {
     admin: "مشرف",
     member: "عضو",
   },
-  workspaceRoleHelp: {
-    owner: "يدير كل شيء في المؤسسة، بما في ذلك مالكيها.",
-    admin: "يدير إعدادات المؤسسة والدعوات وجميع المشاريع.",
-    member: "يرى المشاريع التي ينتمي إليها فقط.",
-  },
   projectRole: {
     admin: "مشرف",
     editor: "محرر",
@@ -27,8 +22,6 @@ export default {
   role: "الدور",
   projectRoleLabel: "الدور في المشروع",
   remove: "إزالة",
-  email: "البريد الإلكتروني",
-  noName: "بلا اسم",
   error: {
     forbidden: "ليست لديك صلاحية للقيام بذلك.",
     owner_required: "لا يمكن إلا للمالكين إضافة المالكين أو تغييرهم.",

@@ -36,7 +36,6 @@ export default {
     none: "없음",
   },
   withCount: "{{label}}({{count}})",
-  search: "검색",
   filter: "필터",
   reset: "초기화",
   close: "닫기",

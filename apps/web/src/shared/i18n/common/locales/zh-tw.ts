@@ -11,8 +11,6 @@ export default {
   imageCopyFailed: "無法複製圖片",
   loadExternalImage: "載入外部圖片",
   externalImageNotLoaded: "未載入外部圖片",
-  menu: "選單",
-  closeMenu: "關閉選單",
   loading: "正在載入 ProjectFlare",
   loadingContent: "載入中",
   unknown: "未知",
@@ -22,14 +20,12 @@ export default {
   loadMore: "載入更多",
   today: "今天",
   yesterday: "昨天",
-  viewAll: "檢視全部",
   pagination: {
     label: "任務分頁",
     previous: "上一頁",
     next: "下一頁",
     summary: "第 {{from}}–{{to}} 個，共 {{total}} 個",
   },
-  language: "語言",
   apiErrors: {
     forbidden: "你沒有執行此操作的權限。",
     unauthenticated: "登入已過期。請重新整理頁面再次登入。",

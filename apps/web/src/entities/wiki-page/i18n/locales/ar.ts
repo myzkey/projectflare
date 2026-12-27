@@ -3,18 +3,6 @@ import type { wikiJa } from "../ja";
 
 export default {
   pages: "الصفحات",
-  pageCount: "{{count}} صفحة",
-  pageCount_zero: "لا توجد صفحات",
-  pageCount_one: "صفحة واحدة",
-  pageCount_two: "صفحتان",
-  pageCount_few: "{{count}} صفحات",
-  pageCount_many: "{{count}} صفحة",
-  revisionCount: "{{count}} مراجعة",
-  revisionCount_zero: "لا توجد مراجعات",
-  revisionCount_one: "مراجعة واحدة",
-  revisionCount_two: "مراجعتان",
-  revisionCount_few: "{{count}} مراجعات",
-  revisionCount_many: "{{count}} مراجعة",
   pageTitle: "عنوان الصفحة",
   slug: "المعرّف",
   advanced: "إعدادات متقدمة",

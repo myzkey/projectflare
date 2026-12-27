@@ -22,7 +22,6 @@ export default {
   includeDuplicates: "Inportatu bikoiztuak izan daitezkeenak ere",
   previewNote: "Lehen 10 errenkadak eta errore edo abisua duten errenkada guztiak erakusten dira.",
   line: "Lerroa",
-  result: "Emaitza",
   import: "Inportatu {{count}} zeregin",
   import_one: "Inportatu zeregin bat",
   importing: "Inportatzen… ({{done}}/{{total}})",

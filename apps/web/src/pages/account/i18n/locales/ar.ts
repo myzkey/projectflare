@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { accountJa } from "../ja";
 
 export default {
-  title: "الإعدادات الشخصية",
   display: "العرض",
   language: "اللغة",
   languageHint: "لغة التطبيق في هذا المتصفح.",

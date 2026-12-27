@@ -26,7 +26,6 @@ export default {
   includeDuplicates: "استيراد التكرارات المحتملة أيضًا",
   previewNote: "تُعرض أول 10 صفوف وكل صف فيه خطأ أو تحذير.",
   line: "السطر",
-  result: "النتيجة",
   import: "استيراد المهام ({{count}})",
   import_zero: "استيراد المهام ({{count}})",
   import_one: "استيراد المهام ({{count}})",

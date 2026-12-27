@@ -3,13 +3,8 @@ import type { taskStatusesJa } from "../ja";
 
 export default {
   title: "Statusy",
-  count: "{{count}} statusu",
-  count_one: "jeden status",
-  count_few: "{{count}} statusy",
-  count_many: "{{count}} statusów",
   name: "Nazwa statusu",
   color: "Kolor statusu",
-  position: "Kolejność",
   new: "Nowy status",
   done: "Ukończone",
   help: "Kolumny tablicy i stany zadań, od lewej do prawej w tej kolejności. Zadania w statusie oznaczonym jako ukończony liczą się jako ukończone w postępie i nie trafiają do filtra otwartych ani do zadań po terminie.",

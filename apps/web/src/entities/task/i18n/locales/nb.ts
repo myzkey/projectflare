@@ -25,8 +25,6 @@ export default {
   },
   dueSoonHint: "Oppgaver som forfaller innen {{days}} dager",
   tasks: "Oppgaver",
-  count: "{{count}} oppgaver",
-  count_one: "{{count}} oppgave",
   field: {
     title: "Tittel",
     status: "Status",

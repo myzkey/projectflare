@@ -25,8 +25,6 @@ export default {
   },
   dueSoonHint: "Aufgaben, die innerhalb von {{days}} Tagen fällig sind",
   tasks: "Aufgaben",
-  count: "{{count}} Aufgaben",
-  count_one: "{{count}} Aufgabe",
   field: {
     title: "Titel",
     status: "Status",

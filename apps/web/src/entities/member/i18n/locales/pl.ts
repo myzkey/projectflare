@@ -8,11 +8,6 @@ export default {
     admin: "Administrator",
     member: "Członek",
   },
-  workspaceRoleHelp: {
-    owner: "Zarządza wszystkim w organizacji, w tym jej właścicielami.",
-    admin: "Zarządza ustawieniami organizacji, zaproszeniami i wszystkimi projektami.",
-    member: "Widzi tylko projekty, do których należy.",
-  },
   projectRole: {
     admin: "Administrator",
     editor: "Edytor",
@@ -27,8 +22,6 @@ export default {
   role: "Rola",
   projectRoleLabel: "Rola w projekcie",
   remove: "Usuń",
-  email: "E-mail",
-  noName: "Bez nazwy",
   error: {
     forbidden: "Nie masz uprawnień, aby to zrobić.",
     owner_required: "Tylko właściciele mogą dodawać lub zmieniać właścicieli.",

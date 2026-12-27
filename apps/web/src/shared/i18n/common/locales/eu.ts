@@ -11,8 +11,6 @@ export default {
   imageCopyFailed: "Ezin izan da irudia kopiatu",
   loadExternalImage: "Kanpoko irudia kargatu",
   externalImageNotLoaded: "Kanpoko irudia ez da kargatu",
-  menu: "Menua",
-  closeMenu: "Itxi menua",
   loading: "ProjectFlare kargatzen",
   loadingContent: "Kargatzen",
   unknown: "Ezezaguna",
@@ -22,14 +20,12 @@ export default {
   loadMore: "Kargatu gehiago",
   today: "Gaur",
   yesterday: "Atzo",
-  viewAll: "Ikusi denak",
   pagination: {
     label: "Zereginen orriak",
     previous: "Aurreko orria",
     next: "Hurrengo orria",
     summary: "{{from}}–{{to}} / {{total}}",
   },
-  language: "Hizkuntza",
   apiErrors: {
     forbidden: "Ez duzu horretarako baimenik.",
     unauthenticated: "Saioa iraungi da. Kargatu berriro orria saioa berriro hasteko.",

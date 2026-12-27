@@ -8,11 +8,6 @@ export default {
     admin: "管理员",
     member: "成员",
   },
-  workspaceRoleHelp: {
-    owner: "管理组织的一切，包括添加或更改所有者。",
-    admin: "管理组织设置、邀请成员以及所有项目。",
-    member: "只能查看自己参与的项目。",
-  },
   projectRole: {
     admin: "管理员",
     editor: "编辑者",
@@ -27,8 +22,6 @@ export default {
   role: "角色",
   projectRoleLabel: "项目角色",
   remove: "移除",
-  email: "邮箱",
-  noName: "未设置名称",
   error: {
     forbidden: "你没有执行此操作的权限。",
     owner_required: "只有所有者才能添加或更改所有者。",

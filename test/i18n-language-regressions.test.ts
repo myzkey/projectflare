@@ -44,8 +44,8 @@ describe("localized language regressions", () => {
 
   it("uses a plural label for zero Brazilian Portuguese tasks", async () => {
     const pt = await language("pt-BR");
-    expect(pt.t("count", { ns: "task", count: 0 })).toBe("0 tarefas");
-    expect(pt.t("count", { ns: "task", count: 1 })).toBe("1 tarefa");
+    expect(pt.t("count", { ns: "myTasks", count: 0 })).toBe("0 tarefas");
+    expect(pt.t("count", { ns: "myTasks", count: 1 })).toBe("1 tarefa");
   });
 
   it("selects a grammatical KPI unit without repeating the number", async () => {

@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
 export default {
-  title: "Rapport",
   description:
     "L’avancement par période, calculé à partir de l’historique des tâches à l’ouverture. Copiez-le en Markdown pour une réunion ou un compte rendu.",
   heading: "Rapport d’avancement de {{project}}",

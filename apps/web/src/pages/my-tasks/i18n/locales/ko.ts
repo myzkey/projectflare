@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { myTasksJa } from "../ja";
 
 export default {
-  title: "내 작업",
   view: "묶는 방법",
   byDue: "마감일",
   byProject: "프로젝트",

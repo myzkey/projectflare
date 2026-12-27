@@ -1,5 +1,4 @@
 export const accountJa = {
-  title: "個人設定",
   display: "表示",
   language: "言語",
   languageHint: "このブラウザーでの表示言語です。",

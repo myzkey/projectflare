@@ -21,7 +21,6 @@ export default {
   includeDuplicates: "同时导入可能重复的行",
   previewNote: "显示前 10 行以及所有有错误或警告的行。",
   line: "行",
-  result: "结果",
   import: "导入 {{count}} 个任务",
   importing: "正在导入…（{{done}} / {{total}}）",
   failed: "导入中途停止（已完成 {{done}} / {{total}}）。可以从中断处继续。",

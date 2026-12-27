@@ -1,7 +1,5 @@
 export const wikiJa = {
   pages: "ページ",
-  pageCount: "{{count}} ページ",
-  revisionCount: "{{count}} 件の履歴",
   pageTitle: "ページタイトル",
   slug: "スラッグ",
   advanced: "詳細設定",

@@ -11,8 +11,6 @@ export default {
   imageCopyFailed: "Bildet kunne ikke kopieres",
   loadExternalImage: "Last inn eksternt bilde",
   externalImageNotLoaded: "Eksternt bilde er ikke lastet inn",
-  menu: "Meny",
-  closeMenu: "Lukk menyen",
   loading: "Laster ProjectFlare",
   loadingContent: "Laster inn",
   unknown: "Ukjent",
@@ -22,14 +20,12 @@ export default {
   loadMore: "Last inn flere",
   today: "I dag",
   yesterday: "I går",
-  viewAll: "Vis alle",
   pagination: {
     label: "Oppgavesider",
     previous: "Forrige side",
     next: "Neste side",
     summary: "{{from}}–{{to}} av {{total}}",
   },
-  language: "Språk",
   apiErrors: {
     forbidden: "Du har ikke tilgang til å gjøre dette.",
     unauthenticated: "Innloggingen din er utløpt. Last inn siden på nytt for å logge inn igjen.",

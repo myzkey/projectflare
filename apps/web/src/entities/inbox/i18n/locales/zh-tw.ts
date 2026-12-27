@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { inboxJa } from "../ja";
 
 export default {
-  title: "通知",
   unread: "未讀",
   action: {
     assigned: "{{actor}} 將 {{task}} 指派給你",

@@ -21,7 +21,6 @@ export default {
   includeDuplicates: "นำเข้าแถวที่อาจซ้ำด้วย",
   previewNote: "แสดง 10 แถวแรก และทุกแถวที่มีข้อผิดพลาดหรือคำเตือน",
   line: "บรรทัด",
-  result: "ผลลัพธ์",
   import: "นำเข้า {{count}} งาน",
   importing: "กำลังนำเข้า… ({{done}} / {{total}})",
   failed: "การนำเข้าหยุดลง (เสร็จ {{done}} จาก {{total}}) คุณทำต่อได้",

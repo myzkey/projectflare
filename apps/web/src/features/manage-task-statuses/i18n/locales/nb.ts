@@ -3,11 +3,8 @@ import type { taskStatusesJa } from "../ja";
 
 export default {
   title: "Statuser",
-  count: "{{count}} statuser",
-  count_one: "Én status",
   name: "Statusnavn",
   color: "Statusfarge",
-  position: "Plassering",
   new: "Ny status",
   done: "Ferdig",
   help: "Tavlens kolonner og oppgavenes tilstander, fra venstre mot høyre i denne rekkefølgen. Oppgaver i en status merket som ferdig regnes som ferdige i fremdriften, og holdes utenfor åpne-filteret og det som er forsinket.",

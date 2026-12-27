@@ -3,12 +3,8 @@ import type { taskStatusesJa } from "../ja";
 
 export default {
   title: "Statuts",
-  count: "{{count}} statuts",
-  count_one: "{{count}} statut",
-  count_many: "{{count}} statuts",
   name: "Nom du statut",
   color: "Couleur du statut",
-  position: "Position",
   new: "Nouveau statut",
   done: "Terminé",
   help: "Les colonnes du tableau et les états des tâches, de gauche à droite dans cet ordre. Les tâches dont le statut est marqué comme terminé comptent comme terminées dans l’avancement, et sont exclues du filtre des tâches ouvertes et des tâches en retard.",

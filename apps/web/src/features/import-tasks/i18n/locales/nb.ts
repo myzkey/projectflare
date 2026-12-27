@@ -22,7 +22,6 @@ export default {
   includeDuplicates: "Importer også mulige duplikater",
   previewNote: "Viser de første 10 radene og alle rader med feil eller advarsel.",
   line: "Linje",
-  result: "Resultat",
   import: "Importer {{count}} oppgaver",
   import_one: "Importer {{count}} oppgave",
   importing: "Importerer… ({{done}} / {{total}})",

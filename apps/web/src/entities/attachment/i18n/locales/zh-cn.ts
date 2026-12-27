@@ -4,7 +4,6 @@ import type { attachmentJa } from "../ja";
 export default {
   title: "媒体",
   mediaFile: "图片或视频文件",
-  upload: "上传媒体",
   empty: "暂无媒体。",
   insert: "插入",
   attach: "附加图片或视频",

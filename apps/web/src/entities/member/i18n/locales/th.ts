@@ -8,11 +8,6 @@ export default {
     admin: "ผู้ดูแล",
     member: "สมาชิก",
   },
-  workspaceRoleHelp: {
-    owner: "จัดการทุกอย่างในองค์กร รวมถึงเจ้าของ",
-    admin: "จัดการการตั้งค่าขององค์กร คำเชิญ และทุกโปรเจกต์",
-    member: "เห็นเฉพาะโปรเจกต์ที่ตนเป็นสมาชิก",
-  },
   projectRole: {
     admin: "ผู้ดูแล",
     editor: "ผู้แก้ไข",
@@ -27,8 +22,6 @@ export default {
   role: "บทบาท",
   projectRoleLabel: "บทบาทในโปรเจกต์",
   remove: "นำออก",
-  email: "อีเมล",
-  noName: "ไม่มีชื่อ",
   error: {
     forbidden: "คุณไม่มีสิทธิ์ทำสิ่งนี้",
     owner_required: "เฉพาะเจ้าของเท่านั้นที่เพิ่มหรือเปลี่ยนเจ้าของได้",

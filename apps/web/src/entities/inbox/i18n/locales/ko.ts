@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { inboxJa } from "../ja";
 
 export default {
-  title: "알림",
   unread: "읽지 않음",
   action: {
     assigned: "{{actor}} 님이 {{task}} 작업을 나에게 할당했습니다",

@@ -19,7 +19,6 @@ export default {
   inviteTitle: "Invita a tu equipo",
   inviteHelp:
     "Invita a personas por correo. Si no se puede enviar un correo, puedes compartir el enlace de invitación.",
-  invite: "Invitar",
   updatesTitle: "Prepárate para las actualizaciones",
   updatesHelp:
     "Registra un deploy hook una vez y podrás instalar las nuevas versiones desde la pantalla de administración.",

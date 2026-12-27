@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { inboxJa } from "../ja";
 
 export default {
-  title: "Caixa de entrada",
   unread: "Não lidas",
   action: {
     assigned: "{{actor}} atribuiu {{task}} a você",

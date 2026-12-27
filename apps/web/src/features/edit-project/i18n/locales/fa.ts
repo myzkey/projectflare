@@ -29,5 +29,4 @@ export default {
   failed: "ذخیره ممکن نشد: {{message}}",
   periodRule: "تاریخ پایان باید همان تاریخ شروع یا پس از آن باشد.",
   saved: "پروژه به‌روز شد.",
-  adminsOnly: "فقط مدیران پروژه می‌توانند آن را ویرایش کنند.",
 } satisfies LocaleTranslation<typeof editProjectJa, "fa">;

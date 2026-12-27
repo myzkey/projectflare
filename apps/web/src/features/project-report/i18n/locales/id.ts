@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
 export default {
-  title: "Laporan",
   description:
     "Progres per periode, dihitung dari riwayat tugas saat Anda membukanya. Salin sebagai Markdown untuk rapat atau laporan.",
   heading: "Laporan progres {{project}}",

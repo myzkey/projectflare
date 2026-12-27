@@ -11,8 +11,6 @@ export default {
   imageCopyFailed: "No se ha podido copiar la imagen",
   loadExternalImage: "Cargar imagen externa",
   externalImageNotLoaded: "Imagen externa no cargada",
-  menu: "Menú",
-  closeMenu: "Cerrar menú",
   loading: "Cargando ProjectFlare",
   loadingContent: "Cargando",
   unknown: "Desconocido",
@@ -22,14 +20,12 @@ export default {
   loadMore: "Cargar más",
   today: "Hoy",
   yesterday: "Ayer",
-  viewAll: "Ver todo",
   pagination: {
     label: "Páginas de tareas",
     previous: "Página anterior",
     next: "Página siguiente",
     summary: "{{from}}–{{to}} de {{total}}",
   },
-  language: "Idioma",
   apiErrors: {
     forbidden: "No tienes permiso para hacer esto.",
     unauthenticated: "Tu sesión ha caducado. Recarga la página para volver a iniciar sesión.",

@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { inboxJa } from "../ja";
 
 export default {
-  title: "Innboks",
   unread: "Ulest",
   action: {
     assigned: "{{actor}} tildelte deg {{task}}",

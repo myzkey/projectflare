@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
 export default {
-  title: "보고서",
   description:
     "기간별 진행 상황을 작업 이력에서 바로 집계합니다. Markdown으로 만들어 정기 회의나 보고에 붙여 넣을 수 있습니다.",
   heading: "{{project}} 진행 보고서",

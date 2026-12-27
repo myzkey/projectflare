@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
 export default {
-  title: "Txostena",
   description:
     "Aurrerapena epeka, zereginen historiatik kalkulatua irekitzen duzunean. Kopiatu Markdown gisa bilera edo txosten baterako.",
   heading: "{{project}}: aurrerapen-txostena",

@@ -11,8 +11,6 @@ export default {
   imageCopyFailed: "L’image n’a pas pu être copiée",
   loadExternalImage: "Charger l’image externe",
   externalImageNotLoaded: "Image externe non chargée",
-  menu: "Menu",
-  closeMenu: "Fermer le menu",
   loading: "Chargement de ProjectFlare",
   loadingContent: "Chargement",
   unknown: "Inconnu",
@@ -22,14 +20,12 @@ export default {
   loadMore: "Charger plus",
   today: "Aujourd’hui",
   yesterday: "Hier",
-  viewAll: "Tout afficher",
   pagination: {
     label: "Pages de tâches",
     previous: "Page précédente",
     next: "Page suivante",
     summary: "{{from}}–{{to}} sur {{total}}",
   },
-  language: "Langue",
   apiErrors: {
     forbidden: "Vous n’avez pas l’autorisation de faire cela.",
     unauthenticated: "Votre connexion a expiré. Rechargez la page pour vous reconnecter.",

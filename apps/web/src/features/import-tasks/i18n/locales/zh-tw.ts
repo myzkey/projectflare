@@ -21,7 +21,6 @@ export default {
   includeDuplicates: "一併匯入可能重複的列",
   previewNote: "顯示前 10 列以及所有有錯誤或警告的列。",
   line: "列",
-  result: "結果",
   import: "匯入 {{count}} 個任務",
   importing: "匯入中…（{{done}} / {{total}}）",
   failed: "匯入中途停止（已完成 {{done}} / {{total}}）。可以從中斷處繼續。",

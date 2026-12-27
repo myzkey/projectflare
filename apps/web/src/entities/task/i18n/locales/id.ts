@@ -25,7 +25,6 @@ export default {
   },
   dueSoonHint: "Tugas yang jatuh tempo dalam {{days}} hari",
   tasks: "Tugas",
-  count: "{{count}} tugas",
   field: {
     title: "Judul",
     status: "Status",

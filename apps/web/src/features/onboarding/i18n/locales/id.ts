@@ -19,7 +19,6 @@ export default {
   createProject: "Buat",
   inviteTitle: "Undang tim Anda",
   inviteHelp: "Undang orang melalui email. Jika email tidak dapat dikirim, Anda dapat membagikan tautan undangan.",
-  invite: "Undang",
   updatesTitle: "Bersiap untuk pembaruan",
   updatesHelp: "Daftarkan deploy hook sekali, dan rilis baru dapat dipasang dari layar admin.",
   openUpdates: "Buka pengaturan",

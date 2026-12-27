@@ -21,7 +21,6 @@ export default {
   inviteTitle: "Team einladen",
   inviteHelp:
     "Laden Sie Personen per E-Mail ein. Kann keine E-Mail gesendet werden, können Sie stattdessen den Einladungslink weitergeben.",
-  invite: "Einladen",
   updatesTitle: "Für Updates vorbereiten",
   updatesHelp:
     "Registrieren Sie einmal einen Deploy Hook, dann lassen sich neue Releases über die Verwaltung installieren.",

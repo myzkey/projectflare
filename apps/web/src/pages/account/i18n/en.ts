@@ -2,7 +2,6 @@ import type { TranslationOf } from "@/shared/i18n";
 import type { accountJa } from "./ja";
 
 export const accountEn = {
-  title: "Personal settings",
   display: "Display",
   language: "Language",
   languageHint: "The language of the app in this browser.",

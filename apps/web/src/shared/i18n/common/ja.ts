@@ -8,8 +8,6 @@ export const commonJa = {
   imageCopyFailed: "画像をコピーできませんでした",
   loadExternalImage: "外部の画像を読み込む",
   externalImageNotLoaded: "外部の画像は読み込まれていません",
-  menu: "メニュー",
-  closeMenu: "メニューを閉じる",
   loading: "ProjectFlare を読み込み中",
   loadingContent: "読み込み中",
   unknown: "不明",
@@ -19,14 +17,12 @@ export const commonJa = {
   loadMore: "さらに読み込む",
   today: "今日",
   yesterday: "昨日",
-  viewAll: "すべて表示",
   pagination: {
     label: "タスクのページ",
     previous: "前のページ",
     next: "次のページ",
     summary: "{{total}} 件中 {{from}}–{{to}} 件",
   },
-  language: "言語",
   /** Messages for the error codes the API answers with, shown in place of the raw code (see apiErrorKey). */
   apiErrors: {
     forbidden: "この操作をする権限がありません。",

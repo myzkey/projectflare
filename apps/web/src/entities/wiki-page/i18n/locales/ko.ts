@@ -3,8 +3,6 @@ import type { wikiJa } from "../ja";
 
 export default {
   pages: "페이지",
-  pageCount: "페이지 {{count}}개",
-  revisionCount: "버전 {{count}}개",
   pageTitle: "페이지 제목",
   slug: "슬러그",
   advanced: "고급 설정",

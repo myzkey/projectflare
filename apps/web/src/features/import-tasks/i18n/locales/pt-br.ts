@@ -24,7 +24,6 @@ export default {
   includeDuplicates: "Importar também as possíveis duplicatas",
   previewNote: "Mostrando as 10 primeiras linhas e todas as linhas com erro ou aviso.",
   line: "Linha",
-  result: "Resultado",
   import: "Importar {{count}} tarefas",
   import_zero: "Importar {{count}} tarefas",
   import_one: "Importar {{count}} tarefa",

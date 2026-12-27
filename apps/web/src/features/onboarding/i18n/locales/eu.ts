@@ -18,7 +18,6 @@ export default {
   createProject: "Sortu",
   inviteTitle: "Gonbidatu zure taldea",
   inviteHelp: "Gonbidatu jendea helbide elektronikoz. Mezua bidali ezin denean, gonbidapen-esteka parteka dezakezu.",
-  invite: "Gonbidatu",
   updatesTitle: "Prestatu eguneratzeetarako",
   updatesHelp:
     "Erregistratu deploy hook bat behin, eta bertsio berriak administrazio-pantailatik instalatu ahal izango dira.",

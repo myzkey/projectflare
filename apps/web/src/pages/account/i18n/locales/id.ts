@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { accountJa } from "../ja";
 
 export default {
-  title: "Pengaturan pribadi",
   display: "Tampilan",
   language: "Bahasa",
   languageHint: "Bahasa aplikasi di browser ini.",

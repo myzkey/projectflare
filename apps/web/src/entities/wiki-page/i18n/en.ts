@@ -3,8 +3,6 @@ import type { wikiJa } from "./ja";
 
 export const wikiEn = {
   pages: "Pages",
-  pageCount: "{{count}} pages",
-  revisionCount: "{{count}} revisions",
   pageTitle: "Page title",
   slug: "slug",
   advanced: "Advanced settings",
@@ -18,8 +16,6 @@ export const wikiEn = {
   newPage: "New page",
   editPage: "Edit page",
   emptyPage: "This page is empty. Use Edit to write it.",
-  pageCount_one: "{{count}} page",
-  revisionCount_one: "{{count}} revision",
   draftFound: "You have an unsaved draft from {{date}}.",
   draftFoundConflict:
     "You have an unsaved draft from {{date}}. The page has changed since, so you will see the differences when you save.",

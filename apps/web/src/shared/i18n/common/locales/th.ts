@@ -11,8 +11,6 @@ export default {
   imageCopyFailed: "คัดลอกรูปภาพไม่ได้",
   loadExternalImage: "โหลดรูปภาพภายนอก",
   externalImageNotLoaded: "ยังไม่ได้โหลดรูปภาพภายนอก",
-  menu: "เมนู",
-  closeMenu: "ปิดเมนู",
   loading: "กำลังโหลด ProjectFlare",
   loadingContent: "กำลังโหลด",
   unknown: "ไม่ทราบ",
@@ -22,14 +20,12 @@ export default {
   loadMore: "โหลดเพิ่มเติม",
   today: "วันนี้",
   yesterday: "เมื่อวาน",
-  viewAll: "ดูทั้งหมด",
   pagination: {
     label: "หน้าของงาน",
     previous: "หน้าก่อนหน้า",
     next: "หน้าถัดไป",
     summary: "{{from}}–{{to}} จาก {{total}}",
   },
-  language: "ภาษา",
   apiErrors: {
     forbidden: "คุณไม่มีสิทธิ์ทำสิ่งนี้",
     unauthenticated: "การเข้าสู่ระบบหมดอายุแล้ว โหลดหน้านี้ใหม่เพื่อเข้าสู่ระบบอีกครั้ง",

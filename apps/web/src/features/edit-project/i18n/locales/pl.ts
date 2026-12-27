@@ -29,5 +29,4 @@ export default {
   failed: "Nie udało się zapisać: {{message}}",
   periodRule: "Data zakończenia musi być taka sama jak data rozpoczęcia lub późniejsza.",
   saved: "Zaktualizowano projekt.",
-  adminsOnly: "Projekt mogą edytować tylko jego administratorzy.",
 } satisfies LocaleTranslation<typeof editProjectJa, "pl">;

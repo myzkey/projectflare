@@ -47,7 +47,7 @@ A bypass is an error even without strict mode. This keeps translation calls type
 
 ## Existing cleanup and the normal validation gate
 
-`usage-baseline.json` names the existing unreferenced keys retained for a separate cleanup. They remain visible in reports. The baseline is not an assertion that these translations should be kept.
+`usage-baseline.json` has an empty allowance list after the [46-key cleanup](./reviews/i18n-key-cleanup-2026-12-27.md). Every remaining basic key has a resolved source reference. Resolve new findings instead of accepting them into the list.
 
 Strict mode fails for:
 
@@ -56,8 +56,10 @@ Strict mode fails for:
 3. Baseline entries that have been deleted or now have references (remove obsolete allowances).
 4. Adapter bypasses or other usage diagnostics.
 
-The normal `pnpm check` gate runs strict usage analysis. `.github/workflows/i18n-validation.yml` also runs type validation, resource validation, strict usage analysis and the i18n regression tests for pull requests and pushes to `main`. New findings must be resolved, not automatically appended to the baseline. When removing legacy resources, remove the corresponding baseline entry in the same change.
+The normal `pnpm check` gate runs strict usage analysis. `.github/workflows/i18n-validation.yml` also runs type validation, resource validation, strict usage analysis and the i18n regression tests for pull requests and pushes to `main`. New findings must be resolved, not automatically appended to the baseline. If an explicitly reviewed allowance ever becomes obsolete, remove it in the same change.
 
 The initial semantic report contains 1,429 referenced and 46 unreferenced basic keys, with no unknown uses. The earlier manual report found 42; compiler narrowing additionally excludes `layout.nav.members`, `layout.nav.integrations`, `layout.nav.plugins` and `taskDetail.source.ui`. The navigation array no longer includes those separate settings pages, and timeline UI events intentionally omit a source badge. These four were reviewed before being added to the known cleanup list.
+
+All 46 keys and their locale/plural variants have since been removed. The current report has 54 namespaces and 1,429 basic keys: all referenced, zero unreferenced and zero unknown. The cleanup changed no remaining translation values.
 
 Exit codes: 0 for a successful report, 1 for usage findings selected by the mode, and 2 for invalid arguments or an analysis failure. JSON includes every key, its classification and source locations, diagnostics and baseline assessment.
