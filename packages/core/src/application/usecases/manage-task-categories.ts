@@ -42,8 +42,9 @@ export async function updateTaskCategoryUseCase(
   const name =
     input.name === undefined ? storedValue<Name>(category.name) : checkName(input.name, categories, category.id);
   const color = input.color === undefined ? category.color : checkColor(input.color);
-  await ports.categories.update(category.id, { name, color });
-  return { ...category, name, color, updated_at: ports.clock.now() };
+  const now = ports.clock.now();
+  await ports.categories.update(category.id, { name, color, updated_at: now });
+  return { ...category, name, color, updated_at: now };
 }
 
 /**

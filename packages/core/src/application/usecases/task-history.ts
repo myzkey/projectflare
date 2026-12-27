@@ -6,6 +6,7 @@ import { maxStatusChanges, projectFlowMetrics, type StatusChange } from "../../d
 import { mergeTaskTimeline, type TaskTimelineItem } from "../../domain/task-timeline";
 import type { TaskCollaborationRepository } from "../../ports/task-collaboration";
 import type { AutomationRuleRepository, StatusChangeBound, TaskHistoryRepository } from "../../ports/task-history";
+import type { Clock } from "../../ports/clock";
 
 const maxMetricsDays = 365;
 
@@ -95,7 +96,7 @@ async function checkRuleTargets(rule: AutomationRule, rules: AutomationRuleRepos
 
 export async function saveAutomationRuleUseCase(
   input: { projectId: string; ruleId: string | null; userId: string; body: Record<string, unknown> },
-  ports: { rules: AutomationRuleRepository; ids: { create(): string } },
+  ports: { rules: AutomationRuleRepository; ids: { create(): string }; clock: Clock },
 ) {
   const rule: AutomationRule = {
     id: input.ruleId ?? `rule_${ports.ids.create()}`,
@@ -103,7 +104,7 @@ export async function saveAutomationRuleUseCase(
     ...validateAutomationRule(input.body),
   };
   await checkRuleTargets(rule, ports.rules);
-  const saved = await ports.rules.saveRule(rule, input.userId, input.ruleId === null);
+  const saved = await ports.rules.saveRule(rule, input.userId, input.ruleId === null, ports.clock.now());
   if (!saved) throw new ApplicationError("automation_rule_not_found", 404);
   return rule;
 }

@@ -1,5 +1,6 @@
 import type { GitHubOwner, GitHubRepository, GitHubRepositoryName } from "../domain/github";
 import type { HttpUrl } from "../domain/values";
+import type { Clock } from "./clock";
 
 export type GitHubRepositoryStore = {
   listRepositories(workspaceId: string): Promise<GitHubRepository[]>;
@@ -24,7 +25,8 @@ export type GitHubRepositoryStore = {
   recordedHere(workspaceId: string, owner: GitHubOwner, name: GitHubRepositoryName): Promise<boolean>;
   /** Deletes one of the organization's repository records; false when it has none with that id. */
   deleteRepository(workspaceId: string, repositoryId: string): Promise<boolean>;
-  linkProjectRepository(workspaceId: string, projectId: string, repositoryUrl: HttpUrl): Promise<void>;
+  /** Sets the project's repository link; `now` (the use case's clock time) is the project's `updated_at`. */
+  linkProjectRepository(workspaceId: string, projectId: string, repositoryUrl: HttpUrl, now: string): Promise<void>;
   /** The organization's integration with a webhook secret, else its first one; null when it has none. */
   findWebhook(workspaceId: string): Promise<GitHubWebhookRecord | null>;
   /** Stores the random value an organization's webhook secret is derived from (a new one rotates the secret). */
@@ -37,9 +39,7 @@ export type GitHubRepositoryUseCasePorts = {
   ids: {
     create(): string;
   };
-  clock: {
-    now(): string;
-  };
+  clock: Clock;
   repositories: GitHubRepositoryStore;
   webhookSecrets: {
     /** A new random value to derive a secret from. */

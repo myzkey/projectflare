@@ -7,8 +7,10 @@ import {
   webhookEventErrorMaxChars,
   webhookEventLeaseMs,
 } from "@projectflare/core/domain/webhook";
-import { database, hasDatabase, sqlNow } from "../database";
+import type { Clock } from "@projectflare/core/ports/clock";
+import { database, hasDatabase, sqlNow, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { systemClock } from "../../clock";
 
 /** A webhook event as kept: what it was, how far it got. */
 export type WebhookEventRow = {
@@ -43,9 +45,10 @@ const columns = [
 /**
  * Webhook events (GitHub, generic endpoints), each kept once per sender's id within its source and scope:
  * statuses queued → processing (a GitHub consumer took it) → processed / skipped / failed (with the error), as
- * `webhookEventStatuses` (core) defines them.
+ * `webhookEventStatuses` (core) defines them. When it was received and finished is read from `clock` (the caller's,
+ * the real one by default), never from the database.
  */
-export function createWebhookEventRepository(env: Env) {
+export function createWebhookEventRepository(env: Env, clock: Clock = systemClock) {
   const db = () => database(env).db;
   const find = async (id: string) =>
     !hasDatabase(env)
@@ -82,6 +85,7 @@ export function createWebhookEventRepository(env: Env) {
           event_type: event.eventType,
           payload_json: event.payload,
           status: "queued",
+          created_at: sqlTimestamp(clock.now()),
         })
         .onConflict((oc) => oc.columns(["source", "scope", "external_id"]).doNothing())
         .returning("id")
@@ -114,7 +118,7 @@ export function createWebhookEventRepository(env: Env) {
      * when it is finished or another consumer holds it (and its lease has not run out). While `processing`,
      * `processed_at` is when it was taken; finishing or failing sets it again. Without a database: always true.
      */
-    async claim(id: string, now = new Date()): Promise<boolean> {
+    async claim(id: string, now = new Date(clock.now())): Promise<boolean> {
       if (!hasDatabase(env)) return true;
       const expired = sqlNow(new Date(now.getTime() - webhookEventLeaseMs));
       const row = await db()
@@ -135,7 +139,11 @@ export function createWebhookEventRepository(env: Env) {
       if (!hasDatabase(env)) return;
       await db()
         .updateTable("webhook_events")
-        .set({ status: "failed", error: error.slice(0, webhookEventErrorMaxChars), processed_at: sqlNow() })
+        .set({
+          status: "failed",
+          error: error.slice(0, webhookEventErrorMaxChars),
+          processed_at: sqlTimestamp(clock.now()),
+        })
         .where("id", "=", id)
         .execute();
     },
@@ -143,7 +151,7 @@ export function createWebhookEventRepository(env: Env) {
       if (!hasDatabase(env)) return;
       await db()
         .updateTable("webhook_events")
-        .set({ status: "processed", error: null, task_id: taskId, processed_at: sqlNow() })
+        .set({ status: "processed", error: null, task_id: taskId, processed_at: sqlTimestamp(clock.now()) })
         .where("id", "=", id)
         .execute();
     },

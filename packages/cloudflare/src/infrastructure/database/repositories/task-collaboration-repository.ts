@@ -3,13 +3,14 @@ import type {
   TaskCollaborationRepository,
   TaskCollaborationUseCasePorts,
 } from "@projectflare/core/ports/task-collaboration";
-import { database, hasDatabase } from "../database";
+import { database, hasDatabase, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { systemClock } from "../../clock";
 
 export function createTaskCollaborationUseCasePorts(env: Env): TaskCollaborationUseCasePorts {
   return {
     ids: { create: () => crypto.randomUUID() },
-    clock: { now: () => new Date().toISOString() },
+    clock: systemClock,
     collaboration: createD1TaskCollaborationRepository(env),
   };
 }
@@ -45,7 +46,11 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
       if (!hasDatabase(env)) return;
       await sql()
         .db.insertInto("task_dependencies")
-        .values({ task_id: dependency.task_id, depends_on_task_id: dependency.depends_on_task_id })
+        .values({
+          task_id: dependency.task_id,
+          depends_on_task_id: dependency.depends_on_task_id,
+          created_at: sqlTimestamp(dependency.created_at),
+        })
         .onConflict((oc) => oc.doNothing())
         .execute();
     },
@@ -86,6 +91,8 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
           task_id: comment.task_id,
           author_user_id: comment.author_user_id,
           body: comment.body,
+          created_at: sqlTimestamp(comment.created_at),
+          updated_at: sqlTimestamp(comment.updated_at),
         })
         .execute();
     },

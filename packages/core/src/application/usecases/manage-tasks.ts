@@ -207,6 +207,7 @@ export async function createTaskStatusUseCase(
       max: maxTaskStatusesPerProject,
     });
   }
+  const now = ports.clock.now();
   const status: TaskStatusDefinition = {
     id: ports.ids.create(),
     project_id: input.projectId,
@@ -215,8 +216,8 @@ export async function createTaskStatusUseCase(
     position: Math.min(statuses.length ? Math.max(...statuses.map((item) => item.position)) + 1 : 1, maxPosition),
     is_done: isDone,
     is_archived: isArchived,
-    created_at: ports.clock.now(),
-    updated_at: ports.clock.now(),
+    created_at: now,
+    updated_at: now,
   };
 
   checkStatusName(statuses, status.name, null);
@@ -257,6 +258,7 @@ export async function updateTaskStatusUseCase(
     position: sentPosition ?? storedValue<Position>(Math.max(1, Math.round(existing.position))),
     is_done: statusFlag(input.isDone, "isDone", Boolean(existing.is_done)),
     is_archived: statusFlag(input.isArchived, "isArchived", Boolean(existing.is_archived)),
+    updated_at: ports.clock.now(),
   });
 
   const updated = (await listTaskStatusesUseCase(input.projectId, ports)).find(
@@ -484,12 +486,16 @@ async function tryUpdateTask(
   const patch: Partial<TaskUpdatePatch> = Object.fromEntries(
     changes.map((change) => [change.field, next[change.field]]),
   );
+  const now = ports.clock.now();
   if (status !== existing.status) {
-    if (isDoneStatus(status)) patch.completed_at = ports.clock.now();
+    if (isDoneStatus(status)) patch.completed_at = now;
     else if (isDoneStatus(existing.status)) patch.completed_at = null;
   }
-  const events = taskEventsFor(existing, changes, context, ports.clock.now(), () => ports.ids.create());
-  const written = await ports.tasks.update(taskId, patch, events, { version: versionOf(existing), treeVersion });
+  const events = taskEventsFor(existing, changes, context, now, () => ports.ids.create());
+  const written = await ports.tasks.update(taskId, { ...patch, updated_at: now }, events, {
+    version: versionOf(existing),
+    treeVersion,
+  });
   if (!written) return null;
 
   const updated = await ports.tasks.findById(taskId);

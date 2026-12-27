@@ -1,13 +1,14 @@
 import type { TaskCategory } from "@projectflare/core/domain/task-category";
 import type { TaskCategoryRepository, TaskCategoryUseCasePorts } from "@projectflare/core/ports/task-categories";
-import { database, hasDatabase, sqlNow } from "../database";
+import { database, hasDatabase, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { systemClock } from "../../clock";
 
 export function createTaskCategoryUseCasePorts(env: Env): TaskCategoryUseCasePorts {
   return {
     categories: createD1TaskCategoryRepository(env),
     ids: { create: () => crypto.randomUUID() },
-    clock: { now: () => new Date().toISOString() },
+    clock: systemClock,
   };
 }
 
@@ -37,14 +38,21 @@ export function createD1TaskCategoryRepository(env: Env): TaskCategoryRepository
       if (!hasDatabase(env)) return;
       await database(env)
         .db.insertInto("task_categories")
-        .values({ id: category.id, project_id: category.project_id, name: category.name, color: category.color })
+        .values({
+          id: category.id,
+          project_id: category.project_id,
+          name: category.name,
+          color: category.color,
+          created_at: sqlTimestamp(category.created_at),
+          updated_at: sqlTimestamp(category.updated_at),
+        })
         .execute();
     },
     async update(categoryId, patch) {
       if (!hasDatabase(env)) return;
       await database(env)
         .db.updateTable("task_categories")
-        .set({ name: patch.name, color: patch.color, updated_at: sqlNow() })
+        .set({ name: patch.name, color: patch.color, updated_at: sqlTimestamp(patch.updated_at) })
         .where("id", "=", categoryId)
         .execute();
     },

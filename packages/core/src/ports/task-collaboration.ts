@@ -1,5 +1,6 @@
 import type { TaskComment, TaskDependency } from "../domain/task-collaboration";
 import type { Cursor } from "./pagination";
+import type { Clock } from "./clock";
 
 export type TaskCollaborationRepository = {
   listProjectDependencies(projectId: string): Promise<TaskDependency[]>;
@@ -18,8 +19,6 @@ export type TaskCollaborationUseCasePorts = {
   ids: {
     create(): string;
   };
-  clock: {
-    now(): string;
-  };
+  clock: Clock;
   collaboration: TaskCollaborationRepository;
 };

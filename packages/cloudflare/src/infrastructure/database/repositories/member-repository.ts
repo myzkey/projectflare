@@ -14,11 +14,12 @@ import { type Database, database, hasDatabase, sqlNow } from "../database";
 import { createLimitPorts } from "./instance-settings-repository";
 import type { Env } from "../../cloudflare/env";
 import { createInvitationMailer } from "../../cloudflare/mail/invitation-mailer";
+import { systemClock } from "../../clock";
 
 export function createMemberUseCasePorts(env: Env): MemberUseCasePorts {
   return {
     ids: { create: () => crypto.randomUUID() },
-    clock: { now: () => new Date().toISOString() },
+    clock: systemClock,
     tokens: { create: () => createSecretToken("invitation"), hash: sha256Hex },
     members: createD1MemberRepository(env),
     mailer: createInvitationMailer(env),

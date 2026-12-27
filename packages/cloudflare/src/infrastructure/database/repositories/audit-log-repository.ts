@@ -1,15 +1,18 @@
 import type { AuditLog } from "@projectflare/core/ports/audit";
-import { database, hasDatabase } from "../database";
+import type { Clock } from "@projectflare/core/ports/clock";
+import { database, hasDatabase, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { systemClock } from "../../clock";
 
 /**
  * Writes audit entries. A failed write is logged, never turned into a failed request.
  *
  * Every entry of the audit log goes through here, and none is written while the instance is read-only
  * (docs/limits.md): the row is inserted only if instance_settings does not say read_only at that moment, in the same
- * statement, so no cached state and no other isolate can let one through.
+ * statement, so no cached state and no other isolate can let one through. When it happened is read from `clock` (the
+ * real one by default), never from the database.
  */
-export function createD1AuditLog(env: Env): AuditLog {
+export function createD1AuditLog(env: Env, clock: Clock = systemClock): AuditLog {
   return {
     record: async (entry) => {
       if (!hasDatabase(env)) return;
@@ -32,6 +35,7 @@ export function createD1AuditLog(env: Env): AuditLog {
             "tool_name",
             "outcome",
             "metadata_json",
+            "created_at",
           ])
           .expression(
             db
@@ -50,6 +54,7 @@ export function createD1AuditLog(env: Env): AuditLog {
                 eb.val(entry.toolName ?? null).as("tool_name"),
                 eb.val(entry.outcome).as("outcome"),
                 eb.val(entry.metadata ? JSON.stringify(entry.metadata) : null).as("metadata_json"),
+                eb.val(sqlTimestamp(clock.now())).as("created_at"),
               ])
               .where((eb) =>
                 eb.not(eb.exists(eb.selectFrom("instance_settings").select("id").where("state", "=", "read_only"))),

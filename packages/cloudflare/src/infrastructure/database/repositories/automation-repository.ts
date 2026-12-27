@@ -6,7 +6,7 @@ import {
 } from "@projectflare/core/domain/automation";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { sql as sqlQuery } from "kysely";
-import { database, hasDatabase, sqlList, sqlNow, sqlRowChunks } from "../database";
+import { database, hasDatabase, sqlList, sqlRowChunks, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 
 type RuleRow = {
@@ -54,7 +54,7 @@ export function createD1AutomationRepository(env: Env) {
     "cascades",
   ] as const;
   /** Writes the rule (no limits): false when the rule to edit is not in the project. */
-  async function writeRule(rule: AutomationRule, userId: string | null, isNew: boolean) {
+  async function writeRule(rule: AutomationRule, userId: string | null, isNew: boolean, now: string) {
     const values = {
       name: rule.name,
       enabled: rule.enabled ? 1 : 0,
@@ -66,13 +66,20 @@ export function createD1AutomationRepository(env: Env) {
     if (isNew) {
       await db()
         .insertInto("automation_rules")
-        .values({ ...values, id: rule.id, project_id: rule.project_id, created_by_user_id: userId })
+        .values({
+          ...values,
+          id: rule.id,
+          project_id: rule.project_id,
+          created_by_user_id: userId,
+          created_at: sqlTimestamp(now),
+          updated_at: sqlTimestamp(now),
+        })
         .execute();
       return true;
     }
     const result = await db()
       .updateTable("automation_rules")
-      .set({ ...values, updated_at: sqlNow() })
+      .set({ ...values, updated_at: sqlTimestamp(now) })
       .where("id", "=", rule.id)
       .where("project_id", "=", rule.project_id)
       .executeTakeFirst();
@@ -102,7 +109,7 @@ export function createD1AutomationRepository(env: Env) {
      * comes here. Checked before the write, and counted again after it: if concurrent saves passed together, this
      * one is undone and refused (at worst both are).
      */
-    async saveRule(rule: AutomationRule, userId: string | null, isNew: boolean) {
+    async saveRule(rule: AutomationRule, userId: string | null, isNew: boolean, now: string) {
       const counted = async (): Promise<CountedRule[]> =>
         (
           await db()
@@ -123,7 +130,7 @@ export function createD1AutomationRepository(env: Env) {
             .where("project_id", "=", rule.project_id)
             .executeTakeFirst();
       if (!isNew && !previous) return false;
-      const saved = await writeRule(rule, userId, isNew);
+      const saved = await writeRule(rule, userId, isNew, now);
       if (!saved) return false;
       // The rule as it was before this save: only concurrent saves are counted against it now.
       const was = before.find((other) => other.id === rule.id);

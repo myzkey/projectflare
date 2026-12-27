@@ -1,11 +1,13 @@
 import type { TaskCategory } from "../domain/task-category";
 import type { Name } from "../domain/values";
+import type { Clock } from "./clock";
 
 export type TaskCategoryRepository = {
   /** The project's categories, by name, with their tasks counted. */
   list(projectId: string): Promise<TaskCategory[]>;
+  /** Stores the category as given, its times (the use case's clock) too. */
   create(category: TaskCategory): Promise<void>;
-  update(categoryId: string, patch: { name: Name; color: string }): Promise<void>;
+  update(categoryId: string, patch: { name: Name; color: string; updated_at: string }): Promise<void>;
   /**
    * Removes the category and, in the same step, takes its tasks and templates out of it: only their category is
    * cleared (no history event, version or updated time is written for them).
@@ -16,5 +18,5 @@ export type TaskCategoryRepository = {
 export type TaskCategoryUseCasePorts = {
   categories: TaskCategoryRepository;
   ids: { create(): string };
-  clock: { now(): string };
+  clock: Clock;
 };

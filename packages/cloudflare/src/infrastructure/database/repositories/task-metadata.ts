@@ -1,5 +1,5 @@
 import type { CalendarDate, Name } from "@projectflare/core/domain/values";
-import { database, hasDatabase } from "../database";
+import { database, hasDatabase, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 
 /**
@@ -27,12 +27,23 @@ export async function listTaskReferences(
  * each (ON CONFLICT on the (project_id, name) unique key): a request that makes the same name at the same time gets
  * the row the first one wrote instead of a constraint error.
  */
-export async function resolveTaskCategoryId(env: Env, projectId: string, name: Name): Promise<string | null> {
+export async function resolveTaskCategoryId(
+  env: Env,
+  projectId: string,
+  name: Name,
+  now: string,
+): Promise<string | null> {
   if (!hasDatabase(env)) return null;
   const { db } = database(env);
   await db
     .insertInto("task_categories")
-    .values({ id: crypto.randomUUID(), project_id: projectId, name })
+    .values({
+      id: crypto.randomUUID(),
+      project_id: projectId,
+      name,
+      created_at: sqlTimestamp(now),
+      updated_at: sqlTimestamp(now),
+    })
     .onConflict((conflict) => conflict.columns(["project_id", "name"]).doNothing())
     .execute();
   const row = await db
@@ -50,12 +61,20 @@ export async function resolveTaskMilestoneId(
   projectId: string,
   name: Name,
   dueOn: CalendarDate | null,
+  now: string,
 ): Promise<string | null> {
   if (!hasDatabase(env)) return null;
   const { db } = database(env);
   await db
     .insertInto("task_milestones")
-    .values({ id: crypto.randomUUID(), project_id: projectId, name, due_on: dueOn })
+    .values({
+      id: crypto.randomUUID(),
+      project_id: projectId,
+      name,
+      due_on: dueOn,
+      created_at: sqlTimestamp(now),
+      updated_at: sqlTimestamp(now),
+    })
     .onConflict((conflict) => conflict.columns(["project_id", "name"]).doNothing())
     .execute();
   const row = await db

@@ -45,8 +45,8 @@ export function taskFlowPorts(env: Env): TaskFlowPorts {
       projectOfTask: (taskId) => taskProjectId(env, taskId),
       categories: (projectId) => listTaskReferences(env, "task_categories", projectId),
       milestones: (projectId) => listTaskReferences(env, "task_milestones", projectId),
-      categoryIdByName: (projectId, name) => resolveTaskCategoryId(env, projectId, name),
-      milestoneIdByName: (projectId, name, dueOn) => resolveTaskMilestoneId(env, projectId, name, dueOn),
+      categoryIdByName: (projectId, name, now) => resolveTaskCategoryId(env, projectId, name, now),
+      milestoneIdByName: (projectId, name, dueOn, now) => resolveTaskMilestoneId(env, projectId, name, dueOn, now),
     },
     followUps: { request: (events) => dispatchOutbox(env, taskOutboxId(events)) },
   };

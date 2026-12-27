@@ -86,6 +86,7 @@ export async function createWikiPageUseCase(
   // A new page goes after the pages already under its parent.
   const position =
     Math.max(0, ...pages.filter((item) => item.parent_page_id === parentPageId).map((item) => item.position ?? 0)) + 1;
+  const now = ports.clock.now();
   const page: WikiPage & { slug: WikiSlug } = {
     id: ports.ids.create(),
     project_id: input.projectId,
@@ -95,13 +96,13 @@ export async function createWikiPageUseCase(
     body_markdown: input.bodyMarkdown || "",
     created_by_user_id: input.authorUserId,
     updated_by_user_id: input.authorUserId,
-    created_at: ports.clock.now(),
-    updated_at: ports.clock.now(),
+    created_at: now,
+    updated_at: now,
     revision: 1,
     position,
   };
   const revision = {
-    ...createRevision(page.id, page.body_markdown, input.authorUserId, ports),
+    ...createRevision(page.id, page.body_markdown, input.authorUserId, ports, now),
     revision_number: 1,
     title,
   };
@@ -140,12 +141,14 @@ export async function updateWikiPageUseCase(
   const moved = parentPageId !== existing.parent_page_id;
   const pages = moved ? await ports.wiki.listPagePlaces(existing.project_id) : [];
   if (moved && parentPageId) checkParent(pages, { pageId, parentPageId });
+  const now = ports.clock.now();
   const patch = {
     title,
     slug: await nextSlug(existing, input.slug, ports),
     body_markdown: bodyMarkdown,
     parent_page_id: parentPageId,
     updated_by_user_id: input.authorUserId,
+    updated_at: now,
   };
   // Saving without a change to the text (switching views, an autosave of the same text) makes no revision; a move
   // alone is saved without one.
@@ -159,7 +162,7 @@ export async function updateWikiPageUseCase(
 
   const base = existing.revision;
   const revision = {
-    ...createRevision(pageId, bodyMarkdown, input.authorUserId, ports),
+    ...createRevision(pageId, bodyMarkdown, input.authorUserId, ports, now),
     revision_number: base + 1,
     title,
     restored_from_revision_id: input.restoredFromRevisionId ?? null,
@@ -262,13 +265,14 @@ function createRevision(
   bodyMarkdown: string,
   authorUserId: string,
   ports: WikiUseCasePorts,
+  now: string,
 ): WikiRevision {
   return {
     id: ports.ids.create(),
     wiki_page_id: pageId,
     body_markdown: bodyMarkdown,
     author_user_id: authorUserId,
-    created_at: ports.clock.now(),
+    created_at: now,
   };
 }
 

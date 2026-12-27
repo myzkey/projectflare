@@ -12,7 +12,6 @@ import type {
   CommentFlowPorts,
   TaskCreateRequest,
   TaskFlowPorts,
-  TaskReferences,
   TaskUpdateRequest,
 } from "../../ports/task-flow";
 import { checkDate } from "../../domain/input-checks";
@@ -52,15 +51,15 @@ function namesOf(request: { categoryName?: unknown; milestoneName?: unknown }) {
  * The id of the project's category with this name (`findByName`: case aside, the exact spelling first), made under
  * the name as typed when the project has none. Only the use case decides which one a name means.
  */
-async function categoryIdNamed(projectId: string, name: Name, references: TaskReferences) {
-  const found = findByName(await references.categories(projectId), name);
-  return found ? found.id : references.categoryIdByName(projectId, name);
+async function categoryIdNamed(projectId: string, name: Name, ports: TaskFlowPorts) {
+  const found = findByName(await ports.references.categories(projectId), name);
+  return found ? found.id : ports.references.categoryIdByName(projectId, name, ports.clock.now());
 }
 
 /** The same for a milestone; `dueOn` is given only to one that is made. */
-async function milestoneIdNamed(projectId: string, name: Name, dueOn: CalendarDate | null, references: TaskReferences) {
-  const found = findByName(await references.milestones(projectId), name);
-  return found ? found.id : references.milestoneIdByName(projectId, name, dueOn);
+async function milestoneIdNamed(projectId: string, name: Name, dueOn: CalendarDate | null, ports: TaskFlowPorts) {
+  const found = findByName(await ports.references.milestones(projectId), name);
+  return found ? found.id : ports.references.milestoneIdByName(projectId, name, dueOn, ports.clock.now());
 }
 
 export async function createTaskFlowUseCase(
@@ -76,9 +75,8 @@ export async function createTaskFlowUseCase(
   // Found or made only once the whole task has passed its checks: a refused task makes neither.
   const { category, milestone } = names;
   const named: NamedTaskReferences = {
-    categoryId: !input.categoryId && category ? (id) => categoryIdNamed(id, category, ports.references) : undefined,
-    milestoneId:
-      !input.milestoneId && milestone ? (id) => milestoneIdNamed(id, milestone, dueOn, ports.references) : undefined,
+    categoryId: !input.categoryId && category ? (id) => categoryIdNamed(id, category, ports) : undefined,
+    milestoneId: !input.milestoneId && milestone ? (id) => milestoneIdNamed(id, milestone, dueOn, ports) : undefined,
   };
   const { task, events } = await createTaskWithHistoryUseCase({ ...input, assigneeUserId }, ports, context, {
     named,
@@ -106,11 +104,9 @@ export async function updateTaskFlowUseCase(
   // By name: found or made once the change has passed its checks; a blank name clears it.
   const { category, milestone } = names;
   const named: NamedTaskReferences = {
-    categoryId: byCategoryName
-      ? async (id) => (category ? categoryIdNamed(id, category, ports.references) : null)
-      : undefined,
+    categoryId: byCategoryName ? async (id) => (category ? categoryIdNamed(id, category, ports) : null) : undefined,
     milestoneId: byMilestoneName
-      ? async (id) => (milestone ? milestoneIdNamed(id, milestone, null, ports.references) : null)
+      ? async (id) => (milestone ? milestoneIdNamed(id, milestone, null, ports) : null)
       : undefined,
   };
   const { task, events } = await updateTaskWithHistoryUseCase(taskId, patch, ports, context, named);

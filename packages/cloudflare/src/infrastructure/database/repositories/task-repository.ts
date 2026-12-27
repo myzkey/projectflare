@@ -3,12 +3,13 @@ import { taskKeyOf } from "@projectflare/core/domain/project";
 import type { Task, TaskStatusDefinition } from "@projectflare/core/domain/task";
 import type { TaskRepository, TaskUseCasePorts } from "@projectflare/core/ports/tasks";
 import { type Insertable, sql as sqlQuery } from "kysely";
-import { type Database, database, hasDatabase, sqlList, sqlNow, type SqlDatabase } from "../database";
+import { type Database, database, hasDatabase, sqlList, sqlTimestamp, type SqlDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { insertTaskOutbox } from "./outbox-repository";
 import { taskSortDefaults } from "@projectflare/core/domain/task-query";
 import { containsPattern } from "../text-match";
 import { maxTasksPerProject, taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
+import { systemClock } from "../../clock";
 
 type TaskRow = Omit<Task, "tags"> & {
   tags_json?: string | null;
@@ -20,9 +21,7 @@ export function createTaskUseCasePorts(env: Env): TaskUseCasePorts {
     ids: {
       create: () => crypto.randomUUID(),
     },
-    clock: {
-      now: () => new Date().toISOString(),
-    },
+    clock: systemClock,
     tasks: createD1TaskRepository(env),
   };
 }
@@ -229,6 +228,8 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         github_issue_url: task.github_issue_url,
         backlog_issue_url: task.backlog_issue_url,
         completed_at: task.completed_at ?? null,
+        created_at: sqlTimestamp(task.created_at),
+        updated_at: sqlTimestamp(task.updated_at),
       });
       const tree =
         guard.treeVersion === undefined
@@ -255,7 +256,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       if (!hasDatabase(env)) return true;
 
       const { db, batch, dialect } = sql();
-      const { tags, completed_at, ...fields } = patch;
+      const { tags, completed_at, updated_at, ...fields } = patch;
       const update = db
         .updateTable("tasks")
         .set((eb) => ({
@@ -264,7 +265,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
           ...(tags === undefined ? {} : { tags_json: JSON.stringify(tags) }),
           // completed_at only changes when the patch says so.
           ...(completed_at === undefined ? {} : { completed_at: completed_at ?? null }),
-          updated_at: sqlNow(),
+          updated_at: sqlTimestamp(updated_at),
           version: eb
             .case()
             .when("version", "=", guard.version)
@@ -345,6 +346,8 @@ export function createD1TaskRepository(env: Env): TaskRepository {
           position: status.position,
           is_done: status.is_done,
           is_archived: status.is_archived,
+          created_at: sqlTimestamp(status.created_at),
+          updated_at: sqlTimestamp(status.updated_at),
         })
         .execute();
     },
@@ -358,7 +361,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
           position: patch.position,
           is_done: patch.is_done,
           is_archived: patch.is_archived,
-          updated_at: sqlNow(),
+          updated_at: sqlTimestamp(patch.updated_at),
         })
         .where("project_id", "=", projectId)
         .where("id", "=", statusId)
@@ -533,6 +536,8 @@ export async function createTasksInOrder(
       github_issue_url: task.github_issue_url,
       backlog_issue_url: task.backlog_issue_url,
       completed_at: task.completed_at ?? null,
+      created_at: sqlTimestamp(task.created_at),
+      updated_at: sqlTimestamp(task.updated_at),
     }),
     ...insertTaskEvents(db, events),
     ...insertTaskOutbox(db, events),

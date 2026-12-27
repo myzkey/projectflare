@@ -3,6 +3,7 @@ import type { TaskTemplateRepository } from "./task-templates";
 import type { TaskUseCasePorts } from "./tasks";
 import type { TaskEvent } from "../domain/task-history";
 import type { Recurrence, RecurrencePauseReason, RecurrenceRun, RecurrenceRunStatus } from "../domain/recurrence";
+import type { Clock } from "./clock";
 
 export type RecurrenceFields = Pick<
   Recurrence,
@@ -77,7 +78,7 @@ export type RecurrenceUseCasePorts = {
   templates: Pick<TaskTemplateRepository, "list">;
   members: Pick<MemberUseCasePorts["members"], "findProjectAccess"> | null;
   ids: { create(): string };
-  clock: { now(): string };
+  clock: Clock;
 };
 
 /** Making the task of an occurrence: the task ports too, and where its follow-up work is sent. */

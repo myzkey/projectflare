@@ -40,8 +40,9 @@ export async function updateMilestoneUseCase(
   const name =
     input.name === undefined ? storedValue<Name>(milestone.name) : checkName(input.name, milestones, milestone.id);
   const due = input.dueOn === undefined ? storedValue<CalendarDate>(milestone.due_on) : checkDate(input.dueOn);
-  await ports.milestones.update(milestone.id, { name, due_on: due });
-  return { ...milestone, name, due_on: due, updated_at: ports.clock.now() };
+  const now = ports.clock.now();
+  await ports.milestones.update(milestone.id, { name, due_on: due, updated_at: now });
+  return { ...milestone, name, due_on: due, updated_at: now };
 }
 
 /**

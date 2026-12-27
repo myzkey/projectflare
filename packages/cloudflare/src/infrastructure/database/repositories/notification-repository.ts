@@ -5,18 +5,17 @@ import type {
   NotificationUseCasePorts,
   ProjectNotificationInput,
 } from "@projectflare/core/ports/notifications";
-import { database, hasDatabase } from "../database";
+import { database, hasDatabase, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createNotificationDelivery } from "../../cloudflare/notifications/delivery";
+import { systemClock } from "../../clock";
 
 export function createNotificationUseCasePorts(env: Env): NotificationUseCasePorts {
   return {
     ids: {
       create: () => crypto.randomUUID(),
     },
-    clock: {
-      now: () => new Date().toISOString(),
-    },
+    clock: systemClock,
     notifications: createD1NotificationRepository(env),
     delivery: createNotificationDelivery(),
   };
@@ -48,6 +47,8 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
           channel_type: channel.channel_type,
           target_url: channel.target_url,
           enabled: channel.enabled,
+          created_at: sqlTimestamp(channel.created_at),
+          updated_at: sqlTimestamp(channel.updated_at),
         })
         .execute();
     },
@@ -85,6 +86,7 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
           title: notification.title,
           body: notification.body,
           source: notification.source,
+          created_at: sqlTimestamp(notification.created_at),
         })
         // Made once: a notification with a fixed id that is sent again (an automation's retry) is not doubled.
         .onConflict((oc) => oc.column("id").doNothing())

@@ -4,11 +4,12 @@ import type { InboxRepository, InboxUseCasePorts } from "@projectflare/core/port
 import { database, hasDatabase, sqlList, sqlRowChunks } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1MemberRepository } from "./member-repository";
+import { systemClock } from "../../clock";
 
 export function createInboxUseCasePorts(env: Env): InboxUseCasePorts {
   return {
     ids: { create: () => crypto.randomUUID() },
-    clock: { now: () => new Date().toISOString() },
+    clock: systemClock,
     inbox: createD1InboxRepository(env),
   };
 }

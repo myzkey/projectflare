@@ -1,5 +1,6 @@
 import type { Attachment, AttachmentOwnerType } from "../domain/attachment";
 import type { LimitPorts } from "./instance";
+import type { Clock } from "./clock";
 
 export type AttachmentOwner = {
   workspace_id: string;
@@ -33,9 +34,7 @@ export type AttachmentUseCasePorts = {
   ids: {
     create(): string;
   };
-  clock: {
-    now(): string;
-  };
+  clock: Clock;
   attachments: AttachmentRepository;
   storage: AttachmentStorage;
   limits: LimitPorts;

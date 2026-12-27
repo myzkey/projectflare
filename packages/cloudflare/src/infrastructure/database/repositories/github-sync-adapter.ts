@@ -6,20 +6,24 @@ import type {
   GitHubTaskPatch,
   GitHubTaskRecord,
 } from "@projectflare/core/ports/github-sync";
-import { database, hasDatabase, sqlNow } from "../database";
+import type { Clock } from "@projectflare/core/ports/clock";
+import { database, hasDatabase, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { systemClock } from "../../clock";
 import { findProjectIdForGitHubRepository } from "./github-repository";
 import { createD1TaskRepository } from "./task-repository";
 
 /**
  * `createTask` and `updateTask` make and change a task as the app does (history, completion, automations, hooks);
- * the Worker passes them in, so GitHub changes take the same path as every other change.
+ * the Worker passes them in, so GitHub changes take the same path as every other change. Comment and event times
+ * are read from `clock` (the real one by default), never from the database.
  */
 export function createGitHubSyncPorts(
   env: Env,
   notifyProject: (projectId: string, input: GitHubNotificationInput) => Promise<void>,
   updateTask: (taskId: string, patch: GitHubTaskPatch) => Promise<void>,
   createTask: (input: GitHubTaskCreateInput) => Promise<string>,
+  clock: Clock = systemClock,
 ): GitHubSyncPorts {
   return {
     ids: {
@@ -30,7 +34,8 @@ export function createGitHubSyncPorts(
         findProjectIdForGitHubRepository(env, repositoryFullName, workspaceId),
     },
     webhookEvents: {
-      markProcessed: (eventId, status, reason) => markWebhookEventProcessed(env, eventId, status, reason ?? null),
+      markProcessed: (eventId, status, reason) =>
+        markWebhookEventProcessed(env, eventId, status, reason ?? null, clock.now()),
     },
     statuses: {
       list: (projectId) => createD1TaskRepository(env).listStatuses(projectId),
@@ -44,6 +49,7 @@ export function createGitHubSyncPorts(
     comments: {
       createGitHubComment: async (input) => {
         if (!hasDatabase(env)) return false;
+        const at = sqlTimestamp(clock.now());
         const row = await database(env)
           .db.insertInto("task_comments")
           .values({
@@ -52,6 +58,8 @@ export function createGitHubSyncPorts(
             author_user_id: null,
             body: input.body,
             external_id: input.externalId,
+            created_at: at,
+            updated_at: at,
           })
           // Made once per GitHub comment: a repeat finds it.
           .onConflict((oc) => oc.columns(["task_id", "external_id"]).doNothing())
@@ -63,7 +71,7 @@ export function createGitHubSyncPorts(
         if (!hasDatabase(env)) return;
         await database(env)
           .db.updateTable("task_comments")
-          .set({ body: input.body, updated_at: sqlNow() })
+          .set({ body: input.body, updated_at: sqlTimestamp(clock.now()) })
           .where("task_id", "=", input.taskId)
           .where("external_id", "=", input.externalId)
           .execute();
@@ -88,12 +96,13 @@ async function markWebhookEventProcessed(
   eventId: string,
   status: string,
   reason: string | null,
+  now: string,
 ): Promise<void> {
   if (!hasDatabase(env)) return;
 
   await database(env)
     .db.updateTable("webhook_events")
-    .set({ status, error: reason, processed_at: sqlNow() })
+    .set({ status, error: reason, processed_at: sqlTimestamp(now) })
     .where("id", "=", eventId)
     .execute();
 }

@@ -55,6 +55,7 @@ export async function createGitHubRepositoryUseCase(
   }
 
   const integrationId = await ports.repositories.ensureIntegration(input.workspaceId);
+  const now = ports.clock.now();
   const repository: GitHubRepository = {
     id: ports.ids.create(),
     github_integration_id: integrationId,
@@ -62,15 +63,15 @@ export async function createGitHubRepositoryUseCase(
     owner,
     name,
     repository_url: repositoryUrl,
-    created_at: ports.clock.now(),
-    updated_at: ports.clock.now(),
+    created_at: now,
+    updated_at: now,
   };
 
   if (!(await ports.repositories.upsertRepository(repository, input.workspaceId))) {
     throw new ApplicationError("github_repository_linked_elsewhere", 409);
   }
   if (projectId) {
-    await ports.repositories.linkProjectRepository(input.workspaceId, projectId, repositoryUrl);
+    await ports.repositories.linkProjectRepository(input.workspaceId, projectId, repositoryUrl, now);
   }
   return repository;
 }

@@ -140,3 +140,12 @@ export async function withDatabase<T>(env: Env, handler: (env: Env) => Promise<T
 export function sqlNow(date = new Date()): string {
   return date.toISOString().slice(0, 19).replace("T", " ");
 }
+
+/**
+ * A time the use case read from its clock (ISO 8601), written as the columns whose values used to come from
+ * CURRENT_TIMESTAMP / sqlNow() keep it (YYYY-MM-DD HH:MM:SS, UTC) on both databases: the format stays, only the
+ * source is the domain's clock.
+ */
+export function sqlTimestamp(at: string): string {
+  return sqlNow(new Date(at));
+}

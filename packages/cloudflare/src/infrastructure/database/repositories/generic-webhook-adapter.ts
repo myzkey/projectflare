@@ -10,6 +10,8 @@ import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1TaskRepository } from "./task-repository";
 import { createWebhookEventRepository } from "./webhook-event-repository";
+import type { Clock } from "@projectflare/core/ports/clock";
+import { systemClock } from "../../clock";
 
 /**
  * `createTask` makes a task as the app does (history, automations, hooks, notification); the Worker passes it in,
@@ -18,14 +20,13 @@ import { createWebhookEventRepository } from "./webhook-event-repository";
 export function createGenericWebhookPorts(
   env: Env,
   createTask: (input: GenericWebhookTaskInput) => Promise<Task>,
+  clock: Clock = systemClock,
 ): GenericWebhookPorts {
   return {
     ids: {
       create: () => crypto.randomUUID(),
     },
-    clock: {
-      now: () => new Date().toISOString(),
-    },
+    clock,
     tokens: {
       verify: async (token, hash) => timingSafeEqual(await sha256Hex(token), hash),
     },
@@ -52,7 +53,7 @@ export function createGenericWebhookPorts(
     },
     webhookEvents: {
       receive: async (input) => {
-        const events = createWebhookEventRepository(env);
+        const events = createWebhookEventRepository(env, clock);
         const { event, repeat } = await events.receive({
           id: input.eventId,
           source: input.source ?? "generic_webhook",
@@ -71,8 +72,8 @@ export function createGenericWebhookPorts(
           taskId: event?.task_id ?? null,
         };
       },
-      markProcessed: (eventId, taskId) => createWebhookEventRepository(env).markProcessed(eventId, taskId),
-      markFailed: (eventId, error) => createWebhookEventRepository(env).markFailed(eventId, error),
+      markProcessed: (eventId, taskId) => createWebhookEventRepository(env, clock).markProcessed(eventId, taskId),
+      markFailed: (eventId, error) => createWebhookEventRepository(env, clock).markFailed(eventId, error),
     },
     tasks: {
       create: createTask,
