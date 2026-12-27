@@ -1,4 +1,32 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { onboardingJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof onboardingJa, "zh-TW">;
+export default {
+  checklistTitle: "入門",
+  checklistProgress: "已完成 {{done}} / {{total}}",
+  hideChecklist: "隱藏",
+  done: "完成",
+  sampleTitle: "刪除範例專案",
+  sampleHelp: "「{{name}}」是用來試用的。不再需要時，可以連同任務和 Wiki 一起刪除。",
+  removeSample: "刪除",
+  removeSampleConfirm: "將連同任務、Wiki 和附件一起刪除「{{name}}」。此動作無法復原。",
+  removeSampleConfirmButton: "刪除",
+  cancel: "取消",
+  sampleRemoved: "已刪除範例專案。",
+  projectTitle: "建立第一個專案",
+  projectHelp: "匯集團隊工作的地方。只要一個名稱就能建立。",
+  createProject: "建立",
+  inviteTitle: "邀請成員",
+  inviteHelp: "透過電子郵件地址邀請。郵件無法送達時，也可以分享邀請連結。",
+  invite: "邀請",
+  updatesTitle: "為更新做準備",
+  updatesHelp: "只要註冊一次 Deploy Hook，新版本發布後即可在管理畫面中更新。",
+  openUpdates: "開啟設定",
+  welcomeTitle: "歡迎來到 {{workspace}}",
+  welcomeHelp: "在 ProjectFlare 中進行團隊工作，建議從以下三個地方開始：",
+  welcomeMyTasks: "我的任務：依截止日期由近到遠檢視指派給你的任務。",
+  welcomeMentions: "通知：接收 @提及和負責人變更。在留言中輸入「@名稱」即可通知對方。",
+  welcomeProfile: "個人設定：可以變更顯示名稱和語言。",
+  openProfile: "開啟個人設定",
+  start: "開始使用",
+} satisfies LocaleTranslation<typeof onboardingJa, "zh-TW">;

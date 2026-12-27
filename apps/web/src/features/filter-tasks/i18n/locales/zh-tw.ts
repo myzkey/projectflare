@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { filterTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof filterTasksJa, "zh-TW">;
+export default {
+  status: "狀態",
+  assignee: "負責人",
+  assigneeAll: "所有人",
+  assigneeMe: "我",
+  assigneeNone: "未指派",
+  milestone: "里程碑",
+  milestoneAll: "全部",
+  milestoneNone: "無里程碑",
+  category: "分類",
+  categoryAll: "全部",
+  categoryNone: "無分類",
+  sort: "排序",
+  sortBy: "依{{column}}排序",
+  sorts: {
+    default: "預設",
+    due: "截止日期",
+    priority: "優先順序",
+    title: "標題",
+    status: "狀態",
+    assignee: "負責人",
+    key: "編號",
+    starts: "開始日期",
+    created: "建立日期",
+    updated: "更新日期",
+  },
+  group: "分組",
+  groupings: {
+    status: "狀態",
+    milestone: "里程碑",
+    category: "分類",
+    assignee: "負責人",
+    none: "無",
+  },
+  withCount: "{{label}}（{{count}}）",
+  search: "搜尋",
+  filter: "篩選",
+  reset: "重設",
+  close: "關閉",
+  showResults: "顯示 {{count}} 個任務",
+  current: "{{label}}：{{value}}",
+} satisfies LocaleTranslation<typeof filterTasksJa, "zh-TW">;

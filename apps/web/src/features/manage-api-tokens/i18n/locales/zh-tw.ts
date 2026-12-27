@@ -1,4 +1,35 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageApiTokensJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageApiTokensJa, "zh-TW">;
+export default {
+  title: "API 權杖（Remote MCP）",
+  help: "讓 AI 代理透過 MCP 操作 ProjectFlare 的權杖。權杖會以你的身分運作，權限不會超過你本人。",
+  endpoint: "MCP 端點",
+  name: "名稱",
+  namePlaceholder: "例如：Claude（我的筆電）",
+  access: "權限",
+  accessRead: "唯讀",
+  accessWrite: "讀寫",
+  projects: "適用專案",
+  allProjects: "所有專案",
+  expiresIn: "有效期限",
+  days: "{{count}} 天",
+  create: "建立權杖",
+  createdTitle: "新權杖",
+  createdHelp: "權杖只會顯示這一次。請將它保存在安全的地方。",
+  configLabel: "MCP 用戶端設定範例",
+  copy: "複製",
+  copied: "已複製。",
+  done: "完成",
+  empty: "你還沒有權杖。",
+  expires: "有效期限至 {{date}}",
+  lastUsed: "上次使用 {{date}}",
+  neverUsed: "從未使用",
+  revoked: "已撤銷",
+  expired: "已過期",
+  revoke: "撤銷",
+  revokeConfirm: "要撤銷「{{name}}」嗎？使用它的代理將無法繼續運作。",
+  revokedMessage: "已撤銷權杖。",
+  invalidName: "請輸入名稱。",
+  selectProjects: "請至少選擇一個專案。",
+} satisfies LocaleTranslation<typeof manageApiTokensJa, "zh-TW">;

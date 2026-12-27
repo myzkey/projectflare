@@ -1,4 +1,44 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageTaskTemplatesJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "zh-TW">;
+export default {
+  title: "範本",
+  description: "常用任務的初始值。在新增任務表單頂端選擇後，會自動填入標題、描述、優先順序、分類和標籤。",
+  empty: "尚無範本。",
+  add: "新增範本",
+  edit: "編輯 {{name}}",
+  editTitle: "編輯範本",
+  newTitle: "新增範本",
+  fromTaskTitle: "儲存為範本",
+  name: "範本名稱",
+  namePlaceholder: "例如：錯誤回報",
+  taskTitle: "標題初始值",
+  descriptionField: "描述",
+  priority: "優先順序",
+  noPriority: "不指定",
+  category: "分類",
+  noCategory: "不指定",
+  tags: "標籤",
+  save: "儲存",
+  saved: "已儲存範本「{{name}}」",
+  moveUp: "上移 {{name}}",
+  moveDown: "下移 {{name}}",
+  drag: "拖曳以調整 {{name}} 的順序",
+  remove: "刪除 {{name}}",
+  removeConfirm: "再按一次即可刪除。已建立的任務不受影響。",
+  readOnly: "只有編輯者以上的成員才能變更範本。",
+  summary: {
+    priority: "優先順序：{{value}}",
+    category: "分類：{{value}}",
+    tags: "標籤：{{value}}",
+  },
+  errors: {
+    template_name_required: "請輸入範本名稱。",
+    template_name_too_long: "範本名稱不可超過 60 個字元。",
+    template_title_too_long: "標題不可超過 200 個字元。",
+    template_too_many_tags: "標籤最多 20 個。",
+    template_tag_too_long: "每個標籤不可超過 50 個字元。",
+    category_not_found: "該分類已不存在。",
+    failed: "無法儲存。",
+  },
+} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "zh-TW">;

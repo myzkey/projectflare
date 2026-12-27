@@ -16,8 +16,9 @@ export default {
   runStatus: "執行狀態",
   routeResult: "路由結果",
   noRouteResult: "執行外掛路由以檢視回應。",
-  capabilities: "能力",
+  capabilities: "權限",
   hookCount: "{{count}} 個掛鉤",
   routeCount: "{{count}} 條路由",
-  storageCount: "{{count}} 個儲存",
+  storageCount: "{{count}} 個儲存區",
+  noneInstalled: "你安裝的外掛會顯示在這裡。",
 } satisfies LocaleTranslation<typeof pluginsJa, "zh-TW">;

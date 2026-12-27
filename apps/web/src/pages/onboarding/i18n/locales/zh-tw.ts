@@ -1,4 +1,33 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { onboardingPageJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof onboardingPageJa, "zh-TW">;
+export default {
+  progress: "第 {{step}} 步，共 {{total}} 步",
+  organizationTitle: "歡迎使用 ProjectFlare",
+  organizationHelp: "首先，為你的團隊組織和你自己取個名字。兩者之後都可以在設定中變更。",
+  language: "語言 / Language",
+  languageHelp: "此瀏覽器中的顯示語言。之後可在個人設定中變更。",
+  organizationName: "組織名稱",
+  organizationPlaceholder: "例如：範例股份有限公司",
+  yourName: "你的顯示名稱",
+  yourNameHelp: "顯示在指派給你的任務和你的留言上的名稱。",
+  sampleTitle: "範例專案",
+  sampleHelp: "「{{name}}」中包含任務、甘特圖和 Wiki 的範例。",
+  sampleChoice: "要如何處理範例？",
+  keepSample: "保留並試用（之後可以刪除）",
+  removeSample: "刪除並從空白開始",
+  projectTitle: "建立第一個專案",
+  projectHelp: "匯集團隊工作的地方。只要一個名稱就能建立，期間和成員可以稍後設定。",
+  projectName: "專案名稱",
+  projectPlaceholder: "例如：網站改版",
+  inviteTitle: "邀請成員",
+  inviteHelp: "透過電子郵件地址邀請一起使用的人。之後也可以在「組織設定 → 邀請中」進行邀請。",
+  invitedSoFar: "已邀請（{{count}}）：{{emails}}",
+  unsentInvite: "尚未向你輸入的電子郵件地址傳送邀請。請按「傳送邀請」，或清除輸入後繼續。",
+  next: "下一步",
+  back: "上一步",
+  skip: "略過",
+  finish: "開始使用",
+  saving: "儲存中…",
+  failed: "無法儲存：{{message}}",
+} satisfies LocaleTranslation<typeof onboardingPageJa, "zh-TW">;
