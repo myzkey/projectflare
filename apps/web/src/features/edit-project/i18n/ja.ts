@@ -23,7 +23,7 @@ export const editProjectJa = {
   keyRule: "英字で始まる 2〜6 文字の英数字にしてください。",
   keyTaken: "このキーは別のプロジェクトで使われています。",
   failed: "保存できませんでした: {{message}}",
-  periodRule: "終了日は開始日より後にしてください。",
+  periodRule: "終了日は開始日以降にしてください。",
   saved: "プロジェクトを更新しました。",
   adminsOnly: "プロジェクトを編集できるのは、そのプロジェクトの管理者です。",
 } as const;

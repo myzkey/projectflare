@@ -1,6 +1,6 @@
 export const quickCreateTaskJa = {
   title: "クイック作成",
-  taskTitle: "タスク名",
+  taskTitle: "件名",
   project: "プロジェクト",
   details: "担当者と期限日",
   keepOpen: "続けて作成",

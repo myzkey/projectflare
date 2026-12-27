@@ -6,7 +6,7 @@ export const inboxJa = {
     commented: "{{task}} にコメント",
     mentioned: "{{task}} であなたをメンション",
   },
-  someone: "自動化",
+  someone: "オートメーション",
   aTask: "タスク",
   time: {
     justNow: "たった今",

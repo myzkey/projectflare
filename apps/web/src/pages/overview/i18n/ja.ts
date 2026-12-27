@@ -16,7 +16,7 @@ export const overviewJa = {
   period: "期間",
   members: "メンバー",
   noDescription: "説明はまだありません。",
-  dueSoon: "期日が近いタスク",
+  dueSoon: "期限が近いタスク",
   emptyDueSoon: "期限切れ・期限間近のタスクはありません。",
   flowMetrics: "フローメトリクス",
   noMilestones: "マイルストーンはまだありません。",

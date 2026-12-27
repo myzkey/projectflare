@@ -21,7 +21,7 @@ import { FileUp, RotateCw, Upload } from "lucide-react";
 import { useState } from "react";
 import { projectKey } from "@/entities/task";
 import { api } from "@/shared/api";
-import { useAppTranslation } from "@/shared/i18n";
+import { apiErrorKey, useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { importTasksNs } from "../i18n";
 import { importTasksJa } from "../i18n/ja";
@@ -113,8 +113,9 @@ export function ImportTasksPanel({ projectId }: { projectId: string }) {
         setProgress({ done: Math.min((index + 1) * batches[0]!.length, toSend.length), total: toSend.length });
       }
       setChecked({ rows, results, newCategories: [...newCategories], newMilestones: [...newMilestones] });
-    } catch {
-      notify.error(t("issues.unknown", { code: "check" }));
+    } catch (error) {
+      // A refusal the app has a message for (e.g. import_not_owned) says why; anything else stays generic.
+      notify.error(apiErrorKey(error) ? error : t("issues.unknown", { code: "check" }));
     } finally {
       setProgress(null);
     }

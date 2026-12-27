@@ -3,8 +3,7 @@ import { useState } from "react";
 import { useCreateProject, useProjects, useSession, useUpdateProfile, useUpdateWorkspace } from "@/entities/project";
 import { InviteForm } from "@/features/invite-member";
 import { useCompleteOnboarding, useOnboarding, useRemoveSampleProject } from "@/features/onboarding";
-import { ApiError } from "@/shared/api";
-import { isLocale, localeNames, supportedLocales, useAppTranslation, useLocale } from "@/shared/i18n";
+import { isLocale, localeNames, supportedLocales, useAppTranslation, useErrorText, useLocale } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { onboardingPageNs } from "../i18n";
 
@@ -20,6 +19,7 @@ type Step = "organization" | "sample" | "project" | "invite";
  */
 export function OnboardingPage() {
   const { t } = useAppTranslation(onboardingPageNs);
+  const failureText = useErrorText();
   const { locale, setLocale } = useLocale();
   const { me, workspace } = useSession();
   const workspaceId = workspace?.id ?? null;
@@ -49,8 +49,7 @@ export function OnboardingPage() {
     createProject.isPending ||
     complete.isPending;
 
-  const fail = (failure: unknown) =>
-    setError(t("failed", { message: failure instanceof ApiError ? failure.code : String(failure) }));
+  const fail = (failure: unknown) => setError(t("failed", { message: failureText(failure) }));
   const next = () => {
     setError(null);
     setIndex((current) => Math.min(current + 1, steps.length - 1));

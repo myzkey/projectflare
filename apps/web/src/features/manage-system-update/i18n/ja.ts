@@ -13,7 +13,7 @@ export const manageSystemUpdateJa = {
   upToDate: "最新のバージョンです。",
   available: "{{tag}} に更新できます。",
   updateNow: "今すぐアップデート",
-  confirm: "{{tag}} に更新しますか？ 数分かかります。その間も今のバージョンが動き続けます。",
+  confirm: "{{tag}} に更新しますか？数分かかります。その間も今のバージョンが動き続けます。",
   confirmUpdate: "更新する",
   cancel: "キャンセル",
   requested: "{{tag}} への更新を依頼しました。",

@@ -1,4 +1,4 @@
-export { commonNs } from "./common";
+export { type ApiErrorCode, apiErrorKey, commonNs, useErrorText } from "./common";
 export { createI18n } from "./create-i18n";
 export { defineNamespace, registeredNamespaces } from "./define-namespace";
 export { detectInitialLocale, isLocale, type Locale, localeDirections, localeNames, supportedLocales } from "./locales";

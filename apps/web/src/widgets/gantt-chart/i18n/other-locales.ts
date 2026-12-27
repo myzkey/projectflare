@@ -40,7 +40,7 @@ export const ganttOtherLocales = {
     dependencies: "Dependências",
   },
   th: {
-    dependencies: "ความสัมพันธ์",
+    dependencies: "การพึ่งพา",
   },
   "zh-CN": {
     dependencies: "依赖",

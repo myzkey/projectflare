@@ -59,11 +59,6 @@ export const accountOtherLocales = {
     leaveConfirm: "Opuścić {{name}}? Nie otworzysz jej projektów, dopóki ktoś znów cię nie zaprosi.",
     leaveLastOwner: "Jesteś jedynym właścicielem organizacji. Najpierw uczyń właścicielem kogoś innego.",
   },
-  pseudo: {
-    leave: "[!! Leave !!]",
-    leaveConfirm: "[!! Leave {{name}}? You can no longer open its projects until someone invites you again. !!]",
-    leaveLastOwner: "[!! You are the organization's only owner. Make someone else an owner first. !!]",
-  },
   "pt-BR": {
     leave: "Sair",
     leaveConfirm: "Sair de {{name}}? Você não poderá abrir os projetos até que alguém o convide de novo.",

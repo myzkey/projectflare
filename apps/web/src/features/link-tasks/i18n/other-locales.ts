@@ -64,8 +64,8 @@ export const linkTasksOtherLocales = {
     submit: "Vincular tarefas",
   },
   th: {
-    title: "ความสัมพันธ์",
-    count: "{{count}} ความสัมพันธ์",
+    title: "การพึ่งพา",
+    count: "{{count}} การพึ่งพา",
     submit: "เชื่อมงาน",
   },
   "zh-CN": {

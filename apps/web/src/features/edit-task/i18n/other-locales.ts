@@ -47,10 +47,6 @@ export const editTaskOtherLocales = {
     create: "Dodaj zadanie",
     taskTitle: "Tytuł zadania",
   },
-  pseudo: {
-    create: "[!! Add task !!]",
-    taskTitle: "[!! Task title !!]",
-  },
   "pt-BR": {
     create: "Adicionar tarefa",
     taskTitle: "Título da tarefa",

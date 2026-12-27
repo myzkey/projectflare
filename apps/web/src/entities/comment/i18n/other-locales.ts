@@ -5,17 +5,17 @@ import type { commentJa } from "./ja";
 export const commentOtherLocales = {
   ar: {
     title: "التعليقات",
-    empty: "اختر مهمة وأضف أول ملاحظة.",
+    empty: "لا توجد تعليقات بعد.",
     write: "اكتب تعليقًا",
   },
   de: {
     title: "Kommentare",
-    empty: "Wähle eine Aufgabe und füge die erste Notiz hinzu.",
+    empty: "Noch keine Kommentare.",
     write: "Kommentar schreiben",
   },
   "es-419": {
     title: "Comentarios",
-    empty: "Selecciona una tarea y agrega la primera nota.",
+    empty: "Aún no hay comentarios.",
     showMore: "Mostrar más comentarios",
     expand: "Leer más",
     collapse: "Mostrar menos",
@@ -23,7 +23,7 @@ export const commentOtherLocales = {
   },
   "es-ES": {
     title: "Comentarios",
-    empty: "Selecciona una tarea y añade la primera nota.",
+    empty: "Aún no hay comentarios.",
     showMore: "Mostrar más comentarios",
     expand: "Leer más",
     collapse: "Mostrar menos",
@@ -31,17 +31,17 @@ export const commentOtherLocales = {
   },
   eu: {
     title: "Iruzkinak",
-    empty: "Hautatu zeregin bat eta gehitu lehen oharra.",
+    empty: "Ez dago iruzkinik oraindik.",
     write: "Idatzi iruzkina",
   },
   fa: {
     title: "دیدگاه‌ها",
-    empty: "یک وظیفه انتخاب کنید و اولین یادداشت را اضافه کنید.",
+    empty: "هنوز دیدگاهی نیست.",
     write: "نوشتن دیدگاه",
   },
   fr: {
     title: "Commentaires",
-    empty: "Sélectionnez une tâche et ajoutez la première note.",
+    empty: "Aucun commentaire pour le moment.",
     showMore: "Afficher plus de commentaires",
     expand: "Lire la suite",
     collapse: "Afficher moins",
@@ -49,12 +49,12 @@ export const commentOtherLocales = {
   },
   id: {
     title: "Komentar",
-    empty: "Pilih tugas dan tambahkan catatan pertama.",
+    empty: "Belum ada komentar.",
     write: "Tulis komentar",
   },
   ko: {
     title: "댓글",
-    empty: "작업을 선택하고 첫 메모를 추가하세요.",
+    empty: "아직 댓글이 없습니다.",
     showMore: "댓글 더 보기",
     expand: "더 읽기",
     collapse: "접기",
@@ -62,32 +62,27 @@ export const commentOtherLocales = {
   },
   nb: {
     title: "Kommentarer",
-    empty: "Velg en oppgave og legg til første notat.",
+    empty: "Ingen kommentarer ennå.",
     write: "Skriv kommentar",
   },
   pl: {
     title: "Komentarze",
-    empty: "Wybierz zadanie i dodaj pierwszą notatkę.",
+    empty: "Brak komentarzy.",
     write: "Napisz komentarz",
-  },
-  pseudo: {
-    title: "[!! Comments !!]",
-    empty: "[!! Select a task and add the first note. !!]",
-    write: "[!! Write a comment !!]",
   },
   "pt-BR": {
     title: "Comentários",
-    empty: "Selecione uma tarefa e adicione a primeira nota.",
+    empty: "Nenhum comentário ainda.",
     write: "Escrever comentário",
   },
   th: {
     title: "ความคิดเห็น",
-    empty: "เลือกงานและเพิ่มโน้ตแรก",
+    empty: "ยังไม่มีความคิดเห็น",
     write: "เขียนความคิดเห็น",
   },
   "zh-CN": {
     title: "评论",
-    empty: "选择一个任务并添加第一条备注。",
+    empty: "暂无评论。",
     showMore: "显示更多评论",
     expand: "阅读全文",
     collapse: "收起",
@@ -95,7 +90,7 @@ export const commentOtherLocales = {
   },
   "zh-TW": {
     title: "留言",
-    empty: "選擇任務並新增第一則備註。",
+    empty: "尚無留言。",
     showMore: "顯示更多留言",
     expand: "閱讀更多",
     collapse: "收合",

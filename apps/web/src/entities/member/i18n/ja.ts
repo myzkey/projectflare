@@ -29,7 +29,7 @@ export const memberJa = {
   error: {
     forbidden: "この操作をする権限がありません。",
     owner_required: "オーナーの追加・変更はオーナーだけができます。",
-    last_owner: "オーナーが1人もいなくなるため、変更できません。",
+    last_owner: "オーナーが 1 人もいなくなるため、変更できません。",
     already_member: "この人はすでに組織のメンバーです。",
     invalid_email: "メールアドレスの形式が正しくありません。",
     invitation_email_mismatch: "招待されたメールアドレスでログインしてください。",

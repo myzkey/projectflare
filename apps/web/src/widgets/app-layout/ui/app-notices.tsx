@@ -1,6 +1,6 @@
 import { Toast, ToastRegion } from "@projectflare/ui";
 import { useEffect, useState } from "react";
-import { commonNs, useAppTranslation } from "@/shared/i18n";
+import { apiErrorKey, commonNs, useAppTranslation } from "@/shared/i18n";
 import { notify, useNotice } from "@/shared/lib";
 import { applyServiceWorkerUpdate, type ServiceWorkerUpdateEvent } from "@/shared/lib/pwa";
 import { layoutNs } from "../i18n";
@@ -30,6 +30,8 @@ export function AppNotices() {
   const { t } = useAppTranslation(layoutNs);
   const { t: commonT } = useAppTranslation(commonNs);
   const notice = useNotice();
+  // A failed request with a known error code shows its message, not "Request failed: … (code)".
+  const noticeKey = notice?.tone === "error" ? apiErrorKey(notice.code) : null;
   const { offline, update } = useConnectivity();
   return (
     <ToastRegion>
@@ -55,7 +57,7 @@ export function AppNotices() {
           floating={true}
           action={{ label: commonT("dismiss"), onClick: () => notify.clear() }}
         >
-          {notice.text || commonT("unknown")}
+          {noticeKey ? commonT(noticeKey) : notice.text || commonT("unknown")}
         </Toast>
       )}
     </ToastRegion>
