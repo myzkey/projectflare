@@ -110,9 +110,14 @@ describe("translations", () => {
           const english = (key: string) => en.get(key) ?? en.get(baseKey(key)) ?? "";
           const texts = leaves(resource as Tree);
           // One word may well be the same (Description, Gantt); a phrase left in English is not translated.
+          // A text with no words besides its {{variables}} ("{{from}} – {{to}}", ", ") is the same in every language.
+          const hasWords = (text: string) => /\p{L}/u.test(text.replace(/\{\{\w+\}\}/g, ""));
           const copied = texts.filter(
             ([key, text]) =>
-              !keptInEnglish.has(`${namespace.name}.${key}`) && english(key).includes(" ") && text === english(key),
+              !keptInEnglish.has(`${namespace.name}.${key}`) &&
+              english(key).includes(" ") &&
+              hasWords(english(key)) &&
+              text === english(key),
           );
           expect(copied, `${locale}: left in English`).toEqual([]);
           const lowercase = latinScript.includes(locale)
