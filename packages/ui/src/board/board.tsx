@@ -81,6 +81,12 @@ export type BoardColumnProps = {
   /** Shows an "add" button at the foot of the column, labelled `addLabel`. */
   onAdd?(): void;
   addLabel?: string;
+  /**
+   * Shows a "show more" button after the cards, labelled `showMoreLabel`, for a column that shows only part of its
+   * cards (`count` is still the column's total).
+   */
+  onShowMore?(): void;
+  showMoreLabel?: string;
   /** Phones: false hides the column (another one is chosen in the tabs above the board). */
   current?: boolean;
   children: ReactNode;
@@ -95,6 +101,8 @@ export function BoardColumn({
   onDropItem,
   onAdd,
   addLabel,
+  onShowMore,
+  showMoreLabel,
   current,
   children,
 }: BoardColumnProps) {
@@ -143,6 +151,15 @@ export function BoardColumn({
           rather than lengthening the page. */}
       <div className="relative -mx-1 grid min-h-16 content-start gap-2 px-1 py-0.5 md:min-h-0 md:shrink md:overflow-y-auto md:overscroll-contain">
         {children}
+        {onShowMore && (
+          <button
+            type="button"
+            className="inline-flex h-8 cursor-pointer items-center justify-center rounded-md border border-dashed border-line px-2.5 text-sm font-medium text-fg-subtle tabular-nums max-lg:h-tap max-lg:text-md transition hover:border-line-strong hover:bg-surface hover:text-fg focus-visible:ring-3 focus-visible:ring-focus/40 focus-visible:outline-none"
+            onClick={onShowMore}
+          >
+            {showMoreLabel}
+          </button>
+        )}
       </div>
       {onAdd && (
         <button

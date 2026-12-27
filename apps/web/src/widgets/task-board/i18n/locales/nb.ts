@@ -5,4 +5,5 @@ export default {
   move: "Flytt til",
   moveTask: "Flytt {{title}}",
   close: "Lukk",
+  showMore: "Vis flere ({{remaining}} igjen)",
 } satisfies LocaleTranslation<typeof taskBoardJa, "nb">;

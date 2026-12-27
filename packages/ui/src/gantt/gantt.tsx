@@ -26,6 +26,7 @@ import {
   weekendSpans,
 } from "./gantt-scale";
 import { GanttStacked } from "./gantt-stacked";
+import { rowsToDraw, windowRows } from "./gantt-window";
 
 export type { GanttScale } from "./gantt-scale";
 
@@ -146,6 +147,12 @@ const rowHeightsFor = {
 } as const;
 const compactDays = 21;
 const barHeight = 20;
+/**
+ * Long charts draw only the rows near the scrolled view: this many pixels above and below it, with the scroll
+ * position rounded to `scrollStep` so that scrolling redraws every few rows rather than on every pixel.
+ */
+const overscan = 480;
+const scrollStep = 160;
 
 type Placed = { row: GanttRow; index: number; from: number; to: number } | { row: GanttRow; index: number };
 
@@ -199,12 +206,35 @@ function GanttTimeline({
     shownColumns.reduce((sum, column) => sum + column.width + columnGap, 0);
   const rowHeights = rowHeightsFor[compact ? "compact" : "regular"];
 
+  // The part of the body in view (rounded, see `scrollStep`): before the chart is measured, a window's height.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState(() => ({
+    top: 0,
+    height: typeof window === "undefined" ? 800 : window.innerHeight,
+  }));
+  const measureView = () => {
+    const element = scrollRef.current;
+    if (!element) return;
+    const top = Math.max(0, element.scrollTop - (bodyRef.current?.offsetTop ?? 0));
+    const next = {
+      top: Math.floor(top / scrollStep) * scrollStep,
+      height: element.clientHeight || window.innerHeight,
+    };
+    setView((current) => (current.top === next.top && current.height === next.height ? current : next));
+  };
+  // The row holding the keyboard focus stays drawn when scrolled away, so the focus is not lost.
+  const [focusedRow, setFocusedRow] = useState<string | null>(null);
+
   useEffect(() => {
     const element = scrollRef.current;
     if (!element || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => setWidth(Math.floor(entry.contentRect.width)));
+    const observer = new ResizeObserver(([entry]) => {
+      setWidth(Math.floor(entry.contentRect.width));
+      measureView();
+    });
     observer.observe(element);
     return () => observer.disconnect();
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const markerId = useId();
   const today = todayNumber();
@@ -214,12 +244,16 @@ function GanttTimeline({
       ? Math.max(18, Math.min(dayWidth.day, Math.floor((width - labelWidth) / compactDays)))
       : dayWidth[scale];
 
-  const heights = rows.map((row) => rowHeights[row.kind ?? "task"]);
-  const tops = heights.reduce<number[]>((acc, _height, index) => {
-    acc.push(index === 0 ? 0 : (acc[index - 1] ?? 0) + (heights[index - 1] ?? 0));
-    return acc;
-  }, []);
-  const bodyHeight = heights.reduce((sum, height) => sum + height, 0);
+  const { heights, tops, bodyHeight } = useMemo(() => {
+    const heights = rows.map((row) => rowHeights[row.kind ?? "task"]);
+    const tops: number[] = [];
+    let bodyHeight = 0;
+    for (const height of heights) {
+      tops.push(bodyHeight);
+      bodyHeight += height;
+    }
+    return { heights, tops, bodyHeight };
+  }, [rows, rowHeights]);
 
   const basePlaced = useMemo<Placed[]>(
     () =>
@@ -352,6 +386,14 @@ function GanttTimeline({
     commit(placed[item.index], event.shiftKey ? "end" : "move", forward ? 1 : -1);
   };
 
+  // The rows near the view, and the dragged and focused ones wherever they are.
+  const shownRange = windowRows(tops, heights, view, overscan);
+  const keep = [drag?.id, focusedRow].flatMap((id) => {
+    const index = id ? rows.findIndex((row) => row.id === id) : -1;
+    return index >= 0 ? [index] : [];
+  });
+  const drawn = rowsToDraw(tops, heights, shownRange, keep);
+
   const byId = new Map(placed.map((item) => [item.row.id, item]));
   const middle = (index: number) => (tops[index] ?? 0) + (heights[index] ?? 0) / 2;
   const arrows = links.flatMap((link) => {
@@ -363,6 +405,9 @@ function GanttTimeline({
     const x2 = x(to.from);
     const y2 = middle(to.index);
     const turn = (heights[from.index] ?? 0) / 2;
+    // Only the arrows that pass through the drawn part of the chart.
+    if (Math.max(y1, y2) + turn < view.top - overscan || Math.min(y1, y2) - turn > view.top + view.height + overscan)
+      return [];
     const elbow = x2 - x1 >= 16 ? `H ${x2 - 8}` : `h 8 V ${y1 + (y2 > y1 ? turn : -turn)} H ${x2 - 8}`;
     return [{ key: `${link.from}-${link.to}`, d: `M ${x1} ${y1} ${elbow} V ${y2} H ${x2 - 1}` }];
   });
@@ -389,6 +434,7 @@ function GanttTimeline({
     <figure
       aria-label={label}
       ref={scrollRef}
+      onScroll={measureView}
       // From tablets up it reaches down to the bottom of the screen at most, leaving room for what follows it (a
       // legend): its scrollbars stay in view. A short chart keeps its own height.
       style={fill}
@@ -456,7 +502,7 @@ function GanttTimeline({
         </div>
 
         {/* Body */}
-        <div className="relative">
+        <div ref={bodyRef} className="relative">
           <div
             aria-hidden
             className="pointer-events-none absolute inset-y-0"
@@ -523,8 +569,22 @@ function GanttTimeline({
               {emptyLabel}
             </p>
           )}
-          <ol>
-            {placed.map((item) => {
+          {/* Focus moving between the rows' own buttons, to keep the focused row drawn (see `focusedRow`). */}
+          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+          <ol
+            onFocus={(event) => {
+              const id = (event.target as HTMLElement).closest<HTMLElement>("[data-row]")?.dataset.row;
+              if (id) setFocusedRow(id);
+            }}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusedRow(null);
+            }}
+          >
+            {drawn.before > 0 && <li aria-hidden="true" style={{ height: drawn.before }} />}
+            {/* One flat, keyed list, so that a row stays the same element as the rows around it change. */}
+            {drawn.indexes.flatMap((index, position) => {
+              const item = placed[index] as Placed;
+              const gap = drawn.gaps[position] ?? 0;
               const dated = "from" in item;
               const kind = item.row.kind ?? "task";
               const height = rowHeights[kind];
@@ -532,9 +592,12 @@ function GanttTimeline({
               const color = item.row.color ?? "var(--color-fg-muted)";
               const diamond = kind === "milestone" || !(item.row.start && item.row.end);
               const sub = kind === "milestone";
-              return (
+              return [
                 <li
                   key={item.row.id}
+                  data-row={item.row.id}
+                  aria-posinset={index + 1}
+                  aria-setsize={rows.length}
                   className={cn("group/row flex", sub ? "bg-[#fbfcfd]" : "hover:bg-[#f9fafb]")}
                   style={{ height }}
                 >
@@ -675,8 +738,9 @@ function GanttTimeline({
                       </>
                     )}
                   </div>
-                </li>
-              );
+                </li>,
+                gap > 0 && <li key={`${item.row.id}-gap`} aria-hidden="true" style={{ height: gap }} />,
+              ];
             })}
           </ol>
         </div>

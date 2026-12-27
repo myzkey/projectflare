@@ -180,6 +180,8 @@ make it run out of the Worker's memory:
   PostgreSQL two tasks made at the same moment at the limit may both pass.
 - **The list returns at most 10,000 tasks**, in the board's order. A project that holds more (from before the
   limit, or a restored backup) lists the first 10,000, and its subtask checks see only those.
+  The board shows 50 cards a column at first ("show more" adds 50) and the Gantt chart draws only the rows in view,
+  so both stay responsive at the limit (docs/design.md, "Responsive").
 
 **Flow metrics and reports.** `GET /api/projects/:projectId/metrics` and `GET /api/projects/:projectId/report` group
 the status changes by task in one pass, so their work grows with tasks plus changes, not their product. Each reads at

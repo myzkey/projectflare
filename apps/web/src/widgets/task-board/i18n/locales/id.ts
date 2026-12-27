@@ -5,4 +5,5 @@ export default {
   move: "Pindahkan ke",
   moveTask: "Pindahkan {{title}}",
   close: "Tutup",
+  showMore: "Tampilkan lainnya ({{remaining}} lagi)",
 } satisfies LocaleTranslation<typeof taskBoardJa, "id">;

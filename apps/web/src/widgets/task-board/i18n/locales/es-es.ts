@@ -5,4 +5,5 @@ export default {
   move: "Mover a",
   moveTask: "Mover {{title}}",
   close: "Cerrar",
+  showMore: "Ver más (quedan {{remaining}})",
 } satisfies LocaleTranslation<typeof taskBoardJa, "es-ES">;

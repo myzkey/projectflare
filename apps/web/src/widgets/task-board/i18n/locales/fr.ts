@@ -5,4 +5,5 @@ export default {
   move: "Déplacer vers",
   moveTask: "Déplacer {{title}}",
   close: "Fermer",
+  showMore: "Afficher plus ({{remaining}} restantes)",
 } satisfies LocaleTranslation<typeof taskBoardJa, "fr">;

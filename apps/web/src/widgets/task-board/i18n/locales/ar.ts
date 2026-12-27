@@ -5,4 +5,5 @@ export default {
   move: "نقل إلى",
   moveTask: "نقل {{title}}",
   close: "إغلاق",
+  showMore: "عرض المزيد ({{remaining}} متبقية)",
 } satisfies LocaleTranslation<typeof taskBoardJa, "ar">;
