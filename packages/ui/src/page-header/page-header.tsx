@@ -3,40 +3,6 @@ import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useR
 import { cn } from "../lib/cn";
 import { Sheet } from "../sheet/sheet";
 
-type PageHeaderProps = {
-  title: string;
-  /** Shown before the title, e.g. an <Avatar>. */
-  leading?: ReactNode;
-  /** Phones only: a button before the title, such as the account's <AvatarButton>. */
-  start?: ReactNode;
-  /** A short line above the title, such as today's date. */
-  eyebrow?: ReactNode;
-  /** A line under the title saying what the page shows. */
-  description?: ReactNode;
-  actions?: ReactNode;
-};
-
-/**
- * The title of a page outside a project (my tasks, settings…): 24px, with its actions at the end.
- * On phones it is the top bar: 20px, after the `start` button, with the actions on the same line.
- */
-export function PageHeader({ title, leading, start, eyebrow, description, actions }: PageHeaderProps) {
-  return (
-    <header className="mb-4 flex items-center gap-2 max-md:-mt-2 md:mb-5 md:flex-wrap md:items-end md:gap-4">
-      {start && <div className="-ms-2.5 shrink-0 md:hidden">{start}</div>}
-      <div className="flex min-w-0 flex-1 items-center gap-3 md:flex-[1_1_320px]">
-        {leading && <span className="contents max-md:hidden">{leading}</span>}
-        <div className="grid min-w-0">
-          {eyebrow && <div className="text-sm text-fg-subtle tabular-nums max-md:order-last">{eyebrow}</div>}
-          <h1 className="truncate text-xl font-semibold tracking-[-0.01em] md:text-2xl">{title}</h1>
-          {description && <p className="mt-1 text-base text-fg-muted max-md:hidden">{description}</p>}
-        </div>
-      </div>
-      {actions && <div className="flex shrink-0 items-center gap-2 md:flex-wrap">{actions}</div>}
-    </header>
-  );
-}
-
 /** One page of a project, for <ProjectHeader>. */
 export type HeaderTabItem = {
   id: string;
@@ -222,7 +188,7 @@ export function ProjectHeader(props: ProjectHeaderProps) {
 }
 
 /** One page of a project in its header. */
-export function HeaderTab(props: {
+function HeaderTab(props: {
   label: string;
   icon?: ReactNode;
   active: boolean;

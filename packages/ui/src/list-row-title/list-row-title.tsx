@@ -101,17 +101,3 @@ export function ListRowTitle(props: ListRowTitleProps) {
     </div>
   );
 }
-
-/** A small icon and figure after a title, e.g. the number of comments. */
-export function RowCount({ icon, children, label }: { icon: ReactNode; children: ReactNode; label?: string }) {
-  return (
-    <span
-      title={label}
-      className="inline-flex shrink-0 items-center gap-[3px] text-xs text-fg-subtle tabular-nums [&_svg]:size-3"
-    >
-      {icon}
-      {label && <span className="sr-only">{label}</span>}
-      <span aria-hidden={label ? true : undefined}>{children}</span>
-    </span>
-  );
-}
