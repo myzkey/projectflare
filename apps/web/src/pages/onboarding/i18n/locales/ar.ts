@@ -1,4 +1,33 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { onboardingPageJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof onboardingPageJa, "ar">;
+export default {
+  progress: "الخطوة {{step}} من {{total}}",
+  organizationTitle: "مرحبًا بك في ProjectFlare",
+  organizationHelp: "أولًا، سمِّ مؤسسة فريقك وسمِّ نفسك. يمكنك تغيير كليهما لاحقًا في الإعدادات.",
+  language: "اللغة / Language",
+  languageHelp: "لغة التطبيق في هذا المتصفح. يمكنك تغييرها لاحقًا في الإعدادات الشخصية.",
+  organizationName: "اسم المؤسسة",
+  organizationPlaceholder: "مثال: شركة أكمي",
+  yourName: "اسمك المعروض",
+  yourNameHelp: "يظهر على المهام المسندة إليك وعلى تعليقاتك.",
+  sampleTitle: "المشروع التجريبي",
+  sampleHelp: "يحتوي «{{name}}» على مهام نموذجية ومخطط جانت وصفحات ويكي.",
+  sampleChoice: "ماذا تريد أن تفعل بالمشروع التجريبي؟",
+  keepSample: "الإبقاء عليه للتجربة (يمكنك إزالته لاحقًا)",
+  removeSample: "إزالته والبدء من الصفر",
+  projectTitle: "أنشئ مشروعك الأول",
+  projectHelp: "المكان الذي يجتمع فيه عمل فريقك. يكفي اسم؛ ويمكن إضافة التواريخ والأعضاء لاحقًا.",
+  projectName: "اسم المشروع",
+  projectPlaceholder: "مثال: إعادة تصميم الموقع",
+  inviteTitle: "ادعُ فريقك",
+  inviteHelp: "ادعُ من تعمل معهم عبر البريد الإلكتروني. يمكنك الدعوة لاحقًا أيضًا من إعدادات المؤسسة ← الدعوات.",
+  invitedSoFar: "المدعوون ({{count}}): {{emails}}",
+  unsentInvite: "لم تتم دعوة العنوان الذي كتبته بعد. اضغط «إرسال الدعوة»، أو امسحه للمتابعة.",
+  next: "التالي",
+  back: "رجوع",
+  skip: "تخطٍّ",
+  finish: "ابدأ",
+  saving: "جار الحفظ…",
+  failed: "تعذّر الحفظ: {{message}}",
+} satisfies LocaleTranslation<typeof onboardingPageJa, "ar">;

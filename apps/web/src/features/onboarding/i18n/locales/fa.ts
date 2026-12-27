@@ -1,4 +1,32 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { onboardingJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof onboardingJa, "fa">;
+export default {
+  checklistTitle: "شروع کار",
+  checklistProgress: "{{done}} از {{total}} انجام شد",
+  hideChecklist: "پنهان کردن",
+  done: "انجام شد",
+  sampleTitle: "حذف پروژهٔ نمونه",
+  sampleHelp: "«{{name}}» برای امتحان کردن است. وقتی دیگر لازمش ندارید، آن را همراه وظیفه‌ها و ویکی‌اش حذف کنید.",
+  removeSample: "حذف",
+  removeSampleConfirm: "این کار «{{name}}» را همراه وظیفه‌ها، ویکی و فایل‌هایش حذف می‌کند. قابل بازگشت نیست.",
+  removeSampleConfirmButton: "حذف",
+  cancel: "لغو",
+  sampleRemoved: "پروژهٔ نمونه حذف شد.",
+  projectTitle: "نخستین پروژهٔ خود را بسازید",
+  projectHelp: "جایی که کار تیم شما گرد هم می‌آید. برای شروع یک نام کافی است.",
+  createProject: "ایجاد",
+  inviteTitle: "تیم خود را دعوت کنید",
+  inviteHelp: "افراد را با ایمیل دعوت کنید. اگر ایمیل فرستاده نشد، می‌توانید پیوند دعوت را به اشتراک بگذارید.",
+  invite: "دعوت",
+  updatesTitle: "برای به‌روزرسانی‌ها آماده شوید",
+  updatesHelp: "یک بار یک Deploy Hook ثبت کنید تا انتشارهای جدید را بتوان از صفحهٔ مدیریت نصب کرد.",
+  openUpdates: "باز کردن تنظیمات",
+  welcomeTitle: "به {{workspace}} خوش آمدید",
+  welcomeHelp: "سه جا برای شروع کار تیمتان در ProjectFlare:",
+  welcomeMyTasks: "وظایف من: وظیفه‌هایی که به شما سپرده شده‌اند، به ترتیب نزدیک‌ترین سررسید.",
+  welcomeMentions: "اعلان‌ها: نام‌بردن‌های @ و واگذاری‌ها. در یک دیدگاه «@نام» بنویسید تا کسی باخبر شود.",
+  welcomeProfile: "تنظیمات شخصی: نام نمایشی و زبان شما.",
+  openProfile: "باز کردن تنظیمات شخصی",
+  start: "شروع کنید",
+} satisfies LocaleTranslation<typeof onboardingJa, "fa">;

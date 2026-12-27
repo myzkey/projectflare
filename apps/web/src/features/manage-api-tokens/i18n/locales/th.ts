@@ -1,4 +1,35 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageApiTokensJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageApiTokensJa, "th">;
+export default {
+  title: "โทเค็น API (Remote MCP)",
+  help: "โทเค็นช่วยให้เอเจนต์ AI ทำงานใน ProjectFlare ผ่าน MCP ได้ โทเค็นทำงานในนามของคุณ และไม่มีสิทธิ์เกินสิทธิ์ของคุณเอง",
+  endpoint: "เอนด์พอยต์ MCP",
+  name: "ชื่อ",
+  namePlaceholder: "เช่น Claude บนแล็ปท็อปของฉัน",
+  access: "สิทธิ์",
+  accessRead: "อ่านอย่างเดียว",
+  accessWrite: "อ่านและเขียน",
+  projects: "โปรเจกต์",
+  allProjects: "ทุกโปรเจกต์",
+  expiresIn: "หมดอายุใน",
+  days: "{{count}} วัน",
+  create: "สร้างโทเค็น",
+  createdTitle: "โทเค็นใหม่",
+  createdHelp: "โทเค็นจะแสดงเพียงครั้งนี้ครั้งเดียว เก็บไว้ในที่ปลอดภัย",
+  configLabel: "การกำหนดค่าไคลเอนต์ MCP",
+  copy: "คัดลอก",
+  copied: "คัดลอกแล้ว",
+  done: "เสร็จสิ้น",
+  empty: "คุณยังไม่มีโทเค็น",
+  expires: "ถึง {{date}}",
+  lastUsed: "ใช้ล่าสุด {{date}}",
+  neverUsed: "ยังไม่เคยใช้",
+  revoked: "เพิกถอนแล้ว",
+  expired: "หมดอายุแล้ว",
+  revoke: "เพิกถอน",
+  revokeConfirm: 'เพิกถอน "{{name}}" ไหม? เอเจนต์ที่ใช้โทเค็นนี้จะหยุดทำงาน',
+  revokedMessage: "เพิกถอนโทเค็นแล้ว",
+  invalidName: "กรอกชื่อ",
+  selectProjects: "เลือกอย่างน้อยหนึ่งโปรเจกต์",
+} satisfies LocaleTranslation<typeof manageApiTokensJa, "th">;

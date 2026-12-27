@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { myTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof myTasksJa, "fa">;
+export default {
+  title: "وظایف من",
+  view: "گروه‌بندی بر اساس",
+  byDue: "سررسید",
+  byProject: "پروژه",
+  assignee: "مسئول",
+  me: "من",
+  anyone: "هر کسی",
+  status: "وضعیت",
+  open: "باز",
+  all: "همه",
+  project: "پروژه",
+  allProjects: "همهٔ پروژه‌ها",
+  count: "{{count}} وظیفه",
+  filters: "پالایه‌ها",
+  close: "بستن",
+  showResults: "نمایش {{count}} وظیفه",
+  tasksUnit: "وظیفه",
+  summary: "وضعیت کلی",
+  kpi: {
+    overdue: "دیرکرده",
+    today: "سررسید امروز",
+    week: "سررسید این هفته",
+    noDate: "بدون سررسید",
+  },
+  weekTitle: "این هفته",
+  weekDay: "{{weekday}} {{date}}: {{count}} سررسید",
+  complete: "علامت انجام‌شده: {{title}}",
+  reopen: "علامت انجام‌نشده: {{title}}",
+  showMore: "نمایش {{count}} مورد دیگر",
+  empty: "وظیفهٔ مطابقی نیست.",
+  emptyMine: "وظیفهٔ بازی به شما سپرده نشده است.",
+  truncated: "وظیفه‌ها برای نمایش یک‌جا بیش از حد زیادند. آن‌ها را بر اساس مسئول یا پروژه محدود کنید.",
+  group: {
+    overdue: "دیرکرده",
+    today: "امروز",
+    week: "این هفته",
+    later: "بعداً",
+    noDate: "بدون سررسید",
+    done: "انجام شد",
+  },
+} satisfies LocaleTranslation<typeof myTasksJa, "fa">;

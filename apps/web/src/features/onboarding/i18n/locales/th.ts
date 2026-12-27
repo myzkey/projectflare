@@ -1,4 +1,32 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { onboardingJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof onboardingJa, "th">;
+export default {
+  checklistTitle: "เริ่มต้นใช้งาน",
+  checklistProgress: "เสร็จแล้ว {{done}} จาก {{total}}",
+  hideChecklist: "ซ่อน",
+  done: "เสร็จแล้ว",
+  sampleTitle: "นำโปรเจกต์ตัวอย่างออก",
+  sampleHelp: '"{{name}}" มีไว้ให้ลองใช้งาน นำออกพร้อมงานและวิกิได้เมื่อไม่ต้องการแล้ว',
+  removeSample: "นำออก",
+  removeSampleConfirm: 'การดำเนินการนี้จะนำ "{{name}}" ออกพร้อมงาน วิกิ และไฟล์ทั้งหมด และย้อนกลับไม่ได้',
+  removeSampleConfirmButton: "นำออก",
+  cancel: "ยกเลิก",
+  sampleRemoved: "นำโปรเจกต์ตัวอย่างออกแล้ว",
+  projectTitle: "สร้างโปรเจกต์แรกของคุณ",
+  projectHelp: "ที่รวมงานของทีมคุณ แค่ตั้งชื่อก็เริ่มได้แล้ว",
+  createProject: "สร้าง",
+  inviteTitle: "เชิญทีมของคุณ",
+  inviteHelp: "เชิญผู้คนทางอีเมล หากส่งอีเมลไม่ได้ คุณแชร์ลิงก์คำเชิญแทนได้",
+  invite: "เชิญ",
+  updatesTitle: "เตรียมพร้อมสำหรับการอัปเดต",
+  updatesHelp: "ลงทะเบียน deploy hook เพียงครั้งเดียว แล้วจะติดตั้งรุ่นใหม่ได้จากหน้าผู้ดูแล",
+  openUpdates: "เปิดการตั้งค่า",
+  welcomeTitle: "ยินดีต้อนรับสู่ {{workspace}}",
+  welcomeHelp: "สามจุดสำหรับเริ่มงานของทีมคุณใน ProjectFlare:",
+  welcomeMyTasks: "งานของฉัน: งานที่มอบหมายให้คุณ เรียงตามวันครบกำหนดที่ใกล้ที่สุด",
+  welcomeMentions: 'การแจ้งเตือน: การ @กล่าวถึง และการมอบหมาย เขียน "@ชื่อ" ในความคิดเห็นเพื่อแจ้งให้อีกฝ่ายทราบ',
+  welcomeProfile: "การตั้งค่าส่วนตัว: ชื่อที่แสดงและภาษาของคุณ",
+  openProfile: "เปิดการตั้งค่าส่วนตัว",
+  start: "เริ่มต้น",
+} satisfies LocaleTranslation<typeof onboardingJa, "th">;

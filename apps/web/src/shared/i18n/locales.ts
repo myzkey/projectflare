@@ -35,15 +35,18 @@ export type TranslatedLocale = Exclude<Locale, "ja" | "en" | "pseudo">;
  * A translator adds their language here when it is done (docs/architecture.md, "Translations").
  */
 export const completeLocales: readonly Exclude<Locale, "pseudo">[] = [
+  "ar",
   "de",
   "en",
   "es-419",
   "es-ES",
+  "fa",
   "fr",
   "ja",
   "ko",
   "nb",
   "pl",
+  "th",
   "zh-CN",
   "zh-TW",
 ];

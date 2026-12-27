@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageTaskTemplatesJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "fa">;
+export default {
+  title: "الگوها",
+  description:
+    "مقادیر آغازین برای وظیفه‌هایی که زیاد می‌سازید. با انتخاب آن‌ها در بالای فرم وظیفهٔ جدید، عنوان، توضیح، اولویت، دسته‌بندی و برچسب‌ها پر می‌شوند.",
+  empty: "هنوز الگویی نیست.",
+  add: "افزودن الگو",
+  edit: "ویرایش {{name}}",
+  editTitle: "ویرایش الگو",
+  newTitle: "الگوی جدید",
+  fromTaskTitle: "ذخیره به‌عنوان الگو",
+  name: "نام الگو",
+  namePlaceholder: "مثلاً: گزارش اشکال",
+  taskTitle: "عنوان آغازین وظیفه",
+  descriptionField: "توضیح",
+  priority: "اولویت",
+  noPriority: "تعیین نشده",
+  category: "دسته‌بندی",
+  noCategory: "تعیین نشده",
+  tags: "برچسب‌ها",
+  save: "ذخیره",
+  saved: "الگوی «{{name}}» ذخیره شد",
+  moveUp: "انتقال {{name}} به بالا",
+  moveDown: "انتقال {{name}} به پایین",
+  drag: "{{name}} را برای جابه‌جایی بکشید",
+  remove: "حذف {{name}}",
+  removeConfirm: "برای حذف دوباره فشار دهید. وظیفه‌هایی که از آن ساخته شده‌اند تغییری نمی‌کنند.",
+  readOnly: "فقط ویرایشگران و نقش‌های بالاتر می‌توانند الگوها را تغییر دهند.",
+  summary: {
+    priority: "اولویت: {{value}}",
+    category: "دسته‌بندی: {{value}}",
+    tags: "برچسب‌ها: {{value}}",
+  },
+  errors: {
+    template_name_required: "نام الگو را وارد کنید.",
+    template_name_too_long: "نام الگو حداکثر 60 نویسه باشد.",
+    template_title_too_long: "عنوان وظیفه حداکثر 200 نویسه باشد.",
+    template_too_many_tags: "حداکثر 20 برچسب.",
+    template_tag_too_long: "هر برچسب حداکثر 50 نویسه باشد.",
+    category_not_found: "آن دسته‌بندی دیگر وجود ندارد.",
+    failed: "ذخیره ممکن نشد.",
+  },
+} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "fa">;

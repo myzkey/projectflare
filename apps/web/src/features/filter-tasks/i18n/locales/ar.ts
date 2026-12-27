@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { filterTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof filterTasksJa, "ar">;
+export default {
+  status: "الحالة",
+  assignee: "المسؤول",
+  assigneeAll: "أي شخص",
+  assigneeMe: "أنا",
+  assigneeNone: "غير مُسند",
+  milestone: "المعلم",
+  milestoneAll: "الكل",
+  milestoneNone: "بلا معلم",
+  category: "الفئة",
+  categoryAll: "الكل",
+  categoryNone: "بلا فئة",
+  sort: "الترتيب",
+  sortBy: "الترتيب حسب {{column}}",
+  sorts: {
+    default: "الافتراضي",
+    due: "تاريخ الاستحقاق",
+    priority: "الأولوية",
+    title: "العنوان",
+    status: "الحالة",
+    assignee: "المسؤول",
+    key: "الرقم",
+    starts: "تاريخ البدء",
+    created: "تاريخ الإنشاء",
+    updated: "تاريخ التحديث",
+  },
+  group: "التجميع",
+  groupings: {
+    status: "الحالة",
+    milestone: "المعلم",
+    category: "الفئة",
+    assignee: "المسؤول",
+    none: "بلا",
+  },
+  withCount: "{{label}} ({{count}})",
+  search: "بحث",
+  filter: "تصفية",
+  reset: "إعادة تعيين",
+  close: "إغلاق",
+  showResults: "عرض المهام ({{count}})",
+  current: "{{label}}: {{value}}",
+} satisfies LocaleTranslation<typeof filterTasksJa, "ar">;

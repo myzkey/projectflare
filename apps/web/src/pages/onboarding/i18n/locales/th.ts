@@ -1,4 +1,33 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { onboardingPageJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof onboardingPageJa, "th">;
+export default {
+  progress: "ขั้นตอนที่ {{step}} จาก {{total}}",
+  organizationTitle: "ยินดีต้อนรับสู่ ProjectFlare",
+  organizationHelp: "ก่อนอื่น ตั้งชื่อองค์กรของทีมและชื่อของคุณ ทั้งสองอย่างเปลี่ยนได้ภายหลังในการตั้งค่า",
+  language: "ภาษา / Language",
+  languageHelp: "ภาษาของแอปในเบราว์เซอร์นี้ เปลี่ยนได้ภายหลังในการตั้งค่าส่วนตัว",
+  organizationName: "ชื่อองค์กร",
+  organizationPlaceholder: "เช่น บริษัท ตัวอย่าง จำกัด",
+  yourName: "ชื่อที่แสดงของคุณ",
+  yourNameHelp: "แสดงบนงานที่มอบหมายให้คุณและบนความคิดเห็นของคุณ",
+  sampleTitle: "โปรเจกต์ตัวอย่าง",
+  sampleHelp: '"{{name}}" มีตัวอย่างงาน แกนต์ชาร์ต และหน้าวิกิ',
+  sampleChoice: "ต้องการทำอย่างไรกับโปรเจกต์ตัวอย่าง?",
+  keepSample: "เก็บไว้ทดลองใช้ (นำออกได้ภายหลัง)",
+  removeSample: "นำออกและเริ่มจากว่างเปล่า",
+  projectTitle: "สร้างโปรเจกต์แรกของคุณ",
+  projectHelp: "ที่รวมงานของทีมคุณ แค่ตั้งชื่อก็พอ วันที่และสมาชิกเพิ่มทีหลังได้",
+  projectName: "ชื่อโปรเจกต์",
+  projectPlaceholder: "เช่น ออกแบบเว็บไซต์ใหม่",
+  inviteTitle: "เชิญทีมของคุณ",
+  inviteHelp: "เชิญคนที่คุณทำงานด้วยทางอีเมล เชิญภายหลังได้จาก การตั้งค่าองค์กร → คำเชิญ",
+  invitedSoFar: "เชิญแล้ว ({{count}}): {{emails}}",
+  unsentInvite: 'ยังไม่ได้ส่งคำเชิญไปยังอีเมลที่พิมพ์ไว้ กด "ส่งคำเชิญ" หรือลบออกเพื่อไปต่อ',
+  next: "ถัดไป",
+  back: "ย้อนกลับ",
+  skip: "ข้าม",
+  finish: "เริ่มต้น",
+  saving: "กำลังบันทึก…",
+  failed: "บันทึกไม่ได้: {{message}}",
+} satisfies LocaleTranslation<typeof onboardingPageJa, "th">;

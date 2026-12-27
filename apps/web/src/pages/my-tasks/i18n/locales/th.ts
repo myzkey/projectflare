@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { myTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof myTasksJa, "th">;
+export default {
+  title: "งานของฉัน",
+  view: "จัดกลุ่มตาม",
+  byDue: "วันครบกำหนด",
+  byProject: "โปรเจกต์",
+  assignee: "ผู้รับผิดชอบ",
+  me: "ฉัน",
+  anyone: "ทุกคน",
+  status: "สถานะ",
+  open: "ยังไม่เสร็จ",
+  all: "ทั้งหมด",
+  project: "โปรเจกต์",
+  allProjects: "ทุกโปรเจกต์",
+  count: "{{count}} งาน",
+  filters: "ตัวกรอง",
+  close: "ปิด",
+  showResults: "แสดง {{count}} งาน",
+  tasksUnit: "งาน",
+  summary: "สถานการณ์ตอนนี้",
+  kpi: {
+    overdue: "เลยกำหนด",
+    today: "ครบกำหนดวันนี้",
+    week: "ครบกำหนดสัปดาห์นี้",
+    noDate: "ไม่มีวันครบกำหนด",
+  },
+  weekTitle: "สัปดาห์นี้",
+  weekDay: "{{weekday}} {{date}}: ครบกำหนด {{count}} งาน",
+  complete: "ทำเครื่องหมายว่าเสร็จ: {{title}}",
+  reopen: "ทำเครื่องหมายว่ายังไม่เสร็จ: {{title}}",
+  showMore: "แสดงอีก {{count}} งาน",
+  empty: "ไม่มีงานที่ตรงกัน",
+  emptyMine: "ไม่มีงานที่ยังไม่เสร็จซึ่งมอบหมายให้คุณ",
+  truncated: "มีงานมากเกินกว่าจะแสดงพร้อมกัน กรองตามผู้รับผิดชอบหรือโปรเจกต์",
+  group: {
+    overdue: "เลยกำหนด",
+    today: "วันนี้",
+    week: "สัปดาห์นี้",
+    later: "ภายหลัง",
+    noDate: "ไม่มีวันครบกำหนด",
+    done: "เสร็จแล้ว",
+  },
+} satisfies LocaleTranslation<typeof myTasksJa, "th">;

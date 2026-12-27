@@ -1,4 +1,36 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { overviewJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof overviewJa, "th">;
+export default {
+  overdue: "เลยกำหนด",
+  daysLeft: "{{date}} · เหลืออีก {{count}} วัน",
+  dueToday: "{{date}} · วันนี้",
+  milestones: "ไมล์สโตน",
+  openMilestoneTasks: "ดูงานในไมล์สโตน",
+  toGantt: "แกนต์",
+  byStatus: "ตามสถานะ",
+  byMember: "ตามสมาชิก",
+  member: "สมาชิก",
+  openTasks: "ยังไม่เสร็จ",
+  share: "สัดส่วนงานที่ยังไม่เสร็จ",
+  unassigned: "ยังไม่ได้มอบหมาย",
+  noTasks: "ยังไม่มีงาน",
+  about: "เกี่ยวกับโปรเจกต์นี้",
+  period: "ช่วงเวลา",
+  members: "สมาชิก",
+  noDescription: "ยังไม่มีคำอธิบาย",
+  dueSoon: "ใกล้ครบกำหนด",
+  emptyDueSoon: "ไม่มีงานที่เลยกำหนดหรือใกล้ครบกำหนด",
+  flowMetrics: "ตัวชี้วัดการไหลของงาน",
+  noMilestones: "ยังไม่มีไมล์สโตน",
+  noMilestonesHint: "ตั้งการเปิดตัวและจุดสำคัญอื่น ๆ เป็นไมล์สโตนเพื่อดูความคืบหน้าที่นี่",
+  setMilestones: "ตั้งไมล์สโตน",
+  editLayout: "แก้ไขเลย์เอาต์",
+  arrangeHelp: "ลากการ์ดหรือใช้ลูกศรเพื่อจัดลำดับ และใช้ปุ่มรูปตาเพื่อซ่อน เลย์เอาต์นี้เป็นของคุณคนเดียวและใช้กับทุกโปรเจกต์",
+  resetLayout: "รีเซ็ต",
+  doneEditing: "เสร็จสิ้น",
+  moveUp: "ย้ายขึ้น",
+  moveDown: "ย้ายลง",
+  hide: "ซ่อน",
+  show: "แสดง",
+} satisfies LocaleTranslation<typeof overviewJa, "th">;

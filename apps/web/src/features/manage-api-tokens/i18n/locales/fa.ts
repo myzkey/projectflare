@@ -1,4 +1,35 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageApiTokensJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageApiTokensJa, "fa">;
+export default {
+  title: "توکن‌های API (Remote MCP)",
+  help: "توکن‌ها به عامل‌های هوش مصنوعی اجازه می‌دهند از طریق MCP در ProjectFlare کار کنند. هر توکن به‌جای شما عمل می‌کند و هرگز بیش از دسترسی‌های خود شما ندارد.",
+  endpoint: "نقطهٔ پایانی MCP",
+  name: "نام",
+  namePlaceholder: "مثلاً: Claude روی لپ‌تاپ من",
+  access: "دسترسی",
+  accessRead: "فقط خواندن",
+  accessWrite: "خواندن و نوشتن",
+  projects: "پروژه‌ها",
+  allProjects: "همهٔ پروژه‌ها",
+  expiresIn: "انقضا پس از",
+  days: "{{count}} روز",
+  create: "ایجاد توکن",
+  createdTitle: "توکن جدید",
+  createdHelp: "این تنها باری است که توکن نشان داده می‌شود. آن را در جای امنی نگه دارید.",
+  configLabel: "پیکربندی کلاینت MCP",
+  copy: "کپی",
+  copied: "کپی شد.",
+  done: "تمام",
+  empty: "هیچ توکنی ندارید.",
+  expires: "تا {{date}}",
+  lastUsed: "آخرین استفاده {{date}}",
+  neverUsed: "هرگز استفاده نشده",
+  revoked: "باطل‌شده",
+  expired: "منقضی‌شده",
+  revoke: "ابطال",
+  revokeConfirm: "«{{name}}» باطل شود؟ عامل‌هایی که از آن استفاده می‌کنند از کار می‌افتند.",
+  revokedMessage: "توکن باطل شد.",
+  invalidName: "یک نام وارد کنید.",
+  selectProjects: "دست‌کم یک پروژه انتخاب کنید.",
+} satisfies LocaleTranslation<typeof manageApiTokensJa, "fa">;
