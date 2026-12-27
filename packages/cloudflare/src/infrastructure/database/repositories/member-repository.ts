@@ -2,7 +2,7 @@ import type { ProjectRole, WorkspaceRole } from "@projectflare/core/domain/acces
 import { createSecretToken, sha256Hex } from "@projectflare/core/domain/security";
 import type { MemberRepository, MemberUseCasePorts, ProjectResourceKind } from "@projectflare/core/ports/members";
 import type { Kysely } from "kysely";
-import { type Database, database, sqlNow } from "../database";
+import { type Database, database, sqlList, sqlNow } from "../database";
 import { openTaskCondition } from "../open-task";
 import { createLimitPorts } from "./instance-settings-repository";
 import { projectMembershipFromRow, type ProjectMembershipRow } from "./project-mapper";
@@ -53,6 +53,19 @@ const invitationSelect = (db: Kysely<Database>) =>
       "i.created_at",
     ]);
 
+type ProjectAccessRow = {
+  project_id: string;
+  workspace_id: string;
+  workspace_role: WorkspaceRole | null;
+  project_role: ProjectRole | null;
+};
+
+const projectAccessFromRow = (row: ProjectAccessRow) => ({
+  workspaceId: row.workspace_id,
+  workspaceRole: row.workspace_role,
+  projectRole: row.project_role,
+});
+
 const resourceTables = {
   task: "tasks",
   wiki_page: "wiki_pages",
@@ -71,6 +84,18 @@ export function createD1MemberRepository(env: Env): MemberRepository {
       .selectFrom("workspace_members as wm")
       .innerJoin("users as u", "u.id", "wm.user_id")
       .select(["wm.user_id", "u.email", "u.name", "wm.role", "wm.created_at"]);
+  /** The user's organization and project roles in projects (null where they have none), as stored. */
+  const projectAccessRows = (userId: string) =>
+    db()
+      .selectFrom("projects as p")
+      .leftJoin("workspace_members as wm", (join) =>
+        join.onRef("wm.workspace_id", "=", "p.workspace_id").on("wm.user_id", "=", userId),
+      )
+      .leftJoin("project_members as pm", (join) =>
+        join.onRef("pm.project_id", "=", "p.id").on("pm.user_id", "=", userId),
+      )
+      .select(["p.id as project_id", "p.workspace_id", "wm.role as workspace_role", "pm.role as project_role"])
+      .$castTo<ProjectAccessRow>();
   return {
     findWorkspace: async (workspaceId) => {
       const row = await db().selectFrom("workspaces").selectAll().where("id", "=", workspaceId).executeTakeFirst();
@@ -128,22 +153,15 @@ export function createD1MemberRepository(env: Env): MemberRepository {
       return rows.map(userWorkspaceRoleFromRow);
     },
     findProjectAccess: async (projectId, userId) => {
-      const row = (await db()
-        .selectFrom("projects as p")
-        .leftJoin("workspace_members as wm", (join) =>
-          join.onRef("wm.workspace_id", "=", "p.workspace_id").on("wm.user_id", "=", userId),
-        )
-        .leftJoin("project_members as pm", (join) =>
-          join.onRef("pm.project_id", "=", "p.id").on("pm.user_id", "=", userId),
-        )
-        .select(["p.workspace_id", "wm.role as workspace_role", "pm.role as project_role"])
-        .where("p.id", "=", projectId)
-        .executeTakeFirst()) as
-        | { workspace_id: string; workspace_role: WorkspaceRole | null; project_role: ProjectRole | null }
-        | undefined;
-      return row
-        ? { workspaceId: row.workspace_id, workspaceRole: row.workspace_role, projectRole: row.project_role }
-        : null;
+      const row = await projectAccessRows(userId).where("p.id", "=", projectId).executeTakeFirst();
+      return row ? projectAccessFromRow(row) : null;
+    },
+    listProjectAccess: async (projectIds, userId) => {
+      if (!projectIds.length) return [];
+      const { dialect } = database(env);
+      // One query however many projects: the ids are bound as one JSON parameter (D1 takes 100 a statement).
+      const rows = await projectAccessRows(userId).where("p.id", "in", sqlList(dialect, projectIds)).execute();
+      return rows.map((row) => ({ projectId: row.project_id, ...projectAccessFromRow(row) }));
     },
     findProjectIdOf: async (kind, id) => {
       const row = await db()

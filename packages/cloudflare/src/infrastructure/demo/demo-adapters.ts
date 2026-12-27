@@ -116,6 +116,13 @@ export const demoMemberRepository = unstored<MemberRepository>({
   findWorkspaceRole: async () => "owner",
   listUserWorkspaceRoles: async () => [],
   findProjectAccess: async () => ({ workspaceId: "ws_demo", workspaceRole: "owner", projectRole: "admin" }),
+  listProjectAccess: async (projectIds) =>
+    projectIds.map((projectId) => ({
+      projectId,
+      workspaceId: "ws_demo",
+      workspaceRole: "owner",
+      projectRole: "admin",
+    })),
   findProjectIdOf: async () => null,
   listUserProjectRoles: async () => [],
   listWorkspaceMembers: async () => [],
@@ -148,6 +155,13 @@ export const demoAccessFacts: AccessFacts = {
   findWorkspaceRole: async () => "owner",
   listUserWorkspaceRoles: async () => [{ workspaceId: "ws_demo", role: "owner" }],
   findProjectAccess: async () => ({ workspaceId: "ws_demo", workspaceRole: "owner", projectRole: "admin" }),
+  listProjectAccess: async (projectIds) =>
+    projectIds.map((projectId) => ({
+      projectId,
+      workspaceId: "ws_demo",
+      workspaceRole: "owner",
+      projectRole: "admin",
+    })),
   findProjectIdOf: async () => "prj_launch",
   listUserProjectRoles: async () => [],
 };

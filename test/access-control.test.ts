@@ -27,6 +27,7 @@ function accessFor(workspaceRole: WorkspaceRole | null, projectRole: ProjectRole
     token: null,
     workspaceRole: async (id) => (id === "ws_1" ? workspaceRole : null),
     projectRole: async () => role ?? null,
+    projectRoles: async (ids) => new Map(ids.map((id) => [id, role ?? null])),
     requireProject,
     requireResource: async (_kind, _id, required) => void (await requireProject("prj_1", required)),
     requireWorkspace: async (id, admin = false) => {

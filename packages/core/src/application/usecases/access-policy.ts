@@ -9,12 +9,17 @@ import {
 import { type AccessOperation, type AccessRequirement, accessRequirements } from "../../domain/access-policy";
 import { type TokenRestriction, tokenProjectAccessError } from "../../domain/api-token";
 import { ApplicationError } from "../../domain/errors";
-import type { MemberRepository } from "../../ports/members";
+import type { MemberRepository, ProjectAccess } from "../../ports/members";
 
 /** What the access policy reads: where people stand (their roles), never who may do what. */
 export type AccessFacts = Pick<
   MemberRepository,
-  "findWorkspaceRole" | "listUserWorkspaceRoles" | "findProjectAccess" | "findProjectIdOf" | "listUserProjectRoles"
+  | "findWorkspaceRole"
+  | "listUserWorkspaceRoles"
+  | "findProjectAccess"
+  | "listProjectAccess"
+  | "findProjectIdOf"
+  | "listUserProjectRoles"
 >;
 
 /**
@@ -29,6 +34,8 @@ export type RequestAccess<User extends { id: string } = { id: string }> = {
   /** The user's role in the project; throws 404 when the project does not exist and 403 when the role is too low. */
   requireProject(projectId: string, required: ProjectRole): Promise<ProjectRole>;
   projectRole(projectId: string): Promise<ProjectRole | null>;
+  /** projectRole for many projects, read together (one query for those not looked up yet in this request). */
+  projectRoles(projectIds: readonly string[]): Promise<ReadonlyMap<string, ProjectRole | null>>;
   /** Like requireProject, for the project that a task, wiki page or attachment belongs to. */
   requireResource(kind: ProjectResourceKind, id: string, required: ProjectRole): Promise<void>;
   requireWorkspace(workspaceId: string, admin?: boolean): Promise<WorkspaceRole>;
@@ -59,22 +66,43 @@ export function createRequestAccess<User extends { id: string }>(
       workspaceRoles.set(workspaceId, members.findWorkspaceRole(workspaceId, user.id));
     return workspaceRoles.get(workspaceId) as Promise<WorkspaceRole | null>;
   };
+  /** The role the facts give the user in the project, or null when a token keeps it out of sight. */
+  const accessFrom = (projectId: string, access: ProjectAccess | null): { role: ProjectRole | null } | null => {
+    if (!access) return null;
+    const role = effectiveProjectRole(access.workspaceRole, access.projectRole);
+    // A token limited to other projects or another organization does not see this one at all.
+    const hidden =
+      token && tokenProjectAccessError(token, { id: projectId, workspaceId: access.workspaceId }, "viewer") !== null;
+    return { role: hidden ? null : role };
+  };
   const projectAccess = (projectId: string) => {
     if (!projectRoles.has(projectId)) {
       projectRoles.set(
         projectId,
-        members.findProjectAccess(projectId, user.id).then((access) => {
-          if (!access) return null;
-          const role = effectiveProjectRole(access.workspaceRole, access.projectRole);
-          // A token limited to other projects or another organization does not see this one at all.
-          const hidden =
-            token &&
-            tokenProjectAccessError(token, { id: projectId, workspaceId: access.workspaceId }, "viewer") !== null;
-          return { role: hidden ? null : role };
-        }),
+        members.findProjectAccess(projectId, user.id).then((access) => accessFrom(projectId, access)),
       );
     }
     return projectRoles.get(projectId) as Promise<{ role: ProjectRole | null } | null>;
+  };
+  const projectAccesses = async (projectIds: readonly string[]) => {
+    const ids = [...new Set(projectIds)];
+    const missing = ids.filter((projectId) => !projectRoles.has(projectId));
+    if (missing.length) {
+      const found = members
+        .listProjectAccess(missing, user.id)
+        .then((rows) => new Map(rows.map((row) => [row.projectId, row])));
+      for (const projectId of missing) {
+        projectRoles.set(
+          projectId,
+          found.then((byId) => accessFrom(projectId, byId.get(projectId) ?? null)),
+        );
+      }
+    }
+    return new Map(
+      await Promise.all(
+        ids.map(async (projectId) => [projectId, (await projectAccess(projectId))?.role ?? null] as const),
+      ),
+    );
   };
 
   const requireProject = async (projectId: string, required: ProjectRole): Promise<ProjectRole> => {
@@ -91,6 +119,7 @@ export function createRequestAccess<User extends { id: string }>(
     token,
     workspaceRole,
     projectRole: async (projectId) => (await projectAccess(projectId))?.role ?? null,
+    projectRoles: projectAccesses,
     requireProject,
     requireResource: async (kind, id, required) => {
       const projectId = await members.findProjectIdOf(kind, id);

@@ -15,17 +15,23 @@ import { ApplicationError } from "../packages/core/src/domain/errors";
  */
 function facts(workspaceRole: WorkspaceRole | null, projectRole: ProjectRole | null): AccessFacts {
   const projects: Record<string, string> = { prj_1: "ws_1", prj_2: "ws_1", prj_x: "ws_2" };
+  const accessTo = (projectId: string) =>
+    projects[projectId]
+      ? {
+          workspaceId: projects[projectId] as string,
+          workspaceRole: projects[projectId] === "ws_1" ? workspaceRole : null,
+          projectRole: projectId === "prj_1" ? projectRole : null,
+        }
+      : null;
   return {
     findWorkspaceRole: async (workspaceId) => (workspaceId === "ws_1" ? workspaceRole : null),
     listUserWorkspaceRoles: async () => (workspaceRole ? [{ workspaceId: "ws_1", role: workspaceRole }] : []),
-    findProjectAccess: async (projectId) =>
-      projects[projectId]
-        ? {
-            workspaceId: projects[projectId] as string,
-            workspaceRole: projects[projectId] === "ws_1" ? workspaceRole : null,
-            projectRole: projectId === "prj_1" ? projectRole : null,
-          }
-        : null,
+    findProjectAccess: async (projectId) => accessTo(projectId),
+    listProjectAccess: async (projectIds) =>
+      projectIds.flatMap((projectId) => {
+        const access = accessTo(projectId);
+        return access ? [{ projectId, ...access }] : [];
+      }),
     findProjectIdOf: async (_kind, id) => (["tsk_1", "page_1", "att_1"].includes(id) ? "prj_1" : null),
     listUserProjectRoles: async () => (projectRole ? [{ projectId: "prj_1", role: projectRole }] : []),
   };
@@ -242,6 +248,45 @@ describe("access policy", () => {
     expect(await visible(outsider)).toEqual([]);
     expect(await visible(leftOrganization)).toEqual([]);
     expect(await visible({ ...admin, token: token("read", ["prj_2"]) })).toEqual(["prj_2"]);
+  });
+
+  it("reads many projects' roles together, as one by one and as visibleProjects say, remembering them", async () => {
+    const ids = ["prj_1", "prj_2", "prj_x", "prj_gone"];
+    const people: Who[] = [
+      owner,
+      admin,
+      projectAdmin,
+      editor,
+      viewer,
+      outsider,
+      leftOrganization,
+      { ...admin, token: token("read", ["prj_2"]) },
+      { ...editor, token: token("write") },
+    ];
+    for (const who of people) {
+      const one = createRequestAccess(user, who.token ?? null, { members: facts(who.workspace, who.project) });
+      const byOne = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await one.projectRole(id)])));
+      const members = facts(who.workspace, who.project);
+      let batches = 0;
+      let singles = 0;
+      const many = createRequestAccess(user, who.token ?? null, {
+        members: {
+          ...members,
+          listProjectAccess: (projectIds, userId) => (batches++, members.listProjectAccess(projectIds, userId)),
+          findProjectAccess: (projectId, userId) => (singles++, members.findProjectAccess(projectId, userId)),
+        },
+      });
+      const roles = await many.projectRoles([...ids, "prj_1"]);
+      expect(Object.fromEntries(roles)).toEqual(byOne);
+      const visible = await one.visibleProjects(
+        ids.filter((id) => id !== "prj_gone").map((id) => ({ id, workspaceId: id === "prj_x" ? "ws_2" : "ws_1" })),
+      );
+      expect(ids.filter((id) => roles.get(id))).toEqual(visible.map((project) => project.id));
+      // Asked again, one by one or together: nothing more is read.
+      expect(await many.projectRole("prj_1")).toBe(byOne.prj_1);
+      await many.projectRoles(ids);
+      expect({ batches, singles }).toEqual({ batches: 1, singles: 0 });
+    }
   });
 
   it("hides a project from a token that does not reach it, and tells nobody with a token they administer", async () => {
