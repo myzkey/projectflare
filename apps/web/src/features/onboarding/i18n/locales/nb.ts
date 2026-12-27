@@ -1,4 +1,32 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { onboardingJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof onboardingJa, "nb">;
+export default {
+  checklistTitle: "Kom i gang",
+  checklistProgress: "{{done}} av {{total}} ferdig",
+  hideChecklist: "Skjul",
+  done: "Ferdig",
+  sampleTitle: "Fjern eksempelprosjektet",
+  sampleHelp: "«{{name}}» er der for å prøve ting ut. Fjern det med oppgaver og wiki når du ikke trenger det lenger.",
+  removeSample: "Fjern",
+  removeSampleConfirm: "Dette fjerner «{{name}}» med oppgaver, wiki og filer. Det kan ikke angres.",
+  removeSampleConfirmButton: "Fjern",
+  cancel: "Avbryt",
+  sampleRemoved: "Eksempelprosjektet ble fjernet.",
+  projectTitle: "Opprett ditt første prosjekt",
+  projectHelp: "Der teamets arbeid samles. Et navn er nok for å starte.",
+  createProject: "Opprett",
+  inviteTitle: "Inviter teamet ditt",
+  inviteHelp: "Inviter folk via e-post. Når en e-post ikke kan sendes, kan du dele invitasjonslenken i stedet.",
+  invite: "Inviter",
+  updatesTitle: "Gjør klart for oppdateringer",
+  updatesHelp: "Registrer en deploy hook én gang, så kan nye versjoner installeres fra administrasjonssiden.",
+  openUpdates: "Åpne innstillinger",
+  welcomeTitle: "Velkommen til {{workspace}}",
+  welcomeHelp: "Tre steder å starte med teamets arbeid i ProjectFlare:",
+  welcomeMyTasks: "Mine oppgaver: oppgavene du er ansvarlig for, med nærmeste forfallsdato først.",
+  welcomeMentions: "Varsler: @omtaler og tildelinger. Skriv «@navn» i en kommentar for å gi noen beskjed.",
+  welcomeProfile: "Personlige innstillinger: visningsnavnet og språket ditt.",
+  openProfile: "Åpne personlige innstillinger",
+  start: "Kom i gang",
+} satisfies LocaleTranslation<typeof onboardingJa, "nb">;

@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { myTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof myTasksJa, "nb">;
+export default {
+  title: "Mine oppgaver",
+  view: "Grupper etter",
+  byDue: "Forfallsdato",
+  byProject: "Prosjekt",
+  assignee: "Ansvarlig",
+  me: "Meg",
+  anyone: "Hvem som helst",
+  status: "Status",
+  open: "Åpne",
+  all: "Alle",
+  project: "Prosjekt",
+  allProjects: "Alle prosjekter",
+  count: "{{count}} oppgaver",
+  filters: "Filtre",
+  close: "Lukk",
+  showResults: "Vis {{count}} oppgaver",
+  tasksUnit: "oppgaver",
+  summary: "Status nå",
+  kpi: {
+    overdue: "Forsinket",
+    today: "Forfaller i dag",
+    week: "Forfaller denne uken",
+    noDate: "Ingen forfallsdato",
+  },
+  weekTitle: "Denne uken",
+  weekDay: "{{weekday}} {{date}}: {{count}} forfaller",
+  complete: "Merk som ferdig: {{title}}",
+  reopen: "Merk som ikke ferdig: {{title}}",
+  showMore: "Vis {{count}} til",
+  empty: "Ingen samsvarende oppgaver.",
+  emptyMine: "Ingen åpne oppgaver tildelt deg.",
+  truncated: "For mange oppgaver til å vise samtidig. Snevre dem inn etter ansvarlig eller prosjekt.",
+  group: {
+    overdue: "Forsinket",
+    today: "I dag",
+    week: "Denne uken",
+    later: "Senere",
+    noDate: "Ingen forfallsdato",
+    done: "Ferdig",
+  },
+} satisfies LocaleTranslation<typeof myTasksJa, "nb">;

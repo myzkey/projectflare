@@ -1,4 +1,37 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { overviewJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof overviewJa, "nb">;
+export default {
+  overdue: "Forsinket",
+  daysLeft: "{{date}} · {{count}} dager igjen",
+  dueToday: "{{date}} · i dag",
+  milestones: "Milepæler",
+  openMilestoneTasks: "Vis oppgavene",
+  toGantt: "Gantt",
+  byStatus: "Etter status",
+  byMember: "Etter medlem",
+  member: "Medlem",
+  openTasks: "Åpne",
+  share: "Andel av åpne",
+  unassigned: "Ikke tildelt",
+  noTasks: "Ingen oppgaver ennå.",
+  about: "Om dette prosjektet",
+  period: "Datoer",
+  members: "Medlemmer",
+  noDescription: "Ingen beskrivelse ennå.",
+  dueSoon: "Forfaller snart",
+  emptyDueSoon: "Ingenting forsinket eller som forfaller snart.",
+  flowMetrics: "Flytmålinger",
+  noMilestones: "Ingen milepæler ennå.",
+  noMilestonesHint: "Gjør lanseringer og andre punkter til milepæler for å se her hvor langt de har kommet.",
+  setMilestones: "Angi milepæler",
+  editLayout: "Rediger oppsett",
+  arrangeHelp:
+    "Dra kortene eller bruk pilene for å endre rekkefølgen, og øyet for å skjule et kort. Oppsettet er bare ditt og gjelder alle prosjekter.",
+  resetLayout: "Tilbakestill",
+  doneEditing: "Ferdig",
+  moveUp: "Flytt opp",
+  moveDown: "Flytt ned",
+  hide: "Skjul",
+  show: "Vis",
+} satisfies LocaleTranslation<typeof overviewJa, "nb">;

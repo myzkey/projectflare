@@ -1,0 +1,45 @@
+import type { LocaleTranslation } from "@/shared/i18n";
+import type { manageTaskTemplatesJa } from "../ja";
+
+export default {
+  title: "Maler",
+  description:
+    "Startverdier for oppgaver du lager ofte. Velges øverst i skjemaet for ny oppgave og fyller ut tittel, beskrivelse, prioritet, kategori og etiketter.",
+  empty: "Ingen maler ennå.",
+  add: "Legg til mal",
+  edit: "Rediger {{name}}",
+  editTitle: "Rediger mal",
+  newTitle: "Ny mal",
+  fromTaskTitle: "Lagre som mal",
+  name: "Malnavn",
+  namePlaceholder: "f.eks. Feilrapport",
+  taskTitle: "Oppgavetittel å starte med",
+  descriptionField: "Beskrivelse",
+  priority: "Prioritet",
+  noPriority: "Ikke angitt",
+  category: "Kategori",
+  noCategory: "Ikke angitt",
+  tags: "Etiketter",
+  save: "Lagre",
+  saved: "Malen «{{name}}» er lagret",
+  moveUp: "Flytt {{name}} opp",
+  moveDown: "Flytt {{name}} ned",
+  drag: "Dra {{name}} for å endre rekkefølgen",
+  remove: "Slett {{name}}",
+  removeConfirm: "Trykk igjen for å slette. Oppgaver laget fra den, forblir som de er.",
+  readOnly: "Bare redaktører og høyere kan endre maler.",
+  summary: {
+    priority: "Prioritet: {{value}}",
+    category: "Kategori: {{value}}",
+    tags: "Etiketter: {{value}}",
+  },
+  errors: {
+    template_name_required: "Skriv inn et malnavn.",
+    template_name_too_long: "Hold malnavnet til maks 60 tegn.",
+    template_title_too_long: "Hold oppgavetittelen til maks 200 tegn.",
+    template_too_many_tags: "Opptil 20 etiketter.",
+    template_tag_too_long: "Hold hver etikett til maks 50 tegn.",
+    category_not_found: "Den kategorien finnes ikke lenger.",
+    failed: "Kunne ikke lagre.",
+  },
+} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "nb">;

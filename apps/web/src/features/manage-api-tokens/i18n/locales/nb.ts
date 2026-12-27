@@ -1,4 +1,35 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageApiTokensJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageApiTokensJa, "nb">;
+export default {
+  title: "API-tokener (Remote MCP)",
+  help: "Med tokener kan AI-agenter jobbe i ProjectFlare via MCP. Et token handler som deg og har aldri flere tillatelser enn du selv har.",
+  endpoint: "MCP-endepunkt",
+  name: "Navn",
+  namePlaceholder: "f.eks. Claude på den bærbare",
+  access: "Tilgang",
+  accessRead: "Bare lesing",
+  accessWrite: "Lesing og skriving",
+  projects: "Prosjekter",
+  allProjects: "Alle prosjekter",
+  expiresIn: "Utløper om",
+  days: "{{count}} dager",
+  create: "Opprett token",
+  createdTitle: "Nytt token",
+  createdHelp: "Dette er den eneste gangen tokenet vises. Oppbevar det på et trygt sted.",
+  configLabel: "Konfigurasjon for MCP-klient",
+  copy: "Kopier",
+  copied: "Kopiert.",
+  done: "Ferdig",
+  empty: "Du har ingen tokener.",
+  expires: "Til {{date}}",
+  lastUsed: "Sist brukt {{date}}",
+  neverUsed: "Aldri brukt",
+  revoked: "Tilbakekalt",
+  expired: "Utløpt",
+  revoke: "Tilbakekall",
+  revokeConfirm: "Tilbakekalle «{{name}}»? Agenter som bruker det, slutter å fungere.",
+  revokedMessage: "Tokenet er tilbakekalt.",
+  invalidName: "Skriv inn et navn.",
+  selectProjects: "Velg minst ett prosjekt.",
+} satisfies LocaleTranslation<typeof manageApiTokensJa, "nb">;
