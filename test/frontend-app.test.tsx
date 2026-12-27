@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
-import { preloadPages } from "@/app/lazy-page";
+import { preloadPages } from "@/shared/lib";
 import { preloadMarkdownEditor, preloadMarkdownView } from "../packages/ui/src";
 
 // The pages that load on demand are compiled the first time they are imported. Done here, once: otherwise the

@@ -10,6 +10,7 @@ export {
   writeEmergencyDraft,
 } from "./draft-store";
 export { type DiffLine, diffLines } from "./line-diff";
+export { lazyPage, preloadPages, usePrefetchPages } from "./lazy-page";
 export { isPageShortcut } from "./page-shortcut";
 export { applyOrder, moveId, parseIdList, usePersonalSetting } from "./personal-layout";
 export { createZip, withSafeEntryNames } from "./zip";

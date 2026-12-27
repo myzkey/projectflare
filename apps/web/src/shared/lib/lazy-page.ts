@@ -8,7 +8,8 @@ export type LazyPage<Props> = ComponentType<Props> & {
 };
 
 /**
- * A page whose code loads when it is first shown, so the first screen does not wait for every page. Its slices
+ * A page (or a large panel, like the task panel) whose code loads when it is first shown, so the first screen does not
+ * wait for every page. Its slices
  * declare their translations as they load (see defineNamespace). Once its code is in, it shows at once: it does
  * not wait (suspend) again, not even the first time it is shown after being loaded ahead.
  */

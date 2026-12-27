@@ -5,7 +5,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
-import { preloadPages } from "@/app/lazy-page";
+import { preloadPages } from "@/shared/lib";
 
 // Pages load on demand (lazyPage); compile them once before the tests, so a loaded run does not time out on a
 // page that is still being compiled (see automation-ui-render.test.tsx).
