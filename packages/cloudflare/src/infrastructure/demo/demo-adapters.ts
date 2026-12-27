@@ -426,30 +426,30 @@ export const sampleTaskRepository = unstored<TaskRepository>({
   ...demoTaskRepository,
   listByProjectId: async (projectId) =>
     demoTasks()
-      .filter((task) => task.project_id === projectId)
+      .filter((task) => task.projectId === projectId)
       .map((task) => ({
         ...task,
         description: null,
-        description_excerpt: task.description?.slice(0, taskDescriptionExcerptLength) ?? null,
+        descriptionExcerpt: task.description?.slice(0, taskDescriptionExcerptLength) ?? null,
       })),
   // The lists across projects show the samples as they are, whoever they are assigned to.
-  listByProjectIds: async (projectIds) => demoTasks().filter((task) => projectIds.includes(task.project_id)),
+  listByProjectIds: async (projectIds) => demoTasks().filter((task) => projectIds.includes(task.projectId)),
   // The samples' open ones, against the statuses a project starts with.
   figuresByProject: async (projectIds, today) => {
     const statuses = defaultTaskStatuses();
     const figures = new Map<string, { projectId: string; open: number; overdue: number }>();
     for (const task of demoTasks()) {
-      if (!projectIds.includes(task.project_id) || !isOpenTaskIn(task, statuses)) continue;
-      const figure = figures.get(task.project_id) ?? { projectId: task.project_id, open: 0, overdue: 0 };
+      if (!projectIds.includes(task.projectId) || !isOpenTaskIn(task, statuses)) continue;
+      const figure = figures.get(task.projectId) ?? { projectId: task.projectId, open: 0, overdue: 0 };
       figure.open++;
-      if (task.due_on && task.due_on.slice(0, 10) < today) figure.overdue++;
-      figures.set(task.project_id, figure);
+      if (task.dueOn && task.dueOn.slice(0, 10) < today) figure.overdue++;
+      figures.set(task.projectId, figure);
     }
     return [...figures.values()];
   },
   findById: async (id) => demoTasks().find((task) => task.id === id) ?? null,
   findByKey: async (_workspaceId, projectKey, number) =>
-    demoTasks().find((task) => task.task_key?.toUpperCase() === `${projectKey}-${number}`.toUpperCase()) ?? null,
+    demoTasks().find((task) => task.taskKey?.toUpperCase() === `${projectKey}-${number}`.toUpperCase()) ?? null,
 });
 
 export const sampleTaskCollaborationRepository = unstored<TaskCollaborationRepository>({

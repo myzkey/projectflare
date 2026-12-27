@@ -79,14 +79,14 @@ export function buildProjectReport(input: {
   for (const change of [...input.laterChanges].sort((a, b) => b.at.localeCompare(a.at))) {
     if (change.from) statusAtEnd.set(change.task_id, change.from);
   }
-  const existing = input.tasks.filter((task) => instant(task.created_at) < to);
+  const existing = input.tasks.filter((task) => instant(task.createdAt) < to);
   const report = (task: Task): ReportTask => ({
     id: task.id,
-    task_key: task.task_key ?? null,
+    task_key: task.taskKey ?? null,
     title: task.title,
     status: statusAtEnd.get(task.id) ?? task.status,
-    assignee_name: task.assignee_name ?? null,
-    due_on: task.due_on,
+    assignee_name: task.assigneeName ?? null,
+    due_on: task.dueOn,
   });
   const byId = new Map(existing.map((task) => [task.id, task]));
 
@@ -108,11 +108,11 @@ export function buildProjectReport(input: {
 
   const changed = new Set(input.changes.map((change) => change.task_id));
   const metricsTasks: MetricsTask[] = existing
-    .filter((task) => instant(task.created_at) >= from || changed.has(task.id))
+    .filter((task) => instant(task.createdAt) >= from || changed.has(task.id))
     .map((task) => ({
       id: task.id,
       status: statusAtEnd.get(task.id) ?? task.status,
-      created_at: new Date(instant(task.created_at)).toISOString(),
+      created_at: new Date(instant(task.createdAt)).toISOString(),
     }));
   const flow = projectFlowMetrics(
     metricsTasks,
@@ -125,8 +125,8 @@ export function buildProjectReport(input: {
     from: input.from,
     to: input.to,
     created: existing
-      .filter((task) => instant(task.created_at) >= from)
-      .sort((a, b) => instant(a.created_at) - instant(b.created_at))
+      .filter((task) => instant(task.createdAt) >= from)
+      .sort((a, b) => instant(a.createdAt) - instant(b.createdAt))
       .map(report),
     completed,
     transitions: [...transitions]

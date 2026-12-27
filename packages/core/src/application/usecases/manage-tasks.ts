@@ -1,7 +1,6 @@
 import { ApplicationError } from "../../domain/errors";
 import { checkTaskValues, maxTasksPerProject, taskLimitReached } from "../../domain/task-input";
 import {
-  type CalendarDate,
   maxPosition,
   type Name,
   parseBoolean,
@@ -96,9 +95,9 @@ export async function searchProjectTasksUseCase(
     hasMore,
     nextCursor: hasMore
       ? encodeCursor({
-          statusPosition: last.status_position ?? taskSortDefaults.statusPosition,
-          dueOn: last.due_on ?? taskSortDefaults.dueOn,
-          createdAt: last.created_at,
+          statusPosition: last.statusPosition ?? taskSortDefaults.statusPosition,
+          dueOn: last.dueOn ?? taskSortDefaults.dueOn,
+          createdAt: last.createdAt,
           id: last.id,
         })
       : null,
@@ -154,7 +153,7 @@ export async function findTaskByKeyUseCase(
 ): Promise<Task> {
   const parsed = parseTaskKey(input.key);
   const task = parsed && (await ports.tasks.findByKey(input.workspaceId, parsed.key, parsed.number));
-  if (!task || !(await actor.projectRole(task.project_id))) throw new ApplicationError("task_not_found", 404);
+  if (!task || !(await actor.projectRole(task.projectId))) throw new ApplicationError("task_not_found", 404);
   return task;
 }
 
@@ -339,7 +338,7 @@ export async function createTaskWithHistoryUseCase(
     now: ports.clock.now(),
   });
   const done = statuses.find((status) => status.id === task.status)?.is_done;
-  if (done) task.completed_at = task.created_at;
+  if (done) task.completedAt = task.createdAt;
 
   const events = taskEventsFor(
     task,
@@ -359,14 +358,14 @@ export async function createTaskWithHistoryUseCase(
     // A project that holds `maxTasksPerProject` tasks takes no more (the write checks again, atomically).
     if ((await ports.tasks.count(input.projectId)) >= maxTasksPerProject) throw taskLimitReached();
     // Every check has passed: now a category or milestone given by name is found or made.
-    if (named.categoryId) task.category_id = await named.categoryId(input.projectId);
-    if (named.milestoneId) task.milestone_id = await named.milestoneId(input.projectId);
+    if (named.categoryId) task.categoryId = await named.categoryId(input.projectId);
+    if (named.milestoneId) task.milestoneId = await named.milestoneId(input.projectId);
     const written = await ports.tasks.create(task, events, { treeVersion, recurrenceRun: write.recurrenceRun });
     if (written.ok) break;
     if (written.reason === "limit") throw taskLimitReached();
     if (attempt >= maxWriteAttempts) throw new ApplicationError("task_version_conflict", 409);
   }
-  // Read back: the repository numbered it (number, task_key).
+  // Read back: the repository numbered it (number, taskKey).
   return { task: (await ports.tasks.findById(task.id)) ?? task, events };
 }
 
@@ -405,6 +404,9 @@ export async function updateTaskWithHistoryUseCase(
   }
 }
 
+/** A task change once checkTaskValues has passed it (its dates are CalendarDates). */
+type CheckedTaskUpdate = ReturnType<typeof checkTaskValues<TaskUpdateInput>>;
+
 /** Tries a write; how many times before giving up on a task that keeps changing. */
 const maxWriteAttempts = 3;
 
@@ -420,28 +422,28 @@ function versionConflict(current: Task) {
  */
 async function tryUpdateTask(
   existing: Task,
-  input: TaskUpdateInput,
+  input: CheckedTaskUpdate,
   ports: TaskUseCasePorts,
   context: ChangeContext,
   named: ReturnType<typeof lookedUpOnce>,
 ): Promise<{ task: Task; events: TaskEvent[] } | null> {
   const taskId = existing.id;
-  const statuses = await listTaskStatusesUseCase(existing.project_id, ports);
+  const statuses = await listTaskStatusesUseCase(existing.projectId, ports);
 
   const hasParentUpdate = Object.hasOwn(input, "parentTaskId");
   const hasAssigneeUpdate = Object.hasOwn(input, "assigneeUserId");
-  const parentTaskId = hasParentUpdate ? normalizeParentTaskId(input.parentTaskId) : existing.parent_task_id;
+  const parentTaskId = hasParentUpdate ? normalizeParentTaskId(input.parentTaskId) : existing.parentTaskId;
   const hasCategoryUpdate = Object.hasOwn(input, "categoryId");
   const hasMilestoneUpdate = Object.hasOwn(input, "milestoneId");
   const hasTagsUpdate = Object.hasOwn(input, "tags");
-  const parentChanges = hasParentUpdate && parentTaskId !== existing.parent_task_id;
+  const parentChanges = hasParentUpdate && parentTaskId !== existing.parentTaskId;
   // Read before the tasks it checks: the write applies only if no other tree change came in between.
-  const treeVersion = parentChanges ? await ports.tasks.treeVersion(existing.project_id) : undefined;
+  const treeVersion = parentChanges ? await ports.tasks.treeVersion(existing.projectId) : undefined;
   if (hasParentUpdate) {
-    const projectTasks = await ports.tasks.listByProjectId(existing.project_id);
+    const projectTasks = await ports.tasks.listByProjectId(existing.projectId);
     validateTaskParent({
       taskId,
-      projectId: existing.project_id,
+      projectId: existing.projectId,
       parentTaskId,
       projectTasks,
     });
@@ -461,41 +463,39 @@ async function tryUpdateTask(
     description: input.description ?? existing.description,
     status,
     priority: input.priority ? normalizePriority(input.priority) : existing.priority,
-    assignee_user_id: hasAssigneeUpdate ? normalizeOptionalId(input.assigneeUserId) : existing.assignee_user_id,
+    assigneeUserId: hasAssigneeUpdate ? normalizeOptionalId(input.assigneeUserId) : existing.assigneeUserId,
     // undefined keeps a date; null or "" clears it.
-    starts_on: input.startsOn === undefined ? existing.starts_on : input.startsOn || null,
-    due_on: input.dueOn === undefined ? existing.due_on : input.dueOn || null,
+    startsOn: input.startsOn === undefined ? existing.startsOn : input.startsOn || null,
+    dueOn: input.dueOn === undefined ? existing.dueOn : input.dueOn || null,
     progress: clampProgress(progress),
-    parent_task_id: parentTaskId,
-    category_id: hasCategoryUpdate
-      ? await ownedTaxonomyId("category", input.categoryId, existing.project_id, ports)
-      : existing.category_id,
-    milestone_id: hasMilestoneUpdate
-      ? await ownedTaxonomyId("milestone", input.milestoneId, existing.project_id, ports)
-      : existing.milestone_id,
+    parentTaskId,
+    categoryId: hasCategoryUpdate
+      ? await ownedTaxonomyId("category", input.categoryId, existing.projectId, ports)
+      : existing.categoryId,
+    milestoneId: hasMilestoneUpdate
+      ? await ownedTaxonomyId("milestone", input.milestoneId, existing.projectId, ports)
+      : existing.milestoneId,
     tags: hasTagsUpdate ? normalizeTags(input.tags) : existing.tags,
   };
   // A date this update moves must keep the start on or before the due date, the other one as the task has it.
   if (input.startsOn !== undefined || input.dueOn !== undefined) {
-    parseDateRange(storedValue<CalendarDate>(next.starts_on), storedValue<CalendarDate>(next.due_on));
+    parseDateRange(next.startsOn, next.dueOn);
   }
   // Every check has passed: now a category or milestone given by name is found or made.
-  if (named.categoryId) next.category_id = await named.categoryId(existing.project_id);
-  if (named.milestoneId) next.milestone_id = await named.milestoneId(existing.project_id);
+  if (named.categoryId) next.categoryId = await named.categoryId(existing.projectId);
+  if (named.milestoneId) next.milestoneId = await named.milestoneId(existing.projectId);
   const changes = taskChanges(existing, next);
   // Nothing changes: nothing is written (no new version, no event).
   if (!changes.length) return { task: existing, events: [] };
   // Only what changes: a field this update does not touch keeps whatever another write gave it.
-  const patch: Partial<TaskUpdatePatch> = Object.fromEntries(
-    changes.map((change) => [change.field, next[change.field]]),
-  );
+  const patch: Partial<TaskUpdatePatch> = Object.fromEntries(changes.map((change) => [change.key, next[change.key]]));
   const now = ports.clock.now();
   if (status !== existing.status) {
-    if (isDoneStatus(status)) patch.completed_at = now;
-    else if (isDoneStatus(existing.status)) patch.completed_at = null;
+    if (isDoneStatus(status)) patch.completedAt = now;
+    else if (isDoneStatus(existing.status)) patch.completedAt = null;
   }
   const events = taskEventsFor(existing, changes, context, now, () => ports.ids.create());
-  const written = await ports.tasks.update(taskId, { ...patch, updated_at: now }, events, {
+  const written = await ports.tasks.update(taskId, { ...patch, updatedAt: now }, events, {
     version: versionOf(existing),
     treeVersion,
   });
@@ -568,7 +568,7 @@ function validateTaskParent(input: {
 
   const parent = input.projectTasks.find((task) => task.id === input.parentTaskId);
   if (!parent) throw new ApplicationError("parent_task_not_found", 404);
-  if (parent.project_id !== input.projectId) throw new ApplicationError("parent_task_project_mismatch", 400);
+  if (parent.projectId !== input.projectId) throw new ApplicationError("parent_task_project_mismatch", 400);
 
   if (input.taskId && isDescendant(input.parentTaskId, input.taskId, input.projectTasks)) {
     throw new ApplicationError("task_parent_cycle", 400);
@@ -604,7 +604,7 @@ function depthOf(taskId: string, tasks: Task[]): number {
     const current = tasks.find((task) => task.id === currentId);
     if (!current) throw new ApplicationError("parent_task_not_found", 404);
     depth += 1;
-    currentId = current.parent_task_id;
+    currentId = current.parentTaskId;
   }
 
   return depth;
@@ -614,11 +614,11 @@ function isDescendant(taskId: string, ancestorId: string, tasks: Task[]): boolea
   let current = tasks.find((task) => task.id === taskId) ?? null;
   const seen = new Set<string>();
 
-  while (current?.parent_task_id) {
-    if (current.parent_task_id === ancestorId) return true;
-    if (seen.has(current.parent_task_id)) throw new ApplicationError("task_parent_cycle", 400);
-    seen.add(current.parent_task_id);
-    current = tasks.find((task) => task.id === current?.parent_task_id) ?? null;
+  while (current?.parentTaskId) {
+    if (current.parentTaskId === ancestorId) return true;
+    if (seen.has(current.parentTaskId)) throw new ApplicationError("task_parent_cycle", 400);
+    seen.add(current.parentTaskId);
+    current = tasks.find((task) => task.id === current?.parentTaskId) ?? null;
   }
 
   return false;
@@ -626,13 +626,13 @@ function isDescendant(taskId: string, ancestorId: string, tasks: Task[]): boolea
 
 function descendantTasks(taskId: string, tasks: Task[]): Task[] {
   const descendants: Task[] = [];
-  const queue = tasks.filter((task) => task.parent_task_id === taskId);
+  const queue = tasks.filter((task) => task.parentTaskId === taskId);
 
   while (queue.length) {
     const next = queue.shift();
     if (!next) continue;
     descendants.push(next);
-    queue.push(...tasks.filter((task) => task.parent_task_id === next.id));
+    queue.push(...tasks.filter((task) => task.parentTaskId === next.id));
   }
 
   return descendants;
@@ -647,7 +647,7 @@ function distanceFromAncestor(taskId: string, ancestorId: string, tasks: Task[])
     if (seen.has(current.id)) throw new ApplicationError("task_parent_cycle", 400);
     seen.add(current.id);
     distance += 1;
-    current = tasks.find((task) => task.id === current?.parent_task_id) ?? null;
+    current = tasks.find((task) => task.id === current?.parentTaskId) ?? null;
   }
 
   return distance;

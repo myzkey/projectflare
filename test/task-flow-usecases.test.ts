@@ -64,7 +64,7 @@ function flowPorts(existing: { categories?: { id: string; name: string }[] } = {
         userId === "member" ? { workspaceId: "ws", workspaceRole: "member", projectRole: "editor" } : null,
     },
     references: {
-      projectOfTask: async (taskId) => tasks.get(taskId)?.project_id ?? null,
+      projectOfTask: async (taskId) => tasks.get(taskId)?.projectId ?? null,
       categories: async () => existing.categories ?? [],
       milestones: async () => [],
       categoryIdByName: vi.fn(async (_projectId: string, name: string) => `cat_${name}`),
@@ -105,7 +105,7 @@ describe("task flows", () => {
       { projectId: "prj", title: "Write docs", categoryName: "Docs", milestoneName: "v1", assigneeUserId: "member" },
       ports,
     );
-    expect(task).toMatchObject({ category_id: "cat_Docs", milestone_id: "ms_v1", assignee_user_id: "member" });
+    expect(task).toMatchObject({ categoryId: "cat_Docs", milestoneId: "ms_v1", assigneeUserId: "member" });
     expect(tasks.get(task.id)).toBeDefined();
     expect(followUps).toHaveLength(1);
     expect(followUps[0].map((event) => event.field)).toContain("created");
@@ -124,9 +124,9 @@ describe("task flows", () => {
     const { ports, followUps } = flowPorts();
     const task = await createTaskFlowUseCase({ projectId: "prj", title: "Write docs" }, ports);
     const byName = await updateTaskFlowUseCase(task.id, { categoryName: "Docs", status: "done" }, ports);
-    expect(byName).toMatchObject({ category_id: "cat_Docs", status: "done" });
+    expect(byName).toMatchObject({ categoryId: "cat_Docs", status: "done" });
     const byId = await updateTaskFlowUseCase(task.id, { categoryId: null, categoryName: "Ignored" }, ports);
-    expect(byId.category_id).toBeNull();
+    expect(byId.categoryId).toBeNull();
     expect(ports.references.categoryIdByName).not.toHaveBeenCalledWith("prj", "Ignored");
     expect(followUps).toHaveLength(3);
     expect(followUps[1].map((event) => event.field).sort()).toEqual(["category_id", "progress", "status"]);
@@ -169,7 +169,7 @@ describe("task flows", () => {
   it("uses the project's category whose name differs only by case instead of making another", async () => {
     const { ports } = flowPorts({ categories: [{ id: "cat_design", name: "Design" }] });
     const task = await createTaskFlowUseCase({ projectId: "prj", title: "Logo", categoryName: " design " }, ports);
-    expect(task.category_id).toBe("cat_design");
+    expect(task.categoryId).toBe("cat_design");
     expect(ports.references.categoryIdByName).not.toHaveBeenCalled();
   });
 

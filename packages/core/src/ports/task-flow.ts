@@ -1,3 +1,4 @@
+import type { Task } from "../domain/task";
 import type { CalendarDate, Name } from "../domain/values";
 import type { TaskEvent } from "../domain/task-history";
 import type { AutomationRunRepository } from "./automation";
@@ -69,12 +70,21 @@ export type CommentFlowPorts = TaskCollaborationUseCasePorts & {
   log: { error(error: unknown): void };
 };
 
+/** What a webhook action posts: the rule, the task, and which run and action of the rule it is. */
+export type AutomationWebhookBody = {
+  rule: { id: string; name: string };
+  task: Task;
+  runId: string;
+  actionIndex: number;
+};
+
 export type AutomationPorts = {
   automations: AutomationRunRepository;
   /** Actions change tasks through the same flow as people. */
   flow: TaskFlowPorts;
   notifications: NotificationUseCasePorts;
-  webhooks: { post(url: string, body: unknown, headers: Record<string, string>): Promise<void> };
+  /** A webhook action's call: the body carries the task as it is now (the caller sends it as its JSON). */
+  webhooks: { post(url: string, body: AutomationWebhookBody, headers: Record<string, string>): Promise<void> };
 };
 
 export type TaskFollowUpPorts = {

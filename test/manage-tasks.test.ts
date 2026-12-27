@@ -20,18 +20,18 @@ function createPorts(seedTasks: Task[] = []) {
       now: vi.fn(() => "2026-06-11T00:00:00.000Z"),
     },
     tasks: {
-      listByProjectId: vi.fn(async (projectId) => [...tasks.values()].filter((task) => task.project_id === projectId)),
+      listByProjectId: vi.fn(async (projectId) => [...tasks.values()].filter((task) => task.projectId === projectId)),
       figuresByProject: vi.fn(async () => []),
       search: vi.fn(async () => []),
       listByProjectIds: vi.fn(async (projectIds, filter) =>
         [...tasks.values()]
-          .filter((task) => projectIds.includes(task.project_id))
-          .filter((task) => !filter.assigneeUserId || task.assignee_user_id === filter.assigneeUserId)
+          .filter((task) => projectIds.includes(task.projectId))
+          .filter((task) => !filter.assigneeUserId || task.assigneeUserId === filter.assigneeUserId)
           .slice(0, filter.limit),
       ),
       findById: vi.fn(async (id) => tasks.get(id) ?? null),
       findByKey: vi.fn(async () => null),
-      count: vi.fn(async (projectId) => [...tasks.values()].filter((task) => task.project_id === projectId).length),
+      count: vi.fn(async (projectId) => [...tasks.values()].filter((task) => task.projectId === projectId).length),
       create: vi.fn(async (task) => {
         tasks.set(task.id, task);
         return { ok: true } as const;
@@ -109,13 +109,13 @@ describe("task use cases", () => {
     expect(task).toEqual(
       expect.objectContaining({
         id: "task_new",
-        project_id: "project_1",
+        projectId: "project_1",
         title: "Launch checklist",
         priority: "urgent",
         progress: 100,
-        due_on: "2026-07-01",
-        category_id: "cat_delivery",
-        milestone_id: "ms_launch",
+        dueOn: "2026-07-01",
+        categoryId: "cat_delivery",
+        milestoneId: "ms_launch",
         tags: ["launch", "qa"],
       }),
     );
@@ -135,25 +135,25 @@ describe("task use cases", () => {
   it("updates an existing task using validated fields", async () => {
     const existing: Task = {
       id: "task_1",
-      project_id: "project_1",
+      projectId: "project_1",
       title: "Old title",
       description: null,
       status: "todo",
       priority: "medium",
-      assignee_user_id: null,
-      parent_task_id: null,
-      category_id: null,
-      milestone_id: null,
+      assigneeUserId: null,
+      parentTaskId: null,
+      categoryId: null,
+      milestoneId: null,
       tags: [],
-      starts_on: null,
-      due_on: null,
+      startsOn: null,
+      dueOn: null,
       progress: 0,
       source: "app",
-      external_url: null,
-      github_issue_url: null,
-      backlog_issue_url: null,
-      created_at: "2026-06-11T00:00:00.000Z",
-      updated_at: "2026-06-11T00:00:00.000Z",
+      externalUrl: null,
+      githubIssueUrl: null,
+      backlogIssueUrl: null,
+      createdAt: "2026-06-11T00:00:00.000Z",
+      updatedAt: "2026-06-11T00:00:00.000Z",
     };
     const { ports } = createPorts([existing]);
 
@@ -187,25 +187,25 @@ describe("task use cases", () => {
   it("completes a task moved into a done status", async () => {
     const existing = {
       id: "task_1",
-      project_id: "project_1",
+      projectId: "project_1",
       title: "Ship",
       description: null,
       status: "review",
       priority: "medium",
-      assignee_user_id: null,
-      parent_task_id: null,
-      category_id: null,
-      milestone_id: null,
+      assigneeUserId: null,
+      parentTaskId: null,
+      categoryId: null,
+      milestoneId: null,
       tags: [],
-      starts_on: null,
-      due_on: null,
+      startsOn: null,
+      dueOn: null,
       progress: 40,
       source: "app",
-      external_url: null,
-      github_issue_url: null,
-      backlog_issue_url: null,
-      created_at: "2026-06-11T00:00:00.000Z",
-      updated_at: "2026-06-11T00:00:00.000Z",
+      externalUrl: null,
+      githubIssueUrl: null,
+      backlogIssueUrl: null,
+      createdAt: "2026-06-11T00:00:00.000Z",
+      updatedAt: "2026-06-11T00:00:00.000Z",
     } satisfies Task;
     const { ports } = createPorts([existing]);
 
@@ -226,25 +226,25 @@ describe("task use cases", () => {
     const { ports } = createPorts([
       {
         id: "task_1",
-        project_id: "project_1",
+        projectId: "project_1",
         title: "Ship",
         description: null,
         status: "todo",
         priority: "medium",
-        assignee_user_id: null,
-        parent_task_id: null,
-        category_id: null,
-        milestone_id: null,
+        assigneeUserId: null,
+        parentTaskId: null,
+        categoryId: null,
+        milestoneId: null,
         tags: [],
-        starts_on: null,
-        due_on: null,
+        startsOn: null,
+        dueOn: null,
         progress: 0,
         source: "app",
-        external_url: null,
-        github_issue_url: null,
-        backlog_issue_url: null,
-        created_at: "2026-06-11T00:00:00.000Z",
-        updated_at: "2026-06-11T00:00:00.000Z",
+        externalUrl: null,
+        githubIssueUrl: null,
+        backlogIssueUrl: null,
+        createdAt: "2026-06-11T00:00:00.000Z",
+        updatedAt: "2026-06-11T00:00:00.000Z",
       },
     ]);
     await expect(updateTaskUseCase("task_1", { status: "nope" }, ports)).rejects.toMatchObject({
@@ -285,7 +285,7 @@ describe("task use cases", () => {
   });
 
   it("creates a child task when the parent belongs to the same project", async () => {
-    const parent = taskFixture({ id: "task_parent", project_id: "project_1" });
+    const parent = taskFixture({ id: "task_parent", projectId: "project_1" });
     const { ports, tasks } = createPorts([parent]);
 
     const task = await createProjectTaskUseCase(
@@ -297,12 +297,12 @@ describe("task use cases", () => {
       ports,
     );
 
-    expect(task.parent_task_id).toBe("task_parent");
-    expect(tasks.get("task_new")?.parent_task_id).toBe("task_parent");
+    expect(task.parentTaskId).toBe("task_parent");
+    expect(tasks.get("task_new")?.parentTaskId).toBe("task_parent");
   });
 
   it("rejects a parent task from another project", async () => {
-    const otherProjectParent = taskFixture({ id: "task_other", project_id: "project_2" });
+    const otherProjectParent = taskFixture({ id: "task_other", projectId: "project_2" });
     const { ports } = createPorts([otherProjectParent]);
 
     await expect(
@@ -318,9 +318,9 @@ describe("task use cases", () => {
   });
 
   it("rejects nesting deeper than three levels", async () => {
-    const root = taskFixture({ id: "task_root", project_id: "project_1" });
-    const child = taskFixture({ id: "task_child", project_id: "project_1", parent_task_id: "task_root" });
-    const grandchild = taskFixture({ id: "task_grandchild", project_id: "project_1", parent_task_id: "task_child" });
+    const root = taskFixture({ id: "task_root", projectId: "project_1" });
+    const child = taskFixture({ id: "task_child", projectId: "project_1", parentTaskId: "task_root" });
+    const grandchild = taskFixture({ id: "task_grandchild", projectId: "project_1", parentTaskId: "task_child" });
     const { ports } = createPorts([root, child, grandchild]);
 
     await expect(
@@ -336,8 +336,8 @@ describe("task use cases", () => {
   });
 
   it("rejects moving a task under one of its descendants", async () => {
-    const root = taskFixture({ id: "task_root", project_id: "project_1" });
-    const child = taskFixture({ id: "task_child", project_id: "project_1", parent_task_id: "task_root" });
+    const root = taskFixture({ id: "task_root", projectId: "project_1" });
+    const child = taskFixture({ id: "task_child", projectId: "project_1", parentTaskId: "task_root" });
     const { ports } = createPorts([root, child]);
 
     await expect(updateTaskUseCase("task_root", { parentTaskId: "task_child" }, ports)).rejects.toEqual(
@@ -346,17 +346,17 @@ describe("task use cases", () => {
   });
 
   it("clears a parent task when updated with null", async () => {
-    const root = taskFixture({ id: "task_root", project_id: "project_1" });
-    const child = taskFixture({ id: "task_child", project_id: "project_1", parent_task_id: "task_root" });
+    const root = taskFixture({ id: "task_root", projectId: "project_1" });
+    const child = taskFixture({ id: "task_child", projectId: "project_1", parentTaskId: "task_root" });
     const { ports } = createPorts([root, child]);
 
     const updated = await updateTaskUseCase("task_child", { parentTaskId: null }, ports);
 
-    expect(updated.parent_task_id).toBeNull();
+    expect(updated.parentTaskId).toBeNull();
   });
 
   it("updates taxonomy metadata independently from task hierarchy", async () => {
-    const existing = taskFixture({ id: "task_1", project_id: "project_1" });
+    const existing = taskFixture({ id: "task_1", projectId: "project_1" });
     const { ports } = createPorts([existing]);
 
     const updated = await updateTaskUseCase(
@@ -372,9 +372,9 @@ describe("task use cases", () => {
 
     expect(updated).toEqual(
       expect.objectContaining({
-        category_id: "cat_product",
-        assignee_user_id: "usr_owner",
-        milestone_id: "ms_beta",
+        categoryId: "cat_product",
+        assigneeUserId: "usr_owner",
+        milestoneId: "ms_beta",
         tags: ["frontend", "qa"],
       }),
     );
@@ -384,25 +384,25 @@ describe("task use cases", () => {
 function taskFixture(overrides: Partial<Task> = {}): Task {
   return {
     id: "task_1",
-    project_id: "project_1",
+    projectId: "project_1",
     title: "Task",
     description: null,
     status: "todo",
     priority: "medium",
-    assignee_user_id: null,
-    parent_task_id: null,
-    category_id: null,
-    milestone_id: null,
+    assigneeUserId: null,
+    parentTaskId: null,
+    categoryId: null,
+    milestoneId: null,
     tags: [],
-    starts_on: null,
-    due_on: null,
+    startsOn: null,
+    dueOn: null,
     progress: 0,
     source: "app",
-    external_url: null,
-    github_issue_url: null,
-    backlog_issue_url: null,
-    created_at: "2026-06-11T00:00:00.000Z",
-    updated_at: "2026-06-11T00:00:00.000Z",
+    externalUrl: null,
+    githubIssueUrl: null,
+    backlogIssueUrl: null,
+    createdAt: "2026-06-11T00:00:00.000Z",
+    updatedAt: "2026-06-11T00:00:00.000Z",
     ...overrides,
   };
 }
@@ -423,7 +423,7 @@ describe("task taxonomy isolation", () => {
 
 describe("task status on update", () => {
   it("keeps the status when an update does not name one", async () => {
-    const { ports, tasks } = createPorts([taskFixture({ id: "task_1", project_id: "project_1", status: "review" })]);
+    const { ports, tasks } = createPorts([taskFixture({ id: "task_1", projectId: "project_1", status: "review" })]);
 
     await updateTaskUseCase("task_1", { title: "Renamed" }, ports);
 

@@ -41,7 +41,7 @@ function createPorts(
     tasks: {
       create: vi.fn(async (input) => {
         tasks.push(input);
-        return { id: "tsk_new", project_id: input.projectId, title: input.title } as Task;
+        return { id: "tsk_new", projectId: input.projectId, title: input.title } as Task;
       }),
       find: vi.fn(async () => null),
       createdBy: vi.fn(async () => null),
@@ -336,18 +336,18 @@ describe("handleGenericWebhookUseCase", () => {
       async () =>
         ({
           id: "tsk_1",
-          task_key: "SUP-1",
-          created_at: "2026-06-11T00:00:00.000Z",
+          taskKey: "SUP-1",
+          createdAt: "2026-06-11T00:00:00.000Z",
           title: "Renamed later",
           description: "Internal notes",
-          assignee_name: "Mia",
+          assigneeName: "Mia",
         }) as unknown as Task,
     );
     const result = await send(ports, { title: "x" }, "order-1");
     expect(result).toEqual({
       accepted: true,
       duplicate: true,
-      task: { id: "tsk_1", task_key: "SUP-1", created_at: "2026-06-11T00:00:00.000Z" },
+      task: { id: "tsk_1", taskKey: "SUP-1", createdAt: "2026-06-11T00:00:00.000Z" },
     });
     expect(ports.tasks.create).not.toHaveBeenCalled();
   });
@@ -358,7 +358,7 @@ describe("handleGenericWebhookUseCase", () => {
       throw new Error("follow-up failed");
     });
     ports.tasks.createdBy = vi.fn(async () => "tsk_written");
-    ports.tasks.find = vi.fn(async () => ({ id: "tsk_written", task_key: "SUP-2" }) as Task);
+    ports.tasks.find = vi.fn(async () => ({ id: "tsk_written", taskKey: "SUP-2" }) as Task);
     const result = await send(ports, { title: "x" }, "order-2");
     expect(result).toMatchObject({ accepted: true, duplicate: false, task: { id: "tsk_written" } });
     expect(ports.tasks.createdBy).toHaveBeenCalledWith("id_1", "project_1");

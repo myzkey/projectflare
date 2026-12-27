@@ -29,7 +29,7 @@ export async function runTaskFollowUpsUseCase(
       { id: `${id}_project` },
     );
   }
-  const assigneeUserId = assigned ? (assigned.new_value as string | null) : created ? task.assignee_user_id : null;
+  const assigneeUserId = assigned ? (assigned.new_value as string | null) : created ? task.assigneeUserId : null;
   const assignedId = `${id}_assigned`;
   // Told once, unless they assigned it themselves.
   if (assigneeUserId && !(await ports.inbox.exists(assignedId))) {

@@ -1,4 +1,4 @@
-import { type Integer, parseInteger } from "./values";
+import { type CalendarDate, type Integer, parseInteger } from "./values";
 
 export type TaskStatus = string;
 
@@ -60,49 +60,82 @@ export function isOpenTaskIn(task: { status: TaskStatus }, statuses: readonly (T
   return isOpenTask(statuses.find((status) => status.id === task.status) ?? null);
 }
 
+/**
+ * A task as the domain sees it: plain values, real booleans and dates as CalendarDate, independent of how a database
+ * stores it (the repositories map their rows to it) or how HTTP and MCP show it (a presenter gives today's JSON).
+ *
+ * The fields marked "read with the task" come from what the task points at (its status, assignee, category,
+ * milestone): a repository fills them when it reads a task (null when the thing pointed at is gone), a task made by
+ * `createTask` and not yet read back leaves them out (undefined).
+ */
 export type Task = {
   id: string;
-  project_id: string;
+  projectId: string;
   title: string;
-  /** Null in a project's task list (see description_excerpt): only a task read on its own carries it. */
+  /** Null in a project's task list (see descriptionExcerpt): only a task read on its own carries it. */
   description: string | null;
   /** In a project's task list: the start of the description (taskDescriptionExcerptLength characters), or null. */
-  description_excerpt?: string | null;
+  descriptionExcerpt?: string | null;
   status: TaskStatus;
-  status_name?: string | null;
-  status_color?: string | null;
-  status_position?: number | null;
-  status_is_done?: number | null;
-  status_is_archived?: number | null;
+  /** Read with the task: its status as the project defines it (null: the project no longer has the status). */
+  statusName?: string | null;
+  statusColor?: string | null;
+  statusPosition?: number | null;
+  statusIsDone?: boolean | null;
+  statusIsArchived?: boolean | null;
   priority: TaskPriority;
-  assignee_user_id: string | null;
-  assignee_name?: string | null;
-  parent_task_id: string | null;
-  category_id: string | null;
-  category_name?: string | null;
-  category_color?: string | null;
-  milestone_id: string | null;
-  milestone_name?: string | null;
-  milestone_due_on?: string | null;
+  assigneeUserId: string | null;
+  /** Read with the task. */
+  assigneeName?: string | null;
+  parentTaskId: string | null;
+  categoryId: string | null;
+  /** Read with the task. */
+  categoryName?: string | null;
+  categoryColor?: string | null;
+  milestoneId: string | null;
+  /** Read with the task. */
+  milestoneName?: string | null;
+  milestoneDueOn?: CalendarDate | null;
   tags: string[];
-  starts_on: string | null;
-  due_on: string | null;
+  startsOn: CalendarDate | null;
+  dueOn: CalendarDate | null;
   progress: number;
   source: string | null;
-  external_url: string | null;
-  github_issue_url: string | null;
-  backlog_issue_url: string | null;
-  created_at: string;
-  updated_at: string;
+  externalUrl: string | null;
+  githubIssueUrl: string | null;
+  backlogIssueUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
   /** When it last entered a done status. */
-  completed_at?: string | null;
-  /** Its number within the project, counted from 1 (see task_key). */
+  completedAt?: string | null;
+  /** Its number within the project, counted from 1 (see taskKey). */
   number?: number | null;
   /** Raised by every update; an update applies only to the version it read (optimistic concurrency). */
   version?: number;
   /** The project's key and the task's number, e.g. "PF-142": how people refer to it. */
-  task_key?: string | null;
+  taskKey?: string | null;
 };
+
+/**
+ * The task's fields under the names history events, automation conditions and notification templates use (stored in
+ * rules and events, so they stay as they are): the Task property each one is.
+ */
+export const taskFieldKeys = {
+  id: "id",
+  title: "title",
+  description: "description",
+  status: "status",
+  priority: "priority",
+  assignee_user_id: "assigneeUserId",
+  starts_on: "startsOn",
+  due_on: "dueOn",
+  progress: "progress",
+  parent_task_id: "parentTaskId",
+  category_id: "categoryId",
+  milestone_id: "milestoneId",
+  tags: "tags",
+} as const satisfies Record<string, keyof Task>;
+export type TaskFieldName = keyof typeof taskFieldKeys;
 
 /** The highest version a task reaches: a PostgreSQL integer column's limit. */
 export const maxTaskVersion = 2_147_483_647;
@@ -139,8 +172,8 @@ export function createTask(input: {
   categoryId?: string | null;
   milestoneId?: string | null;
   tags?: unknown;
-  startsOn?: string | null;
-  dueOn?: string | null;
+  startsOn?: CalendarDate | "" | null;
+  dueOn?: CalendarDate | "" | null;
   progress?: number | null;
   source?: string | null;
   externalUrl?: string | null;
@@ -150,25 +183,25 @@ export function createTask(input: {
 }): Task {
   return {
     id: input.id,
-    project_id: input.projectId,
+    projectId: input.projectId,
     title: input.title?.trim() || "Untitled task",
     description: input.description || null,
     status: input.status || "todo",
     priority: normalizePriority(input.priority),
-    assignee_user_id: input.assigneeUserId || null,
-    parent_task_id: input.parentTaskId || null,
-    category_id: input.categoryId || null,
-    milestone_id: input.milestoneId || null,
+    assigneeUserId: input.assigneeUserId || null,
+    parentTaskId: input.parentTaskId || null,
+    categoryId: input.categoryId || null,
+    milestoneId: input.milestoneId || null,
     tags: normalizeTags(input.tags),
-    starts_on: input.startsOn || null,
-    due_on: input.dueOn || null,
+    startsOn: input.startsOn || null,
+    dueOn: input.dueOn || null,
     progress: clamp(input.progress ?? 0, 0, 100),
     source: input.source || "app",
-    external_url: input.externalUrl || null,
-    github_issue_url: input.githubIssueUrl || null,
-    backlog_issue_url: input.backlogIssueUrl || null,
-    created_at: input.now,
-    updated_at: input.now,
+    externalUrl: input.externalUrl || null,
+    githubIssueUrl: input.githubIssueUrl || null,
+    backlogIssueUrl: input.backlogIssueUrl || null,
+    createdAt: input.now,
+    updatedAt: input.now,
   };
 }
 

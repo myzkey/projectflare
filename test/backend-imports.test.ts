@@ -152,3 +152,51 @@ describe("the demo's adapters", () => {
     expect(askers).toEqual([]);
   });
 });
+
+// The task aggregate in core is the domain's, not the database's: its entity and the ports that carry it import
+// nothing from outside core (not even a type: no schema, row type or Kysely), and its fields are named as the domain
+// names them, not after columns (snake_case, which the repositories' mapper and the presenter translate).
+const taskAggregate = [
+  "packages/core/src/domain/task.ts",
+  "packages/core/src/domain/task-history.ts",
+  "packages/core/src/ports/tasks.ts",
+  "packages/core/src/ports/task-flow.ts",
+  "packages/core/src/ports/task-import.ts",
+  "packages/core/src/ports/generic-webhook.ts",
+  "packages/core/src/application/usecases/manage-tasks.ts",
+  "packages/core/src/application/usecases/task-flow.ts",
+].map((file) => join(repo, file));
+
+/** The field names of an object type declared as `export type <name> = { ... };` in the text. */
+function fieldsOf(text: string, type: string): string[] {
+  const start = text.indexOf(`export type ${type} = {`);
+  if (start < 0) throw new Error(`${type} not found`);
+  const body = text.slice(start, text.indexOf("\n};", start));
+  return [...body.matchAll(/^ {2}(\w+)\??:/gm)].map((match) => match[1] as string);
+}
+
+describe("the task aggregate in core", () => {
+  it("imports nothing from outside core, not even a type", () => {
+    const outside = taskAggregate.flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(/(?:^|\n)\s*(?:import|export)[^;]*?from\s+"([^"]+)"/g)]
+        .map((match) => match[1] as string)
+        .filter((target) => {
+          const resolved = resolveImport(file, target);
+          return resolved ? !resolved.includes("packages/core/src/") : !target.startsWith("node:");
+        })
+        .map((target) => `${name(file)} -> ${target}`),
+    );
+    expect(outside).toEqual([]);
+  });
+
+  it("names the task's fields as the domain does, not after columns", () => {
+    const task = readFileSync(join(repo, "packages/core/src/domain/task.ts"), "utf8");
+    const ports = readFileSync(join(repo, "packages/core/src/ports/tasks.ts"), "utf8");
+    const fields = [
+      ...fieldsOf(task, "Task").map((field) => `Task.${field}`),
+      ...fieldsOf(ports, "TaskUpdatePatch").map((field) => `TaskUpdatePatch.${field}`),
+    ];
+    expect(fields).toContain("Task.projectId");
+    expect(fields.filter((field) => field.includes("_"))).toEqual([]);
+  });
+});

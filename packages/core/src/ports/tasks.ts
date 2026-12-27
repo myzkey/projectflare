@@ -1,7 +1,7 @@
 import type { Task, TaskStatusDefinition } from "../domain/task";
 import type { TaskEvent } from "../domain/task-history";
 import type { TaskSearch } from "../domain/task-query";
-import type { Name, Position } from "../domain/values";
+import type { CalendarDate, Name, Position } from "../domain/values";
 import type { Clock } from "./clock";
 
 export type TaskCreateInput = {
@@ -45,21 +45,22 @@ export type TaskUpdateInput = {
   expectedVersion?: number | null;
 };
 
+/** The task fields an update writes (the use case's names: the repository maps them to its columns). */
 export type TaskUpdatePatch = {
   title: string;
   description: string | null;
   status: Task["status"];
   priority: Task["priority"];
-  assignee_user_id: string | null;
-  starts_on: string | null;
-  due_on: string | null;
+  assigneeUserId: string | null;
+  startsOn: CalendarDate | null;
+  dueOn: CalendarDate | null;
   progress: number;
-  parent_task_id: string | null;
-  category_id: string | null;
-  milestone_id: string | null;
+  parentTaskId: string | null;
+  categoryId: string | null;
+  milestoneId: string | null;
   tags: string[];
   /** Set when the task enters a done status, cleared when it leaves one; undefined keeps it. */
-  completed_at?: string | null;
+  completedAt?: string | null;
 };
 
 /** Which tasks of several projects to list (see listWorkspaceTasksUseCase). */
@@ -78,7 +79,7 @@ export type ProjectTaskFigures = { projectId: string; open: number; overdue: num
 export type TaskRepository = {
   /**
    * The project's tasks in the board's order, at most `maxTasksPerProject`, without their descriptions (null): the
-   * first `taskDescriptionExcerptLength` characters of each are in `description_excerpt`.
+   * first `taskDescriptionExcerptLength` characters of each are in `descriptionExcerpt`.
    */
   listByProjectId(projectId: string): Promise<Task[]>;
   /** The project's tasks that match, in the order of listByProjectId (the database does the filtering). */
@@ -96,7 +97,7 @@ export type TaskRepository = {
   /** How many tasks the project holds (for `maxTasksPerProject`). */
   count(projectId: string): Promise<number>;
   /**
-   * Writes the task (with its `created_at` / `updated_at`, the use case's clock time) and its history events together (one transaction), numbered with the project's next number.
+   * Writes the task (with its `createdAt` / `updatedAt`, the use case's clock time) and its history events together (one transaction), numbered with the project's next number.
    * The write is refused atomically when the project already holds `maxTasksPerProject` tasks (`reason: "limit"`):
    * the use case checks before, and this guard holds when concurrent writes passed that check together.
    * With `guard.treeVersion` (a task made under a parent), written only if the project's tree is still at it
@@ -111,11 +112,11 @@ export type TaskRepository = {
   /**
    * Writes the fields in the patch (and the events) only if the task is still at `guard.version`, and, with
    * `guard.treeVersion`, the project's task tree is still at it. False when either moved on: nothing is written.
-   * `updated_at` is the use case's clock time of the change.
+   * `updatedAt` is the use case's clock time of the change.
    */
   update(
     id: string,
-    patch: Partial<TaskUpdatePatch> & { updated_at: string },
+    patch: Partial<TaskUpdatePatch> & { updatedAt: string },
     events: TaskEvent[],
     guard: { version: number; treeVersion?: number },
   ): Promise<boolean>;

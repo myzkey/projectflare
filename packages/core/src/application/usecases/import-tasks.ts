@@ -145,8 +145,8 @@ export async function importTasksUseCase(
   const memberIds = new Set(members.map((member) => member.user_id));
   const categoryIds = new Set(categories.map((category) => category.id));
   const milestoneIds = new Set(milestones.map((milestone) => milestone.id));
-  const keys = new Set(existing.map((task) => importName(task.task_key ?? "")).filter(Boolean));
-  const seen = new Set(existing.map((task) => duplicateKey(task.title, task.due_on)));
+  const keys = new Set(existing.map((task) => importName(task.taskKey ?? "")).filter(Boolean));
+  const seen = new Set(existing.map((task) => duplicateKey(task.title, task.dueOn)));
 
   // Names the project has no category or milestone for, by `nameKey`: one is made for each, however many rows.
   const newCategories = new Map<string, Name>();
@@ -292,7 +292,7 @@ export async function importTasksUseCase(
       milestoneId: values.milestoneId ?? (milestoneName ? (milestoneIdOf.get(nameKey(milestoneName)) ?? null) : null),
       now,
     });
-    if (doneStatuses.has(task.status)) task.completed_at = task.created_at;
+    if (doneStatuses.has(task.status)) task.completedAt = task.createdAt;
     const events = taskEventsFor(
       task,
       [{ field: "created", oldValue: null, newValue: { title: task.title, status: task.status } }],

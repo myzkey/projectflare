@@ -1,7 +1,7 @@
 import { ApplicationError } from "./errors";
 import { checkDate } from "./input-checks";
 import { hasTooLongTag, splitTags, taskTagLimits } from "./task";
-import { maxIdLength, parseDateRange, parseHttpUrl, parseText } from "./values";
+import { type CalendarDate, maxIdLength, parseDateRange, parseHttpUrl, parseText } from "./values";
 
 export { checkDate } from "./input-checks";
 
@@ -54,6 +54,12 @@ type TaskValues = {
   backlogIssueUrl?: unknown;
 };
 
+/** The dates of checked task values: a CalendarDate, or what was sent for none (left out, null or ""). */
+type CheckedTaskDates<T extends TaskValues> = {
+  startsOn: CalendarDate | Extract<T["startsOn"], undefined | null | "">;
+  dueOn: CalendarDate | Extract<T["dueOn"], undefined | null | "">;
+};
+
 /** Task fields that link to elsewhere: http(s) URLs only, as they are shown as links. */
 const taskUrlFields = ["externalUrl", "githubIssueUrl", "backlogIssueUrl"] as const;
 
@@ -65,7 +71,7 @@ const taskUrlFields = ["externalUrl", "githubIssueUrl", "backlogIssueUrl"] as co
  * https), `invalid_priority`, `invalid_progress` (not a number from 0 to 100), `invalid_date` (not a date that exists),
  * `due_before_start` (both dates sent, the start after the due date).
  */
-export function checkTaskValues<T extends TaskValues>(input: T): T {
+export function checkTaskValues<T extends TaskValues>(input: T): T & CheckedTaskDates<T> {
   const fail = (code: string, field: string): never => {
     throw new ApplicationError(code, 400, { field });
   };
