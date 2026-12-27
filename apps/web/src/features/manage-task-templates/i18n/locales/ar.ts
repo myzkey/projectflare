@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageTaskTemplatesJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "ar">;
+export default {
+  title: "القوالب",
+  description:
+    "قيم بدئية للمهام التي تنشئها كثيرًا. عند اختيارها أعلى نموذج المهمة الجديدة، تملأ العنوان والوصف والأولوية والفئة والوسوم.",
+  empty: "لا توجد قوالب بعد.",
+  add: "إضافة قالب",
+  edit: "تعديل {{name}}",
+  editTitle: "تعديل القالب",
+  newTitle: "قالب جديد",
+  fromTaskTitle: "حفظ كقالب",
+  name: "اسم القالب",
+  namePlaceholder: "مثال: بلاغ عن خلل",
+  taskTitle: "عنوان المهمة المبدئي",
+  descriptionField: "الوصف",
+  priority: "الأولوية",
+  noPriority: "غير محدد",
+  category: "الفئة",
+  noCategory: "غير محدد",
+  tags: "الوسوم",
+  save: "حفظ",
+  saved: "تم حفظ القالب «{{name}}»",
+  moveUp: "نقل {{name}} لأعلى",
+  moveDown: "نقل {{name}} لأسفل",
+  drag: "اسحب {{name}} لإعادة الترتيب",
+  remove: "حذف {{name}}",
+  removeConfirm: "اضغط مرة أخرى للحذف. تبقى المهام المنشأة منه كما هي.",
+  readOnly: "لا يمكن إلا للمحررين ومن فوقهم تغيير القوالب.",
+  summary: {
+    priority: "الأولوية: {{value}}",
+    category: "الفئة: {{value}}",
+    tags: "الوسوم: {{value}}",
+  },
+  errors: {
+    template_name_required: "أدخل اسم القالب.",
+    template_name_too_long: "اجعل اسم القالب 60 حرفًا على الأكثر.",
+    template_title_too_long: "اجعل عنوان المهمة 200 حرف على الأكثر.",
+    template_too_many_tags: "حتى 20 وسمًا.",
+    template_tag_too_long: "اجعل كل وسم 50 حرفًا على الأكثر.",
+    category_not_found: "لم تعد هذه الفئة موجودة.",
+    failed: "تعذّر الحفظ.",
+  },
+} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "ar">;

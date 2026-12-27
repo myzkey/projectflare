@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { myTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof myTasksJa, "ar">;
+export default {
+  title: "مهامي",
+  view: "التجميع حسب",
+  byDue: "تاريخ الاستحقاق",
+  byProject: "المشروع",
+  assignee: "المسؤول",
+  me: "أنا",
+  anyone: "أي شخص",
+  status: "الحالة",
+  open: "مفتوحة",
+  all: "الكل",
+  project: "المشروع",
+  allProjects: "جميع المشاريع",
+  count: "{{count}} مهمة",
+  filters: "عوامل التصفية",
+  close: "إغلاق",
+  showResults: "عرض المهام ({{count}})",
+  tasksUnit: "مهام",
+  summary: "الوضع الحالي",
+  kpi: {
+    overdue: "متأخرة",
+    today: "مستحقة اليوم",
+    week: "مستحقة هذا الأسبوع",
+    noDate: "بلا تاريخ استحقاق",
+  },
+  weekTitle: "هذا الأسبوع",
+  weekDay: "{{weekday}} {{date}}: {{count}} مستحقة",
+  complete: "وضع علامة كمنجزة: {{title}}",
+  reopen: "وضع علامة كغير منجزة: {{title}}",
+  showMore: "عرض {{count}} أخرى",
+  empty: "لا توجد مهام مطابقة.",
+  emptyMine: "لا توجد مهام مفتوحة مسندة إليك.",
+  truncated: "المهام كثيرة جدًا لعرضها دفعة واحدة. ضيّق النتائج حسب المسؤول أو المشروع.",
+  group: {
+    overdue: "متأخرة",
+    today: "اليوم",
+    week: "هذا الأسبوع",
+    later: "لاحقًا",
+    noDate: "بلا تاريخ استحقاق",
+    done: "تم",
+  },
+} satisfies LocaleTranslation<typeof myTasksJa, "ar">;

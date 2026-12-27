@@ -1,4 +1,32 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { onboardingJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof onboardingJa, "ar">;
+export default {
+  checklistTitle: "البدء",
+  checklistProgress: "اكتمل {{done}} من {{total}}",
+  hideChecklist: "إخفاء",
+  done: "تم",
+  sampleTitle: "إزالة المشروع التجريبي",
+  sampleHelp: "«{{name}}» موجود لتجربة الأشياء. أزله مع مهامه والويكي الخاص به عندما لا تعود بحاجة إليه.",
+  removeSample: "إزالة",
+  removeSampleConfirm: "سيؤدي هذا إلى إزالة «{{name}}» مع مهامه والويكي والملفات. لا يمكن التراجع عن ذلك.",
+  removeSampleConfirmButton: "إزالة",
+  cancel: "إلغاء",
+  sampleRemoved: "تمت إزالة المشروع التجريبي.",
+  projectTitle: "أنشئ مشروعك الأول",
+  projectHelp: "المكان الذي يجتمع فيه عمل فريقك. يكفي اسم للبدء.",
+  createProject: "إنشاء",
+  inviteTitle: "ادعُ فريقك",
+  inviteHelp: "ادعُ الأشخاص عبر البريد الإلكتروني. إذا تعذّر إرسال البريد، يمكنك مشاركة رابط الدعوة بدلًا من ذلك.",
+  invite: "دعوة",
+  updatesTitle: "استعد للتحديثات",
+  updatesHelp: "سجّل Deploy Hook مرة واحدة، ويمكن بعدها تثبيت الإصدارات الجديدة من شاشة الإدارة.",
+  openUpdates: "فتح الإعدادات",
+  welcomeTitle: "مرحبًا بك في {{workspace}}",
+  welcomeHelp: "ثلاثة أماكن للبدء بعمل فريقك في ProjectFlare:",
+  welcomeMyTasks: "مهامي: المهام المسندة إليك، الأقرب استحقاقًا أولًا.",
+  welcomeMentions: "الإشعارات: الإشارات (@) والإسنادات. اكتب «@الاسم» في تعليق لإبلاغ شخص ما.",
+  welcomeProfile: "الإعدادات الشخصية: اسمك المعروض ولغتك.",
+  openProfile: "فتح الإعدادات الشخصية",
+  start: "ابدأ",
+} satisfies LocaleTranslation<typeof onboardingJa, "ar">;

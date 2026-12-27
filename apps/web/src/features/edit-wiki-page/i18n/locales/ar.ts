@@ -1,4 +1,37 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { wikiTemplatesJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof wikiTemplatesJa, "ar">;
+export default {
+  label: "القالب",
+  blank: "فارغ",
+  minutes: {
+    name: "محضر اجتماع",
+    title: "محضر اجتماع {{date}}",
+    body: "## الموعد والحضور\n\n- التاريخ: {{date}}\n- الحضور:\n\n## جدول الأعمال\n\n1. \n\n## القرارات\n\n- \n\n## الإجراءات\n\n- [ ] المسؤول: الموعد النهائي:\n\n## ملاحظات\n\n",
+  },
+  adr: {
+    name: "ADR (سجل قرار)",
+    title: "ADR: ",
+    body: "## الحالة\n\nمقترح ({{date}})\n\n## السياق\n\nما المشكلة، ولماذا تحتاج إلى قرار الآن.\n\n## القرار\n\nما الذي سنفعله.\n\n## الخيارات التي دُرست\n\n- الخيار أ:\n- الخيار ب:\n\n## العواقب\n\nما الذي سيتحسن، وما الذي سيسوء، ومتى نعيد النظر في هذا.\n",
+  },
+  procedure: {
+    name: "إجراء عمل",
+    title: "طريقة: ",
+    body: "## الغرض\n\nما الذي ينجزه هذا الإجراء.\n\n## لمن وما الذي تحتاجه\n\n- لمن:\n- الصلاحيات والأدوات:\n\n## الخطوات\n\n1. \n2. \n3. \n\n## التحقق\n\nكيف تعرف أنه نجح.\n\n## إذا حدث خطأ\n\n- \n",
+  },
+  retrospective: {
+    name: "مراجعة استعادية",
+    title: "مراجعة استعادية {{date}}",
+    body: "## الفترة\n\n\n## ما سار جيدًا\n\n- \n\n## ما لم يسر جيدًا\n\n- \n\n## ما سنجربه لاحقًا\n\n- [ ] \n",
+  },
+  spec: {
+    name: "مواصفات",
+    title: "مواصفات: ",
+    body: "## الملخص\n\nما الذي نبنيه، في جملة واحدة.\n\n## الخلفية والأهداف\n\n\n## المتطلبات\n\n- \n\n## خارج النطاق\n\n- \n\n## الشاشات وAPI\n\n\n## معايير القبول\n\n- [ ] \n\n## أسئلة مفتوحة\n\n- \n",
+  },
+  incident: {
+    name: "تقرير حادثة",
+    title: "حادثة {{date}}: ",
+    body: "## الملخص\n\nماذا حدث ومن تأثر.\n\n## التسلسل الزمني\n\n- {{date}} hh:mm البدء\n- hh:mm الاكتشاف\n- hh:mm الحل\n\n## السبب\n\n\n## الاستجابة\n\n\n## منع التكرار\n\n- [ ] \n",
+  },
+} satisfies LocaleTranslation<typeof wikiTemplatesJa, "ar">;

@@ -1,4 +1,35 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageApiTokensJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageApiTokensJa, "ar">;
+export default {
+  title: "رموز API (Remote MCP)",
+  help: "تتيح الرموز لوكلاء الذكاء الاصطناعي العمل في ProjectFlare عبر MCP. يعمل الرمز باسمك ولا يملك أبدًا صلاحيات أكثر من صلاحياتك.",
+  endpoint: "نقطة نهاية MCP",
+  name: "الاسم",
+  namePlaceholder: "مثال: Claude على حاسوبي المحمول",
+  access: "الصلاحية",
+  accessRead: "قراءة فقط",
+  accessWrite: "قراءة وكتابة",
+  projects: "المشاريع",
+  allProjects: "جميع المشاريع",
+  expiresIn: "تنتهي صلاحيته بعد",
+  days: "{{count}} يوم",
+  create: "إنشاء رمز",
+  createdTitle: "رمز جديد",
+  createdHelp: "هذه هي المرة الوحيدة التي يُعرض فيها الرمز. احفظه في مكان آمن.",
+  configLabel: "إعداد عميل MCP",
+  copy: "نسخ",
+  copied: "تم النسخ.",
+  done: "تم",
+  empty: "ليست لديك رموز.",
+  expires: "حتى {{date}}",
+  lastUsed: "آخر استخدام {{date}}",
+  neverUsed: "لم يُستخدم قط",
+  revoked: "ملغى",
+  expired: "منتهي الصلاحية",
+  revoke: "إلغاء",
+  revokeConfirm: "إلغاء «{{name}}»؟ سيتوقف الوكلاء الذين يستخدمونه عن العمل.",
+  revokedMessage: "تم إلغاء الرمز.",
+  invalidName: "أدخل اسمًا.",
+  selectProjects: "اختر مشروعًا واحدًا على الأقل.",
+} satisfies LocaleTranslation<typeof manageApiTokensJa, "ar">;

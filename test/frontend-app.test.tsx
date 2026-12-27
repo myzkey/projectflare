@@ -243,7 +243,7 @@ const people = {
 function switchProject(name: string) {
   const list = screen
     .getAllByRole("navigation")
-    .find((nav) => /^(Projects|プロジェクト)$/.test(nav.getAttribute("aria-label") ?? ""));
+    .find((nav) => /^(Projects|プロジェクト|المشاريع)$/.test(nav.getAttribute("aria-label") ?? ""));
   if (!list) throw new Error("no project list");
   fireEvent.click(within(list).getByRole("button", { name: new RegExp(`^${name}`) }));
 }

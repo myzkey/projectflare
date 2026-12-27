@@ -1,4 +1,37 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { overviewJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof overviewJa, "ar">;
+export default {
+  overdue: "متأخرة",
+  daysLeft: "{{date}} · متبقٍّ {{count}} يوم",
+  dueToday: "{{date}} · اليوم",
+  milestones: "المعالم",
+  openMilestoneTasks: "عرض مهامه",
+  toGantt: "جانت",
+  byStatus: "حسب الحالة",
+  byMember: "حسب العضو",
+  member: "العضو",
+  openTasks: "مفتوحة",
+  share: "الحصة من المفتوحة",
+  unassigned: "غير مُسند",
+  noTasks: "لا توجد مهام بعد.",
+  about: "حول هذا المشروع",
+  period: "التواريخ",
+  members: "الأعضاء",
+  noDescription: "لا يوجد وصف بعد.",
+  dueSoon: "تستحق قريبًا",
+  emptyDueSoon: "لا شيء متأخر أو يستحق قريبًا.",
+  flowMetrics: "مقاييس التدفق",
+  noMilestones: "لا توجد معالم بعد.",
+  noMilestonesHint: "اجعل الإصدارات والنقاط الأخرى معالم لترى مدى تقدّمها هنا.",
+  setMilestones: "تعيين المعالم",
+  editLayout: "تعديل التخطيط",
+  arrangeHelp:
+    "اسحب البطاقات أو استخدم الأسهم لإعادة ترتيبها، والعين لإخفاء إحداها. التخطيط خاص بك وحدك ويُطبَّق على كل المشاريع.",
+  resetLayout: "إعادة تعيين",
+  doneEditing: "تم",
+  moveUp: "نقل لأعلى",
+  moveDown: "نقل لأسفل",
+  hide: "إخفاء",
+  show: "إظهار",
+} satisfies LocaleTranslation<typeof overviewJa, "ar">;
