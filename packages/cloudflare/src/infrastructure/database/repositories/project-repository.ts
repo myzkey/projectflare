@@ -6,6 +6,22 @@ import type { Env } from "../../cloudflare/env";
 import { createLimitPorts } from "./instance-settings-repository";
 import { systemClock } from "../../clock";
 
+/** The organization a project belongs to, or null when it does not exist (or nothing is stored). */
+export async function projectWorkspaceId(env: Env, projectId: string) {
+  if (!hasDatabase(env)) return null;
+  const row = await database(env)
+    .db.selectFrom("projects")
+    .select("workspace_id")
+    .where("id", "=", projectId)
+    .executeTakeFirst();
+  return row?.workspace_id ?? null;
+}
+
+/** Which organization a project belongs to, for callers that only need that. */
+export function createProjectScopeRepository(env: Env) {
+  return { workspaceOfProject: (projectId: string) => projectWorkspaceId(env, projectId) };
+}
+
 export function createProjectUseCasePorts(env: Env): ProjectUseCasePorts {
   return {
     ids: { create: () => crypto.randomUUID() },

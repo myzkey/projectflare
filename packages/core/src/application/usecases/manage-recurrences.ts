@@ -54,6 +54,11 @@ export async function listRecurrenceRunsUseCase(
   return ports.recurrences.listRuns(input.recurrenceId, recurrenceLimits.runs);
 }
 
+/** The recurrence that made a task (its details show "From recurrence: <template>"), or null. */
+export function recurrenceOfTaskUseCase(taskId: string, ports: Pick<RecurrenceUseCasePorts, "recurrences">) {
+  return ports.recurrences.findByTask(taskId);
+}
+
 /** A new recurrence: its first run is the first occurrence still ahead (one in the past is not made). */
 export async function createRecurrenceUseCase(
   input: { projectId: string; userId: string | null } & RecurrenceInput,

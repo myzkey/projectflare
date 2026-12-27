@@ -178,6 +178,18 @@ export type WebhookEventSummary = Pick<
   "id" | "source" | "event_type" | "status" | "error" | "task_id" | "created_at" | "processed_at"
 >;
 
+/**
+ * What a project's GitHub activity list shows of each event. Not the payload: the raw delivery holds repository
+ * content (code, commit e-mails) that the project's viewers may not see.
+ */
+export type GitHubEventSummary = Pick<
+  WebhookEvent,
+  "id" | "project_id" | "source" | "event_type" | "status" | "created_at" | "processed_at"
+>;
+
+/** How many of a project's latest GitHub events its activity list shows. */
+export const gitHubEventListLimit = 20;
+
 /** An event to keep: once per `externalId` within its source and scope (none: always a new one). */
 export type NewWebhookEvent = {
   id: string;

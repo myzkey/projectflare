@@ -71,7 +71,12 @@ export type RecurrenceRepository = {
   advance(id: string, expected: string | null, nextRunAt: string | null, now: string): Promise<void>;
   /** The task the latest created run made, if any. */
   lastCreatedTaskId(recurrenceId: string): Promise<string | null>;
+  /** The recurrence whose run made the task, with its template's name and the occurrence; null for any other task. */
+  findByTask(taskId: string): Promise<TaskRecurrenceOrigin | null>;
 };
+
+/** Where a task made by a recurrence came from, for its details ("From recurrence: <template>"). */
+export type TaskRecurrenceOrigin = { id: string; template_name: string | null; occurrence_date: string };
 
 export type RecurrenceUseCasePorts = {
   recurrences: RecurrenceRepository;

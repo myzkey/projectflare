@@ -42,6 +42,7 @@ import {
   listWebhookEndpointsUseCase,
 } from "@projectflare/core/application/usecases/manage-webhook-endpoints";
 import {
+  listGitHubEventsUseCase,
   listWebhookEventsUseCase,
   processGitHubEventUseCase,
   purgeWebhookEventsUseCase,
@@ -81,9 +82,9 @@ import { inboxRoutes } from "./inbox-routes";
 import { createAttachmentUseCasePorts } from "../../infrastructure/database/repositories/attachment-repository";
 import { createGenericWebhookPorts } from "../../infrastructure/database/repositories/generic-webhook-adapter";
 import {
+  createGitHubLinkedProjectRepository,
   createGitHubRepositoryUseCasePorts,
-  findGitHubWebhookTarget,
-  findProjectIdForGitHubRepository,
+  createGitHubWebhookTargetRepository,
 } from "../../infrastructure/database/repositories/github-repository";
 import { createGitHubSyncPorts } from "../../infrastructure/database/repositories/github-sync-adapter";
 import { createNotificationUseCasePorts } from "../../infrastructure/database/repositories/notification-repository";
@@ -172,7 +173,6 @@ import { onboardingRoutes } from "./onboarding-routes";
 import { announcementRoutes } from "./announcement-routes";
 import { systemUpdateRoutes } from "./system-update-routes";
 import { htmlResponse, json, jsonError } from "./responses";
-import { listGitHubEvents } from "../../infrastructure/database/repositories/lookups";
 import { withAudit } from "./route-audit";
 import { bodyCutOff, maxBodyBytes, withLimitedBody } from "./request-limits";
 import { hasDatabase, withDatabase } from "../../infrastructure/database/database";
@@ -433,7 +433,7 @@ export const coreRoutes = {
     return json(withWebhookUrl(created, url), 201);
   },
   "GET /api/projects/:projectId/github/events": async ({ env, params }) =>
-    json(await listGitHubEvents(env, params.projectId)),
+    json(await listGitHubEventsUseCase(params.projectId, { webhookEvents: createWebhookEventRepository(env) })),
   "GET /api/projects/:projectId/webhook-events": async ({ env, params, url }) =>
     json(
       await listWebhookEventsUseCase(
@@ -1036,7 +1036,7 @@ async function handleGitHubWebhook(request: Request, env: Env, integrationId?: s
   let secret = env.GITHUB_WEBHOOK_SECRET;
   if (integrationId !== undefined) {
     // Checked before the body is read. An unknown URL is answered as a wrong signature: it does not say which exist.
-    const target = await findGitHubWebhookTarget(env, integrationId);
+    const target = await createGitHubWebhookTargetRepository(env).find(integrationId);
     if (!target) return jsonError("invalid_github_signature", 401);
     workspaceId = target.workspaceId;
     secret = target.secret;
@@ -1094,10 +1094,7 @@ function gitHubDeliveryPorts(env: Env): GitHubDeliveryPorts {
   return {
     ids: { create: () => crypto.randomUUID() },
     clock: systemClock,
-    projects: {
-      findIdByRepositoryFullName: async (repositoryFullName, workspaceId) =>
-        hasDatabase(env) ? findProjectIdForGitHubRepository(env, repositoryFullName, workspaceId) : null,
-    },
+    projects: createGitHubLinkedProjectRepository(env),
     webhookEvents: createWebhookEventRepository(env),
     queue: queue
       ? {

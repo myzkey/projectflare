@@ -15,6 +15,7 @@ import {
   stalledRunLimits,
 } from "../../domain/automation";
 import { ApplicationError } from "../../domain/errors";
+import { listLimit } from "../../domain/values";
 import type {
   AutomationBudgetStore,
   AutomationDispatch,
@@ -24,6 +25,14 @@ import type {
   StalledAutomationRuns,
 } from "../../ports/automation";
 import type { AutomationQueueMessage } from "../../ports/queue";
+
+/** A project's latest automation runs, newest first: 50 unless `limit` asks for 1 to 200. */
+export function listAutomationRunsUseCase(
+  input: { projectId: string; limit: unknown },
+  runs: Pick<AutomationRunRecords, "listRuns">,
+) {
+  return runs.listRuns(input.projectId, listLimit(input.limit));
+}
 
 /**
  * Stores a rule within the project's limits (`automationRuleLimits`, docs/limits.md): every way a rule is saved

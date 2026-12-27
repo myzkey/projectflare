@@ -15,6 +15,15 @@ export function createD1UserRepository(env: Env): UserRepository {
     return database(env).db;
   };
   return {
+    async findById(userId) {
+      if (!hasDatabase(env)) return null;
+      const row = await db()
+        .selectFrom("users")
+        .select(["id", "email", "name"])
+        .where("id", "=", userId)
+        .executeTakeFirst();
+      return row ? { ...row, name: row.name ?? "" } : null;
+    },
     async recordSignIn(input) {
       if (!hasDatabase(env)) return input;
       const now = sqlNow();

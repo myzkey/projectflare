@@ -1,6 +1,46 @@
 import type { CalendarDate, Name } from "@projectflare/core/domain/values";
-import { database, hasDatabase, sqlTimestamp } from "../database";
+import type { TaskReferences } from "@projectflare/core/ports/task-flow";
+import { database, hasDatabase, sqlList, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
+
+/**
+ * The task flows' lookups (`TaskReferences`): a task's project, the project's categories and milestones, made by name
+ * when missing; and the projects of several tasks at once (a bulk change checks they are all the project's).
+ */
+export function createTaskReferencePorts(
+  env: Env,
+): TaskReferences & { projectsOfTasks(taskIds: string[]): Promise<Map<string, string>> } {
+  return {
+    projectOfTask: (taskId) => taskProjectId(env, taskId),
+    projectsOfTasks: (taskIds) => taskProjectIds(env, taskIds),
+    categories: (projectId) => listTaskReferences(env, "task_categories", projectId),
+    milestones: (projectId) => listTaskReferences(env, "task_milestones", projectId),
+    categoryIdByName: (projectId, name, now) => resolveTaskCategoryId(env, projectId, name, now),
+    milestoneIdByName: (projectId, name, dueOn, now) => resolveTaskMilestoneId(env, projectId, name, dueOn, now),
+  };
+}
+
+/** The project of each task that exists, by task id. */
+export async function taskProjectIds(env: Env, taskIds: string[]) {
+  if (!hasDatabase(env) || !taskIds.length) return new Map<string, string>();
+  const { db, dialect } = database(env);
+  const rows = await db
+    .selectFrom("tasks")
+    .select(["id", "project_id"])
+    .where("id", "in", sqlList(dialect, taskIds))
+    .execute();
+  return new Map(rows.map((row) => [row.id, row.project_id]));
+}
+
+async function taskProjectId(env: Env, taskId: string) {
+  if (!hasDatabase(env)) return null;
+  const row = await database(env)
+    .db.selectFrom("tasks")
+    .select("project_id")
+    .where("id", "=", taskId)
+    .executeTakeFirst();
+  return row?.project_id ?? null;
+}
 
 /**
  * Finds or makes the categories and milestones a task names. Plain persistence: which one a name means, and the

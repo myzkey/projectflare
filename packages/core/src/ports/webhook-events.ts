@@ -1,4 +1,10 @@
-import type { NewWebhookEvent, WebhookEvent, WebhookEventSummary, WebhookEventTransition } from "../domain/webhook";
+import type {
+  GitHubEventSummary,
+  NewWebhookEvent,
+  WebhookEvent,
+  WebhookEventSummary,
+  WebhookEventTransition,
+} from "../domain/webhook";
 import type { Clock } from "./clock";
 import type { GitHubQueueMessage } from "./queue";
 
@@ -22,6 +28,8 @@ export type WebhookEventRepository = {
   transition(id: string, transition: WebhookEventTransition): Promise<boolean>;
   /** A project's events, newest first, optionally of one status. */
   listByProject(projectId: string, status: string | null, limit: number): Promise<WebhookEventSummary[]>;
+  /** A project's events from one source, newest first, without their payload. */
+  listBySource(projectId: string, source: string, limit: number): Promise<GitHubEventSummary[]>;
   /** The oldest events of a source with that status and error, oldest first. */
   listOldest(filter: { source: string; status: string; error: string }, limit: number): Promise<WebhookEvent[]>;
   /** Keeps the newest `keep` events of an endpoint and deletes the rest. */

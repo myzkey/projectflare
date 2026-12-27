@@ -16,24 +16,19 @@ import type { Env } from "../../infrastructure/cloudflare/env";
 import { hasDatabase } from "../../infrastructure/database/database";
 import { createD1AutomationRepository } from "../../infrastructure/database/repositories/automation-repository";
 import {
+  createInboxFollowUpPorts,
   createInboxUseCasePorts,
-  inboxNotificationExists,
 } from "../../infrastructure/database/repositories/inbox-repository";
-import { projectWorkspaceId, taskProjectId } from "../../infrastructure/database/repositories/lookups";
 import { createD1MemberRepository } from "../../infrastructure/database/repositories/member-repository";
 import { createNotificationUseCasePorts } from "../../infrastructure/database/repositories/notification-repository";
 import {
   createOutboxRepository,
-  taskOutboxId,
   type TaskChangedPayload,
 } from "../../infrastructure/database/repositories/outbox-repository";
 import { createPluginRepository } from "../../infrastructure/database/repositories/plugin-repository";
 import { createTaskCollaborationUseCasePorts } from "../../infrastructure/database/repositories/task-collaboration-repository";
-import {
-  listTaskReferences,
-  resolveTaskCategoryId,
-  resolveTaskMilestoneId,
-} from "../../infrastructure/database/repositories/task-metadata";
+import { createProjectScopeRepository } from "../../infrastructure/database/repositories/project-repository";
+import { createTaskReferencePorts } from "../../infrastructure/database/repositories/task-metadata";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
 
 export function taskFlowPorts(env: Env): TaskFlowPorts {
@@ -41,14 +36,8 @@ export function taskFlowPorts(env: Env): TaskFlowPorts {
     ...createTaskUseCasePorts(env),
     // Demo mode (no database) has no members to check against.
     members: hasDatabase(env) ? createD1MemberRepository(env) : null,
-    references: {
-      projectOfTask: (taskId) => taskProjectId(env, taskId),
-      categories: (projectId) => listTaskReferences(env, "task_categories", projectId),
-      milestones: (projectId) => listTaskReferences(env, "task_milestones", projectId),
-      categoryIdByName: (projectId, name, now) => resolveTaskCategoryId(env, projectId, name, now),
-      milestoneIdByName: (projectId, name, dueOn, now) => resolveTaskMilestoneId(env, projectId, name, dueOn, now),
-    },
-    followUps: { request: (events) => dispatchOutbox(env, taskOutboxId(events)) },
+    references: createTaskReferencePorts(env),
+    followUps: { request: (events) => dispatchOutbox(env, createOutboxRepository(env).idOf(events)) },
   };
 }
 
@@ -75,12 +64,12 @@ function followUpPorts(env: Env): TaskFollowUpPorts {
   return {
     automation: automationPorts(env),
     notifications: createNotificationUseCasePorts(env),
-    inbox: { ...createInboxUseCasePorts(env), exists: (id) => inboxNotificationExists(env, id) },
+    inbox: createInboxFollowUpPorts(env),
     plugins: {
       catalog: createPluginCatalog(),
       plugins: createPluginRepository(env),
       runtime: createPluginRuntime(env),
-      workspaceOfProject: (projectId) => projectWorkspaceId(env, projectId),
+      workspaceOfProject: createProjectScopeRepository(env).workspaceOfProject,
     },
   };
 }

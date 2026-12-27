@@ -88,7 +88,10 @@ import type { WikiPage } from "@projectflare/core/domain/wiki";
 import { createD1MemberRepository } from "../infrastructure/database/repositories/member-repository";
 import { createNotificationUseCasePorts } from "../infrastructure/database/repositories/notification-repository";
 import { createPluginRepository } from "../infrastructure/database/repositories/plugin-repository";
-import { createProjectUseCasePorts } from "../infrastructure/database/repositories/project-repository";
+import {
+  createProjectScopeRepository,
+  createProjectUseCasePorts,
+} from "../infrastructure/database/repositories/project-repository";
 import {
   createD1TaskCollaborationRepository,
   createTaskCollaborationUseCasePorts,
@@ -109,7 +112,8 @@ import {
   demoWikiRevisions,
 } from "./http/demo-data";
 import type { TaskComment } from "./http/types";
-import { latestMigration, projectWorkspaceId, taskProjectIds } from "../infrastructure/database/repositories/lookups";
+import { createTaskReferencePorts } from "../infrastructure/database/repositories/task-metadata";
+import { createSchemaStatus } from "../infrastructure/database/schema-status";
 import { hasDatabase } from "../infrastructure/database/database";
 
 /** The projects the user can open, each with the user's role there (my_role). */
@@ -318,7 +322,7 @@ export async function updateTasks(env: Env, projectId: string, input: unknown, c
   return bulkUpdateTasksUseCase(
     { projectId, taskIds: body.taskIds, patch },
     {
-      projectsOfTasks: stored ? (taskIds) => taskProjectIds(env, taskIds) : null,
+      projectsOfTasks: stored ? createTaskReferencePorts(env).projectsOfTasks : null,
       updateTask: async (taskId, request) =>
         stored ? updateTaskFlowUseCase(taskId, request, taskFlowPorts(env), context) : demoTaskUpdate(taskId, request),
     },
@@ -498,7 +502,11 @@ export async function projectExportManifest(env: Env, projectId: string) {
       projectId,
       appVersion: env.APP_VERSION ?? "dev",
       // Recorded by the migration tools: a database set up otherwise (e.g. in tests) has no record.
-      schemaMigration: hasDatabase(env) ? await latestMigration(env).catch(() => null) : null,
+      schemaMigration: hasDatabase(env)
+        ? await createSchemaStatus(env)
+            .latest()
+            .catch(() => null)
+        : null,
       now: new Date().toISOString(),
     },
     createD1ProjectExportRepository(env),
@@ -651,7 +659,7 @@ export async function notifyProject(
 export async function findWorkspaceIdForProject(env: Env, projectId: string): Promise<string | null> {
   if (!hasDatabase(env)) return projectId === "prj_launch" ? "ws_demo" : null;
 
-  return projectWorkspaceId(env, projectId);
+  return createProjectScopeRepository(env).workspaceOfProject(projectId);
 }
 
 export function createPluginPorts(env: Env) {

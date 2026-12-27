@@ -5,6 +5,7 @@ import {
   failWebhookEvent,
   genericWebhookEventType,
   genericWebhookLimits,
+  gitHubEventListLimit,
   isFinishedWebhookStatus,
   type NewWebhookEvent,
   queueSendFailed,
@@ -223,4 +224,12 @@ export async function purgeWebhookEventsUseCase(
   await ports.webhookEvents.deleteReceivedBefore(finishedBefore.toISOString(), { in: finishedWebhookStatuses });
   await ports.webhookEvents.deleteReceivedBefore(unfinishedBefore.toISOString(), { notIn: finishedWebhookStatuses });
   await ports.webhookEvents.deleteWithoutEndpoint(genericWebhookEventType);
+}
+
+/** A project's latest GitHub events (`gitHubEventListLimit`), newest first, without their payload. */
+export async function listGitHubEventsUseCase(
+  projectId: string,
+  ports: { webhookEvents: Pick<WebhookEventRepository, "listBySource"> },
+) {
+  return ports.webhookEvents.listBySource(projectId, "github", gitHubEventListLimit);
 }

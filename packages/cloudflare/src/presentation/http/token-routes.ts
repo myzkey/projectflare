@@ -4,12 +4,15 @@ import {
   revokeApiTokenUseCase,
 } from "@projectflare/core/application/usecases/manage-api-tokens";
 import { createApiTokenUseCasePorts } from "../../infrastructure/database/repositories/api-token-repository";
-import { createD1AuditLog } from "../../infrastructure/database/repositories/audit-log-repository";
+import { listAuditLogsUseCase } from "@projectflare/core/application/usecases/audit-log";
+import {
+  createAuditLogReaderRepository,
+  createD1AuditLog,
+} from "../../infrastructure/database/repositories/audit-log-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
-import { listAuditLogs } from "../../infrastructure/database/repositories/lookups";
 import { hasDatabase } from "../../infrastructure/database/database";
 import { readJsonObject } from "./request-body";
 
@@ -78,14 +81,16 @@ export const tokenRoutes = {
   "GET /api/workspaces/:workspaceId/audit-logs": async (context) => {
     signedInWithDatabase(context);
     const params = context.url.searchParams;
-    const limit = Math.min(Math.max(Number(params.get("limit") ?? 50) || 50, 1), 200);
     return json(
-      await listAuditLogs(context.env, {
-        workspaceId: context.params.workspaceId,
-        source: params.get("source"),
-        before: params.get("before"),
-        limit,
-      }),
+      await listAuditLogsUseCase(
+        {
+          workspaceId: context.params.workspaceId,
+          source: params.get("source"),
+          before: params.get("before"),
+          limit: params.get("limit"),
+        },
+        { auditLogs: createAuditLogReaderRepository(context.env) },
+      ),
     );
   },
 } satisfies RouteHandlers;

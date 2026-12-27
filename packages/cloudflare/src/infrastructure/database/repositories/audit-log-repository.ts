@@ -1,4 +1,4 @@
-import type { AuditLog } from "@projectflare/core/ports/audit";
+import type { AuditLog, AuditLogReader, AuditScopes } from "@projectflare/core/ports/audit";
 import type { Clock } from "@projectflare/core/ports/clock";
 import { database, hasDatabase, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
@@ -64,6 +64,60 @@ export function createD1AuditLog(env: Env, clock: Clock = systemClock): AuditLog
       } catch (error) {
         console.error("audit log write failed", error);
       }
+    },
+  };
+}
+
+/** Reads the audit log, for its page (`listAuditLogsUseCase`). */
+export function createAuditLogReaderRepository(env: Env): AuditLogReader {
+  return {
+    async list(input) {
+      let query = database(env)
+        .db.selectFrom("audit_logs as a")
+        .leftJoin("users as u", "u.id", "a.actor_user_id")
+        .select([
+          "a.id",
+          "a.project_id",
+          "a.actor_user_id",
+          "u.name as actor_name",
+          "a.actor_type",
+          "a.token_id",
+          "a.source",
+          "a.operation_id",
+          "a.action",
+          "a.target_type",
+          "a.target_id",
+          "a.tool_name",
+          "a.outcome",
+          "a.metadata_json",
+          "a.created_at",
+        ])
+        .where("a.workspace_id", "=", input.workspaceId);
+      if (input.source) query = query.where("a.source", "=", input.source);
+      if (input.before) query = query.where("a.created_at", "<", input.before);
+      return query.orderBy("a.created_at", "desc").orderBy("a.id", "desc").limit(input.limit).execute();
+    },
+  };
+}
+
+/** The organizations of the projects and invitations an audited route names (`auditedWorkspaceUseCase`). */
+export function createAuditScopesRepository(env: Env): AuditScopes {
+  return {
+    async workspaceOfProject(projectId) {
+      const row = await database(env)
+        .db.selectFrom("projects")
+        .select("workspace_id")
+        .where("id", "=", projectId)
+        .executeTakeFirst();
+      return row?.workspace_id ?? null;
+    },
+    async workspaceOfInvitation(invitationId) {
+      const row = await database(env)
+        .db.selectFrom("workspace_invitations")
+        .select("workspace_id")
+        .where("id", "=", invitationId)
+        .executeTakeFirst();
+      return row?.workspace_id ?? null;
     },
   };
 }

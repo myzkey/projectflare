@@ -1,6 +1,7 @@
 import type { GitHubRepository } from "@projectflare/core/domain/github";
 import { deriveGitHubWebhookSecret, randomHex } from "@projectflare/core/domain/security";
 import type { GitHubRepositoryStore, GitHubRepositoryUseCasePorts } from "@projectflare/core/ports/github-repositories";
+import type { GitHubDeliveryPorts } from "@projectflare/core/ports/webhook-events";
 import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
@@ -165,6 +166,19 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
         .where("id", "=", integrationId)
         .execute();
     },
+  };
+}
+
+/** Where a GitHub delivery to an organization's own webhook URL goes, and the secret it must be signed with. */
+export function createGitHubWebhookTargetRepository(env: Env) {
+  return { find: (integrationId: string) => findGitHubWebhookTarget(env, integrationId) };
+}
+
+/** The project a GitHub delivery's repository is linked to (`GitHubDeliveryPorts.projects`). */
+export function createGitHubLinkedProjectRepository(env: Env): GitHubDeliveryPorts["projects"] {
+  return {
+    findIdByRepositoryFullName: (repositoryFullName, workspaceId) =>
+      findProjectIdForGitHubRepository(env, repositoryFullName, workspaceId),
   };
 }
 

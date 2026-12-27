@@ -1,3 +1,4 @@
+import { listAutomationRunsUseCase } from "@projectflare/core/application/usecases/manage-automations";
 import { maskedActions } from "@projectflare/core/domain/automation";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import {
@@ -87,8 +88,8 @@ export const historyRoutes = {
   },
   "GET /api/projects/:projectId/automation-runs": async ({ env, url, params }) => {
     requireDatabase(env);
-    const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 50, 1), 200);
-    return json(await createD1AutomationRepository(env).listRuns(params.projectId, limit));
+    const input = { projectId: params.projectId, limit: url.searchParams.get("limit") };
+    return json(await listAutomationRunsUseCase(input, createD1AutomationRepository(env)));
   },
   "POST /api/projects/:projectId/automation-runs/:runId/retry": async ({ env, params }) => {
     requireDatabase(env);

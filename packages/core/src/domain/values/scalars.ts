@@ -22,6 +22,14 @@ export function parseInteger(
   return value as Integer;
 }
 
+/**
+ * How many rows a list request gets: the number asked for (`?limit=`), from 1 to `max`; `fallback` when none, or
+ * not a number, is given. Lenient on purpose: a list is only read, so a bad limit gives the default, never an error.
+ */
+export function listLimit(value: unknown, fallback = 50, max = 200): number {
+  return Math.min(Math.max(Number(value) || fallback, 1), max);
+}
+
 /** The highest position any ordered list takes (statuses, templates, saved views): far below an int4's limit. */
 export const maxPosition = 100_000;
 

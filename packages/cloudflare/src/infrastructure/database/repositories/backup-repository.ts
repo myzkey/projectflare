@@ -7,7 +7,7 @@ import { ApplicationError } from "@projectflare/core/domain/errors";
 import type { Env } from "../../cloudflare/env";
 import { database, type Database } from "../database";
 import { tableColumns } from "../schema";
-import { latestMigration } from "./lookups";
+import { latestMigration } from "../schema-status";
 
 export const backupFormat = "projectflare-backup";
 export const backupFormatVersion = 1;
@@ -126,6 +126,23 @@ async function bucketTotals(env: Env) {
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
   return { count, bytes };
+}
+
+/**
+ * Backing up and restoring the whole instance (docs/backup.md), for its HTTP routes: a copy of every table and file,
+ * and its restore into an empty instance. No domain rules: rows go out and come back as they are stored.
+ */
+export function createBackupRepository(env: Env) {
+  return {
+    manifest: () => backupManifest(env),
+    rows: (name: string, offset: number) => backupRows(env, name, offset),
+    files: (cursor: string | undefined) => backupFiles(env, cursor),
+    beginRestore: (id: unknown, manifest: unknown) => beginRestore(env, id, manifest),
+    restoreRows: (id: unknown, name: string, rows: unknown) => restoreRows(env, id, name, rows),
+    restoreLinks: (id: unknown, name: string, rows: unknown) => restoreLinks(env, id, name, rows),
+    restoreFile: (id: unknown, key: string | null, request: Request) => restoreFile(env, id, key, request),
+    finishRestore: (id: unknown) => finishRestore(env, id),
+  };
 }
 
 /** What the instance holds now: the counts a backup is checked against. */
