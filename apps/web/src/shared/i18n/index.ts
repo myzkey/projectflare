@@ -1,12 +1,24 @@
 export { type ApiErrorCode, apiErrorKey, commonNs, useErrorText } from "./common";
 export { createI18n } from "./create-i18n";
 export { defineNamespace, registeredNamespaces } from "./define-namespace";
-export { detectInitialLocale, isLocale, type Locale, localeDirections, localeNames, supportedLocales } from "./locales";
+export {
+  completeLocales,
+  detectInitialLocale,
+  isLocale,
+  type Locale,
+  localeDirections,
+  localeNames,
+  pluralCategories,
+  selectableLocales,
+  supportedLocales,
+  type TranslatedLocale,
+} from "./locales";
 export type {
   InterpolationArgs,
   InterpolationKeys,
+  LocaleTranslation,
   Namespace,
-  OtherLocaleTranslations,
+  PluralSuffixOf,
   Translate,
   TranslationKey,
   TranslationOf,

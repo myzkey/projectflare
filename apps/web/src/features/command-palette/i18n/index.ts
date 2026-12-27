@@ -8,5 +8,5 @@ export const commandPaletteNs = defineNamespace(
     ja: commandPaletteJa,
     en: commandPaletteEn,
   },
-  () => import("./other-locales").then((module) => module.commandPaletteOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

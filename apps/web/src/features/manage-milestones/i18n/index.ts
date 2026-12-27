@@ -5,5 +5,5 @@ import { manageMilestonesJa } from "./ja";
 export const manageMilestonesNs = defineNamespace(
   "manageMilestones",
   { ja: manageMilestonesJa, en: manageMilestonesEn },
-  () => import("./other-locales").then((module) => module.manageMilestonesOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

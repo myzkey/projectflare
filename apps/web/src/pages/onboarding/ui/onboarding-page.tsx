@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useCreateProject, useProjects, useSession, useUpdateProfile, useUpdateWorkspace } from "@/entities/project";
 import { InviteForm } from "@/features/invite-member";
 import { useCompleteOnboarding, useOnboarding, useRemoveSampleProject } from "@/features/onboarding";
-import { isLocale, localeNames, supportedLocales, useAppTranslation, useErrorText, useLocale } from "@/shared/i18n";
+import { isLocale, localeNames, selectableLocales, useAppTranslation, useErrorText, useLocale } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { onboardingPageNs } from "../i18n";
 
@@ -134,13 +134,11 @@ export function OnboardingPage() {
                 if (isLocale(next)) setLocale(next);
               }}
             >
-              {supportedLocales
-                .filter((option) => option !== "pseudo")
-                .map((option) => (
-                  <option key={option} value={option}>
-                    {localeNames[option]}
-                  </option>
-                ))}
+              {selectableLocales.map((option) => (
+                <option key={option} value={option}>
+                  {localeNames[option]}
+                </option>
+              ))}
             </Select>
           </Field>
           <Field label={t("organizationName")}>

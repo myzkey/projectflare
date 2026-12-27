@@ -8,5 +8,5 @@ export const onboardingPageNs = defineNamespace(
     ja: onboardingPageJa,
     en: onboardingPageEn,
   },
-  () => import("./other-locales").then((module) => module.onboardingPageOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

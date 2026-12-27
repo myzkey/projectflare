@@ -16,9 +16,7 @@ async function addLanguage(instance: i18n, namespace: Namespace<unknown>, langua
     instance.addResourceBundle(language, namespace.name, pseudoOf(namespace.resources.en), true, true);
     return;
   }
-  if (!namespace.others) return;
-  const others = await namespace.others();
-  const resource = others[language as Locale];
+  const resource = await namespace.load?.(language as Locale);
   if (resource) instance.addResourceBundle(language, namespace.name, resource as ResourceLanguage, true, true);
 }
 

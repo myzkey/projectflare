@@ -8,5 +8,5 @@ export const mentionsPanelNs = defineNamespace(
     ja: mentionsPanelJa,
     en: mentionsPanelEn,
   },
-  () => import("./other-locales").then((module) => module.mentionsPanelOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

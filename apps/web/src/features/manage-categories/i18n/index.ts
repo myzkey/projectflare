@@ -5,5 +5,5 @@ import { manageCategoriesJa } from "./ja";
 export const manageCategoriesNs = defineNamespace(
   "manageCategories",
   { ja: manageCategoriesJa, en: manageCategoriesEn },
-  () => import("./other-locales").then((module) => module.manageCategoriesOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

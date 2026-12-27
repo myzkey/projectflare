@@ -8,5 +8,5 @@ export const notificationNs = defineNamespace(
     ja: notificationJa,
     en: notificationEn,
   },
-  () => import("./other-locales").then((module) => module.notificationOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

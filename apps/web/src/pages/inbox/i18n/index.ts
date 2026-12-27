@@ -8,5 +8,5 @@ export const inboxPageNs = defineNamespace(
     ja: inboxPageJa,
     en: inboxPageEn,
   },
-  () => import("./other-locales").then((module) => module.inboxPageOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

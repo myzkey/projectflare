@@ -8,5 +8,5 @@ export const flowMetricsNs = defineNamespace(
     ja: flowMetricsJa,
     en: flowMetricsEn,
   },
-  () => import("./other-locales").then((module) => module.flowMetricsOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

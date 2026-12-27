@@ -8,5 +8,5 @@ export const memberPageNs = defineNamespace(
     ja: memberPageJa,
     en: memberPageEn,
   },
-  () => import("./other-locales").then((module) => module.memberPageOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

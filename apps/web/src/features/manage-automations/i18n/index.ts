@@ -8,5 +8,5 @@ export const manageAutomationsNs = defineNamespace(
     ja: manageAutomationsJa,
     en: manageAutomationsEn,
   },
-  () => import("./other-locales").then((module) => module.manageAutomationsOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

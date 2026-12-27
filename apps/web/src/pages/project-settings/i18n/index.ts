@@ -8,5 +8,5 @@ export const projectMembersNs = defineNamespace(
     ja: projectMembersJa,
     en: projectMembersEn,
   },
-  () => import("./other-locales").then((module) => module.projectMembersOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

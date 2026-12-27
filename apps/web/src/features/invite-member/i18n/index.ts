@@ -8,5 +8,5 @@ export const inviteMemberNs = defineNamespace(
     ja: inviteMemberJa,
     en: inviteMemberEn,
   },
-  () => import("./other-locales").then((module) => module.inviteMemberOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );
