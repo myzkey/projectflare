@@ -315,7 +315,7 @@ export const api = {
   reorderSavedViews: (projectId: string, shared: boolean, ids: string[]) =>
     putJson<SavedView[]>(`/api/projects/${projectId}/views/order`, { shared, ids }),
   /** What a project export holds: format, versions, the kinds of rows and their counts. Project admins only. */
-  projectExport: (projectId: string) => requestJson<ProjectExportManifest>(`/api/projects/${projectId}/export`),
+  projectExport: (projectId: string) => postJson<ProjectExportManifest>(`/api/projects/${projectId}/export`, {}),
   /** One page of a project export's rows of a kind. */
   projectExportRows: (projectId: string, kind: string, after: string | null, limit = 500) =>
     requestJson<ProjectExportPage>(

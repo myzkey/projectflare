@@ -36,16 +36,29 @@ function importPorts(env: Env): TaskImportPorts {
         .executeTakeFirst();
       return Number(row?.count ?? 0);
     },
-    async finished(projectId, importId) {
-      if (!hasDatabase(env)) return false;
+    async importActors(projectId, importId) {
+      if (!hasDatabase(env)) return [];
+      const rows = await database(env)
+        .db.selectFrom("task_events")
+        .select("actor_user_id")
+        .distinct()
+        .where("project_id", "=", projectId)
+        .where("operation_id", "=", importId)
+        .where("field", "=", "created")
+        .execute();
+      // An event without an actor (not one an import writes) still marks the id as someone else's.
+      return rows.map((row) => row.actor_user_id ?? "");
+    },
+    async finishedBy(projectId, importId) {
+      if (!hasDatabase(env)) return null;
       const row = await database(env)
         .db.selectFrom("audit_logs")
-        .select("id")
+        .select("actor_user_id")
         .where("project_id", "=", projectId)
         .where("operation_id", "=", importId)
         .where("action", "=", "tasks.imported")
         .executeTakeFirst();
-      return Boolean(row);
+      return row ? (row.actor_user_id ?? "") : null;
     },
   };
 }

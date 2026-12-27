@@ -244,7 +244,7 @@ const rules = {
   "POST /api/projects/:projectId/recurrences/:recurrenceId/pause": project("editor"),
   "POST /api/projects/:projectId/recurrences/:recurrenceId/resume": project("editor"),
   "GET /api/projects/:projectId/recurrences/:recurrenceId/runs": project("viewer"),
-  "GET /api/projects/:projectId/export": project("admin"),
+  "POST /api/projects/:projectId/export": project("admin"),
   "GET /api/projects/:projectId/export/rows": project("admin"),
   "GET /api/projects/:projectId/members": project("viewer"),
   "POST /api/projects/:projectId/members": project("admin"),

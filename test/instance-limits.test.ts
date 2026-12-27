@@ -134,7 +134,7 @@ describe.each(testDialects)("instance limits and read-only on %s", (dialect) => 
     await expect(refused.json()).resolves.toMatchObject({ error: "instance_read_only" });
     expect((await call("PATCH", "/api/tasks/t1", { title: "Changed" })).status).toBe(503);
     expect((await call("GET", "/api/projects/p1/tasks")).status).toBe(200);
-    expect((await call("GET", "/api/projects/p1/export")).status).toBe(200);
+    expect((await call("POST", "/api/projects/p1/export")).status).toBe(200);
     expect((await upload(png)).status).toBe(503);
     expect(bucket.objects.size).toBe(0);
     const webhook = await worker.fetch(

@@ -513,7 +513,7 @@ export type SavedViewBody = {
   shared?: boolean;
 };
 
-/** What a project export holds (`GET /api/projects/:projectId/export`). */
+/** What a project export holds (`POST /api/projects/:projectId/export`). */
 export type ProjectExportManifest = {
   format: string;
   format_version: number;

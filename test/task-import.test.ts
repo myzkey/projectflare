@@ -202,4 +202,49 @@ describe.each(testDialects)("importing tasks on %s", (dialect) => {
       skipped: 1,
     });
   });
+
+  it("binds an import to the person who started it: nobody else adds to it or writes its audit entry", async () => {
+    const asDev = { "CF-Access-Authenticated-User-Email": "dev@example.com" };
+    const finish = { importId, fileName: "tasks.csv", skipped: 0, failed: 0, newCategories: [], newMilestones: [] };
+    await send([{ line: 2, title: "Mine" }]);
+
+    // Another editor who read the id in a task's history.
+    const claim = await api(
+      "POST",
+      "/api/projects/prj_i/tasks/import/finish",
+      { ...finish, fileName: "cleanup.csv" },
+      asDev,
+    );
+    expect(claim).toMatchObject({ status: 403, body: { error: "import_not_owned" } });
+    const add = await api(
+      "POST",
+      "/api/projects/prj_i/tasks/import",
+      { importId, rows: [{ line: 3, title: "Theirs" }] },
+      asDev,
+    );
+    expect(add).toMatchObject({ status: 403, body: { error: "import_not_owned" } });
+    expect((await tasks()).map((task) => task.title)).toEqual(["Mine"]);
+
+    expect((await api("POST", "/api/projects/prj_i/tasks/import/finish", finish)).body).toEqual({ created: 1 });
+    const audits = await db.all<{ actor_user_id: string; metadata_json: string }>(
+      "SELECT a.actor_user_id, a.metadata_json FROM audit_logs a JOIN users u ON u.id = a.actor_user_id WHERE a.action = 'tasks.imported' AND u.email = 'owner@example.com'",
+    );
+    expect(audits).toHaveLength(1);
+    expect(JSON.parse(audits[0]!.metadata_json)).toMatchObject({ fileName: "tasks.csv", created: 1 });
+
+    // Finished: it takes no more tasks, and the other editor still cannot finish it.
+    expect((await send([{ line: 4, title: "Late" }])).body.error).toBe("import_finished");
+    expect((await api("POST", "/api/projects/prj_i/tasks/import/finish", finish, asDev)).status).toBe(403);
+    expect(await db.all("SELECT id FROM audit_logs WHERE action = 'tasks.imported'")).toHaveLength(1);
+  });
+
+  it("does not let an import id that someone else finished be taken over", async () => {
+    const asDev = { "CF-Access-Authenticated-User-Email": "dev@example.com" };
+    const finish = { importId, fileName: "a.csv", skipped: 1, failed: 0, newCategories: [], newMilestones: [] };
+    // An import whose rows were all skipped: finished, with no tasks.
+    expect((await api("POST", "/api/projects/prj_i/tasks/import/finish", finish, asDev)).body).toEqual({ created: 0 });
+    expect((await send([{ line: 2, title: "X" }])).body.error).toBe("import_not_owned");
+    expect((await api("POST", "/api/projects/prj_i/tasks/import/finish", finish)).status).toBe(403);
+    expect(await tasks()).toEqual([]);
+  });
 });

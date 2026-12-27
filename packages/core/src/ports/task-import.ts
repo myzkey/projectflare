@@ -17,6 +17,8 @@ export type TaskImportPorts = TaskFlowPorts & {
   workspaceOf(projectId: string): Promise<string | null>;
   /** How many tasks an import made in the project (their created events carry its id). */
   countImported(projectId: string, importId: string): Promise<number>;
-  /** Whether the import's audit entry is written (its last chunk was already reported). */
-  finished(projectId: string, importId: string): Promise<boolean>;
+  /** Who made the tasks an import has written so far (the actors of their created events): its owner, or nobody yet. */
+  importActors(projectId: string, importId: string): Promise<string[]>;
+  /** Who wrote the import's audit entry (its last chunk was already reported), or null while it is not written. */
+  finishedBy(projectId: string, importId: string): Promise<string | null>;
 };

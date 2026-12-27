@@ -148,8 +148,9 @@ const audited: Partial<Record<ApiRoute, AuditedRoute>> = {
     targetType: "recurrence",
     target: "recurrenceId",
   },
-  // The first request of an export; its rows come in many more, which are not recorded.
-  "GET /api/projects/:projectId/export": { action: "project.export", targetType: "project", target: "projectId" },
+  // The first request of an export; its rows come in many more, which are not recorded. A POST, so that a page or
+  // an image in Markdown cannot make a member's browser start one (and write this entry in their name).
+  "POST /api/projects/:projectId/export": { action: "project.export", targetType: "project", target: "projectId" },
 };
 
 type Call = {

@@ -306,7 +306,7 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
     return await withAudit({ request, env, access, route, params }, async () => {
       await matched.check(access, matched.values);
       // Read-only: reads (exports included) go on; changes wait, except switching the state back.
-      if (!["GET", "HEAD"].includes(request.method) && route !== "PUT /api/system/state") await requireWritable(env);
+      if (!["GET", "HEAD"].includes(request.method) && !readsOnly.has(route)) await requireWritable(env);
       requireContentType(request, path);
       return apiHandlers[route]({ request, env, access, params, url });
     });
@@ -331,6 +331,9 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
     return json({ error: "internal_error", requestId }, 500);
   }
 }
+
+/** Not GET, but allowed while read-only: switching the state back, and starting an export (a POST for its audit entry). */
+const readsOnly = new Set<ApiRoute>(["PUT /api/system/state", "POST /api/projects/:projectId/export"]);
 
 /** A deployed Worker without its database (a lost binding) is broken, not a demo: it would drop what is saved. */
 function requireDatabaseWhenDeployed(env: Env) {
@@ -504,7 +507,8 @@ export const coreRoutes = {
     await deleteTaskCategory(env, params.projectId, params.categoryId);
     return new Response(null, { status: 204 });
   },
-  "GET /api/projects/:projectId/export": async ({ env, params }) =>
+  // A POST although it changes nothing: starting an export is recorded in the audit log (route-audit.ts).
+  "POST /api/projects/:projectId/export": async ({ env, params }) =>
     json(await projectExportManifest(env, params.projectId)),
   "GET /api/projects/:projectId/export/rows": async ({ env, url, params }) =>
     json(await projectExportRows(env, params.projectId, url)),
