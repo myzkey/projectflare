@@ -41,8 +41,11 @@ export const completeLocales: readonly Exclude<Locale, "pseudo">[] = [
   "es-ES",
   "fr",
   "ja",
+  "ko",
   "nb",
   "pl",
+  "zh-CN",
+  "zh-TW",
 ];
 
 /**

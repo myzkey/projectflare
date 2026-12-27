@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { myTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof myTasksJa, "zh-TW">;
+export default {
+  title: "我的任務",
+  view: "分組方式",
+  byDue: "截止日期",
+  byProject: "專案",
+  assignee: "負責人",
+  me: "我",
+  anyone: "所有人",
+  status: "狀態",
+  open: "未完成",
+  all: "全部",
+  project: "專案",
+  allProjects: "所有專案",
+  count: "{{count}} 個",
+  filters: "篩選",
+  close: "關閉",
+  showResults: "顯示 {{count}} 個任務",
+  tasksUnit: "個",
+  summary: "截止狀況",
+  kpi: {
+    overdue: "逾期",
+    today: "今天到期",
+    week: "本週到期",
+    noDate: "無截止日期",
+  },
+  weekTitle: "本週行程",
+  weekDay: "{{date}}（{{weekday}}）：{{count}} 個到期",
+  complete: "標示為完成：{{title}}",
+  reopen: "標示為未完成：{{title}}",
+  showMore: "顯示其餘 {{count}} 個",
+  empty: "沒有符合條件的任務。",
+  emptyMine: "沒有指派給你的未完成任務。",
+  truncated: "任務過多，無法一次顯示。請依負責人或專案縮小範圍。",
+  group: {
+    overdue: "逾期",
+    today: "今天",
+    week: "本週",
+    later: "下週以後",
+    noDate: "無截止日期",
+    done: "完成",
+  },
+} satisfies LocaleTranslation<typeof myTasksJa, "zh-TW">;

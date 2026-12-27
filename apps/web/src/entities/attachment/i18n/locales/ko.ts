@@ -7,5 +7,7 @@ export default {
   upload: "미디어 업로드",
   empty: "아직 미디어가 없습니다.",
   insert: "삽입",
+  attach: "이미지·동영상 첨부",
+  dropToComment: "놓아서 댓글에 첨부",
   copyMarkdown: "Markdown 복사",
 } satisfies LocaleTranslation<typeof attachmentJa, "ko">;

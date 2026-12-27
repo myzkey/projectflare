@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { filterTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof filterTasksJa, "zh-CN">;
+export default {
+  status: "状态",
+  assignee: "负责人",
+  assigneeAll: "所有人",
+  assigneeMe: "我",
+  assigneeNone: "未分配",
+  milestone: "里程碑",
+  milestoneAll: "全部",
+  milestoneNone: "无里程碑",
+  category: "分类",
+  categoryAll: "全部",
+  categoryNone: "无分类",
+  sort: "排序",
+  sortBy: "按{{column}}排序",
+  sorts: {
+    default: "默认",
+    due: "截止日期",
+    priority: "优先级",
+    title: "标题",
+    status: "状态",
+    assignee: "负责人",
+    key: "编号",
+    starts: "开始日期",
+    created: "创建日期",
+    updated: "更新日期",
+  },
+  group: "分组",
+  groupings: {
+    status: "状态",
+    milestone: "里程碑",
+    category: "分类",
+    assignee: "负责人",
+    none: "无",
+  },
+  withCount: "{{label}}（{{count}}）",
+  search: "搜索",
+  filter: "筛选",
+  reset: "重置",
+  close: "关闭",
+  showResults: "显示 {{count}} 个任务",
+  current: "{{label}}：{{value}}",
+} satisfies LocaleTranslation<typeof filterTasksJa, "zh-CN">;

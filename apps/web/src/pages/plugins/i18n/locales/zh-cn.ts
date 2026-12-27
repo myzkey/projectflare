@@ -16,8 +16,9 @@ export default {
   runStatus: "运行状态",
   routeResult: "路由结果",
   noRouteResult: "运行插件路由以查看响应。",
-  capabilities: "能力",
+  capabilities: "权限",
   hookCount: "{{count}} 个钩子",
   routeCount: "{{count}} 条路由",
   storageCount: "{{count}} 个存储",
+  noneInstalled: "你安装的插件会显示在这里。",
 } satisfies LocaleTranslation<typeof pluginsJa, "zh-CN">;

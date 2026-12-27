@@ -1,4 +1,36 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { overviewJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof overviewJa, "zh-TW">;
+export default {
+  overdue: "逾期",
+  daysLeft: "{{date}} · 還剩 {{count}} 天",
+  dueToday: "{{date}} · 今天",
+  milestones: "里程碑",
+  openMilestoneTasks: "在任務清單中檢視",
+  toGantt: "甘特圖",
+  byStatus: "依狀態",
+  byMember: "依成員",
+  member: "成員",
+  openTasks: "未完成",
+  share: "負責比例",
+  unassigned: "未指派",
+  noTasks: "尚無任務。",
+  about: "關於此專案",
+  period: "期間",
+  members: "成員",
+  noDescription: "尚無描述。",
+  dueSoon: "即將到期的任務",
+  emptyDueSoon: "沒有逾期或即將到期的任務。",
+  flowMetrics: "流程指標",
+  noMilestones: "尚無里程碑。",
+  noMilestonesHint: "將發布等節點設為里程碑，即可在這裡查看進度。",
+  setMilestones: "設定里程碑",
+  editLayout: "編輯版面配置",
+  arrangeHelp: "拖曳卡片或使用箭頭調整順序，按眼睛按鈕可隱藏卡片。此版面配置僅對你生效，並套用於所有專案。",
+  resetLayout: "還原預設",
+  doneEditing: "完成",
+  moveUp: "上移",
+  moveDown: "下移",
+  hide: "隱藏",
+  show: "顯示",
+} satisfies LocaleTranslation<typeof overviewJa, "zh-TW">;

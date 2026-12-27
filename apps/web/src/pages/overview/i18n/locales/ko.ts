@@ -1,4 +1,37 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { overviewJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof overviewJa, "ko">;
+export default {
+  overdue: "기한 초과",
+  daysLeft: "{{date}} · {{count}}일 남음",
+  dueToday: "{{date}} · 오늘",
+  milestones: "마일스톤",
+  openMilestoneTasks: "작업 목록에서 보기",
+  toGantt: "간트",
+  byStatus: "상태별",
+  byMember: "멤버별",
+  member: "멤버",
+  openTasks: "미완료",
+  share: "담당 비율",
+  unassigned: "미할당",
+  noTasks: "아직 작업이 없습니다.",
+  about: "이 프로젝트에 대해",
+  period: "기간",
+  members: "멤버",
+  noDescription: "아직 설명이 없습니다.",
+  dueSoon: "마감이 가까운 작업",
+  emptyDueSoon: "기한 초과 또는 마감 임박 작업이 없습니다.",
+  flowMetrics: "플로 지표",
+  noMilestones: "아직 마일스톤이 없습니다.",
+  noMilestonesHint: "릴리스 같은 지점을 마일스톤으로 만들면 여기에서 진행 상황을 볼 수 있습니다.",
+  setMilestones: "마일스톤 설정",
+  editLayout: "레이아웃 편집",
+  arrangeHelp:
+    "카드는 끌거나 화살표로 순서를 바꾸고, 눈 버튼으로 숨길 수 있습니다. 이 배치는 나에게만 적용되며 모든 프로젝트에서 쓰입니다.",
+  resetLayout: "초기화",
+  doneEditing: "완료",
+  moveUp: "위로",
+  moveDown: "아래로",
+  hide: "숨기기",
+  show: "표시",
+} satisfies LocaleTranslation<typeof overviewJa, "ko">;
