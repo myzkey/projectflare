@@ -160,12 +160,15 @@ function WorkspaceMembers({ workspaceId }: { workspaceId: string | null }) {
                         key={member.role}
                         aria-label={`${memberT("role")}: ${name}`}
                         defaultValue={member.role}
-                        onChange={(event) =>
-                          changeRole.mutate({
-                            userId: member.user_id,
-                            role: event.currentTarget.value as WorkspaceRole,
-                          })
-                        }
+                        onChange={(event) => {
+                          const field = event.currentTarget;
+                          // A refused change (the last owner, say) gives the select its saved role back: the key
+                          // does not change, so it is not remade.
+                          changeRole.mutate(
+                            { userId: member.user_id, role: field.value as WorkspaceRole },
+                            { onError: () => (field.value = member.role) },
+                          );
+                        }}
                       >
                         {choices.map((role) => (
                           <option key={role} value={role}>

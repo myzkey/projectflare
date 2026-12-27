@@ -155,10 +155,8 @@ test("keeps the organization's last owner", async ({ page, app, api }) => {
   await expect(roleSelect).toHaveValue("owner");
 });
 
-// Bug: after the server refuses a role change, the role select keeps showing the refused role
-// (apps/web/src/pages/settings/ui/settings-page.tsx, the member row's <Select key={member.role} defaultValue>: the
-// saved role did not change, so the select is not drawn again). Only a reload shows the role that is saved.
-test.fixme("shows the saved role again after a role change is refused", async ({ page, app }) => {
+// After the server refuses a role change, the select shows the saved role again, without a reload.
+test("shows the saved role again after a role change is refused", async ({ page, app }) => {
   await page.goto("/settings?tab=members");
   const roleSelect = page
     .getByRole("list", { name: "Organization members" })
