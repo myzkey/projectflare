@@ -160,9 +160,8 @@ export function useUpdateTasks(projectId: string | null) {
       queryClient.setQueryData(key, context?.previous);
       return queryClient.invalidateQueries({ queryKey: key, exact: true });
     },
-    onSuccess: (results, { patch }) => {
-      for (const { project, saved } of results) applySavedTasks(queryClient, project, saved, { fields: patch });
-    },
+    onSuccess: (results, { patch }) =>
+      Promise.all(results.map(({ project, saved }) => applySavedTasks(queryClient, project, saved, { fields: patch }))),
   });
 }
 

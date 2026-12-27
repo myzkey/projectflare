@@ -185,4 +185,15 @@ describe("applySavedTasks", () => {
     expect(invalidated(keys.timeline)).toBe(false);
     expect(workspaceRefetch()).toBe("active");
   });
+
+  it("reloads the project as before when the answer is not a whole task (the demo echoes the change)", async () => {
+    const { queryClient, invalidated } = arrange();
+    const reload = applySavedTasks(queryClient, "prj_1", [{ id: "a", status: "done" }], { fields: { status: "done" } });
+    expect(reload).toBeInstanceOf(Promise);
+    await reload;
+    // Not merged into the list: the reload brings the task as it is.
+    expect(queryClient.getQueryData<Task[]>(keys.list)?.[0]?.status).toBe("todo");
+    expect(invalidated(keys.list)).toBe(true);
+    expect(invalidated(keys.figures)).toBe(true);
+  });
 });

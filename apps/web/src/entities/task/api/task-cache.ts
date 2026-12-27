@@ -28,6 +28,19 @@ export const taskKeys = {
 /** A task as the answer to a change gives it: the whole task, or (the demo saves nothing) only what changed. */
 export type SavedTask = Partial<Task> & { id: string };
 
+/**
+ * Whether an answer is a whole task (as the API gives it), not only the change echoed back (the demo saves nothing
+ * and answers with what changed): only a whole one can stand in the lists.
+ */
+function isWholeTask(saved: SavedTask): saved is Task {
+  return (
+    typeof saved.project_id === "string" &&
+    typeof saved.title === "string" &&
+    typeof saved.status === "string" &&
+    Array.isArray(saved.tags)
+  );
+}
+
 /** Totals over the project's tasks: stale after a change, read again when next shown. */
 const projectTotals = new Set(["metrics", "report", "milestones", "categories", "notifications", "automation-runs"]);
 
@@ -110,15 +123,28 @@ const sends = (change: TaskChange, keys: string[]) =>
   Boolean(change.created) || keys.some((key) => Object.hasOwn(change.fields, key));
 
 /**
- * Takes the saved tasks of one project into the cache and refreshes only what they cannot tell.
+ * Takes the saved tasks of one project into the cache and refreshes only what they cannot tell. An answer that is not
+ * a whole task reloads the project as before; the promise settles once that reload has (none to wait for otherwise).
  */
 export function applySavedTasks(
   queryClient: QueryClient,
   projectId: string | null,
-  saved: SavedTask[],
+  answers: SavedTask[],
   change: TaskChange,
 ) {
-  if (!saved.length) return;
+  // An answer that is not a whole task cannot be taken in: the project and the lists across projects are read again.
+  const reload = answers.some((answer) => !isWholeTask(answer))
+    ? Promise.all([
+        queryClient.invalidateQueries({ queryKey: workspaceTasksKey }),
+        queryClient.invalidateQueries({ queryKey: projectKey(projectId) }),
+      ])
+    : undefined;
+  const saved = answers.filter(isWholeTask);
+  if (saved.length) takeIn(queryClient, projectId, saved, change);
+  return reload;
+}
+
+function takeIn(queryClient: QueryClient, projectId: string | null, saved: Task[], change: TaskChange) {
   const created = Boolean(change.created);
   // Task URLs carry their keys: routing learns the new ones here, as the list's read does.
   registerTaskKeys(saved);
