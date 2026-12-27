@@ -11,7 +11,7 @@ The server checks twice: in the use case, and again in the guarded `UPDATE … W
 
 On a conflict the editor keeps your edit as a draft and shows the differences from the latest version, with three choices: overwrite with yours, load the latest version, or keep editing.
 
-Restoring an earlier version (`POST /api/wiki/:id/revisions/:revisionId/restore`) saves it as a new revision; history is never rewritten.
+Restoring an earlier version (`POST /api/wiki/:id/revisions/:revisionId/restore`) saves it as a new revision; history is never rewritten. A page keeps its newest 50 revisions, and at most 5,000,000 characters of them: older ones are deleted when a save passes either (see [Limits](./limits.md#wiki)). The history list (`GET /api/wiki/:id/revisions`) has no bodies; comparing a version reads it and the one before it (`GET /api/wiki/:id/revisions/:revisionId`).
 
 ## Drafts
 

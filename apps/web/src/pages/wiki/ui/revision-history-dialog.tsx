@@ -1,10 +1,38 @@
-import { Button, Dialog, DiffView, EmptyState, Feed, FeedGroup, FeedItem, Inline } from "@projectflare/ui";
+import {
+  Button,
+  Dialog,
+  DiffView,
+  EmptyState,
+  Feed,
+  FeedGroup,
+  FeedItem,
+  Inline,
+  SkeletonLines,
+} from "@projectflare/ui";
 import { PencilLine } from "lucide-react";
 import { useState } from "react";
-import { useRestoreWikiRevision, wikiNs } from "@/entities/wiki-page";
+import { useRestoreWikiRevision, useWikiRevision, wikiNs } from "@/entities/wiki-page";
 import type { WikiPageSummary, WikiRevision } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { diffLines, formatTime, groupByDay, notify } from "@/shared/lib";
+
+/**
+ * What a revision changed from the one before it. The list has no bodies, so both are read when this opens; the
+ * oldest kept revision is compared with an empty page.
+ */
+function RevisionDiff(props: { pageId: string; revisionId: string; previousId: string | null }) {
+  const { t } = useAppTranslation(wikiNs);
+  const { t: commonT } = useAppTranslation(commonNs);
+  const current = useWikiRevision(props.pageId, props.revisionId);
+  const previous = useWikiRevision(props.pageId, props.previousId);
+  if (current.isPending || previous.isPending) return <SkeletonLines label={commonT("loadingContent")} count={3} />;
+  return (
+    <DiffView
+      label={t("diffWithPrevious")}
+      lines={diffLines(previous.revision?.body_markdown ?? "", current.revision?.body_markdown ?? "")}
+    />
+  );
+}
 
 /** The page's versions, newest first: what each changed, and putting an earlier one back (as a new version). */
 export function RevisionHistoryDialog(props: {
@@ -78,9 +106,10 @@ export function RevisionHistoryDialog(props: {
                         )}
                       </Inline>
                       {comparing === revision.id && (
-                        <DiffView
-                          label={t("diffWithPrevious")}
-                          lines={diffLines(previousOf(index)?.body_markdown ?? "", revision.body_markdown ?? "")}
+                        <RevisionDiff
+                          pageId={props.page.id}
+                          revisionId={revision.id}
+                          previousId={previousOf(index)?.id ?? null}
                         />
                       )}
                     </FeedItem>

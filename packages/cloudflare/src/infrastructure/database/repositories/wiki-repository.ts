@@ -1,5 +1,14 @@
 import { containsPattern } from "@projectflare/core/domain/task-query";
-import type { WikiPage, WikiPageSummary, WikiRevision, WikiSearchResult } from "@projectflare/core/domain/wiki";
+import {
+  type WikiPage,
+  type WikiPagePlace,
+  type WikiPageSummary,
+  type WikiRevision,
+  type WikiRevisionSummary,
+  type WikiSearchResult,
+  wikiRevisionCharactersKept,
+  wikiRevisionsKept,
+} from "@projectflare/core/domain/wiki";
 import type { WikiPageUpdatePatch, WikiRepository, WikiUseCasePorts } from "@projectflare/core/ports/wiki";
 import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase, sqlNow } from "../database";
@@ -33,6 +42,23 @@ const summaryColumns = pageColumns.filter(
   (column): column is Exclude<(typeof pageColumns)[number], "body_markdown"> => column !== "body_markdown",
 );
 
+/**
+ * Deletes a page's oldest revisions past the newest `wikiRevisionsKept`, or once the bodies counted from the newest
+ * pass `wikiRevisionCharactersKept` characters. The newest is always kept. Same SQL on both databases.
+ */
+const pruneRevisions = (pageId: string) => {
+  const newestFirst = sqlQuery`ORDER BY COALESCE(revision_number, 0) DESC, created_at DESC, id DESC`;
+  return sqlQuery`DELETE FROM wiki_revisions WHERE id IN (
+    SELECT id FROM (
+      SELECT id,
+             ROW_NUMBER() OVER (${newestFirst}) AS n,
+             SUM(length(body_markdown)) OVER (${newestFirst} ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS total
+      FROM wiki_revisions WHERE wiki_page_id = ${pageId}
+    ) ranked
+    WHERE n > 1 AND (n > ${wikiRevisionsKept} OR total > ${wikiRevisionCharactersKept})
+  )`;
+};
+
 /** How much of a page's body a search result shows, in characters. */
 const excerptLength = 200;
 
@@ -42,8 +68,16 @@ export function createD1WikiRepository(env: Env): WikiRepository {
     sql()
       .db.selectFrom("wiki_revisions as r")
       .leftJoin("users as u", "u.id", "r.author_user_id")
-      .selectAll("r")
-      .select("u.name as author_name");
+      .select([
+        "r.id",
+        "r.wiki_page_id",
+        "r.author_user_id",
+        "r.created_at",
+        "r.revision_number",
+        "r.title",
+        "r.restored_from_revision_id",
+        "u.name as author_name",
+      ]);
 
   return {
     listPages: async (projectId) => {
@@ -67,6 +101,17 @@ export function createD1WikiRepository(env: Env): WikiRepository {
         .orderBy("updated_at", "desc")
         .orderBy("id")
         .execute()) as WikiPageSummary[];
+    },
+    listPagePlaces: async (projectId) => {
+      if (!hasDatabase(env)) return [];
+      return (await sql()
+        .db.selectFrom("wiki_pages")
+        .select(["id", "parent_page_id", "position"])
+        .where("project_id", "=", projectId)
+        .orderBy("position")
+        .orderBy("updated_at", "desc")
+        .orderBy("id")
+        .execute()) as WikiPagePlace[];
     },
     searchPages: async (projectId, search) => {
       if (!hasDatabase(env)) return [];
@@ -183,6 +228,7 @@ export function createD1WikiRepository(env: Env): WikiRepository {
           const updated = await update(trx).executeTakeFirst();
           if (Number(updated.numUpdatedRows) !== 1) return false;
           await trx.insertInto("wiki_revisions").values(row).execute();
+          await pruneRevisions(pageId).execute(trx);
           return true;
         });
       }
@@ -194,23 +240,26 @@ export function createD1WikiRepository(env: Env): WikiRepository {
                  SELECT ${row.id}, ${row.wiki_page_id}, ${row.body_markdown}, ${row.author_user_id},
                         ${row.revision_number}, ${row.title}, ${row.restored_from_revision_id}
                  WHERE changes() = 1`.compile(db),
+        pruneRevisions(pageId).compile(db),
       ]);
       return Number(updated?.numAffectedRows ?? 0) === 1;
     },
     findRevision: async (pageId, revisionId) => {
       if (!hasDatabase(env)) return null;
       return ((await revisions()
+        .select("r.body_markdown")
         .where("r.wiki_page_id", "=", pageId)
         .where("r.id", "=", revisionId)
         .executeTakeFirst()) ?? null) as WikiRevision | null;
     },
-    listRevisions: async (pageId) => {
+    listRevisions: async (pageId, limit) => {
       if (!hasDatabase(env)) return [];
       return (await revisions()
         .where("r.wiki_page_id", "=", pageId)
         .orderBy("r.revision_number", "desc")
         .orderBy("r.created_at", "desc")
-        .execute()) as WikiRevision[];
+        .limit(limit)
+        .execute()) as WikiRevisionSummary[];
     },
   };
 }

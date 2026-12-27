@@ -1,7 +1,15 @@
 import { checkTextFields } from "../../domain/input-checks";
 import { ApplicationError } from "../../domain/errors";
 import { encodeCursor, type SearchPage, searchLimit, searchText, wikiCursorKey } from "../../domain/task-query";
-import type { WikiPage, WikiPageSummary, WikiRevision, WikiSearchResult } from "../../domain/wiki";
+import {
+  type WikiPage,
+  type WikiPagePlace,
+  type WikiPageSummary,
+  type WikiRevision,
+  type WikiRevisionSummary,
+  type WikiSearchResult,
+  wikiRevisionsKept,
+} from "../../domain/wiki";
 import type { WikiUseCasePorts } from "../../ports/wiki";
 
 export async function listWikiPagesUseCase(projectId: string, ports: WikiUseCasePorts): Promise<WikiPage[]> {
@@ -64,7 +72,7 @@ export async function createWikiPageUseCase(
   checkTextFields(input, wikiTextFields);
   const title = input.title?.trim() || "Untitled page";
   const parentPageId = input.parentPageId || null;
-  const pages = await ports.wiki.listPages(input.projectId);
+  const pages = await ports.wiki.listPagePlaces(input.projectId);
   if (parentPageId) checkParent(pages, { pageId: null, parentPageId });
   // A new page goes after the pages already under its parent.
   const position =
@@ -121,7 +129,7 @@ export async function updateWikiPageUseCase(
   const bodyMarkdown = input.bodyMarkdown ?? existing.body_markdown;
   const parentPageId = input.parentPageId === undefined ? existing.parent_page_id : input.parentPageId || null;
   const moved = parentPageId !== existing.parent_page_id;
-  const pages = moved ? await ports.wiki.listPages(existing.project_id) : [];
+  const pages = moved ? await ports.wiki.listPagePlaces(existing.project_id) : [];
   if (moved && parentPageId) checkParent(pages, { pageId, parentPageId });
   const patch = {
     title,
@@ -198,8 +206,12 @@ function conflict(current: WikiPage) {
   });
 }
 
-export async function listWikiRevisionsUseCase(pageId: string, ports: WikiUseCasePorts): Promise<WikiRevision[]> {
-  return ports.wiki.listRevisions(pageId);
+/** The page's history, newest first, without bodies (a revision's body is read with getWikiRevisionUseCase). */
+export async function listWikiRevisionsUseCase(
+  pageId: string,
+  ports: WikiUseCasePorts,
+): Promise<WikiRevisionSummary[]> {
+  return ports.wiki.listRevisions(pageId, wikiRevisionsKept);
 }
 
 function createRevision(
@@ -229,7 +241,7 @@ export async function moveWikiPageUseCase(
   if (!page) throw new ApplicationError("wiki_page_not_found", 404);
   const parentPageId = input.parentPageId || null;
   const beforePageId = input.beforePageId || null;
-  const pages = await ports.wiki.listPages(page.project_id);
+  const pages = await ports.wiki.listPagePlaces(page.project_id);
   if (parentPageId) checkParent(pages, { pageId: page.id, parentPageId });
   if (beforePageId) {
     const before = pages.find((item) => item.id === beforePageId);
@@ -248,7 +260,7 @@ export async function moveWikiPageUseCase(
  * end).
  */
 function placeAmongSiblings(
-  pages: WikiPage[],
+  pages: WikiPagePlace[],
   pageId: string,
   parentPageId: string | null,
   beforePageId: string | null,
@@ -261,7 +273,7 @@ function placeAmongSiblings(
 }
 
 /** A page's new parent must be a page of the same project, and neither the page itself nor one under it. */
-function checkParent(pages: WikiPage[], input: { pageId: string | null; parentPageId: string }) {
+function checkParent(pages: WikiPagePlace[], input: { pageId: string | null; parentPageId: string }) {
   const byId = new Map(pages.map((page) => [page.id, page]));
   if (!byId.has(input.parentPageId)) throw new ApplicationError("wiki_parent_not_found", 400);
   if (!input.pageId) return;

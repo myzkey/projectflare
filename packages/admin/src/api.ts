@@ -387,7 +387,10 @@ export const api = {
   /** Puts a page under another page of its project (or at the top, null), before a page there (or at the end). */
   moveWikiPage: (pageId: string, parentPageId: string | null, beforePageId: string | null = null) =>
     patchJson<WikiPage>(`/api/wiki/${pageId}/parent`, { parentPageId, beforePageId }),
+  /** The page's newest revisions (at most 50), newest first, without bodies: read one with `wikiRevision`. */
   wikiRevisions: (pageId: string) => requestJson<WikiRevision[]>(`/api/wiki/${pageId}/revisions`),
+  wikiRevision: (pageId: string, revisionId: string) =>
+    requestJson<WikiRevision>(`/api/wiki/${pageId}/revisions/${encodeURIComponent(revisionId)}`),
   restoreWikiRevision: (pageId: string, revisionId: string, expectedRevision: number) =>
     postJson<WikiPage>(`/api/wiki/${pageId}/revisions/${encodeURIComponent(revisionId)}/restore`, {
       expected_revision: expectedRevision,

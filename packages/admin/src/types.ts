@@ -219,6 +219,7 @@ export type WikiRevision = {
   wiki_page_id: string;
   author_name?: string | null;
   created_at: string;
+  /** Only when one revision is read: the list leaves bodies out. */
   body_markdown?: string;
   title?: string | null;
   revision_number?: number | null;

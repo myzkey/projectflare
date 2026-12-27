@@ -604,7 +604,9 @@ export async function updateWikiPage(env: Env, user: AccessUser, pageId: string,
 
 export async function listWikiRevisions(env: Env, pageId: string) {
   const revisions = await listWikiRevisionsUseCase(pageId, createWikiUseCasePorts(env));
-  return hasDatabase(env) ? revisions : demoWikiRevisions(pageId);
+  return hasDatabase(env)
+    ? revisions
+    : demoWikiRevisions(pageId).map(({ body_markdown: _body, ...summary }) => summary);
 }
 
 export async function listTaskDependencies(env: Env, taskId: string) {
@@ -655,6 +657,8 @@ export function createPluginPorts(env: Env) {
 }
 
 export async function getWikiRevision(env: Env, pageId: string, revisionId: string) {
+  const demo = hasDatabase(env) ? null : demoWikiRevisions(pageId).find((revision) => revision.id === revisionId);
+  if (demo) return demo;
   return getWikiRevisionUseCase(pageId, revisionId, createWikiUseCasePorts(env));
 }
 
