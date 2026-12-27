@@ -1,14 +1,17 @@
 import {
   Button,
+  EmptyState,
   Field,
   FieldRow,
   Form,
   Inline,
   Input,
+  Loading,
   MarkdownEditor,
   PageColumn,
   Panel,
   Select,
+  SkeletonLines,
   Stack,
   Toast,
 } from "@projectflare/ui";
@@ -48,6 +51,9 @@ import { readTaskFormValues, useTaskDraft } from "../model/use-task-draft";
 
 /** The tags field ("a, b"): room for as many full-length tags as a task keeps, with their separators. */
 const tagsInputMaxLength = taskTagLimits.count * (taskTagLimits.length + 2);
+
+/** The selects that follow what the form starts with until one is chosen (their options may come later too). */
+type ChosenFields = Partial<Pick<TaskFormValues, "status" | "priority" | "assigneeUserId" | "parentTaskId">>;
 
 /** The page for creating a task, or for editing the one with `taskId`. Saving opens the task. */
 export function TaskForm(props: { projectId: string | null; taskId: string | null }) {
@@ -90,30 +96,46 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   // Unsaved input is kept as a draft and offered back on the next visit; restoring it starts the form again.
   const [restored, setRestored] = useState<{ values: TaskFormValues; version: number } | null>(null);
   const values = restored?.values ?? initial;
-  // Data arriving later (the statuses, the description) does not start the form again: what was typed stays. An
-  // input not typed in follows its new default value; the status select and the description editor start again
-  // on their own (below).
-  const formKey = `${task?.id ?? source?.id ?? "new"}-${template?.id ?? ""}-${restored?.version ?? 0}`;
+  // Data arriving later (the statuses, the description, a template or a task to copy) does not start the form again:
+  // what was typed stays. An input not typed in follows its new default value, a select not chosen in too (below),
+  // and the description editor starts again with a new description until something is typed in it.
+  const formKey = `${task?.id ?? "new"}-${restored?.version ?? 0}`;
   // What this form opened with, and the version it was: an edit sends only what differs from it (the task may
   // refresh meanwhile), against that version. The description is taken in when it comes.
   const openedKey = `${formKey}-${descriptionPending ? "partial" : "whole"}`;
   const [opened, setOpened] = useState({ key: openedKey, values, version: task?.version });
   if (opened.key !== openedKey) setOpened({ key: openedKey, values, version: task?.version });
-  // Typed in the description before it came: kept, not replaced by the description that came.
-  const [descriptionTypedEarly, setDescriptionTypedEarly] = useState(false);
+  // Typed in the description: kept, not replaced by a description that comes later.
+  const [descriptionTyped, setDescriptionTyped] = useState(false);
+  const [shownDescription, setShownDescription] = useState({ value: values.description, version: 0 });
+  if (!descriptionTyped && shownDescription.value !== values.description)
+    setShownDescription({ value: values.description, version: shownDescription.version + 1 });
+  // A select shows what the form starts with until something is chosen in it: the value may come before its option
+  // (the statuses, the members, the task list) or after the select (a template, a task to copy).
+  const [chosen, setChosen] = useState<ChosenFields>({});
+  const selected = (name: keyof ChosenFields) => chosen[name] ?? values[name];
+  const choose = (name: keyof ChosenFields) => (event: { currentTarget: HTMLSelectElement }) => {
+    const value = event.currentTarget.value;
+    setChosen((current) => ({ ...current, [name]: value }));
+  };
   const formRef = useRef<HTMLFormElement | null>(null);
   const description = useRef<string | null>(null);
   const draft = useTaskDraft({
     key: task ? `task:${task.id}` : `task:new:${props.projectId ?? ""}`,
     initial,
     updatedAt: task?.updated_at ?? null,
-    ready: statuses.length > 0 && (!props.taskId || Boolean(task)) && !descriptionPending,
+    ready:
+      statuses.length > 0 &&
+      (props.taskId ? Boolean(task) : !fromParam || Boolean(source) || !copying.isPending) &&
+      !descriptionPending,
     read: () =>
       formRef.current ? readTaskFormValues(formRef.current, description.current ?? values.description) : null,
   });
   const loadValues = (next: TaskFormValues) => {
     description.current = next.description;
     typed.current = false;
+    setDescriptionTyped(false);
+    setChosen({});
     setCategory(null);
     setEdited({});
     setRestored((current) => ({ values: next, version: (current?.version ?? 0) + 1 }));
@@ -155,6 +177,28 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const start = edited.start ?? values.startsOn;
   const due = edited.due ?? values.dueOn;
   const dueError = start && due && due < start ? t("dueBeforeStart") : null;
+
+  // The task edited is not known yet (the project's tasks are loading): no form to type into until it is.
+  if (props.taskId && !task) {
+    return (
+      <PageColumn width="wide">
+        <div>
+          <Button variant="ghost" size="sm" icon={<ArrowLeft />} onClick={cancel}>
+            {commonT("cancel")}
+          </Button>
+        </div>
+        {editing.isPending ? (
+          <Loading label={commonT("loadingContent")}>
+            <Panel icon={<Pencil />} title={t("editTask")}>
+              <SkeletonLines count={6} />
+            </Panel>
+          </Loading>
+        ) : (
+          <EmptyState mascot={true}>{commonT("apiErrors.task_not_found")}</EmptyState>
+        )}
+      </PageColumn>
+    );
+  }
 
   return (
     // The whole width, like the task list and the task's own page it comes from.
@@ -271,14 +315,14 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </Field>
           <Field label={taskT("field.description")}>
             <MarkdownEditor
-              key={descriptionPending || descriptionTypedEarly ? "early" : "whole"}
+              key={shownDescription.version}
               name="description"
-              value={values.description}
+              value={shownDescription.value}
               placeholder={taskT("field.description")}
               ariaLabel={taskT("field.description")}
               size="md"
               onMarkdownChange={(markdown) => {
-                if (descriptionPending && !descriptionTypedEarly) setDescriptionTypedEarly(true);
+                if (!descriptionTyped) setDescriptionTyped(true);
                 description.current = markdown;
                 draft.changed();
               }}
@@ -286,12 +330,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </Field>
           <FieldRow>
             <Field label={taskT("field.status")}>
-              {/* Starts again when the statuses come: a select keeps no default value it had no option for. */}
-              <Select
-                key={statuses.length > 0 ? "statuses" : "none"}
-                name="status"
-                defaultValue={values.status || undefined}
-              >
+              <Select name="status" value={selected("status")} onChange={choose("status")}>
                 {statuses.map((status) => (
                   <option key={status.id} value={status.id}>
                     {statusLabel(status)}
@@ -300,7 +339,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
               </Select>
             </Field>
             <Field label={taskT("field.priority")}>
-              <Select name="priority" defaultValue={values.priority}>
+              <Select name="priority" value={selected("priority")} onChange={choose("priority")}>
                 {priorities.map((priority) => (
                   <option key={priority} value={priority}>
                     {taskT(`priority.${priority}`)}
@@ -311,7 +350,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </FieldRow>
           <FieldRow>
             <Field label={taskT("field.assignee")}>
-              <Select name="assigneeUserId" defaultValue={values.assigneeUserId}>
+              <Select name="assigneeUserId" value={selected("assigneeUserId")} onChange={choose("assigneeUserId")}>
                 <AssigneeOptions
                   projectId={props.projectId}
                   current={values.assigneeUserId ? { id: values.assigneeUserId, name: values.assigneeName } : null}
@@ -379,7 +418,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
               />
             </Field>
             <Field label={taskT("field.parent")}>
-              <Select name="parentTaskId" defaultValue={values.parentTaskId}>
+              <Select name="parentTaskId" value={selected("parentTaskId")} onChange={choose("parentTaskId")}>
                 <option value="">{taskT("noParent")}</option>
                 {rows
                   .filter(({ task: candidate, depth }) => depth < 2 && !blocked.has(candidate.id))
