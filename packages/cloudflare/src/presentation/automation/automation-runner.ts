@@ -41,16 +41,33 @@ export async function retryAutomationRun(env: Env, projectId: string, runId: str
   return { queued: false, status: (await automations.findRun(projectId, runId))?.status ?? run.status };
 }
 
-/** The most stalled runs one cron pass sends again. */
-const stalledRunsPerPass = 50;
+/**
+ * Stalled-run recovery: the most runs one cron pass sends again, and how many times a run's worker may stop before
+ * the run is ended as failed (it can still be retried from Recent runs).
+ */
+export const stalledRunLimits = { perPass: 50, attempts: 10 };
 
-/** Cron: sends again the messages of runs whose worker stopped (running, lease run out), for their rule only. */
-export async function resumeStalledAutomations(env: Env, now = new Date()) {
+/**
+ * How long, without a queue, one cron step that evaluates rules inline (stalled runs, overdue tasks) keeps starting
+ * new evaluations: past it, the rest waits for the next pass and the cron goes on.
+ */
+export const inlineCronBudgetMs = 3 * 60 * 1000;
+
+/**
+ * Cron: sends again the messages of runs whose worker stopped (running, lease run out), for their rule only. Runs
+ * that can never go on (rule turned off, stopped too often) are ended first, so they cannot fill the page.
+ */
+export async function resumeStalledAutomations(env: Env, now = new Date(), budgetMs = inlineCronBudgetMs) {
   if (!hasDatabase(env)) return;
   const automations = createD1AutomationRepository(env);
-  for (const message of await automations.listStalledRuns(now.toISOString(), stalledRunsPerPass)) {
+  await automations.finishDeadStalledRuns(now.toISOString(), stalledRunLimits.attempts);
+  const deadline = Date.now() + budgetMs;
+  for (const message of await automations.listStalledRuns(now.toISOString(), stalledRunLimits.perPass)) {
     if (env.PROJECTFLARE_QUEUE) await env.PROJECTFLARE_QUEUE.send(message);
-    else await evaluateAutomations(env, message).catch((error: unknown) => console.error(error));
+    else {
+      if (Date.now() >= deadline) return;
+      await evaluateAutomations(env, message).catch((error: unknown) => console.error(error));
+    }
   }
 }
 
@@ -65,52 +82,52 @@ export async function deleteOldAutomationBudgets(env: Env, now = new Date()) {
   );
 }
 
-/** How many overdue tasks are read at a time, and how many one pass sends before it goes on in a queue message. */
-export const overdueScanLimits = { pageSize: 500, perPass: 5000 };
+/**
+ * The most overdue tasks one cron pass sends (with a queue) or evaluates (without one, inline), in all and per
+ * project. The rest are left for the next pass: a task not sent yet stays unchecked.
+ */
+export const overdueScanLimits = {
+  queued: { perPass: 5000, perProject: 1000 },
+  inline: { perPass: 100, perProject: 20 },
+};
 
 /**
- * Cron: evaluates overdue rules for open tasks past their due date (once per task and due date: the runs
- * record it). Every such task is reached: pages go on from the last task sent (due date, then id). With a
- * queue, a pass sends at most `perPass` tasks and leaves the rest to a scan message that goes on from there;
- * without one, it evaluates every task inline.
+ * Cron: evaluates overdue rules for open tasks past their due date. Each task is sent once per due date (and again
+ * only if it changes, or an overdue rule of its project is saved): `automation_overdue_checks` records it, and the
+ * runs record each rule's result. One pass is bounded (`overdueScanLimits`, and without a queue a time budget),
+ * and projects take turns, so one project with many overdue tasks cannot hold up the others.
  */
 export async function runOverdueAutomations(
   env: Env,
   now = new Date(),
-  from: { today: string; after: { dueOn: string; id: string } } | null = null,
-  limits = overdueScanLimits,
+  options: { limits?: { perPass: number; perProject: number }; budgetMs?: number } = {},
 ) {
   if (!hasDatabase(env)) return;
   const automations = createD1AutomationRepository(env);
-  const today = from?.today ?? now.toISOString().slice(0, 10);
+  const today = now.toISOString().slice(0, 10);
   const queue = env.PROJECTFLARE_QUEUE;
-  let after = from?.after ?? null;
-  let sent = 0;
-  for (;;) {
-    if (queue && sent >= limits.perPass && after) {
-      await queue.send({ type: "automation.overdue_scan", today, after });
-      return;
+  const limits = options.limits ?? (queue ? overdueScanLimits.queued : overdueScanLimits.inline);
+  const tasks = await automations.listOverdueTasks(today, limits);
+  const message = (task: (typeof tasks)[number]): AutomationQueueMessage => ({
+    type: "automation.evaluate",
+    projectId: task.project_id,
+    taskId: task.id,
+    trigger: { kind: "overdue", dueOn: task.due_on } satisfies AutomationTriggerInput,
+  });
+  if (queue) {
+    // A queue takes at most 100 messages a batch; each batch is recorded once it is sent.
+    for (let start = 0; start < tasks.length; start += 100) {
+      const batch = tasks.slice(start, start + 100);
+      await queue.sendBatch(batch.map((task) => ({ body: message(task) })));
+      await automations.markOverdueChecked(batch, new Date().toISOString());
     }
-    const tasks = await automations.listOverdueTasks(today, limits.pageSize, after);
-    const messages = tasks.map((task): AutomationQueueMessage => ({
-      type: "automation.evaluate",
-      projectId: task.project_id,
-      taskId: task.id,
-      trigger: { kind: "overdue", dueOn: task.due_on } satisfies AutomationTriggerInput,
-    }));
-    if (queue) {
-      // A queue takes at most 100 messages a batch.
-      for (let start = 0; start < messages.length; start += 100) {
-        await queue.sendBatch(messages.slice(start, start + 100).map((body) => ({ body })));
-      }
-    } else {
-      for (const message of messages) {
-        await evaluateAutomations(env, message).catch((error: unknown) => console.error(error));
-      }
-    }
-    sent += tasks.length;
-    const last = tasks.at(-1);
-    if (!last || tasks.length < limits.pageSize) return;
-    after = { dueOn: last.due_on, id: last.id };
+    return;
+  }
+  const deadline = Date.now() + (options.budgetMs ?? inlineCronBudgetMs);
+  for (const task of tasks) {
+    if (Date.now() >= deadline) return;
+    // Recorded before it runs: a pass stopped during it leaves the run stalled, and stalled-run recovery goes on.
+    await automations.markOverdueChecked([task], new Date().toISOString());
+    await evaluateAutomations(env, message(task)).catch((error: unknown) => console.error(error));
   }
 }

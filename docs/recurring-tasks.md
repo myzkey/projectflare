@@ -49,7 +49,7 @@ A setting per recurrence, `skip_if_open`, off by default:
 
 Table `task_recurrence_runs` with a unique key `(recurrence_id, occurrence_date)`, as `automation_runs` does with `(rule_id, trigger_key)`.
 
-1. The hourly Cron (`scheduled()` in `worker.ts`, `crons = ["0 * * * *"]`) finds recurrences with `next_run_at <= now` and not paused, at most 500 a run, and sends one Queue message per due occurrence to `PROJECTFLARE_QUEUE`.
+1. The hourly Cron (`scheduled()` in `worker.ts`, `crons = ["0 * * * *"]`) finds recurrences with `next_run_at <= now` and not paused, at most 500 a run (100 of one project, projects taking turns; a project has at most 100 recurrences: `docs/limits.md`, "Scheduled work"), and sends one Queue message per due occurrence to `PROJECTFLARE_QUEUE`.
 2. The consumer inserts the run row `(recurrence_id, occurrence_date, status = 'running')`. If the insert conflicts, the occurrence is already handled: the message is acknowledged and nothing else happens.
 3. It makes the task (`createTaskWithHistoryUseCase`, `source = "recurrence"`) and the run row's `task_id` and `status = 'created'` in **one transaction** (D1 batch).
 4. It moves the recurrence's `next_run_at` to the next occurrence.

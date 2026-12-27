@@ -32,8 +32,12 @@ export type RecurrenceInput = {
   milestoneId?: unknown;
 };
 
-/** The most runs a recurrence lists, and the most attempts at one occurrence before it is recorded as failed. */
-export const recurrenceLimits = { runs: 100, attempts: 5, perCronPass: 500 };
+/**
+ * The most runs a recurrence lists; the most attempts at one occurrence before it is recorded as failed; the most
+ * recurrences a project may have; and the most due recurrences one cron pass sends, in all and per project
+ * (docs/limits.md, "Scheduled work").
+ */
+export const recurrenceLimits = { runs: 100, attempts: 5, perProject: 100, perCronPass: 500, perProjectPerPass: 100 };
 /** A run left running this long by a worker that stopped is taken over by the next attempt. */
 const staleRunMs = 15 * 60 * 1000;
 
@@ -67,7 +71,15 @@ export async function createRecurrenceUseCase(
     created_at: now,
     updated_at: now,
   };
+  const limitReached = () =>
+    new ApplicationError("recurrence_limit_reached", 409, { max: recurrenceLimits.perProject });
+  if ((await ports.recurrences.count(input.projectId)) >= recurrenceLimits.perProject) throw limitReached();
   await ports.recurrences.create(recurrence);
+  // Counted again: if concurrent creates passed together, this one is undone (at worst both are).
+  if ((await ports.recurrences.count(input.projectId)) > recurrenceLimits.perProject) {
+    await ports.recurrences.delete(recurrence.id);
+    throw limitReached();
+  }
   return (await ports.recurrences.findById(recurrence.id)) ?? recurrence;
 }
 
@@ -130,10 +142,12 @@ export async function resumeRecurrenceUseCase(
 export async function findDueRecurrencesUseCase(
   ports: RecurrenceUseCasePorts,
   limit = recurrenceLimits.perCronPass,
+  perProject = recurrenceLimits.perProjectPerPass,
 ): Promise<RecurrenceQueueMessage[]> {
   const now = ports.clock.now();
   const messages: RecurrenceQueueMessage[] = [];
-  for (const recurrence of await ports.recurrences.listDue(now, limit)) {
+  // Projects take turns, so one project's many due recurrences cannot use up a pass; the rest are due next pass.
+  for (const recurrence of await ports.recurrences.listDue(now, limit, perProject)) {
     const { due, nextRunAt } = dueOccurrences(recurrence, now, handledBefore(recurrence));
     if (due) messages.push({ type: "recurrence.run", recurrenceId: recurrence.id, occurrenceDate: due });
     // Nothing due after all (its rule changed meanwhile): its next run is put right.

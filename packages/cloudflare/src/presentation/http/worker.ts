@@ -181,15 +181,15 @@ export default {
   },
 
   /**
-   * Cron (wrangler.toml [triggers], hourly): automation runs whose worker stopped, rules on overdue tasks, then the
-   * recurring tasks that are due.
+   * Cron (wrangler.toml [triggers], hourly): undelivered work and cleanup, the recurring tasks that are due, then
+   * automation runs whose worker stopped and rules on overdue tasks. Each step is bounded and its failure is only
+   * logged, so one step cannot stop the ones after it (docs/limits.md, "Scheduled work").
    */
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(
       withDatabase(env, async (scoped) => {
         // Read-only: no background work changes anything; it is all picked up again after (docs/limits.md).
         if ((await instanceSettings(scoped)).state === "read_only") return;
-        await resumeStalledAutomations(scoped).catch((error: unknown) => console.error(error));
         // The work of task changes that could not be sent (or done, without a queue) when they were saved.
         await redeliverOutbox(scoped).catch((error: unknown) => console.error(error));
         await resendUnsentGitHubEvents(scoped).catch((error: unknown) => console.error(error));
@@ -202,8 +202,10 @@ export default {
           })
           .catch((error: unknown) => console.error(error));
         await deleteOldAutomationBudgets(scoped).catch((error: unknown) => console.error(error));
-        await runOverdueAutomations(scoped);
+        // Before the automation steps, which may wait on webhooks when there is no queue to send them to.
         await runDueRecurrences(scoped).catch((error: unknown) => console.error(error));
+        await resumeStalledAutomations(scoped).catch((error: unknown) => console.error(error));
+        await runOverdueAutomations(scoped).catch((error: unknown) => console.error(error));
       }),
     );
   },
@@ -664,8 +666,9 @@ async function handleQueueMessage(env: Env, body: ProjectFlareQueueMessage): Pro
         source: "generic_webhook",
       });
     case "automation.overdue_scan":
-      // The scan goes on where the previous pass stopped; a failure retries this page onwards.
-      return runOverdueAutomations(env, new Date(), { today: body.today, after: body.after });
+      // No longer sent (one cron pass is bounded, and the next one goes on with what it left): kept for one
+      // release, for messages still in the queue during the deploy. The next pass reaches those tasks.
+      return;
     case "automation.evaluate":
       // Finished runs and actions are recorded, so a retry only runs what is left.
       return evaluateAutomations(env, body);

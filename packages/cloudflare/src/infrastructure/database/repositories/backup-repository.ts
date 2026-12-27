@@ -79,6 +79,8 @@ export const excludedTables: Partial<Record<TableName, string>> = {
   plugin_events: "a plugin's delivery log",
   outbox_messages: "deliveries in flight: replaying them would notify again",
   automation_budgets: "counts for automation chains in flight, kept a week",
+  automation_overdue_checks:
+    "which overdue tasks the cron already sent: sent again once after a restore, the runs keep them once",
   queue_failures: "the old instance's failed deliveries",
   access_settings: "the old instance's Cloudflare Access application",
   system_updates: "the old instance's updates",

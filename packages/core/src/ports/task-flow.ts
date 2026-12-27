@@ -87,6 +87,17 @@ export type AutomationRunRepository = {
     error: string | null,
     now: string,
   ): Promise<void>;
+  /**
+   * Ends the run for (rule, trigger) if it stalled (running, lease run out) and cannot go on: its rule is off or
+   * gone, or its task is gone or moved. A run held under a lease is left alone.
+   */
+  finishStalledRun(input: {
+    ruleId: string;
+    triggerKey: string;
+    status: "failed" | "skipped";
+    error: string;
+    now: string;
+  }): Promise<void>;
   /** Whether any of these budgets (`automationBudgetsFor`) was used up: no more runs start for them. */
   budgetSpent(keys: string[]): Promise<boolean>;
   /**
