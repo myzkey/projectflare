@@ -14,7 +14,8 @@ export type WebhookEndpoint = {
   updatedAt: string;
 };
 
-export type PublicWebhookEndpoint = WebhookEndpoint & {
+/** An endpoint as callers see it: never its secret's hash (every endpoint has one; its token is shown once). */
+export type PublicWebhookEndpoint = Omit<WebhookEndpoint, "secretHash"> & {
   token?: string;
   endpointUrl?: string;
 };

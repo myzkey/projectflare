@@ -61,6 +61,6 @@ export async function deleteWebhookEndpointUseCase(
   }
 }
 
-function toPublicEndpoint(endpoint: WebhookEndpoint): PublicWebhookEndpoint {
-  return { ...endpoint, secretHash: "stored" };
+function toPublicEndpoint({ secretHash: _secretHash, ...endpoint }: WebhookEndpoint): PublicWebhookEndpoint {
+  return endpoint;
 }

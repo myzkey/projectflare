@@ -576,7 +576,9 @@ describe("the remaining aggregates' presenters", () => {
       mappingJson: null,
       enabled: true,
     });
-    expect(presentWebhookEndpoint(webhookEndpointFromRow(row))).toEqual({ ...row, enabled: 1 });
+    // The hash of the endpoint's secret never leaves the server, not even as a placeholder.
+    const { secret_hash: _secret, ...shown } = row;
+    expect(presentWebhookEndpoint(webhookEndpointFromRow(row))).toEqual({ ...shown, enabled: 1 });
     expect(
       presentWebhookEndpoint({ ...webhookEndpointFromRow(row), token: "pfl_x", endpointUrl: "https://pf.test/x" }),
     ).toMatchObject({ token: "pfl_x", endpoint_url: "https://pf.test/x" });
