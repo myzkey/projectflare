@@ -14,6 +14,11 @@ export function createInboxUseCasePorts(env: Env): InboxUseCasePorts {
   };
 }
 
+/** The inbox as the follow-ups of a saved change use it: also whether a notification under a fixed id was made. */
+export function createInboxFollowUpPorts(env: Env) {
+  return { ...createInboxUseCasePorts(env), exists: (id: string) => inboxNotificationExists(env, id) };
+}
+
 type InboxRow = InboxNotification & { project_key?: string | null; task_number?: number | null };
 
 /** Whether a notification with this id was made (one made under a fixed id is made once). */

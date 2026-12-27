@@ -10,7 +10,7 @@ import type { RecurrenceQueueMessage } from "@projectflare/core/ports/queue";
 import type { RecurrenceRunPorts } from "@projectflare/core/ports/recurrences";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { hasDatabase } from "../../infrastructure/database/database";
-import { taskOutboxId } from "../../infrastructure/database/repositories/outbox-repository";
+import { createOutboxRepository } from "../../infrastructure/database/repositories/outbox-repository";
 import { createRecurrenceUseCasePorts } from "../../infrastructure/database/repositories/recurrence-repository";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
 import { dispatchOutbox } from "./task-flow";
@@ -19,7 +19,7 @@ function recurrenceRunPorts(env: Env): RecurrenceRunPorts {
   return {
     ...createRecurrenceUseCasePorts(env),
     tasks: createTaskUseCasePorts(env),
-    followUps: { request: (events) => dispatchOutbox(env, taskOutboxId(events)) },
+    followUps: { request: (events) => dispatchOutbox(env, createOutboxRepository(env).idOf(events)) },
   };
 }
 

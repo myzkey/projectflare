@@ -20,3 +20,42 @@ export type AuditEntry = {
 export type AuditLog = {
   record(entry: AuditEntry): Promise<void>;
 };
+
+/** An entry of the organization's audit log as its page lists it, with the actor's name. */
+export type AuditLogRecord = {
+  id: string;
+  project_id: string | null;
+  actor_user_id: string | null;
+  actor_name: string | null;
+  actor_type: string;
+  token_id: string | null;
+  source: string;
+  operation_id: string | null;
+  action: string;
+  target_type: string;
+  target_id: string | null;
+  tool_name: string | null;
+  outcome: string;
+  metadata_json: string | null;
+  created_at: string;
+};
+
+export type AuditLogQuery = {
+  workspaceId: string;
+  /** Only entries from this source; null: all. */
+  source: string | null;
+  /** Only entries written before this time (the previous page's last `created_at`); null: the newest. */
+  before: string | null;
+  limit: number;
+};
+
+/** Reads the audit log: an organization's entries, newest first. */
+export type AuditLogReader = {
+  list(query: AuditLogQuery): Promise<AuditLogRecord[]>;
+};
+
+/** The organization an audited change belongs to, found from what the request names. */
+export type AuditScopes = {
+  workspaceOfProject(projectId: string): Promise<string | null>;
+  workspaceOfInvitation(invitationId: string): Promise<string | null>;
+};

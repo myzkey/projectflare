@@ -1,9 +1,8 @@
-import { latestMigration } from "../../infrastructure/database/repositories/lookups";
 import { accessMode, type Env, isDevelopmentMode, isManagedMode } from "../../infrastructure/cloudflare/env";
 import { currentAccessMode } from "../../infrastructure/cloudflare/identity/access-user";
 import { managedStatus } from "../../infrastructure/cloudflare/identity/managed-user";
-import { hasDatabase, usesPostgres } from "../../infrastructure/database/database";
-import { expectedMigrations } from "../../infrastructure/database/schema";
+import { hasDatabase } from "../../infrastructure/database/database";
+import { createSchemaStatus } from "../../infrastructure/database/schema-status";
 import { json } from "./responses";
 
 /**
@@ -26,12 +25,12 @@ export async function healthResponse(env: Env): Promise<Response> {
     // "unconfigured" until ACCESS_TEAM_DOMAIN and ACCESS_AUD (or ACCESS_TRUST_HEADERS) are set: nobody can sign in
     // yet. "learned" when an earlier version recorded the Access application from the first sign-in.
     access,
-    database: hasDatabase(env) ? (env.SQL?.dialect ?? (usesPostgres(env) ? "postgres" : "sqlite")) : null,
+    database: createSchemaStatus(env).dialect,
     bindings: { db: hasDatabase(env), files: Boolean(env.FILES), queue: Boolean(env.PROJECTFLARE_QUEUE) },
   };
   if (!hasDatabase(env)) return json({ ok: true, ...base, migration: null });
   try {
-    return json({ ok: true, ...base, migration: { latest: await latestMigration(env) } });
+    return json({ ok: true, ...base, migration: { latest: await createSchemaStatus(env).latest() } });
   } catch {
     return json({ ok: false, ...base, error: "database_not_ready", migration: null }, 503);
   }
@@ -71,14 +70,14 @@ export async function readiness(env: Env): Promise<Readiness> {
     checks.database = development && !managed ? "ok" : "missing";
     checks.schema = development && !managed ? "ok" : "unknown";
   } else {
-    const latest = await latestMigration(env).catch(() => undefined);
+    const schema = createSchemaStatus(env);
+    const latest = await schema.latest().catch(() => undefined);
     if (latest === undefined) {
       checks.database = "unreachable";
       checks.schema = "unknown";
     } else {
-      const dialect = env.SQL?.dialect === "postgres" || usesPostgres(env) ? "postgres" : "sqlite";
       const have = migrationNumber(latest);
-      const want = migrationNumber(expectedMigrations[dialect]);
+      const want = migrationNumber(schema.expected);
       checks.schema = Number.isNaN(have) || have < want ? "behind" : have > want ? "ahead" : "ok";
     }
   }

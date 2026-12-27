@@ -1,16 +1,16 @@
-import { authenticateApiTokenUseCase } from "@projectflare/core/application/usecases/manage-api-tokens";
+import { authenticateTokenCallerUseCase } from "@projectflare/core/application/usecases/manage-api-tokens";
 import { tokenRestrictionOf } from "@projectflare/core/domain/api-token";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { handleMcpMessage, projectFlareMcpTools, rpcError, rpcErrors } from "@projectflare/core/mcp-api";
 import { createApiTokenUseCasePorts } from "../../infrastructure/database/repositories/api-token-repository";
 import { createD1AuditLog } from "../../infrastructure/database/repositories/audit-log-repository";
+import { createD1UserRepository } from "../../infrastructure/database/repositories/user-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import { createRequestAccess } from "../http/access-control";
 import { callerAddress, limitRate } from "../http/request-guards";
 import { bodyCutOff } from "../http/request-limits";
 import { auditRefusedWrite, executeMcpTool } from "./mcp-executor";
-import { findUserById } from "../../infrastructure/database/repositories/lookups";
 import { hasDatabase } from "../../infrastructure/database/database";
 import { instanceStatePorts } from "../../infrastructure/database/repositories/instance-settings-repository";
 import { instanceWritableUseCase } from "@projectflare/core/application/usecases/manage-instance";
@@ -61,10 +61,12 @@ export async function handleMcpRequest(request: Request, env: Env): Promise<Resp
   let user: AccessUser;
   let restriction;
   try {
-    const token = await authenticateApiTokenUseCase(bearer(request), ports);
-    const found = await findUserById(env, token.user_id);
-    if (!found) throw new ApplicationError("invalid_token", 401);
-    user = { ...found, group: null };
+    const caller = await authenticateTokenCallerUseCase(bearer(request), {
+      ...ports,
+      users: createD1UserRepository(env),
+    });
+    const token = caller.token;
+    user = { ...caller.user, group: null };
     restriction = tokenRestrictionOf(token);
   } catch (error) {
     if (!(error instanceof ApplicationError)) throw error;

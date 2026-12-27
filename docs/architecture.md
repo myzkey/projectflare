@@ -30,6 +30,15 @@ packages/cloudflare/infrastructure -> packages/core/ports
 
 Domain and application code must not depend on `Request`, `Response`, D1, R2, Queues, Wrangler, or Cloudflare-specific bindings.
 
+Presentation code (`packages/cloudflare/src/presentation`) parses the transport and calls use cases; it runs no SQL.
+It takes from `infrastructure/database` only port factories (`create...Ports`, `create...Repository`,
+`create...AuditLog`, `instanceStatePorts`) to compose a use case's ports, plus `hasDatabase` / `withDatabase`, the database error
+translation (`constraint-errors.ts`) and the schema state for health checks (`createSchemaStatus`): never Kysely,
+`database()`, the schema's row types or a repository's query functions. Reads that look like they belong to no use
+case (the audit log page, a project's GitHub events and automation runs, the recurrence that made a task, which
+organization an audited route belongs to, a token caller's user) are thin core query use cases, so their limits and
+visibility rules live in core. `test/backend-imports.test.ts` enforces this.
+
 The React client is built by Vite into `dist/client` and served through the Worker assets binding. API routes remain under `/api/*`.
 
 This is intentionally a small pnpm workspace inspired by EmDash's package-oriented layout: core behavior is portable, while Cloudflare-specific code sits in a dedicated adapter package.

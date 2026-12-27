@@ -1,6 +1,7 @@
 import { type ApiToken, type ApiTokenInput, normalizeApiTokenInput, unusableTokenReason } from "../../domain/api-token";
 import { ApplicationError } from "../../domain/errors";
 import type { ApiTokenUseCasePorts } from "../../ports/api-tokens";
+import type { UserRepository } from "../../ports/users";
 
 /** Creates a token for the signed-in user. The returned `token` is the only time its secret is shown. */
 export async function createApiTokenUseCase(
@@ -69,4 +70,18 @@ export async function authenticateApiTokenUseCase(secret: string | null, ports: 
   }
   await ports.tokens.touch(token.id, ports.clock.now());
   return token;
+}
+
+/**
+ * A token caller (Remote MCP): the token, checked as `authenticateApiTokenUseCase` does, and the person it acts for.
+ * A token whose user is gone is refused like an unknown one (`invalid_token`).
+ */
+export async function authenticateTokenCallerUseCase(
+  secret: string | null,
+  ports: ApiTokenUseCasePorts & { users: Pick<UserRepository, "findById"> },
+) {
+  const token = await authenticateApiTokenUseCase(secret, ports);
+  const user = await ports.users.findById(token.user_id);
+  if (!user) throw new ApplicationError("invalid_token", 401);
+  return { token, user };
 }

@@ -71,6 +71,22 @@ export function createInMemoryWebhookEventRepository(initial: WebhookEvent[] = [
           a.created_at === b.created_at ? b.id.localeCompare(a.id) : b.created_at.localeCompare(a.created_at),
         )
         .slice(0, limit),
+    listBySource: async (projectId, source, limit) =>
+      [...events.values()]
+        .filter((event) => event.project_id === projectId && event.source === source)
+        .sort((a, b) =>
+          a.created_at === b.created_at ? b.id.localeCompare(a.id) : b.created_at.localeCompare(a.created_at),
+        )
+        .slice(0, limit)
+        .map(({ id, project_id, source, event_type, status, created_at, processed_at }) => ({
+          id,
+          project_id,
+          source,
+          event_type,
+          status,
+          created_at,
+          processed_at,
+        })),
     listOldest: async (filter, limit) =>
       [...events.values()]
         .filter(

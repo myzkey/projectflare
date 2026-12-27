@@ -44,6 +44,8 @@ export const outboxBackoffMs = (attempts: number) => Math.min(60_000 * 2 ** Math
 export function createOutboxRepository(env: Env) {
   const db = () => database(env).db;
   return {
+    /** The id of the row a saved change's events were recorded under (`taskOutboxId`), or null for no events. */
+    idOf: taskOutboxId,
     async find(id: string): Promise<OutboxRow | null> {
       if (!hasDatabase(env)) return null;
       const row = await db()

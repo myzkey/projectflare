@@ -4,13 +4,11 @@ import {
   listRecurrenceRunsUseCase,
   listRecurrencesUseCase,
   pauseRecurrenceUseCase,
+  recurrenceOfTaskUseCase,
   resumeRecurrenceUseCase,
   updateRecurrenceUseCase,
 } from "@projectflare/core/application/usecases/manage-recurrences";
-import {
-  createRecurrenceUseCasePorts,
-  recurrenceOfTask,
-} from "../../infrastructure/database/repositories/recurrence-repository";
+import { createRecurrenceUseCasePorts } from "../../infrastructure/database/repositories/recurrence-repository";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { readJsonObject } from "./request-body";
 import { json } from "./responses";
@@ -61,5 +59,5 @@ export const recurrenceRoutes = {
   "GET /api/projects/:projectId/recurrences/:recurrenceId/runs": async (context) =>
     json(await listRecurrenceRunsUseCase(target(context), ports(context))),
   "GET /api/tasks/:taskId/recurrence": async (context) =>
-    json(await recurrenceOfTask(context.env, context.params.taskId)),
+    json(await recurrenceOfTaskUseCase(context.params.taskId, ports(context))),
 } satisfies RouteHandlers;

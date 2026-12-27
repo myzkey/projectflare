@@ -12,6 +12,8 @@ export type UserRepository = {
    */
   recordSignIn(input: { id: string; email: string; name: string; group: string | null }): Promise<UserProfile>;
   updateName(userId: string, name: string): Promise<void>;
+  /** The user with this id (a name never set reads as ""), or null. */
+  findById(userId: string): Promise<UserProfile | null>;
 };
 
 export type UserUseCasePorts = {

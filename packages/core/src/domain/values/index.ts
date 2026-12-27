@@ -24,6 +24,7 @@ export { type CalendarDate, type DateRange, parseCalendarDate, parseDateRange } 
 export {
   type Id,
   type Integer,
+  listLimit,
   maxIdLength,
   maxPosition,
   parseBoolean,

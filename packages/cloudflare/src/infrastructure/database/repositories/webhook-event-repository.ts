@@ -102,6 +102,18 @@ export function createWebhookEventRepository(env: Env): WebhookEventRepository {
         .limit(limit)
         .execute()) as WebhookEventSummary[];
     },
+    async listBySource(projectId, source, limit) {
+      if (!hasDatabase(env)) return [];
+      return db()
+        .selectFrom("webhook_events")
+        .select(["id", "project_id", "source", "event_type", "status", "created_at", "processed_at"])
+        .where("source", "=", source)
+        .where("project_id", "=", projectId)
+        .orderBy("created_at", "desc")
+        .orderBy("id", "desc")
+        .limit(limit)
+        .execute();
+    },
     async listOldest(filter, limit) {
       if (!hasDatabase(env)) return [];
       return (await db()

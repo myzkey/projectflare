@@ -89,3 +89,51 @@ describe("backend imports", () => {
     expect(intoHttp).toEqual([]);
   });
 });
+
+// What presentation may take from the database side: port factories (`create...Ports`, `...Repository`,
+// `...AuditLog`, or `...Ports(env)` such as `instanceStatePorts`) to compose use cases with, never Kysely, SQL
+// helpers, the schema's row types or a repository's query functions. Error translation (constraint-errors.ts) and the
+// per-request connection (`withDatabase`) are edge work.
+const databaseRoot = join(repo, "packages/cloudflare/src/infrastructure/database");
+const portFactory = /^(create\w+(Ports|Repository|AuditLog)|[a-z]\w*Ports)$/;
+const allowedFrom: Record<string, (name: string) => boolean> = {
+  "database.ts": (symbol) =>
+    // hasDatabase picks demo data when no database is bound (to become a demo adapter set).
+    symbol === "hasDatabase" || symbol === "withDatabase",
+  "constraint-errors.ts": () => true,
+  "schema-status.ts": (symbol) => symbol === "createSchemaStatus",
+};
+function presentationDatabaseImports(file: string) {
+  const text = readFileSync(file, "utf8");
+  const statements = [...text.matchAll(/(?:^|[\n;])\s*import\s+(type\s+)?([^;]*?)\s+from\s+"([^"]+)"/g)];
+  return statements.flatMap(([, typeOnly, clause, target]) => {
+    if (target === "kysely" || target.startsWith("kysely/")) return [`${target}`];
+    const resolved = resolveImport(file, target);
+    if (!resolved || !resolved.startsWith(`${databaseRoot}/`)) return [];
+    const module = relative(databaseRoot, resolved);
+    const specifiers = (clause.match(/\{([^}]*)\}/)?.[1] ?? "")
+      .split(",")
+      .map((name) => name.trim())
+      .filter(Boolean);
+    const isType = (name: string) => Boolean(typeOnly) || name.startsWith("type ");
+    const names = specifiers.filter((name) => !isType(name)).map((name) => name.split(/\s+as\s+/)[0]);
+    if (/^[\w$]+\s*(,|$)|\*\s+as/.test(clause.trim())) names.push("<default or namespace>");
+    // A type a repository exports for its own payloads is no query; the database's own types (rows, Kysely) are.
+    const types = module.startsWith("repositories/") ? [] : specifiers.filter(isType);
+    const allowed = module.startsWith("repositories/")
+      ? (symbol: string) => portFactory.test(symbol)
+      : (allowedFrom[module] ?? (() => false));
+    return [...names.filter((symbol) => !allowed(symbol)), ...types].map((symbol) => `${module}: ${symbol}`);
+  });
+}
+
+describe("presentation and the database", () => {
+  const presentation = sources.filter((file) => file.includes("packages/cloudflare/src/presentation/"));
+
+  it.each(presentation.map((file) => [name(file), file]))(
+    "%s reaches the database only through port factories",
+    (_name, file) => {
+      expect(presentationDatabaseImports(file)).toEqual([]);
+    },
+  );
+});

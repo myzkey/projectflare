@@ -1,60 +1,14 @@
 import { finishTaskImportUseCase, importTasksUseCase } from "@projectflare/core/application/usecases/import-tasks";
 import type { TaskImportPorts } from "@projectflare/core/ports/task-import";
 import type { Env } from "../../infrastructure/cloudflare/env";
-import { database, hasDatabase } from "../../infrastructure/database/database";
-import { createD1AuditLog } from "../../infrastructure/database/repositories/audit-log-repository";
-import { projectWorkspaceId } from "../../infrastructure/database/repositories/lookups";
-import { createD1MemberRepository } from "../../infrastructure/database/repositories/member-repository";
-import { createTasksInOrder } from "../../infrastructure/database/repositories/task-repository";
+import { createTaskImportPorts } from "../../infrastructure/database/repositories/task-import-repository";
 import { taskFlowPorts } from "../automation/task-flow";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { readJsonObject } from "./request-body";
 import { json } from "./responses";
 
 function importPorts(env: Env): TaskImportPorts {
-  const members = createD1MemberRepository(env);
-  return {
-    ...taskFlowPorts(env),
-    people: { listProjectMembers: (projectId) => members.listProjectMembers(projectId) },
-    writer: { createMany: (items) => createTasksInOrder(env, items) },
-    audit: createD1AuditLog(env),
-    workspaceOf: (projectId) => projectWorkspaceId(env, projectId),
-    async countImported(projectId, importId) {
-      if (!hasDatabase(env)) return 0;
-      const row = await database(env)
-        .db.selectFrom("task_events")
-        .select((eb) => eb.fn.countAll<number>().as("count"))
-        .where("project_id", "=", projectId)
-        .where("operation_id", "=", importId)
-        .where("field", "=", "created")
-        .executeTakeFirst();
-      return Number(row?.count ?? 0);
-    },
-    async importActors(projectId, importId) {
-      if (!hasDatabase(env)) return [];
-      const rows = await database(env)
-        .db.selectFrom("task_events")
-        .select("actor_user_id")
-        .distinct()
-        .where("project_id", "=", projectId)
-        .where("operation_id", "=", importId)
-        .where("field", "=", "created")
-        .execute();
-      // An event without an actor (not one an import writes) still marks the id as someone else's.
-      return rows.map((row) => row.actor_user_id ?? "");
-    },
-    async finishedBy(projectId, importId) {
-      if (!hasDatabase(env)) return null;
-      const row = await database(env)
-        .db.selectFrom("audit_logs")
-        .select("actor_user_id")
-        .where("project_id", "=", projectId)
-        .where("operation_id", "=", importId)
-        .where("action", "=", "tasks.imported")
-        .executeTakeFirst();
-      return row ? (row.actor_user_id ?? "") : null;
-    },
-  };
+  return { ...taskFlowPorts(env), ...createTaskImportPorts(env) };
 }
 
 const body = (context: RouteContext) => readJsonObject(context.request);

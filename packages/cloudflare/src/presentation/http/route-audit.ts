@@ -1,6 +1,10 @@
+import { auditedWorkspaceUseCase } from "@projectflare/core/application/usecases/audit-log";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import { createD1AuditLog } from "../../infrastructure/database/repositories/audit-log-repository";
-import { database, hasDatabase } from "../../infrastructure/database/database";
+import {
+  createAuditScopesRepository,
+  createD1AuditLog,
+} from "../../infrastructure/database/repositories/audit-log-repository";
+import { hasDatabase } from "../../infrastructure/database/database";
 import { asCallerError } from "../../infrastructure/database/constraint-errors";
 import { instanceStatePorts } from "../../infrastructure/database/repositories/instance-settings-repository";
 import { instanceWritableUseCase } from "@projectflare/core/application/usecases/manage-instance";
@@ -178,7 +182,7 @@ export async function withAudit(call: Call, run: () => Promise<Response>): Promi
   if (!rule || !hasDatabase(call.env)) return run();
   const input = rule.fields ? await jsonOf(call.request) : {};
   // Looked up first: what is being deleted is gone afterwards.
-  const workspaceId = await workspaceOf(call);
+  const workspaceId = await auditedWorkspaceUseCase(call.params, createAuditScopesRepository(call.env));
   const record = async (outcome: "success" | "failure", result: Record<string, unknown>, error?: string) => {
     const workspace = workspaceId ?? text(result.id);
     if (!workspace || !(await instanceWritableUseCase(instanceStatePorts(call.env)))) return;
@@ -229,18 +233,3 @@ async function jsonOf(message: Request | Response): Promise<Record<string, unkno
 
 const text = (value: unknown) => (typeof value === "string" && value ? value.slice(0, 200) : null);
 const scalar = (value: unknown) => (typeof value === "boolean" ? value : text(value));
-
-async function workspaceOf({ env, params }: Call): Promise<string | null> {
-  if (params.workspaceId) return params.workspaceId;
-  const { db } = database(env);
-  const row = params.projectId
-    ? await db.selectFrom("projects").select("workspace_id").where("id", "=", params.projectId).executeTakeFirst()
-    : params.invitationId
-      ? await db
-          .selectFrom("workspace_invitations")
-          .select("workspace_id")
-          .where("id", "=", params.invitationId)
-          .executeTakeFirst()
-      : null;
-  return row?.workspace_id ?? null;
-}

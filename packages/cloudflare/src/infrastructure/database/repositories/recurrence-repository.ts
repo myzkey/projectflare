@@ -332,18 +332,16 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
         .executeTakeFirst();
       return row?.task_id ?? null;
     },
+    async findByTask(taskId) {
+      if (!hasDatabase(env)) return null;
+      const row = await sqlDb()
+        .db.selectFrom("task_recurrence_runs as run")
+        .innerJoin("task_recurrences as r", "r.id", "run.recurrence_id")
+        .leftJoin("task_templates as t", "t.id", "r.template_id")
+        .select(["r.id", "t.name as template_name", "run.occurrence_date"])
+        .where("run.task_id", "=", taskId)
+        .executeTakeFirst();
+      return row ?? null;
+    },
   };
-}
-
-/** The recurrence a task was made by, for its details ("From recurrence: <template>"). */
-export async function recurrenceOfTask(env: Env, taskId: string) {
-  if (!hasDatabase(env)) return null;
-  const row = await database(env)
-    .db.selectFrom("task_recurrence_runs as run")
-    .innerJoin("task_recurrences as r", "r.id", "run.recurrence_id")
-    .leftJoin("task_templates as t", "t.id", "r.template_id")
-    .select(["r.id", "t.name as template_name", "run.occurrence_date"])
-    .where("run.task_id", "=", taskId)
-    .executeTakeFirst();
-  return row ?? null;
 }
