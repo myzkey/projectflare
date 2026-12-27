@@ -1,5 +1,6 @@
 import type { TaskTemplateRepository } from "@projectflare/core/ports/task-templates";
 import { database } from "../database";
+import { insertWithinProjectLimit } from "../within-limit";
 import type { Env } from "../../cloudflare/env";
 import { taskTemplateFieldsToRow, taskTemplateFromRow, taskTemplateToRow } from "./task-template-mapper";
 
@@ -30,8 +31,13 @@ export function createTaskTemplateRepository(env: Env): TaskTemplateRepository {
         .execute();
       return rows.map(taskTemplateFromRow);
     },
-    async create(template) {
-      await database(env).db.insertInto("task_templates").values(taskTemplateToRow(template)).execute();
+    async create(template, maxTemplates) {
+      return insertWithinProjectLimit(database(env), {
+        table: "task_templates",
+        row: taskTemplateToRow(template),
+        projectId: template.projectId,
+        max: maxTemplates,
+      });
     },
     async update(templateId, fields, updatedAt) {
       await database(env)

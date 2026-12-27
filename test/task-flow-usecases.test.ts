@@ -56,7 +56,7 @@ function flowPorts(existing: { categories?: { id: string; name: string }[] } = {
       treeVersion: async () => 0,
       listStatuses: async () => [status("todo", 1), status("done", 2, true)],
       taxonomyBelongsToProject: async () => true,
-      createStatus: async () => undefined,
+      createStatus: async () => true,
       updateStatus: async () => undefined,
     },
     members: {

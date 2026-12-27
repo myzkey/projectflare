@@ -25,6 +25,9 @@ export function listTaskTemplatesUseCase(projectId: string, ports: TaskTemplateU
   return ports.templates.list(projectId);
 }
 
+const templateLimitReached = () =>
+  new ApplicationError("template_limit_reached", 409, { limit: "templatesPerProject", max: maxTemplatesPerProject });
+
 /** A new template of the project, last in its list. */
 export async function createTaskTemplateUseCase(
   input: { projectId: string; userId: string | null } & TaskTemplateInput,
@@ -32,12 +35,7 @@ export async function createTaskTemplateUseCase(
 ): Promise<TaskTemplate> {
   const existing = await ports.templates.list(input.projectId);
   const fields = await checkFields(input.projectId, input, null, ports);
-  if (existing.length >= maxTemplatesPerProject) {
-    throw new ApplicationError("template_limit_reached", 409, {
-      limit: "templatesPerProject",
-      max: maxTemplatesPerProject,
-    });
-  }
+  if (existing.length >= maxTemplatesPerProject) throw templateLimitReached();
   const now = ports.clock.now();
   const template: TaskTemplate = {
     id: ports.ids.create(),
@@ -48,7 +46,8 @@ export async function createTaskTemplateUseCase(
     createdAt: now,
     updatedAt: now,
   };
-  await ports.templates.create(template);
+  // Templates made at once can fill the project since it was counted above: the write counts again, atomically.
+  if (!(await ports.templates.create(template, maxTemplatesPerProject))) throw templateLimitReached();
   return (await ports.templates.list(input.projectId)).find((item) => item.id === template.id) ?? template;
 }
 

@@ -27,7 +27,7 @@ describe("deleting a task template", () => {
       templates: {
         list: async (projectId) =>
           templates.filter((template) => template.projectId === projectId) as unknown as TaskTemplate[],
-        create: async () => {},
+        create: async () => true,
         update: async () => {},
         delete: async (templateId) => void calls.push(`delete ${templateId}`),
         reorder: async () => {},

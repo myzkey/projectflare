@@ -56,9 +56,21 @@ describe.each(testDialects)("the task aggregate's mappers on %s", (dialect) => {
     `);
   });
 
+  it("creates a status only while the project has fewer than the limit it is given, counting in the write", async () => {
+    const tasks = createD1TaskRepository(db.env);
+    const count = async () =>
+      Number((await db.get("SELECT COUNT(*) AS n FROM task_statuses WHERE project_id = 'p1'"))?.n);
+    const max = (await count()) + 1;
+    const results = await Promise.all(
+      ["a", "b", "c"].map((id) => tasks.createStatus(status({ id: `st_${id}`, name: `S ${id}` as Name }), max)),
+    );
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await count()).toBe(max);
+  });
+
   it("writes a status's fields to its columns (flags as 0/1) and reads the same status back", async () => {
     const tasks = createD1TaskRepository(db.env);
-    await tasks.createStatus(status());
+    await tasks.createStatus(status(), 50);
     expect(await db.get("SELECT * FROM task_statuses WHERE id = 'st_review'")).toMatchObject({
       project_id: "p1",
       is_done: 0,

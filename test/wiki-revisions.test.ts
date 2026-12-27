@@ -3,6 +3,8 @@ import { DatabaseSync } from "node:sqlite";
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
+import { createWikiUseCasePorts } from "../packages/cloudflare/src/infrastructure/database/repositories/wiki-repository";
+import { createWikiPageUseCase } from "../packages/core/src/application/usecases/manage-wiki";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
 let env: Env;
@@ -309,6 +311,35 @@ describe.each(testDialects)("wiki revisions on %s", (dialect) => {
       await db.exec("INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_b', 'ws_demo', 'B', 'b')");
       expect((await api("POST", "/api/projects/prj_b/wiki", { title: "Elsewhere" })).status).toBe(201);
       expect((await api("PATCH", "/api/wiki/wp_1", { bodyMarkdown: "edited" })).status).toBe(200);
+    });
+
+    it("never takes a project past 10,000 pages when the last ones are made at the same time", async () => {
+      await db.exec(`
+        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 9999)
+        INSERT INTO wiki_pages (id, project_id, title, slug, position)
+        SELECT 'wp_' || i, 'prj_a', 'Page ' || i, 'page-' || i, i FROM n
+      `);
+      const results = await Promise.all(
+        ["One", "Two", "Three"].map((title) => api("POST", "/api/projects/prj_a/wiki", { title })),
+      );
+      expect(results.map((result) => result.status).sort()).toEqual([201, 409, 409]);
+      for (const refused of results.filter((result) => result.status === 409)) {
+        expect(refused.body).toMatchObject({ error: "wiki_page_limit_reached", max: 10_000 });
+      }
+      expect(await db.get("SELECT COUNT(*) AS count FROM wiki_pages WHERE project_id = 'prj_a'")).toEqual({
+        count: 10_000,
+      });
+
+      // A request whose count was read before the project filled up is still refused by the write.
+      const real = createWikiUseCasePorts(env);
+      const stale = { ...real, wiki: { ...real.wiki, listPagePlaces: async () => [] } };
+      const owner = await db.get<{ id: string }>("SELECT id FROM users WHERE email = 'owner@example.com'");
+      await expect(
+        createWikiPageUseCase({ projectId: "prj_a", authorUserId: owner?.id ?? "", title: "Late" }, stale),
+      ).rejects.toMatchObject({ code: "wiki_page_limit_reached", status: 409 });
+      expect(await db.get("SELECT COUNT(*) AS count FROM wiki_pages WHERE project_id = 'prj_a'")).toEqual({
+        count: 10_000,
+      });
     });
   });
 });

@@ -180,6 +180,12 @@ function checkStatusName(statuses: TaskStatusDefinition[], name: string, statusI
 
 /** The most statuses a project has (its board's columns). */
 export const maxTaskStatusesPerProject = 50;
+
+const taskStatusLimitReached = () =>
+  new ApplicationError("task_status_limit_reached", 409, {
+    limit: "taskStatusesPerProject",
+    max: maxTaskStatusesPerProject,
+  });
 /** The longest status name, in characters. */
 export const taskStatusNameMaxLength = 60;
 
@@ -205,12 +211,7 @@ export async function createTaskStatusUseCase(
   const isDone = statusFlag(input.isDone, "isDone", false);
   const isArchived = statusFlag(input.isArchived, "isArchived", false);
   const statuses = await listTaskStatusesUseCase(input.projectId, ports);
-  if (statuses.length >= maxTaskStatusesPerProject) {
-    throw new ApplicationError("task_status_limit_reached", 409, {
-      limit: "taskStatusesPerProject",
-      max: maxTaskStatusesPerProject,
-    });
-  }
+  if (statuses.length >= maxTaskStatusesPerProject) throw taskStatusLimitReached();
   const now = ports.clock.now();
   const status: TaskStatusDefinition = {
     id: ports.ids.create(),
@@ -225,7 +226,8 @@ export async function createTaskStatusUseCase(
   };
 
   checkStatusName(statuses, status.name, null);
-  await ports.tasks.createStatus(status);
+  // Statuses made at once can fill the project since it was counted above: the write counts again, atomically.
+  if (!(await ports.tasks.createStatus(status, maxTaskStatusesPerProject))) throw taskStatusLimitReached();
   return status;
 }
 

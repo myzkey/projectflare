@@ -86,6 +86,13 @@ were created with. No migration adds a business rule as a `CHECK` or a trigger.
 - **A wiki slug once per project.** The use case picks a free slug (`takenSlugs`), and the `(project_id, slug)` key
   settles two pages created or renamed at the same time: a slug the request chose is 409 `wiki_slug_taken`, as the
   use case's check answers it; one made from the title moves on to the next number (`notes-2`), up to five tries.
+- **Counted limits checked in the write (wiki pages, statuses, templates).** The limit and the refusal are core's
+  (`maxWikiPagesPerProject`, ...); no CHECK or trigger knows them. The repository takes the limit as an argument and
+  counts and inserts in one atomic step (`infrastructure/database/within-limit.ts`): on D1 one
+  `INSERT ... SELECT ... WHERE (SELECT COUNT(*) ...) < :max` statement (SQLite runs it alone); on PostgreSQL a
+  transaction that first locks the project's row (`SELECT ... FOR NO KEY UPDATE`), so those inserts of a project run
+  one after another and each counts what the one before committed (a count subquery alone is not safe under READ
+  COMMITTED). "Not inserted" goes back to the use case, which answers its own 409.
 - **A refused write is a 400 or a 409, never a 500.** Should a write still break one of those constraints (two
   requests racing for the same unique name, say), `infrastructure/database/constraint-errors.ts` turns it into an
   `ApplicationError` for the REST routes (`worker.ts`, `route-audit.ts`) and MCP tools (`mcp-executor.ts`):

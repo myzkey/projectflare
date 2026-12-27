@@ -2,8 +2,9 @@ import { containsPattern } from "../text-match";
 import { wikiRevisionCharactersKept, wikiRevisionsKept } from "@projectflare/core/domain/wiki";
 import type { WikiRepository, WikiUseCasePorts } from "@projectflare/core/ports/wiki";
 import { sql as sqlQuery } from "kysely";
-import { isUniqueViolation, writtenUnlessTaken } from "../constraint-errors";
+import { isUniqueViolation } from "../constraint-errors";
 import { database } from "../database";
+import { insertWithinProjectLimit } from "../within-limit";
 import {
   wikiPageColumns as pageColumns,
   wikiPageFromRow,
@@ -142,16 +143,25 @@ export function createD1WikiRepository(env: Env): WikiRepository {
       if (exceptPageId) query = query.where("id", "<>", exceptPageId);
       return (await query.execute()).map((row) => row.slug);
     },
-    // A slug another page of the project took at the same time (the (project_id, slug) key): false, nothing stored.
-    createPage: (page, revision) => {
-      const { db, batch } = sql();
-      return writtenUnlessTaken(
-        batch([
-          db.insertInto("wiki_pages").values(wikiPageToRow(page)),
-          db.insertInto("wiki_revisions").values(wikiRevisionToRow(revision, { revisionNumber: 1, title: page.title })),
-        ]),
-        "slug",
-      );
+    // A slug another page of the project took at the same time (the (project_id, slug) key): "slug_taken", nothing
+    // stored. A project that already holds `maxPages` pages: "limit_reached", nothing stored.
+    createPage: async (page, revision, maxPages) => {
+      try {
+        const created = await insertWithinProjectLimit(sql(), {
+          table: "wiki_pages",
+          row: wikiPageToRow(page),
+          projectId: page.projectId,
+          max: maxPages,
+          after: {
+            table: "wiki_revisions",
+            row: wikiRevisionToRow(revision, { revisionNumber: 1, title: page.title }),
+          },
+        });
+        return created ? "created" : "limit_reached";
+      } catch (error) {
+        if (isUniqueViolation(error, "slug")) return "slug_taken";
+        throw error;
+      }
     },
     arrangePages: async (pages) => {
       if (!pages.length) return;

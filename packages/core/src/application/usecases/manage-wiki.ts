@@ -109,12 +109,15 @@ export async function createWikiPageUseCase(
   };
 
   // Another page took the slug since it was checked (two pages made at once). One the request chose is
-  // `409 wiki_slug_taken`, as the check above; one made from the title moves on to the next free number.
-  for (let attempt = 1; !(await ports.wiki.createPage(page, revision)); attempt++) {
+  // `409 wiki_slug_taken`, as the check above; one made from the title moves on to the next free number. Pages made
+  // at once can also fill the project since it was counted above: the write counts again, atomically.
+  for (let attempt = 1; ; attempt++) {
+    const created = await ports.wiki.createPage(page, revision, maxWikiPagesPerProject);
+    if (created === "created") return page;
+    if (created === "limit_reached") throw wikiPageLimitReached();
     if (chosenSlug || attempt >= slugAttempts) throw slugTaken();
     page = { ...page, slug: await freeSlugFor(input.projectId, wikiSlugFrom(title), ports) };
   }
-  return page;
 }
 
 /** How many times a page made at the same time as others tries a free slug made from its title. */

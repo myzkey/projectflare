@@ -131,7 +131,7 @@ describe.each(testDialects)("the remaining aggregates' mappers on %s", (dialect)
       createdAt: now,
       updatedAt: now,
     };
-    await templates.create(template);
+    await templates.create(template, 100);
     expect(await db.get("SELECT category_id, tags_json, priority FROM task_templates WHERE id = 'tpl1'")).toEqual({
       category_id: "c1",
       tags_json: '["bug"]',
@@ -158,6 +158,28 @@ describe.each(testDialects)("the remaining aggregates' mappers on %s", (dialect)
         updatedAt: later,
       },
     ]);
+  });
+
+  it("creates a template only while the project holds fewer than the limit it is given, counting in the write", async () => {
+    const templates = createTaskTemplateRepository(db.env);
+    const template = (id: string): TaskTemplate => ({
+      id,
+      projectId: "p1",
+      name: id,
+      title: "",
+      description: "",
+      priority: null,
+      categoryId: null,
+      tags: [],
+      position: 1,
+      createdByUserId: "u1",
+      createdAt: now,
+      updatedAt: now,
+    });
+    await expect(templates.create(template("tpl1"), 2)).resolves.toBe(true);
+    const results = await Promise.all(["tpl2", "tpl3", "tpl4"].map((id) => templates.create(template(id), 2)));
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect(await db.get("SELECT COUNT(*) AS n FROM task_templates WHERE project_id = 'p1'")).toEqual({ n: 2 });
   });
 
   it("writes a recurrence and its runs to their columns and reads them back, flags as booleans", async () => {
@@ -554,7 +576,9 @@ describe("the remaining aggregates' presenters", () => {
       mappingJson: null,
       enabled: true,
     });
-    expect(presentWebhookEndpoint(webhookEndpointFromRow(row))).toEqual({ ...row, enabled: 1 });
+    // The hash of the endpoint's secret never leaves the server, not even as a placeholder.
+    const { secret_hash: _secret, ...shown } = row;
+    expect(presentWebhookEndpoint(webhookEndpointFromRow(row))).toEqual({ ...shown, enabled: 1 });
     expect(
       presentWebhookEndpoint({ ...webhookEndpointFromRow(row), token: "pfl_x", endpointUrl: "https://pf.test/x" }),
     ).toMatchObject({ token: "pfl_x", endpoint_url: "https://pf.test/x" });

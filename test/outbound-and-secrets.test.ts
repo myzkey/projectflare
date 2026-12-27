@@ -144,6 +144,18 @@ describe.each(testDialects)("secrets of integrations on %s", (dialect) => {
     expect(inside.status).toBe(400);
   });
 
+  it("never shows an endpoint's secret hash, when made or listed", async () => {
+    const path = "/api/projects/p1/webhook-endpoints";
+    const created = (await (await call(admin, "POST", path, { name: "In" })).json()) as Record<string, unknown>;
+    const listed = (await (await call(admin, "GET", path)).json()) as Record<string, unknown>[];
+    expect(created.token).toEqual(expect.any(String));
+    expect(listed).toEqual([expect.objectContaining({ id: created.id, name: "In" })]);
+    for (const shown of [created, ...listed]) {
+      expect(Object.keys(shown).filter((key) => /secret|hash/i.test(key))).toEqual([]);
+    }
+    expect(listed[0]).not.toHaveProperty("token");
+  });
+
   it("stops taking a webhook's token once its endpoint is deleted, by the project's admins only", async () => {
     const path = "/api/projects/p1/webhook-endpoints";
     const endpoint = (await (await call(admin, "POST", path, { name: "In" })).json()) as { id: string; token: string };
