@@ -272,13 +272,35 @@ export async function createProjectTaskUseCase(
   return (await createTaskWithHistoryUseCase(input, ports, context)).task;
 }
 
+/**
+ * A category or milestone a request names instead of giving its id (task-flow.ts): found or made only once every
+ * check of the task has passed, just before it is written, so a refused task leaves nothing behind. Each is asked
+ * at most once and gives the id (null: none).
+ */
+export type NamedTaskReferences = {
+  categoryId?: (projectId: string) => Promise<string | null>;
+  milestoneId?: (projectId: string) => Promise<string | null>;
+};
+
+/** The references, each looked up at most once however many times a write is tried. */
+function lookedUpOnce(named: NamedTaskReferences | undefined) {
+  const memo = (lookup?: (projectId: string) => Promise<string | null>) => {
+    let id: Promise<string | null> | undefined;
+    return lookup && ((projectId: string) => (id ??= lookup(projectId)));
+  };
+  return { categoryId: memo(named?.categoryId), milestoneId: memo(named?.milestoneId) };
+}
+
 /** Creates a task and records a "created" event; returns both (automations start from the events). */
 export async function createTaskWithHistoryUseCase(
   sent: TaskCreateInput,
   ports: TaskUseCasePorts,
   context: ChangeContext = defaultChangeContext(null, ports.ids.create()),
-  /** A recurrence run marked created with the task, in the same write. */
-  write: { recurrenceRun?: { id: string; now: string } } = {},
+  write: {
+    /** A recurrence run marked created with the task, in the same write. */
+    recurrenceRun?: { id: string; now: string };
+    named?: NamedTaskReferences;
+  } = {},
 ): Promise<{ task: Task; events: TaskEvent[] }> {
   // The same checks for every way in (REST, MCP, webhooks): 400 with the field, never a 500 or a silent default.
   const input = checkTaskValues(sent);
@@ -319,6 +341,7 @@ export async function createTaskWithHistoryUseCase(
     ports.clock.now(),
     () => ports.ids.create(),
   );
+  const named = lookedUpOnce(write.named);
   for (let attempt = 1; ; attempt++) {
     // Under a parent, the tree is checked as of a version, and the task is written only if it is still that one.
     const treeVersion = parentTaskId ? await ports.tasks.treeVersion(input.projectId) : undefined;
@@ -326,7 +349,10 @@ export async function createTaskWithHistoryUseCase(
       const projectTasks = await ports.tasks.listByProjectId(input.projectId);
       validateTaskParent({ taskId: null, projectId: input.projectId, parentTaskId, projectTasks });
     }
-    if (await ports.tasks.create(task, events, { treeVersion, ...write })) break;
+    // Every check has passed: now a category or milestone given by name is found or made.
+    if (named.categoryId) task.category_id = await named.categoryId(input.projectId);
+    if (named.milestoneId) task.milestone_id = await named.milestoneId(input.projectId);
+    if (await ports.tasks.create(task, events, { treeVersion, recurrenceRun: write.recurrenceRun })) break;
     if (attempt >= maxWriteAttempts) throw new ApplicationError("task_version_conflict", 409);
   }
   // Read back: the repository numbered it (number, task_key).
@@ -348,14 +374,17 @@ export async function updateTaskWithHistoryUseCase(
   sent: TaskUpdateInput,
   ports: TaskUseCasePorts,
   context: ChangeContext = defaultChangeContext(null, ports.ids.create()),
+  /** A category or milestone set by name; it replaces one given by id. */
+  namedReferences?: NamedTaskReferences,
 ): Promise<{ task: Task; events: TaskEvent[] }> {
   const input = checkTaskValues(sent);
   const expectedVersion = input.expectedVersion ?? null;
+  const named = lookedUpOnce(namedReferences);
   for (let attempt = 1; ; attempt++) {
     const existing = await ports.tasks.findById(taskId);
     if (!existing) throw new ApplicationError("task_not_found", 404);
     if (expectedVersion !== null && versionOf(existing) !== expectedVersion) throw versionConflict(existing);
-    const result = await tryUpdateTask(existing, input, ports, context);
+    const result = await tryUpdateTask(existing, input, ports, context, named);
     if (result) return result;
     // Someone wrote in between. With the version the caller saw, a change to the task itself is theirs to look at.
     const latest = await ports.tasks.findById(taskId);
@@ -383,6 +412,7 @@ async function tryUpdateTask(
   input: TaskUpdateInput,
   ports: TaskUseCasePorts,
   context: ChangeContext,
+  named: ReturnType<typeof lookedUpOnce>,
 ): Promise<{ task: Task; events: TaskEvent[] } | null> {
   const taskId = existing.id;
   const statuses = await listTaskStatusesUseCase(existing.project_id, ports);
@@ -438,6 +468,9 @@ async function tryUpdateTask(
   if (input.startsOn !== undefined || input.dueOn !== undefined) {
     parseDateRange(storedValue<CalendarDate>(next.starts_on), storedValue<CalendarDate>(next.due_on));
   }
+  // Every check has passed: now a category or milestone given by name is found or made.
+  if (named.categoryId) next.category_id = await named.categoryId(existing.project_id);
+  if (named.milestoneId) next.milestone_id = await named.milestoneId(existing.project_id);
   const changes = taskChanges(existing, next);
   // Nothing changes: nothing is written (no new version, no event).
   if (!changes.length) return { task: existing, events: [] };

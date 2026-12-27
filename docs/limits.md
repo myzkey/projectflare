@@ -49,6 +49,12 @@ Text that every task list repeats is bounded on every way in, so one editor cann
   own page or by naming it on a task (`categoryName` / `milestoneName` in REST and bulk changes): past them the
   answer is `400 category_name_too_long` / `milestone_name_too_long` and nothing is made. A CSV import row that would
   make one with a longer name is an error with the same code.
+- **Names that differ only by case** are the same category or milestone. A task (`categoryName` / `milestoneName`)
+  or a CSV import row that names `design` gets the project's `Design` (the exact spelling first, if both exist), and
+  the category and milestone pages refuse a second name that differs only by case (`409 category_name_taken` /
+  `milestone_name_taken`). A category or milestone named on a task is made only once the rest of the task has passed
+  its checks, so a refused task (400) leaves none behind. Two requests that make the same new name at once both get
+  the one row (an insert-or-get on the project's unique name), never a database error.
 - **Attachment filenames.** At most 255 characters, with control characters removed. A longer name is not refused:
   it is cut at the end of its name, keeping an extension of up to 15 characters (`a…a.png`).
 - The web forms hold their inputs to the same lengths (the tags field to room for the tags a task or template keeps).
@@ -109,6 +115,13 @@ only its newest revisions:
   revision's body is read with `GET /api/wiki/:pageId/revisions/:revisionId`.
 - Creating, moving and re-parenting a page read only the project's page ids, parents and places, never the bodies.
 - The number of pages per project is not limited.
+- **Slugs.** A page's slug is made from its title (`wikiSlugFrom` in `domain/wiki.ts`): lower-case letters, digits and
+  dashes, accents dropped, at most 94 characters, and `page` for a title with nothing a slug can keep (a Japanese
+  title, say). A slug another page of the project has is numbered: `notes`, `notes-2`, `notes-3`. A slug sent on
+  purpose (`slug`, up to 200 characters) is made into a slug of at most 100 characters; one another page has is
+  `409 wiki_slug_taken`, one with nothing left (`???`, `日本語`) `400 wiki_slug_invalid`. A page keeps its slug when
+  renamed or saved, also one older versions made; two pages created at the same instant with the same title can
+  still race, and the second then gets `409 conflict`.
 
 ## Task lists
 

@@ -32,7 +32,7 @@ const status = (id: string, position: number, isDone = 0) => ({
 });
 
 /** Task flow ports in memory: every follow-up request is kept, and "member" is the project's only member. */
-function flowPorts() {
+function flowPorts(existing: { categories?: { id: string; name: string }[] } = {}) {
   let next = 0;
   const tasks = new Map<string, Task>();
   const followUps: TaskEvent[][] = [];
@@ -68,12 +68,10 @@ function flowPorts() {
     },
     references: {
       projectOfTask: async (taskId) => tasks.get(taskId)?.project_id ?? null,
-      categoryIdByName: vi.fn(async (_projectId: string, name: string | null | undefined) =>
-        name ? `cat_${name}` : null,
-      ),
-      milestoneIdByName: vi.fn(async (_projectId: string, name: string | null | undefined) =>
-        name ? `ms_${name}` : null,
-      ),
+      categories: async () => existing.categories ?? [],
+      milestones: async () => [],
+      categoryIdByName: vi.fn(async (_projectId: string, name: string) => `cat_${name}`),
+      milestoneIdByName: vi.fn(async (_projectId: string, name: string) => `ms_${name}`),
     },
     followUps: {
       request: async (events) => {
@@ -135,6 +133,47 @@ describe("task flows", () => {
     expect(ports.references.categoryIdByName).not.toHaveBeenCalledWith("prj", "Ignored");
     expect(followUps).toHaveLength(3);
     expect(followUps[1].map((event) => event.field).sort()).toEqual(["category_id", "progress", "status"]);
+  });
+
+  it("makes no category or milestone for a task that is refused", async () => {
+    const { ports, tasks } = flowPorts();
+    const refused = [
+      { title: "x".repeat(501) },
+      { title: "Bad dates", startsOn: "2026-12-10", dueOn: "2026-12-01" },
+      { title: "Bad status", status: "nope" },
+      { title: "Bad priority", priority: "urgent!" },
+      { title: "Bad link", externalUrl: "javascript:alert(1)" },
+      { title: "Stranger", assigneeUserId: "stranger" },
+      { title: "No parent", parentTaskId: "missing" },
+    ];
+    for (const input of refused) {
+      await expect(
+        createTaskFlowUseCase({ projectId: "prj", categoryName: "Docs", milestoneName: "v1", ...input }, ports),
+      ).rejects.toMatchObject({ status: expect.any(Number) });
+    }
+    expect(ports.references.categoryIdByName).not.toHaveBeenCalled();
+    expect(ports.references.milestoneIdByName).not.toHaveBeenCalled();
+    expect(tasks.size).toBe(0);
+
+    const task = await createTaskFlowUseCase({ projectId: "prj", title: "Fine" }, ports);
+    await expect(
+      updateTaskFlowUseCase(task.id, { categoryName: "Docs", dueOn: "2026-12-01", startsOn: "2026-12-10" }, ports),
+    ).rejects.toMatchObject({ code: "due_before_start" });
+    await expect(updateTaskFlowUseCase(task.id, { milestoneName: "v1", status: "nope" }, ports)).rejects.toMatchObject({
+      code: "task_status_not_found",
+    });
+    await expect(updateTaskFlowUseCase("missing", { categoryName: "Docs" }, ports)).rejects.toMatchObject({
+      code: "task_not_found",
+    });
+    expect(ports.references.categoryIdByName).not.toHaveBeenCalled();
+    expect(ports.references.milestoneIdByName).not.toHaveBeenCalled();
+  });
+
+  it("uses the project's category whose name differs only by case instead of making another", async () => {
+    const { ports } = flowPorts({ categories: [{ id: "cat_design", name: "Design" }] });
+    const task = await createTaskFlowUseCase({ projectId: "prj", title: "Logo", categoryName: " design " }, ports);
+    expect(task.category_id).toBe("cat_design");
+    expect(ports.references.categoryIdByName).not.toHaveBeenCalled();
   });
 
   it("adds a comment, tells the project, and only logs an inbox that fails", async () => {

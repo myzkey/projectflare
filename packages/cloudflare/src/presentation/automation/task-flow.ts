@@ -30,6 +30,7 @@ import {
 import { createPluginRepository } from "../../infrastructure/database/repositories/plugin-repository";
 import { createTaskCollaborationUseCasePorts } from "../../infrastructure/database/repositories/task-collaboration-repository";
 import {
+  listTaskReferences,
   resolveTaskCategoryId,
   resolveTaskMilestoneId,
 } from "../../infrastructure/database/repositories/task-metadata";
@@ -42,6 +43,8 @@ export function taskFlowPorts(env: Env): TaskFlowPorts {
     members: hasDatabase(env) ? createD1MemberRepository(env) : null,
     references: {
       projectOfTask: (taskId) => taskProjectId(env, taskId),
+      categories: (projectId) => listTaskReferences(env, "task_categories", projectId),
+      milestones: (projectId) => listTaskReferences(env, "task_milestones", projectId),
       categoryIdByName: (projectId, name) => resolveTaskCategoryId(env, projectId, name),
       milestoneIdByName: (projectId, name, dueOn) => resolveTaskMilestoneId(env, projectId, name, dueOn),
     },

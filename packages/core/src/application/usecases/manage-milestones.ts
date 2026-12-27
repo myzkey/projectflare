@@ -1,4 +1,5 @@
 import { ApplicationError } from "../../domain/errors";
+import { nameKey } from "../../domain/names";
 import { type Milestone, parseMilestoneName } from "../../domain/milestone";
 import type { MilestoneUseCasePorts } from "../../ports/milestones";
 import { type CalendarDate, type Name, parseCalendarDate, storedValue } from "../../domain/values";
@@ -58,8 +59,8 @@ export async function deleteMilestoneUseCase(
 function checkName(value: unknown, milestones: Milestone[], selfId: string | null): Name {
   if (value === undefined || value === null) throw new ApplicationError("milestone_name_required", 400);
   const name = parseMilestoneName(value, { field: "name" });
-  // Tasks name their milestone: two of the same name could not be told apart.
-  if (milestones.some((item) => item.id !== selfId && item.name === name)) {
+  // Tasks name their milestone: two of the same name (case aside) could not be told apart.
+  if (milestones.some((item) => item.id !== selfId && nameKey(item.name) === nameKey(name))) {
     throw new ApplicationError("milestone_name_taken", 409);
   }
   return name;

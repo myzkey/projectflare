@@ -1,7 +1,8 @@
 import { ApplicationError } from "../../domain/errors";
-import { milestoneNameMaxLength } from "../../domain/milestone";
+import { parseMilestoneName } from "../../domain/milestone";
+import { findByName, nameKey } from "../../domain/names";
 import { createTask, hasTooLongTag, type Task } from "../../domain/task";
-import { categoryNameMaxLength } from "../../domain/task-category";
+import { parseCategoryName } from "../../domain/task-category";
 import { type ChangeContext, type TaskEvent, taskEventsFor } from "../../domain/task-history";
 import {
   duplicateKey,
@@ -16,6 +17,7 @@ import {
 } from "../../domain/task-import";
 import { maxTasksPerProject, taskLimitReached, taskTextLimits } from "../../domain/task-input";
 import type { TaskImportPorts } from "../../ports/task-import";
+import type { Name } from "../../domain/values";
 import { listTaskStatusesUseCase } from "./manage-tasks";
 
 export type TaskImportRequest = {
@@ -59,6 +61,29 @@ async function checkImportOwner(
   return finishedBy !== null;
 }
 
+/**
+ * What a row's category or milestone cell names: one the project has, by id or by name (`findByName`), as its id;
+ * a new one, as its checked name; nothing (blank); or the code of why its name cannot be one.
+ */
+function reference(
+  cell: string | undefined,
+  existing: { id: string; name: string }[],
+  ids: Set<string>,
+  parse: (value: string) => Name,
+): { id: string | null; name: Name | null } | { error: string } {
+  const value = cell?.trim() ?? "";
+  if (!value) return { id: null, name: null };
+  if (ids.has(value)) return { id: value, name: null };
+  const found = findByName(existing, value);
+  if (found) return { id: found.id, name: null };
+  try {
+    return { id: null, name: parse(value) };
+  } catch (error) {
+    if (error instanceof ApplicationError) return { error: error.code };
+    throw error;
+  }
+}
+
 function checkRows(value: unknown): TaskImportRow[] {
   if (!Array.isArray(value) || !value.length) throw new ApplicationError("import_rows_required", 400);
   if (value.length > taskImportLimits.requestRows) throw new ApplicationError("import_too_many_rows", 400);
@@ -100,8 +125,8 @@ export async function importTasksUseCase(
   const [statuses, members, categories, milestones, existing] = await Promise.all([
     listTaskStatusesUseCase(projectId, ports),
     ports.people.listProjectMembers(projectId),
-    ports.catalog.categories(projectId),
-    ports.catalog.milestones(projectId),
+    ports.references.categories(projectId),
+    ports.references.milestones(projectId),
     ports.tasks.listByProjectId(projectId),
   ]);
   const statusByName = new Map<string, string>();
@@ -118,19 +143,21 @@ export async function importTasksUseCase(
     memberByName.set(name, memberByName.has(name) ? null : member.user_id);
   }
   const memberIds = new Set(members.map((member) => member.user_id));
-  const categoryNames = new Map(categories.map((category) => [importName(category.name), category.name]));
   const categoryIds = new Set(categories.map((category) => category.id));
-  const milestoneNames = new Map(milestones.map((milestone) => [importName(milestone.name), milestone.name]));
   const milestoneIds = new Set(milestones.map((milestone) => milestone.id));
   const keys = new Set(existing.map((task) => importName(task.task_key ?? "")).filter(Boolean));
   const seen = new Set(existing.map((task) => duplicateKey(task.title, task.due_on)));
 
-  const newCategories = new Map<string, string>();
-  const newMilestones = new Map<string, string>();
+  // Names the project has no category or milestone for, by `nameKey`: one is made for each, however many rows.
+  const newCategories = new Map<string, Name>();
+  const newMilestones = new Map<string, Name>();
   type Checked = {
     row: TaskImportRow;
     result: TaskImportRowResult;
-    values?: Omit<Parameters<typeof createTask>[0], "id" | "now"> & { categoryName: string; milestoneName: string };
+    values?: Omit<Parameters<typeof createTask>[0], "id" | "now"> & {
+      categoryName: Name | null;
+      milestoneName: Name | null;
+    };
   };
   const checked: Checked[] = rows.map((row) => {
     const errors: TaskImportIssue[] = [];
@@ -169,33 +196,28 @@ export async function importTasksUseCase(
     if (dueOn === undefined) errors.push({ field: "dueOn", code: "date_invalid" });
     if (startsOn && dueOn && startsOn > dueOn) errors.push({ field: "dueOn", code: "due_before_start" });
 
-    const category = row.category?.trim() ?? "";
-    const categoryName = categoryIds.has(category) ? "" : category;
-    const categoryId = categoryIds.has(category) ? category : null;
-    const milestone = row.milestone?.trim() ?? "";
-    const milestoneName = milestoneIds.has(milestone) ? "" : milestone;
-    const milestoneId = milestoneIds.has(milestone) ? milestone : null;
-    // A new category or milestone is held to the limits of its own route; a tag to the limit of a task's tag.
-    if (categoryName && !categoryNames.has(importName(categoryName)) && categoryName.length > categoryNameMaxLength) {
-      errors.push({ field: "category", code: "category_name_too_long" });
-    }
-    if (
-      milestoneName &&
-      !milestoneNames.has(importName(milestoneName)) &&
-      milestoneName.length > milestoneNameMaxLength
-    ) {
-      errors.push({ field: "milestone", code: "milestone_name_too_long" });
-    }
+    // A category or milestone by id, or by the name of one the project has (case aside: "design" is "Design"),
+    // or else a new one, whose name is held to the rules of its own route.
+    const category = reference(row.category, categories, categoryIds, (value) =>
+      parseCategoryName(value, { field: "category" }),
+    );
+    const milestone = reference(row.milestone, milestones, milestoneIds, (value) =>
+      parseMilestoneName(value, { field: "milestone" }),
+    );
+    if ("error" in category) errors.push({ field: "category", code: category.error });
+    if ("error" in milestone) errors.push({ field: "milestone", code: milestone.error });
     if (hasTooLongTag(row.tags)) errors.push({ field: "tags", code: "tag_too_long" });
 
-    if (errors.length) {
+    if (errors.length || "error" in category || "error" in milestone) {
       result.result = "error";
       return { row, result };
     }
-    if (categoryName && !categoryNames.has(importName(categoryName)))
-      newCategories.set(importName(categoryName), categoryName);
-    if (milestoneName && !milestoneNames.has(importName(milestoneName))) {
-      newMilestones.set(importName(milestoneName), milestoneName);
+    // The first spelling a new name is typed in is the one it is made under.
+    if (category.name && !newCategories.has(nameKey(category.name))) {
+      newCategories.set(nameKey(category.name), category.name);
+    }
+    if (milestone.name && !newMilestones.has(nameKey(milestone.name))) {
+      newMilestones.set(nameKey(milestone.name), milestone.name);
     }
     const duplicate = duplicateKey(title, dueOn ?? null);
     if (seen.has(duplicate)) {
@@ -213,10 +235,10 @@ export async function importTasksUseCase(
         status: status ?? statuses[0]?.id ?? "todo",
         priority: priority ?? "medium",
         assigneeUserId: assignee,
-        categoryId,
-        milestoneId,
-        categoryName,
-        milestoneName,
+        categoryId: category.id,
+        milestoneId: milestone.id,
+        categoryName: category.name,
+        milestoneName: milestone.name,
         tags: importTags(row.tags),
         startsOn: startsOn ?? null,
         dueOn: dueOn ?? null,
@@ -238,24 +260,16 @@ export async function importTasksUseCase(
     throw new ApplicationError("import_finished", 409);
   }
 
-  // Categories and milestones by name, made where missing (one each, however many rows name them).
+  // The new categories and milestones, one each however many rows name them. Made under the name as first typed;
+  // one made since the check under another case is not made twice (the port finds the exact name, `findByName`
+  // was asked above).
   const categoryIdOf = new Map<string, string | null>();
   const milestoneIdOf = new Map<string, string | null>();
-  for (const item of checked) {
-    const values = item.values;
-    if (!values) continue;
-    if (values.categoryName && !categoryIdOf.has(importName(values.categoryName))) {
-      categoryIdOf.set(
-        importName(values.categoryName),
-        await ports.references.categoryIdByName(projectId, values.categoryName),
-      );
-    }
-    if (values.milestoneName && !milestoneIdOf.has(importName(values.milestoneName))) {
-      milestoneIdOf.set(
-        importName(values.milestoneName),
-        await ports.references.milestoneIdByName(projectId, values.milestoneName, null),
-      );
-    }
+  for (const [key, name] of newCategories) {
+    categoryIdOf.set(key, await ports.references.categoryIdByName(projectId, name));
+  }
+  for (const [key, name] of newMilestones) {
+    milestoneIdOf.set(key, await ports.references.milestoneIdByName(projectId, name, null));
   }
 
   const context: ChangeContext = {
@@ -274,9 +288,8 @@ export async function importTasksUseCase(
     const task = createTask({
       ...values,
       id: ports.ids.create(),
-      categoryId: values.categoryId ?? (categoryName ? (categoryIdOf.get(importName(categoryName)) ?? null) : null),
-      milestoneId:
-        values.milestoneId ?? (milestoneName ? (milestoneIdOf.get(importName(milestoneName)) ?? null) : null),
+      categoryId: values.categoryId ?? (categoryName ? (categoryIdOf.get(nameKey(categoryName)) ?? null) : null),
+      milestoneId: values.milestoneId ?? (milestoneName ? (milestoneIdOf.get(nameKey(milestoneName)) ?? null) : null),
       now,
     });
     if (doneStatuses.has(task.status)) task.completed_at = task.created_at;

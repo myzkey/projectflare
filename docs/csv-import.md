@@ -33,13 +33,13 @@ The same endpoint without `dryRun` checks again and writes. A row that fails the
 
 ### 4. References that do not exist
 
-| Field     | Not found                                                                                                                 |
-| --------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Status    | Error. Statuses are the project's workflow; making one from a typo would be worse than stopping. Empty: the first status. |
-| Assignee  | Error. Only members can be assigned; inviting people is not part of an import. Empty: unassigned.                         |
-| Category  | Created, as task create and update already do by name (`resolveTaskCategoryId`). The preview says which will be new.      |
-| Milestone | Created with no date, as `resolveTaskMilestoneId` does. The preview says which will be new.                               |
-| Priority  | Error for a value it does not know. Empty: medium.                                                                        |
+| Field     | Not found                                                                                                                                                  |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status    | Error. Statuses are the project's workflow; making one from a typo would be worse than stopping. Empty: the first status.                                  |
+| Assignee  | Error. Only members can be assigned; inviting people is not part of an import. Empty: unassigned.                                                          |
+| Category  | The project's category with that name, case aside (`Design` for `design`), else created under the name as first typed; the preview says which will be new. |
+| Milestone | The same; one created has no date.                                                                                                                         |
+| Priority  | Error for a value it does not know. Empty: medium.                                                                                                         |
 
 ### 5. Importing the same file twice
 
@@ -88,7 +88,7 @@ POST /api/projects/:projectId/tasks/import
 ## Implementation
 
 - Server: `packages/core/src/domain/task-import.ts` (how values are read: dates, priorities, tags, names, the duplicate key) and `application/usecases/import-tasks.ts` (checking and writing a chunk; the audit entry). Routes in `packages/cloudflare/src/presentation/http/import-routes.ts`.
-- A chunk's tasks are written by `createTasksInOrder`, one D1 batch (a PostgreSQL transaction): each `INSERT` takes the project's next number, then its `created` event and outbox row. Categories and milestones are made by name first, one each however many rows name them.
+- A chunk's tasks are written by `createTasksInOrder`, one D1 batch (a PostgreSQL transaction): each `INSERT` takes the project's next number, then its `created` event and outbox row. Categories and milestones are made by name first, one each however many rows name them (`nameKey`: case and surrounding spaces aside), with an insert-or-get, so one made in between by someone else is used rather than failing.
 - The audit entry is written by `POST /api/projects/:projectId/tasks/import/finish`, which the page calls after its last chunk: `created` is counted from the `created` events with the import's id, so it is right even after a resume; `skipped`, `failed`, the file name and the new names are what the page reports. Called twice, it writes one entry. Only the person whose `created` events carry the id (or, with none yet, whoever finishes it first) can write that entry.
 - A task whose status is a done status gets `completed_at` at once, as when it is created in that status in the app.
 - Browser: `apps/web/src/features/import-tasks` (the reader, the guessing and the page's own checks in `model/csv.ts`). Project settings → Import, for editors and above. Rows the page refuses itself (no title, a bad date or priority, more cells than the header) are not sent.

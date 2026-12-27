@@ -13,7 +13,6 @@ import type { WikiPageUpdatePatch, WikiRepository, WikiUseCasePorts } from "@pro
 import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { slugify } from "../../cloudflare/ids";
 
 export function createWikiUseCasePorts(env: Env): WikiUseCasePorts {
   return {
@@ -158,6 +157,16 @@ export function createD1WikiRepository(env: Env): WikiRepository {
         .where("id", "=", pageId)
         .executeTakeFirst()) ?? null) as WikiPage | null;
     },
+    takenSlugs: async (projectId, slugs, exceptPageId) => {
+      if (!hasDatabase(env) || !slugs.length) return [];
+      let query = sql()
+        .db.selectFrom("wiki_pages")
+        .select("slug")
+        .where("project_id", "=", projectId)
+        .where("slug", "in", slugs);
+      if (exceptPageId) query = query.where("id", "<>", exceptPageId);
+      return (await query.execute()).map((row) => row.slug);
+    },
     createPage: async (page, revision) => {
       if (!hasDatabase(env)) return;
       const { db, batch } = sql();
@@ -167,7 +176,7 @@ export function createD1WikiRepository(env: Env): WikiRepository {
           project_id: page.project_id,
           parent_page_id: page.parent_page_id,
           title: page.title,
-          slug: slugify(page.slug),
+          slug: page.slug,
           body_markdown: page.body_markdown,
           created_by_user_id: page.created_by_user_id,
           updated_by_user_id: page.updated_by_user_id,
@@ -204,7 +213,7 @@ export function createD1WikiRepository(env: Env): WikiRepository {
           .updateTable("wiki_pages")
           .set((eb) => ({
             title: patch.title,
-            slug: slugify(patch.slug),
+            slug: patch.slug,
             body_markdown: patch.body_markdown,
             parent_page_id: patch.parent_page_id,
             updated_by_user_id: patch.updated_by_user_id,

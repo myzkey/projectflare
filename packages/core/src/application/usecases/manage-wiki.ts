@@ -8,8 +8,14 @@ import {
   type WikiRevision,
   type WikiRevisionSummary,
   type WikiSearchResult,
+  type WikiSlug,
+  parseWikiSlug,
   wikiRevisionsKept,
+  wikiSlugCandidates,
+  wikiSlugFrom,
+  wikiSlugInputMaxLength,
 } from "../../domain/wiki";
+import { storedValue } from "../../domain/values";
 import type { WikiUseCasePorts } from "../../ports/wiki";
 
 export async function listWikiPagesUseCase(projectId: string, ports: WikiUseCasePorts): Promise<WikiPage[]> {
@@ -56,7 +62,7 @@ export async function getWikiPageUseCase(pageId: string, ports: WikiUseCasePorts
 }
 
 /** A wiki page's text fields and their longest lengths. */
-const wikiTextFields = { title: 500, slug: 200, bodyMarkdown: 1_000_000, parentPageId: null };
+const wikiTextFields = { title: 500, slug: wikiSlugInputMaxLength, bodyMarkdown: 1_000_000, parentPageId: null };
 
 export async function createWikiPageUseCase(
   input: {
@@ -74,15 +80,18 @@ export async function createWikiPageUseCase(
   const parentPageId = input.parentPageId || null;
   const pages = await ports.wiki.listPagePlaces(input.projectId);
   if (parentPageId) checkParent(pages, { pageId: null, parentPageId });
+  const slug = input.slug?.trim()
+    ? await requireFreeSlug(input.projectId, parseWikiSlug(input.slug, { field: "slug" }), ports)
+    : await freeSlugFor(input.projectId, wikiSlugFrom(title), ports);
   // A new page goes after the pages already under its parent.
   const position =
     Math.max(0, ...pages.filter((item) => item.parent_page_id === parentPageId).map((item) => item.position ?? 0)) + 1;
-  const page: WikiPage = {
+  const page: WikiPage & { slug: WikiSlug } = {
     id: ports.ids.create(),
     project_id: input.projectId,
     parent_page_id: parentPageId,
     title,
-    slug: input.slug?.trim() || title,
+    slug,
     body_markdown: input.bodyMarkdown || "",
     created_by_user_id: input.authorUserId,
     updated_by_user_id: input.authorUserId,
@@ -133,7 +142,7 @@ export async function updateWikiPageUseCase(
   if (moved && parentPageId) checkParent(pages, { pageId, parentPageId });
   const patch = {
     title,
-    slug: input.slug?.trim() || existing.slug,
+    slug: await nextSlug(existing, input.slug, ports),
     body_markdown: bodyMarkdown,
     parent_page_id: parentPageId,
     updated_by_user_id: input.authorUserId,
@@ -165,6 +174,40 @@ export async function updateWikiPageUseCase(
   const updated = await ports.wiki.findPage(pageId);
   if (!updated) throw new ApplicationError("wiki_page_not_found", 404);
   return updated;
+}
+
+/**
+ * The slug an update gives the page: the one it has unless the request sends another (a page keeps its slug when
+ * renamed, so links to it keep working). A slug another page of the project has is `409 wiki_slug_taken`.
+ */
+async function nextSlug(existing: WikiPage, sent: string | null | undefined, ports: WikiUseCasePorts) {
+  const kept = storedValue<WikiSlug>(existing.slug);
+  // Left out, blank or sent back as it is (the form sends the page's slug): kept, even one older rules made.
+  if (!sent?.trim() || sent.trim() === existing.slug) return kept;
+  const slug = parseWikiSlug(sent, { field: "slug" });
+  if (slug === existing.slug) return kept;
+  return requireFreeSlug(existing.project_id, slug, ports, existing.id);
+}
+
+/** A slug the request chose: 409 `wiki_slug_taken` when another page of the project has it. */
+async function requireFreeSlug(projectId: string, slug: WikiSlug, ports: WikiUseCasePorts, exceptPageId?: string) {
+  if ((await ports.wiki.takenSlugs(projectId, [slug], exceptPageId)).length) {
+    throw new ApplicationError("wiki_slug_taken", 409, { field: "slug" });
+  }
+  return slug;
+}
+
+/** How many numbered slugs are asked about at once while looking for a free one. */
+const slugCandidatesAtOnce = 20;
+
+/** The base, numbered when taken ("notes", "notes-2", ...): the first the project's pages do not have. */
+async function freeSlugFor(projectId: string, base: WikiSlug, ports: WikiUseCasePorts): Promise<WikiSlug> {
+  for (let from = 1; ; from += slugCandidatesAtOnce) {
+    const candidates = wikiSlugCandidates(base, from, slugCandidatesAtOnce);
+    const taken = new Set(await ports.wiki.takenSlugs(projectId, candidates));
+    const free = candidates.find((slug) => !taken.has(slug));
+    if (free) return free;
+  }
 }
 
 /** Puts an earlier revision's text back, as a new revision (history is never rewritten). */

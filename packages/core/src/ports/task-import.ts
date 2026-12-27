@@ -7,10 +7,6 @@ import type { TaskEvent } from "../domain/task-history";
 export type TaskImportPorts = TaskFlowPorts & {
   /** The people who can be assigned in the project: matched by e-mail, then by name. */
   people: { listProjectMembers(projectId: string): Promise<{ user_id: string; email: string; name: string | null }[]> };
-  catalog: {
-    categories(projectId: string): Promise<{ id: string; name: string }[]>;
-    milestones(projectId: string): Promise<{ id: string; name: string }[]>;
-  };
   /** Writes new tasks with their history and follow-up work, in order, in one transaction. */
   writer: { createMany(items: { task: Task; events: TaskEvent[] }[]): Promise<void> };
   audit: AuditLog;
