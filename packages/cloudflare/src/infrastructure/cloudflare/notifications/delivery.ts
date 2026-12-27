@@ -49,9 +49,9 @@ export function notificationPayloadFor(
   }
 
   // title, body and source stay as written, for programs. text is for chat tools that post it as it comes
-  // (Mattermost, Discord, Lark-compatible bots), so mass mentions in it are broken up.
+  // (Mattermost, Discord, Lark-compatible bots), so mentions and links in it are neutralised.
   return {
-    text: withoutMassMentions(`${input.title}: ${input.body}`),
+    text: escapeChatText(`${input.title}: ${input.body}`),
     title: input.title,
     body: input.body,
     source: input.source,
@@ -62,6 +62,22 @@ export function notificationPayloadFor(
 /** Slack's control characters escaped (no <!channel>, <@U…> or <url|label>), and plain @channel-like words broken up. */
 export function escapeSlackText(value: string): string {
   return withoutMassMentions(value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;"));
+}
+
+/**
+ * For chat tools that post text as it comes and may read Slack-compatible or Markdown syntax in it (Mattermost,
+ * Discord's Slack-compatible URL, Lark-compatible bots). Such tools render HTML entities literally, so instead of
+ * escaping, `<` and `>` become the look-alikes `‹` and `›`: no `<!channel>`, `<!here>`, `<@U…>`, `<url|label>` or Lark
+ * `<at …>` tag survives. A zero-width space after `]` before `(`, `[` or `:` breaks Markdown masked links
+ * (`[label](url)`, `[label][ref]`, `[ref]: url`), and plain @channel-like words are broken up.
+ */
+export function escapeChatText(value: string): string {
+  return withoutMassMentions(
+    value
+      .replaceAll("<", "\u2039")
+      .replaceAll(">", "\u203a")
+      .replace(/\](?=[([:])/g, "]\u200b"),
+  );
 }
 
 /**

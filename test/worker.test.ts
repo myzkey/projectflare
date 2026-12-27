@@ -396,10 +396,30 @@ describe("ProjectFlare worker", () => {
 
     for (const type of ["webhook", "lark"] as const) {
       const payload = notificationPayloadFor({ channel_type: type }, input) as unknown as Record<string, string>;
-      expect(payload.text).toContain("@\u200bhere @\u200beveryone");
-      expect(payload.text).toContain('<\u200bat user_id="all">');
-      expect(payload.text).toContain("me@all.example");
+      expect(payload.text).not.toMatch(/[<>]/);
+      expect(payload.text).toBe(
+        "\u2039!channel\u203a urgent: \u2039https://evil.example/login|Re-authenticate\u203a: " +
+          '@\u200bhere @\u200beveryone \u2039@U123\u203a \u2039at user_id="all"\u203aall\u2039/at\u203a mail me@all.example',
+      );
       // The fields for programs stay as written.
+      expect(payload.title).toBe(input.title);
+      expect(payload.body).toBe(input.body);
+    }
+  });
+
+  it("breaks Markdown masked links and Slack-compatible mentions in generic text", () => {
+    const input = {
+      title: "<!here> [Sign in](https://evil.example/login) and [docs][1] or <!all>",
+      body: "[1]: https://evil.example/docs\nsee https://example.com/plain [not a link] (ok)",
+      source: "github",
+    };
+    for (const type of ["webhook", "lark"] as const) {
+      const payload = notificationPayloadFor({ channel_type: type }, input) as unknown as Record<string, string>;
+      expect(payload.text).toBe(
+        "\u2039!here\u203a [Sign in]\u200b(https://evil.example/login) and [docs]\u200b[1] or \u2039!all\u203a: " +
+          "[1]\u200b: https://evil.example/docs\nsee https://example.com/plain [not a link] (ok)",
+      );
+      expect(payload.text).not.toMatch(/\]\(|\]\[|\]:|<!/);
       expect(payload.title).toBe(input.title);
       expect(payload.body).toBe(input.body);
     }

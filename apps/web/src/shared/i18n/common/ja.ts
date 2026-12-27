@@ -6,6 +6,8 @@ export const commonJa = {
   copyImage: "画像をコピー",
   imageCopied: "画像をコピーしました",
   imageCopyFailed: "画像をコピーできませんでした",
+  loadExternalImage: "外部の画像を読み込む",
+  externalImageNotLoaded: "外部の画像は読み込まれていません",
   menu: "メニュー",
   closeMenu: "メニューを閉じる",
   loading: "ProjectFlare を読み込み中",
