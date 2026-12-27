@@ -3,7 +3,7 @@
  * history, then ask for the work that follows it. Reading a request's body (camelCase or snake_case, demo data)
  * is the caller's; who may make the change is checked before these run.
  */
-import type { ChangeContext } from "../../domain/task-history";
+import { type ChangeContext, defaultChangeContext } from "../../domain/task-history";
 import type { Task } from "../../domain/task";
 import type { TaskComment } from "../../domain/task-collaboration";
 import { ApplicationError } from "../../domain/errors";
@@ -23,7 +23,13 @@ import { notifyCommentUseCase } from "./manage-inbox";
 import { assignableUserIdUseCase } from "./manage-members";
 import { notifyProjectUseCase } from "./manage-notifications";
 import { createTaskCommentUseCase } from "./manage-task-collaboration";
-import { createTaskWithHistoryUseCase, type NamedTaskReferences, updateTaskWithHistoryUseCase } from "./manage-tasks";
+import {
+  createTaskWithHistoryUseCase,
+  type NamedTaskReferences,
+  projectTasksByIds,
+  updateTasksWithHistoryUseCase,
+  updateTaskWithHistoryUseCase,
+} from "./manage-tasks";
 
 /** The assignee as given, if they are a member of the project (400 assignee_not_member otherwise); none: null. */
 async function assignee(projectId: string, userId: string | null | undefined, ports: TaskFlowPorts) {
@@ -120,13 +126,17 @@ export const bulkTaskLimit = 100;
 /**
  * Applies one change to several tasks of a project. The ids are the distinct non-empty strings given (1 to
  * `bulkTaskLimit`); every task must belong to the project (404 task_not_found otherwise: the caller's role was
- * checked in this project only) before any is changed. Each task is then changed as on its own, in the order given.
- * One version cannot be every task's: an `expectedVersion` in the change is dropped, and each task is changed as it
- * is. Not atomic: a task that fails stops the rest.
+ * checked in this project only) before any is changed. Each task gets every rule of a change of its own, in the
+ * order given, but the tasks are read and checked together and written together: all or nothing, a task that fails
+ * its checks changes none (`updateTasksWithHistoryUseCase`). One version cannot be every task's: an
+ * `expectedVersion` in the change is dropped, and each task is changed as it is; one that another write changes in
+ * between makes the change start again on the latest tasks, then 409 task_version_conflict. The follow-up work of
+ * every changed task is sent on together. Every task shares one operation id.
  */
 export async function bulkUpdateTasksUseCase<T>(
   input: { projectId: string; taskIds: unknown; patch: TaskUpdateRequest | null },
   ports: BulkTaskUpdatePorts<T>,
+  context?: ChangeContext,
 ): Promise<T[]> {
   const taskIds = Array.isArray(input.taskIds)
     ? [...new Set(input.taskIds.filter((id): id is string => typeof id === "string" && id !== ""))]
@@ -134,14 +144,41 @@ export async function bulkUpdateTasksUseCase<T>(
   if (!taskIds.length) throw new ApplicationError("task_ids_required", 400);
   if (taskIds.length > bulkTaskLimit) throw new ApplicationError("too_many_tasks", 400, { limit: bulkTaskLimit });
   if (!input.patch) throw new ApplicationError("task_patch_required", 400);
-  if (ports.projectsOfTasks) {
-    const owners = await ports.projectsOfTasks(taskIds);
-    if (taskIds.some((id) => owners.get(id) !== input.projectId)) throw new ApplicationError("task_not_found", 404);
-  }
   const request: TaskUpdateRequest = { ...input.patch, expectedVersion: null };
-  const tasks: T[] = [];
-  for (const taskId of taskIds) tasks.push(await ports.updateTask(taskId, { ...request }));
-  return tasks;
+  if (!ports.store) {
+    // Nothing is stored (the demo): every task is the project's, and each change is echoed.
+    const echoed: T[] = [];
+    for (const taskId of taskIds) echoed.push(await ports.echo(taskId, { ...request }));
+    return echoed;
+  }
+  const { flow, tasks: store, present } = ports.store;
+  const { projectId } = input;
+  const tasks = await projectTasksByIds(projectId, taskIds, store);
+  const { categoryName: _category, milestoneName: _milestone, ...patch } = request;
+  // As one task's change (updateTaskFlowUseCase), checked once for all of them.
+  const names = namesOf(request);
+  const byCategoryName = Object.hasOwn(request, "categoryName") && !Object.hasOwn(request, "categoryId");
+  const byMilestoneName = Object.hasOwn(request, "milestoneName") && !Object.hasOwn(request, "milestoneId");
+  if (Object.hasOwn(request, "assigneeUserId")) {
+    patch.assigneeUserId = await assignee(projectId, request.assigneeUserId, flow);
+  }
+  const { category, milestone } = names;
+  const named: NamedTaskReferences = {
+    categoryId: byCategoryName ? async (id) => (category ? categoryIdNamed(id, category, flow) : null) : undefined,
+    milestoneId: byMilestoneName
+      ? async (id) => (milestone ? milestoneIdNamed(id, milestone, null, flow) : null)
+      : undefined,
+  };
+  const changed = await updateTasksWithHistoryUseCase(
+    projectId,
+    tasks,
+    patch,
+    { ...flow, bulk: store },
+    context ?? defaultChangeContext(null, flow.ids.create()),
+    named,
+  );
+  await flow.followUps.requestAll(changed.events);
+  return changed.tasks.map(present);
 }
 
 /**

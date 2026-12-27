@@ -1,10 +1,10 @@
 import type { TaskEvent } from "@projectflare/core/domain/task-history";
 import type { Task } from "@projectflare/core/domain/task";
-import type { TaskRepository, TaskUseCasePorts } from "@projectflare/core/ports/tasks";
+import type { BulkTaskRepository, TaskRepository, TaskUseCasePorts } from "@projectflare/core/ports/tasks";
 import { type Insertable, sql as sqlQuery } from "kysely";
-import { type Database, database, sqlList, type SqlDatabase } from "../database";
+import { type Database, database, sqlList, sqlRowChunks, type SqlDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { insertTaskOutbox } from "./outbox-repository";
+import { insertTaskOutbox, insertTaskOutboxes } from "./outbox-repository";
 import { taskSortDefaults } from "@projectflare/core/domain/task-query";
 import { containsPattern } from "../text-match";
 import { openTaskCondition } from "../open-task";
@@ -51,7 +51,7 @@ const columnsButDescription = [
   "t.version",
 ] as const;
 
-export function createD1TaskRepository(env: Env): TaskRepository {
+export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepository {
   const sql = () => database(env);
   const joined = () =>
     sql()
@@ -229,19 +229,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
     },
     update: async (id, patch, events, guard) => {
       const { db, batch, dialect } = sql();
-      const update = db
-        .updateTable("tasks")
-        .set((eb) => ({
-          // Only the fields that change: whatever another write gave the others stays.
-          ...taskPatchToRow(patch),
-          version: eb
-            .case()
-            .when("version", "=", guard.version)
-            .then(eb("version", "+", 1))
-            .else(failingValue(dialect))
-            .end(),
-        }))
-        .where("id", "=", id);
+      const update = versionedUpdate(db, dialect, id, patch, guard.version);
       const tree =
         guard.treeVersion === undefined
           ? []
@@ -267,6 +255,55 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         const moved =
           Number(current.version) !== guard.version ||
           (guard.treeVersion !== undefined && Number(current.task_tree_version) !== guard.treeVersion);
+        if (moved) return false;
+        throw failure;
+      }
+    },
+    findByIds: async (ids) => {
+      if (!ids.length) return [];
+      const rows = (await tasks().where("t.id", "in", sqlList(sql().dialect, ids)).execute()) as TaskRow[];
+      return rows.map(taskFromRow);
+    },
+    updateMany: async (writes, guard) => {
+      const { db, batch, dialect } = sql();
+      const tree =
+        guard.treeVersion === undefined
+          ? []
+          : [treeGuard(db, dialect, guard.treeVersion).where("id", "=", guard.projectId)];
+      const updates = writes.map((write) => versionedUpdate(db, dialect, write.id, write.patch, write.version));
+      const events = writes.flatMap((write) => write.events);
+      try {
+        // Every change, its history and its follow-up work: a guard that does not hold rolls back all of them.
+        await batch([
+          ...tree,
+          ...updates,
+          ...sqlRowChunks(events.map(taskEventToRow)).map((rows) => db.insertInto("task_events").values(rows)),
+          ...insertTaskOutboxes(
+            db,
+            writes.map((write) => write.events),
+          ),
+        ]);
+        return true;
+      } catch (failure) {
+        const [current, project] = await Promise.all([
+          db
+            .selectFrom("tasks")
+            .select(["id", "version"])
+            .where(
+              "id",
+              "in",
+              sqlList(
+                dialect,
+                writes.map((write) => write.id),
+              ),
+            )
+            .execute(),
+          db.selectFrom("projects").select("task_tree_version").where("id", "=", guard.projectId).executeTakeFirst(),
+        ]);
+        const versions = new Map(current.map((row) => [row.id, Number(row.version)]));
+        const moved =
+          writes.some((write) => versions.get(write.id) !== write.version) ||
+          (guard.treeVersion !== undefined && Number(project?.task_tree_version) !== guard.treeVersion);
         if (moved) return false;
         throw failure;
       }
@@ -414,6 +451,29 @@ function recurrenceRunCreated(
       updated_at: run.now,
     }))
     .where("id", "=", run.id);
+}
+
+/** A task's changed fields, written only if it is still at `version` (raised by one); fails its batch otherwise. */
+function versionedUpdate(
+  db: SqlDatabase["db"],
+  dialect: SqlDatabase["dialect"],
+  id: string,
+  patch: Parameters<typeof taskPatchToRow>[0],
+  version: number,
+) {
+  return db
+    .updateTable("tasks")
+    .set((eb) => ({
+      // Only the fields that change: whatever another write gave the others stays.
+      ...taskPatchToRow(patch),
+      version: eb
+        .case()
+        .when("version", "=", version)
+        .then(eb("version", "+", 1))
+        .else(failingValue(dialect))
+        .end(),
+    }))
+    .where("id", "=", id);
 }
 
 /** History rows, written in the same batch (transaction) as the change they describe. */

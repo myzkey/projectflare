@@ -35,7 +35,10 @@ export function taskFlowPorts(env: Env): TaskFlowPorts {
     ...createTaskUseCasePorts(env),
     members: createMemberRepository(env),
     references: createTaskReferencePorts(env),
-    followUps: { request: (events) => dispatchOutbox(env, createOutboxRepository(env).idOf(events)) },
+    followUps: {
+      request: (events) => dispatchOutbox(env, createOutboxRepository(env).idOf(events)),
+      requestAll: (changes) => dispatchOutboxes(env, changes.map(createOutboxRepository(env).idOf)),
+    },
   };
 }
 
@@ -92,6 +95,35 @@ export async function dispatchOutbox(env: Env, id: string | null): Promise<void>
   } catch (error) {
     console.error(`outbox ${id} not sent`, error);
     await outbox.markAttemptFailed(id, errorText(error)).catch((failure: unknown) => console.error(failure));
+  }
+}
+
+/**
+ * Sends the work of several saved changes on together (one queue batch per 100 rows, the rows marked sent with one
+ * write). Without a queue each is done here, one after another, as `dispatchOutbox` does. Never throws.
+ */
+async function dispatchOutboxes(env: Env, ids: (string | null)[]): Promise<void> {
+  const due = ids.filter((id): id is string => Boolean(id));
+  const queue = env.PROJECTFLARE_QUEUE;
+  if (!queue) {
+    for (const id of due) await dispatchOutbox(env, id);
+    return;
+  }
+  const outbox = createOutboxRepository(env);
+  // A queue takes at most 100 messages a batch.
+  for (let start = 0; start < due.length; start += 100) {
+    const chunk = due.slice(start, start + 100);
+    try {
+      await queue.sendBatch(
+        chunk.map((id) => ({ body: { type: "outbox.dispatch", id } satisfies OutboxQueueMessage })),
+      );
+      await outbox.markAllDispatched(chunk);
+    } catch (error) {
+      console.error(`outbox ${chunk.join(", ")} not sent`, error);
+      for (const id of chunk) {
+        await outbox.markAttemptFailed(id, errorText(error)).catch((failure: unknown) => console.error(failure));
+      }
+    }
   }
 }
 

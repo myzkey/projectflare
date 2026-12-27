@@ -1,5 +1,5 @@
 import type { TaskEvent } from "@projectflare/core/domain/task-history";
-import { database, type SqlDatabase } from "../database";
+import { database, type SqlDatabase, sqlList, sqlRowChunks } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { taskChangedPayloadToJson } from "../../task-event-json";
 
@@ -15,22 +15,31 @@ export type OutboxRow = {
 /** One row per change: named after its first event, so the change's code can find it after the batch. */
 const taskOutboxId = (events: TaskEvent[]) => (events.length ? `obx_${events[0].id}` : null);
 
+/** The outbox row of a task change: none without events. */
+function taskOutboxRow(events: TaskEvent[], now: string) {
+  const id = taskOutboxId(events);
+  if (!id) return null;
+  const payload = taskChangedPayloadToJson({ projectId: events[0].projectId, taskId: events[0].taskId, events });
+  return {
+    id,
+    type: "task.changed",
+    payload_json: JSON.stringify(payload),
+    created_at: now,
+    available_at: now,
+    attempts: 0,
+  };
+}
+
 /** The outbox row of a task change, for the same batch as the change and its history: none without events. */
 export function insertTaskOutbox(db: SqlDatabase["db"], events: TaskEvent[]) {
-  const id = taskOutboxId(events);
-  if (!id) return [];
+  return insertTaskOutboxes(db, [events]);
+}
+
+/** The outbox rows of several task changes (one each), as few inserts as D1's 100 parameters allow. */
+export function insertTaskOutboxes(db: SqlDatabase["db"], changes: TaskEvent[][]) {
   const now = new Date().toISOString();
-  const payload = taskChangedPayloadToJson({ projectId: events[0].projectId, taskId: events[0].taskId, events });
-  return [
-    db.insertInto("outbox_messages").values({
-      id,
-      type: "task.changed",
-      payload_json: JSON.stringify(payload),
-      created_at: now,
-      available_at: now,
-      attempts: 0,
-    }),
-  ];
+  const rows = changes.flatMap((events) => taskOutboxRow(events, now) ?? []);
+  return sqlRowChunks(rows).map((chunk) => db.insertInto("outbox_messages").values(chunk));
 }
 
 /** How long a worker holds a row it is working on before another may take it. */
@@ -57,6 +66,17 @@ export function createOutboxRepository(env: Env) {
         .updateTable("outbox_messages")
         .set({ dispatched_at: now.toISOString(), last_error: null })
         .where("id", "=", id)
+        .where("dispatched_at", "is", null)
+        .execute();
+    },
+    /** The same for several rows sent together. */
+    async markAllDispatched(ids: string[], now = new Date()) {
+      if (!ids.length) return;
+      const { db, dialect } = database(env);
+      await db
+        .updateTable("outbox_messages")
+        .set({ dispatched_at: now.toISOString(), last_error: null })
+        .where("id", "in", sqlList(dialect, ids))
         .where("dispatched_at", "is", null)
         .execute();
     },

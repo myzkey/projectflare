@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import { runOverdueAutomations } from "../packages/cloudflare/src/presentation/automation/automation-runner";
-import { taskProjectIds } from "../packages/cloudflare/src/infrastructure/database/repositories/task-metadata";
+import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
@@ -71,12 +71,9 @@ describe.each(testDialects)("lists past 100 parameters on %s", (dialect) => {
     expect((await api("owner@example.com", "/api/workspaces/ws_demo/inbox")).status).toBe(200);
     expect((await api("owner@example.com", "/api/workspaces/ws_demo/inbox/unread-count")).status).toBe(200);
 
-    const ids = await taskProjectIds(
-      env,
-      projects.map((n) => `tsk_${n}`),
-    );
-    expect(ids.size).toBe(150);
-    expect(ids.get("tsk_149")).toBe("prj_149");
+    const found = await createD1TaskRepository(env).findByIds(projects.map((n) => `tsk_${n}`));
+    expect(found).toHaveLength(150);
+    expect(found.find((task) => task.id === "tsk_149")?.projectId).toBe("prj_149");
 
     await runOverdueAutomations(env, new Date("2026-01-05T00:00:00Z"));
     expect(((await db.get("SELECT priority FROM tasks WHERE id = 'tsk_149'")) as any).priority).toBe("urgent");

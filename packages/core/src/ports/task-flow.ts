@@ -7,7 +7,7 @@ import type { MemberRepository } from "./members";
 import type { NotificationUseCasePorts } from "./notifications";
 import type { PluginUseCasePorts } from "./plugins";
 import type { TaskCollaborationUseCasePorts } from "./task-collaboration";
-import type { TaskCreateInput, TaskUpdateInput, TaskUseCasePorts } from "./tasks";
+import type { BulkTaskRepository, TaskCreateInput, TaskUpdateInput, TaskUseCasePorts } from "./tasks";
 
 /** A task to make, as every way in sends it: the category and milestone may be given by name instead of by id. */
 export type TaskCreateRequest = TaskCreateInput & {
@@ -47,7 +47,11 @@ export type TaskReferences = {
  * Asks for the work that follows a saved change (automations, inboxes, plugin hooks, notifications). The change
  * was written with a record of that work, so this never throws: what cannot be sent now is sent again later.
  */
-export type TaskFollowUps = { request(events: TaskEvent[]): Promise<void> };
+export type TaskFollowUps = {
+  request(events: TaskEvent[]): Promise<void>;
+  /** The same for several saved changes (a bulk change, an import), sent on together: one list of events each. */
+  requestAll(changes: TaskEvent[][]): Promise<void>;
+};
 
 export type TaskFlowPorts = TaskUseCasePorts & {
   /** Checks that an assignee is a member of the project; null where there are no members (the demo). */
@@ -56,12 +60,14 @@ export type TaskFlowPorts = TaskUseCasePorts & {
   followUps: TaskFollowUps;
 };
 
-/** A change to several tasks of a project: where each task belongs, and how one task is changed. */
+/** A change to several tasks of a project. */
 export type BulkTaskUpdatePorts<T> = {
-  /** The project of each task found; null where nothing is stored (the demo), where every task is the project's. */
-  projectsOfTasks: ((taskIds: string[]) => Promise<Map<string, string>>) | null;
-  /** Changes one task as a change of its own (`updateTaskFlowUseCase`: history, automations, notifications). */
-  updateTask(taskId: string, request: TaskUpdateRequest): Promise<T>;
+  /**
+   * Where the tasks are stored: the task flow's ports, the tasks read and written together, and how a changed task
+   * is answered. Null where nothing is stored (the demo): each change is answered by `echo`.
+   */
+  store: { flow: TaskFlowPorts; tasks: BulkTaskRepository; present(task: Task): T } | null;
+  echo(taskId: string, request: TaskUpdateRequest): Promise<T>;
 };
 
 export type CommentFlowPorts = TaskCollaborationUseCasePorts & {

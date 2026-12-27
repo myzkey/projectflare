@@ -97,6 +97,7 @@ import {
   createProjectReadPorts,
   createSavedViewUseCasePorts,
   createTaskCategoryUseCasePorts,
+  createBulkTaskUpdatePorts,
   createTaskChangePorts,
   createTaskCollaborationReadPorts,
   createTaskCollaborationUseCasePorts,
@@ -299,7 +300,13 @@ export async function updateTasks(env: Env, projectId: string, input: unknown, c
     body.patch && typeof body.patch === "object" && !Array.isArray(body.patch)
       ? taskUpdateRequestOf(body.patch as TaskUpdateBody)
       : null;
-  return bulkUpdateTasksUseCase({ projectId, taskIds: body.taskIds, patch }, taskChangePorts(env, context));
+  const ports = createBulkTaskUpdatePorts(env, () => ({ flow: taskFlowPorts(env), present: presentTask }));
+  try {
+    return await bulkUpdateTasksUseCase({ projectId, taskIds: body.taskIds, patch }, ports, context);
+  } catch (error) {
+    // 409 task_version_conflict carries the task as it is now: as JSON, as the answer is.
+    throw withPresentedTask(error);
+  }
 }
 
 export async function listTaskComments(
