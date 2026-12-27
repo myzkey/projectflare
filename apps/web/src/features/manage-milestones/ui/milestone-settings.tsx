@@ -32,10 +32,19 @@ export function MilestoneSettings({ projectId }: { projectId: string }) {
       t(`errors.${(errorKeys as readonly string[]).includes(code) ? (code as (typeof errorKeys)[number]) : "failed"}`),
     );
   };
-  const save = (milestone: Milestone, patch: { name?: string; dueOn?: string | null }) => {
+  // A refused change gives the field its saved value back (the row's key does not change, so it is not remade).
+  const save = (milestone: Milestone, patch: { name?: string; dueOn?: string | null }, restore: () => void) => {
     if (patch.name !== undefined && patch.name.trim() === milestone.name) return;
     if (patch.dueOn !== undefined && (patch.dueOn || null) === milestone.due_on) return;
-    update.mutate({ milestoneId: milestone.id, ...patch }, { onError: fail });
+    update.mutate(
+      { milestoneId: milestone.id, ...patch },
+      {
+        onError: (failure) => {
+          restore();
+          fail(failure);
+        },
+      },
+    );
   };
 
   return (
@@ -48,13 +57,16 @@ export function MilestoneSettings({ projectId }: { projectId: string }) {
         {milestones.length > 0 && (
           <Stack gap="sm">
             {milestones.map((milestone) => (
-              // A fresh row when the saved values change (e.g. a failed save puts them back).
+              // Keyed by what the fields start from, so a saved change shows in them.
               <ControlRow key={`${milestone.id}:${milestone.name}:${milestone.due_on}`}>
                 <Input
                   aria-label={t("name")}
                   defaultValue={milestone.name}
                   readOnly={!canEdit}
-                  onBlur={(event) => save(milestone, { name: event.currentTarget.value })}
+                  onBlur={(event) => {
+                    const field = event.currentTarget;
+                    save(milestone, { name: field.value }, () => (field.value = milestone.name));
+                  }}
                 />
                 <Input
                   type="date"
@@ -62,7 +74,10 @@ export function MilestoneSettings({ projectId }: { projectId: string }) {
                   aria-label={t("due")}
                   defaultValue={milestone.due_on ?? ""}
                   readOnly={!canEdit}
-                  onBlur={(event) => save(milestone, { dueOn: event.currentTarget.value || null })}
+                  onBlur={(event) => {
+                    const field = event.currentTarget;
+                    save(milestone, { dueOn: field.value || null }, () => (field.value = milestone.due_on ?? ""));
+                  }}
                 />
                 <Text size="sm" tone="muted" truncate={true}>
                   {milestone.task_count

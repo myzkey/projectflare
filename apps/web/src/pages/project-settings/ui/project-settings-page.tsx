@@ -186,9 +186,15 @@ function ProjectMembers(props: { projectId: string; adding: boolean; onAdding(op
                       key={member.role}
                       aria-label={`${memberT("projectRoleLabel")}: ${name}`}
                       defaultValue={member.role}
-                      onChange={(event) =>
-                        setMember.mutate({ userId: member.user_id, role: event.currentTarget.value as ProjectRole })
-                      }
+                      onChange={(event) => {
+                        const field = event.currentTarget;
+                        // A refused change gives the select its saved role back: the key does not change, so it is
+                        // not remade.
+                        setMember.mutate(
+                          { userId: member.user_id, role: field.value as ProjectRole },
+                          { onError: () => (field.value = member.role) },
+                        );
+                      }}
                     >
                       {projectRoles.map((role) => (
                         <option key={role} value={role}>
