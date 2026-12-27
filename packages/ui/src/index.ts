@@ -36,7 +36,7 @@ export { Board, BoardColumn, BoardItem } from "./board/board";
 export { BottomBar } from "./bottom-bar/bottom-bar";
 // Actions and form controls
 export { Button, type ButtonSize, type ButtonVariant } from "./button/button";
-export { Card, CardHeader, CardTitleButton } from "./card/card";
+export { Card, CardHeader } from "./card/card";
 export { CardGrid } from "./card-grid/card-grid";
 export { CheckboxField } from "./checkbox/checkbox";
 export { ChipList } from "./chip-list/chip-list";
@@ -75,10 +75,8 @@ export { Icon } from "./icon/icon";
 export { IconButton } from "./icon-button/icon-button";
 export { IconSelect } from "./icon-select/icon-select";
 export { Inline } from "./inline/inline";
-export { InlineInput } from "./inline-input/inline-input";
 export { InlineSelect } from "./inline-select/inline-select";
 export { Input } from "./input/input";
-export { ListItem } from "./list-item/list-item";
 export { LoadingScreen } from "./loading-screen/loading-screen";
 // Rich text
 export { insertMarkdownSnippet } from "./markdown-editor/insert-markdown-snippet";
@@ -86,15 +84,12 @@ export { LazyMarkdownEditor as MarkdownEditor, preloadMarkdownEditor } from "./m
 export { LazyMarkdownView as MarkdownView, preloadMarkdownView } from "./markdown-view/lazy-markdown-view";
 export { MediaCard } from "./media-card/media-card";
 export { MetaItem } from "./meta-item/meta-item";
-export { NavLayout } from "./nav-layout/nav-layout";
-export { NavList, NavListItem } from "./nav-list/nav-list";
-export { HeaderTab, PageHeader, ProjectHeader } from "./page-header/page-header";
+export { ProjectHeader } from "./page-header/page-header";
 export { Pagination } from "./pagination/pagination";
 export { Panel } from "./panel/panel";
 export { PersonList, PersonRow } from "./person-list/person-list";
 export { Pill, PillSelect } from "./pill-select/pill-select";
 export { ProgressBar } from "./progress-bar/progress-bar";
-export { PropertyGrid } from "./property-grid/property-grid";
 export { Relation } from "./relation/relation";
 export { Section } from "./section/section";
 export { SelectionBar } from "./selection-bar/selection-bar";
@@ -102,7 +97,6 @@ export { SegmentedControl, SegmentedItem } from "./segmented-control/segmented-c
 export { Select } from "./select/select";
 export { SplitLayout } from "./split-layout/split-layout";
 export { Stack } from "./stack/stack";
-export { StatCard } from "./stat-card/stat-card";
 export { StaticField } from "./static-field/static-field";
 export { TabAction, TabBar, TabItem } from "./tab-bar/tab-bar";
 export {
@@ -123,7 +117,6 @@ export { ItemList, ItemRow } from "./item-list/item-list";
 export { MeterList, type MeterListItem } from "./meter-list/meter-list";
 export { MetricTile } from "./metric-tile/metric-tile";
 export { Switch } from "./switch/switch";
-export { Switcher, type SwitcherItem, type SwitcherProps } from "./switcher/switcher";
 export { GanttLegend, type GanttLegendItem } from "./gantt/gantt-legend";
 export { type GanttColumn } from "./gantt/gantt";
 export { KpiItem, KpiStrip } from "./kpi-strip/kpi-strip";
@@ -149,8 +142,7 @@ export { PropertyInput, PropertyList, PropertyMore, PropertyTiles } from "./prop
 export { LinkChip } from "./link-chip/link-chip";
 export { TagList } from "./tag-list/tag-list";
 export { MiniProgress } from "./mini-progress/mini-progress";
-export { CommentItem, CommentThread } from "./comment-item/comment-item";
-export { ListRowTitle, RowCount } from "./list-row-title/list-row-title";
+export { ListRowTitle } from "./list-row-title/list-row-title";
 export { BoardCard, BoardCardMeta, BoardCardPerson } from "./board/board";
 export { type BreadcrumbItem, Breadcrumbs } from "./breadcrumbs/breadcrumbs";
 export { DocumentLayout } from "./document-layout/document-layout";

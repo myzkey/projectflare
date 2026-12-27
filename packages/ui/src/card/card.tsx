@@ -34,19 +34,6 @@ export function Card({ children, tone = "default", density = "regular" }: CardPr
   );
 }
 
-/** A clickable title inside a card. */
-export function CardTitleButton({ children, onClick }: { children: ReactNode; onClick(): void }) {
-  return (
-    <button
-      type="button"
-      className="cursor-pointer text-start font-medium text-fg underline-offset-2 hover:underline"
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
-
 export type CardHeaderProps = {
   title: string;
   leading?: ReactNode;
