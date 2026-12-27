@@ -49,7 +49,6 @@ export { Disclosure } from "./disclosure/disclosure";
 export { DiffView, type DiffViewLine } from "./diff-view/diff-view";
 export { Divider } from "./divider/divider";
 export { DocumentPanel } from "./document-panel/document-panel";
-export { Drawer } from "./drawer/drawer";
 export { EmptyState } from "./empty-state/empty-state";
 export { Mascot } from "./mascot/mascot";
 export {
