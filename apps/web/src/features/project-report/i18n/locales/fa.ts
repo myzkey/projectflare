@@ -1,4 +1,40 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof projectReportJa, "fa">;
+export default {
+  title: "گزارش",
+  description:
+    "پیشرفت بر اساس بازهٔ زمانی، که هنگام باز کردن از تاریخچهٔ وظیفه‌ها محاسبه می‌شود. آن را به‌صورت Markdown برای جلسه یا گزارش کپی کنید.",
+  heading: "گزارش پیشرفت {{project}}",
+  kind: "بازه",
+  kinds: { day: "روز", week: "هفته", month: "ماه", custom: "سفارشی" },
+  previous: "بازهٔ قبلی",
+  next: "بازهٔ بعدی",
+  current: "بازهٔ فعلی",
+  from: "از",
+  to: "تا",
+  customLimit: "بازهٔ سفارشی حداکثر 365 روز است.",
+  periodRange: "{{from}} – {{to}}",
+  summary: "خلاصه",
+  created: "وظیفه‌های جدید",
+  completed: "تکمیل‌شده",
+  overdue: "دیرکرده",
+  overdueHint: "در پایان بازه",
+  rework: "دوباره‌کاری",
+  leadTime: "میانهٔ زمان تحویل",
+  cycleTime: "میانهٔ زمان چرخه",
+  completedTasks: "وظیفه‌های تکمیل‌شده",
+  overdueTasks: "وظیفه‌های بازی که از سررسیدشان گذشته است",
+  upcomingTasks: "سررسید در بازهٔ بعدی",
+  transitions: "تغییرات وضعیت (دفعات ورود به هر کدام)",
+  none: "هیچ",
+  due: "سررسید {{date}}",
+  completedOn: "تکمیل {{date}}",
+  copy: "کپی Markdown",
+  copied: "Markdown کپی شد",
+  copyFailed: "کپی ممکن نشد. به‌جای آن از دانلود استفاده کنید",
+  download: "دانلود ‎.md",
+  loading: "در حال محاسبه…",
+  failed: "محاسبهٔ گزارش ممکن نشد.",
+  historyNote: "تغییرات وضعیت فقط از زمانی شمرده می‌شوند که ثبت تاریخچه آغاز شده است.",
+} satisfies LocaleTranslation<typeof projectReportJa, "fa">;

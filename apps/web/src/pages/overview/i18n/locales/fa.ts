@@ -1,4 +1,37 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { overviewJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof overviewJa, "fa">;
+export default {
+  overdue: "دیرکرده",
+  daysLeft: "{{date}} · {{count}} روز مانده",
+  dueToday: "{{date}} · امروز",
+  milestones: "نقاط عطف",
+  openMilestoneTasks: "نمایش وظیفه‌هایش",
+  toGantt: "گانت",
+  byStatus: "بر اساس وضعیت",
+  byMember: "بر اساس عضو",
+  member: "عضو",
+  openTasks: "باز",
+  share: "سهم از وظیفه‌های باز",
+  unassigned: "واگذارنشده",
+  noTasks: "هنوز وظیفه‌ای نیست.",
+  about: "دربارهٔ این پروژه",
+  period: "تاریخ‌ها",
+  members: "اعضا",
+  noDescription: "هنوز توضیحی نیست.",
+  dueSoon: "سررسید نزدیک",
+  emptyDueSoon: "چیزی دیرکرده یا با سررسید نزدیک نیست.",
+  flowMetrics: "معیارهای جریان",
+  noMilestones: "هنوز نقطهٔ عطفی نیست.",
+  noMilestonesHint: "انتشارها و نقطه‌های دیگر را نقطهٔ عطف کنید تا پیشرفتشان را اینجا ببینید.",
+  setMilestones: "تعیین نقاط عطف",
+  editLayout: "ویرایش چیدمان",
+  arrangeHelp:
+    "کارت‌ها را بکشید یا با پیکان‌ها جابه‌جا کنید و با دکمهٔ چشم یکی را پنهان کنید. این چیدمان فقط مال شماست و برای همهٔ پروژه‌ها به کار می‌رود.",
+  resetLayout: "بازنشانی",
+  doneEditing: "تمام",
+  moveUp: "انتقال به بالا",
+  moveDown: "انتقال به پایین",
+  hide: "پنهان کردن",
+  show: "نمایش",
+} satisfies LocaleTranslation<typeof overviewJa, "fa">;

@@ -1,4 +1,33 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { onboardingPageJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof onboardingPageJa, "fa">;
+export default {
+  progress: "گام {{step}} از {{total}}",
+  organizationTitle: "به ProjectFlare خوش آمدید",
+  organizationHelp: "نخست، برای سازمان تیمتان و خودتان نام بگذارید. هر دو را بعداً می‌توانید در تنظیمات تغییر دهید.",
+  language: "زبان / Language",
+  languageHelp: "زبان برنامه در این مرورگر. بعداً می‌توانید آن را در تنظیمات شخصی تغییر دهید.",
+  organizationName: "نام سازمان",
+  organizationPlaceholder: "مثلاً: شرکت نمونه",
+  yourName: "نام نمایشی شما",
+  yourNameHelp: "روی وظیفه‌هایی که به شما سپرده شده و روی دیدگاه‌هایتان نشان داده می‌شود.",
+  sampleTitle: "پروژهٔ نمونه",
+  sampleHelp: "«{{name}}» نمونه‌هایی از وظیفه، نمودار گانت و صفحه‌های ویکی دارد.",
+  sampleChoice: "با پروژهٔ نمونه چه کنیم؟",
+  keepSample: "نگه‌داشتن برای امتحان (بعداً می‌توانید حذفش کنید)",
+  removeSample: "حذف و شروع از صفر",
+  projectTitle: "نخستین پروژهٔ خود را بسازید",
+  projectHelp: "جایی که کار تیم شما گرد هم می‌آید. یک نام کافی است؛ تاریخ‌ها و اعضا را بعداً می‌توان افزود.",
+  projectName: "نام پروژه",
+  projectPlaceholder: "مثلاً: بازطراحی وب‌سایت",
+  inviteTitle: "تیم خود را دعوت کنید",
+  inviteHelp: "همکارانتان را با ایمیل دعوت کنید. بعداً هم می‌توانید از تنظیمات سازمان ← دعوت‌ها دعوت کنید.",
+  invitedSoFar: "دعوت‌شده‌ها ({{count}}): {{emails}}",
+  unsentInvite: "نشانی‌ای که تایپ کرده‌اید هنوز دعوت نشده است. «ارسال دعوت» را بزنید یا برای ادامه آن را پاک کنید.",
+  next: "بعدی",
+  back: "بازگشت",
+  skip: "رد شدن",
+  finish: "شروع کنید",
+  saving: "در حال ذخیره…",
+  failed: "ذخیره ممکن نشد: {{message}}",
+} satisfies LocaleTranslation<typeof onboardingPageJa, "fa">;
