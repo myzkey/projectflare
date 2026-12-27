@@ -44,9 +44,9 @@ export default {
   deleteEndpointConfirm: "Usunąć endpoint „{{name}}”? Jego token natychmiast przestanie działać.",
   deleteChannel: "Usuń kanał",
   deleteChannelConfirm: "Usunąć kanał „{{name}}”?",
-  deleteRepository: "Zwolnij repozytorium",
+  deleteRepository: "Odłącz repozytorium",
   deleteRepositoryConfirm:
-    "Zwolnić {{name}} z tej organizacji? Jego webhooki przestaną zmieniać projekt, a inna organizacja będzie mogła je połączyć.",
+    "Odłączyć {{name}} od tej organizacji? Webhooki przestaną aktualizować projekt, a inna organizacja będzie mogła połączyć to repozytorium.",
   organizationWebhook: "Webhook organizacji",
   organizationWebhookHelp:
     "Wpisz ten URL i sekret w webhooku repozytorium GitHub (lub organizacji GitHub), z content type application/json. Zdarzenia wysłane na ten adres zmieniają tylko repozytoria tej organizacji.",

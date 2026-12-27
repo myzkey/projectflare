@@ -4,11 +4,12 @@ import type { manageCategoriesJa } from "../ja";
 export default {
   title: "Kategorier",
   description:
-    "Typer arbeid, som design, utvikling eller dokumentasjon. Skjemaet og detaljene til en oppgave velger én herfra.",
+    "Organiser oppgaver etter type arbeid, som design, utvikling eller dokumentasjon. Velg en kategori når du oppretter eller redigerer en oppgave.",
   empty: "Ingen kategorier ennå. Legg til en nedenfor.",
   name: "Navn",
   color: "Farge",
   tasks: "{{count}} oppgaver",
+  tasks_one: "{{count}} oppgave",
   noTasks: "Ingen oppgaver",
   add: "Legg til kategori",
   newName: "Ny kategori (f.eks. Design)",

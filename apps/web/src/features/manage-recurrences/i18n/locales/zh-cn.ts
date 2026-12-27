@@ -3,8 +3,7 @@ import type { manageRecurrencesJa } from "../ja";
 
 export default {
   title: "重复",
-  description:
-    "根据模板在指定的日期创建任务，创建时间为当天当地时间 6:00。停止期间错过的次数不会一次性补建，只创建最近的一次。",
+  description: "根据模板，在指定日期的上午6:00（所选时区）创建任务。如果错过多次计划，只会补建最近一次的任务。",
   empty: "暂无重复任务。",
   noTemplates: "请先在“模板”标签页中创建模板。",
   add: "添加重复任务",
@@ -47,13 +46,13 @@ export default {
     intervalDaily: "天",
     intervalWeekly: "周",
     intervalMonthly: "个月",
-    weekdays: "星期",
+    weekdays: "重复的星期几",
     monthlyBy: "每月的日期",
     byDay: "日期",
-    byWeekday: "第 N 个星期几",
+    byWeekday: "星期几和月内顺序",
     day: "日",
-    dayHint: "对于较短的月份，29–31 日将落在月末。",
-    week: "周",
+    dayHint: "如果某个月没有指定的日期，则使用该月的最后一天。",
+    week: "月内顺序",
     weekday: "星期",
     last: "最后一个",
     nth: "第 {{n}} 个",
@@ -87,7 +86,7 @@ export default {
   errors: {
     recurrence_rule_invalid: "请检查重复设置。",
     recurrence_interval_invalid: "间隔超出范围。",
-    recurrence_weekdays_invalid: "请至少选择一个星期。",
+    recurrence_weekdays_invalid: "请至少选择一个重复日。",
     recurrence_day_invalid: "请指定 1 到 31 之间的日期。",
     recurrence_timezone_invalid: "时区无效。",
     recurrence_starts_on_invalid: "开始日期无效。",

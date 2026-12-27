@@ -11,6 +11,8 @@ export const layoutJa = {
   collapseSidebar: "サイドバーを縮める",
   expandSidebar: "サイドバーを広げる",
   mainNav: "メインメニュー",
+  appNavigation: "アプリのメニュー",
+  projectNavigation: "プロジェクトメニュー",
   accountMenu: "アカウントと設定",
   backToProjects: "プロジェクト一覧へ戻る",
   switchProject: "プロジェクトを切り替え",

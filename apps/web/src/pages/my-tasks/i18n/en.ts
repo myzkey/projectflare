@@ -15,10 +15,13 @@ export const myTasksEn = {
   project: "Project",
   allProjects: "All projects",
   count: "{{count}} tasks",
+  count_one: "{{count}} task",
   filters: "Filters",
   close: "Close",
   showResults: "Show {{count}} tasks",
+  showResults_one: "Show {{count}} task",
   tasksUnit: "tasks",
+  tasksUnit_one: "task",
   summary: "Where things stand",
   kpi: {
     overdue: "Overdue",

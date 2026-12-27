@@ -50,6 +50,7 @@ export const taskEn = {
   newCategoryName: "New category name",
   subtasks: "Subtasks",
   showSubtasks: "Show {{count}} subtasks",
+  showSubtasks_one: "Show {{count}} subtask",
   resizeTitle: "Resize the title column (double-click to reset)",
   hideSubtasks: "Hide subtasks",
   count_one: "{{count}} task",

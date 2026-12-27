@@ -52,6 +52,8 @@ export default {
   newCategoryName: "Nom de la nouvelle catégorie",
   subtasks: "Sous-tâches",
   showSubtasks: "Afficher les {{count}} sous-tâches",
+  showSubtasks_one: "Afficher {{count}} sous-tâche",
+  showSubtasks_many: "Afficher les {{count}} sous-tâches",
   hideSubtasks: "Masquer les sous-tâches",
   resizeTitle: "Redimensionner la colonne du titre (double-cliquez pour réinitialiser)",
 } satisfies LocaleTranslation<typeof taskJa, "fr">;

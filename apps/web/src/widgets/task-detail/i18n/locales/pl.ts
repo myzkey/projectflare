@@ -24,8 +24,8 @@ export default {
   activity: "Aktywność",
   activityEmpty: "Brak komentarzy i zmian.",
   historyEmpty: "Brak zmian.",
-  createdSummary: "utworzył(a) zadanie",
-  changedSummary: "zmienił(a): {{fields}}",
+  createdSummary: "· utworzono zadanie",
+  changedSummary: "· zmieniono: {{fields}}",
   times: " ({{count}} razy)",
   times_one: " ({{count}} raz)",
   times_few: " ({{count}} razy)",
@@ -85,6 +85,6 @@ export default {
     clearStart: "Bez daty rozpoczęcia",
     previousMonth: "Poprzedni miesiąc",
     nextMonth: "Następny miesiąc",
-    input: "12/25 lub 2026-12-25",
+    input: "2026-12-25",
   },
 } satisfies LocaleTranslation<typeof taskDetailJa, "pl">;

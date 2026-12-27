@@ -21,4 +21,6 @@ export default {
   noTasksThisMonth: "Ninguna tarea vence ni empieza este mes.",
   noTasksThisWeek: "Ninguna tarea vence ni empieza esta semana.",
   undatedHidden: "No se muestran {{count}} tareas sin fecha límite ni fecha de inicio.",
+  undatedHidden_one: "No se muestra {{count}} tarea sin fecha límite ni fecha de inicio.",
+  undatedHidden_many: "No se muestran {{count}} tareas sin fecha límite ni fecha de inicio.",
 } satisfies LocaleTranslation<typeof taskListJa, "es-ES">;

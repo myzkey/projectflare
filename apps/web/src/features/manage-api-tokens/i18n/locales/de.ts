@@ -3,7 +3,7 @@ import type { manageApiTokensJa } from "../ja";
 
 export default {
   title: "API-Tokens (Remote MCP)",
-  help: "Mit Tokens können KI-Agenten über MCP in ProjectFlare arbeiten. Ein Token handelt als Sie und hat nie mehr als Ihre eigenen Berechtigungen.",
+  help: "Tokens ermöglichen KI-Agenten, über MCP in ProjectFlare zu arbeiten. Die Anfragen laufen in Ihrem Namen und sind auf Ihre eigenen Berechtigungen begrenzt.",
   endpoint: "MCP-Endpunkt",
   name: "Name",
   namePlaceholder: "z. B. Claude auf meinem Laptop",

@@ -21,4 +21,5 @@ export const taskListEn = {
   noTasksThisMonth: "No tasks are due or start this month.",
   noTasksThisWeek: "No tasks are due or start this week.",
   undatedHidden: "{{count}} tasks with neither a due date nor a start date are not shown.",
+  undatedHidden_one: "{{count}} task with neither a due date nor a start date is not shown.",
 } as const satisfies TranslationOf<typeof taskListJa>;

@@ -5,9 +5,9 @@ export default {
   title: "Powiadomienia",
   unread: "Nieprzeczytane",
   action: {
-    assigned: "przypisano Ci {{task}}",
-    commented: "skomentowano {{task}}",
-    mentioned: "wspomniano o Tobie w {{task}}",
+    assigned: "Przypisano Ci {{task}} · {{actor}}",
+    commented: "Skomentowano {{task}} · {{actor}}",
+    mentioned: "Wspomniano o Tobie w {{task}} · {{actor}}",
   },
   someone: "Automatyzacja",
   aTask: "zadanie",

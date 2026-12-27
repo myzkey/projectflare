@@ -5,6 +5,7 @@ export const flowMetricsEn = {
   title: "Flow metrics",
   period: "Period",
   lastDays: "{{count}} days",
+  lastDays_one: "{{count}} day",
   completed: "Completed",
   completedHint: "Tasks finished in the period",
   leadTime: "Median lead time",

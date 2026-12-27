@@ -14,6 +14,8 @@ export default {
   allProjects: "Todos los proyectos",
   expiresIn: "Caduca en",
   days: "{{count}} días",
+  days_one: "{{count}} día",
+  days_many: "{{count}} días",
   create: "Crear token",
   createdTitle: "Nuevo token",
   createdHelp: "Esta es la única vez que se muestra el token. Guárdalo en un lugar seguro.",

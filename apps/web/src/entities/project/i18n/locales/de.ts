@@ -14,7 +14,7 @@ export default {
   startsOn: "Startdatum",
   dueOn: "Enddatum",
   members: "Mitglieder",
-  membersHelp: "Sie werden Admin dieses Projekts. Wählen Sie, wer mit Ihnen beitritt, und deren Rollen.",
+  membersHelp: "Sie werden Admin dieses Projekts. Wählen Sie weitere Mitglieder und deren Rollen.",
   noOneElse: "Noch niemand sonst ist in der Organisation. Sie können später Personen einladen.",
   workspaceRole: "Organisation: {{role}}",
   adminEverywhere: "Admin aller Projekte",

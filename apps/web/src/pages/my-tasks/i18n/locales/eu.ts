@@ -15,10 +15,13 @@ export default {
   project: "Proiektua",
   allProjects: "Proiektu guztiak",
   count: "{{count}} zeregin",
+  count_one: "Zeregin bat",
   filters: "Iragazkiak",
   close: "Itxi",
   showResults: "Erakutsi {{count}} zeregin",
+  showResults_one: "Erakutsi zeregin bat",
   tasksUnit: "zeregin",
+  tasksUnit_one: "zeregin",
   summary: "Egoera orokorra",
   kpi: {
     overdue: "Atzeratuak",

@@ -8,7 +8,7 @@ export default {
     taskCreated: "تم إنشاء مهمة",
     taskCreatedBody: "تم إنشاء {{task}}.",
     commentAdded: "تمت إضافة تعليق على مهمة",
-    commentAddedBody: "علّق {{author}} على {{task}}.",
+    commentAddedBody: "تعليق من {{author}} على {{task}}.",
     webhookTaskCreated: "تم إنشاء مهمة عبر Webhook",
     webhookTaskCreatedBody: "تم إنشاء {{task}} من {{source}}.",
     webhookCreatedTask: "أنشأ Webhook من {{source}} مهمة.",

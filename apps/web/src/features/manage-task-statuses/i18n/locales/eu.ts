@@ -4,7 +4,7 @@ import type { taskStatusesJa } from "../ja";
 export default {
   title: "Egoerak",
   count: "{{count}} egoera",
-  count_one: "Egoera {{count}}",
+  count_one: "Egoera bat",
   name: "Egoeraren izena",
   color: "Egoeraren kolorea",
   position: "Kokapena",

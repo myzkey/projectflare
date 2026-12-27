@@ -11,10 +11,10 @@ export function NotificationList({ children, label }: { children: ReactNode; lab
 }
 
 export type NotificationItemProps = {
-  /** Who did it: shown in bold first, and as the avatar. */
+  /** Who did it, used for the avatar. */
   actor: string;
-  /** What they did, after the actor's name: "commented on PF-142". */
-  action: ReactNode;
+  /** The complete localized sentence, including the actor in the language's own word order. */
+  message: ReactNode;
   /** A quote, such as the start of the comment. */
   excerpt?: string | null;
   /** When, usually relative ("12 min ago"). */
@@ -33,7 +33,7 @@ export type NotificationItemProps = {
 
 export function NotificationItem({
   actor,
-  action,
+  message,
   excerpt,
   time,
   timeTitle,
@@ -46,8 +46,7 @@ export function NotificationItem({
     <>
       <span className="block text-sm leading-normal max-md:text-base">
         {unread && unreadLabel && <span className="sr-only">{unreadLabel}: </span>}
-        <strong className="font-semibold text-fg">{actor}</strong>{" "}
-        <span className={unread ? "text-fg-muted" : "text-fg-subtle"}>{action}</span>
+        <span className={unread ? "text-fg-muted" : "text-fg-subtle"}>{message}</span>
       </span>
       {excerpt && (
         <span className="mt-1 line-clamp-2 block rounded-md bg-bg px-2 py-1.5 text-sm text-fg-muted">{excerpt}</span>

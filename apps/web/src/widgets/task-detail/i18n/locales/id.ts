@@ -82,6 +82,6 @@ export default {
     clearStart: "Tanpa tanggal mulai",
     previousMonth: "Bulan sebelumnya",
     nextMonth: "Bulan berikutnya",
-    input: "12/25 atau 2026-12-25",
+    input: "2026-12-25",
   },
 } satisfies LocaleTranslation<typeof taskDetailJa, "id">;

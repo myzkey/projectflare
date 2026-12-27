@@ -5,6 +5,7 @@ export default {
   title: "Fluxu-metrikak",
   period: "Epea",
   lastDays: "{{count}} egun",
+  lastDays_one: "Egun bat",
   completed: "Osatuak",
   completedHint: "Epean amaitutako zereginak",
   leadTime: "Entrega-denboraren mediana",

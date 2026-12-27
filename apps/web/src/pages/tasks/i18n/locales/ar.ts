@@ -21,4 +21,9 @@ export default {
   noTasksThisMonth: "لا توجد مهام تستحق أو تبدأ هذا الشهر.",
   noTasksThisWeek: "لا توجد مهام تستحق أو تبدأ هذا الأسبوع.",
   undatedHidden: "لا تُعرض المهام التي ليس لها تاريخ استحقاق ولا تاريخ بدء ({{count}}).",
+  undatedHidden_zero: "لا تُعرض المهام التي ليس لها تاريخ استحقاق ولا تاريخ بدء ({{count}}).",
+  undatedHidden_one: "لا تُعرض المهام التي ليس لها تاريخ استحقاق ولا تاريخ بدء ({{count}}).",
+  undatedHidden_two: "لا تُعرض المهام التي ليس لها تاريخ استحقاق ولا تاريخ بدء ({{count}}).",
+  undatedHidden_few: "لا تُعرض المهام التي ليس لها تاريخ استحقاق ولا تاريخ بدء ({{count}}).",
+  undatedHidden_many: "لا تُعرض المهام التي ليس لها تاريخ استحقاق ولا تاريخ بدء ({{count}}).",
 } satisfies LocaleTranslation<typeof taskListJa, "ar">;

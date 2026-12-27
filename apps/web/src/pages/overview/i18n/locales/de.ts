@@ -20,12 +20,12 @@ export default {
   period: "Zeitraum",
   members: "Mitglieder",
   noDescription: "Noch keine Beschreibung.",
-  dueSoon: "Bald fällig",
+  dueSoon: "Überfällige und bald fällige Aufgaben",
   emptyDueSoon: "Nichts überfällig oder bald fällig.",
   flowMetrics: "Flow-Metriken",
   noMilestones: "Noch keine Meilensteine.",
   noMilestonesHint:
-    "Machen Sie Releases und andere wichtige Punkte zu Meilensteinen, um hier zu sehen, wie weit sie sind.",
+    "Legen Sie Meilensteine für Releases und andere wichtige Termine an, um hier den Fortschritt zu verfolgen.",
   setMilestones: "Meilensteine festlegen",
   editLayout: "Layout bearbeiten",
   arrangeHelp:

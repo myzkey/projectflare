@@ -1,7 +1,8 @@
 import type { Locale } from "@/shared/i18n";
 
 export function formatDate(value: string, locale: Locale) {
-  return new Intl.DateTimeFormat(locale === "ja" ? "ja-JP" : "en", {
+  return new Intl.DateTimeFormat(locale === "pseudo" ? "en" : locale, {
+    calendar: "gregory",
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -9,18 +10,24 @@ export function formatDate(value: string, locale: Locale) {
   }).format(new Date(value));
 }
 
+/** Keep date-only values in their calendar day, while using the reader's date order and numerals. */
+export function formatShortDate(value: string, locale: Locale = "en", now = new Date()) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (!match) return value;
+  const date = new Date(`${match[0]}T00:00:00Z`);
+  if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== match[0]) return value;
+  const year = Number(match[1]);
+  return new Intl.DateTimeFormat(locale === "pseudo" ? "en" : locale, {
+    year: year === now.getFullYear() ? undefined : "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    calendar: "gregory",
+    timeZone: "UTC",
+  }).format(date);
+}
+
 /** A month or day of two digits: 08. */
 const twoDigits = (part: number | undefined) => String(part ?? "").padStart(2, "0");
-
-/**
- * A calendar day in tables and lists, as numbers of two digits: 12/08 (2027/01/10 in another year than this one).
- * The same in every language, so columns line up.
- */
-export function formatShortDate(value: string, _locale?: Locale, now = new Date()) {
-  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
-  const monthDay = `${twoDigits(month)}/${twoDigits(day)}`;
-  return year === now.getFullYear() ? monthDay : `${year}/${monthDay}`;
-}
 
 /**
  * A calendar day with its weekday, for details and headings: 12/08（火） or Tue, Dec 8; with the year when it is
@@ -35,6 +42,7 @@ export function formatLongDate(value: string, locale: Locale, now = new Date()) 
     return `${otherYear ? `${year}/` : ""}${twoDigits(month)}/${twoDigits(day)}（${weekday}）`;
   }
   const options: Intl.DateTimeFormatOptions = {
+    calendar: "gregory",
     weekday: "short",
     month: "short",
     day: "numeric",

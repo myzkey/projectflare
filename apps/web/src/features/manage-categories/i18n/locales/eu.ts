@@ -4,11 +4,12 @@ import type { manageCategoriesJa } from "../ja";
 export default {
   title: "Kategoriak",
   description:
-    "Lan motak, hala nola diseinua, garapena edo dokumentazioa. Zereginaren inprimakiak eta xehetasunek hemendik aukeratzen dute bat.",
+    "Antolatu zereginak lan motaren arabera, hala nola diseinua, garapena edo dokumentazioa. Aukeratu kategoria bat zeregin bat sortzean edo editatzean.",
   empty: "Ez dago kategoriarik oraindik. Gehitu bat behean.",
   name: "Izena",
   color: "Kolorea",
   tasks: "{{count}} zeregin",
+  tasks_one: "Zeregin bat",
   noTasks: "Zereginik ez",
   add: "Gehitu kategoria",
   newName: "Kategoria berria (adib. Diseinua)",

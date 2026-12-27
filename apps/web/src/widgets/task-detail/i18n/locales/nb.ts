@@ -84,6 +84,6 @@ export default {
     clearStart: "Ingen startdato",
     previousMonth: "Forrige måned",
     nextMonth: "Neste måned",
-    input: "12/25 eller 2026-12-25",
+    input: "2026-12-25",
   },
 } satisfies LocaleTranslation<typeof taskDetailJa, "nb">;

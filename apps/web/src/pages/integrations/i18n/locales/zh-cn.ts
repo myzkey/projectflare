@@ -37,8 +37,8 @@ export default {
   deleteEndpointConfirm: "要删除端点“{{name}}”吗？其令牌将立即失效。",
   deleteChannel: "删除频道",
   deleteChannelConfirm: "要删除频道“{{name}}”吗？",
-  deleteRepository: "解除仓库",
-  deleteRepositoryConfirm: "要将 {{name}} 从本组织解除吗？它的 Webhook 将不再更改项目，其他组织随后可以关联它。",
+  deleteRepository: "解除仓库关联",
+  deleteRepositoryConfirm: "要解除 {{name}} 与本组织的关联吗？其 Webhook 将不再更新项目，其他组织随后可以关联此仓库。",
   organizationWebhook: "组织 Webhook",
   organizationWebhookHelp:
     "在 GitHub 仓库（或 GitHub 组织）的 Webhook 中填写此 URL 和 secret，content type 选 application/json。发到这里的事件只会更改本组织的仓库。",

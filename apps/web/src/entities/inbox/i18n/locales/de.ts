@@ -5,9 +5,9 @@ export default {
   title: "Posteingang",
   unread: "Ungelesen",
   action: {
-    assigned: "hat Ihnen {{task}} zugewiesen",
-    commented: "hat {{task}} kommentiert",
-    mentioned: "hat Sie in {{task}} erwähnt",
+    assigned: "{{actor}} hat Ihnen {{task}} zugewiesen",
+    commented: "{{actor}} hat {{task}} kommentiert",
+    mentioned: "{{actor}} hat Sie in {{task}} erwähnt",
   },
   someone: "Eine Automatisierung",
   aTask: "eine Aufgabe",

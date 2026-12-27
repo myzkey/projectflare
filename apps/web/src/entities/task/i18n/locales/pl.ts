@@ -53,6 +53,9 @@ export default {
   newCategoryName: "Nazwa nowej kategorii",
   subtasks: "Podzadania",
   showSubtasks: "Pokaż podzadania ({{count}})",
+  showSubtasks_one: "Pokaż podzadania ({{count}})",
+  showSubtasks_few: "Pokaż podzadania ({{count}})",
+  showSubtasks_many: "Pokaż podzadania ({{count}})",
   hideSubtasks: "Ukryj podzadania",
   resizeTitle: "Zmień szerokość kolumny tytułu (dwuklik przywraca)",
 } satisfies LocaleTranslation<typeof taskJa, "pl">;

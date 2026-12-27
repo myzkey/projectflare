@@ -4,11 +4,14 @@ import type { manageCategoriesJa } from "../ja";
 export default {
   title: "Categorias",
   description:
-    "Tipos de trabalho, como design, desenvolvimento ou documentação. O formulário e os detalhes de uma tarefa escolhem uma daqui.",
+    "Organize as tarefas por tipo de trabalho, como design, desenvolvimento ou documentação. Escolha uma categoria ao criar ou editar uma tarefa.",
   empty: "Nenhuma categoria ainda. Adicione uma abaixo.",
   name: "Nome",
   color: "Cor",
   tasks: "{{count}} tarefas",
+  tasks_zero: "{{count}} tarefas",
+  tasks_one: "{{count}} tarefa",
+  tasks_many: "{{count}} tarefas",
   noTasks: "Nenhuma tarefa",
   add: "Adicionar categoria",
   newName: "Nova categoria (ex.: Design)",

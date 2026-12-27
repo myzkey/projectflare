@@ -70,6 +70,7 @@ export default {
   recurrenceNoTemplate: "(plantilla eliminada)",
   subtasksProgress: "{{done}} de {{total}} completadas",
   overdueCount: "{{count}} vencidas",
+  overdueCount_one: "{{count}} vencida",
   add: "Añadir",
   addDescription: "Descripción",
   addSubtaskShort: "Subtarea",
@@ -84,6 +85,6 @@ export default {
     clearStart: "Sin fecha de inicio",
     previousMonth: "Mes anterior",
     nextMonth: "Mes siguiente",
-    input: "12/25 o 2026-12-25",
+    input: "2026-12-25",
   },
 } satisfies LocaleTranslation<typeof taskDetailJa, "es-ES">;

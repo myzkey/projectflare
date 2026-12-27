@@ -4,8 +4,11 @@ import type { projectsPageJa } from "../ja";
 export default {
   roadmap: "Hoja de ruta",
   roadmapDescription: "Fechas e hitos de {{count}} proyectos",
+  roadmapDescription_one: "Fechas e hitos de {{count}} proyecto",
+  roadmapDescription_many: "Fechas e hitos de {{count}} proyectos",
   all: "Todos los proyectos",
   open: "{{count}} abiertas",
+  open_one: "{{count}} abierta",
   behind: "Con retraso",
   onTrack: "A tiempo",
   arrange: "Reordenar",

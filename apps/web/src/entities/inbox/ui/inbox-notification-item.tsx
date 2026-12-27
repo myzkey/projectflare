@@ -24,7 +24,7 @@ export function InboxNotificationItem({
   return (
     <NotificationItem
       actor={notification.actor_name || t("someone")}
-      action={t(`action.${notification.kind}`, { task })}
+      message={t(`action.${notification.kind}`, { task, actor: notification.actor_name || t("someone") })}
       excerpt={notification.excerpt}
       time={relativeTime(notification.created_at, locale) ?? t("time.justNow")}
       timeTitle={formatDate(notification.created_at, locale)}

@@ -38,7 +38,7 @@ export default {
   deleteEndpointConfirm: "엔드포인트 “{{name}}”을(를) 삭제할까요? 토큰은 즉시 사용할 수 없게 됩니다.",
   deleteChannel: "채널 삭제",
   deleteChannelConfirm: "채널 “{{name}}”을(를) 삭제할까요?",
-  deleteRepository: "저장소 해제",
+  deleteRepository: "저장소 연결 해제",
   deleteRepositoryConfirm:
     "{{name}}을(를) 이 조직에서 해제할까요? Webhook이 더 이상 프로젝트를 바꾸지 않으며, 다른 조직이 연결할 수 있게 됩니다.",
   organizationWebhook: "조직 Webhook",

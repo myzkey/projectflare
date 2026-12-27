@@ -14,6 +14,8 @@ export default {
   collapseSidebar: "收起侧边栏",
   expandSidebar: "展开侧边栏",
   mainNav: "主菜单",
+  appNavigation: "应用导航",
+  projectNavigation: "项目导航",
   accountMenu: "账号与设置",
   backToProjects: "返回项目列表",
   switchProject: "切换项目",

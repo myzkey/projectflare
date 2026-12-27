@@ -80,11 +80,32 @@ pnpm typecheck
 pnpm lint       # oxlint, then oxfmt --check
 pnpm lint:fix   # oxlint --fix, then oxfmt
 pnpm format     # oxfmt
+pnpm i18n:validate # dictionaries and potential untranslated UI text
 pnpm test
 pnpm test:e2e
 ```
 
 Linting uses [oxlint](https://oxc.rs/docs/guide/usage/linter) (`.oxlintrc.json`) and formatting uses [oxfmt](https://oxc.rs/docs/guide/usage/formatter) (`.oxfmtrc.json`). To silence a rule on one line, write `// oxlint-disable-next-line <rule>` with a comment saying why.
+
+## Translation validation
+
+Run the standalone audit without starting the server or connecting to a database:
+
+```sh
+pnpm i18n:validate
+pnpm i18n:validate --strict
+pnpm i18n:validate --json > /tmp/projectflare-i18n.json
+```
+
+The validator discovers every namespace and validates **all selectable languages**, including languages not listed in `completeLocales`. It parses TypeScript/TSX with Oxc and reads the locale configuration; it does not execute translation files or mount UI components.
+
+Errors include missing files and keys, extra or duplicate keys, empty text, malformed or mismatched interpolation variables, missing English-declared plural forms, invalid locale plural categories, unregistered dictionaries and missing runtime locale loaders. Explicit `_zero` overrides and `_other` base forms are supported; plural forms may omit `count` but must keep other variables.
+
+Review warnings include copied English phrases, copied Japanese text containing kana, capitalization differences, literal JSX text and common visible/accessibility props, and fixed `Intl` constructor locales. These are candidates for review: identifiers, product names, URL examples, shortcut keys and machine date formats can intentionally stay fixed. Warnings are excluded only by a matching entry with a reason in `scripts/i18n/exceptions.json`; errors cannot be excluded. Keep exceptions narrow (file plus value, or namespace plus key plus value).
+
+The default command exits with 1 for errors; `--strict` also fails for review warnings. Exit 2 indicates invalid options or a validation failure. JSON output contains counts and findings with file, line, language, namespace and key where applicable. `pnpm check` runs the strict audit before the test suite, so new findings are caught by the normal local gate.
+
+The source scan covers `apps/web/src` and `packages/ui/src`. Literal dictionaries must follow the existing `defineNamespace`/`ja.ts`/`en.ts`/`locales/*.ts` convention. It does not prove natural wording, runtime-generated strings, every text-valued prop/object, server-saved messages or actual browser locale/date behavior. English-invariant words can also need different plural forms in translation; the structural plural check follows the English declarations and cannot infer grammar. Use the existing i18n regression tests and actual browser checks alongside it.
 
 ## Commit Messages
 

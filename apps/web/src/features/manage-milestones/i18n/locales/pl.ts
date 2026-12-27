@@ -8,7 +8,7 @@ export default {
   empty: "Brak kamieni milowych. Dodaj pierwszy poniżej.",
   name: "Nazwa",
   due: "Termin",
-  tasks: "Ukończono {{done}} z {{total}} zadań",
+  tasks: "Ukończono: {{done}} / {{total}}",
   noTasks: "Brak zadań",
   add: "Dodaj kamień milowy",
   newName: "Nowy kamień milowy (np. Wydanie beta)",

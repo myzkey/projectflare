@@ -13,4 +13,5 @@ export const bulkEditTasksEn = {
   due: "Due date",
   choose: "Change…",
   updated: "Updated {{count}} tasks",
+  updated_one: "Updated {{count}} task",
 } as const satisfies TranslationOf<typeof bulkEditTasksJa>;

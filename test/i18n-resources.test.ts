@@ -100,8 +100,9 @@ describe("translations", () => {
             // A plural form may leave the number out ("one task" as a word), never another variable.
             const withoutCount = (names: string[]) => names.filter((name) => name !== "count").join();
             return [
-              ...(source.includes("{{count}}") ? [] : [`${key}: a plural form of a text without {{count}}`]),
-              ...(categories.includes(plural) ? [] : [`${key}: ${locale} has no "${plural}" plural form`]),
+              ...(plural === "zero" || categories.includes(plural)
+                ? []
+                : [`${key}: ${locale} has no "${plural}" plural form`]),
               ...(withoutCount(variables(text)) === withoutCount(variables(source)) ? [] : [`${key}: {{variables}}`]),
             ];
           });

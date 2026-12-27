@@ -11,6 +11,7 @@ export default {
   viaWorkspace: "Som {{role}} i organisasjonen er vedkommende administrator for alle prosjekter.",
   noProjects: "Ikke med i noe prosjekt.",
   openTasks: "{{count}} åpne oppgaver tildelt",
+  openTasks_one: "{{count}} åpen oppgave tildelt",
   showTasks: "Vis oppgavene til vedkommende",
   open: "Åpne",
   notFound: "Denne personen er ikke medlem av organisasjonen.",

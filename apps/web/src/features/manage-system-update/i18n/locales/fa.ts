@@ -23,7 +23,7 @@ export default {
   releaseNotes: "یادداشت‌های انتشار",
   openRelease: "مشاهده در GitHub",
   managedByProvider: "این نمونه را ارائه‌دهنده‌اش مدیریت می‌کند و به‌روزرسانی آن هم با اوست.",
-  hookMissingTitle: "به‌روزرسانی‌ها ابتدا به یک تنظیم نیاز دارند",
+  hookMissingTitle: "راه‌اندازی به‌روزرسانی‌ها",
   hookMissing:
     "در داشبورد Cloudflare، Workers & Pages ← این Worker ← Settings ← Build ← Deploy Hooks را باز کنید، یک Deploy Hook (شاخهٔ main) بسازید و URL آن را در Settings ← Variables and Secrets به‌عنوان Secret با نام DEPLOY_HOOK_URL اضافه کنید.",
   progressTitle: "در حال به‌روزرسانی به {{tag}}",

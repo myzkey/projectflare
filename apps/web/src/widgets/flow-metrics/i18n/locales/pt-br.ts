@@ -5,6 +5,9 @@ export default {
   title: "Métricas de fluxo",
   period: "Período",
   lastDays: "{{count}} dias",
+  lastDays_zero: "{{count}} dias",
+  lastDays_one: "{{count}} dia",
+  lastDays_many: "{{count}} dias",
   completed: "Concluídas",
   completedHint: "Tarefas concluídas no período",
   leadTime: "Mediana do tempo de entrega",
@@ -16,6 +19,8 @@ export default {
   timeInStatus: "Tempo em cada status (total)",
   throughput: "Concluídas por dia",
   throughputDay: "{{date}}: {{count}} concluídas",
+  throughputDay_one: "{{date}}: {{count}} concluída",
+  throughputDay_zero: "{{date}}: {{count}} concluídas",
   noValue: "—",
   unknownStatus: "Status excluído",
   empty:

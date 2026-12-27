@@ -16,7 +16,7 @@ export default {
   projectRole: {
     admin: "Admin",
     editor: "Editor",
-    viewer: "Peninjau",
+    viewer: "Pembaca",
   },
   projectRoleHelp: {
     admin: "Mengelola pengaturan, anggota, status, dan integrasi proyek, serta mengekspornya.",

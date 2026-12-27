@@ -8,7 +8,7 @@ export default {
   empty: "Ingen milepæler ennå. Legg til en nedenfor.",
   name: "Navn",
   due: "Forfallsdato",
-  tasks: "{{done}} av {{total}} oppgaver ferdig",
+  tasks: "Fullført: {{done}} / {{total}}",
   noTasks: "Ingen oppgaver",
   add: "Legg til milepæl",
   newName: "Ny milepæl (f.eks. Betalansering)",

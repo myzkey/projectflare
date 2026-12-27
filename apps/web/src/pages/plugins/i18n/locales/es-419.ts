@@ -4,8 +4,10 @@ import type { pluginsJa } from "../ja";
 export default {
   catalog: "Catálogo de plugins",
   availableCount: "{{count}} disponibles",
+  availableCount_one: "{{count}} disponible",
   installedPlugins: "Plugins instalados",
   enabledCount: "{{count}} habilitados",
+  enabledCount_one: "{{count}} habilitado",
   installed: "Instalado",
   notInstalled: "No instalado",
   install: "Instalar",

@@ -8,7 +8,7 @@ export default {
   empty: "Aún no hay hitos. Agrega uno abajo.",
   name: "Nombre",
   due: "Fecha límite",
-  tasks: "{{done}} de {{total}} tareas completadas",
+  tasks: "Completadas: {{done}} / {{total}}",
   noTasks: "Sin tareas",
   add: "Agregar hito",
   newName: "Nuevo hito (p. ej., Lanzamiento beta)",

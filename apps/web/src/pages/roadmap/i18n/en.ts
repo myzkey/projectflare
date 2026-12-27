@@ -6,6 +6,7 @@ export const roadmapEn = {
   expandAll: "Expand all",
   collapseAll: "Collapse all",
   projectCount: "{{count}} projects",
+  projectCount_one: "{{count}} project",
   noProjects: "No projects to show.",
   truncated: "Some tasks are not shown, as there are too many.",
   unscheduled: "No dates",

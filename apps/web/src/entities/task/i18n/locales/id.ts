@@ -5,7 +5,7 @@ export default {
   status: {
     todo: "Belum dimulai",
     in_progress: "Berjalan",
-    review: "Ditinjau",
+    review: "Dalam peninjauan",
     done: "Selesai",
     archived: "Diarsipkan",
   },

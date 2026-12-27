@@ -21,4 +21,7 @@ export default {
   noTasksThisMonth: "W tym miesiącu żadne zadanie nie ma terminu ani nie zaczyna się.",
   noTasksThisWeek: "W tym tygodniu żadne zadanie nie ma terminu ani nie zaczyna się.",
   undatedHidden: "Nie pokazano zadań bez terminu i daty rozpoczęcia: {{count}}.",
+  undatedHidden_one: "Nie pokazano zadań bez terminu i daty rozpoczęcia: {{count}}.",
+  undatedHidden_few: "Nie pokazano zadań bez terminu i daty rozpoczęcia: {{count}}.",
+  undatedHidden_many: "Nie pokazano zadań bez terminu i daty rozpoczęcia: {{count}}.",
 } satisfies LocaleTranslation<typeof taskListJa, "pl">;

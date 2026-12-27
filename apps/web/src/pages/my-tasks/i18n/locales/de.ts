@@ -21,6 +21,7 @@ export default {
   showResults: "{{count}} Aufgaben anzeigen",
   showResults_one: "{{count}} Aufgabe anzeigen",
   tasksUnit: "Aufgaben",
+  tasksUnit_one: "Aufgabe",
   summary: "Aktueller Stand",
   kpi: {
     overdue: "Überfällig",

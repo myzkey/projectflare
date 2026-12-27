@@ -21,4 +21,5 @@ export default {
   noTasksThisMonth: "Ez dago hilabete honetan epemuga edo hasiera duen zereginik.",
   noTasksThisWeek: "Ez dago aste honetan epemuga edo hasiera duen zereginik.",
   undatedHidden: "Ez dira erakusten epemugarik eta hasiera-datarik ez duten {{count}} zeregin.",
+  undatedHidden_one: "Epemugarik eta hasiera-datarik gabeko zeregina ez da erakusten.",
 } satisfies LocaleTranslation<typeof taskListJa, "eu">;

@@ -14,6 +14,7 @@ export default {
   allProjects: "همهٔ پروژه‌ها",
   expiresIn: "انقضا پس از",
   days: "{{count}} روز",
+  days_one: "{{count}} روز",
   create: "ایجاد توکن",
   createdTitle: "توکن جدید",
   createdHelp: "این تنها باری است که توکن نشان داده می‌شود. آن را در جای امنی نگه دارید.",

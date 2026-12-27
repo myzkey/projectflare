@@ -2,9 +2,9 @@ export const inboxJa = {
   title: "通知",
   unread: "未読",
   action: {
-    assigned: "{{task}} をあなたに割り当て",
-    commented: "{{task}} にコメント",
-    mentioned: "{{task}} であなたをメンション",
+    assigned: "{{actor}} が {{task}} をあなたに割り当てました",
+    commented: "{{actor}} が {{task}} にコメントしました",
+    mentioned: "{{actor}} が {{task}} であなたにメンションしました",
   },
   someone: "オートメーション",
   aTask: "タスク",

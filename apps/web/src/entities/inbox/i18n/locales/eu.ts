@@ -5,11 +5,11 @@ export default {
   title: "Sarrera-ontzia",
   unread: "Irakurri gabeak",
   action: {
-    assigned: "zuri esleitu dizu: {{task}}",
-    commented: "iruzkina egin du hemen: {{task}}",
-    mentioned: "aipatu zaitu hemen: {{task}}",
+    assigned: "{{actor}}: {{task}} zuri esleitu dizu",
+    commented: "{{actor}}: iruzkina egin du hemen: {{task}}",
+    mentioned: "{{actor}}: aipatu zaitu hemen: {{task}}",
   },
-  someone: "Automatizazio batek",
+  someone: "Automatizazioa",
   aTask: "zeregin bat",
   time: {
     justNow: "oraintxe",

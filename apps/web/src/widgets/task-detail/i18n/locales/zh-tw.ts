@@ -82,6 +82,6 @@ export default {
     clearStart: "清除開始日期",
     previousMonth: "上個月",
     nextMonth: "下個月",
-    input: "12/25 或 2026-12-25",
+    input: "2026-12-25",
   },
 } satisfies LocaleTranslation<typeof taskDetailJa, "zh-TW">;

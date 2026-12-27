@@ -16,7 +16,7 @@ export default {
     urgent: "เร่งด่วน",
   },
   filter: {
-    open: "เปิดอยู่",
+    open: "ยังไม่เสร็จ",
     review: "ตรวจทาน",
     done: "เสร็จแล้ว",
     overdue: "เลยกำหนด",

@@ -2,6 +2,7 @@ import i18next, { type i18n, type Resource, type ResourceLanguage } from "i18nex
 import { initReactI18next } from "react-i18next";
 import { onNamespaceDefined, registeredNamespaces } from "./define-namespace";
 import { detectInitialLocale, type Locale, localeDirections, saveLocale } from "./locales";
+import { ensureIntlSupport } from "./intl-support";
 import { pseudoOf } from "./pseudo";
 import type { Namespace } from "./types";
 
@@ -22,6 +23,7 @@ async function addLanguage(instance: i18n, namespace: Namespace<unknown>, langua
 
 /** Loads every namespace's translations in `language` (nothing to load for Japanese and English). */
 export async function loadLanguage(instance: i18n, language: string) {
+  await ensureIntlSupport(language);
   await Promise.all(registeredNamespaces().map((namespace) => addLanguage(instance, namespace, language)));
 }
 

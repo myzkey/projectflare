@@ -41,5 +41,8 @@ export default {
   reset: "Resetuj",
   close: "Zamknij",
   showResults: "Pokaż zadania: {{count}}",
+  showResults_one: "Pokaż zadania: {{count}}",
+  showResults_few: "Pokaż zadania: {{count}}",
+  showResults_many: "Pokaż zadania: {{count}}",
   current: "{{label}}: {{value}}",
 } satisfies LocaleTranslation<typeof filterTasksJa, "pl">;

@@ -10,7 +10,7 @@ export default {
     month: "月",
   },
   today: "今天",
-  fitAll: "符合全部期間",
+  fitAll: "顯示完整期間",
   fitAllHint: "切換到能顯示所有已排程任務的單位",
   showToday: "跳至今天",
   showUndated: "一併顯示未排程任務",

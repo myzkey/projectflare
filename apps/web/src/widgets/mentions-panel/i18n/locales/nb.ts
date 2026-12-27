@@ -6,5 +6,6 @@ export default {
   empty: "Omtaler og oppgaver tildelt deg vises her.",
   viewAll: "Vis alle",
   unread: "{{count}} nye til deg",
+  unread_one: "{{count}} ny til deg",
   noUnread: "Ingenting nytt til deg",
 } satisfies LocaleTranslation<typeof mentionsPanelJa, "nb">;

@@ -3,7 +3,7 @@ import type { projectsPageJa } from "../ja";
 
 export default {
   roadmap: "路线图",
-  roadmapDescription: "{{count}} 个项目的周期和里程碑",
+  roadmapDescription: "{{count}} 个项目的起止日期和里程碑",
   all: "所有项目",
   open: "{{count}} 个未完成",
   behind: "有延迟",

@@ -1,18 +1,22 @@
 import { upcomingOccurrences } from "@projectflare/core/domain/recurrence";
 import type { RecurrenceRule } from "@/shared/api";
+import { recurrenceOrdinal } from "../i18n/ordinal-forms";
 
 /** ISO weekdays, Monday first. */
 export const weekdays = [1, 2, 3, 4, 5, 6, 7] as const;
 
 /** A weekday's name in the reader's language (2024-01-01 was a Monday). */
 export function weekdayName(weekday: number, locale: string, width: "short" | "long" = "short") {
-  return new Intl.DateTimeFormat(locale, { weekday: width, timeZone: "UTC" }).format(Date.UTC(2024, 0, weekday));
+  return new Intl.DateTimeFormat(locale === "pseudo" ? "en" : locale, { weekday: width, timeZone: "UTC" }).format(
+    Date.UTC(2024, 0, weekday),
+  );
 }
 
 /** A local date ("YYYY-MM-DD") as the reader writes it, with its weekday: "1月5日(月)". */
 export function formatOccurrence(date: string, locale: string) {
   const [year, month, day] = date.split("-").map(Number);
-  return new Intl.DateTimeFormat(locale, {
+  return new Intl.DateTimeFormat(locale === "pseudo" ? "en" : locale, {
+    calendar: "gregory",
     year: year === new Date().getFullYear() ? undefined : "numeric",
     month: "short",
     day: "numeric",
@@ -34,7 +38,9 @@ export function describeRule(rule: RecurrenceRule, t: RuleStrings, locale: strin
   }
   if ("day" in rule)
     return count === 1 ? t("rule.monthlyDay", { day: rule.day }) : t("rule.everyMonthsDay", { count, day: rule.day });
-  const nth = rule.week === -1 ? t("rule.last") : t("rule.nth", { n: rule.week });
+  const nth =
+    recurrenceOrdinal(rule.week, rule.weekday, locale) ??
+    (rule.week === -1 ? t("rule.last") : t("rule.nth", { n: rule.week }));
   const weekday = weekdayName(rule.weekday, locale, "long");
   return count === 1
     ? t("rule.monthlyWeekday", { nth, weekday })

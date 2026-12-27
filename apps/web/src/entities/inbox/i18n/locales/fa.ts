@@ -5,11 +5,11 @@ export default {
   title: "صندوق ورودی",
   unread: "خوانده‌نشده",
   action: {
-    assigned: "{{task}} را به شما سپرد",
-    commented: "روی {{task}} دیدگاه گذاشت",
-    mentioned: "در {{task}} از شما نام برد",
+    assigned: "{{actor}} {{task}} را به شما سپرد",
+    commented: "{{actor}} روی {{task}} دیدگاه گذاشت",
+    mentioned: "{{actor}} در {{task}} از شما نام برد",
   },
-  someone: "یک خودکارسازی",
+  someone: "سامانهٔ خودکار",
   aTask: "یک وظیفه",
   time: {
     justNow: "همین حالا",

@@ -8,7 +8,7 @@ export default {
   empty: "Nenhum marco ainda. Adicione um abaixo.",
   name: "Nome",
   due: "Prazo",
-  tasks: "{{done}} de {{total}} tarefas concluídas",
+  tasks: "Concluídas: {{done}} / {{total}}",
   noTasks: "Nenhuma tarefa",
   add: "Adicionar marco",
   newName: "Novo marco (ex.: Lançamento beta)",

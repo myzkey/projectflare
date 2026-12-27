@@ -5,9 +5,9 @@ export const inboxEn = {
   title: "Inbox",
   unread: "Unread",
   action: {
-    assigned: "assigned {{task}} to you",
-    commented: "commented on {{task}}",
-    mentioned: "mentioned you in {{task}}",
+    assigned: "{{actor}} assigned {{task}} to you",
+    commented: "{{actor}} commented on {{task}}",
+    mentioned: "{{actor}} mentioned you in {{task}}",
   },
   someone: "An automation",
   aTask: "a task",

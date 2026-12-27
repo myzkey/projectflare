@@ -71,9 +71,9 @@ export type HeaderSegment = {
 /** Formats dates in UTC (the chart's days are UTC midnights), falling back to English for an unknown locale. */
 export function formatter(locale: string, options: Intl.DateTimeFormatOptions) {
   try {
-    return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" });
+    return new Intl.DateTimeFormat(locale, { ...options, calendar: "gregory", timeZone: "UTC" });
   } catch {
-    return new Intl.DateTimeFormat("en", { ...options, timeZone: "UTC" });
+    return new Intl.DateTimeFormat("en", { ...options, calendar: "gregory", timeZone: "UTC" });
   }
 }
 

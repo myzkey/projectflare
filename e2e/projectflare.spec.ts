@@ -45,7 +45,7 @@ test("creates a task and adds a comment", async ({ page }) => {
   await page.getByRole("button", { name: "Tasks", exact: true }).click();
 
   await expect(page.getByRole("row").filter({ hasText: childTitle })).toHaveCount(0);
-  await taskRow.getByRole("button", { name: "Show 1 subtasks" }).click();
+  await taskRow.getByRole("button", { name: "Show 1 subtask" }).click();
   await expect(page.getByRole("row").filter({ hasText: childTitle })).toBeVisible();
   await page.getByRole("button", { name: "Overview", exact: true }).click();
   await expect(page.getByRole("feed", { name: "Recent updates" })).toContainText(taskTitle);
@@ -253,9 +253,9 @@ test("sets up a recurring task from a template on a phone-width screen", async (
   await dialog.getByRole("combobox", { name: "Template", exact: true }).selectOption({ label: templateName });
   await dialog.getByRole("combobox", { name: "Repeats", exact: true }).selectOption("monthly");
   await dialog.getByRole("combobox", { name: "Day of the month", exact: true }).selectOption("weekday");
-  await dialog.getByRole("combobox", { name: "Week", exact: true }).selectOption("-1");
+  await dialog.getByRole("combobox", { name: "Occurrence in the month", exact: true }).selectOption("-1");
   await dialog.getByRole("combobox", { name: "Weekday", exact: true }).selectOption("5");
-  await expect(dialog.getByRole("group", { name: "Next 5" }).getByText(/Fri/)).toHaveCount(5);
+  await expect(dialog.getByRole("group", { name: "Next 5 dates" }).getByText(/Fri/)).toHaveCount(5);
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
 
@@ -284,8 +284,8 @@ test("imports tasks from a CSV file, leaving out a row with an error", async ({ 
   await page.getByRole("combobox", { name: "Status", exact: true }).selectOption({ label: "State" });
   await page.getByRole("button", { name: "Check" }).click();
   await expect(page.getByText("No status “No such status”")).toBeVisible();
-  await page.getByRole("button", { name: "Import 1 tasks" }).click();
-  await expect(page.getByText("Imported 1 tasks.").last()).toBeVisible();
+  await page.getByRole("button", { name: "Import 1 task" }).click();
+  await expect(page.getByText("Imported 1 task.").last()).toBeVisible();
 
   await page.goto(settings.replace(/\/settings$/, "/tasks"));
   await expect(page.getByRole("row").filter({ hasText: `CSV task ${stamp}` })).toBeVisible();

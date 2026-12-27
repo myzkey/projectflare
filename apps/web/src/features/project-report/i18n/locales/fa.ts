@@ -18,7 +18,7 @@ export default {
   summary: "خلاصه",
   created: "وظیفه‌های جدید",
   completed: "تکمیل‌شده",
-  overdue: "دیرکرده",
+  overdue: "با سررسید گذشته",
   overdueHint: "در پایان بازه",
   rework: "دوباره‌کاری",
   leadTime: "میانهٔ زمان تحویل",

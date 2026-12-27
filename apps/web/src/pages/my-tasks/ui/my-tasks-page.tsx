@@ -224,10 +224,28 @@ export function MyTasksPage() {
         pairAside={true}
         lead={
           <KpiStrip label={t("summary")}>
-            <KpiItem label={t("kpi.overdue")} value={figure(count("overdue"))} unit={t("tasksUnit")} tone="danger" />
-            <KpiItem label={t("kpi.today")} value={figure(count("today"))} unit={t("tasksUnit")} tone="brand" />
-            <KpiItem label={t("kpi.week")} value={figure(count("today") + count("week"))} unit={t("tasksUnit")} />
-            <KpiItem label={t("kpi.noDate")} value={figure(count("noDate"))} unit={t("tasksUnit")} />
+            <KpiItem
+              label={t("kpi.overdue")}
+              value={figure(count("overdue"))}
+              unit={t("tasksUnit", { count: count("overdue") })}
+              tone="danger"
+            />
+            <KpiItem
+              label={t("kpi.today")}
+              value={figure(count("today"))}
+              unit={t("tasksUnit", { count: count("today") })}
+              tone="brand"
+            />
+            <KpiItem
+              label={t("kpi.week")}
+              value={figure(count("today") + count("week"))}
+              unit={t("tasksUnit", { count: count("today") + count("week") })}
+            />
+            <KpiItem
+              label={t("kpi.noDate")}
+              value={figure(count("noDate"))}
+              unit={t("tasksUnit", { count: count("noDate") })}
+            />
           </KpiStrip>
         }
         aside={

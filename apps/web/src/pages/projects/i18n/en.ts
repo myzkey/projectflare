@@ -4,6 +4,7 @@ import type { projectsPageJa } from "./ja";
 export const projectsPageEn = {
   roadmap: "Roadmap",
   roadmapDescription: "Dates and milestones of {{count}} projects",
+  roadmapDescription_one: "Dates and milestones of {{count}} project",
   all: "All projects",
   open: "{{count}} open",
   behind: "Behind",

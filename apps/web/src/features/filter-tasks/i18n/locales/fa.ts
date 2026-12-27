@@ -41,5 +41,6 @@ export default {
   reset: "بازنشانی",
   close: "بستن",
   showResults: "نمایش {{count}} وظیفه",
+  showResults_one: "نمایش {{count}} وظیفه",
   current: "{{label}}: {{value}}",
 } satisfies LocaleTranslation<typeof filterTasksJa, "fa">;

@@ -3,7 +3,7 @@ import type { manageAutomationsJa } from "./ja";
 
 export const manageAutomationsEn = {
   title: "Automations",
-  help: "Do routine changes automatically when a task is created, changes status and more.",
+  help: "Automate routine changes when tasks are created, their status changes, and other events occur.",
   adminOnly: "Only project admins can add or edit rules.",
   count: "{{count}} rules",
   count_one: "{{count}} rule",
@@ -48,6 +48,7 @@ export const manageAutomationsEn = {
   priority: "Priority",
   inDays: "Days from now",
   daysLater: "In {{count}} days",
+  daysLater_one: "In {{count}} day",
   notifyTitle: "Notification title",
   notifyBody: "Body",
   templateHelp: "{{variables}} are replaced with the task's values.",
@@ -114,6 +115,7 @@ export const manageAutomationsEn = {
     unassign: "unassign",
     set_priority: "set priority to “{{priority}}”",
     set_due: "set due date to {{count}} days later",
+    set_due_one: "set due date to {{count}} day later",
     notify: "send notification “{{title}}”",
     webhook: "send a webhook to {{url}}",
   },
@@ -136,11 +138,10 @@ export const manageAutomationsEn = {
     forbidden: "Only project admins can do this.",
   },
   limit: {
-    enabledRules:
-      "This project already has {{max}} rules turned on, the most it may have. Turn off or delete a rule first.",
+    enabledRules: "This project has reached its limit of {{max}} enabled rules. Disable or delete a rule first.",
     cascadingRules:
-      "This project already has {{max}} rules turned on that also react to changes made by other automations, the most it may have. Turn that option off on another rule first.",
-    actionsPerRule: "A rule may do at most {{max}} things.",
+      "This project has reached its limit of {{max}} enabled rules that respond to other automations. Turn off that option on another rule first.",
+    actionsPerRule: "A rule can contain up to {{max}} actions.",
   },
   runs: {
     title: "Recent runs",

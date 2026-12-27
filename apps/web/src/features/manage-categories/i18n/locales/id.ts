@@ -4,7 +4,7 @@ import type { manageCategoriesJa } from "../ja";
 export default {
   title: "Kategori",
   description:
-    "Jenis pekerjaan, seperti desain, pengembangan, atau dokumentasi. Formulir dan detail tugas memilih salah satunya dari sini.",
+    "Kelompokkan tugas berdasarkan jenis pekerjaan, seperti desain, pengembangan, atau dokumentasi. Pilih kategori saat membuat atau menyunting tugas.",
   empty: "Belum ada kategori. Tambahkan di bawah.",
   name: "Nama",
   color: "Warna",

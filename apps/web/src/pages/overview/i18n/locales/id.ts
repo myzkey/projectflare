@@ -19,7 +19,7 @@ export default {
   period: "Tanggal",
   members: "Anggota",
   noDescription: "Belum ada deskripsi.",
-  dueSoon: "Segera jatuh tempo",
+  dueSoon: "Tugas terlambat dan segera jatuh tempo",
   emptyDueSoon: "Tidak ada yang terlambat atau segera jatuh tempo.",
   flowMetrics: "Metrik alur",
   noMilestones: "Belum ada milestone.",

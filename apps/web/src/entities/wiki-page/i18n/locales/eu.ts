@@ -4,9 +4,9 @@ import type { wikiJa } from "../ja";
 export default {
   pages: "Orriak",
   pageCount: "{{count}} orri",
-  pageCount_one: "Orri {{count}}",
+  pageCount_one: "Orri bat",
   revisionCount: "{{count}} berrikuspen",
-  revisionCount_one: "Berrikuspen {{count}}",
+  revisionCount_one: "Berrikuspen bat",
   pageTitle: "Orriaren izenburua",
   slug: "slug-a",
   advanced: "Ezarpen aurreratuak",

@@ -2,8 +2,9 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { overviewJa } from "../ja";
 
 export default {
-  overdue: "دیرکرده",
+  overdue: "با سررسید گذشته",
   daysLeft: "{{date}} · {{count}} روز مانده",
+  daysLeft_one: "{{date}} · {{count}} روز مانده",
   dueToday: "{{date}} · امروز",
   milestones: "نقاط عطف",
   openMilestoneTasks: "نمایش وظیفه‌هایش",
@@ -19,8 +20,8 @@ export default {
   period: "تاریخ‌ها",
   members: "اعضا",
   noDescription: "هنوز توضیحی نیست.",
-  dueSoon: "سررسید نزدیک",
-  emptyDueSoon: "چیزی دیرکرده یا با سررسید نزدیک نیست.",
+  dueSoon: "وظایف عقب‌افتاده و نزدیک به سررسید",
+  emptyDueSoon: "چیزی با سررسید گذشته یا با سررسید نزدیک نیست.",
   flowMetrics: "معیارهای جریان",
   noMilestones: "هنوز نقطهٔ عطفی نیست.",
   noMilestonesHint: "انتشارها و نقطه‌های دیگر را نقطهٔ عطف کنید تا پیشرفتشان را اینجا ببینید.",

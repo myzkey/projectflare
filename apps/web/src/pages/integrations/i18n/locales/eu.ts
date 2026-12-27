@@ -3,13 +3,13 @@ import type { integrationsJa } from "../ja";
 
 export default {
   eventCount: "{{count}} gertaera",
-  eventCount_one: "Gertaera {{count}}",
+  eventCount_one: "Gertaera bat",
   owner: "Jabea",
   repo: "Biltegia",
   repositoryUrl: "Biltegiaren URLa",
   linkRepository: "Lotu biltegia",
   endpointCount: "{{count}} endpoint",
-  endpointCount_one: "Endpoint {{count}}",
+  endpointCount_one: "Endpoint bat",
   endpointName: "Endpoint izena",
   source: "Iturria",
   createEndpoint: "Sortu endpointa",

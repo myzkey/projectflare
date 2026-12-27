@@ -16,7 +16,7 @@ export const overviewJa = {
   period: "期間",
   members: "メンバー",
   noDescription: "説明はまだありません。",
-  dueSoon: "期限が近いタスク",
+  dueSoon: "期限超過・期限間近のタスク",
   emptyDueSoon: "期限切れ・期限間近のタスクはありません。",
   flowMetrics: "フローメトリクス",
   noMilestones: "マイルストーンはまだありません。",
@@ -24,7 +24,7 @@ export const overviewJa = {
   setMilestones: "マイルストーンを設定",
   editLayout: "レイアウトを編集",
   arrangeHelp:
-    "カードはドラッグか矢印で並べ替え、目のボタンで隠せます。この並びはあなただけに、どのプロジェクトでも使われます。",
+    "カードはドラッグか矢印で並べ替え、目のアイコンで非表示にできます。この配置は自分にだけ適用され、すべてのプロジェクトで共通です。",
   resetLayout: "元に戻す",
   doneEditing: "完了",
   moveUp: "上へ",

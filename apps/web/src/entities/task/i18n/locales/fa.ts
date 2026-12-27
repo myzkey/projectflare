@@ -19,7 +19,7 @@ export default {
     open: "باز",
     review: "بازبینی",
     done: "انجام‌شده",
-    overdue: "دیرکرده",
+    overdue: "با سررسید گذشته",
     all: "همه",
     dueSoon: "سررسید نزدیک",
   },
@@ -51,6 +51,7 @@ export default {
   newCategoryName: "نام دسته‌بندی جدید",
   subtasks: "زیروظیفه‌ها",
   showSubtasks: "نمایش {{count}} زیروظیفه",
+  showSubtasks_one: "نمایش {{count}} زیروظیفه",
   hideSubtasks: "پنهان کردن زیروظیفه‌ها",
   resizeTitle: "تغییر عرض ستون عنوان (برای بازنشانی دوبار کلیک کنید)",
 } satisfies LocaleTranslation<typeof taskJa, "fa">;

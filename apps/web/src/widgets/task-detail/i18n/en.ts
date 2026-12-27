@@ -84,6 +84,6 @@ export const taskDetailEn = {
     clearStart: "No start date",
     previousMonth: "Previous month",
     nextMonth: "Next month",
-    input: "12/25 or 2026-12-25",
+    input: "2026-12-25",
   },
 } as const satisfies TranslationOf<typeof taskDetailJa>;

@@ -24,8 +24,8 @@ export default {
   activity: "Jarduera",
   activityEmpty: "Ez dago iruzkinik edo aldaketarik oraindik.",
   historyEmpty: "Ez dago aldaketarik oraindik.",
-  createdSummary: "· zeregina sortu du",
-  changedSummary: "· aldatu du: {{fields}}",
+  createdSummary: "· zeregina sortu da",
+  changedSummary: "· aldaketak: {{fields}}",
   times: " ({{count}} aldiz)",
   times_one: " (behin)",
   listSeparator: ", ",
@@ -83,6 +83,6 @@ export default {
     clearStart: "Hasiera-datarik ez",
     previousMonth: "Aurreko hilabetea",
     nextMonth: "Hurrengo hilabetea",
-    input: "12/25 edo 2026-12-25",
+    input: "2026-12-25",
   },
 } satisfies LocaleTranslation<typeof taskDetailJa, "eu">;

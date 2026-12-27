@@ -14,6 +14,8 @@ export default {
   collapseSidebar: "Réduire la barre latérale",
   expandSidebar: "Développer la barre latérale",
   mainNav: "Menu principal",
+  appNavigation: "Navigation de l’application",
+  projectNavigation: "Navigation du projet",
   accountMenu: "Compte et paramètres",
   backToProjects: "Retour aux projets",
   switchProject: "Changer de projet",

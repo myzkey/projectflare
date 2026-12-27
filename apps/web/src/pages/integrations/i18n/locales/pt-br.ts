@@ -3,6 +3,7 @@ import type { integrationsJa } from "../ja";
 
 export default {
   eventCount: "{{count}} eventos",
+  eventCount_zero: "{{count}} eventos",
   eventCount_one: "{{count}} evento",
   eventCount_many: "{{count}} eventos",
   owner: "Proprietário",
@@ -10,6 +11,7 @@ export default {
   repositoryUrl: "URL do repositório",
   linkRepository: "Vincular repositório",
   endpointCount: "{{count}} endpoints configurados",
+  endpointCount_zero: "{{count}} endpoints configurados",
   endpointCount_one: "{{count}} endpoint configurado",
   endpointCount_many: "{{count}} endpoints configurados",
   endpointName: "Nome do endpoint",
@@ -42,9 +44,9 @@ export default {
   deleteEndpointConfirm: "Excluir o endpoint “{{name}}”? O token dele para de funcionar na hora.",
   deleteChannel: "Excluir canal",
   deleteChannelConfirm: "Excluir o canal “{{name}}”?",
-  deleteRepository: "Liberar repositório",
+  deleteRepository: "Desvincular repositório",
   deleteRepositoryConfirm:
-    "Liberar {{name}} desta organização? Os webhooks dele deixam de alterar o projeto, e outra organização poderá vinculá-lo.",
+    "Desvincular {{name}} desta organização? Seus webhooks deixarão de atualizar o projeto e outra organização poderá vincular o repositório.",
   organizationWebhook: "Webhook da organização",
   organizationWebhookHelp:
     "Informe esta URL e este segredo no webhook do repositório do GitHub (ou da organização do GitHub), com content type application/json. Os eventos enviados a ela alteram apenas os repositórios desta organização.",

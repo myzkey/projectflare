@@ -12,7 +12,7 @@ export default {
   previousWeek: "Forrige uke",
   nextWeek: "Neste uke",
   today: "I dag",
-  calendarRange: "Område",
+  calendarRange: "Periode",
   month: "Måned",
   week: "Uke",
   moreTasks: "{{count}} til",
@@ -21,4 +21,5 @@ export default {
   noTasksThisMonth: "Ingen oppgaver forfaller eller starter denne måneden.",
   noTasksThisWeek: "Ingen oppgaver forfaller eller starter denne uken.",
   undatedHidden: "{{count}} oppgaver uten verken forfallsdato eller startdato vises ikke.",
+  undatedHidden_one: "{{count}} oppgave uten verken forfallsdato eller startdato vises ikke.",
 } satisfies LocaleTranslation<typeof taskListJa, "nb">;

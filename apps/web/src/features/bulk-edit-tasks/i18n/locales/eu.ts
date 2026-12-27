@@ -13,4 +13,5 @@ export default {
   due: "Epemuga",
   choose: "Aldatu…",
   updated: "{{count}} zeregin eguneratu dira",
+  updated_one: "Zeregin bat eguneratu da",
 } satisfies LocaleTranslation<typeof bulkEditTasksJa, "eu">;

@@ -41,5 +41,8 @@ export default {
   reset: "Redefinir",
   close: "Fechar",
   showResults: "Mostrar {{count}} tarefas",
+  showResults_zero: "Mostrar {{count}} tarefas",
+  showResults_one: "Mostrar {{count}} tarefa",
+  showResults_many: "Mostrar {{count}} tarefas",
   current: "{{label}} – {{value}}",
 } satisfies LocaleTranslation<typeof filterTasksJa, "pt-BR">;

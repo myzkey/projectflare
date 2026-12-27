@@ -4,7 +4,7 @@ import type { projectReportJa } from "./ja";
 export const projectReportEn = {
   title: "Report",
   description:
-    "Progress by period, worked out from the tasks' history when you open it. Copy it as Markdown for a meeting or a report.",
+    "View progress for a selected period, calculated from task history. Copy the report as Markdown for meetings or updates.",
   heading: "{{project}} progress report",
   kind: "Period",
   kinds: { day: "Day", week: "Week", month: "Month", custom: "Custom" },
@@ -34,7 +34,7 @@ export const projectReportEn = {
   copied: "Copied the Markdown",
   copyFailed: "Could not copy. Use the download instead",
   download: "Download .md",
-  loading: "Working it out…",
-  failed: "Could not work out the report.",
+  loading: "Calculating…",
+  failed: "Could not generate the report.",
   historyNote: "Status changes count only from when the history started to be recorded.",
 } as const satisfies TranslationOf<typeof projectReportJa>;

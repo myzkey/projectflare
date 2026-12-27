@@ -5,9 +5,9 @@ export default {
   title: "通知",
   unread: "未读",
   action: {
-    assigned: "将 {{task}} 分配给了你",
-    commented: "评论了 {{task}}",
-    mentioned: "在 {{task}} 中提及了你",
+    assigned: "{{actor}} 将 {{task}} 分配给了你",
+    commented: "{{actor}} 评论了 {{task}}",
+    mentioned: "{{actor}} 在 {{task}} 中提及了你",
   },
   someone: "自动化",
   aTask: "任务",

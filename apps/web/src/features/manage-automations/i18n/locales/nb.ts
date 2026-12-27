@@ -3,7 +3,7 @@ import type { manageAutomationsJa } from "../ja";
 
 export default {
   title: "Automatiseringer",
-  help: "Gjør rutineendringer automatisk når en oppgave opprettes, endrer status og mer.",
+  help: "Automatiser rutineendringer ved hendelser som opprettelse av en oppgave eller endring av status.",
   adminOnly: "Bare prosjektadministratorer kan legge til eller redigere regler.",
   count: "{{count}} regler",
   count_one: "{{count}} regel",
@@ -48,6 +48,7 @@ export default {
   priority: "Prioritet",
   inDays: "Dager fra nå",
   daysLater: "Om {{count}} dager",
+  daysLater_one: "Om {{count}} dag",
   notifyTitle: "Varslingstittel",
   notifyBody: "Innhold",
   templateHelp: "{{variables}} erstattes med oppgavens verdier.",
@@ -113,7 +114,8 @@ export default {
     assign: "tildel {{user}}",
     unassign: "fjern ansvarlig",
     set_priority: "sett prioritet til «{{priority}}»",
-    set_due: "sett forfallsdato til {{count}} dager senere",
+    set_due: "sett forfallsdatoen til om {{count}} dager",
+    set_due_one: "sett forfallsdatoen til om {{count}} dag",
     notify: "send varselet «{{title}}»",
     webhook: "send en webhook til {{url}}",
   },
@@ -140,7 +142,7 @@ export default {
       "Dette prosjektet har allerede {{max}} aktiverte regler, som er det meste det kan ha. Slå av eller slett en regel først.",
     cascadingRules:
       "Dette prosjektet har allerede {{max}} aktiverte regler som også reagerer på endringer fra andre automatiseringer, som er det meste det kan ha. Slå av det valget på en annen regel først.",
-    actionsPerRule: "En regel kan gjøre maks {{max}} ting.",
+    actionsPerRule: "En regel kan ha opptil {{max}} handlinger.",
   },
   runs: {
     title: "Siste kjøringer",

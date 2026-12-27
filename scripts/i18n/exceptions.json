@@ -1,0 +1,142 @@
+[
+  {
+    "code": "copied-english",
+    "namespace": "integrations",
+    "key": "payloadUrl",
+    "value": "Payload URL",
+    "reason": "GitHub's external settings field is named Payload URL."
+  },
+  {
+    "code": "copied-english",
+    "namespace": "integrations",
+    "key": "slackWebhookUrl",
+    "value": "Slack Incoming Webhook URL",
+    "reason": "Name of the Slack setting configured outside ProjectFlare."
+  },
+  {
+    "code": "fixed-locale",
+    "file": "apps/web/src/entities/inbox/model/relative-time.ts",
+    "value": "en",
+    "reason": "English fallback only after formatting in the selected locale fails."
+  },
+  {
+    "code": "hardcoded-ui",
+    "file": "apps/web/src/features/add-comment/ui/comment-form.tsx",
+    "value": "⌘ Enter",
+    "reason": "Keyboard shortcut notation; the surrounding label is translated."
+  },
+  {
+    "code": "hardcoded-ui",
+    "file": "apps/web/src/features/add-comment/ui/comment-form.tsx",
+    "value": "Ctrl Enter",
+    "reason": "Keyboard shortcut notation; the surrounding label is translated."
+  },
+  {
+    "code": "hardcoded-ui",
+    "file": "apps/web/src/features/edit-task/ui/task-form.tsx",
+    "value": "ui, api",
+    "reason": "Examples of technical tag identifiers, not prose."
+  },
+  {
+    "code": "hardcoded-ui",
+    "file": "apps/web/src/features/edit-wiki-page/ui/wiki-page-form.tsx",
+    "value": "getting-started",
+    "reason": "Example URL slug; ASCII identifiers are intentional."
+  },
+  {
+    "code": "hardcoded-ui",
+    "file": "apps/web/src/features/invite-member/ui/invite-form.tsx",
+    "value": "name@example.com",
+    "reason": "Example email address, not prose."
+  },
+  {
+    "code": "hardcoded-ui",
+    "file": "apps/web/src/features/manage-automations/ui/automation-actions.tsx",
+    "value": "https://example.com/hook",
+    "reason": "Example webhook URL, not prose."
+  },
+  {
+    "code": "fixed-locale",
+    "file": "apps/web/src/features/manage-recurrences/ui/recurrence-dialog.tsx",
+    "value": "en-CA",
+    "reason": "Machine-readable YYYY-MM-DD calendar day in the recurrence time zone, not a display locale."
+  },
+  {
+    "code": "fixed-locale",
+    "file": "apps/web/src/features/manage-recurrences/ui/recurrence-settings.tsx",
+    "value": "en-CA",
+    "reason": "Machine-readable YYYY-MM-DD calendar day in the recurrence time zone, not a display locale."
+  },
+  {
+    "code": "hardcoded-ui",
+    "file": "apps/web/src/features/manage-task-templates/ui/task-template-dialog.tsx",
+    "value": "bug, ui",
+    "reason": "Examples of technical tag identifiers, not prose."
+  },
+  {
+    "code": "hardcoded-ui",
+    "file": "apps/web/src/pages/integrations/ui/integrations-page.tsx",
+    "value": "https://github.com/…",
+    "reason": "Example repository URL, not prose."
+  },
+  {
+    "code": "hardcoded-ui",
+    "file": "apps/web/src/pages/integrations/ui/integrations-page.tsx",
+    "value": "${…}/api/webhooks/generic/${…}",
+    "reason": "Generated API endpoint URL, not prose."
+  },
+  {
+    "code": "hardcoded-ui",
+    "file": "apps/web/src/pages/integrations/ui/integrations-page.tsx",
+    "value": "Slack",
+    "reason": "Product name."
+  },
+  {
+    "code": "hardcoded-ui",
+    "file": "apps/web/src/pages/integrations/ui/integrations-page.tsx",
+    "value": "Webhook",
+    "reason": "Technical integration type name."
+  },
+  {
+    "code": "hardcoded-ui",
+    "file": "apps/web/src/pages/integrations/ui/integrations-page.tsx",
+    "value": "Lark",
+    "reason": "Product name."
+  },
+  {
+    "code": "fixed-locale",
+    "file": "apps/web/src/shared/lib/format-date.ts",
+    "value": "ja-JP",
+    "reason": "Japanese-specific formatting branch; the other languages use the selected locale."
+  },
+  {
+    "code": "fixed-locale",
+    "file": "apps/web/src/shared/lib/format-date.ts",
+    "value": "en",
+    "reason": "English fallback only after formatting in the selected locale fails."
+  },
+  {
+    "code": "hardcoded-ui",
+    "file": "apps/web/src/widgets/task-detail/ui/task-detail.tsx",
+    "value": "${…} (K)",
+    "reason": "Translated task navigation label followed by the literal shortcut key K."
+  },
+  {
+    "code": "hardcoded-ui",
+    "file": "apps/web/src/widgets/task-detail/ui/task-detail.tsx",
+    "value": "${…} (J)",
+    "reason": "Translated task navigation label followed by the literal shortcut key J."
+  },
+  {
+    "code": "fixed-locale",
+    "file": "packages/ui/src/date-field/date-field.tsx",
+    "value": "en",
+    "reason": "English fallback only after formatting in the selected locale fails."
+  },
+  {
+    "code": "fixed-locale",
+    "file": "packages/ui/src/gantt/gantt-scale.ts",
+    "value": "en",
+    "reason": "English fallback only after formatting in the selected locale fails."
+  }
+]

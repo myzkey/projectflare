@@ -5,9 +5,9 @@ export default {
   title: "알림",
   unread: "읽지 않음",
   action: {
-    assigned: "{{task}}을(를) 나에게 할당함",
-    commented: "{{task}}에 댓글을 남김",
-    mentioned: "{{task}}에서 나를 멘션함",
+    assigned: "{{actor}} 님이 {{task}} 작업을 나에게 할당했습니다",
+    commented: "{{actor}} 님이 {{task}} 작업에 댓글을 남겼습니다",
+    mentioned: "{{actor}} 님이 {{task}} 작업에서 나를 멘션했습니다",
   },
   someone: "자동화",
   aTask: "작업",

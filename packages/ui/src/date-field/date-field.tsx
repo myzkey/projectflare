@@ -385,8 +385,8 @@ function MonthButton({ label, icon, onClick }: { label: string; icon: ReactNode;
 
 function safeFormat(locale: string, options: Intl.DateTimeFormatOptions, date: Date) {
   try {
-    return new Intl.DateTimeFormat(locale, options).format(date);
+    return new Intl.DateTimeFormat(locale, { ...options, calendar: "gregory" }).format(date);
   } catch {
-    return new Intl.DateTimeFormat("en", options).format(date);
+    return new Intl.DateTimeFormat("en", { ...options, calendar: "gregory" }).format(date);
   }
 }

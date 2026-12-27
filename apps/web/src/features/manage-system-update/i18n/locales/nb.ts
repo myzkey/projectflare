@@ -19,11 +19,11 @@ export default {
   confirm: "Oppdatere til {{tag}}? Det tar noen minutter; gjeldende versjon kjører videre i mellomtiden.",
   confirmUpdate: "Oppdater",
   cancel: "Avbryt",
-  requested: "Ba om oppdatering til {{tag}}.",
+  requested: "Oppdatering til {{tag}} er forespurt.",
   releaseNotes: "Versjonsmerknader",
   openRelease: "Vis på GitHub",
   managedByProvider: "Denne instansen administreres av leverandøren, som også oppdaterer den.",
-  hookMissingTitle: "Oppdateringer krever én innstilling først",
+  hookMissingTitle: "Sett opp oppdateringer",
   hookMissing:
     "Åpne Workers & Pages → denne Workeren → Settings → Build → Deploy Hooks i Cloudflare-dashbordet, opprett en deploy hook (gren main), og legg til URL-en i Settings → Variables and Secrets som hemmeligheten DEPLOY_HOOK_URL.",
   progressTitle: "Oppdaterer til {{tag}}",
@@ -42,7 +42,7 @@ export default {
   fromRepository: "filer fra repositoriet",
   sourceUpdate: "oppdatering",
   sourcePush: "vanlig bygging",
-  requestedAt: "bedt om {{date}}",
+  requestedAt: "Forespurt {{date}}",
   finishedAt: "avsluttet {{date}}",
   errors: {
     update_in_progress: "En annen oppdatering pågår.",

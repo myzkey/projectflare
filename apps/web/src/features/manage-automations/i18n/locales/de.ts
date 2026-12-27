@@ -3,7 +3,7 @@ import type { manageAutomationsJa } from "../ja";
 
 export default {
   title: "Automatisierungen",
-  help: "Routineänderungen automatisch ausführen, wenn eine Aufgabe erstellt wird, ihren Status ändert und mehr.",
+  help: "Routineänderungen bei Ereignissen wie der Erstellung einer Aufgabe oder einer Statusänderung automatisch ausführen.",
   adminOnly: "Nur Projekt-Admins können Regeln hinzufügen oder bearbeiten.",
   count: "{{count}} Regeln",
   count_one: "{{count}} Regel",

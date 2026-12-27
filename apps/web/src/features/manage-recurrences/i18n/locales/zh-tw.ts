@@ -3,8 +3,7 @@ import type { manageRecurrencesJa } from "../ja";
 
 export default {
   title: "重複",
-  description:
-    "依據範本在指定的日期建立任務，建立時間為當天當地時間 6:00。停止期間錯過的次數不會一次補建，只會建立最近的一次。",
+  description: "依範本於指定日期的上午6:00（所選時區）建立任務。如果錯過多次排程，只會補建最近一次的任務。",
   empty: "尚無重複任務。",
   noTemplates: "請先在「範本」分頁中建立範本。",
   add: "新增重複任務",
@@ -47,13 +46,13 @@ export default {
     intervalDaily: "天",
     intervalWeekly: "週",
     intervalMonthly: "個月",
-    weekdays: "星期",
+    weekdays: "重複的星期幾",
     monthlyBy: "每月的日期",
     byDay: "日期",
-    byWeekday: "第 N 個星期幾",
+    byWeekday: "星期幾與月內順序",
     day: "日",
-    dayHint: "在較短的月份，29–31 日會落在月底。",
-    week: "週",
+    dayHint: "若某個月份沒有指定的日期，則使用該月的最後一天。",
+    week: "月內順序",
     weekday: "星期",
     last: "最後一個",
     nth: "第 {{n}} 個",
@@ -87,7 +86,7 @@ export default {
   errors: {
     recurrence_rule_invalid: "請檢查重複設定。",
     recurrence_interval_invalid: "間隔超出範圍。",
-    recurrence_weekdays_invalid: "請至少選擇一個星期。",
+    recurrence_weekdays_invalid: "請至少選擇一個重複日。",
     recurrence_day_invalid: "請指定 1 到 31 之間的日期。",
     recurrence_timezone_invalid: "時區無效。",
     recurrence_starts_on_invalid: "開始日期無效。",

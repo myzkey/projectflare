@@ -4,7 +4,7 @@ import type { manageRecurrencesJa } from "../ja";
 export default {
   title: "Berulang",
   description:
-    "Membuat tugas dari templat pada hari yang ditentukan, pukul 06.00 waktu setempat. Kejadian yang terlewat saat dihentikan tidak dibuat sekaligus: hanya yang terbaru yang dibuat.",
+    "Membuat tugas dari templat pada tanggal terjadwal pukul 06.00 di zona waktu yang dipilih. Jika beberapa jadwal terlewat, hanya tugas untuk jadwal terakhir yang dibuat.",
   empty: "Belum ada tugas berulang.",
   noTemplates: "Buat templat di tab Templat terlebih dahulu.",
   add: "Tambah tugas berulang",
@@ -50,10 +50,10 @@ export default {
     weekdays: "Pada",
     monthlyBy: "Hari dalam bulan",
     byDay: "Tanggal",
-    byWeekday: "Hari ke-N dalam seminggu",
+    byWeekday: "Nama hari dan urutan dalam bulan",
     day: "Hari",
-    dayHint: "Tanggal 29–31 jatuh pada hari terakhir di bulan yang lebih pendek.",
-    week: "Minggu",
+    dayHint: "Jika tanggal yang dipilih tidak ada dalam suatu bulan, hari terakhir bulan tersebut akan digunakan.",
+    week: "Urutan dalam bulan",
     weekday: "Hari",
     last: "Terakhir",
     nth: "Ke-{{n}}",

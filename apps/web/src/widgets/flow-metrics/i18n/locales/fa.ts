@@ -5,6 +5,7 @@ export default {
   title: "معیارهای جریان",
   period: "بازه",
   lastDays: "{{count}} روز",
+  lastDays_one: "{{count}} روز",
   completed: "تکمیل‌شده",
   completedHint: "وظیفه‌هایی که در این بازه تمام شدند",
   leadTime: "میانهٔ زمان تحویل",

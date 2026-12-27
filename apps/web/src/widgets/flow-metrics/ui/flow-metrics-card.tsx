@@ -17,7 +17,7 @@ import { useAppTranslation } from "@/shared/i18n";
 import { formatShortDate } from "@/shared/lib";
 import { useProjectMetrics } from "../api/metrics-queries";
 import { flowMetricsNs } from "../i18n";
-import { dailyThroughput, durationParts } from "../model/flow-metrics";
+import { dailyThroughput, formatDuration } from "../model/flow-metrics";
 
 const periods = [7, 30, 90] as const;
 const fallbackColor = "#a1a1aa";
@@ -33,8 +33,7 @@ export function FlowMetricsCard({ projectId }: { projectId: string | null }) {
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const duration = (hours: number | null) => {
     if (hours === null) return t("noValue");
-    const { value, unit } = durationParts(hours);
-    return t(`duration.${unit}`, { value: number.format(value) });
+    return formatDuration(hours, locale);
   };
 
   const timeInStatus = metrics

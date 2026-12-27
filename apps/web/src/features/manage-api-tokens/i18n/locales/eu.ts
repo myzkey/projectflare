@@ -3,7 +3,7 @@ import type { manageApiTokensJa } from "../ja";
 
 export default {
   title: "API tokenak (Remote MCP)",
-  help: "Tokenei esker, AA agenteek ProjectFlaren lan egin dezakete MCP bidez. Token batek zu bezala jarduten du, eta ez du inoiz zure baimenak baino gehiago.",
+  help: "Tokenen bidez, AA agenteek zure izenean eta zure baimenen mugen barruan lan egin dezakete ProjectFlaren, MCP erabiliz.",
   endpoint: "MCP endpointa",
   name: "Izena",
   namePlaceholder: "adib. Claude nire ordenagailu eramangarrian",
@@ -14,6 +14,7 @@ export default {
   allProjects: "Proiektu guztiak",
   expiresIn: "Iraungitzea",
   days: "{{count}} egun",
+  days_one: "Egun bat",
   create: "Sortu tokena",
   createdTitle: "Token berria",
   createdHelp: "Tokena oraingo honetan bakarrik erakusten da. Gorde leku seguru batean.",

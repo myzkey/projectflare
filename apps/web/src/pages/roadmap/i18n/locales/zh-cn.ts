@@ -8,7 +8,7 @@ export default {
   projectCount: "{{count}} 个项目",
   noProjects: "没有可显示的项目。",
   truncated: "任务过多，部分任务未显示。",
-  unscheduled: "无周期",
+  unscheduled: "未设置日期",
   columns: {
     project: "项目",
     state: "状态",

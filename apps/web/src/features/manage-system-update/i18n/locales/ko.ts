@@ -19,7 +19,7 @@ export default {
   confirm: "{{tag}}(으)로 업데이트할까요? 몇 분 걸리며, 그동안에도 현재 버전은 계속 동작합니다.",
   confirmUpdate: "업데이트",
   cancel: "취소",
-  requested: "{{tag}}(으)로의 업데이트를 요청했습니다.",
+  requested: "버전 {{tag}} 업데이트를 요청했습니다.",
   releaseNotes: "릴리스 노트",
   openRelease: "GitHub에서 보기",
   managedByProvider: "이 인스턴스는 제공자가 관리하며, 업데이트도 제공자가 진행합니다.",
@@ -42,7 +42,7 @@ export default {
   fromRepository: "저장소 파일",
   sourceUpdate: "업데이트",
   sourcePush: "일반 빌드",
-  requestedAt: "요청 {{date}}",
+  requestedAt: "요청 일시: {{date}}",
   finishedAt: "종료 {{date}}",
   errors: {
     update_in_progress: "다른 업데이트가 진행 중입니다.",

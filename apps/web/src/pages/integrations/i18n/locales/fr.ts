@@ -42,9 +42,9 @@ export default {
   deleteEndpointConfirm: "Supprimer l’endpoint « {{name}} » ? Son jeton cesse aussitôt de fonctionner.",
   deleteChannel: "Supprimer le canal",
   deleteChannelConfirm: "Supprimer le canal « {{name}} » ?",
-  deleteRepository: "Libérer le dépôt",
+  deleteRepository: "Dissocier le dépôt",
   deleteRepositoryConfirm:
-    "Libérer {{name}} de cette organisation ? Ses webhooks ne modifient plus le projet, et une autre organisation peut alors le lier.",
+    "Dissocier {{name}} de cette organisation ? Ses webhooks ne mettront plus le projet à jour et une autre organisation pourra lier ce dépôt.",
   organizationWebhook: "Webhook de l’organisation",
   organizationWebhookHelp:
     "Indiquez cette URL et ce secret dans le webhook du dépôt GitHub (ou de l’organisation GitHub), avec le content type application/json. Les événements envoyés à cette URL ne modifient que les dépôts de cette organisation.",

@@ -5,9 +5,9 @@ export default {
   title: "Bandeja de entrada",
   unread: "No leídas",
   action: {
-    assigned: "te asignó {{task}}",
-    commented: "comentó en {{task}}",
-    mentioned: "te mencionó en {{task}}",
+    assigned: "{{actor}} te asignó {{task}}",
+    commented: "{{actor}} comentó en {{task}}",
+    mentioned: "{{actor}} te mencionó en {{task}}",
   },
   someone: "Una automatización",
   aTask: "una tarea",

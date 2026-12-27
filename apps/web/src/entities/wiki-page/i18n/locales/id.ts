@@ -17,7 +17,7 @@ export default {
   noRevisions: "Belum ada revisi.",
   newPage: "Halaman baru",
   editPage: "Sunting halaman",
-  emptyPage: "Halaman ini masih kosong. Gunakan Edit untuk menulisnya.",
+  emptyPage: "Halaman ini masih kosong. Gunakan “Sunting” untuk menulisnya.",
   draftFound: "Anda memiliki draf yang belum disimpan dari {{date}}.",
   draftFoundConflict:
     "Anda memiliki draf yang belum disimpan dari {{date}}. Halaman ini telah berubah sejak itu, jadi Anda akan melihat perbedaannya saat menyimpan.",
