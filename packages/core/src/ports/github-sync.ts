@@ -1,3 +1,4 @@
+import type { Text } from "../domain/values";
 import type { GitHubWebhookPayload } from "../domain/github";
 import type { TaskStatus, TaskStatusDefinition } from "../domain/task";
 
@@ -85,15 +86,12 @@ export type GitHubSyncPorts = {
     markApplied(projectId: string, issueUrl: string, kind: "issue" | "pull_request", updatedAt: string): Promise<void>;
   };
   comments: {
-    /** Made once per GitHub comment (`externalId`): false when it already is. */
-    createGitHubComment(input: {
-      id: string;
-      taskId: string;
-      author: string;
-      body: string;
-      externalId: string | null;
-    }): Promise<boolean>;
-    updateGitHubComment(input: { taskId: string; externalId: string; author: string; body: string }): Promise<void>;
+    /**
+     * Made once per GitHub comment (`externalId`): false when it already is. `body` is the comment as shown, its
+     * author's login first (`gitHubCommentBody`).
+     */
+    createGitHubComment(input: { id: string; taskId: string; body: Text; externalId: string | null }): Promise<boolean>;
+    updateGitHubComment(input: { taskId: string; externalId: string; body: Text }): Promise<void>;
     deleteGitHubComment(input: { taskId: string; externalId: string }): Promise<void>;
   };
   notifications: {

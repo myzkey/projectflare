@@ -76,7 +76,7 @@ describe("notification use cases", () => {
         },
         ports,
       ),
-    ).rejects.toEqual(new ApplicationError("notification_target_url_required", 400));
+    ).rejects.toEqual(new ApplicationError("notification_target_url_required", 400, { field: "targetUrl" }));
   });
 
   it("records notifications and delivers only enabled channels", async () => {

@@ -120,7 +120,7 @@ describe.each(testDialects)("secrets of integrations on %s", (dialect) => {
     expect(await db.get("SELECT target_url FROM notification_channels")).toEqual({ target_url: secret });
     const refused = await call(admin, "POST", path, { targetUrl: "http://169.254.169.254/x" });
     expect(refused.status).toBe(400);
-    expect(await refused.json()).toEqual({ error: "invalid_notification_target_url" });
+    expect(await refused.json()).toEqual({ error: "invalid_notification_target_url", field: "targetUrl" });
   });
 
   it("shows a rule's webhook URL to admins only, and leaves it out of the export", async () => {

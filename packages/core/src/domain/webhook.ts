@@ -1,3 +1,7 @@
+import { type TaskPriority, taskPriorities } from "./task";
+import { taskTextLimits } from "./task-input";
+import { type Name, parseEnum, parseName } from "./values";
+
 export type WebhookEndpoint = {
   id: string;
   project_id: string;
@@ -118,4 +122,34 @@ export function storedGenericWebhookPayload(endpointId: string, payload: Record<
   const max = genericWebhookLimits.storedPayloadChars;
   if (body.length <= max) return JSON.stringify({ endpointId, payload });
   return JSON.stringify({ endpointId, truncated: true, length: body.length, preview: body.slice(0, max) });
+}
+
+/** The longest endpoint name and source (the source as tasks store it, `taskTextLimits.source`). */
+export const webhookEndpointLimits = { name: 120, source: taskTextLimits.source } as const;
+
+/** What a new endpoint is made from. */
+export type WebhookEndpointInput = { name: Name; source: Name; defaultPriority: TaskPriority };
+
+/**
+ * A new endpoint's name, source and default priority as sent; each may be left out (or blank): "Generic intake",
+ * "generic_webhook", medium. Else the name and source are Names of at most 120 and 100 characters (the source is
+ * stored with every task it makes, and a longer one would refuse every delivery), and the priority one of the four
+ * (`invalid_priority`).
+ */
+export function parseWebhookEndpointInput(input: {
+  name?: unknown;
+  source?: unknown;
+  defaultPriority?: unknown;
+}): WebhookEndpointInput {
+  const blank = (value: unknown) =>
+    value === undefined || value === null || (typeof value === "string" && !value.trim());
+  const name = (field: "name" | "source", fallback: string) =>
+    parseName(blank(input[field]) ? fallback : input[field], { field, max: webhookEndpointLimits[field] });
+  return {
+    name: name("name", "Generic intake"),
+    source: name("source", "generic_webhook"),
+    defaultPriority: blank(input.defaultPriority)
+      ? "medium"
+      : parseEnum(input.defaultPriority, taskPriorities, { field: "defaultPriority", code: "invalid_priority" }),
+  };
 }

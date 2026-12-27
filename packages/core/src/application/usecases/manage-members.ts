@@ -3,9 +3,9 @@ import {
   type InvitableWorkspaceRole,
   invitableWorkspaceRoles,
   invitationExpiry,
-  isEmail,
   isInvitationOpen,
   isProjectRole,
+  projectRoles,
   isWorkspaceAdmin,
   isWorkspaceRole,
   normalizeEmail,
@@ -14,6 +14,7 @@ import {
   workspaceRoleChangeError,
 } from "../../domain/access";
 import { ApplicationError } from "../../domain/errors";
+import { parseEmail, parseEnum, parseId, parseOptional } from "../../domain/values";
 import { type Workspace, workspaceNameOf } from "../../domain/project";
 import type {
   Invitation,
@@ -162,25 +163,26 @@ export type InvitationResult = {
 export async function inviteMemberUseCase(
   workspaceId: string,
   input: {
-    email?: string | null;
+    email?: unknown;
     role?: unknown;
-    projectId?: string | null;
+    projectId?: unknown;
     projectRole?: unknown;
   },
   actor: Actor,
   context: { baseUrl: string },
   ports: MemberUseCasePorts,
 ): Promise<InvitationResult> {
-  const email = normalizeEmail(input.email);
-  if (!isEmail(email)) throw new ApplicationError("invalid_email", 400);
-  const role: InvitableWorkspaceRole = (invitableWorkspaceRoles as readonly unknown[]).includes(input.role)
-    ? (input.role as InvitableWorkspaceRole)
-    : "member";
-  const projectId = input.projectId || null;
+  const email = parseEmail(input.email, { field: "email", codes: { type: "invalid_email" } });
+  // Left out: a member (and, for a project, an editor); anything sent must be one of the roles.
+  const role: InvitableWorkspaceRole =
+    parseOptional(input.role, (value) =>
+      parseEnum(value, invitableWorkspaceRoles, { field: "role", code: "invalid_role" }),
+    ) ?? "member";
+  const projectId = parseOptional(input.projectId, (value) => parseId(value, { field: "projectId" })) ?? null;
   const projectRole: ProjectRole | null = projectId
-    ? isProjectRole(input.projectRole)
-      ? input.projectRole
-      : "editor"
+    ? (parseOptional(input.projectRole, (value) =>
+        parseEnum(value, projectRoles, { field: "projectRole", code: "invalid_role" }),
+      ) ?? "editor")
     : null;
 
   // Who is in the organization is up to its admins: invitations come from them only. Project admins add people
@@ -392,10 +394,11 @@ export async function listProjectMembersUseCase(
 /** Adds an organization member to a project or changes their role there. Callers check that the actor is a project admin. */
 export async function setProjectMemberUseCase(
   projectId: string,
-  userId: string,
+  sentUserId: unknown,
   role: unknown,
   ports: MemberUseCasePorts,
 ): Promise<ProjectMember[]> {
+  const userId = parseId(sentUserId, { field: "userId" });
   if (!isProjectRole(role)) throw new ApplicationError("invalid_role", 400);
   const access = await ports.members.findProjectAccess(projectId, userId);
   if (!access) throw new ApplicationError("project_not_found", 404);

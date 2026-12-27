@@ -1,5 +1,6 @@
 import type {
   InstalledPlugin,
+  PluginCapability,
   PluginDescriptor,
   PluginHookEvent,
   PluginRouteInvocation,
@@ -13,7 +14,7 @@ export type PluginRepository = {
     workspaceId: string;
     pluginId: string;
     version: string;
-    approvedCapabilities: string[];
+    approvedCapabilities: PluginCapability[];
     settings: Record<string, unknown> | null;
   }): Promise<InstalledPlugin>;
   setEnabled(workspaceId: string, pluginId: string, enabled: boolean): Promise<InstalledPlugin>;

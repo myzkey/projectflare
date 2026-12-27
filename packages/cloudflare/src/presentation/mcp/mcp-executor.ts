@@ -131,7 +131,7 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
       case "projectflare.notifications.send": {
         const projectId = str(args, "projectId");
         await authorize("POST", `/api/projects/${enc(projectId)}/notifications`);
-        await notifyProject(env, projectId, { title: str(args, "title"), body: str(args, "body"), source: "mcp" });
+        await notifyProject(env, projectId, { title: args.title, body: args.body, source: "mcp" });
         return { sent: true };
       }
       default:

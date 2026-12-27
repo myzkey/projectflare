@@ -25,6 +25,12 @@ offering (its control plane), outside this repository.
 | Wiki pages and their revisions           | see **Wiki** below                                                                                                    | ProjectFlare (`domain/wiki.ts`), always                                 |
 | CSV import                               | 5,000 rows a file, 100 a request                                                                                      | ProjectFlare (`domain/task-import.ts`), always                          |
 | Automation rules and their runs          | **automation limits** below (409 `automation_limit_reached`; runs skipped)                                            | ProjectFlare (`domain/automation.ts`), always                           |
+| Notifications                            | title 200, body 10,000 characters, trimmed, neither blank (REST, MCP, automations alike)                              | ProjectFlare (`domain/notification.ts`), always                         |
+| Integration names                        | webhook endpoint and notification channel names 120; an endpoint's `source` 100 characters                            | ProjectFlare (`domain/webhook.ts`, `domain/notification.ts`), always    |
+| Comments                                 | 100,000 characters, not blank: written here, through the API or MCP, or synced from GitHub                            | ProjectFlare (`domain/task-collaboration.ts`), always                   |
+| GitHub links and deliveries              | owner 39, repository 100 characters (GitHub's rules); event, delivery id and action 100 characters                    | ProjectFlare (`domain/github.ts`), always                               |
+| Plugin settings                          | 16,000 characters as JSON, only what the plugin's `settingsSchema` lists; strings 2,000 characters                    | ProjectFlare (`domain/plugin.ts`), always                               |
+| Emails, people's names                   | an email 254 characters (an invitation, the provisioned owner); a person's name 80                                    | ProjectFlare (`domain/values/text.ts`, `domain/access.ts`), always      |
 | Recurrences and the hourly cron          | **scheduled work** below (409 `recurrence_limit_reached`; per-pass caps)                                              | ProjectFlare (cron in `worker.ts`), always                              |
 | Organizations one person owns            | 50; see **Organizations** below (409 `workspace_limit_reached`)                                                       | ProjectFlare (`domain/project.ts`), always                              |
 | Requests per caller (API, MCP, webhooks) | the `RATE_LIMITER` binding's limit (429 `rate_limited`); none without the binding                                     | Cloudflare Rate Limiting, set in `wrangler.toml`                        |
@@ -219,6 +225,23 @@ what a project uses.
 - Only turning a rule on (or making it cascade) is refused: rules that are off are not counted, and a rule that is
   already counted can still be edited, turned off or deleted. A project that has more (from before the limits, or a
   restored backup) keeps them; the budget below still bounds what they do.
+
+**What a rule may hold.** A rule is rebuilt from the keys it may have; anything else it is sent with is dropped, and
+each part is checked as a value object (400 with the part as `field`, e.g. `actions[0].title`):
+
+| Part                           | Limit                                                                 | Code                                         |
+| ------------------------------ | --------------------------------------------------------------------- | -------------------------------------------- |
+| name                           | 120 characters, trimmed, not blank                                    | `automation_name_required`, `value_too_long` |
+| `enabled`, `cascade`           | `true` or `false` (left out: on, not cascading); `"false"` is refused | `invalid_field`                              |
+| trigger `field`, `from`, `to`  | 100 characters, one line                                              | `invalid_automation_trigger`                 |
+| condition `value`              | a string of 200 characters, or a list of at most 100 of them          | `invalid_automation_conditions`              |
+| status or user an action names | 200 characters                                                        | `invalid_automation_actions`                 |
+| notify `title` / `body`        | 200 / 10,000 characters, as any notification                          | `invalid_automation_actions`                 |
+| webhook `url`                  | public https, 2,000 characters; stored trimmed                        | `invalid_automation_actions`                 |
+
+Rules saved before these checks keep loading and running as they are; they are rebuilt the next time they are saved.
+A notify action's text is filled in for each task and then cut to 200 / 10,000 characters (a long task title can make
+it longer); one that comes out blank uses the rule's name.
 
 **When rules run** (`automationBudget`): every change an automation makes carries the operation that started the
 chain (a person's change, a webhook, an import, a recurrence, or a task found overdue). Before a rule's run starts,

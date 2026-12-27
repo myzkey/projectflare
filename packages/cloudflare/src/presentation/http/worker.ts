@@ -45,9 +45,11 @@ import { processGitHubWebhookUseCase } from "@projectflare/core/application/usec
 import { attachmentEtag, attachmentHeaders, type AttachmentOwnerType } from "@projectflare/core/domain/attachment";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { constraintError } from "../../infrastructure/database/constraint-errors";
-import { type GitHubWebhookPayload, repositoryFullNameFromPayload } from "@projectflare/core/domain/github";
-import type { NotificationChannel } from "@projectflare/core/domain/notification";
-import type { PluginCapability } from "@projectflare/core/domain/plugin";
+import {
+  type GitHubWebhookPayload,
+  parseGitHubDelivery,
+  repositoryFullNameFromPayload,
+} from "@projectflare/core/domain/github";
 import type { Project, Workspace } from "@projectflare/core/domain/project";
 import { verifyGitHubSignature } from "@projectflare/core/domain/security";
 import { isFinishedWebhookStatus, queueSendFailed, webhookEventPurgeCutoffs } from "@projectflare/core/domain/webhook";
@@ -713,28 +715,21 @@ async function createWorkspace(request: Request, env: Env, user: AccessUser) {
 }
 
 async function installPlugin(request: Request, env: Env, workspaceId: string) {
-  const body = await readJsonObject<{
-    pluginId?: string;
-    plugin_id?: string;
-    approvedCapabilities?: string[];
-    approved_capabilities?: string[];
-    settings?: Record<string, unknown> | null;
-  }>(request);
-
+  const body = await readJsonObject<Record<string, unknown>>(request);
   return installPluginUseCase(
     {
       workspaceId,
-      pluginId: (body.pluginId ?? body.plugin_id)?.trim() || "",
-      approvedCapabilities: pluginCapabilitiesFrom(body.approvedCapabilities ?? body.approved_capabilities),
-      settings: body.settings ?? null,
+      pluginId: body.pluginId ?? body.plugin_id,
+      approvedCapabilities: body.approvedCapabilities ?? body.approved_capabilities,
+      settings: body.settings,
     },
     createPluginPorts(env),
   );
 }
 
 async function setPluginEnabled(request: Request, env: Env, workspaceId: string, pluginId: string) {
-  const body = await readJsonObject<{ enabled?: boolean }>(request);
-  return setPluginEnabledUseCase(workspaceId, pluginId, body.enabled !== false, createPluginPorts(env));
+  const body = await readJsonObject<{ enabled?: unknown }>(request);
+  return setPluginEnabledUseCase(workspaceId, pluginId, body.enabled, createPluginPorts(env));
 }
 
 async function invokePluginRoute(request: Request, env: Env, workspaceId: string, pluginId: string, routeName: string) {
@@ -757,10 +752,6 @@ async function invokePluginRoute(request: Request, env: Env, workspaceId: string
   if (!result.ok)
     return jsonError(String((result.data as { error?: string }).error || "plugin_route_failed"), result.status ?? 500);
   return result.data;
-}
-
-function pluginCapabilitiesFrom(value: string[] | undefined): PluginCapability[] {
-  return (value ?? []).filter((capability): capability is PluginCapability => typeof capability === "string");
 }
 
 /** The signed-in user and the organizations they belong to (empty when they have not been invited yet). */
@@ -851,14 +842,7 @@ async function listGitHubRepositories(env: Env, access: RequestAccess, workspace
 }
 
 async function createGitHubRepository(request: Request, env: Env, workspaceId: string) {
-  const body = await readJsonObject<{
-    projectId?: string | null;
-    project_id?: string | null;
-    owner?: string | null;
-    name?: string | null;
-    repositoryUrl?: string | null;
-    repository_url?: string | null;
-  }>(request);
+  const body = await readJsonObject<Record<string, unknown>>(request);
   return createGitHubRepositoryUseCase(
     {
       workspaceId,
@@ -877,12 +861,7 @@ async function listWebhookEndpoints(env: Env, projectId: string) {
 }
 
 async function createWebhookEndpoint(request: Request, env: Env, projectId: string) {
-  const body = await readJsonObject<{
-    name?: string | null;
-    defaultPriority?: string | null;
-    default_priority?: string | null;
-    source?: string | null;
-  }>(request);
+  const body = await readJsonObject<Record<string, unknown>>(request);
   return createWebhookEndpointUseCase(
     {
       projectId,
@@ -900,9 +879,7 @@ async function listNotificationChannels(env: Env, projectId: string) {
 }
 
 async function createNotificationChannel(request: Request, env: Env, projectId: string) {
-  const body = await readJsonObject<
-    Partial<NotificationChannel> & { channelType?: string | null; targetUrl?: string | null }
-  >(request);
+  const body = await readJsonObject<Record<string, unknown>>(request);
   return createNotificationChannelUseCase(
     {
       projectId,
@@ -917,10 +894,7 @@ async function createNotificationChannel(request: Request, env: Env, projectId: 
 /** Sends a notification to the project's channels (the REST twin of the MCP notifications.send tool). */
 async function sendNotification(request: Request, env: Env, projectId: string) {
   const body = await readJsonObject<{ title?: unknown; body?: unknown }>(request);
-  const title = typeof body.title === "string" ? body.title.trim() : "";
-  const text = typeof body.body === "string" ? body.body.trim() : "";
-  if (!title || !text) throw new ApplicationError("notification_title_and_body_required", 400);
-  await notifyProject(env, projectId, { title, body: text, source: "api" });
+  await notifyProject(env, projectId, { title: body.title, body: body.body, source: "api" });
   return { sent: true };
 }
 
@@ -1035,8 +1009,6 @@ async function handleGitHubWebhook(request: Request, env: Env, integrationId?: s
     secret = target.secret;
   }
   const rawBody = await request.text();
-  const eventName = request.headers.get("X-GitHub-Event") || "unknown";
-  const deliveryId = request.headers.get("X-GitHub-Delivery");
   const signature = request.headers.get("X-Hub-Signature-256");
 
   if (secret) {
@@ -1056,6 +1028,13 @@ async function handleGitHubWebhook(request: Request, env: Env, integrationId?: s
   }
   // Valid JSON that is not an object (null, a number, a list) is no delivery: refused, not a 500 below.
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return jsonError("invalid_json", 400);
+  // Stored with the event: checked, once the signature says GitHub sent them.
+  const delivery = parseGitHubDelivery({
+    event: request.headers.get("X-GitHub-Event"),
+    deliveryId: request.headers.get("X-GitHub-Delivery"),
+    action: payload.action,
+  });
+  const { event: eventName, deliveryId } = delivery;
   const repositoryFullName = payload.repository?.full_name || repositoryFullNameFromPayload(payload);
   const projectId =
     hasDatabase(env) && repositoryFullName
@@ -1071,7 +1050,7 @@ async function handleGitHubWebhook(request: Request, env: Env, integrationId?: s
     scope: workspaceId ?? "",
     externalId: deliveryId,
     projectId,
-    eventType: `${eventName}.${payload.action || "received"}`,
+    eventType: `${eventName}.${delivery.action ?? "received"}`,
     payload: rawBody,
   });
   const eventId = received.event?.id ?? crypto.randomUUID();
@@ -1083,7 +1062,7 @@ async function handleGitHubWebhook(request: Request, env: Env, integrationId?: s
       eventId,
       deliveryId,
       eventName,
-      action: payload.action || null,
+      action: delivery.action,
       repositoryFullName,
       ...(workspaceId ? { workspaceId } : {}),
       // Without a database there is nowhere to read it back from.

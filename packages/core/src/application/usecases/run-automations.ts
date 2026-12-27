@@ -22,7 +22,7 @@ import {
   automationBudgetsFor,
   type AutomationAction,
   type AutomationRule,
-  renderTemplate,
+  renderedNotification,
   rootOperationOf,
   ruleMatches,
   taskPatchFor,
@@ -168,7 +168,7 @@ async function runAction(
   if (action.type === "notify") {
     await notifyProjectUseCase(
       task.project_id,
-      { title: renderTemplate(action.title, task), body: renderTemplate(action.body, task), source: "automation" },
+      { ...renderedNotification(action, task, rule.name), source: "automation" },
       ports.notifications,
       { id: `auto_${run.runId}_${run.index}` },
     );

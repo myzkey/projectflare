@@ -4,7 +4,9 @@
  * the same as for every other user (createRequestAccess, the route table).
  */
 import { admitSignedInUserUseCase } from "@projectflare/core/application/usecases/manage-members";
+import { parsePersonName } from "@projectflare/core/domain/access";
 import { ApplicationError } from "@projectflare/core/domain/errors";
+import { parseEmail } from "@projectflare/core/domain/values";
 import { createD1AuditLog } from "../../database/repositories/audit-log-repository";
 import { createMemberUseCasePorts } from "../../database/repositories/member-repository";
 import { instanceSettings } from "../../database/repositories/instance-settings-repository";
@@ -178,11 +180,17 @@ function ownerOf(value: unknown, config: ManagedAuthConfig) {
   const text = (field: unknown) => (typeof field === "string" ? field.trim() : "");
   const issuer = text(owner.issuer);
   const subject = text(owner.subject);
-  const email = text(owner.email).toLowerCase();
   if (issuer !== config.issuer) throw new ApplicationError("issuer_mismatch", 400);
   if (!subject || subject.length > 255) throw new ApplicationError("subject_required", 400);
-  if (!/^[^\s@]+@[^\s@]+$/.test(email)) throw new ApplicationError("email_required", 400);
-  return { issuer, subject, email, name: text(owner.name) || null };
+  const email = parseEmail(owner.email, {
+    field: "email",
+    codes: { type: "email_required", invalid: "email_required" },
+  });
+  // The same rule as a profile's name (80 characters); left out or blank, the email's local part.
+  const blank =
+    owner.name === undefined || owner.name === null || (typeof owner.name === "string" && !owner.name.trim());
+  const name = blank ? null : parsePersonName(owner.name);
+  return { issuer, subject, email, name };
 }
 
 async function audit(env: Env, action: string, userId: string, metadata: Record<string, unknown>) {

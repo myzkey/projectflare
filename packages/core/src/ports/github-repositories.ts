@@ -1,4 +1,5 @@
-import type { GitHubRepository } from "../domain/github";
+import type { GitHubOwner, GitHubRepository, GitHubRepositoryName } from "../domain/github";
+import type { HttpUrl } from "../domain/values";
 
 export type GitHubRepositoryStore = {
   listRepositories(workspaceId: string): Promise<GitHubRepository[]>;
@@ -14,12 +15,16 @@ export type GitHubRepositoryStore = {
    * Whether another organization holds the repository (GitHub names ignore case): "linked" when it links it to one
    * of its projects, "recorded" when it only has it without one, null when no other organization has it.
    */
-  heldElsewhere(workspaceId: string, owner: string, name: string): Promise<"linked" | "recorded" | null>;
+  heldElsewhere(
+    workspaceId: string,
+    owner: GitHubOwner,
+    name: GitHubRepositoryName,
+  ): Promise<"linked" | "recorded" | null>;
   /** Whether the organization itself has a record of the repository (GitHub names ignore case). */
-  recordedHere(workspaceId: string, owner: string, name: string): Promise<boolean>;
+  recordedHere(workspaceId: string, owner: GitHubOwner, name: GitHubRepositoryName): Promise<boolean>;
   /** Deletes one of the organization's repository records; false when it has none with that id. */
   deleteRepository(workspaceId: string, repositoryId: string): Promise<boolean>;
-  linkProjectRepository(workspaceId: string, projectId: string, repositoryUrl: string): Promise<void>;
+  linkProjectRepository(workspaceId: string, projectId: string, repositoryUrl: HttpUrl): Promise<void>;
   /** The organization's integration with a webhook secret, else its first one; null when it has none. */
   findWebhook(workspaceId: string): Promise<GitHubWebhookRecord | null>;
   /** Stores the random value an organization's webhook secret is derived from (a new one rotates the secret). */

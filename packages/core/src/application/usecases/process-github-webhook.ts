@@ -1,4 +1,11 @@
-import { closingIssueUrls, type GitHubWebhookPayload } from "../../domain/github";
+import { ApplicationError } from "../../domain/errors";
+import {
+  closingIssueUrls,
+  gitHubCommentAuthor,
+  gitHubCommentBody,
+  type GitHubWebhookPayload,
+} from "../../domain/github";
+import type { Text } from "../../domain/values";
 import type { TaskStatus, TaskStatusDefinition } from "../../domain/task";
 import type { GitHubSyncPorts, ProcessGitHubWebhookInput } from "../../ports/github-sync";
 
@@ -26,7 +33,7 @@ export async function processGitHubWebhookUseCase(
   if (input.eventName === "issues" && input.payload.issue) {
     outcome = await syncGitHubIssue(projectId, input.payload, ports);
   } else if (input.eventName === "issue_comment" && input.payload.issue && input.payload.comment) {
-    await syncGitHubIssueComment(projectId, input.payload, ports);
+    outcome = await syncGitHubIssueComment(projectId, input.payload, ports);
   } else if (input.eventName === "pull_request" && input.payload.pull_request) {
     outcome = await syncGitHubPullRequest(projectId, input.repositoryFullName, input.payload, ports);
   }
@@ -34,10 +41,12 @@ export async function processGitHubWebhookUseCase(
   if (outcome === "stale") await ports.webhookEvents.markProcessed(input.eventId, "skipped", "older_than_applied");
   else if (outcome === "untrusted_author") {
     await ports.webhookEvents.markProcessed(input.eventId, "skipped", "untrusted_pull_request_author");
+  } else if (outcome === "invalid_comment") {
+    await ports.webhookEvents.markProcessed(input.eventId, "skipped", "invalid_comment");
   } else await ports.webhookEvents.markProcessed(input.eventId, "processed");
 }
 
-type SyncOutcome = "processed" | "stale" | "untrusted_author";
+type SyncOutcome = "processed" | "stale" | "untrusted_author" | "invalid_comment";
 
 /** Thrown while another worker makes the issue's task: the event is retried, then finds the task. */
 export class GitHubIssueBusyError extends Error {
@@ -152,43 +161,53 @@ async function syncGitHubIssue(
 const commentExternalId = (payload: GitHubWebhookPayload) =>
   payload.comment?.id === undefined ? null : `github:${payload.comment.id}`;
 
-async function syncGitHubIssueComment(projectId: string, payload: GitHubWebhookPayload, ports: GitHubSyncPorts) {
-  if (!payload.issue || !payload.comment) return;
+async function syncGitHubIssueComment(
+  projectId: string,
+  payload: GitHubWebhookPayload,
+  ports: GitHubSyncPorts,
+): Promise<SyncOutcome> {
+  if (!payload.issue || !payload.comment) return "processed";
 
   const issueUrl = payload.issue.html_url || "";
   const link = await issueLink(projectId, issueUrl, ports);
   const task = (await ports.tasks.listByGitHubIssueUrl(issueUrl, projectId)).find(
     (candidate) => candidate.project_id === projectId && (!link?.taskId || candidate.id === link.taskId),
   );
-  if (!task) return;
+  if (!task) return "processed";
 
-  const author = payload.comment.user?.login || payload.sender?.login || "github";
-  const body = payload.comment.body || "";
+  const author = gitHubCommentAuthor(payload.comment.user?.login ?? payload.sender?.login);
   const externalId = commentExternalId(payload);
-  // Edited or deleted on GitHub: the same comment here (comments synced before ids were kept are left as they are).
-  if (payload.action === "edited" || payload.action === "deleted") {
-    if (!externalId) return;
-    if (payload.action === "edited") {
-      await ports.comments.updateGitHubComment({ taskId: task.id, externalId, author, body });
-    } else {
-      await ports.comments.deleteGitHubComment({ taskId: task.id, externalId });
-    }
-    return;
+  if (payload.action === "deleted") {
+    if (externalId) await ports.comments.deleteGitHubComment({ taskId: task.id, externalId });
+    return "processed";
+  }
+  // The same rules as a comment written here (`parseCommentBody`): an empty or unfit one is not synced.
+  let body: Text;
+  try {
+    body = gitHubCommentBody(author, payload.comment.body);
+  } catch (error) {
+    if (error instanceof ApplicationError && error.status === 400) return "invalid_comment";
+    throw error;
+  }
+  // Edited on GitHub: the same comment here (comments synced before ids were kept are left as they are).
+  if (payload.action === "edited") {
+    if (externalId) await ports.comments.updateGitHubComment({ taskId: task.id, externalId, body });
+    return "processed";
   }
   const created = await ports.comments.createGitHubComment({
     id: ports.ids.create(),
     taskId: task.id,
-    author,
     body,
     externalId,
   });
   // Already synced (a repeat, a retry): not notified again.
-  if (!created) return;
+  if (!created) return "processed";
   await ports.notifications.notifyProject(task.project_id, {
     title: "GitHub comment synced",
     body: `${author} commented on ${task.title}.`,
     source: "github",
   });
+  return "processed";
 }
 
 /** The most issues one pull request's text may move: each is a query. */
