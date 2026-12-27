@@ -6,6 +6,7 @@ import {
   changeWorkspaceRoleUseCase,
   getWorkspaceMemberUseCase,
   inviteMemberUseCase,
+  leaveWorkspaceUseCase,
   previewInvitationUseCase,
   removeWorkspaceMemberUseCase,
   revokeInvitationUseCase,
@@ -306,6 +307,24 @@ describe("invitations", () => {
     expect(workspaceMembers.has("usr_late")).toBe(false);
   });
 
+  it("never adds someone who already belongs to an organization at sign-in: they accept by the link", async () => {
+    const { ports, workspaceMembers, invitations } = createPorts();
+    await inviteMemberUseCase("ws_1", { email: "new@example.com" }, admin, context, ports);
+    // usr_new already belongs to another organization.
+    const roles = ports.members.listUserWorkspaceRoles;
+    ports.members.listUserWorkspaceRoles = async (userId) =>
+      userId === "usr_new" ? [{ workspace_id: "ws_other", role: "owner" }] : roles(userId);
+
+    await expect(
+      admitSignedInUserUseCase({ id: "usr_new", email: "new@example.com" }, { workspaceId: "ws_1" }, ports),
+    ).resolves.toEqual([]);
+    expect(workspaceMembers.has("usr_new")).toBe(false);
+    expect(invitations.get("inv_1")?.accepted_at).toBeNull();
+
+    await acceptInvitationUseCase("token_1", { id: "usr_new", email: "new@example.com" }, ports);
+    expect(workspaceMembers.get("usr_new")).toBe("member");
+  });
+
   it("makes the first user of an empty installation the owner, and nobody after that", async () => {
     const { ports, workspaceMembers } = createPorts({ members: {} });
     await admitSignedInUserUseCase({ id: "usr_first", email: "first@example.com" }, { workspaceId: "ws_1" }, ports);
@@ -337,6 +356,42 @@ describe("members", () => {
     await removeWorkspaceMemberUseCase("ws_1", "usr_member", owner, ports);
     expect(workspaceMembers.has("usr_member")).toBe(false);
     expect(projectMembers.has("usr_member")).toBe(false);
+  });
+
+  it("lets anyone leave by themselves except the last owner", async () => {
+    const { ports, workspaceMembers, projectMembers, invitations } = createPorts({
+      members: { usr_owner: "owner", usr_member: "member" },
+      projectMembers: { usr_member: "editor" },
+    });
+    await leaveWorkspaceUseCase("ws_1", member, ports);
+    expect(workspaceMembers.has("usr_member")).toBe(false);
+    expect(projectMembers.has("usr_member")).toBe(false);
+    await expect(leaveWorkspaceUseCase("ws_1", member, ports)).rejects.toMatchObject({ code: "member_not_found" });
+
+    await expect(leaveWorkspaceUseCase("ws_1", owner, ports)).rejects.toMatchObject({
+      code: "last_owner",
+      status: 409,
+    });
+    expect(workspaceMembers.get("usr_owner")).toBe("owner");
+
+    // With a second owner, an owner may leave; an open invitation for them goes too.
+    workspaceMembers.set("usr_admin", "owner");
+    await inviteMemberUseCase("ws_1", { email: "new@example.com" }, owner, context, ports);
+    workspaceMembers.set("usr_new", "admin");
+    ports.members.findWorkspaceMember = async (_workspaceId, userId) =>
+      workspaceMembers.has(userId)
+        ? {
+            user_id: userId,
+            email: userId === "usr_new" ? "new@example.com" : "",
+            name: null,
+            role: workspaceMembers.get(userId) as WorkspaceRole,
+            created_at: now,
+          }
+        : null;
+    await leaveWorkspaceUseCase("ws_1", owner, ports);
+    expect(workspaceMembers.has("usr_owner")).toBe(false);
+    await leaveWorkspaceUseCase("ws_1", newcomer, ports);
+    expect(invitations.get("inv_1")?.revoked_at).toBe(now);
   });
 
   it("assigns tasks only to people who can open the project", async () => {

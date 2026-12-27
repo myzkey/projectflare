@@ -1,10 +1,12 @@
 import { Badge, Button, Field, PageColumn, Panel, PersonList, PersonRow, Select, Text } from "@projectflare/ui";
 import { Building2, Languages } from "lucide-react";
-import { memberNs } from "@/entities/member";
+import { memberNs, useLeaveWorkspace, useMemberErrorMessage } from "@/entities/member";
 import { useProjects, useSession } from "@/entities/project";
 import { ProfileForm } from "@/features/edit-profile";
 import { ApiTokensPanel } from "@/features/manage-api-tokens";
+import { ApiError } from "@/shared/api";
 import { isLocale, localeNames, supportedLocales, useAppTranslation, useLocale } from "@/shared/i18n";
+import { notify } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { accountNs } from "../i18n";
 
@@ -49,6 +51,18 @@ function Memberships() {
   const { t: memberT } = useAppTranslation(memberNs);
   const { workspace } = useSession();
   const { projects } = useProjects();
+  const leave = useLeaveWorkspace(workspace?.id ?? null);
+  const errorMessage = useMemberErrorMessage();
+  const leaveWorkspace = (name: string) => {
+    if (!window.confirm(t("leaveConfirm", { name }))) return;
+    leave.mutate(undefined, {
+      onSuccess: () => navigate({ view: "overview", projectId: null, taskId: null }),
+      onError: (error) =>
+        notify.error(
+          error instanceof ApiError && error.code === "last_owner" ? t("leaveLastOwner") : errorMessage(error),
+        ),
+    });
+  };
   return (
     <Panel icon={<Building2 />} title={t("memberships")}>
       <Text size="sm" tone="subtle">
@@ -60,6 +74,16 @@ function Memberships() {
             name={workspace.name}
             detail={t("organization")}
             badges={workspace.my_role && <Badge>{memberT(`workspaceRole.${workspace.my_role}`)}</Badge>}
+            actions={
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={leave.isPending}
+                onClick={() => leaveWorkspace(workspace.name)}
+              >
+                {t("leave")}
+              </Button>
+            }
           />
         </PersonList>
       )}

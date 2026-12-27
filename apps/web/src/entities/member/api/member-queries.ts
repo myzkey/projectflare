@@ -88,6 +88,17 @@ export function useRemoveWorkspaceMember(workspaceId: string | null) {
   });
 }
 
+/** The signed-in person leaves the organization; the caller explains a refusal (the last owner cannot leave). */
+export function useLeaveWorkspace(workspaceId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: { handlesError: true },
+    mutationFn: () => api.leaveWorkspace(workspaceId ?? ""),
+    // Which organizations the person belongs to changed: everything is loaded again.
+    onSuccess: () => queryClient.resetQueries(),
+  });
+}
+
 export function useInvite(workspaceId: string | null) {
   const invalidate = useInvalidatePeople(workspaceId);
   return useMutation({

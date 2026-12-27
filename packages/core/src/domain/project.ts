@@ -1,9 +1,20 @@
+import { ApplicationError } from "./errors";
+
 export type Workspace = {
   id: string;
   name: string;
   created_at: string;
   updated_at: string;
 };
+
+/**
+ * How many organizations one person may own (docs/limits.md): once they are owner of that many, however they
+ * became it, creating another is refused. Joining or being made owner of one that exists is never refused.
+ */
+export const maxOwnedWorkspaces = 50;
+
+export const workspaceLimitReached = () =>
+  new ApplicationError("workspace_limit_reached", 409, { limit: "ownedWorkspaces", max: maxOwnedWorkspaces });
 
 export type Project = {
   id: string;

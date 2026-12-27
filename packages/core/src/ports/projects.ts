@@ -1,8 +1,10 @@
-import type { ProjectRole } from "../domain/access";
+import type { ProjectRole, WorkspaceRole } from "../domain/access";
 import type { Project, Workspace } from "../domain/project";
 
 export type ProjectRepository = {
-  listWorkspaces(): Promise<Workspace[]>;
+  /** The organizations the user belongs to, newest first, each with their role there: one query. */
+  listUserWorkspaces(userId: string): Promise<(Workspace & { my_role: WorkspaceRole })[]>;
+  /** Creates the organization with its owner; refused (`workspace_limit_reached`) past `maxOwnedWorkspaces`. */
   createWorkspace(workspace: Workspace, ownerUserId: string): Promise<void>;
   listProjects(workspaceId?: string): Promise<Project[]>;
   findProject(projectId: string): Promise<Project | null>;

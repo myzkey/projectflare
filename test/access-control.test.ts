@@ -90,6 +90,14 @@ describe("API authorization", () => {
     expect(await status(stranger, "POST", "/api/workspaces")).toBe(403);
   });
 
+  it("lets every member, and only members, leave the organization, never with a token", async () => {
+    expect(await status(viewer, "POST", "/api/workspaces/ws_1/leave")).toBe(200);
+    expect(await status(orgAdmin, "POST", "/api/workspaces/ws_1/leave")).toBe(200);
+    expect(await status(stranger, "POST", "/api/workspaces/ws_1/leave")).toBe(404);
+    const withToken = { ...viewer, token: { workspaceId: "ws_1", accessLevel: "write" } } as RequestAccess;
+    expect(await status(withToken, "POST", "/api/workspaces/ws_1/leave")).toBe(403);
+  });
+
   it("refuses routes that have no rule", async () => {
     expect(await status(orgAdmin, "DELETE", "/api/projects/prj_1")).toBe(404);
     expect(await status(orgAdmin, "GET", "/api/secret")).toBe(404);

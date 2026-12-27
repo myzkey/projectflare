@@ -37,6 +37,11 @@ const audited: Partial<Record<ApiRoute, AuditedRoute>> = {
     targetType: "user",
     target: "userId",
   },
+  "POST /api/workspaces/:workspaceId/leave": {
+    action: "member.leave",
+    targetType: "workspace",
+    target: "workspaceId",
+  },
   "POST /api/workspaces/:workspaceId/invitations": {
     action: "invitation.create",
     targetType: "invitation",

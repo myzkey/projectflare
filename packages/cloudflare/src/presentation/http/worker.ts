@@ -690,12 +690,10 @@ function restContext(access: RequestAccess) {
 
 /** The organizations the user belongs to, each with the user's role there (my_role). */
 async function listWorkspaces(env: Env, access: RequestAccess) {
-  const workspaces = await listWorkspacesUseCase(createProjectUseCasePorts(env));
-  if (!hasDatabase(env)) return demoWorkspaces().map((workspace) => ({ ...workspace, my_role: "owner" }));
-  const withRoles = await Promise.all(
-    workspaces.map(async (workspace) => ({ ...workspace, my_role: await access.workspaceRole(workspace.id) })),
-  );
-  return withRoles.filter((workspace) => workspace.my_role);
+  if (!hasDatabase(env)) return demoWorkspaces().map((workspace) => ({ ...workspace, my_role: "owner" as const }));
+  const workspaces = await listWorkspacesUseCase(access.user.id, createProjectUseCasePorts(env));
+  // An API token sees only its own organization.
+  return access.token ? workspaces.filter((workspace) => workspace.id === access.token?.workspaceId) : workspaces;
 }
 
 async function createWorkspace(request: Request, env: Env, user: AccessUser) {

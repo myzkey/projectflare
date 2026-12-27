@@ -74,7 +74,8 @@ ProjectFlare is invite-only. Access decides who can reach the Worker; ProjectFla
 
 - The first person to sign in to a fresh installation becomes the owner of the organization.
 - Everyone else needs an invitation. Owners and admins invite people from **Organization → Members** (optionally straight into a project). Project admins then add organization members to their project from the project's **Members** page.
-- An invitation is accepted when the invited email signs in, by the link or not. Invitations expire after 7 days and can be resent or revoked.
+- Someone who belongs to no organization yet joins when the invited email signs in, by the link or not. Someone who already belongs to an organization joins another only by opening the invitation link and choosing **Accept**, so nobody is added to an organization without agreeing. Invitations expire after 7 days and can be resent or revoked.
+- Anyone can leave an organization from **Personal settings → Memberships**, except its last owner, who makes someone else owner first.
 - Someone who signs in without an invitation sees a page asking them to get one.
 
 Make sure your Access policy also lets the invited people sign in (for example, allow your company's email domain, or add each address).

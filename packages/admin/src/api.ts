@@ -199,6 +199,8 @@ export const api = {
     patchJson<WorkspaceMember>(`/api/workspaces/${workspaceId}/members/${encodeURIComponent(userId)}`, { role }),
   removeWorkspaceMember: (workspaceId: string, userId: string) =>
     deleteJson<void>(`/api/workspaces/${workspaceId}/members/${encodeURIComponent(userId)}`),
+  /** The signed-in person leaves the organization (refused with `last_owner` for its only owner). */
+  leaveWorkspace: (workspaceId: string) => postJson<void>(`/api/workspaces/${workspaceId}/leave`, {}),
   invitations: (workspaceId: string) => requestJson<Invitation[]>(`/api/workspaces/${workspaceId}/invitations`),
   invite: (
     workspaceId: string,
