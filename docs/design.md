@@ -93,7 +93,14 @@ anyone who asks for less motion. The logo stays the flame.
 ## Layout
 
 - Sidebar (`AppShell`): brand, search (⌘K, `CommandPalette`), my tasks, roadmap, inbox, then the projects with
-  their colour and open-task count, settings and the signed-in person at the bottom.
+  their colour and open-task count, settings and the signed-in person at the bottom. On desktop it can be shrunk to
+  the same 64px icon rail as on tablets (the choice is kept in the browser).
+- The rail peeks open: with a mouse or trackpad (`(hover: hover) and (pointer: fine)`), resting on it for 200ms shows
+  the whole sidebar (15.5rem, `shadow-panel`) over the page, which does not move; it closes when the pointer leaves.
+  Moving the keyboard focus into it opens it too, until the focus leaves; Escape closes it. Touch screens keep the
+  rail, whose icons are tapped. While it is open its names are shown, so the rail's tooltips stay away. Components
+  style the rail with the `rail` variant (tablet rail or shrunk desktop sidebar, not peeking) and `rail-tablet` (the
+  tablet rail alone, with tap-sized icons), both in `packages/ui/src/styles.css`.
 - A project's pages are tabs in its header (`ProjectHeader`), with its state (on track / behind) and
   main action. Pages outside a project use the same bar with only their title (and, on phones, the account's avatar before it). Every bar ends with the notifications bell and its unread count (`NotificationButton`), except on phones, whose tab bar has it.
 
@@ -102,17 +109,17 @@ anyone who asks for less motion. The logo stays the flame.
 Tailwind's default breakpoints, no others: phones below `md` (768px), tablets `md`–`lg` (1024px), desktop from `lg`.
 Colours, type and components stay the same; only the arrangement and the size of what can be tapped change.
 
-| Part                | Phone (base)                                              | Tablet (md)                                   | Desktop (lg) |
-| ------------------- | --------------------------------------------------------- | --------------------------------------------- | ------------ |
-| Navigation          | bottom tabs: my tasks, projects, search, inbox; a top bar | a 64px icon rail (`w-rail`) with tooltips     | sidebar      |
-| Search (⌘K)         | the "search" tab, full screen, 16px input                 | from the rail, a centred dialog               | dialog       |
-| Project switching   | the project name ▾ in the top bar opens a list sheet      | coloured icons in the rail                    | sidebar list |
-| Project tabs        | scroll sideways, with an "all" button opening a sheet     | first five and a "more" menu                  | all          |
-| Tables              | card rows (two lines)                                     | fewer columns                                 | full table   |
-| Task detail         | a full-screen sheet, comment box fixed at the bottom      | a 520px sheet over the page                   | side panel   |
-| Board               | one column at a time, chosen by status tabs               | 280px columns scrolling sideways (snap)       | all columns  |
-| Gantt               | bars under each task name, two weeks, no side columns     | task name only (208px), three weeks           | four columns |
-| Wiki tree / outline | a "pages" sheet / a collapsible box above the text        | a drawer from the start edge / an "outline ▾" | always shown |
+| Part                | Phone (base)                                              | Tablet (md)                                                                             | Desktop (lg)                                               |
+| ------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Navigation          | bottom tabs: my tasks, projects, search, inbox; a top bar | a 64px icon rail (`w-rail`) with tooltips; with a mouse it opens on hover over the page | sidebar, can shrink to the rail (which opens on hover too) |
+| Search (⌘K)         | the "search" tab, full screen, 16px input                 | from the rail, a centred dialog                                                         | dialog                                                     |
+| Project switching   | the project name ▾ in the top bar opens a list sheet      | coloured icons in the rail                                                              | sidebar list                                               |
+| Project tabs        | scroll sideways, with an "all" button opening a sheet     | first five and a "more" menu                                                            | all                                                        |
+| Tables              | card rows (two lines)                                     | fewer columns                                                                           | full table                                                 |
+| Task detail         | a full-screen sheet, comment box fixed at the bottom      | a 520px sheet over the page                                                             | side panel                                                 |
+| Board               | one column at a time, chosen by status tabs               | 280px columns scrolling sideways (snap)                                                 | all columns                                                |
+| Gantt               | bars under each task name, two weeks, no side columns     | task name only (208px), three weeks                                                     | four columns                                               |
+| Wiki tree / outline | a "pages" sheet / a collapsible box above the text        | a drawer from the start edge / an "outline ▾"                                           | always shown                                               |
 
 Rules:
 
