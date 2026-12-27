@@ -60,7 +60,7 @@ describe("SidebarTips", () => {
     vi.useRealTimers();
   });
 
-  function Sidebar() {
+  function Sidebar({ peek }: { peek?: boolean }) {
     const ref = useRef<HTMLElement | null>(null);
     return (
       <aside ref={ref}>
@@ -70,7 +70,8 @@ describe("SidebarTips", () => {
         <button type="button" data-tip="Inbox">
           <span className="sr-only">Inbox</span>
         </button>
-        <SidebarTips sidebar={ref} />
+        <button type="button" aria-label="Collapse" data-tip="Collapse" data-tip-always="" />
+        <SidebarTips sidebar={ref} peek={peek} />
       </aside>
     );
   }
@@ -90,6 +91,22 @@ describe("SidebarTips", () => {
 
     fireEvent.pointerOut(second, { pointerType: "mouse", relatedTarget: document.body });
     expect(tip()).toBeNull();
+  });
+
+  it("leaves the names to the sidebar once it peeks open, but for icon-only buttons", () => {
+    const { rerender } = render(<Sidebar />);
+    const [first, , collapse] = screen.getAllByRole("button");
+    fireEvent.pointerOver(first, { pointerType: "mouse" });
+    act(() => vi.advanceTimersByTime(350));
+    expect(tip()).toBe("My tasks");
+
+    rerender(<Sidebar peek />);
+    expect(tip()).toBeNull();
+
+    fireEvent.pointerOut(first, { pointerType: "mouse", relatedTarget: collapse });
+    fireEvent.pointerOver(collapse, { pointerType: "mouse" });
+    act(() => vi.advanceTimersByTime(350));
+    expect(tip()).toBe("Collapse");
   });
 
   it("stays away for touch", () => {

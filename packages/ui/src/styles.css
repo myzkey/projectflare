@@ -2,6 +2,31 @@
 
 @source "./";
 
+/*
+ * The sidebar as a rail of icons (AppShell, docs/design.md "Responsive"): on tablets (md–lg), and on large screens when
+ * it is shrunk. Not while it peeks open over the page (data-peek, on hover or keyboard focus), when it shows everything.
+ * `rail-tablet` is the tablet rail alone, whose icons are tap-sized.
+ */
+@custom-variant rail {
+  @media (width >= 48rem) and (width < 64rem) {
+    :where([data-sidebar]:not([data-peek])) & {
+      @slot;
+    }
+  }
+  @media (width >= 64rem) {
+    :where([data-sidebar="collapsed"]:not([data-peek])) & {
+      @slot;
+    }
+  }
+}
+@custom-variant rail-tablet {
+  @media (width >= 48rem) and (width < 64rem) {
+    :where([data-sidebar]:not([data-peek])) & {
+      @slot;
+    }
+  }
+}
+
 @theme {
   /*
    * ProjectFlare design tokens (see docs/design.md). Ink and cool greys carry the interface; colour only tells

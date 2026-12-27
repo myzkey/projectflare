@@ -4,6 +4,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { Avatar } from "../avatar/avatar";
 import { cn } from "../lib/cn";
 import { SidebarTips } from "./sidebar-tips";
+import { useRailPeek } from "./use-rail-peek";
 
 export type AppShellProps = {
   brand: ReactNode;
@@ -32,6 +33,9 @@ export type AppShellProps = {
  * - phones (below md): no sidebar; the page's own header is the top bar, and `bottomNav` is a tab bar at the bottom;
  * - tablets (md–lg): the sidebar as a 64px rail of icons, with their names as tooltips (<SidebarTips>);
  * - desktop (lg): the sidebar, which can be shrunk to the same icons.
+ * With a mouse, the rail peeks open (useRailPeek): resting on it, or moving the keyboard focus into it, shows the whole
+ * sidebar over the page, which does not move; leaving it or Escape closes it. Touch screens keep the rail. The rail's
+ * styles use the `rail` variant (styles.css), which is off while it peeks.
  */
 export function AppShell({
   brand,
@@ -49,7 +53,9 @@ export function AppShell({
 }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const sidebar = useRef<HTMLElement | null>(null);
+  const { peek, close: closePeek, handlers: peekHandlers } = useRailPeek(sidebar);
   const toggleCollapsed = () => {
+    closePeek();
     setCollapsed(!collapsed);
     try {
       localStorage.setItem(collapsedKey, collapsed ? "0" : "1");
@@ -61,19 +67,23 @@ export function AppShell({
   return (
     <div
       data-sidebar={collapsed ? "collapsed" : "expanded"}
+      data-peek={peek ? "" : undefined}
       // --sidebar is the sidebar's width; bars fixed beside it (BottomBar) start after it.
       className="group/shell min-h-screen md:grid md:grid-cols-[var(--sidebar)_minmax(0,1fr)] md:transition-[grid-template-columns] md:duration-300 md:ease-(--ease-smooth) motion-reduce:transition-none md:[--sidebar:var(--spacing-rail)] lg:[--sidebar:15.5rem] lg:data-[sidebar=collapsed]:[--sidebar:4rem]"
     >
       <aside
         ref={sidebar}
+        {...peekHandlers}
         className={cn(
           "hidden flex-col gap-4 border-e border-line bg-sidebar px-2.5 pt-3 pb-3.5",
-          "md:sticky md:top-0 md:z-30 md:flex md:h-screen",
-          "lg:group-data-[sidebar=collapsed]/shell:px-2",
+          // Its width is the column's, but for the peek: then it reaches over the page, which stays where it is.
+          "md:sticky md:top-0 md:z-30 md:flex md:h-screen md:w-(--sidebar) md:overflow-x-clip md:transition-[width,box-shadow] md:duration-300 md:ease-(--ease-smooth) motion-reduce:transition-none",
+          "group-data-peek/shell:w-[15.5rem] group-data-peek/shell:shadow-panel",
+          "lg:rail:px-2",
         )}
       >
-        <div className="flex items-center gap-1 ps-1.5 md:max-lg:flex-col md:max-lg:ps-0 lg:group-data-[sidebar=collapsed]/shell:flex-col lg:group-data-[sidebar=collapsed]/shell:ps-0">
-          <div className="min-w-0 flex-1 md:max-lg:flex-none">{brand}</div>
+        <div className="flex items-center gap-1 ps-1.5 rail:flex-col rail:ps-0">
+          <div className="min-w-0 flex-1 rail-tablet:flex-none">{brand}</div>
           {brandAction}
           {collapseLabel && expandLabel && (
             <button
@@ -93,7 +103,7 @@ export function AppShell({
         {nav}
         {sections && <div className="flex min-h-0 flex-1 flex-col">{sections}</div>}
         {footer && <div className="mt-auto grid min-w-0 shrink-0 gap-px">{footer}</div>}
-        <SidebarTips sidebar={sidebar} />
+        <SidebarTips sidebar={sidebar} peek={peek} />
       </aside>
 
       {/* Clips sideways what reaches past the content area (e.g. the background of a page's bottom bar). */}
@@ -202,7 +212,7 @@ function CountBadge({ count, placement }: { count: number; placement: "tab" | "r
           ? "start-[calc(50%+6px)] top-1.5"
           : placement === "button"
             ? "-end-1 -top-1"
-            : "start-6 top-1 hidden md:max-lg:grid lg:group-data-[sidebar=collapsed]/shell:grid",
+            : "start-6 top-1 hidden rail:grid",
       )}
     >
       {count > 99 ? "99+" : count}
@@ -228,7 +238,7 @@ export function Brand({
   const content = (
     <>
       {/* An ink tile with a small flame: the one place, with focus and today, where orange shows. */}
-      <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-[7px] bg-ink md:max-lg:size-8">
+      <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-[7px] bg-ink rail-tablet:size-8">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
           <path
             d="M12 3c1.5 3.2 5.5 5.4 5.5 10a5.5 5.5 0 0 1-11 0c0-2.4 1.2-3.7 2.3-4.8.3 1.6 1 2.6 2.2 3.1C10.6 8.5 11.2 5.6 12 3z"
@@ -236,7 +246,7 @@ export function Brand({
           />
         </svg>
       </span>
-      <div className="min-w-0 md:max-lg:hidden lg:group-data-[sidebar=collapsed]/shell:hidden">
+      <div className="min-w-0 rail:hidden">
         <strong className="block truncate text-base leading-tight font-semibold text-fg">{name}</strong>
         {tagline && <small className="block truncate text-xs leading-snug text-fg-subtle">{tagline}</small>}
       </div>
@@ -264,8 +274,8 @@ export function SearchButton(props: { label: string; shortcut?: string; onClick(
       data-tip={props.label}
       className={cn(
         "flex h-8 w-full min-w-0 shrink-0 cursor-pointer items-center gap-2 rounded-md border border-control bg-surface ps-2.5 pe-2 text-base text-fg-subtle transition hover:border-line-strong [&_svg]:size-[15px] [&_svg]:shrink-0",
-        "md:max-lg:size-tap md:max-lg:justify-center md:max-lg:border-transparent md:max-lg:bg-transparent md:max-lg:px-0 md:max-lg:text-fg-muted md:max-lg:hover:bg-todo-bg md:max-lg:[&_svg]:size-5",
-        "lg:group-data-[sidebar=collapsed]/shell:justify-center lg:group-data-[sidebar=collapsed]/shell:px-0",
+        "rail:justify-center rail:px-0",
+        "rail-tablet:size-tap rail-tablet:border-transparent rail-tablet:bg-transparent rail-tablet:text-fg-muted rail-tablet:hover:bg-todo-bg rail-tablet:[&_svg]:size-5",
       )}
       onClick={props.onClick}
     >
@@ -273,11 +283,9 @@ export function SearchButton(props: { label: string; shortcut?: string; onClick(
         <circle cx="11" cy="11" r="7" />
         <path d="M20 20l-3.5-3.5" />
       </svg>
-      <span className="flex-1 truncate text-start md:max-lg:sr-only lg:group-data-[sidebar=collapsed]/shell:sr-only">
-        {props.label}
-      </span>
+      <span className="flex-1 truncate text-start rail:sr-only">{props.label}</span>
       {props.shortcut && (
-        <kbd className="rounded-sm border border-b-2 border-line bg-surface px-1.5 font-sans text-xs font-medium text-fg-muted md:max-lg:hidden lg:group-data-[sidebar=collapsed]/shell:hidden">
+        <kbd className="shrink-0 rounded-sm border border-b-2 border-line bg-surface px-1.5 font-sans text-xs font-medium whitespace-nowrap text-fg-muted rail:hidden">
           {props.shortcut}
         </kbd>
       )}
@@ -299,7 +307,7 @@ export function PageTransition({ pageKey, children }: { pageKey: string; childre
 
 export function NavMenu({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <nav aria-label={label} className="grid gap-px md:max-lg:gap-1">
+    <nav aria-label={label} className="grid gap-px rail-tablet:gap-1">
       {children}
     </nav>
   );
@@ -349,8 +357,8 @@ export function NavItem(props: {
       className={cn(
         props.dropTarget && "shadow-[inset_0_2px_0_var(--color-fg)]",
         "relative flex h-8 min-w-0 shrink-0 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-base whitespace-nowrap text-fg-muted transition hover:bg-todo-bg hover:text-fg [&_svg]:size-4 [&_svg]:shrink-0",
-        "md:max-lg:size-tap md:max-lg:justify-center md:max-lg:px-0 md:max-lg:[&_svg]:size-5",
-        "lg:group-data-[sidebar=collapsed]/shell:justify-center lg:group-data-[sidebar=collapsed]/shell:px-0",
+        "rail:justify-center rail:px-0",
+        "rail-tablet:size-tap rail-tablet:[&_svg]:size-5",
         props.active && "bg-muted font-medium text-fg hover:bg-muted",
       )}
       onClick={props.onClick}
@@ -358,19 +366,19 @@ export function NavItem(props: {
       {props.swatch ? (
         <>
           {props.swatchIcon ? (
-            <span aria-hidden className="w-4 shrink-0 text-center text-[14px] leading-none md:max-lg:hidden">
+            <span aria-hidden className="w-4 shrink-0 text-center text-[14px] leading-none rail-tablet:hidden">
               {props.swatchIcon}
             </span>
           ) : (
             <span
               aria-hidden
-              className="size-2.5 shrink-0 rounded-[3px] md:max-lg:hidden"
+              className="size-2.5 shrink-0 rounded-[3px] rail-tablet:hidden"
               style={{ background: props.swatch }}
             />
           )}
           <span
             aria-hidden
-            className="hidden size-[22px] shrink-0 place-items-center rounded-md text-xs font-semibold text-white md:max-lg:grid"
+            className="hidden size-[22px] shrink-0 place-items-center rounded-md text-xs font-semibold text-white rail-tablet:grid"
             style={{
               background: props.swatchIcon ? `color-mix(in oklab, ${props.swatch} 18%, white)` : props.swatch,
             }}
@@ -382,18 +390,10 @@ export function NavItem(props: {
         props.icon
       )}
       {/* Kept for screen readers when the sidebar shows icons only. */}
-      <span className="flex-1 truncate text-start md:max-lg:sr-only lg:group-data-[sidebar=collapsed]/shell:sr-only">
-        {props.label}
-      </span>
+      <span className="flex-1 truncate text-start rail:sr-only">{props.label}</span>
       {props.count !== undefined && props.count > 0 && (
         <>
-          <span
-            className={cn(
-              "text-xs font-semibold text-fg-subtle tabular-nums md:max-lg:hidden lg:group-data-[sidebar=collapsed]/shell:hidden",
-            )}
-          >
-            {props.count}
-          </span>
+          <span className="text-xs font-semibold text-fg-subtle tabular-nums rail:hidden">{props.count}</span>
           {props.alert && <CountBadge count={props.count} placement="rail" />}
         </>
       )}
@@ -416,7 +416,7 @@ export function UserCard(props: {
   const body = (
     <>
       <Avatar name={props.name || props.detail || "?"} size="sm" />
-      <span className="grid min-w-0 md:max-lg:sr-only lg:group-data-[sidebar=collapsed]/shell:sr-only">
+      <span className="grid min-w-0 rail:sr-only">
         <span className="sr-only">{props.caption}</span>
         <strong className="truncate text-sm font-medium">{props.name}</strong>
         <span className="truncate text-xs text-fg-subtle">{props.detail}</span>
@@ -425,8 +425,8 @@ export function UserCard(props: {
   );
   const className = cn(
     "mt-1.5 flex w-full min-w-0 items-center gap-2.5 rounded-md border-t border-line px-2.5 pt-2.5 pb-1 text-start",
-    "md:max-lg:min-h-tap md:max-lg:justify-center md:max-lg:px-0 md:max-lg:pb-0",
-    "lg:group-data-[sidebar=collapsed]/shell:justify-center lg:group-data-[sidebar=collapsed]/shell:px-0",
+    "rail:justify-center rail:px-0",
+    "rail-tablet:min-h-tap rail-tablet:pb-0",
   );
   if (!props.onClick) return <section className={className}>{body}</section>;
   return (
@@ -475,7 +475,7 @@ export function NavGroup(props: {
   onToggle(): void;
   children: ReactNode;
 }) {
-  const wideOnly = "md:max-lg:hidden lg:group-data-[sidebar=collapsed]/shell:hidden";
+  const wideOnly = "rail:hidden";
   return (
     <div className="grid min-w-0 gap-px">
       <div className="flex min-w-0 items-center">
@@ -513,12 +513,12 @@ export function NavGroup(props: {
 export function NavSection(props: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="grid min-h-0 grid-rows-[auto_minmax(0,1fr)] gap-0.5">
-      <header className="flex h-6 items-center justify-between ps-2.5 pe-1 md:max-lg:hidden lg:group-data-[sidebar=collapsed]/shell:hidden">
-        <h2 className="text-xs font-semibold tracking-[0.02em] text-fg-subtle">{props.title}</h2>
+      <header className="flex h-6 min-w-0 items-center justify-between gap-1 ps-2.5 pe-1 rail:hidden">
+        <h2 className="truncate text-xs font-semibold tracking-[0.02em] text-fg-subtle">{props.title}</h2>
         {props.action}
       </header>
-      <span aria-hidden className="mx-auto mb-1.5 hidden h-px w-7 bg-line md:max-lg:block" />
-      <div className="-mx-1 grid content-start gap-px overflow-y-auto px-1 pb-1 md:max-lg:-mx-2.5 md:max-lg:gap-1 md:max-lg:px-2.5">
+      <span aria-hidden className="mx-auto mb-1.5 hidden h-px w-7 bg-line rail-tablet:block" />
+      <div className="-mx-1 grid content-start gap-px overflow-y-auto px-1 pb-1 rail-tablet:-mx-2.5 rail-tablet:gap-1 rail-tablet:px-2.5">
         {props.children}
       </div>
     </section>
@@ -533,7 +533,7 @@ export function NavSectionAction(props: { label: string; icon: ReactNode; onClic
       aria-label={props.label}
       data-tip={props.label}
       data-tip-always=""
-      className="inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition hover:bg-todo-bg hover:text-fg [&_svg]:size-3.5"
+      className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-fg-subtle transition hover:bg-todo-bg hover:text-fg [&_svg]:size-3.5"
       onClick={props.onClick}
     >
       {props.icon}
