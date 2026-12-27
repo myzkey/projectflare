@@ -114,6 +114,9 @@ export type ProjectAccess = {
   projectRole: ProjectRole | null;
 };
 
+/** Where a user stands in one of several projects asked about at once (listProjectAccess). */
+export type ProjectAccessOf = ProjectAccess & { projectId: string };
+
 export type { ProjectResourceKind };
 
 export type MemberRepository = {
@@ -125,6 +128,11 @@ export type MemberRepository = {
   findWorkspaceRole(workspaceId: string, userId: string): Promise<WorkspaceRole | null>;
   listUserWorkspaceRoles(userId: string): Promise<UserWorkspaceRole[]>;
   findProjectAccess(projectId: string, userId: string): Promise<ProjectAccess | null>;
+  /**
+   * findProjectAccess for many projects in one query (as facts: what they let the user do is the domain's). Projects
+   * that do not exist are left out; the order is not defined.
+   */
+  listProjectAccess(projectIds: readonly string[], userId: string): Promise<ProjectAccessOf[]>;
   /** The project a task, wiki page, attachment or notification belongs to, or null when it does not exist. */
   findProjectIdOf(kind: ProjectResourceKind, id: string): Promise<string | null>;
   /** The user's project roles, wherever they have one (as a fact: what it lets them do is the domain's). */

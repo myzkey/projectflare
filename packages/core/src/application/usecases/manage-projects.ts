@@ -59,14 +59,22 @@ export async function listProjectsUseCase(
   return ports.projects.listProjects(input.workspaceId);
 }
 
-/** The projects the actor can open (of one organization, or of all), each with the actor's role there (myRole). */
+/**
+ * The projects the actor can open (of one organization, or of all), each with the actor's role there (myRole). The
+ * roles of all the projects are read together, so the cost does not grow with the number of projects; a project
+ * the actor has no role in (or that their token keeps out of sight) is one they cannot open, as visibleProjects says.
+ */
 export async function listVisibleProjectsUseCase(
   input: { workspaceId?: string },
-  actor: Actor<"visibleProjects" | "projectRole">,
+  actor: Actor<"projectRoles">,
   ports: { projects: Pick<ProjectRepository, "listProjects"> },
-): Promise<(Project & { myRole: ProjectRole | null })[]> {
-  const projects = await actor.visibleProjects(await ports.projects.listProjects(input.workspaceId));
-  return Promise.all(projects.map(async (project) => ({ ...project, myRole: await actor.projectRole(project.id) })));
+): Promise<(Project & { myRole: ProjectRole })[]> {
+  const projects = await ports.projects.listProjects(input.workspaceId);
+  const roles = await actor.projectRoles(projects.map((project) => project.id));
+  return projects.flatMap((project) => {
+    const myRole = roles.get(project.id);
+    return myRole ? [{ ...project, myRole }] : [];
+  });
 }
 
 /** The ids of the organization's projects the actor can open. */

@@ -69,6 +69,17 @@ function createPorts(
               projectRole: projectMembers.get(userId) ?? null,
             }
           : null,
+      listProjectAccess: async (projectIds, userId) =>
+        projectIds.includes("prj_1")
+          ? [
+              {
+                projectId: "prj_1",
+                workspaceId: "ws_1",
+                workspaceRole: workspaceMembers.get(userId) ?? null,
+                projectRole: projectMembers.get(userId) ?? null,
+              },
+            ]
+          : [],
       findProjectIdOf: async () => "prj_1",
       listUserProjectRoles: async (userId) =>
         projectMembers.has(userId) ? [{ projectId: "prj_1", role: projectMembers.get(userId) as ProjectRole }] : [],
