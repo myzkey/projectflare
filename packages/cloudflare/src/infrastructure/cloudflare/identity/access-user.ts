@@ -54,7 +54,8 @@ export async function accessIdentity(request: Request, env: Env): Promise<Identi
   const config = accessJwtConfig(env);
   if (config) return identityOf(await verifyAccessJwt(token, config));
   if (accessMode(env) !== "headers") return learnedIdentity(token, env);
-  const email = request.headers.get("CF-Access-Authenticated-User-Email")?.trim();
+  // An email is one user whatever its case (as OIDC sign-ins and invitations, and users_email_lower in the database).
+  const email = request.headers.get("CF-Access-Authenticated-User-Email")?.trim().toLowerCase();
   if (!email) return null;
   return {
     email,
@@ -64,7 +65,9 @@ export async function accessIdentity(request: Request, env: Env): Promise<Identi
 }
 
 const identityOf = (verified: AccessIdentity | null): Identity | null =>
-  verified ? { email: verified.email, name: verified.name, group: verified.groups[0] ?? null } : null;
+  verified
+    ? { email: verified.email.trim().toLowerCase(), name: verified.name, group: verified.groups[0] ?? null }
+    : null;
 
 /**
  * Without the variables, only an Access application recorded by an earlier version (which learned it from the first
@@ -155,7 +158,7 @@ async function signInWithoutWrites(env: Env, email: string, group: string | null
   const stored = await database(env)
     .db.selectFrom("users")
     .select(["id", "email", "name"])
-    .where("email", "=", email)
+    .where((eb) => eb(eb.fn("lower", ["email"]), "=", email.toLowerCase()))
     .executeTakeFirst();
   if (!stored) throw new ApplicationError("instance_read_only", 503);
   return { id: stored.id, email: stored.email, name: stored.name || (email.split("@")[0] ?? email), group };

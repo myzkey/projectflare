@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
+import { closeWhenDone } from "./support/open-databases";
 
 const migrations = new URL("../migrations/", import.meta.url);
 const files = readdirSync(migrations)
@@ -57,5 +59,65 @@ describe("migrations", () => {
     expect(() =>
       db.exec("INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_2', 'ws_demo', 'Two', 'prj-launch')"),
     ).toThrow(/UNIQUE/);
+  });
+
+  // Users created before emails were lowercased: a migration must never fail on them, nor lose one.
+  const caseDuplicates = `
+    INSERT INTO users (id, email, created_at) VALUES
+      ('usr_bob_old', 'Bob@Example.com', '2026-01-01 00:00:00'),
+      ('usr_bob_new', 'bob@example.com', '2026-02-01 00:00:00'),
+      ('usr_carol', 'CAROL@example.com', '2026-01-01 00:00:00'),
+      ('usr_dan_b', 'DAN@example.com', '2026-01-01 00:00:00'),
+      ('usr_dan_a', 'Dan@example.com', '2026-01-01 00:00:00');
+  `;
+  const afterLowercase = [
+    { id: "usr_bob_new", email: "bob@example.com" },
+    { id: "usr_bob_old", email: "Bob@Example.com#duplicate-usr_bob_old" },
+    { id: "usr_carol", email: "carol@example.com" },
+    { id: "usr_dan_a", email: "dan@example.com" },
+    { id: "usr_dan_b", email: "DAN@example.com#duplicate-usr_dan_b" },
+  ];
+
+  it("lowercases emails on D1, keeping users that differ only by case apart, and indexes lower(email)", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON;");
+    const index = files.indexOf("0037_users_email_lower.sql");
+    for (const file of files.slice(0, index)) {
+      db.exec("BEGIN;");
+      run(db, file);
+      db.exec("COMMIT;");
+    }
+    db.exec(caseDuplicates);
+    db.exec("BEGIN;");
+    run(db, files[index] ?? "");
+    db.exec("COMMIT;");
+    expect(
+      db
+        .prepare(
+          "SELECT id, email FROM users WHERE id IN ('usr_bob_old', 'usr_bob_new', 'usr_carol', 'usr_dan_a', 'usr_dan_b') ORDER BY id",
+        )
+        .all(),
+    ).toEqual(afterLowercase.map((row) => expect.objectContaining(row)));
+    expect(() => db.exec("INSERT INTO users (id, email) VALUES ('usr_x', 'BOB@example.com')")).toThrow(/UNIQUE/);
+  });
+
+  it("lowercases emails on PostgreSQL the same way", { timeout: 30_000 }, async () => {
+    const dir = new URL("../migrations-postgres/", import.meta.url);
+    const postgresFiles = readdirSync(dir)
+      .filter((name) => name.endsWith(".sql"))
+      .sort();
+    const index = postgresFiles.indexOf("0029_users_email_lower.sql");
+    const pg = new PGlite();
+    closeWhenDone(pg);
+    for (const file of postgresFiles.slice(0, index)) await pg.exec(readFileSync(new URL(file, dir), "utf8"));
+    await pg.exec(caseDuplicates);
+    await pg.exec(readFileSync(new URL(postgresFiles[index] ?? "", dir), "utf8"));
+    const { rows } = await pg.query(
+      "SELECT id, email FROM users WHERE id IN ('usr_bob_old', 'usr_bob_new', 'usr_carol', 'usr_dan_a', 'usr_dan_b') ORDER BY id",
+    );
+    expect(rows).toEqual(afterLowercase);
+    await expect(pg.exec("INSERT INTO users (id, email) VALUES ('usr_x', 'BOB@example.com')")).rejects.toThrow(
+      /users_email_lower/,
+    );
   });
 });

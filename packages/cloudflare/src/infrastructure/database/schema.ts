@@ -1049,6 +1049,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0036_automation_overdue_checks.sql",
-  postgres: "0028_automation_overdue_checks.sql",
+  sqlite: "0037_users_email_lower.sql",
+  postgres: "0029_users_email_lower.sql",
 } as const;

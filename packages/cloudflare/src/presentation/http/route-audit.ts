@@ -1,6 +1,7 @@
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { createD1AuditLog } from "../../infrastructure/database/repositories/audit-log-repository";
 import { database, hasDatabase } from "../../infrastructure/database/database";
+import { asCallerError } from "../../infrastructure/database/constraint-errors";
 import { instanceSettings } from "../../infrastructure/database/repositories/instance-settings-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { ApiRoute, RequestAccess } from "./access-control";
@@ -208,7 +209,9 @@ export async function withAudit(call: Call, run: () => Promise<Response>): Promi
     const result = await jsonOf(response);
     await record(response.ok ? "success" : "failure", result, response.ok ? undefined : String(result.error));
     return response;
-  } catch (error) {
+  } catch (caught) {
+    // A write the database refused (a unique key, ...): audited and answered as a 409/400 (constraint-errors.ts).
+    const error = asCallerError(caught);
     await record("failure", {}, error instanceof ApplicationError ? error.code : "internal_error");
     throw error;
   }

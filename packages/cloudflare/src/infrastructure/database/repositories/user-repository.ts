@@ -18,9 +18,14 @@ export function createD1UserRepository(env: Env): UserRepository {
       if (!hasDatabase(env)) return input;
       const now = sqlNow();
       // Found by email: a user created earlier (seed data, older ids) keeps its id and name. The name is set when the
-      // user is created; after that it is theirs to change (Access may not send one).
+      // user is created; after that it is theirs to change (Access may not send one). Whatever its case: one stored
+      // before emails were lowercased (or restored from an older backup) is the same user (users_email_lower).
       const find = () =>
-        db().selectFrom("users").select(["id", "email", "name"]).where("email", "=", input.email).executeTakeFirst();
+        db()
+          .selectFrom("users")
+          .select(["id", "email", "name"])
+          .where((eb) => eb(eb.fn("lower", ["email"]), "=", input.email.toLowerCase()))
+          .executeTakeFirst();
       let stored = await find();
       if (stored) {
         await db()
