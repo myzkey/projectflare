@@ -1,4 +1,13 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { attachmentJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof attachmentJa, "pt-BR">;
+export default {
+  title: "Mídia",
+  mediaFile: "Arquivo de imagem ou vídeo",
+  upload: "Enviar mídia",
+  empty: "Nenhuma mídia ainda.",
+  insert: "Inserir",
+  attach: "Anexar imagem ou vídeo",
+  dropToComment: "Solte para anexar a um comentário",
+  copyMarkdown: "Copiar Markdown",
+} satisfies LocaleTranslation<typeof attachmentJa, "pt-BR">;

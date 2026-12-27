@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageTaskTemplatesJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "pt-BR">;
+export default {
+  title: "Modelos",
+  description:
+    "Valores iniciais para tarefas que você cria com frequência. Escolhidos no topo do formulário de nova tarefa, eles preenchem o título, a descrição, a prioridade, a categoria e as etiquetas.",
+  empty: "Nenhum modelo ainda.",
+  add: "Adicionar modelo",
+  edit: "Editar {{name}}",
+  editTitle: "Editar modelo",
+  newTitle: "Novo modelo",
+  fromTaskTitle: "Salvar como modelo",
+  name: "Nome do modelo",
+  namePlaceholder: "ex.: Relatório de bug",
+  taskTitle: "Título inicial da tarefa",
+  descriptionField: "Descrição",
+  priority: "Prioridade",
+  noPriority: "Não definida",
+  category: "Categoria",
+  noCategory: "Não definida",
+  tags: "Etiquetas",
+  save: "Salvar",
+  saved: "Modelo “{{name}}” salvo",
+  moveUp: "Mover {{name}} para cima",
+  moveDown: "Mover {{name}} para baixo",
+  drag: "Arraste {{name}} para reordenar",
+  remove: "Excluir {{name}}",
+  removeConfirm: "Pressione novamente para excluir. As tarefas criadas a partir dele não mudam.",
+  readOnly: "Somente editores e acima podem alterar modelos.",
+  summary: {
+    priority: "Prioridade: {{value}}",
+    category: "Categoria: {{value}}",
+    tags: "Etiquetas: {{value}}",
+  },
+  errors: {
+    template_name_required: "Informe um nome para o modelo.",
+    template_name_too_long: "Use no máximo 60 caracteres no nome do modelo.",
+    template_title_too_long: "Use no máximo 200 caracteres no título da tarefa.",
+    template_too_many_tags: "Até 20 etiquetas.",
+    template_tag_too_long: "Use no máximo 50 caracteres em cada etiqueta.",
+    category_not_found: "Essa categoria não existe mais.",
+    failed: "Não foi possível salvar.",
+  },
+} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "pt-BR">;

@@ -1,4 +1,37 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { overviewJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof overviewJa, "pt-BR">;
+export default {
+  overdue: "Atrasada",
+  daysLeft: "{{date}} · faltam {{count}} dias",
+  dueToday: "{{date}} · hoje",
+  milestones: "Marcos",
+  openMilestoneTasks: "Mostrar as tarefas",
+  toGantt: "Gantt",
+  byStatus: "Por status",
+  byMember: "Por membro",
+  member: "Membro",
+  openTasks: "Abertas",
+  share: "Parcela das abertas",
+  unassigned: "Sem responsável",
+  noTasks: "Nenhuma tarefa ainda.",
+  about: "Sobre este projeto",
+  period: "Datas",
+  members: "Membros",
+  noDescription: "Nenhuma descrição ainda.",
+  dueSoon: "Prazo próximo",
+  emptyDueSoon: "Nada atrasado nem com prazo próximo.",
+  flowMetrics: "Métricas de fluxo",
+  noMilestones: "Nenhum marco ainda.",
+  noMilestonesHint: "Transforme lançamentos e outros pontos em marcos para ver aqui o andamento deles.",
+  setMilestones: "Definir marcos",
+  editLayout: "Editar layout",
+  arrangeHelp:
+    "Arraste os cartões ou use as setas para reordená-los, e o olho para ocultar um. O layout é só seu e vale para todos os projetos.",
+  resetLayout: "Redefinir",
+  doneEditing: "Concluir",
+  moveUp: "Mover para cima",
+  moveDown: "Mover para baixo",
+  hide: "Ocultar",
+  show: "Mostrar",
+} satisfies LocaleTranslation<typeof overviewJa, "pt-BR">;
