@@ -1,17 +1,18 @@
 /**
  * Starts automation runs: for a queue message, a retry of a failed run, stalled runs and overdue tasks (the cron).
- * The rules themselves are evaluated in core (`evaluateAutomationsUseCase`), with the ports from `task-flow`.
- *
- * Delivery: a Queue message per change when the queue is bound (retried on failure), inline otherwise.
+ * What runs, and which run may be retried or ends, is decided in core (`evaluateAutomationsUseCase`,
+ * `usecases/manage-automations`); this builds their ports and decides how evaluations are delivered: a Queue
+ * message per change when the queue is bound (retried on failure), inline otherwise, within a time budget.
  */
 import { evaluateAutomationsUseCase } from "@projectflare/core/application/usecases/run-automations";
 import {
-  type AutomationTriggerInput,
-  automationBudgetRetentionDays,
-  overdueScanLimits,
-  stalledRunLimits,
-} from "@projectflare/core/domain/automation";
-import { ApplicationError } from "@projectflare/core/domain/errors";
+  deleteOldAutomationBudgetsUseCase,
+  resumeStalledAutomationsUseCase,
+  retryAutomationRunUseCase,
+  runOverdueAutomationsUseCase,
+} from "@projectflare/core/application/usecases/manage-automations";
+import { overdueScanLimits, stalledRunLimits } from "@projectflare/core/domain/automation";
+import type { AutomationDispatch } from "@projectflare/core/ports/automation";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { createD1AutomationRepository } from "../../infrastructure/database/repositories/automation-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
@@ -23,27 +24,44 @@ export async function evaluateAutomations(env: Env, message: AutomationQueueMess
   await evaluateAutomationsUseCase(message, automationPorts(env));
 }
 
+/** A queue takes at most 100 messages a batch. */
+const queueBatchSize = 100;
+
+/**
+ * The queue when it is bound; otherwise evaluations run here, until `budgetMs` has passed since the first one was
+ * asked for (the rest waits for the next pass). A failed inline evaluation is recorded by its run, and logged.
+ */
+function automationDispatch(env: Env, budgetMs: number): AutomationDispatch {
+  const queue = env.PROJECTFLARE_QUEUE;
+  if (queue) {
+    return {
+      kind: "queue",
+      batchSize: queueBatchSize,
+      send: async (message) => void (await queue.send(message)),
+      sendBatch: async (messages) => void (await queue.sendBatch(messages.map((body) => ({ body })))),
+    };
+  }
+  let deadline: number | null = null;
+  return {
+    kind: "inline",
+    hasTime() {
+      deadline ??= Date.now() + budgetMs;
+      return Date.now() < deadline;
+    },
+    evaluate: (message) => evaluateAutomations(env, message).catch((error: unknown) => console.error(error)),
+  };
+}
+
 /**
  * Runs a failed run again, from its saved message, for its rule only: the actions that finished are skipped
  * (records per action, idempotency keys). Queued when the queue is bound; inline otherwise, its result read back.
  */
 export async function retryAutomationRun(env: Env, projectId: string, runId: string) {
   const automations = createD1AutomationRepository(env);
-  const run = await automations.findRun(projectId, runId);
-  if (!run) throw new ApplicationError("automation_run_not_found", 404);
-  if (run.status !== "failed") throw new ApplicationError("automation_run_not_failed", 409);
-  // A run from before messages were saved cannot be started again.
-  if (!run.message) throw new ApplicationError("automation_run_not_retryable", 409);
-  const rule = (await automations.listRules(projectId, true)).find((candidate) => candidate.id === run.ruleId);
-  if (!rule) throw new ApplicationError("automation_rule_disabled", 409);
-  const message: AutomationQueueMessage = { ...run.message, ruleId: run.ruleId };
-  if (env.PROJECTFLARE_QUEUE) {
-    await env.PROJECTFLARE_QUEUE.send(message);
-    return { queued: true, status: run.status };
-  }
-  // Failed again: the run records it, and the answer says so.
-  await evaluateAutomations(env, message).catch((error: unknown) => console.error(error));
-  return { queued: false, status: (await automations.findRun(projectId, runId))?.status ?? run.status };
+  return retryAutomationRunUseCase(
+    { projectId, runId },
+    { runs: automations, rules: automations, dispatch: automationDispatch(env, Number.POSITIVE_INFINITY) },
+  );
 }
 
 /** Stalled-run recovery's limits (core). */
@@ -61,34 +79,24 @@ export const inlineCronBudgetMs = 3 * 60 * 1000;
  */
 export async function resumeStalledAutomations(env: Env, now = new Date(), budgetMs = inlineCronBudgetMs) {
   if (!hasDatabase(env)) return;
-  const automations = createD1AutomationRepository(env);
-  await automations.finishDeadStalledRuns(now.toISOString(), stalledRunLimits.attempts);
-  const deadline = Date.now() + budgetMs;
-  for (const message of await automations.listStalledRuns(now.toISOString(), stalledRunLimits.perPass)) {
-    if (env.PROJECTFLARE_QUEUE) await env.PROJECTFLARE_QUEUE.send(message);
-    else {
-      if (Date.now() >= deadline) return;
-      await evaluateAutomations(env, message).catch((error: unknown) => console.error(error));
-    }
-  }
+  await resumeStalledAutomationsUseCase(
+    { now: now.toISOString() },
+    { runs: createD1AutomationRepository(env), dispatch: automationDispatch(env, budgetMs) },
+  );
 }
 
 /** Cron: deletes the automation budgets of chains that ended long ago (docs/limits.md). */
 export async function deleteOldAutomationBudgets(env: Env, now = new Date()) {
   if (!hasDatabase(env)) return;
-  await createD1AutomationRepository(env).deleteBudgetsBefore(
-    new Date(now.getTime() - automationBudgetRetentionDays * 24 * 60 * 60 * 1000),
-  );
+  await deleteOldAutomationBudgetsUseCase({ now }, createD1AutomationRepository(env));
 }
 
 /** The overdue scan's limits per pass (core). */
 export { overdueScanLimits };
 
 /**
- * Cron: evaluates overdue rules for open tasks past their due date. Each task is sent once per due date (and again
- * only if it changes, or an overdue rule of its project is saved): `automation_overdue_checks` records it, and the
- * runs record each rule's result. One pass is bounded (`overdueScanLimits`, and without a queue a time budget),
- * and projects take turns, so one project with many overdue tasks cannot hold up the others.
+ * Cron: evaluates overdue rules for open tasks past their due date (core `overdueTaskCriteria`), each once per due
+ * date. One pass is bounded (`overdueScanLimits`, and without a queue a time budget), and projects take turns.
  */
 export async function runOverdueAutomations(
   env: Env,
@@ -96,31 +104,12 @@ export async function runOverdueAutomations(
   options: { limits?: { perPass: number; perProject: number }; budgetMs?: number } = {},
 ) {
   if (!hasDatabase(env)) return;
-  const automations = createD1AutomationRepository(env);
-  const today = now.toISOString().slice(0, 10);
-  const queue = env.PROJECTFLARE_QUEUE;
-  const limits = options.limits ?? (queue ? overdueScanLimits.queued : overdueScanLimits.inline);
-  const tasks = await automations.listOverdueTasks(today, limits);
-  const message = (task: (typeof tasks)[number]): AutomationQueueMessage => ({
-    type: "automation.evaluate",
-    projectId: task.project_id,
-    taskId: task.id,
-    trigger: { kind: "overdue", dueOn: task.due_on } satisfies AutomationTriggerInput,
-  });
-  if (queue) {
-    // A queue takes at most 100 messages a batch; each batch is recorded once it is sent.
-    for (let start = 0; start < tasks.length; start += 100) {
-      const batch = tasks.slice(start, start + 100);
-      await queue.sendBatch(batch.map((task) => ({ body: message(task) })));
-      await automations.markOverdueChecked(batch, new Date().toISOString());
-    }
-    return;
-  }
-  const deadline = Date.now() + (options.budgetMs ?? inlineCronBudgetMs);
-  for (const task of tasks) {
-    if (Date.now() >= deadline) return;
-    // Recorded before it runs: a pass stopped during it leaves the run stalled, and stalled-run recovery goes on.
-    await automations.markOverdueChecked([task], new Date().toISOString());
-    await evaluateAutomations(env, message(task)).catch((error: unknown) => console.error(error));
-  }
+  await runOverdueAutomationsUseCase(
+    { now, limits: options.limits },
+    {
+      overdue: createD1AutomationRepository(env),
+      dispatch: automationDispatch(env, options.budgetMs ?? inlineCronBudgetMs),
+      clock: { now: () => new Date().toISOString() },
+    },
+  );
 }

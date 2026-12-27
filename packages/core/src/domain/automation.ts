@@ -47,6 +47,98 @@ export const overdueScanLimits = {
   inline: { perPass: 100, perProject: 20 },
 } as const;
 
+/** The time before which automation budgets are deleted: their chains ended long ago. */
+export function automationBudgetsExpireBefore(now: Date): Date {
+  return new Date(now.getTime() - automationBudgetRetentionDays * 24 * 60 * 60 * 1000);
+}
+
+/** The errors a stalled run that can never go on ends with (shown in Recent runs). */
+export const stalledRunErrors = {
+  ruleDisabled: "automation_rule_disabled: the rule was turned off before the run finished",
+  tooManyStops: (attempts: number) =>
+    `automation_run_stalled: its worker stopped ${attempts} times; retry it from Recent runs`,
+  unreadable: "automation_run_unreadable: its saved message cannot be read",
+} as const;
+
+/**
+ * How a stalled run (running, its lease run out) that can never go on ends, so it does not hold up the others; null
+ * when it can go on (its message is sent again). In this order: its rule was turned off (skipped), its worker stopped
+ * `stalledRunLimits.attempts` times (failed, it can still be retried), its saved message cannot be read (failed).
+ * A run whose rule is gone (`ruleEnabled` null) is not "turned off".
+ */
+export function deadStalledRunEnd(
+  run: { ruleEnabled: boolean | null; attempts: number; messageUnreadable: boolean },
+  maxAttempts: number = stalledRunLimits.attempts,
+): { status: "failed" | "skipped"; error: string } | null {
+  if (run.ruleEnabled === false) return { status: "skipped", error: stalledRunErrors.ruleDisabled };
+  if (run.attempts >= maxAttempts) return { status: "failed", error: stalledRunErrors.tooManyStops(maxAttempts) };
+  if (run.messageUnreadable) return { status: "failed", error: stalledRunErrors.unreadable };
+  return null;
+}
+
+/** A task the overdue scan sends, with what its record (`markOverdueChecked`) keeps. */
+export type OverdueTask = { id: string; project_id: string; due_on: string; updated_at: string };
+
+/** One pass of the overdue scan: the day it is (UTC, YYYY-MM-DD) and how many tasks it takes. */
+export type OverdueScan = { today: string; perPass: number; perProject: number };
+
+/**
+ * Which tasks the overdue scan takes, and in what order: the specification the repository's query implements
+ * (`isOverdueCandidate` and `overdueInTurns` say the same for a list in memory).
+ * - only projects with an enabled rule whose trigger is `trigger`;
+ * - tasks with a due date before today, whose status is neither done nor archived;
+ * - not sent yet for their due date and last change (a record with the same `due_on` and `updated_at`);
+ * - at most `perProject` of each project and `perPass` in all, taken in turns: every project's first (by due date,
+ *   then id), then every project's second, and so on, so one project with many cannot hold up the others.
+ */
+export const overdueTaskCriteria = {
+  trigger: "task.overdue",
+  order: ["due_on", "id"],
+  sentOncePer: ["due_on", "updated_at"],
+} as const satisfies { trigger: AutomationTrigger["type"]; order: string[]; sentOncePer: string[] };
+
+/** The scan for a pass at `now`: with a queue it takes more than when it evaluates inline. */
+export function overdueScanFor(
+  now: Date,
+  queued: boolean,
+  limits?: { perPass: number; perProject: number },
+): OverdueScan {
+  const taken = limits ?? (queued ? overdueScanLimits.queued : overdueScanLimits.inline);
+  return { today: now.toISOString().slice(0, 10), perPass: taken.perPass, perProject: taken.perProject };
+}
+
+/** Whether a task is one the scan takes (`overdueTaskCriteria`), given its status and its record, if any. */
+export function isOverdueCandidate(
+  task: { due_on: string | null; updated_at: string; is_done: boolean; is_archived: boolean },
+  checked: { due_on: string; task_updated_at: string } | null,
+  today: string,
+): boolean {
+  if (task.due_on === null || task.due_on >= today || task.is_done || task.is_archived) return false;
+  return !(checked && checked.due_on === task.due_on && checked.task_updated_at === task.updated_at);
+}
+
+/** The candidates of a scan in the order it takes them, within its limits (`overdueTaskCriteria`). */
+export function overdueInTurns<T extends { id: string; project_id: string; due_on: string }>(
+  candidates: T[],
+  limits: { perPass: number; perProject: number },
+): T[] {
+  const byDue = (a: T, b: T) => compare(a.due_on, b.due_on) || compare(a.id, b.id);
+  const turns = new Map<string, number>();
+  const ranked = [...candidates].sort((a, b) => compare(a.project_id, b.project_id) || byDue(a, b));
+  return ranked
+    .map((task) => {
+      const turn = (turns.get(task.project_id) ?? 0) + 1;
+      turns.set(task.project_id, turn);
+      return { task, turn };
+    })
+    .filter((entry) => entry.turn <= limits.perProject)
+    .sort((a, b) => a.turn - b.turn || byDue(a.task, b.task))
+    .slice(0, limits.perPass)
+    .map((entry) => entry.task);
+}
+
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 export type AutomationTrigger =
   | { type: "task.created" }
   | { type: "task.status_changed"; from?: string; to?: string }

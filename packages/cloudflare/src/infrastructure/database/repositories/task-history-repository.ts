@@ -1,5 +1,6 @@
 import type { TaskEvent } from "@projectflare/core/domain/task-history";
-import type { AutomationRuleRepository, TaskHistoryRepository } from "@projectflare/core/ports/task-history";
+import type { AutomationRuleRepository } from "@projectflare/core/ports/automation";
+import type { TaskHistoryRepository } from "@projectflare/core/ports/task-history";
 import { maxTasksPerProject } from "@projectflare/core/domain/task-input";
 import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase } from "../database";
@@ -128,8 +129,13 @@ export function createD1AutomationRuleRepository(env: Env): AutomationRuleReposi
   const automations = createD1AutomationRepository(env);
   return {
     listRules: automations.listRules,
-    saveRule: automations.saveRule,
+    countRules: automations.countRules,
+    snapshotRule: automations.snapshotRule,
+    insertRule: automations.insertRule,
+    updateRule: automations.updateRule,
+    restoreRule: automations.restoreRule,
     deleteRule: automations.deleteRule,
+    resetOverdueChecks: automations.resetOverdueChecks,
     async isAssignable(projectId, userId) {
       if (!hasDatabase(env)) return false;
       const { db } = database(env);

@@ -1,11 +1,10 @@
-import type { AutomationAction, AutomationRule } from "../domain/automation";
 import type { CalendarDate, Name } from "../domain/values";
 import type { TaskEvent } from "../domain/task-history";
+import type { AutomationRunRepository } from "./automation";
 import type { InboxUseCasePorts } from "./inbox";
 import type { MemberRepository } from "./members";
 import type { NotificationUseCasePorts } from "./notifications";
 import type { PluginUseCasePorts } from "./plugins";
-import type { AutomationQueueMessage } from "./queue";
 import type { TaskCollaborationUseCasePorts } from "./task-collaboration";
 import type { TaskCreateInput, TaskUpdateInput, TaskUseCasePorts } from "./tasks";
 
@@ -68,62 +67,6 @@ export type CommentFlowPorts = TaskCollaborationUseCasePorts & {
   /** Where a new comment is announced (inboxes, the project's channels); null where nothing is (the demo). */
   notify: { inbox: InboxUseCasePorts; project: NotificationUseCasePorts } | null;
   log: { error(error: unknown): void };
-};
-
-/** A rule's run for one trigger, as stored: its attempt number and the actions it runs (null: the rule's). */
-export type AutomationRun = { id: string; attempts: number; actions: AutomationAction[] | null };
-
-export type AutomationRunRepository = {
-  hasEnabledRules(projectId: string): Promise<boolean>;
-  listRules(projectId: string, onlyEnabled?: boolean): Promise<AutomationRule[]>;
-  resumeRun(input: {
-    ruleId: string;
-    triggerKey: string;
-    now: string;
-    leaseExpiresAt: string;
-  }): Promise<AutomationRun | null>;
-  claimRun(input: {
-    ruleId: string;
-    projectId: string;
-    taskId: string;
-    triggerKey: string;
-    now: string;
-    leaseExpiresAt: string;
-    actions: AutomationAction[];
-    message: AutomationQueueMessage;
-  }): Promise<AutomationRun | null>;
-  finishedActions(runId: string): Promise<Set<number>>;
-  finishAction(runId: string, actionIndex: number, now: string): Promise<void>;
-  finishRun(
-    runId: string,
-    attempt: number,
-    status: "succeeded" | "failed" | "skipped",
-    error: string | null,
-    now: string,
-  ): Promise<void>;
-  /**
-   * Ends the run for (rule, trigger) if it stalled (running, lease run out) and cannot go on: its rule is off or
-   * gone, or its task is gone or moved. A run held under a lease is left alone.
-   */
-  finishStalledRun(input: {
-    ruleId: string;
-    triggerKey: string;
-    status: "failed" | "skipped";
-    error: string;
-    now: string;
-  }): Promise<void>;
-  /** Whether any of these budgets (`automationBudgetsFor`) was used up: no more runs start for them. */
-  budgetSpent(keys: string[]): Promise<boolean>;
-  /**
-   * Counts `amount` actions against every budget, all or none. Null when they fit; otherwise the budget they do
-   * not fit in, which is then marked used up.
-   */
-  reserveBudget(input: {
-    projectId: string;
-    budgets: { key: string; max: number }[];
-    amount: number;
-    now: string;
-  }): Promise<{ key: string; max: number } | null>;
 };
 
 export type AutomationPorts = {

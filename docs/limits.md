@@ -219,8 +219,8 @@ what a project uses.
 | `cascadingRules` | 10  | rules that are on and also react to changes made by automations (`cascade`) |
 | `actionsPerRule` | 10  | the actions of one rule                                                     |
 
-- Checked in the repository that writes rules (`saveRule`), so every way a rule is saved gets the same check; counted
-  again after the write, and undone if concurrent saves passed together.
+- Checked in core where every rule is stored (`saveAutomationRule`, `usecases/manage-automations.ts`), whatever the
+  database; counted again after the write, and undone if concurrent saves passed together.
 - The answer is `409 { "error": "automation_limit_reached", "limit": "enabledRules", "max": 50 }`.
 - Only turning a rule on (or making it cascade) is refused: rules that are off are not counted, and a rule that is
   already counted can still be edited, turned off or deleted. A project that has more (from before the limits, or a

@@ -5,8 +5,10 @@ import type { Task, TaskStatusDefinition } from "../../domain/task";
 import { maxStatusChanges, projectFlowMetrics, type StatusChange } from "../../domain/task-metrics";
 import { mergeTaskTimeline, type TaskTimelineItem } from "../../domain/task-timeline";
 import type { TaskCollaborationRepository } from "../../ports/task-collaboration";
-import type { AutomationRuleRepository, StatusChangeBound, TaskHistoryRepository } from "../../ports/task-history";
+import type { AutomationRuleRepository } from "../../ports/automation";
+import type { StatusChangeBound, TaskHistoryRepository } from "../../ports/task-history";
 import type { Clock } from "../../ports/clock";
+import { saveAutomationRule } from "./manage-automations";
 
 const maxMetricsDays = 365;
 
@@ -104,7 +106,7 @@ export async function saveAutomationRuleUseCase(
     ...validateAutomationRule(input.body),
   };
   await checkRuleTargets(rule, ports.rules);
-  const saved = await ports.rules.saveRule(rule, input.userId, input.ruleId === null, ports.clock.now());
+  const saved = await saveAutomationRule(rule, input.userId, input.ruleId === null, ports.rules, ports.clock.now());
   if (!saved) throw new ApplicationError("automation_rule_not_found", 404);
   return rule;
 }
