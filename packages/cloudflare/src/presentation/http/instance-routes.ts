@@ -9,7 +9,7 @@ import {
 } from "@projectflare/core/application/usecases/manage-instance";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { type Env, isManagedMode } from "../../infrastructure/cloudflare/env";
-import { createInstanceSettingsRepository } from "../../infrastructure/database/repositories/instance-settings-repository";
+import { createInstanceSettingsRepository } from "../../infrastructure/adapters";
 import type { RouteHandlers } from "./api-route";
 import { readJsonObject } from "./request-body";
 import { json } from "./responses";

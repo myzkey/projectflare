@@ -1,7 +1,7 @@
 import { checkRecurrenceRule, type Recurrence, type RecurrenceRun } from "@projectflare/core/domain/recurrence";
 import type { RecurrenceRepository, RecurrenceUseCasePorts } from "@projectflare/core/ports/recurrences";
 import { sql } from "kysely";
-import { database, hasDatabase, sqlList } from "../database";
+import { database, sqlList } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1MemberRepository } from "./member-repository";
 import { createTaskTemplateRepository } from "./task-template-repository";
@@ -11,7 +11,7 @@ export function createRecurrenceUseCasePorts(env: Env): RecurrenceUseCasePorts {
   return {
     recurrences: createRecurrenceRepository(env),
     templates: createTaskTemplateRepository(env),
-    members: hasDatabase(env) ? createD1MemberRepository(env) : null,
+    members: createD1MemberRepository(env),
     ids: { create: () => crypto.randomUUID() },
     clock: systemClock,
   };
@@ -72,7 +72,6 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
 
   return {
     async list(projectId) {
-      if (!hasDatabase(env)) return [];
       const { db, dialect } = sqlDb();
       const rows = (await select()
         .where("r.project_id", "=", projectId)
@@ -106,12 +105,10 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
       return rows.map((row) => ({ ...recurrenceFromRow(row), last_run: latest.get(row.id) ?? null }));
     },
     async findById(id) {
-      if (!hasDatabase(env)) return null;
       const row = (await select().where("r.id", "=", id).executeTakeFirst()) as Row | undefined;
       return row ? recurrenceFromRow(row) : null;
     },
     async create(recurrence) {
-      if (!hasDatabase(env)) return;
       await sqlDb()
         .db.insertInto("task_recurrences")
         .values({
@@ -137,7 +134,6 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
         .execute();
     },
     async update(id, fields, now) {
-      if (!hasDatabase(env)) return;
       const { rule, start_on_occurrence, skip_if_open, ...rest } = fields;
       await sqlDb()
         .db.updateTable("task_recurrences")
@@ -152,7 +148,6 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
         .execute();
     },
     async delete(id) {
-      if (!hasDatabase(env)) return;
       const { db, batch } = sqlDb();
       // Runs go with it (the foreign key cascades on PostgreSQL; D1 is told too).
       await batch([
@@ -161,7 +156,6 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
       ]);
     },
     async pause(id, reason, now) {
-      if (!hasDatabase(env)) return;
       await sqlDb()
         .db.updateTable("task_recurrences")
         .set({ paused_at: now, paused_reason: reason, updated_at: now })
@@ -169,7 +163,6 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
         .execute();
     },
     async resume(id, nextRunAt, now) {
-      if (!hasDatabase(env)) return;
       await sqlDb()
         .db.updateTable("task_recurrences")
         .set({ paused_at: null, paused_reason: null, next_run_at: nextRunAt, updated_at: now })
@@ -177,7 +170,6 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
         .execute();
     },
     async pauseForTemplate(templateId, reason, now) {
-      if (!hasDatabase(env)) return;
       await sqlDb()
         .db.updateTable("task_recurrences")
         .set({ paused_at: now, paused_reason: reason, updated_at: now })
@@ -186,7 +178,6 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
         .execute();
     },
     async listRuns(recurrenceId, limit) {
-      if (!hasDatabase(env)) return [];
       const rows = await sqlDb()
         .db.selectFrom("task_recurrence_runs")
         .selectAll()
@@ -197,7 +188,6 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
       return rows.map(runFromRow);
     },
     async count(projectId) {
-      if (!hasDatabase(env)) return 0;
       const row = await sqlDb()
         .db.selectFrom("task_recurrences")
         .select((eb) => eb.fn.countAll<number | string>().as("n"))
@@ -206,7 +196,6 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
       return Number(row?.n ?? 0);
     },
     async listDue(now, limit, perProject) {
-      if (!hasDatabase(env)) return [];
       const { db } = sqlDb();
       const due = db
         .selectFrom("task_recurrences")
@@ -229,7 +218,6 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
       return rows.map(recurrenceFromRow);
     },
     async milestoneExists(projectId, milestoneId) {
-      if (!hasDatabase(env)) return false;
       const row = await sqlDb()
         .db.selectFrom("task_milestones")
         .select("id")
@@ -333,7 +321,6 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
       return row?.task_id ?? null;
     },
     async findByTask(taskId) {
-      if (!hasDatabase(env)) return null;
       const row = await sqlDb()
         .db.selectFrom("task_recurrence_runs as run")
         .innerJoin("task_recurrences as r", "r.id", "run.recurrence_id")

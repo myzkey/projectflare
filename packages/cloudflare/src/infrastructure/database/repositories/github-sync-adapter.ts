@@ -8,7 +8,7 @@ import type {
 } from "@projectflare/core/ports/github-sync";
 import type { Clock } from "@projectflare/core/ports/clock";
 import type { WebhookEventRepository } from "@projectflare/core/ports/webhook-events";
-import { database, hasDatabase, sqlTimestamp } from "../database";
+import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 import { findProjectIdForGitHubRepository } from "./github-repository";
@@ -48,7 +48,6 @@ export function createGitHubSyncPorts(
     issueLinks: createGitHubIssueLinks(env),
     comments: {
       createGitHubComment: async (input) => {
-        if (!hasDatabase(env)) return false;
         const at = sqlTimestamp(clock.now());
         const row = await database(env)
           .db.insertInto("task_comments")
@@ -68,7 +67,6 @@ export function createGitHubSyncPorts(
         return Boolean(row);
       },
       updateGitHubComment: async (input) => {
-        if (!hasDatabase(env)) return;
         await database(env)
           .db.updateTable("task_comments")
           .set({ body: input.body, updated_at: sqlTimestamp(clock.now()) })
@@ -77,7 +75,6 @@ export function createGitHubSyncPorts(
           .execute();
       },
       deleteGitHubComment: async (input) => {
-        if (!hasDatabase(env)) return;
         await database(env)
           .db.deleteFrom("task_comments")
           .where("task_id", "=", input.taskId)
@@ -95,7 +92,6 @@ function createGitHubIssueLinks(env: Env): GitHubSyncPorts["issueLinks"] {
   const db = () => database(env).db;
   return {
     find: async (projectId, issueUrl) => {
-      if (!hasDatabase(env)) return null;
       const row = await db()
         .selectFrom("github_issue_links")
         .select(["task_id", "issue_updated_at", "pull_request_updated_at"])
@@ -111,7 +107,6 @@ function createGitHubIssueLinks(env: Env): GitHubSyncPorts["issueLinks"] {
         : null;
     },
     claim: async (projectId, issueUrl) => {
-      if (!hasDatabase(env)) return true;
       const now = new Date();
       const inserted = await db()
         .insertInto("github_issue_links")
@@ -134,7 +129,6 @@ function createGitHubIssueLinks(env: Env): GitHubSyncPorts["issueLinks"] {
       return Boolean(taken);
     },
     release: async (projectId, issueUrl) => {
-      if (!hasDatabase(env)) return;
       await db()
         .deleteFrom("github_issue_links")
         .where("project_id", "=", projectId)
@@ -143,7 +137,6 @@ function createGitHubIssueLinks(env: Env): GitHubSyncPorts["issueLinks"] {
         .execute();
     },
     link: async (projectId, issueUrl, taskId) => {
-      if (!hasDatabase(env)) return;
       await db()
         .insertInto("github_issue_links")
         .values({ project_id: projectId, issue_url: issueUrl, task_id: taskId, claimed_at: new Date().toISOString() })
@@ -151,7 +144,6 @@ function createGitHubIssueLinks(env: Env): GitHubSyncPorts["issueLinks"] {
         .execute();
     },
     markApplied: async (projectId, issueUrl, kind, updatedAt) => {
-      if (!hasDatabase(env)) return;
       const column = kind === "issue" ? "issue_updated_at" : "pull_request_updated_at";
       await db()
         .updateTable("github_issue_links")
@@ -164,7 +156,7 @@ function createGitHubIssueLinks(env: Env): GitHubSyncPorts["issueLinks"] {
 }
 
 async function listTasksByGitHubIssueUrl(env: Env, issueUrl: string, projectId: string): Promise<GitHubTaskRecord[]> {
-  if (!hasDatabase(env) || !issueUrl) return [];
+  if (!issueUrl) return [];
 
   return (
     database(env)

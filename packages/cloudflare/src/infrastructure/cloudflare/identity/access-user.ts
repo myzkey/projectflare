@@ -1,17 +1,10 @@
 import { signInByEmailUseCase } from "@projectflare/core/application/usecases/sign-in";
-import { createMemberUseCasePorts } from "../../database/repositories/member-repository";
-import { createEmailUserRepository } from "../../database/repositories/user-repository";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import { createD1AuditLog } from "../../database/repositories/audit-log-repository";
-import { hasDatabase } from "../../database/database";
+import { createEmailSignInPorts, findLearnedAccessConfig } from "../../adapters";
 import { accessHalfConfigured, accessMode, type Env, isDevelopmentMode, isManagedMode } from "../env";
-import { findLearnedAccessConfig } from "../../database/repositories/access-settings-repository";
 import { type AccessIdentity, accessJwtConfig, verifyAccessJwt } from "./access-jwt";
-import { emailUserId, newUserId } from "../ids";
 import { signInManaged } from "./managed-user";
 import { warnInvitationsWaiting } from "./invitation-limit";
-import { createInstanceSettingsRepository } from "../../database/repositories/instance-settings-repository";
-import { restoreInProgress } from "../../database/repositories/backup-repository";
 
 export type AccessUser = {
   id: string;
@@ -77,7 +70,8 @@ const identityOf = (verified: AccessIdentity | null): Identity | null =>
  * ACCESS_TEAM_DOMAIN and ACCESS_AUD are set, nobody can sign in (docs/deployment.md).
  */
 async function learnedIdentity(token: string | null, env: Env): Promise<Identity | null> {
-  if (!token || !hasDatabase(env) || accessHalfConfigured(env)) return null;
+  // The demo (no database) has recorded none.
+  if (!token || accessHalfConfigured(env)) return null;
   const learned = await findLearnedAccessConfig(env);
   return learned ? identityOf(await verifyAccessJwt(token, learned)) : null;
 }
@@ -85,7 +79,7 @@ async function learnedIdentity(token: string | null, env: Env): Promise<Identity
 /** As accessMode, counting an Access application learned from the first sign-in. */
 export async function currentAccessMode(env: Env): Promise<ReturnType<typeof accessMode> | "learned"> {
   const mode = accessMode(env);
-  if (mode !== "unconfigured" || !hasDatabase(env) || accessHalfConfigured(env)) return mode;
+  if (mode !== "unconfigured" || accessHalfConfigured(env)) return mode;
   return (await findLearnedAccessConfig(env)) ? "learned" : "unconfigured";
 }
 
@@ -105,21 +99,14 @@ async function signIn(request: Request, env: Env): Promise<AccessUser> {
   const email = accessEmail ?? "local@example.com";
   const fallbackName = identity?.name ?? email.split("@")[0] ?? email;
   const group = identity?.group ?? null;
-  if (!hasDatabase(env)) return { id: await emailUserId(email), email, name: fallbackName, group };
-  // Whether this may write anything (a restore, read-only) is core's decision (sign-in.ts).
+  // Whether this may write anything (a restore, read-only) is core's decision (sign-in.ts). The demo (no database)
+  // records nobody: its users are known by their email's id.
   const { user, invitationsWaiting } = await signInByEmailUseCase(
     { email, name: fallbackName, group },
     accessEmail
       ? { kind: "access", workspaceId: bootstrapWorkspaceId, onlyEmail: env.INITIAL_OWNER_EMAIL?.trim() || null }
       : { kind: "development", workspaceId: bootstrapWorkspaceId },
-    {
-      settings: createInstanceSettingsRepository(env),
-      restores: { inProgress: () => restoreInProgress(env) },
-      users: createEmailUserRepository(env),
-      userIds: { create: newUserId },
-      members: createMemberUseCasePorts(env),
-      audit: createD1AuditLog(env),
-    },
+    createEmailSignInPorts(env),
   );
   if (invitationsWaiting) warnInvitationsWaiting();
   return { ...user, group };

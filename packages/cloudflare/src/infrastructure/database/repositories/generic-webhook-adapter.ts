@@ -5,7 +5,7 @@ import type {
   WebhookEndpointRecord,
 } from "@projectflare/core/ports/generic-webhook";
 import type { Task } from "@projectflare/core/domain/task";
-import { database, hasDatabase } from "../database";
+import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1TaskRepository } from "./task-repository";
 import { createWebhookEventRepository } from "./webhook-event-repository";
@@ -31,7 +31,6 @@ export function createGenericWebhookPorts(
     },
     webhookEndpoints: {
       findById: async (id) => {
-        if (!hasDatabase(env)) return null;
         return (
           ((await database(env)
             .db.selectFrom("webhook_endpoints")
@@ -42,7 +41,6 @@ export function createGenericWebhookPorts(
         );
       },
       listByProjectId: async (projectId) => {
-        if (!hasDatabase(env)) return [];
         return (await database(env)
           .db.selectFrom("webhook_endpoints")
           .selectAll()
@@ -55,7 +53,6 @@ export function createGenericWebhookPorts(
       create: createTask,
       find: (taskId) => createD1TaskRepository(env).findById(taskId),
       createdBy: async (operationId, projectId) => {
-        if (!hasDatabase(env)) return null;
         const row = await database(env)
           .db.selectFrom("task_events")
           .select("task_id")

@@ -4,18 +4,17 @@ import {
   systemUpdateOverviewUseCase,
 } from "@projectflare/core/application/usecases/manage-system-update";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import { createSystemUpdatePorts } from "../../infrastructure/cloudflare/system-update/system-update-ports";
-import { hasDatabase } from "../../infrastructure/database/database";
+import { createSystemUpdatePorts } from "../../infrastructure/adapters";
 import { isManagedMode } from "../../infrastructure/cloudflare/env";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { diagnostics } from "./diagnostics";
 import { json } from "./responses";
 import { readOptionalJsonObject } from "./request-body";
+import { requireStored } from "./request-guards";
 
 function ports({ env }: RouteContext) {
-  // The request is kept in the database for the build to read: no update without one.
-  if (!hasDatabase(env)) throw new ApplicationError("database_required", 503);
-  return createSystemUpdatePorts(env);
+  // The request is kept in the database for the build to read: no update in the demo (503).
+  return requireStored(createSystemUpdatePorts(env));
 }
 
 /** A managed instance is updated by its control plane (docs/provisioning.md), never from the app. */

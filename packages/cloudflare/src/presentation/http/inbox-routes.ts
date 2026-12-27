@@ -5,13 +5,8 @@ import {
   markInboxNotificationUseCase,
 } from "@projectflare/core/application/usecases/manage-inbox";
 import { findTaskByKeyUseCase } from "@projectflare/core/application/usecases/manage-tasks";
-import { ApplicationError } from "@projectflare/core/domain/errors";
-import { createInboxUseCasePorts } from "../../infrastructure/database/repositories/inbox-repository";
-import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
+import { createInboxUseCasePorts, createProjectUseCasePorts, createTaskReadPorts } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
-import { hasDatabase } from "../../infrastructure/database/database";
-import { createProjectUseCasePorts } from "../../infrastructure/database/repositories/project-repository";
-import { demoTasks } from "./demo-data";
 import type { RouteHandlers } from "./api-route";
 import { json } from "./responses";
 import { readOptionalJsonObject } from "./request-body";
@@ -52,20 +47,13 @@ export const inboxRoutes = {
     return json(await markAllInboxReadUseCase(input, createInboxUseCasePorts(env)));
   },
   "PATCH /api/inbox/:notificationId": async ({ request, env, access, params }) => {
-    if (!hasDatabase(env)) throw new ApplicationError("notification_not_found", 404);
     const body = await readOptionalJsonObject<{ read?: unknown }>(request);
     const input = { notificationId: params.notificationId, read: body.read !== false };
     return json(await markInboxNotificationUseCase(input, access, createInboxUseCasePorts(env)));
   },
   "GET /api/workspaces/:workspaceId/tasks/:key": async ({ env, access, params }) => {
-    const key = params.key;
-    if (!hasDatabase(env)) {
-      const task = demoTasks().find((candidate) => candidate.task_key?.toUpperCase() === key.toUpperCase());
-      if (!task) throw new ApplicationError("task_not_found", 404);
-      return json(task);
-    }
-    const input = { workspaceId: params.workspaceId, key };
-    return json(await findTaskByKeyUseCase(input, access, createTaskUseCasePorts(env)));
+    const input = { workspaceId: params.workspaceId, key: params.key };
+    return json(await findTaskByKeyUseCase(input, access, createTaskReadPorts(env)));
   },
 } satisfies RouteHandlers;
 

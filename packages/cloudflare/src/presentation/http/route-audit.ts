@@ -1,12 +1,7 @@
 import { auditedWorkspaceUseCase } from "@projectflare/core/application/usecases/audit-log";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import {
-  createAuditScopesRepository,
-  createD1AuditLog,
-} from "../../infrastructure/database/repositories/audit-log-repository";
-import { hasDatabase } from "../../infrastructure/database/database";
+import { createAuditScopesRepository, createD1AuditLog, instanceStatePorts } from "../../infrastructure/adapters";
 import { asCallerError } from "../../infrastructure/database/constraint-errors";
-import { instanceStatePorts } from "../../infrastructure/database/repositories/instance-settings-repository";
 import { instanceWritableUseCase } from "@projectflare/core/application/usecases/manage-instance";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { ApiRoute, RequestAccess } from "./access-control";
@@ -179,10 +174,12 @@ type Call = {
  */
 export async function withAudit(call: Call, run: () => Promise<Response>): Promise<Response> {
   const rule = audited[call.route];
-  if (!rule || !hasDatabase(call.env)) return run();
+  // The demo (no database) keeps no audit log.
+  const scopes = rule ? createAuditScopesRepository(call.env) : null;
+  if (!rule || !scopes) return run();
   const input = rule.fields ? await jsonOf(call.request) : {};
   // Looked up first: what is being deleted is gone afterwards.
-  const workspaceId = await auditedWorkspaceUseCase(call.params, createAuditScopesRepository(call.env));
+  const workspaceId = await auditedWorkspaceUseCase(call.params, scopes);
   const record = async (outcome: "success" | "failure", result: Record<string, unknown>, error?: string) => {
     const workspace = workspaceId ?? text(result.id);
     if (!workspace || !(await instanceWritableUseCase(instanceStatePorts(call.env)))) return;

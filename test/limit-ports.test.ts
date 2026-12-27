@@ -4,7 +4,7 @@ import { createTask } from "../packages/core/src/domain/task";
 import {
   createInstanceSettingsRepository,
   createUsageRepository,
-} from "../packages/cloudflare/src/infrastructure/database/repositories/instance-settings-repository";
+} from "../packages/cloudflare/src/infrastructure/adapters";
 import {
   createD1TaskRepository,
   createTasksInOrder,

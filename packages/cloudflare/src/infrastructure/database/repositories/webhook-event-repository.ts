@@ -1,6 +1,6 @@
 import type { WebhookEvent, WebhookEventSummary } from "@projectflare/core/domain/webhook";
 import type { WebhookEventRepository } from "@projectflare/core/ports/webhook-events";
-import { database, hasDatabase, sqlTimestamp } from "../database";
+import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 
 /** A webhook event as kept (core's `WebhookEvent`). */
@@ -24,20 +24,17 @@ const columns = [
  * Webhook events (GitHub, generic endpoints), each kept once per sender's id within its source and scope. Only
  * persistence: which status follows which, and when, comes from core (`WebhookEventTransition`), and every time
  * written is one the use case read from its clock (never the database's). Each transition is one
- * conditional UPDATE here, so of two consumers only one takes an event. Without a database nothing is kept.
+ * conditional UPDATE here, so of two consumers only one takes an event.
  */
 export function createWebhookEventRepository(env: Env): WebhookEventRepository {
   const db = () => database(env).db;
   const find = async (id: string) =>
-    !hasDatabase(env)
-      ? null
-      : (((await db().selectFrom("webhook_events").select(columns).where("id", "=", id).executeTakeFirst()) as
-          | WebhookEvent
-          | undefined) ?? null);
+    ((await db().selectFrom("webhook_events").select(columns).where("id", "=", id).executeTakeFirst()) as
+      | WebhookEvent
+      | undefined) ?? null;
   return {
     find,
     async insertOnce(event) {
-      if (!hasDatabase(env)) return { event: null, repeat: false };
       const inserted = await db()
         .insertInto("webhook_events")
         .values({
@@ -66,7 +63,6 @@ export function createWebhookEventRepository(env: Env): WebhookEventRepository {
       return { event: earlier ?? null, repeat: true };
     },
     async transition(id, { set, when }) {
-      if (!hasDatabase(env)) return false;
       let query = db()
         .updateTable("webhook_events")
         .set({
@@ -90,7 +86,6 @@ export function createWebhookEventRepository(env: Env): WebhookEventRepository {
       return Boolean(await query.returning("id").executeTakeFirst());
     },
     async listByProject(projectId, status, limit) {
-      if (!hasDatabase(env)) return [];
       let query = db()
         .selectFrom("webhook_events")
         .select(["id", "source", "event_type", "status", "error", "task_id", "created_at", "processed_at"])
@@ -103,7 +98,6 @@ export function createWebhookEventRepository(env: Env): WebhookEventRepository {
         .execute()) as WebhookEventSummary[];
     },
     async listBySource(projectId, source, limit) {
-      if (!hasDatabase(env)) return [];
       return db()
         .selectFrom("webhook_events")
         .select(["id", "project_id", "source", "event_type", "status", "created_at", "processed_at"])
@@ -115,7 +109,6 @@ export function createWebhookEventRepository(env: Env): WebhookEventRepository {
         .execute();
     },
     async listOldest(filter, limit) {
-      if (!hasDatabase(env)) return [];
       return (await db()
         .selectFrom("webhook_events")
         .select(columns)
@@ -127,7 +120,6 @@ export function createWebhookEventRepository(env: Env): WebhookEventRepository {
         .execute()) as WebhookEvent[];
     },
     async trimEndpoint(endpointId, keep) {
-      if (!hasDatabase(env)) return;
       const oldestKept = await db()
         .selectFrom("webhook_events")
         .select(["created_at", "id"])
@@ -150,7 +142,6 @@ export function createWebhookEventRepository(env: Env): WebhookEventRepository {
         .execute();
     },
     async deleteReceivedBefore(before, statuses) {
-      if (!hasDatabase(env)) return;
       await db()
         .deleteFrom("webhook_events")
         .where("status", "in" in statuses ? "in" : "not in", "in" in statuses ? statuses.in : statuses.notIn)
@@ -158,7 +149,6 @@ export function createWebhookEventRepository(env: Env): WebhookEventRepository {
         .execute();
     },
     async deleteWithoutEndpoint(eventType) {
-      if (!hasDatabase(env)) return;
       await db()
         .deleteFrom("webhook_events")
         .where("event_type", "=", eventType)
@@ -166,7 +156,6 @@ export function createWebhookEventRepository(env: Env): WebhookEventRepository {
         .execute();
     },
     async deleteByEndpoint(endpointId) {
-      if (!hasDatabase(env)) return;
       await db().deleteFrom("webhook_events").where("endpoint_id", "=", endpointId).execute();
     },
   };

@@ -10,7 +10,7 @@ import type {
   WorkspaceMember,
 } from "@projectflare/core/ports/members";
 import type { Kysely } from "kysely";
-import { type Database, database, hasDatabase, sqlNow } from "../database";
+import { type Database, database, sqlNow } from "../database";
 import { openTaskCondition } from "../open-task";
 import { createLimitPorts } from "./instance-settings-repository";
 import type { Env } from "../../cloudflare/env";
@@ -57,9 +57,7 @@ const resourceTables = {
   attachment: "attachments",
 } as const satisfies Record<ProjectResourceKind, keyof Database>;
 
-/** Without a database (demo mode) everybody is the owner of everything, as before members existed. */
 export function createD1MemberRepository(env: Env): MemberRepository {
-  const enabled = hasDatabase(env);
   const db = () => database(env).db;
   const openInvitations = (now: string) =>
     invitationSelect(db())
@@ -73,12 +71,9 @@ export function createD1MemberRepository(env: Env): MemberRepository {
       .select(["wm.user_id", "u.email", "u.name", "wm.role", "wm.created_at"]);
   return {
     findWorkspace: async (workspaceId) =>
-      enabled
-        ? (((await db().selectFrom("workspaces").selectAll().where("id", "=", workspaceId).executeTakeFirst()) ??
-            null) as Workspace | null)
-        : null,
+      ((await db().selectFrom("workspaces").selectAll().where("id", "=", workspaceId).executeTakeFirst()) ??
+        null) as Workspace | null,
     updateWorkspace: async (workspaceId, patch) => {
-      if (!enabled) return;
       await db()
         .updateTable("workspaces")
         .set({ name: patch.name, updated_at: sqlNow() })
@@ -86,18 +81,15 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute();
     },
     countWorkspaceMembers: async () =>
-      enabled
-        ? Number(
-            (
-              await db()
-                .selectFrom("workspace_members")
-                .select((eb) => eb.fn.countAll().as("count"))
-                .executeTakeFirst()
-            )?.count ?? 0,
-          )
-        : 1,
+      Number(
+        (
+          await db()
+            .selectFrom("workspace_members")
+            .select((eb) => eb.fn.countAll().as("count"))
+            .executeTakeFirst()
+        )?.count ?? 0,
+      ),
     addFirstOwner: async (workspaceId, userId) => {
-      if (!enabled) return;
       const { db, dialect, batch } = database(env);
       const workspace = db.selectFrom("workspaces").select("id").where("id", "=", workspaceId);
       await batch([
@@ -116,7 +108,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
       ]);
     },
     findWorkspaceRole: async (workspaceId, userId) => {
-      if (!enabled) return "owner";
       const row = await db()
         .selectFrom("workspace_members")
         .select("role")
@@ -126,7 +117,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
       return (row?.role as WorkspaceRole | undefined) ?? null;
     },
     listUserWorkspaceRoles: async (userId) => {
-      if (!enabled) return [];
       return (await db()
         .selectFrom("workspace_members")
         .select(["workspace_id", "role"])
@@ -134,7 +124,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute()) as { workspace_id: string; role: WorkspaceRole }[];
     },
     findProjectAccess: async (projectId, userId) => {
-      if (!enabled) return { workspaceId: "ws_demo", workspaceRole: "owner", projectRole: "admin" };
       const row = (await db()
         .selectFrom("projects as p")
         .leftJoin("workspace_members as wm", (join) =>
@@ -153,7 +142,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         : null;
     },
     findProjectIdOf: async (kind, id) => {
-      if (!enabled) return null;
       const row = await db()
         .selectFrom(resourceTables[kind] as "tasks")
         .select("project_id")
@@ -162,7 +150,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
       return row?.project_id ?? null;
     },
     listUserProjectRoles: async (userId) => {
-      if (!enabled) return [];
       return (await db()
         .selectFrom("project_members")
         .select(["project_id", "role"])
@@ -170,7 +157,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute()) as { project_id: string; role: ProjectRole }[];
     },
     listWorkspaceMembers: async (workspaceId) => {
-      if (!enabled) return [];
       return (await workspaceMembers()
         .where("wm.workspace_id", "=", workspaceId)
         .orderBy((eb) => eb.case("wm.role").when("owner").then(0).when("admin").then(1).else(2).end())
@@ -179,7 +165,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute()) as WorkspaceMember[];
     },
     listMemberProjects: async (workspaceId, userId) => {
-      if (!enabled) return [];
       const rows = await db()
         .selectFrom("projects as p")
         .leftJoin("project_members as pm", (join) =>
@@ -216,35 +201,28 @@ export function createD1MemberRepository(env: Env): MemberRepository {
       }));
     },
     findWorkspaceMember: async (workspaceId, userId) =>
-      enabled
-        ? (((await workspaceMembers()
-            .where("wm.workspace_id", "=", workspaceId)
-            .where("wm.user_id", "=", userId)
-            .executeTakeFirst()) ?? null) as WorkspaceMember | null)
-        : null,
+      ((await workspaceMembers()
+        .where("wm.workspace_id", "=", workspaceId)
+        .where("wm.user_id", "=", userId)
+        .executeTakeFirst()) ?? null) as WorkspaceMember | null,
     findUserByEmail: async (email) =>
-      enabled
-        ? ((await db()
-            .selectFrom("users")
-            .select(["id", "email", "name"])
-            .where((eb) => eb(eb.fn("lower", ["email"]), "=", email))
-            .executeTakeFirst()) ?? null)
-        : null,
+      (await db()
+        .selectFrom("users")
+        .select(["id", "email", "name"])
+        .where((eb) => eb(eb.fn("lower", ["email"]), "=", email))
+        .executeTakeFirst()) ?? null,
     countOwners: async (workspaceId) =>
-      enabled
-        ? Number(
-            (
-              await db()
-                .selectFrom("workspace_members")
-                .select((eb) => eb.fn.countAll().as("count"))
-                .where("workspace_id", "=", workspaceId)
-                .where("role", "=", "owner")
-                .executeTakeFirst()
-            )?.count ?? 0,
-          )
-        : 1,
+      Number(
+        (
+          await db()
+            .selectFrom("workspace_members")
+            .select((eb) => eb.fn.countAll().as("count"))
+            .where("workspace_id", "=", workspaceId)
+            .where("role", "=", "owner")
+            .executeTakeFirst()
+        )?.count ?? 0,
+      ),
     addWorkspaceMember: async (workspaceId, userId, role) => {
-      if (!enabled) return;
       await db()
         .insertInto("workspace_members")
         .values({ workspace_id: workspaceId, user_id: userId, role })
@@ -252,7 +230,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute();
     },
     deleteWorkspaceMembership: async (workspaceId, userId) => {
-      if (!enabled) return;
       await db()
         .deleteFrom("workspace_members")
         .where("workspace_id", "=", workspaceId)
@@ -260,7 +237,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute();
     },
     setWorkspaceRole: async (workspaceId, userId, role) => {
-      if (!enabled) return;
       await db()
         .updateTable("workspace_members")
         .set({ role })
@@ -269,7 +245,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute();
     },
     removeWorkspaceMember: async (workspaceId, userId) => {
-      if (!enabled) return;
       const { db, batch } = database(env);
       await batch([
         db
@@ -280,7 +255,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
       ]);
     },
     listProjectMemberships: async (projectId) => {
-      if (!enabled) return [];
       return (await db()
         .selectFrom("projects as p")
         .innerJoin("workspace_members as wm", "wm.workspace_id", "p.workspace_id")
@@ -304,7 +278,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute()) as ProjectMembership[];
     },
     setProjectRole: async (projectId, userId, role) => {
-      if (!enabled) return;
       await db()
         .insertInto("project_members")
         .values({ project_id: projectId, user_id: userId, role })
@@ -314,7 +287,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute();
     },
     removeProjectMember: async (projectId, userId) => {
-      if (!enabled) return;
       await db()
         .deleteFrom("project_members")
         .where("project_id", "=", projectId)
@@ -322,7 +294,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute();
     },
     listOpenInvitations: async (workspaceId, now) => {
-      if (!enabled) return [];
       return (await openInvitations(now)
         .where("i.workspace_id", "=", workspaceId)
         .orderBy("i.created_at", "desc")
@@ -330,7 +301,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute()) as Invitation[];
     },
     listOpenInvitationsForEmail: async (email, now) => {
-      if (!enabled) return [];
       return (await openInvitations(now)
         .where("i.email", "=", email)
         .orderBy("i.created_at")
@@ -338,17 +308,11 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute()) as Invitation[];
     },
     findInvitation: async (invitationId) =>
-      enabled
-        ? (((await invitationSelect(db()).where("i.id", "=", invitationId).executeTakeFirst()) ??
-            null) as Invitation | null)
-        : null,
+      ((await invitationSelect(db()).where("i.id", "=", invitationId).executeTakeFirst()) ?? null) as Invitation | null,
     findInvitationByTokenHash: async (tokenHash) =>
-      enabled
-        ? (((await invitationSelect(db()).where("i.token_hash", "=", tokenHash).executeTakeFirst()) ??
-            null) as Invitation | null)
-        : null,
+      ((await invitationSelect(db()).where("i.token_hash", "=", tokenHash).executeTakeFirst()) ??
+        null) as Invitation | null,
     createInvitation: async (invitation, tokenHash) => {
-      if (!enabled) return;
       await db()
         .insertInto("workspace_invitations")
         .values({
@@ -366,7 +330,6 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute();
     },
     renewInvitation: async (invitationId, tokenHash, expiresAt) => {
-      if (!enabled) return;
       await db()
         .updateTable("workspace_invitations")
         .set({ token_hash: tokenHash, expires_at: expiresAt })
@@ -374,11 +337,9 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute();
     },
     revokeInvitation: async (invitationId, now) => {
-      if (!enabled) return;
       await db().updateTable("workspace_invitations").set({ revoked_at: now }).where("id", "=", invitationId).execute();
     },
     markInvitationAccepted: async (invitationId, now) => {
-      if (!enabled) return;
       await db()
         .updateTable("workspace_invitations")
         .set({ accepted_at: now })

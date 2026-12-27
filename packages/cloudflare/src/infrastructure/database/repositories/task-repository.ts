@@ -3,7 +3,7 @@ import { taskKeyOf } from "@projectflare/core/domain/project";
 import type { Task, TaskStatusDefinition } from "@projectflare/core/domain/task";
 import type { TaskRepository, TaskUseCasePorts } from "@projectflare/core/ports/tasks";
 import { type Insertable, sql as sqlQuery } from "kysely";
-import { type Database, database, hasDatabase, sqlList, sqlTimestamp, type SqlDatabase } from "../database";
+import { type Database, database, sqlList, sqlTimestamp, type SqlDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { insertTaskOutbox } from "./outbox-repository";
 import { taskSortDefaults } from "@projectflare/core/domain/task-query";
@@ -92,8 +92,6 @@ export function createD1TaskRepository(env: Env): TaskRepository {
 
   return {
     listByProjectId: async (projectId) => {
-      if (!hasDatabase(env)) return [];
-
       // Without descriptions (up to 100,000 characters each): their start only. A task's own read has the whole.
       const results = (await joined()
         .select(columnsButDescription)
@@ -114,7 +112,6 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       return results.map(taskFromRow);
     },
     search: async (projectId, search) => {
-      if (!hasDatabase(env)) return [];
       let query = tasks().where("t.project_id", "=", projectId);
       if (search.query) {
         const pattern = containsPattern(search.query);
@@ -141,7 +138,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       return results.map(taskFromRow);
     },
     listByProjectIds: async (projectIds, filter) => {
-      if (!hasDatabase(env) || !projectIds.length) return [];
+      if (!projectIds.length) return [];
       let query = joined()
         .select(columnsButDescription)
         .select(sqlQuery<null>`NULL`.as("description"))
@@ -160,7 +157,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       return results.map(taskFromRow);
     },
     figuresByProject: async (projectIds, today) => {
-      if (!hasDatabase(env) || !projectIds.length) return [];
+      if (!projectIds.length) return [];
       const rows = await database(env)
         .db.selectFrom("tasks as t")
         .leftJoin("task_statuses as s", (join) =>
@@ -188,12 +185,10 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       }));
     },
     findById: async (id) => {
-      if (!hasDatabase(env)) return null;
       const row = (await tasks().where("t.id", "=", id).executeTakeFirst()) as TaskRow | undefined;
       return row ? taskFromRow(row) : null;
     },
     findByKey: async (workspaceId, key, number) => {
-      if (!hasDatabase(env)) return null;
       const row = (await tasks()
         .where("p.workspace_id", "=", workspaceId)
         .where("p.key", "=", key)
@@ -202,12 +197,9 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       return row ? taskFromRow(row) : null;
     },
     count: async (projectId) => {
-      if (!hasDatabase(env)) return 0;
       return taskCount(sql().db, projectId);
     },
     create: async (task, events = [], guard = {}) => {
-      if (!hasDatabase(env)) return { ok: true };
-
       const { db, batch, dialect } = sql();
       const insert = numberedTaskInsert(db, dialect, {
         id: task.id,
@@ -254,8 +246,6 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       }
     },
     update: async (id, patch, events, guard) => {
-      if (!hasDatabase(env)) return true;
-
       const { db, batch, dialect } = sql();
       const { tags, completed_at, updated_at, ...fields } = patch;
       const update = db
@@ -305,7 +295,6 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       }
     },
     treeVersion: async (projectId) => {
-      if (!hasDatabase(env)) return 0;
       const row = await sql()
         .db.selectFrom("projects")
         .select("task_tree_version")
@@ -314,7 +303,6 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       return Number(row?.task_tree_version ?? 0);
     },
     taxonomyBelongsToProject: async (kind, id, projectId) => {
-      if (!hasDatabase(env)) return true;
       const table = kind === "category" ? "task_categories" : "task_milestones";
       const row = await sql()
         .db.selectFrom(table)
@@ -325,7 +313,6 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       return Boolean(row);
     },
     listStatuses: async (projectId) => {
-      if (!hasDatabase(env)) return [];
       return (await sql()
         .db.selectFrom("task_statuses")
         .select(["id", "project_id", "name", "color", "position", "is_done", "is_archived", "created_at", "updated_at"])
@@ -336,7 +323,6 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         .execute()) as TaskStatusDefinition[];
     },
     createStatus: async (status) => {
-      if (!hasDatabase(env)) return;
       await sql()
         .db.insertInto("task_statuses")
         .values({
@@ -353,7 +339,6 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         .execute();
     },
     updateStatus: async (projectId, statusId, patch) => {
-      if (!hasDatabase(env)) return;
       await sql()
         .db.updateTable("task_statuses")
         .set({
@@ -514,7 +499,7 @@ export async function createTasksInOrder(
   env: Env,
   items: { task: Task; events: TaskEvent[] }[],
 ): Promise<{ ok: true } | { ok: false; reason: "limit" }> {
-  if (!hasDatabase(env) || !items.length) return { ok: true };
+  if (!items.length) return { ok: true };
   const { db, batch, dialect } = database(env);
   const statements = items.flatMap(({ task, events }) => [
     ...numberedTaskInsert(db, dialect, {

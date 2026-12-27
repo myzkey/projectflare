@@ -2,7 +2,6 @@
  * Stores an instance's limits and read-only state (domain/instance.ts, docs/limits.md): one row. Without the row
  * there are no limits and the instance is active, as before. Also counts what the limits count (UsagePort).
  */
-import { ApplicationError } from "@projectflare/core/domain/errors";
 import {
   defaultInstanceSettings,
   type InstanceSettings,
@@ -16,7 +15,7 @@ import type {
   UsagePort,
 } from "@projectflare/core/ports/instance";
 import type { Env } from "../../cloudflare/env";
-import { database, hasDatabase, sqlNow } from "../database";
+import { database, sqlNow } from "../database";
 
 // Read on every request that writes: kept a few seconds per database, and dropped when this isolate changes it.
 const cache = new WeakMap<object, { value: InstanceSettings; at: number }>();
@@ -37,7 +36,6 @@ export function forgetInstanceSettings(env: Env) {
 }
 
 export async function instanceSettings(env: Env): Promise<InstanceSettings> {
-  if (!hasDatabase(env)) return defaultInstanceSettings;
   const cached = cache.get(cacheKey(env));
   if (cached && Date.now() - cached.at < cacheMs) return cached.value;
   const row = await database(env)
@@ -61,7 +59,6 @@ export function createInstanceSettingsRepository(env: Env): InstanceSettingsRepo
       return instanceSettings(env);
     },
     save: async (next) => {
-      if (!hasDatabase(env)) throw new ApplicationError("database_required", 503);
       const values = {
         limits_json: JSON.stringify(next.limits),
         state: next.state,
@@ -88,7 +85,6 @@ export function createUsageRepository(env: Env): UsagePort {
   const number = (row: { n: number | string | bigint } | undefined) => Number(row?.n ?? 0);
   return {
     countProjects: async () => {
-      if (!hasDatabase(env)) return 0;
       return number(
         await db()
           .selectFrom("projects")
@@ -97,7 +93,6 @@ export function createUsageRepository(env: Env): UsagePort {
       );
     },
     countMembers: async () => {
-      if (!hasDatabase(env)) return 0;
       return number(
         await db()
           .selectFrom("workspace_members")
@@ -106,7 +101,6 @@ export function createUsageRepository(env: Env): UsagePort {
       );
     },
     storageBytes: async () => {
-      if (!hasDatabase(env)) return 0;
       return number(
         await db()
           .selectFrom("attachments")
@@ -115,7 +109,6 @@ export function createUsageRepository(env: Env): UsagePort {
       );
     },
     countOwnedWorkspaces: async (userId) => {
-      if (!hasDatabase(env)) return 0;
       return number(
         await db()
           .selectFrom("workspace_members")

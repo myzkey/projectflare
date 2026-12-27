@@ -1,6 +1,6 @@
 import type { TaskTemplate } from "@projectflare/core/domain/task-template";
 import type { TaskTemplateRepository } from "@projectflare/core/ports/task-templates";
-import { database, hasDatabase } from "../database";
+import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 
 function parseTags(value: string | null): string[] {
@@ -15,7 +15,6 @@ function parseTags(value: string | null): string[] {
 export function createTaskTemplateRepository(env: Env): TaskTemplateRepository {
   return {
     async list(projectId) {
-      if (!hasDatabase(env)) return [];
       const rows = await database(env)
         .db.selectFrom("task_templates as t")
         .leftJoin("task_categories as c", "c.id", "t.category_id")
@@ -45,7 +44,6 @@ export function createTaskTemplateRepository(env: Env): TaskTemplateRepository {
       })) as TaskTemplate[];
     },
     async create(template) {
-      if (!hasDatabase(env)) return;
       await database(env)
         .db.insertInto("task_templates")
         .values({
@@ -65,7 +63,6 @@ export function createTaskTemplateRepository(env: Env): TaskTemplateRepository {
         .execute();
     },
     async update(templateId, fields, updatedAt) {
-      if (!hasDatabase(env)) return;
       await database(env)
         .db.updateTable("task_templates")
         .set({
@@ -81,11 +78,10 @@ export function createTaskTemplateRepository(env: Env): TaskTemplateRepository {
         .execute();
     },
     async delete(templateId) {
-      if (!hasDatabase(env)) return;
       await database(env).db.deleteFrom("task_templates").where("id", "=", templateId).execute();
     },
     async reorder(projectId, ids) {
-      if (!hasDatabase(env) || !ids.length) return;
+      if (!ids.length) return;
       const { db, batch } = database(env);
       await batch(
         ids.map((id, index) =>
@@ -98,7 +94,6 @@ export function createTaskTemplateRepository(env: Env): TaskTemplateRepository {
       );
     },
     async categoryExists(projectId, categoryId) {
-      if (!hasDatabase(env)) return false;
       const row = await database(env)
         .db.selectFrom("task_categories")
         .select("id")

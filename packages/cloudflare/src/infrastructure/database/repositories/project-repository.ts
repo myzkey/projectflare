@@ -1,14 +1,13 @@
 import type { WorkspaceRole } from "@projectflare/core/domain/access";
 import type { Project, Workspace } from "@projectflare/core/domain/project";
 import type { ProjectRepository, ProjectUpdatePatch, ProjectUseCasePorts } from "@projectflare/core/ports/projects";
-import { database, hasDatabase, sqlTimestamp } from "../database";
+import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createLimitPorts } from "./instance-settings-repository";
 import { systemClock } from "../../clock";
 
 /** The organization a project belongs to, or null when it does not exist (or nothing is stored). */
 export async function projectWorkspaceId(env: Env, projectId: string) {
-  if (!hasDatabase(env)) return null;
   const row = await database(env)
     .db.selectFrom("projects")
     .select("workspace_id")
@@ -41,7 +40,6 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
       .select("w.name as workspace_name");
   return {
     listUserWorkspaces: async (userId) => {
-      if (!hasDatabase(env)) return [];
       // Only the user's own memberships: the work does not grow with the instance's other organizations.
       return (await db()
         .selectFrom("workspace_members as wm")
@@ -54,7 +52,6 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
         .execute()) as (Workspace & { my_role: WorkspaceRole })[];
     },
     createWorkspace: async (workspace, ownerUserId) => {
-      if (!hasDatabase(env)) return;
       const { db, batch } = database(env);
       await batch([
         db.insertInto("workspaces").values({
@@ -72,7 +69,6 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
       ]);
     },
     deleteWorkspace: async (workspaceId) => {
-      if (!hasDatabase(env)) return;
       const { db, batch } = database(env);
       await batch([
         db.deleteFrom("workspace_members").where("workspace_id", "=", workspaceId),
@@ -80,17 +76,14 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
       ]);
     },
     listProjects: async (workspaceId) => {
-      if (!hasDatabase(env)) return [];
       let query = projects();
       if (workspaceId) query = query.where("p.workspace_id", "=", workspaceId);
       return (await query.orderBy("p.created_at", "desc").orderBy("p.id").execute()) as Project[];
     },
     findProject: async (projectId) => {
-      if (!hasDatabase(env)) return null;
       return ((await projects().where("p.id", "=", projectId).executeTakeFirst()) ?? null) as Project | null;
     },
     createProject: async (project, members, statuses) => {
-      if (!hasDatabase(env)) return;
       const { db, batch } = database(env);
       await batch([
         db.insertInto("projects").values({
@@ -131,11 +124,9 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
       ]);
     },
     deleteProject: async (projectId) => {
-      if (!hasDatabase(env)) return;
       await db().deleteFrom("projects").where("id", "=", projectId).execute();
     },
     projectSlugTaken: async (workspaceId, slug, exceptProjectId) => {
-      if (!hasDatabase(env)) return false;
       const row = await db()
         .selectFrom("projects")
         .select("id")
@@ -146,7 +137,6 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
       return Boolean(row);
     },
     projectKeyTaken: async (workspaceId, key, exceptProjectId) => {
-      if (!hasDatabase(env)) return false;
       const row = await db()
         .selectFrom("projects")
         .select("id")
@@ -157,7 +147,6 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
       return Boolean(row);
     },
     workspaceMemberIds: async (workspaceId) => {
-      if (!hasDatabase(env)) return [];
       const rows = await db()
         .selectFrom("workspace_members")
         .select("user_id")
@@ -166,7 +155,6 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
       return rows.map((row) => row.user_id);
     },
     updateProject: async (projectId, patch: ProjectUpdatePatch) => {
-      if (!hasDatabase(env)) return;
       await db()
         .updateTable("projects")
         .set({

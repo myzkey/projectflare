@@ -31,13 +31,30 @@ packages/cloudflare/infrastructure -> packages/core/ports
 Domain and application code must not depend on `Request`, `Response`, D1, R2, Queues, Wrangler, or Cloudflare-specific bindings.
 
 Presentation code (`packages/cloudflare/src/presentation`) parses the transport and calls use cases; it runs no SQL.
-It takes from `infrastructure/database` only port factories (`create...Ports`, `create...Repository`,
-`create...AuditLog`, `instanceStatePorts`) to compose a use case's ports, plus `hasDatabase` / `withDatabase`, the database error
-translation (`constraint-errors.ts`) and the schema state for health checks (`createSchemaStatus`): never Kysely,
-`database()`, the schema's row types or a repository's query functions. Reads that look like they belong to no use
+It takes a use case's ports from the composition root (`packages/cloudflare/src/infrastructure/adapters.ts`), and
+from `infrastructure/database` only `withDatabase`, the database error translation (`constraint-errors.ts`) and the
+schema state for health checks (`createSchemaStatus`): never Kysely, `database()`, the schema's row types, a
+repository's factories or query functions, or `hasDatabase`. Reads that look like they belong to no use
 case (the audit log page, a project's GitHub events and automation runs, the recurrence that made a task, which
 organization an audited route belongs to, a token caller's user) are thin core query use cases, so their limits and
 visibility rules live in core. `test/backend-imports.test.ts` enforces this.
+
+Demo mode (no database bound, as in `wrangler dev` without D1) is a choice of adapters, not a branch in the routes.
+The composition root asks `hasDatabase` once per factory and hands the use cases either the SQL repositories or the
+demo's in-memory adapters (`infrastructure/demo/`), which implement the same core ports:
+
+- a store keeps nothing: a write is accepted and forgotten, a read finds nothing, and everyone is an owner of the
+  sample organization (`demoAccessFacts`); a method the demo has no answer for fails as a missing database does;
+- the pages that show sample data (projects, tasks, comments, dependencies, the wiki, GitHub repositories, webhook
+  endpoints, organizations) read it through `create...ReadPorts`, so the demo's writes still find nothing;
+- a feature the demo lacks (API tokens and MCP, task history and automation rules, the audit log, announcements,
+  onboarding, profile changes, system updates, a GitHub webhook secret) has a `null` factory, and its route answers
+  as before (an empty answer or `503 database_required`).
+
+A deployed Worker without its database refuses the demo (`refuseDemoOnDeployedWorker`, `503 database_required`). Only
+the composition root, the schema status (health reports whether a database is configured) and managed mode (which
+requires its database) read `hasDatabase`; `test/backend-imports.test.ts` checks this and `test/demo-adapters.test.ts`
+the demo's ports.
 
 The React client is built by Vite into `dist/client` and served through the Worker assets binding. API routes remain under `/api/*`.
 
@@ -88,7 +105,7 @@ Task flows (creating, changing and commenting on tasks, and running automations)
 ```txt
 packages/cloudflare/src/presentation/http/worker.ts          (REST, the queue consumer, the cron, webhooks)
 packages/cloudflare/src/presentation/mcp/mcp-executor.ts     (MCP)
-  -> packages/cloudflare/src/presentation/actions.ts         (reads camelCase / snake_case bodies, demo data)
+  -> packages/cloudflare/src/presentation/actions.ts         (reads camelCase / snake_case bodies)
     -> packages/core/src/application/usecases/task-flow.ts   (save with history, then ask for the follow-ups)
 packages/core/src/application/usecases/task-follow-ups.ts    (notification, inbox, plugin hook, automations)
   -> packages/core/src/application/usecases/run-automations.ts
@@ -248,7 +265,7 @@ Cloudflare Access user bootstrap and local demo data also live outside the Worke
 
 ```txt
 packages/cloudflare/src/infrastructure/cloudflare/identity/access-user.ts
-packages/cloudflare/src/presentation/http/demo-data.ts
+packages/cloudflare/src/infrastructure/demo/sample-data.ts
 ```
 
 Plugin runtime:
@@ -453,7 +470,8 @@ shows it.
   (an archived task is in the "done" group, never overdue), the week's open tasks, the order by project, and the
   roadmap (a project's work left, "late", "at risk", its alert and its tasks' overdue flag). A roadmap project is
   "done" when it has a done task and no open one. Done counts and progress (done tasks out of all) still count done
-  tasks only. Demo mode (no database) counts the sample tasks' open ones the same way.
+  tasks only. Demo mode (no database) counts the sample tasks' open ones the same way, and its sample tasks carry
+  their status's `status_is_done` / `status_is_archived` like stored ones.
 - Behaviour change in the web app: tasks in an archived status no longer count as overdue, at risk or open in "my
   tasks" (by due date or by project) or on the roadmap, and a project whose remaining tasks are all archived is no
   longer "late".

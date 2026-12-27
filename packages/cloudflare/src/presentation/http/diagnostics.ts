@@ -7,13 +7,14 @@
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { isManagedMode } from "../../infrastructure/cloudflare/env";
 import { managedStatus } from "../../infrastructure/cloudflare/identity/managed-user";
-import { hasDatabase } from "../../infrastructure/database/database";
-import { createDiagnosticsRepository } from "../../infrastructure/database/repositories/diagnostics-repository";
+import { createDiagnosticsRepository } from "../../infrastructure/adapters";
 import { createSchemaStatus } from "../../infrastructure/database/schema-status";
 import { readiness } from "./health";
 
 export async function diagnostics(env: Env, now = new Date()) {
   const ready = await readiness(env);
+  // Reported, not decided: whether a database is configured (its dialect, null without one).
+  const schema = createSchemaStatus(env);
   const base = {
     generatedAt: now.toISOString(),
     version: env.APP_VERSION ?? "dev",
@@ -24,13 +25,12 @@ export async function diagnostics(env: Env, now = new Date()) {
     authMode: isManagedMode(env) ? "managed" : "access",
     managed: isManagedMode(env) ? await managedStatus(env) : null,
     readiness: ready,
-    bindings: { db: hasDatabase(env), files: Boolean(env.FILES), queue: Boolean(env.PROJECTFLARE_QUEUE) },
+    bindings: { db: schema.dialect !== null, files: Boolean(env.FILES), queue: Boolean(env.PROJECTFLARE_QUEUE) },
     telemetry: "none",
   };
-  if (!hasDatabase(env) || ready.checks.database !== "ok") {
+  if (schema.dialect === null || ready.checks.database !== "ok") {
     return { ...base, migration: null, work: null };
   }
-  const schema = createSchemaStatus(env);
   return {
     ...base,
     migration: { latest: await schema.latest().catch(() => null), expected: schema.expected },

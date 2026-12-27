@@ -3,29 +3,26 @@ import {
   listApiTokensUseCase,
   revokeApiTokenUseCase,
 } from "@projectflare/core/application/usecases/manage-api-tokens";
-import { createApiTokenUseCasePorts } from "../../infrastructure/database/repositories/api-token-repository";
 import { listAuditLogsUseCase } from "@projectflare/core/application/usecases/audit-log";
 import {
+  createApiTokenUseCasePorts,
   createAuditLogReaderRepository,
   createD1AuditLog,
-} from "../../infrastructure/database/repositories/audit-log-repository";
+} from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
-import { hasDatabase } from "../../infrastructure/database/database";
 import { readJsonObject } from "./request-body";
+import { requireStored } from "./request-guards";
 
 /** Only with Cloudflare Access, never with a token: a token caller is told the route does not exist. */
-function signedInWithDatabase({ env, access }: RouteContext) {
+function signedInOnly({ access }: RouteContext) {
   if (access.token) throw new ApplicationError("not_found", 404);
-  requireDatabase({ env });
 }
 
-/** The token use cases refuse token callers themselves. */
-function requireDatabase({ env }: Pick<RouteContext, "env">) {
-  if (!hasDatabase(env)) throw new ApplicationError("database_required", 503);
-}
+/** API tokens are kept in the database: the demo has none (503). The token use cases refuse token callers themselves. */
+const tokenPorts = ({ env }: Pick<RouteContext, "env">) => requireStored(createApiTokenUseCasePorts(env));
 
 /** A change to an API token, for the organization's audit log. */
 function auditTokenChange(
@@ -49,18 +46,15 @@ function auditTokenChange(
 /** API tokens (for Remote MCP) and the audit log. */
 export const tokenRoutes = {
   "GET /api/workspaces/:workspaceId/api-tokens": async (context) => {
-    requireDatabase(context);
+    const ports = tokenPorts(context);
     const input = { workspaceId: context.params.workspaceId, actor: context.access };
-    return json(await listApiTokensUseCase(input, createApiTokenUseCasePorts(context.env)));
+    return json(await listApiTokensUseCase(input, ports));
   },
   "POST /api/workspaces/:workspaceId/api-tokens": async (context) => {
-    requireDatabase(context);
+    const ports = tokenPorts(context);
     const { env, access, params } = context;
     const body = await readJsonObject<Record<string, unknown>>(context.request);
-    const created = await createApiTokenUseCase(
-      { ...body, workspaceId: params.workspaceId, actor: access },
-      createApiTokenUseCasePorts(env),
-    );
+    const created = await createApiTokenUseCase({ ...body, workspaceId: params.workspaceId, actor: access }, ports);
     await auditTokenChange(env, {
       workspaceId: params.workspaceId,
       userId: access.user.id,
@@ -71,10 +65,10 @@ export const tokenRoutes = {
     return json(created, 201);
   },
   "DELETE /api/api-tokens/:tokenId": async (context) => {
-    requireDatabase(context);
+    const ports = tokenPorts(context);
     const { env, access, params } = context;
     const input = { tokenId: params.tokenId, actor: access };
-    const revoked = await revokeApiTokenUseCase(input, createApiTokenUseCasePorts(env));
+    const revoked = await revokeApiTokenUseCase(input, ports);
     await auditTokenChange(env, {
       workspaceId: revoked.workspace_id,
       userId: access.user.id,
@@ -84,7 +78,9 @@ export const tokenRoutes = {
     return json(revoked);
   },
   "GET /api/workspaces/:workspaceId/audit-logs": async (context) => {
-    signedInWithDatabase(context);
+    signedInOnly(context);
+    // The audit log is kept in the database: the demo has none (503).
+    const auditLogs = requireStored(createAuditLogReaderRepository(context.env));
     const params = context.url.searchParams;
     return json(
       await listAuditLogsUseCase(
@@ -94,7 +90,7 @@ export const tokenRoutes = {
           before: params.get("before"),
           limit: params.get("limit"),
         },
-        { auditLogs: createAuditLogReaderRepository(context.env) },
+        { auditLogs },
       ),
     );
   },

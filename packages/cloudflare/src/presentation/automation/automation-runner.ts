@@ -14,9 +14,8 @@ import {
 import { overdueScanLimits, stalledRunLimits } from "@projectflare/core/domain/automation";
 import type { AutomationDispatch } from "@projectflare/core/ports/automation";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
-import { createD1AutomationRepository } from "../../infrastructure/database/repositories/automation-repository";
+import { createD1AutomationRepository } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
-import { hasDatabase } from "../../infrastructure/database/database";
 import { automationPorts } from "./task-flow";
 
 /** Evaluates the rules for one trigger. Throws if an action failed, so the queue retries the message. */
@@ -78,7 +77,6 @@ export const inlineCronBudgetMs = 3 * 60 * 1000;
  * that can never go on (rule turned off, stopped too often) are ended first, so they cannot fill the page.
  */
 export async function resumeStalledAutomations(env: Env, now = new Date(), budgetMs = inlineCronBudgetMs) {
-  if (!hasDatabase(env)) return;
   await resumeStalledAutomationsUseCase(
     { now: now.toISOString() },
     { runs: createD1AutomationRepository(env), dispatch: automationDispatch(env, budgetMs) },
@@ -87,7 +85,6 @@ export async function resumeStalledAutomations(env: Env, now = new Date(), budge
 
 /** Cron: deletes the automation budgets of chains that ended long ago (docs/limits.md). */
 export async function deleteOldAutomationBudgets(env: Env, now = new Date()) {
-  if (!hasDatabase(env)) return;
   await deleteOldAutomationBudgetsUseCase({ now }, createD1AutomationRepository(env));
 }
 
@@ -103,7 +100,6 @@ export async function runOverdueAutomations(
   now = new Date(),
   options: { limits?: { perPass: number; perProject: number }; budgetMs?: number } = {},
 ) {
-  if (!hasDatabase(env)) return;
   await runOverdueAutomationsUseCase(
     { now, limits: options.limits },
     {

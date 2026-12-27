@@ -2,7 +2,7 @@ import { projectMembersOf } from "@projectflare/core/domain/access";
 import { taskKeyOf } from "@projectflare/core/domain/project";
 import type { InboxNotification } from "@projectflare/core/domain/inbox";
 import type { InboxRepository, InboxUseCasePorts } from "@projectflare/core/ports/inbox";
-import { database, hasDatabase, sqlList, sqlRowChunks } from "../database";
+import { database, sqlList, sqlRowChunks } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1MemberRepository } from "./member-repository";
 import { systemClock } from "../../clock";
@@ -24,7 +24,6 @@ type InboxRow = InboxNotification & { project_key?: string | null; task_number?:
 
 /** Whether a notification with this id was made (one made under a fixed id is made once). */
 export async function inboxNotificationExists(env: Env, id: string): Promise<boolean> {
-  if (!hasDatabase(env)) return false;
   const row = await database(env)
     .db.selectFrom("inbox_notifications")
     .select("id")
@@ -33,9 +32,7 @@ export async function inboxNotificationExists(env: Env, id: string): Promise<boo
   return Boolean(row);
 }
 
-/** Without a database (demo mode) nobody has notifications. */
 export function createD1InboxRepository(env: Env): InboxRepository {
-  const enabled = hasDatabase(env);
   const db = () => database(env).db;
   const mine = (userId: string, workspaceId: string, projectIds: string[]) =>
     db()
@@ -46,7 +43,6 @@ export function createD1InboxRepository(env: Env): InboxRepository {
 
   return {
     findTask: async (taskId) => {
-      if (!enabled) return null;
       return (
         (await db()
           .selectFrom("tasks as t")
@@ -57,13 +53,12 @@ export function createD1InboxRepository(env: Env): InboxRepository {
       );
     },
     listAudience: async (projectId) => {
-      if (!enabled) return [];
       // Who can see the project is the domain's rule: organization admins, and members with a project role.
       const members = projectMembersOf(await createD1MemberRepository(env).listProjectMemberships(projectId));
       return members.map((member) => ({ user_id: member.user_id, name: member.name, email: member.email }));
     },
     create: async (notifications) => {
-      if (!enabled || !notifications.length) return;
+      if (!notifications.length) return;
       const { db, batch } = database(env);
       const rows = notifications.map((notification) => ({
         id: notification.id,
@@ -82,7 +77,7 @@ export function createD1InboxRepository(env: Env): InboxRepository {
       await batch(sqlRowChunks(rows).map((chunk) => db.insertInto("inbox_notifications").values(chunk)));
     },
     list: async (userId, workspaceId, options) => {
-      if (!enabled || !options.projectIds.length) return [];
+      if (!options.projectIds.length) return [];
       let query = mine(userId, workspaceId, options.projectIds)
         .innerJoin("tasks as t", "t.id", "n.task_id")
         .innerJoin("projects as p", "p.id", "n.project_id")
@@ -117,7 +112,7 @@ export function createD1InboxRepository(env: Env): InboxRepository {
       }));
     },
     countUnread: async (userId, workspaceId, projectIds) => {
-      if (!enabled || !projectIds.length) return 0;
+      if (!projectIds.length) return 0;
       const row = await mine(userId, workspaceId, projectIds)
         .select((eb) => eb.fn.countAll().as("count"))
         .where("n.read_at", "is", null)
@@ -126,7 +121,6 @@ export function createD1InboxRepository(env: Env): InboxRepository {
       return Number(row?.count ?? 0);
     },
     find: async (userId, notificationId) => {
-      if (!enabled) return null;
       return ((await db()
         .selectFrom("inbox_notifications")
         .selectAll()
@@ -135,7 +129,6 @@ export function createD1InboxRepository(env: Env): InboxRepository {
         .executeTakeFirst()) ?? null) as InboxNotification | null;
     },
     setRead: async (userId, notificationId, readAt) => {
-      if (!enabled) return;
       await db()
         .updateTable("inbox_notifications")
         .set({ read_at: readAt })
@@ -144,7 +137,6 @@ export function createD1InboxRepository(env: Env): InboxRepository {
         .execute();
     },
     markAllRead: async (userId, workspaceId, readAt) => {
-      if (!enabled) return 0;
       const updated = await db()
         .updateTable("inbox_notifications")
         .set({ read_at: readAt })

@@ -1,5 +1,5 @@
 import type { TaskEvent } from "@projectflare/core/domain/task-history";
-import { database, hasDatabase, type SqlDatabase } from "../database";
+import { database, type SqlDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 
 /** The work that follows a saved task change: its events, in the order they were recorded. */
@@ -47,7 +47,6 @@ export function createOutboxRepository(env: Env) {
     /** The id of the row a saved change's events were recorded under (`taskOutboxId`), or null for no events. */
     idOf: taskOutboxId,
     async find(id: string): Promise<OutboxRow | null> {
-      if (!hasDatabase(env)) return null;
       const row = await db()
         .selectFrom("outbox_messages")
         .select(["id", "type", "payload_json", "attempts", "dispatched_at", "processed_at"])
@@ -108,7 +107,6 @@ export function createOutboxRepository(env: Env) {
     },
     /** Rows to send again: never sent, or failed, and due. */
     async listDue(now: Date, limit: number) {
-      if (!hasDatabase(env)) return [];
       const rows = await db()
         .selectFrom("outbox_messages")
         .select("id")
@@ -122,7 +120,6 @@ export function createOutboxRepository(env: Env) {
       return rows.map((row) => row.id);
     },
     async deleteProcessedBefore(before: Date) {
-      if (!hasDatabase(env)) return;
       await db().deleteFrom("outbox_messages").where("processed_at", "<", before.toISOString()).execute();
     },
   };

@@ -8,7 +8,7 @@ import {
   resumeRecurrenceUseCase,
   updateRecurrenceUseCase,
 } from "@projectflare/core/application/usecases/manage-recurrences";
-import { createRecurrenceUseCasePorts } from "../../infrastructure/database/repositories/recurrence-repository";
+import { createRecurrenceUseCasePorts } from "../../infrastructure/adapters";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { readJsonObject } from "./request-body";
 import { json } from "./responses";

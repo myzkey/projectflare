@@ -38,3 +38,12 @@ export async function limitRate(request: Request, env: Env, caller: string) {
 
 /** Who sends a request that nobody has signed in to yet: its address, as Cloudflare saw it. */
 export const callerAddress = (request: Request) => request.headers.get("cf-connecting-ip") ?? "unknown";
+
+/**
+ * The ports of a feature kept in the database, or 503 `database_required` where there is none: the composition
+ * root's demo (no database) has no adapter for it (infrastructure/adapters.ts).
+ */
+export function requireStored<T>(ports: T | null): T {
+  if (ports === null) throw new ApplicationError("database_required", 503);
+  return ports;
+}

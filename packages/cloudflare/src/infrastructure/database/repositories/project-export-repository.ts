@@ -3,7 +3,7 @@ import type { ProjectExportKind } from "@projectflare/core/domain/project-export
 import { pagedExportKinds, projectExportKinds } from "@projectflare/core/domain/project-export";
 import type { ProjectExportRepository, ProjectExportRow } from "@projectflare/core/ports/project-export";
 import type { SelectQueryBuilder } from "kysely";
-import { database, hasDatabase } from "../database";
+import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import type { Database } from "../schema";
 
@@ -112,7 +112,6 @@ const kinds: Record<ProjectExportKind, { query(db: Db, projectId: string): Query
 export function createD1ProjectExportRepository(env: Env): ProjectExportRepository {
   return {
     async rows(projectId, kind, page) {
-      if (!hasDatabase(env)) return [];
       const { query, id, order } = kinds[kind];
       let select = query(database(env).db, projectId);
       if (pagedExportKinds.has(kind)) {
@@ -132,10 +131,6 @@ export function createD1ProjectExportRepository(env: Env): ProjectExportReposito
     async counts(projectId) {
       const counts = {} as Record<ProjectExportKind, number>;
       for (const kind of projectExportKinds) {
-        if (!hasDatabase(env)) {
-          counts[kind] = 0;
-          continue;
-        }
         const db = database(env).db;
         const row = await db
           .selectFrom(kinds[kind].query(db, projectId).as("rows"))

@@ -3,7 +3,7 @@ import type { AutomationRuleRepository } from "@projectflare/core/ports/automati
 import type { TaskHistoryRepository } from "@projectflare/core/ports/task-history";
 import { maxTasksPerProject } from "@projectflare/core/domain/task-input";
 import { sql as sqlQuery } from "kysely";
-import { database, hasDatabase } from "../database";
+import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1AutomationRepository } from "./automation-repository";
 import { createD1MemberRepository } from "./member-repository";
@@ -30,7 +30,6 @@ const jsonScalar = (value: string | null) => {
 
 export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
   const db = () => {
-    if (!hasDatabase(env)) throw new Error("database_required");
     return database(env).db;
   };
   return {
@@ -138,11 +137,8 @@ export function createD1AutomationRuleRepository(env: Env): AutomationRuleReposi
     restoreRule: automations.restoreRule,
     deleteRule: automations.deleteRule,
     resetOverdueChecks: automations.resetOverdueChecks,
-    // Without a database (demo mode) nobody can be assigned by a rule.
-    findProjectAccess: (projectId, userId) =>
-      hasDatabase(env) ? members.findProjectAccess(projectId, userId) : Promise.resolve(null),
+    findProjectAccess: (projectId, userId) => members.findProjectAccess(projectId, userId),
     async statusExists(projectId, statusId) {
-      if (!hasDatabase(env)) return false;
       return Boolean(
         await database(env)
           .db.selectFrom("task_statuses")

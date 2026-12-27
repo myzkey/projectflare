@@ -1,6 +1,6 @@
 import { parseViewState, type SavedView } from "@projectflare/core/domain/saved-view";
 import type { SavedViewRepository, SavedViewUseCasePorts } from "@projectflare/core/ports/saved-views";
-import { database, hasDatabase } from "../database";
+import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 
@@ -39,7 +39,6 @@ const columns = [
 export function createSavedViewRepository(env: Env): SavedViewRepository {
   return {
     async listOwnAndShared(projectId, userId) {
-      if (!hasDatabase(env)) return [];
       const rows = await database(env)
         .db.selectFrom("saved_views")
         .select(columns)
@@ -51,7 +50,6 @@ export function createSavedViewRepository(env: Env): SavedViewRepository {
       return rows.map((row) => toView(row as Row));
     },
     async find(viewId) {
-      if (!hasDatabase(env)) return null;
       const row = await database(env)
         .db.selectFrom("saved_views")
         .select(columns)
@@ -60,7 +58,6 @@ export function createSavedViewRepository(env: Env): SavedViewRepository {
       return row ? toView(row as Row) : null;
     },
     async create(view) {
-      if (!hasDatabase(env)) return;
       await database(env)
         .db.insertInto("saved_views")
         .values({
@@ -78,7 +75,6 @@ export function createSavedViewRepository(env: Env): SavedViewRepository {
         .execute();
     },
     async update(viewId, fields) {
-      if (!hasDatabase(env)) return;
       await database(env)
         .db.updateTable("saved_views")
         .set({
@@ -93,11 +89,10 @@ export function createSavedViewRepository(env: Env): SavedViewRepository {
         .execute();
     },
     async delete(viewId) {
-      if (!hasDatabase(env)) return;
       await database(env).db.deleteFrom("saved_views").where("id", "=", viewId).execute();
     },
     async reorder(ids) {
-      if (!hasDatabase(env) || !ids.length) return;
+      if (!ids.length) return;
       const { db, batch } = database(env);
       await batch(
         ids.map((id, index) =>

@@ -8,7 +8,7 @@ import { validatePluginDescriptor } from "@projectflare/core/domain/plugin";
 import type { PluginRuntime } from "@projectflare/core/ports/plugins";
 import type { ProjectFlarePlugin } from "@projectflare/plugin-api";
 import { demoPlugin, taskAuditPlugin } from "@projectflare/plugins";
-import { database, hasDatabase, sqlNow } from "../../database/database";
+import { database, sqlNow } from "../../database/database";
 import type { Env } from "../env";
 
 export const builtInPlugins: ProjectFlarePlugin[] = [demoPlugin, taskAuditPlugin];
@@ -50,7 +50,7 @@ export function createPluginRuntime(env: Env): PluginRuntime {
     },
 
     async dispatchHook(descriptor, plugin, event) {
-      if (!hasDatabase(env)) return;
+      // The demo (no database) has the composition root's runtime, which records no hook events.
       const { db } = database(env);
 
       await db

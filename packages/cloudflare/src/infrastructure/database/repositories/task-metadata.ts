@@ -1,6 +1,6 @@
 import type { CalendarDate, Name } from "@projectflare/core/domain/values";
 import type { TaskReferences } from "@projectflare/core/ports/task-flow";
-import { database, hasDatabase, sqlList, sqlTimestamp } from "../database";
+import { database, sqlList, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 
 /**
@@ -22,7 +22,7 @@ export function createTaskReferencePorts(
 
 /** The project of each task that exists, by task id. */
 export async function taskProjectIds(env: Env, taskIds: string[]) {
-  if (!hasDatabase(env) || !taskIds.length) return new Map<string, string>();
+  if (!taskIds.length) return new Map<string, string>();
   const { db, dialect } = database(env);
   const rows = await db
     .selectFrom("tasks")
@@ -33,7 +33,6 @@ export async function taskProjectIds(env: Env, taskIds: string[]) {
 }
 
 async function taskProjectId(env: Env, taskId: string) {
-  if (!hasDatabase(env)) return null;
   const row = await database(env)
     .db.selectFrom("tasks")
     .select("project_id")
@@ -53,7 +52,6 @@ export async function listTaskReferences(
   table: "task_categories" | "task_milestones",
   projectId: string,
 ): Promise<{ id: string; name: string }[]> {
-  if (!hasDatabase(env)) return [];
   return database(env)
     .db.selectFrom(table)
     .select(["id", "name"])
@@ -73,7 +71,6 @@ export async function resolveTaskCategoryId(
   name: Name,
   now: string,
 ): Promise<string | null> {
-  if (!hasDatabase(env)) return null;
   const { db } = database(env);
   await db
     .insertInto("task_categories")
@@ -103,7 +100,6 @@ export async function resolveTaskMilestoneId(
   dueOn: CalendarDate | null,
   now: string,
 ): Promise<string | null> {
-  if (!hasDatabase(env)) return null;
   const { db } = database(env);
   await db
     .insertInto("task_milestones")

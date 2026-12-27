@@ -3,7 +3,7 @@ import type {
   TaskCollaborationRepository,
   TaskCollaborationUseCasePorts,
 } from "@projectflare/core/ports/task-collaboration";
-import { database, hasDatabase, sqlTimestamp } from "../database";
+import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 
@@ -35,15 +35,12 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
 
   return {
     listProjectDependencies: async (projectId) => {
-      if (!hasDatabase(env)) return [];
       return (await dependencies().where("t.project_id", "=", projectId).execute()) as TaskDependency[];
     },
     listTaskDependencies: async (taskId) => {
-      if (!hasDatabase(env)) return [];
       return (await dependencies().where("d.task_id", "=", taskId).execute()) as TaskDependency[];
     },
     createDependency: async (dependency) => {
-      if (!hasDatabase(env)) return;
       await sql()
         .db.insertInto("task_dependencies")
         .values({
@@ -55,12 +52,10 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
         .execute();
     },
     findTaskProjectId: async (taskId) => {
-      if (!hasDatabase(env)) return null;
       const row = await sql().db.selectFrom("tasks").select("project_id").where("id", "=", taskId).executeTakeFirst();
       return row?.project_id ?? null;
     },
     listComments: async (taskId, options) => {
-      if (!hasDatabase(env)) return [];
       let query = sql()
         .db.selectFrom("task_comments as c")
         .leftJoin("users as u", "u.id", "c.author_user_id")
@@ -83,7 +78,6 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
         .execute()) as TaskComment[];
     },
     createComment: async (comment) => {
-      if (!hasDatabase(env)) return;
       await sql()
         .db.insertInto("task_comments")
         .values({
@@ -97,7 +91,6 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
         .execute();
     },
     findComment: async (commentId) => {
-      if (!hasDatabase(env)) return null;
       return ((await sql()
         .db.selectFrom("task_comments as c")
         .leftJoin("users as u", "u.id", "c.author_user_id")
@@ -107,7 +100,6 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
         .executeTakeFirst()) ?? null) as TaskComment | null;
     },
     updateComment: async (commentId, body, updatedAt) => {
-      if (!hasDatabase(env)) return;
       await sql()
         .db.updateTable("task_comments")
         .set({ body, updated_at: updatedAt })
@@ -115,7 +107,6 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
         .execute();
     },
     findTaskNotificationTarget: async (taskId) => {
-      if (!hasDatabase(env)) return null;
       return (
         (await sql()
           .db.selectFrom("tasks")

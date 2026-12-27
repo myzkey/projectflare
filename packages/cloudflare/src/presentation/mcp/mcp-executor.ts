@@ -10,8 +10,7 @@ import { searchWikiPagesUseCase } from "@projectflare/core/application/usecases/
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { type McpToolDescriptor, mcpPage } from "@projectflare/core/mcp-api";
 import type { AuditLog } from "@projectflare/core/ports/audit";
-import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
-import { createWikiUseCasePorts } from "../../infrastructure/database/repositories/wiki-repository";
+import { createTaskUseCasePorts, createWikiUseCasePorts } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessOperation } from "@projectflare/core/domain/access-policy";
 import { authorizeOperation, type RequestAccess } from "../http/access-control";
@@ -29,7 +28,6 @@ import {
   updateTask,
   updateWikiPage,
 } from "../actions";
-import { hasDatabase } from "../../infrastructure/database/database";
 import { asCallerError } from "../../infrastructure/database/constraint-errors";
 
 type Args = Record<string, unknown>;
@@ -41,7 +39,6 @@ export type ToolCall = { env: Env; access: RequestAccess; audit: AuditLog; opera
 
 export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: ToolCall): Promise<unknown> {
   const { env, access } = call;
-  if (!hasDatabase(env)) throw new ApplicationError("database_required", 503);
   const authorize = (operation: AccessOperation, target?: string) => authorizeOperation(access, operation, target);
   const run = async () => {
     switch (tool.name) {

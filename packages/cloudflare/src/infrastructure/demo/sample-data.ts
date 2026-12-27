@@ -1,8 +1,14 @@
 import type { GitHubRepository } from "@projectflare/core/domain/github";
 import type { Project, Workspace } from "@projectflare/core/domain/project";
-import type { Task } from "@projectflare/core/domain/task";
+import { defaultTaskStatuses, type Task } from "@projectflare/core/domain/task";
+import type { TaskComment, TaskDependency } from "@projectflare/core/domain/task-collaboration";
+import type { WebhookEndpoint } from "@projectflare/core/domain/webhook";
 import type { WikiPage, WikiRevision } from "@projectflare/core/domain/wiki";
-import type { TaskComment, TaskDependency, WebhookEndpoint } from "./types";
+
+/**
+ * The demo's sample data (no database): an organization with one project, its tasks, a comment, dependencies, a wiki
+ * page, a GitHub repository and a webhook endpoint. Served by the demo's adapters (demo-adapters.ts).
+ */
 
 export function demoWorkspaces(): Workspace[] {
   return [
@@ -35,9 +41,22 @@ export function demoProjects(): Project[] {
   ];
 }
 
-/** The sample tasks, numbered in their project (CNM-1, CNM-2, ...). */
+/**
+ * The sample tasks, numbered in their project (CNM-1, CNM-2, ...), with the flags of their status among the statuses a
+ * project starts with, as a task list joins them (so the done sample is not open: core `isOpenTask`).
+ */
 export function demoTasks(): Task[] {
-  return sampleTasks().map((task, index) => ({ ...task, number: index + 1, task_key: `CNM-${index + 1}` }));
+  const statuses = defaultTaskStatuses();
+  return sampleTasks().map((task, index) => {
+    const status = statuses.find((candidate) => candidate.id === task.status);
+    return {
+      ...task,
+      status_is_done: status ? Number(status.is_done) : null,
+      status_is_archived: status ? Number(status.is_archived) : null,
+      number: index + 1,
+      task_key: `CNM-${index + 1}`,
+    };
+  });
 }
 
 function sampleTasks(): Task[] {
