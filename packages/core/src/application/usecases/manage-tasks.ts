@@ -17,6 +17,7 @@ import {
   type SearchPage,
   searchLimit,
   searchText,
+  textQueryOf,
   taskCursorKey,
   taskSortDefaults,
 } from "../../domain/task-query";
@@ -29,6 +30,7 @@ import {
 } from "../../domain/task-history";
 import {
   createTask,
+  defaultTaskStatuses,
   normalizePriority,
   normalizeTags,
   type Task,
@@ -78,7 +80,7 @@ export async function searchProjectTasksUseCase(
 ): Promise<SearchPage<Task>> {
   const limit = searchLimit(input.limit);
   const found = await ports.tasks.search(projectId, {
-    query: searchText(input.query),
+    query: textQueryOf(input.query),
     status: searchText(input.status),
     assigneeUserId: searchText(input.assigneeUserId),
     dueBefore: searchText(input.dueBefore),
@@ -158,7 +160,7 @@ export async function listTaskStatusesUseCase(
   ports: TaskUseCasePorts,
 ): Promise<TaskStatusDefinition[]> {
   const statuses = await ports.tasks.listStatuses(projectId);
-  return statuses.length ? statuses : defaultTaskStatuses(projectId, ports.clock.now());
+  return statuses.length ? statuses : startingStatuses(projectId, ports.clock.now());
 }
 
 /**
@@ -498,21 +500,11 @@ function normalizeStatus(value: string | null | undefined, statuses: TaskStatusD
   throw new ApplicationError("task_status_not_found", 400);
 }
 
-function defaultTaskStatuses(projectId: string, now: string): TaskStatusDefinition[] {
-  return [
-    ["todo", "Todo", "#64748b", 1, 0, 0],
-    ["in_progress", "In Progress", "#2563eb", 2, 0, 0],
-    ["review", "Review", "#d97706", 3, 0, 0],
-    ["done", "Done", "#16a34a", 4, 1, 0],
-    ["archived", "Archived", "#6b7280", 5, 0, 1],
-  ].map(([id, name, color, position, isDone, isArchived]) => ({
-    id: String(id),
+/** A project without statuses of its own (none stored) shows the ones every new project starts with. */
+function startingStatuses(projectId: string, now: string): TaskStatusDefinition[] {
+  return defaultTaskStatuses().map((status) => ({
+    ...status,
     project_id: projectId,
-    name: String(name),
-    color: String(color),
-    position: Number(position),
-    is_done: Number(isDone),
-    is_archived: Number(isArchived),
     created_at: now,
     updated_at: now,
   }));

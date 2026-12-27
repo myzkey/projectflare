@@ -1,6 +1,6 @@
 import { isWorkspaceAdmin, type WorkspaceRole } from "@projectflare/core/domain/access";
 import type { ApiToken } from "@projectflare/core/domain/api-token";
-import { createApiToken, sha256Hex } from "@projectflare/core/domain/security";
+import { createSecretToken, sha256Hex } from "@projectflare/core/domain/security";
 import type { ApiTokenRepository, ApiTokenUseCasePorts } from "@projectflare/core/ports/api-tokens";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
@@ -121,7 +121,7 @@ export function createApiTokenUseCasePorts(env: Env): ApiTokenUseCasePorts {
   return {
     ids: { create: () => `tok_${crypto.randomUUID()}` },
     clock: { now: () => new Date().toISOString() },
-    secrets: { create: () => createApiToken().replace(/^pfl_/, "pft_"), hash: sha256Hex },
+    secrets: { create: () => createSecretToken("apiToken"), hash: sha256Hex },
     tokens: createD1ApiTokenRepository(env),
     access: {
       workspaceRole,

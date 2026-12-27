@@ -260,7 +260,7 @@ which may wait on webhooks when there is no queue.
   What a pass does not reach is due in the next one, an hour later; occurrences in between are recorded as missed
   (`docs/recurring-tasks.md`, 7).
 
-**Overdue tasks** (`overdueScanLimits` in `automation-runner.ts`), for projects with an enabled `task.overdue` rule:
+**Overdue tasks** (`overdueScanLimits` in `domain/automation.ts`), for projects with an enabled `task.overdue` rule:
 
 | Limit        | With a queue | Without (inline) |
 | ------------ | ------------ | ---------------- |
@@ -278,7 +278,7 @@ which may wait on webhooks when there is no queue.
 - The records are not in backups: after a restore, overdue tasks are sent once more, and their runs keep each rule's
   actions from happening twice.
 
-**Stalled automation runs** (`stalledRunLimits` in `automation-runner.ts`): a run left `running` by a worker that
+**Stalled automation runs** (`stalledRunLimits` in `domain/automation.ts`): a run left `running` by a worker that
 stopped is sent again once its lease runs out, at most 50 a pass, oldest first. Runs that can never go on are ended
 first, so they cannot fill that page: those of a rule that was turned off (or deleted) are recorded as **skipped**
 (`automation_rule_disabled`), those whose task was deleted or moved to another project as skipped

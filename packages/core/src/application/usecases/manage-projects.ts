@@ -22,6 +22,7 @@ import {
   type Workspace,
   workspaceNameOf,
 } from "../../domain/project";
+import { defaultTaskStatuses } from "../../domain/task";
 import type { ProjectMemberInput, ProjectUseCasePorts } from "../../ports/projects";
 
 /** The organizations the user belongs to, with their role in each (never the instance's other ones). */
@@ -132,7 +133,9 @@ export async function createProjectUseCase(
     updated_at: ports.clock.now(),
   };
 
-  await ports.projects.createProject(project, input.ownerUserId, members);
+  // Whoever creates a project administers it; the others join with the roles they were given.
+  const owner: ProjectMemberInput = { userId: input.ownerUserId, role: "admin" };
+  await ports.projects.createProject(project, [owner, ...members], defaultTaskStatuses());
   return project;
 }
 

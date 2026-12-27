@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createProjectUseCase, updateProjectUseCase } from "../packages/core/src/application/usecases/manage-projects";
 import type { Project } from "../packages/core/src/domain/project";
+import { defaultTaskStatuses } from "../packages/core/src/domain/task";
 import type { ProjectUseCasePorts } from "../packages/core/src/ports/projects";
 
 const existing: Project = {
@@ -58,10 +59,15 @@ describe("projects", () => {
       ports,
     );
     expect(project.slug).toBe("launch-2027");
-    expect(createProject).toHaveBeenCalledWith(project, "usr_owner", [
-      { userId: "usr_dev", role: "editor" },
-      { userId: "usr_qa", role: "viewer" },
-    ]);
+    expect(createProject).toHaveBeenCalledWith(
+      project,
+      [
+        { userId: "usr_owner", role: "admin" },
+        { userId: "usr_dev", role: "editor" },
+        { userId: "usr_qa", role: "viewer" },
+      ],
+      defaultTaskStatuses(),
+    );
   });
 
   it("makes a free slug from the name when none is given", async () => {

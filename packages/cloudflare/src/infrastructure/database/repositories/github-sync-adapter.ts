@@ -1,3 +1,4 @@
+import { gitHubCommentBody, gitHubIssueClaimMs } from "@projectflare/core/domain/github";
 import type {
   GitHubNotificationInput,
   GitHubSyncPorts,
@@ -97,11 +98,6 @@ async function markWebhookEventProcessed(
     .execute();
 }
 
-const gitHubCommentBody = (author: string, body: string) => `[GitHub:${author}] ${body}`;
-
-/** How long a claim without a task holds before another worker may make the issue's task. */
-const issueClaimMs = 5 * 60 * 1000;
-
 function createGitHubIssueLinks(env: Env): GitHubSyncPorts["issueLinks"] {
   const db = () => database(env).db;
   return {
@@ -132,7 +128,7 @@ function createGitHubIssueLinks(env: Env): GitHubSyncPorts["issueLinks"] {
         .executeTakeFirst();
       if (inserted) return true;
       // A claim whose worker stopped before it made the task.
-      const stale = new Date(now.getTime() - issueClaimMs).toISOString();
+      const stale = new Date(now.getTime() - gitHubIssueClaimMs).toISOString();
       const taken = await db()
         .updateTable("github_issue_links")
         .set({ claimed_at: now.toISOString() })

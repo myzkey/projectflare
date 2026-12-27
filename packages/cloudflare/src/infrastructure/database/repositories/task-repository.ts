@@ -6,7 +6,8 @@ import { type Insertable, sql as sqlQuery } from "kysely";
 import { type Database, database, hasDatabase, sqlList, sqlNow, type SqlDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { insertTaskOutbox } from "./outbox-repository";
-import { containsPattern, taskSortDefaults } from "@projectflare/core/domain/task-query";
+import { taskSortDefaults } from "@projectflare/core/domain/task-query";
+import { containsPattern } from "../text-match";
 import {
   maxTasksPerProject,
   taskDescriptionExcerptLength,
@@ -88,6 +89,11 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       ? sqlQuery<string>`lower(COALESCE(${sqlQuery.ref(column)}, '') COLLATE "C")`
       : sqlQuery<string>`lower(COALESCE(${sqlQuery.ref(column)}, ''))`;
 
+  // The list's order, a task without a status place or a due date sorting by core's `taskSortDefaults`: the same
+  // values a cursor carries. Inlined as literals, so the ORDER BY and the cursor's comparison read alike.
+  const statusPositionOrder = sqlQuery`COALESCE(s.position, ${sqlQuery.lit(taskSortDefaults.statusPosition)})`;
+  const dueOnOrder = sqlQuery`COALESCE(t.due_on, ${sqlQuery.lit(taskSortDefaults.dueOn)})`;
+
   return {
     listByProjectId: async (projectId) => {
       if (!hasDatabase(env)) return [];
@@ -102,8 +108,8 @@ export function createD1TaskRepository(env: Env): TaskRepository {
           ),
         )
         .where("t.project_id", "=", projectId)
-        .orderBy(sqlQuery`COALESCE(s.position, 999)`, "asc")
-        .orderBy(sqlQuery`COALESCE(t.due_on, '9999-12-31')`, "asc")
+        .orderBy(statusPositionOrder, "asc")
+        .orderBy(dueOnOrder, "asc")
         .orderBy("t.created_at", "asc")
         .orderBy("t.id", "asc")
         .limit(maxTasksPerProject)
@@ -126,12 +132,12 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       if (search.after) {
         const { statusPosition, dueOn, createdAt, id } = search.after;
         query = query.where(
-          sqlQuery<boolean>`(COALESCE(s.position, ${taskSortDefaults.statusPosition}), COALESCE(t.due_on, ${taskSortDefaults.dueOn}), t.created_at, t.id) > (${statusPosition}, ${dueOn}, ${createdAt}, ${id})`,
+          sqlQuery<boolean>`(${statusPositionOrder}, ${dueOnOrder}, t.created_at, t.id) > (${statusPosition}, ${dueOn}, ${createdAt}, ${id})`,
         );
       }
       const results = (await query
-        .orderBy(sqlQuery`COALESCE(s.position, 999)`, "asc")
-        .orderBy(sqlQuery`COALESCE(t.due_on, '9999-12-31')`, "asc")
+        .orderBy(statusPositionOrder, "asc")
+        .orderBy(dueOnOrder, "asc")
         .orderBy("t.created_at", "asc")
         .orderBy("t.id", "asc")
         .limit(search.limit)
@@ -148,9 +154,9 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       // A status that is no longer defined counts as open, as on the board.
       if (filter.openOnly) query = query.where((eb) => eb.or([eb("s.is_done", "is", null), eb("s.is_done", "=", 0)]));
       const results = (await query
-        .orderBy(sqlQuery`COALESCE(t.due_on, '9999-12-31')`, "asc")
+        .orderBy(dueOnOrder, "asc")
         .orderBy("t.project_id", "asc")
-        .orderBy(sqlQuery`COALESCE(s.position, 999)`, "asc")
+        .orderBy(statusPositionOrder, "asc")
         .orderBy("t.created_at", "asc")
         .orderBy("t.id", "asc")
         .limit(filter.limit)

@@ -50,7 +50,7 @@ import type { NotificationChannel } from "@projectflare/core/domain/notification
 import type { PluginCapability } from "@projectflare/core/domain/plugin";
 import type { Project, Workspace } from "@projectflare/core/domain/project";
 import { verifyGitHubSignature } from "@projectflare/core/domain/security";
-import { webhookEventRetentionDays } from "@projectflare/core/domain/webhook";
+import { isFinishedWebhookStatus, queueSendFailed, webhookEventPurgeCutoffs } from "@projectflare/core/domain/webhook";
 import type { GitHubQueueMessage, ProjectFlareQueueMessage } from "@projectflare/core/ports/queue";
 import {
   deleteOldAutomationBudgets,
@@ -80,11 +80,7 @@ import { createGitHubSyncPorts } from "../../infrastructure/database/repositorie
 import { createNotificationUseCasePorts } from "../../infrastructure/database/repositories/notification-repository";
 import { createProjectUseCasePorts } from "../../infrastructure/database/repositories/project-repository";
 import { createQueueFailureRepository } from "../../infrastructure/database/repositories/queue-failure-repository";
-import {
-  createWebhookEventRepository,
-  finishedWebhookStatuses,
-  queueSendFailed,
-} from "../../infrastructure/database/repositories/webhook-event-repository";
+import { createWebhookEventRepository } from "../../infrastructure/database/repositories/webhook-event-repository";
 import { processOutbox, redeliverOutbox } from "../automation/task-flow";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
 import { createUserUseCasePorts } from "../../infrastructure/database/repositories/user-repository";
@@ -196,12 +192,8 @@ export default {
         await redeliverOutbox(scoped).catch((error: unknown) => console.error(error));
         await resendUnsentGitHubEvents(scoped).catch((error: unknown) => console.error(error));
         // Webhook events: finished ones kept 30 days (a repeat within them is recognized), failed or stale ones 7.
-        const day = 24 * 60 * 60 * 1000;
         await createWebhookEventRepository(scoped)
-          .purge({
-            finishedBefore: new Date(Date.now() - webhookEventRetentionDays.finished * day),
-            unfinishedBefore: new Date(Date.now() - webhookEventRetentionDays.unfinished * day),
-          })
+          .purge(webhookEventPurgeCutoffs(new Date()))
           .catch((error: unknown) => console.error(error));
         await deleteOldAutomationBudgets(scoped).catch((error: unknown) => console.error(error));
         // Before the automation steps, which may wait on webhooks when there is no queue to send them to.
@@ -1083,7 +1075,7 @@ async function handleGitHubWebhook(request: Request, env: Env, integrationId?: s
     payload: rawBody,
   });
   const eventId = received.event?.id ?? crypto.randomUUID();
-  const finished = received.repeat && finishedWebhookStatuses.includes(received.event?.status ?? "");
+  const finished = received.repeat && isFinishedWebhookStatus(received.event?.status);
   if (!finished) {
     if (received.repeat) await events.markQueued(eventId);
     await sendGitHubEvent(env, {
@@ -1144,7 +1136,7 @@ async function processGitHubQueueMessage(env: Env, message: GitHubQueueMessage) 
   const events = createWebhookEventRepository(env);
   const event = await events.find(message.eventId);
   // Finished already (a redelivered message): nothing to do again.
-  if (event && finishedWebhookStatuses.includes(event.status)) return;
+  if (event && isFinishedWebhookStatus(event.status)) return;
   // Messages sent before payloads stayed in the database carry theirs.
   const payload = message.payload ?? (event ? (JSON.parse(event.payload_json) as GitHubWebhookPayload) : null);
   if (!payload) return;
@@ -1152,7 +1144,7 @@ async function processGitHubQueueMessage(env: Env, message: GitHubQueueMessage) 
   // not handle it together. The one that does not get it is retried, and then finds it finished (or free again).
   if (event && !(await events.claim(message.eventId))) {
     const now = await events.find(message.eventId);
-    if (!now || finishedWebhookStatuses.includes(now.status)) return;
+    if (!now || isFinishedWebhookStatus(now.status)) return;
     throw new WebhookEventBusy(message.eventId);
   }
   try {

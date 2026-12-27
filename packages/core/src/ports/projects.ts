@@ -1,5 +1,6 @@
 import type { ProjectRole, WorkspaceRole } from "../domain/access";
 import type { Project, Workspace } from "../domain/project";
+import type { NewTaskStatus } from "../domain/task";
 import type { CalendarDate, HttpUrl, Name } from "../domain/values";
 
 export type ProjectRepository = {
@@ -9,8 +10,11 @@ export type ProjectRepository = {
   createWorkspace(workspace: Workspace, ownerUserId: string): Promise<void>;
   listProjects(workspaceId?: string): Promise<Project[]>;
   findProject(projectId: string): Promise<Project | null>;
-  /** Creates the project with its owner as admin and the given people as members. */
-  createProject(project: Project, ownerUserId: string, members: ProjectMemberInput[]): Promise<void>;
+  /**
+   * Creates the project with its members (the use case puts its creator first, as admin) and the statuses it starts
+   * with, all together.
+   */
+  createProject(project: Project, members: ProjectMemberInput[], statuses: NewTaskStatus[]): Promise<void>;
   /** Whether another project of the organization already uses the slug. */
   projectSlugTaken(workspaceId: string, slug: string, exceptProjectId?: string): Promise<boolean>;
   /** Whether another project of the organization already uses the key. */
