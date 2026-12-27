@@ -160,7 +160,7 @@ describe.each(testDialects)(
           rule: { freq: "weekly", weekdays: [1] },
           timezone: "Asia/Tokyo",
           startsOn: "2026-01-01",
-          endsOn: "2027-01-01",
+          endsOn: "2099-01-01",
           dueOffsetDays: 2,
         }),
       );
