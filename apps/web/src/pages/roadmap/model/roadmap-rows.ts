@@ -1,6 +1,10 @@
+import { isOpenTask } from "@/entities/task";
 import type { Project, Task } from "@/shared/api";
 
-/** Where a project stands: finished, past its due date with work left, with overdue tasks, not begun, or fine. */
+/**
+ * Where a project stands: finished, past its due date with work left, with overdue tasks, not begun, or fine. Work
+ * left and overdue tasks are open ones (`isOpenTask`): an archived task is neither.
+ */
 export type ProjectState = "done" | "late" | "atRisk" | "notStarted" | "onTrack";
 
 export type RoadmapRow = {
@@ -34,11 +38,15 @@ const maxDate = (values: (string | null | undefined)[]) =>
     .at(-1) ?? null;
 const isDone = (task: Task) => Boolean(Number(task.status_is_done));
 
+const isOverdue = (task: Task, today: string) => isOpenTask(task) && Boolean(task.due_on && task.due_on < today);
+
 function projectState(project: Project, own: Task[], start: string | null, today: string): ProjectState {
   const done = own.filter(isDone).length;
-  if (own.length && done === own.length) return "done";
-  if (project.due_on && project.due_on < today) return "late";
-  if (own.some((task) => !isDone(task) && task.due_on && task.due_on < today)) return "atRisk";
+  // Every task done or archived: nothing left to do (an archived task is put away, not work left).
+  const closed = own.length > 0 && !own.some(isOpenTask);
+  if (closed && done) return "done";
+  if (project.due_on && project.due_on < today && !closed) return "late";
+  if (own.some((task) => isOverdue(task, today))) return "atRisk";
   if (!done && (!start || start > today)) return "notStarted";
   return "onTrack";
 }
@@ -77,7 +85,7 @@ export function roadmapRows(
       end: end ?? start,
       progress: own.length ? Math.round((done / own.length) * 100) : 0,
       color,
-      alert: Boolean(project.due_on && project.due_on < today && done < own.length),
+      alert: Boolean(project.due_on && project.due_on < today && own.some(isOpenTask)),
       expanded: open,
       state: projectState(project, own, start, today),
     };
@@ -132,7 +140,7 @@ export function roadmapRows(
           end: task.due_on,
           progress: finished ? 100 : task.progress,
           color: task.status_color ?? undefined,
-          alert: Boolean(!finished && task.due_on && task.due_on < today),
+          alert: isOverdue(task, today),
           taskKey: task.task_key ?? null,
         };
       });

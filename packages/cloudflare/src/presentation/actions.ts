@@ -39,7 +39,7 @@ import {
   moveWikiPageUseCase,
   updateWikiPageUseCase,
 } from "@projectflare/core/application/usecases/manage-wiki";
-import { parseTaskVersion, type Task } from "@projectflare/core/domain/task";
+import { defaultTaskStatuses, isOpenTaskIn, parseTaskVersion, type Task } from "@projectflare/core/domain/task";
 import { taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
 import type { ChangeContext } from "@projectflare/core/domain/task-history";
 import { mergeTaskTimeline } from "@projectflare/core/domain/task-timeline";
@@ -183,11 +183,12 @@ export async function projectTaskFigures(request: Request, env: Env, access: Req
   if (hasDatabase(env)) {
     return projectTaskFiguresUseCase({ projectIds, today }, createTaskUseCasePorts(env));
   }
-  // Demo mode (no database): count the sample tasks.
+  // Demo mode (no database): count the sample tasks' open ones, against the statuses a project starts with.
   const day = today ?? new Date().toISOString().slice(0, 10);
+  const statuses = defaultTaskStatuses();
   const figures = new Map<string, { projectId: string; open: number; overdue: number }>();
   for (const task of demoTasks()) {
-    if (!projectIds.includes(task.project_id) || task.status_is_done) continue;
+    if (!projectIds.includes(task.project_id) || !isOpenTaskIn(task, statuses)) continue;
     const figure = figures.get(task.project_id) ?? { projectId: task.project_id, open: 0, overdue: 0 };
     figure.open++;
     if (task.due_on && task.due_on.slice(0, 10) < day) figure.overdue++;

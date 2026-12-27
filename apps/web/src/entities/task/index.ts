@@ -41,6 +41,7 @@ export {
   groupTasksByDue,
   groupTasksByProject,
 } from "./model/due-groups";
+export { isOpenTask } from "./model/open-task";
 export { priorities } from "./model/task-priorities";
 export { statusChange } from "./model/status-change";
 export {

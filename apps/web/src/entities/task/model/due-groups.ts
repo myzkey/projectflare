@@ -1,4 +1,5 @@
 import type { Task } from "@/shared/api";
+import { isOpenTask } from "./open-task";
 
 export const dueGroups = ["overdue", "today", "week", "later", "noDate", "done"] as const;
 export type DueGroup = (typeof dueGroups)[number];
@@ -10,11 +11,10 @@ const day = (value: string) => Date.parse(`${value.slice(0, 10)}T00:00:00Z`);
 const todayOf = (now: Date) => Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
 /** Sunday ending this week (weeks start on Monday), as midnight UTC. */
 const endOfWeek = (today: number) => today + ((7 - new Date(today).getUTCDay()) % 7) * dayMs;
-const isDone = (task: Task) => Boolean(Number(task.status_is_done));
 
-/** Which group a task falls in (see groupTasksByDue). */
+/** Which group a task falls in (see groupTasksByDue): a task that is not open (done or archived) is in "done". */
 export function dueGroupOf(task: Task, now = new Date()): DueGroup {
-  if (isDone(task)) return "done";
+  if (!isOpenTask(task)) return "done";
   if (!task.due_on) return "noDate";
   const today = todayOf(now);
   const due = day(task.due_on);
@@ -26,8 +26,9 @@ export function dueGroupOf(task: Task, now = new Date()): DueGroup {
 
 /**
  * Sorts tasks of any project into what is due when, for a person's to-do list: overdue, today, the rest of this
- * week (to Sunday), later, no due date, and done (whose status is a done one in its own project). Groups keep the
- * tasks' order and empty groups are left out.
+ * week (to Sunday), later, no due date, and done: the tasks that are not open (`isOpenTask`: their status is a
+ * done or archived one in their own project), never overdue. Groups keep the tasks' order and empty groups are
+ * left out.
  */
 export function groupTasksByDue(tasks: Task[], now = new Date()): { group: DueGroup; tasks: Task[] }[] {
   const groups = new Map<DueGroup, Task[]>(dueGroups.map((group) => [group, []]));
@@ -36,8 +37,9 @@ export function groupTasksByDue(tasks: Task[], now = new Date()): { group: DueGr
 }
 
 /**
- * Tasks by project, in the order of `projectIds` (projects not in it come last), each project's open tasks first
- * by due date (undated after), then its done ones. Projects without tasks are left out.
+ * Tasks by project, in the order of `projectIds` (projects not in it come last), each project's open tasks
+ * (`isOpenTask`) first by due date (undated after), then its done and archived ones. Projects without tasks are
+ * left out.
  */
 export function groupTasksByProject(tasks: Task[], projectIds: string[]): { projectId: string; tasks: Task[] }[] {
   const groups = new Map<string, Task[]>();
@@ -46,7 +48,7 @@ export function groupTasksByProject(tasks: Task[], projectIds: string[]): { proj
     const index = projectIds.indexOf(id);
     return index === -1 ? projectIds.length : index;
   };
-  const order = (task: Task) => `${isDone(task) ? 1 : 0}${task.due_on ?? "9999-99-99"}`;
+  const order = (task: Task) => `${isOpenTask(task) ? 0 : 1}${task.due_on ?? "9999-99-99"}`;
   return [...groups.entries()]
     .sort(([a], [b]) => rank(a) - rank(b))
     .map(([projectId, grouped]) => ({
@@ -64,7 +66,7 @@ export function dueThisWeek(tasks: Task[], now = new Date()): { date: string; co
   const monday = endOfWeek(today) - 6 * dayMs;
   const counts = new Map<number, number>();
   for (const task of tasks) {
-    if (isDone(task) || !task.due_on) continue;
+    if (!isOpenTask(task) || !task.due_on) continue;
     const due = day(task.due_on);
     counts.set(due, (counts.get(due) ?? 0) + 1);
   }
