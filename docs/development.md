@@ -83,7 +83,7 @@ pnpm format     # oxfmt
 pnpm i18n:validate # dictionaries and potential untranslated UI text
 pnpm i18n:usage    # translation references, unknown uses and adapter boundary
 pnpm knip         # new unused files, exports, types and dependencies
-pnpm knip:report  # all current candidates, including the adoption baseline
+pnpm knip:report  # all current candidates without suppressions
 pnpm test
 pnpm test:e2e
 ```
@@ -92,13 +92,13 @@ Linting uses [oxlint](https://oxc.rs/docs/guide/usage/linter) (`.oxlintrc.json`)
 
 ## Unused code and dependencies
 
-`pnpm knip` runs the pinned Knip version across every pnpm workspace, tests and tooling. It is included in the normal local gate and the Static analysis workflow. New findings, stale suppressions and configuration hints fail the command. `pnpm knip:report` shows the complete report, including existing candidates, and exits 1 when candidates exist. Use `pnpm knip:report --reporter json` for machine-readable output.
+`pnpm knip` runs the pinned Knip version across every pnpm workspace, tests and tooling. It is included in the normal local gate and the Static analysis workflow. Findings, stale suppressions and configuration hints fail the command. `pnpm knip:report` shows the complete report without suppressions and exits 1 when candidates exist. Use `pnpm knip:report --reporter json` for machine-readable output.
 
 `knip.jsonc` adds the external control-plane CLI entry points and the Service Worker registered by URL. Vite, Wrangler, Vitest, Playwright and other built-in plugins discover their own configuration and entry points. Root project patterns restrict analysis to repository source and tooling; each application/package keeps its own workspace scope. No source directories or issue categories are blanket-ignored.
 
-The initial `.knip-suppressions.json` records **221 existing candidates**: 170 value exports, 47 type exports, 2 dependencies, 1 development dependency and 1 duplicate export. These remain cleanup candidates, not approved deletions. Many exports are still used inside their defining file; Knip reports that their external export is unused. Introducing Knip does not change application code or remove packages.
+The 221 adoption candidates have been resolved and `.knip-suppressions.json` removed. The normal gate now runs without a baseline. Used implementations retain their behavior with narrower exports; obsolete UI/helpers and unused root dependency declarations were removed. See the [individual cleanup decisions](./reviews/knip-cleanup-2026-12-27.md).
 
-When resolving a candidate, inspect its uses, make the change, then run `pnpm exec knip --prune-suppressions` and `pnpm knip`. Do not rerun `--suppress-all` routinely: it accepts newly introduced issues as part of the baseline. Normal local and CI commands only read the suppression file. Review baseline changes together with the corresponding code changes.
+When resolving a candidate, inspect its uses, make the change, then run `pnpm knip`. Do not use `--suppress-all` to accept newly introduced issues. If a specific finding is intentional, document the actual external consumer or framework contract and keep any exception narrow. Normal local and CI commands never write suppressions.
 
 This uses Knip's comprehensive mode, including tests and development dependencies, with `includeSubpathExports` enabled because every workspace is private and consumed in this repository. This also reports exports in unused package subpaths, including the core package's wildcard API. Package root entry points remain public contracts; unused exports on those entry points are outside the default report. For a separate investigation, use `pnpm exec knip --no-suppressions --include-entry-exports`. Production mode changes the analysis and uses a separate baseline; it is not part of this gate.
 
@@ -140,7 +140,7 @@ See [Translation usage analysis](./i18n-usage-analysis.md) for the design, suppo
 
 ## Commit Messages
 
-ProjectFlare uses Conventional Commits. Commit messages are checked by commitlint through Husky.
+ProjectFlare uses Conventional Commits. Commit messages are checked by commitlint through Husky. The `pre-push` hook runs `pnpm knip` and blocks a push when it reports a finding or cannot run. It analyzes the whole working tree, including unstaged changes, because unused-code detection needs the complete reference graph. The same command also runs in CI.
 
 Examples:
 

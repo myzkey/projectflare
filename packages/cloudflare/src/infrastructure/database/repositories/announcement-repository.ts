@@ -5,7 +5,7 @@ import { createD1AuditLog } from "./audit-log-repository";
 import { systemClock } from "../../clock";
 
 /** Announcements and who read them (migrations/0015_announcements.sql), and the releases from 0013. */
-export function createAnnouncementRepository(env: Env): AnnouncementRepository {
+function createAnnouncementRepository(env: Env): AnnouncementRepository {
   const db = () => database(env).db;
   return {
     async list(workspaceId, limit) {

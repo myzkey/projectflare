@@ -1,7 +1,6 @@
 import {
   CheckboxField,
   ControlRow,
-  Dialog,
   Divider,
   Form,
   IconButton,
@@ -13,26 +12,14 @@ import {
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { useTaskStatuses } from "@/entities/task";
 import { ApiError, type TaskStatusDefinition } from "@/shared/api";
-import { commonNs, useAppTranslation } from "@/shared/i18n";
+import { useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { useCreateTaskStatus, useUpdateTaskStatus } from "../api/status-mutations";
 import { taskStatusesNs } from "../i18n";
 
-/** The statuses' editor in a dialog, opened from the board and the task list. */
-export function StatusSettingsDialog(props: { projectId: string | null; open: boolean; onClose(): void }) {
-  const { t } = useAppTranslation(taskStatusesNs);
-  const { t: commonT } = useAppTranslation(commonNs);
-  return (
-    <Dialog open={props.open} onClose={props.onClose} title={t("title")} closeLabel={commonT("dismiss")}>
-      <StatusSettings projectId={props.projectId} />
-    </Dialog>
-  );
-}
-
 /**
  * Renames, recolors and reorders a project's statuses, and adds new ones. Their names are the project's own, shown
- * as they were written. A field is saved when one leaves it, only if it was changed. In a dialog (the board's) or a
- * panel (the project's settings).
+ * as they were written. A field is saved when one leaves it, only if it was changed, in the project's settings.
  */
 export function StatusSettings(props: { projectId: string | null }) {
   const { t } = useAppTranslation(taskStatusesNs);

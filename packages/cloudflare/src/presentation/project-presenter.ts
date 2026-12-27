@@ -130,7 +130,7 @@ export type ProjectMemberJson = {
   created_at: string;
 };
 
-export function presentProjectMember(member: ProjectMember): ProjectMemberJson {
+function presentProjectMember(member: ProjectMember): ProjectMemberJson {
   return {
     user_id: member.userId,
     email: member.email,

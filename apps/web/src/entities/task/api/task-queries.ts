@@ -10,7 +10,7 @@ const none: never[] = [];
 /** Everything loaded for a project starts with this key, so one invalidation refreshes the project. */
 export const projectKey = (projectId: string | null) => ["projects", projectId] as const;
 
-export const taskKeys = {
+const taskKeys = {
   list: (projectId: string | null) => [...projectKey(projectId), "tasks"] as const,
   statuses: (projectId: string | null) => [...projectKey(projectId), "statuses"] as const,
   /** One task read on its own (with its description): under the project, so saving refreshes it too. */

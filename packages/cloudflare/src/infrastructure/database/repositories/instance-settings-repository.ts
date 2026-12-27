@@ -8,12 +8,7 @@ import {
   storedLimits,
   storedState,
 } from "@projectflare/core/domain/instance";
-import type {
-  InstanceSettingsRepository,
-  InstanceStatePorts,
-  LimitPorts,
-  UsagePort,
-} from "@projectflare/core/ports/instance";
+import type { InstanceSettingsRepository, LimitPorts, UsagePort } from "@projectflare/core/ports/instance";
 import type { Env } from "../../cloudflare/env";
 import { database, sqlNow } from "../database";
 
@@ -35,7 +30,7 @@ export function forgetInstanceSettings(env: Env) {
   cache.delete(cacheKey(env));
 }
 
-export async function instanceSettings(env: Env): Promise<InstanceSettings> {
+async function instanceSettings(env: Env): Promise<InstanceSettings> {
   const cached = cache.get(cacheKey(env));
   if (cached && Date.now() - cached.at < cacheMs) return cached.value;
   const row = await database(env)
@@ -73,11 +68,6 @@ export function createInstanceSettingsRepository(env: Env): InstanceSettingsRepo
       cache.delete(cacheKey(env));
     },
   };
-}
-
-/** What a read-only check reads (manage-instance.ts runInstanceCommand, instanceWritableUseCase). */
-export function instanceStatePorts(env: Env): InstanceStatePorts {
-  return { settings: createInstanceSettingsRepository(env) };
 }
 
 export function createUsageRepository(env: Env): UsagePort {

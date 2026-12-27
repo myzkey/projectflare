@@ -1,7 +1,7 @@
 import type { Task } from "@/shared/api";
 import { isOpenTask } from "./open-task";
 
-export const dueGroups = ["overdue", "today", "week", "later", "noDate", "done"] as const;
+const dueGroups = ["overdue", "today", "week", "later", "noDate", "done"] as const;
 export type DueGroup = (typeof dueGroups)[number];
 
 const dayMs = 86_400_000;

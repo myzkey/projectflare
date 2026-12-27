@@ -170,7 +170,7 @@ export const demoUsage: UsagePort = {
 export const demoAuditLog: AuditLog = { record: async () => {} };
 
 /** Users are not kept: a person's id comes from their email, the same on every request. */
-export const demoUserRepository = unstored<UserRepository>({
+const demoUserRepository = unstored<UserRepository>({
   findById: async () => null,
   recordSignIn: async (input) => ({ ...input, id: await emailUserId(input.email) }),
 });

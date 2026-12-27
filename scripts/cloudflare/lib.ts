@@ -28,7 +28,7 @@ export type DeploySettings = {
  * The names and ids in a wrangler.toml. The committed one has the defaults; a repository made by the
  * "Deploy to Cloudflare" button has the names chosen there and the ids of the resources it created.
  */
-export function wranglerDefaults(template: string) {
+function wranglerDefaults(template: string) {
   const field = (key: string) => template.match(new RegExp(`^${key}\\s*=\\s*"([^"]*)"`, "m"))?.[1]?.trim() || null;
   const d1Id = field("database_id");
   return {

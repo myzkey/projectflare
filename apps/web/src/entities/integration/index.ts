@@ -11,5 +11,4 @@ export {
   useNotificationChannels,
   useRotateGitHubWebhookSecret,
   useWebhookEndpoints,
-  type LoadedList,
 } from "./api/integration-queries";

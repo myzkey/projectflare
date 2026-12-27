@@ -5,7 +5,7 @@ export type ReportKind = (typeof reportKinds)[number];
 /** A period in the person's own days: from `start` (midnight) up to `end` (the midnight after its last day). */
 export type ReportPeriod = { kind: ReportKind; start: Date; end: Date };
 
-export const maxCustomDays = 365;
+const maxCustomDays = 365;
 
 const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 
@@ -24,7 +24,7 @@ function parseDay(value: string | null): Date | null {
 const monday = (date: Date) => addDays(date, -((date.getDay() + 6) % 7));
 
 /** The number of days in a period (a day lost or gained to a clock change still counts as one). */
-export function periodDays(period: ReportPeriod) {
+function periodDays(period: ReportPeriod) {
   return Math.round((period.end.getTime() - period.start.getTime()) / 86_400_000);
 }
 

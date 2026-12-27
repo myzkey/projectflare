@@ -679,7 +679,7 @@ async function handleQueue(batch: MessageBatch<QueuedMessage>, env: Env): Promis
 }
 
 /** The dead-letter queue is the events queue's name with "-dlq" (wrangler.toml, scripts/cloudflare). */
-export function isDeadLetterQueue(queue: string) {
+function isDeadLetterQueue(queue: string) {
   return queue.endsWith("-dlq");
 }
 

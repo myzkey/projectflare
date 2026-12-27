@@ -4,7 +4,7 @@ import { api, type Recurrence, type RecurrenceBody, type RecurrenceRule } from "
 
 const none: Recurrence[] = [];
 
-export const recurrencesKey = (projectId: string | null) => [...projectKey(projectId), "recurrences"] as const;
+const recurrencesKey = (projectId: string | null) => [...projectKey(projectId), "recurrences"] as const;
 
 /** The project's recurring tasks, each with its latest run. */
 export function useRecurrences(projectId: string | null) {

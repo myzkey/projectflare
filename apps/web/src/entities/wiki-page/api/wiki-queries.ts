@@ -3,7 +3,7 @@ import { api, type WikiPageSummary, type WikiRevision } from "@/shared/api";
 
 const noPages: WikiPageSummary[] = [];
 const noRevisions: WikiRevision[] = [];
-export const wikiKey = (projectId: string | null) => ["projects", projectId, "wiki"] as const;
+const wikiKey = (projectId: string | null) => ["projects", projectId, "wiki"] as const;
 
 /** The project's pages without their bodies (the tree). */
 export function useWikiPages(projectId: string | null) {

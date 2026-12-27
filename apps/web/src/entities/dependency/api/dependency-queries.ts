@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type TaskDependency } from "@/shared/api";
 
 const none: TaskDependency[] = [];
-export const dependencyKey = (projectId: string | null) => ["projects", projectId, "dependencies"] as const;
+const dependencyKey = (projectId: string | null) => ["projects", projectId, "dependencies"] as const;
 
 export function useDependencies(projectId: string | null) {
   const query = useQuery({

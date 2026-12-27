@@ -4,7 +4,7 @@ import { api, type TaskTemplate, type TaskTemplateBody } from "@/shared/api";
 
 const none: TaskTemplate[] = [];
 
-export const taskTemplatesKey = (projectId: string | null) => [...projectKey(projectId), "task-templates"] as const;
+const taskTemplatesKey = (projectId: string | null) => [...projectKey(projectId), "task-templates"] as const;
 
 /** The project's task templates, in their order. */
 export function useTaskTemplates(projectId: string | null) {

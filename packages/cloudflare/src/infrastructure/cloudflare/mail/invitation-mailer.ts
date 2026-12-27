@@ -26,7 +26,7 @@ export function createInvitationMailer(env: Env): InvitationMailer {
   };
 }
 
-export function invitationSubject(email: InvitationEmail) {
+function invitationSubject(email: InvitationEmail) {
   return `You're invited to ${email.workspaceName} on ProjectFlare`;
 }
 
@@ -39,11 +39,11 @@ function invitationLines(email: InvitationEmail) {
   ];
 }
 
-export function invitationText(email: InvitationEmail) {
+function invitationText(email: InvitationEmail) {
   return [...invitationLines(email), "", email.url].join("\n");
 }
 
-export function invitationHtml(email: InvitationEmail) {
+function invitationHtml(email: InvitationEmail) {
   const [intro, note] = invitationLines(email).map(escapeHtml);
   const url = escapeHtml(email.url);
   return `<p>${intro}</p><p><a href="${url}">Accept the invitation</a></p><p style="color:#71717a">${note}</p>`;

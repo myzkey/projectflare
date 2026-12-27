@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useId } from "react";
 
-export type DrawerProps = {
+type DrawerProps = {
   open: boolean;
   onClose(): void;
   title: ReactNode;

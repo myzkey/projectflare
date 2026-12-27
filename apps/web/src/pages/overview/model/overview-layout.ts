@@ -3,8 +3,8 @@ import { moveId } from "@/shared/lib";
 /** The cards of a project's overview: the main column, then the side column. */
 // "stats" (progress, open, overdue, next milestone) was removed: each repeated another card. A saved layout that
 // lists it is read without it.
-export const mainSections = ["milestones", "byStatus", "byMember", "flow"] as const;
-export const asideSections = ["about", "dueSoon", "activity"] as const;
+const mainSections = ["milestones", "byStatus", "byMember", "flow"] as const;
+const asideSections = ["about", "dueSoon", "activity"] as const;
 export type MainSection = (typeof mainSections)[number];
 export type AsideSection = (typeof asideSections)[number];
 export type OverviewSection = MainSection | AsideSection;

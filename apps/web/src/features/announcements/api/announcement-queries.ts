@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type AnnouncementList, api } from "@/shared/api";
 
 /** The announcements tab of the organization for the signed-in person. */
-export const announcementsKey = (workspaceId: string | null) => ["workspaces", workspaceId, "announcements"] as const;
+const announcementsKey = (workspaceId: string | null) => ["workspaces", workspaceId, "announcements"] as const;
 
 /** As often as the notifications look for new ones. */
 const refreshMs = 60_000;

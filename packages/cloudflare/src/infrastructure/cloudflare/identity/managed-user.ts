@@ -23,7 +23,7 @@ const instanceWorkspaceId = "ws_demo";
 type SignedIn = { id: string; email: string; name: string; group: null };
 
 /** Managed mode's settings, or a refusal: a half-configured instance lets nobody in. */
-export function requireManagedConfig(env: Env): ManagedAuthConfig {
+function requireManagedConfig(env: Env): ManagedAuthConfig {
   const config = managedAuthConfig(env);
   if (!config || !hasDatabase(env)) throw new ApplicationError("auth_not_configured", 503);
   return config;

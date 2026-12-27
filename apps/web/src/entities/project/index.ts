@@ -12,12 +12,10 @@ export {
 export { projectNs } from "./i18n";
 export { hasProjectRole, isWorkspaceAdmin, usePermissions } from "./model/permissions";
 export {
-  type ProjectColorName,
   type ProjectLook,
   projectColor,
   projectColorByName,
   projectColorNames,
-  projectColors,
   projectLook,
 } from "./model/project-color";
 export { useProjectLook } from "./model/use-project-look";

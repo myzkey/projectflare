@@ -6,7 +6,7 @@ import { manageAutomationsNs } from "../i18n";
 import { type SummaryContext, summarizeRule } from "./rule-summary";
 
 /** Names for the ids a rule refers to (statuses, people, priorities, fields), in the reader's language. */
-export function useSummaryContext(projectId: string | null): SummaryContext {
+function useSummaryContext(projectId: string | null): SummaryContext {
   const { t } = useAppTranslation(manageAutomationsNs);
   const { t: taskT } = useAppTranslation(taskNs);
   const statuses = useTaskStatuses(projectId);

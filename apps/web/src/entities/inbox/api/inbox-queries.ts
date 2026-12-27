@@ -3,7 +3,7 @@ import { api, type InboxNotification, type InboxPage } from "@/shared/api";
 
 const pageSize = 30;
 /** Everything of the person's inbox in the organization: lists and the unread count. */
-export const inboxKey = (workspaceId: string | null) => ["workspaces", workspaceId, "inbox"] as const;
+const inboxKey = (workspaceId: string | null) => ["workspaces", workspaceId, "inbox"] as const;
 
 /** How often the unread count and the lists look for new notifications. */
 const refreshMs = 60_000;

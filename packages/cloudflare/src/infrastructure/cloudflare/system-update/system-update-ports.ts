@@ -8,7 +8,7 @@ import { systemClock } from "../../clock";
 const githubHeaders = { accept: "application/vnd.github+json", "user-agent": "projectflare" };
 
 /** The latest published release of the upstream repository and the commit its tag points to (null: none yet). */
-export async function fetchLatestRelease(fetcher: typeof fetch = fetch): Promise<Release | null> {
+async function fetchLatestRelease(fetcher: typeof fetch = fetch): Promise<Release | null> {
   const api = `https://api.github.com/repos/${upstreamRepository}`;
   const response = await fetcher(`${api}/releases/latest`, { headers: githubHeaders });
   if (response.status === 404) return null;

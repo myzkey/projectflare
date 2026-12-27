@@ -1,7 +1,7 @@
 import type { AutomationAction, AutomationCondition, AutomationTrigger } from "@/shared/api";
 
 /** The sentence templates under `summary.` in this slice's translations. */
-export type SummaryKey =
+type SummaryKey =
   | "created"
   | "statusAny"
   | "statusTo"
@@ -45,7 +45,7 @@ export function summarizeRule(
   };
 }
 
-export function describeTrigger(trigger: AutomationTrigger, context: SummaryContext): string {
+function describeTrigger(trigger: AutomationTrigger, context: SummaryContext): string {
   switch (trigger.type) {
     case "task.created":
       return context.text("created");
@@ -75,14 +75,14 @@ function conditionValue(condition: AutomationCondition, context: SummaryContext)
   return values.map(one).join(", ");
 }
 
-export function describeCondition(condition: AutomationCondition, context: SummaryContext): string {
+function describeCondition(condition: AutomationCondition, context: SummaryContext): string {
   return context.text(condition.op, {
     field: context.fieldName(condition.field),
     value: conditionValue(condition, context),
   });
 }
 
-export function describeAction(action: AutomationAction, context: SummaryContext): string {
+function describeAction(action: AutomationAction, context: SummaryContext): string {
   switch (action.type) {
     case "set_status":
       return context.text("set_status", { status: context.statusName(action.status) });
@@ -102,7 +102,7 @@ export function describeAction(action: AutomationAction, context: SummaryContext
 }
 
 /** Only the host of a webhook URL: enough to recognise it, without showing a secret path. */
-export function hostOf(url: string) {
+function hostOf(url: string) {
   try {
     return new URL(url).host || url;
   } catch {

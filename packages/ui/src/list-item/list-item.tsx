@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type ListItemProps = {
+type ListItemProps = {
   title: ReactNode;
   meta?: ReactNode;
   children?: ReactNode;

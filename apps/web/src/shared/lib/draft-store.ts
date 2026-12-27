@@ -73,7 +73,7 @@ export function writeEmergencyDraft(draft: Draft, storage: Storage | undefined =
   }
 }
 
-export function readEmergencyDraft(key: string, storage: Storage | undefined = globalThis.localStorage): Draft | null {
+function readEmergencyDraft(key: string, storage: Storage | undefined = globalThis.localStorage): Draft | null {
   try {
     const value = storage?.getItem(emergencyPrefix + key);
     const draft = value ? (JSON.parse(value) as Draft) : null;
@@ -83,7 +83,7 @@ export function readEmergencyDraft(key: string, storage: Storage | undefined = g
   }
 }
 
-export function clearEmergencyDraft(key: string, storage: Storage | undefined = globalThis.localStorage) {
+function clearEmergencyDraft(key: string, storage: Storage | undefined = globalThis.localStorage) {
   try {
     storage?.removeItem(emergencyPrefix + key);
   } catch {

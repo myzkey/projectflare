@@ -28,8 +28,8 @@ import {
   type SourceFile,
 } from "typescript/unstable/ast";
 
-export type UsageLocation = { file: string; line: number; expression: string };
-export type UsageKey = {
+type UsageLocation = { file: string; line: number; expression: string };
+type UsageKey = {
   namespace: string;
   key: string;
   file: string;
@@ -37,7 +37,7 @@ export type UsageKey = {
   status: "referenced" | "unreferenced" | "unknown";
   references: UsageLocation[];
 };
-export type UsageDiagnostic = UsageLocation & { code: string; message: string };
+type UsageDiagnostic = UsageLocation & { code: string; message: string };
 export type UsageReport = {
   namespaces: number;
   keys: UsageKey[];

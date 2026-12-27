@@ -4,7 +4,7 @@ import { api, type TaskCategory } from "@/shared/api";
 
 const none: TaskCategory[] = [];
 
-export const categoriesKey = (projectId: string | null) => [...projectKey(projectId), "categories"] as const;
+const categoriesKey = (projectId: string | null) => [...projectKey(projectId), "categories"] as const;
 
 /** The project's task categories, by name, with how many tasks each has. */
 export function useCategories(projectId: string | null) {

@@ -51,7 +51,7 @@ async function taskProjectId(env: Env, taskId: string) {
  */
 
 /** The project's categories or milestones, ids and names only. */
-export async function listTaskReferences(
+async function listTaskReferences(
   env: Env,
   table: "task_categories" | "task_milestones",
   projectId: string,

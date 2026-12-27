@@ -1,9 +1,3 @@
-export {
-  announcementsKey,
-  useAnnouncements,
-  useCreateAnnouncement,
-  useDeleteAnnouncement,
-  useMarkAnnouncementsRead,
-} from "./api/announcement-queries";
-export { announcementsNs } from "./i18n";
+export { useAnnouncements } from "./api/announcement-queries";
+
 export { AnnouncementsPanel } from "./ui/announcements-panel";

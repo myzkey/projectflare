@@ -30,7 +30,7 @@ export type SqlDatabase = {
 };
 
 /** D1 binds at most 100 parameters to one statement, in a batch too. */
-export const maxSqlParameters = 100;
+const maxSqlParameters = 100;
 
 /**
  * A list of values for `IN`, bound as one JSON parameter however long it is (D1 takes 100 parameters a
@@ -54,7 +54,7 @@ export function sqlRowChunks<T extends object>(rows: readonly T[], extra = 0): T
 
 const compiled = (query: Compilable | CompiledQuery): CompiledQuery => ("compile" in query ? query.compile() : query);
 
-export function d1Database(d1: D1Database): SqlDatabase {
+function d1Database(d1: D1Database): SqlDatabase {
   const db = new Kysely<Database>({ dialect: new D1Dialect(d1) });
   return {
     dialect: "sqlite",

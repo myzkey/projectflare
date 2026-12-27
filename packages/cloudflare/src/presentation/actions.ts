@@ -4,7 +4,6 @@
  * composition root (infrastructure/adapters.ts): the demo's adapters without a database, so nothing here asks.
  * Authorization is not checked here: callers run `authorizeApiRoute` (REST) or the same rule via the MCP executor.
  */
-import { assignableUserIdUseCase } from "@projectflare/core/application/usecases/manage-members";
 import { notifyProjectUseCase } from "@projectflare/core/application/usecases/manage-notifications";
 import { getProjectUseCase, listVisibleProjectsUseCase } from "@projectflare/core/application/usecases/manage-projects";
 import {
@@ -91,13 +90,11 @@ import { createSchemaStatus } from "../infrastructure/database/schema-status";
 import { createPluginCatalog } from "../infrastructure/cloudflare/plugins/builtin";
 import {
   createD1ProjectExportRepository,
-  createMemberRepository,
   createMilestoneUseCasePorts,
   createPluginRepository,
   createPluginRuntime,
   createProjectNotificationPorts,
   createProjectReadPorts,
-  createProjectScopeRepository,
   createSavedViewUseCasePorts,
   createTaskCategoryUseCasePorts,
   createTaskChangePorts,
@@ -173,10 +170,6 @@ export async function projectTaskFigures(request: Request, env: Env, access: Req
   const projects = await listProjects(env, access, workspaceId);
   const projectIds = projects.map((project) => project.id);
   return projectTaskFiguresUseCase({ projectIds, today }, createTaskReadPorts(env));
-}
-
-export function assignableUserId(env: Env, projectId: string, userId: string | null | undefined) {
-  return assignableUserIdUseCase(projectId, userId, { members: createMemberRepository(env) });
 }
 
 /** A new task as JSON (`createTaskFrom` gives the Task). */
@@ -623,10 +616,6 @@ export async function notifyProject(
   const ports = createProjectNotificationPorts(env);
   if (!ports) return;
   await notifyProjectUseCase(projectId, input, ports, options);
-}
-
-export async function findWorkspaceIdForProject(env: Env, projectId: string): Promise<string | null> {
-  return createProjectScopeRepository(env).workspaceOfProject(projectId);
 }
 
 export function createPluginPorts(env: Env) {

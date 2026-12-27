@@ -4,7 +4,7 @@ import { api, type SavedView, type SavedViewBody } from "@/shared/api";
 
 const none: SavedView[] = [];
 
-export const savedViewsKey = (projectId: string | null) => [...projectKey(projectId), "views"] as const;
+const savedViewsKey = (projectId: string | null) => [...projectKey(projectId), "views"] as const;
 
 /** The project's views that the user may open: their own and the shared ones. */
 export function useSavedViews(projectId: string | null) {

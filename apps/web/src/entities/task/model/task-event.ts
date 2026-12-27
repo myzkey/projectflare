@@ -1,7 +1,7 @@
 import type { TaskEvent } from "@/shared/api";
 
 /** The fields a change is shown for, in the task's own wording (taskNs field.*). */
-export type TaskEventField =
+type TaskEventField =
   | "title"
   | "description"
   | "status"

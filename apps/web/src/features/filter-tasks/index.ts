@@ -1,19 +1,6 @@
 export { filterTasksNs } from "./i18n";
-export { groupRows, matchesQuery, type RowGroup } from "./model/task-rows";
-export {
-  matchesAssignee,
-  matchesCategory,
-  matchesMilestone,
-  sortTasks,
-  type TaskGrouping,
-  type TaskSort,
-  type TaskSortOptions,
-  taskAssignees,
-  taskCategories,
-  taskGroupings,
-  taskMilestones,
-  taskSorts,
-} from "./model/task-view";
+export { groupRows, matchesQuery } from "./model/task-rows";
+export { matchesAssignee, matchesCategory, matchesMilestone, sortTasks, type TaskSort } from "./model/task-view";
 export {
   useAssigneeFilter,
   useCategoryFilter,
@@ -31,5 +18,5 @@ export {
   TaskSortSelect,
   TaskStatusFilter,
 } from "./ui/task-view-controls";
-export { CompactTaskViewControls, type CompactTaskViewControlsProps } from "./ui/compact-task-view-controls";
+export { CompactTaskViewControls } from "./ui/compact-task-view-controls";
 export { TaskFilterButton } from "./ui/task-filter-button";

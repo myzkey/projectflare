@@ -55,7 +55,7 @@ async function finish(ports: GitHubSyncPorts, eventId: string, status: "processe
 type SyncOutcome = "processed" | "stale" | "untrusted_author" | "invalid_comment";
 
 /** Thrown while another worker makes the issue's task: the event is retried, then finds the task. */
-export class GitHubIssueBusyError extends Error {
+class GitHubIssueBusyError extends Error {
   constructor() {
     super("github_issue_sync_in_progress");
   }

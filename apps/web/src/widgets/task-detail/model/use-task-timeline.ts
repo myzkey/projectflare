@@ -9,7 +9,7 @@ const pageSize = 30;
  * Under the project's key, so any task change (which invalidates the project) refreshes it; a new comment
  * refreshes ["projects", projectId, "task-timeline", taskId].
  */
-export const taskTimelineKey = (projectId: string | null, taskId: string | null, limit: number) =>
+const taskTimelineKey = (projectId: string | null, taskId: string | null, limit: number) =>
   ["projects", projectId, "task-timeline", taskId, limit] as const;
 
 /** A task's comments and changes, newest first; `loadMore` shows older ones. */

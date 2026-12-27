@@ -82,7 +82,7 @@ export type MarkdownEditorProps = {
   onMarkdownChange?: (markdown: string) => void;
 };
 
-export function MarkdownEditor(props: MarkdownEditorProps) {
+function MarkdownEditor(props: MarkdownEditorProps) {
   const variant = props.variant ?? "field";
   const previewing = props.preview !== undefined && props.preview !== null && props.preview !== false;
   const initialMarkdown = props.value ?? "";

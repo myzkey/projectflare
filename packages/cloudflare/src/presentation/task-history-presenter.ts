@@ -52,7 +52,7 @@ export function presentTaskEvents(events: TaskEvent[]): TaskEventJson[] {
   return events.map(presentTaskEvent);
 }
 
-export type ReportTaskJson = {
+type ReportTaskJson = {
   id: string;
   task_key: string | null;
   title: string;

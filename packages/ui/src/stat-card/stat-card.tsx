@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "../lib/cn";
 import { type Tone, toneTextClass } from "../lib/tokens";
 
-export type StatCardProps = {
+type StatCardProps = {
   label: string;
   /** The figure, already formatted where needed (e.g. "62%"). */
   value: ReactNode;

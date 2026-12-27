@@ -6,7 +6,7 @@ const levelClass = {
   3: "text-md font-semibold text-fg",
 } as const;
 
-export type HeadingProps = {
+type HeadingProps = {
   children: ReactNode;
   level?: 1 | 2 | 3;
   /** Look of another level, when the document outline and the visual size differ. */

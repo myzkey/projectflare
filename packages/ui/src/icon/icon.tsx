@@ -8,7 +8,7 @@ const sizeClass = {
   lg: "size-5",
 } as const;
 
-export type IconProps = {
+type IconProps = {
   icon: LucideIcon;
   tone?: Tone;
   size?: keyof typeof sizeClass;

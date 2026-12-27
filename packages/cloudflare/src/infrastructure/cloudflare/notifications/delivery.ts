@@ -61,7 +61,7 @@ export function notificationPayloadFor(
 }
 
 /** Slack's control characters escaped (no <!channel>, <@U…> or <url|label>), and plain @channel-like words broken up. */
-export function escapeSlackText(value: string): string {
+function escapeSlackText(value: string): string {
   return withoutMassMentions(value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;"));
 }
 
@@ -72,7 +72,7 @@ export function escapeSlackText(value: string): string {
  * `<at …>` tag survives. A zero-width space after `]` before `(`, `[` or `:` breaks Markdown masked links
  * (`[label](url)`, `[label][ref]`, `[ref]: url`), and plain @channel-like words are broken up.
  */
-export function escapeChatText(value: string): string {
+function escapeChatText(value: string): string {
   return withoutMassMentions(
     value
       .replaceAll("<", "\u2039")
@@ -85,6 +85,6 @@ export function escapeChatText(value: string): string {
  * @everyone, @here, @channel and @all with a zero-width space after the @, so no chat tool reads them as a mention
  * of everyone (Discord's Slack-compatible URL, Mattermost); and Lark's <at user_id="all"> tag likewise broken.
  */
-export function withoutMassMentions(value: string): string {
+function withoutMassMentions(value: string): string {
   return value.replace(/(?<!\w)@(?=(everyone|here|channel|all)\b)/gi, "@\u200b").replace(/<(?=at\b)/gi, "<\u200b");
 }

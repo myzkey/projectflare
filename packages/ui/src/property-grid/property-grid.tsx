@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type PropertyGridProps = {
+type PropertyGridProps = {
   items: Array<{ label: string; value: ReactNode }>;
 };
 

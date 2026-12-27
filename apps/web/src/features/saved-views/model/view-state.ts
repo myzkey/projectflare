@@ -17,7 +17,7 @@ export const viewParams = [
   "week",
 ] as const;
 
-export const viewStateVersion = 1;
+const viewStateVersion = 1;
 
 /** The current query, as a view keeps it. */
 export function viewStateOf(query: Partial<Record<string, string | null>>): SavedViewState {

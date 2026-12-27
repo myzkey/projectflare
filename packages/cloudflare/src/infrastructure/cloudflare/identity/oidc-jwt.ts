@@ -20,7 +20,7 @@ const skewSeconds = 60;
 /** The longest a token may live: a stolen one is not good for days. */
 const maxLifetimeSeconds = 24 * 60 * 60;
 /** The claim that names the instance a token is for. */
-export const instanceClaim = "pf_instance";
+const instanceClaim = "pf_instance";
 
 const verifyParams: Record<Algorithm, AlgorithmIdentifier | EcdsaParams> = {
   RS256: { name: "RSASSA-PKCS1-v1_5" },
