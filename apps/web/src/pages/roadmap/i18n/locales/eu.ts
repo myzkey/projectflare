@@ -10,6 +10,8 @@ export default {
   noProjects: "Ez dago erakusteko proiekturik.",
   truncated: "Zeregin batzuk ez dira erakusten, gehiegi daudelako.",
   unscheduled: "Datarik gabe",
+  archivedCount: "{{count}} artxibatuta",
+  archivedCount_one: "{{count}} artxibatuta",
   columns: {
     project: "Proiektua",
     state: "Egoera",

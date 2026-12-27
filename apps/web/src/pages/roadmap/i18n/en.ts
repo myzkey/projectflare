@@ -10,6 +10,8 @@ export const roadmapEn = {
   noProjects: "No projects to show.",
   truncated: "Some tasks are not shown, as there are too many.",
   unscheduled: "No dates",
+  archivedCount: "{{count}} archived",
+  archivedCount_one: "{{count}} archived",
   columns: {
     project: "Project",
     state: "Status",

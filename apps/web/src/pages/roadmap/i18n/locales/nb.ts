@@ -10,6 +10,8 @@ export default {
   noProjects: "Ingen prosjekter å vise.",
   truncated: "Noen oppgaver vises ikke fordi det er for mange.",
   unscheduled: "Ingen datoer",
+  archivedCount: "{{count}} arkivert",
+  archivedCount_one: "{{count}} arkivert",
   columns: {
     project: "Prosjekt",
     state: "Status",

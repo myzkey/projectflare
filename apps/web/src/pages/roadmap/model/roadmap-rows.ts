@@ -17,6 +17,8 @@ export type RoadmapRow = {
   start: string | null;
   end: string | null;
   progress: number;
+  /** Projects only: how many of its tasks are archived (still counted in `progress`'s total, never as done). */
+  archived?: number;
   color?: string;
   alert: boolean;
   /** Projects only: whether its milestones and tasks are shown. */
@@ -37,6 +39,7 @@ const maxDate = (values: (string | null | undefined)[]) =>
     .sort()
     .at(-1) ?? null;
 const isDone = (task: Task) => Boolean(Number(task.status_is_done));
+const isArchived = (task: Task) => Boolean(Number(task.status_is_archived));
 
 const isOverdue = (task: Task, today: string) => isOpenTask(task) && Boolean(task.due_on && task.due_on < today);
 
@@ -53,9 +56,10 @@ function projectState(project: Project, own: Task[], start: string | null, today
 
 /**
  * The rows of the portfolio timeline: one per project, spanning its own start and due dates (or, where unset,
- * its tasks'), with the share of its tasks done and where it stands; under an expanded project, its milestones
- * (from its tasks, with the share of their tasks done) and its scheduled tasks. Projects with nothing scheduled
- * still get a row, without a bar. `colorOf` gives a project's colour, used for it and its milestones.
+ * its tasks'), with the share of its tasks done (out of all of them, archived ones included), how many are
+ * archived and where it stands; under an expanded project, its milestones (from its tasks, with the share of their
+ * tasks done) and its scheduled tasks. Projects with nothing scheduled still get a row, without a bar. `colorOf`
+ * gives a project's colour, used for it and its milestones.
  */
 export function roadmapRows(
   projects: Project[],
@@ -84,6 +88,7 @@ export function roadmapRows(
       // A single date is drawn as a point: a project with only one is still a span of that day.
       end: end ?? start,
       progress: own.length ? Math.round((done / own.length) * 100) : 0,
+      archived: own.filter(isArchived).length,
       color,
       alert: Boolean(project.due_on && project.due_on < today && own.some(isOpenTask)),
       expanded: open,

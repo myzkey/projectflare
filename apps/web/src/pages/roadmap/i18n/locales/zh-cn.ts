@@ -9,6 +9,7 @@ export default {
   noProjects: "没有可显示的项目。",
   truncated: "任务过多，部分任务未显示。",
   unscheduled: "未设置日期",
+  archivedCount: "已归档 {{count}} 个",
   columns: {
     project: "项目",
     state: "状态",

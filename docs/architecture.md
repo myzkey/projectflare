@@ -640,7 +640,8 @@ shows it.
   (an archived task is in the "done" group, never overdue), the week's open tasks, the order by project, and the
   roadmap (a project's work left, "late", "at risk", its alert and its tasks' overdue flag). A roadmap project is
   "done" when it has a done task and no open one. Done counts and progress (done tasks out of all) still count done
-  tasks only. Demo mode (no database) counts the sample tasks' open ones the same way, and its sample tasks carry
+  tasks only; the roadmap shows a project's archived tasks beside its progress ("50% · 1 archived"), so that a
+  finished project below 100% reads as such. Demo mode (no database) counts the sample tasks' open ones the same way, and its sample tasks carry
   their status's `status_is_done` / `status_is_archived` like stored ones.
 - Behaviour change in the web app: tasks in an archived status no longer count as overdue, at risk or open in "my
   tasks" (by due date or by project) or on the roadmap, and a project whose remaining tasks are all archived is no

@@ -10,6 +10,8 @@ export default {
   noProjects: "پروژه‌ای برای نمایش نیست.",
   truncated: "برخی وظیفه‌ها نشان داده نمی‌شوند، چون تعدادشان زیاد است.",
   unscheduled: "بدون تاریخ",
+  archivedCount: "{{count}} بایگانی‌شده",
+  archivedCount_one: "{{count}} بایگانی‌شده",
   columns: {
     project: "پروژه",
     state: "وضعیت",

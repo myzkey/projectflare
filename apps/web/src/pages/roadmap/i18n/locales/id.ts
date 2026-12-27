@@ -9,6 +9,7 @@ export default {
   noProjects: "Tidak ada proyek untuk ditampilkan.",
   truncated: "Beberapa tugas tidak ditampilkan karena jumlahnya terlalu banyak.",
   unscheduled: "Tanpa tanggal",
+  archivedCount: "{{count}} diarsipkan",
   columns: {
     project: "Proyek",
     state: "Status",

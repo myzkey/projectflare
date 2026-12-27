@@ -9,6 +9,7 @@ export default {
   noProjects: "沒有可顯示的專案。",
   truncated: "任務過多，部分任務未顯示。",
   unscheduled: "無期間",
+  archivedCount: "已封存 {{count}} 個",
   columns: {
     project: "專案",
     state: "狀態",
