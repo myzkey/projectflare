@@ -1,0 +1,83 @@
+/**
+ * An instance's limits and read-only state (docs/limits.md): set by its operator (the control plane in managed
+ * mode). Without settings there are no limits and the instance is active.
+ */
+import { ApplicationError } from "./errors";
+
+export type InstanceLimits = {
+  /** Projects in the instance. */
+  maxProjects?: number;
+  /** People who belong to at least one organization. */
+  maxMembers?: number;
+  /** All attachments together, in bytes. */
+  maxStorageBytes?: number;
+  /** One attachment, in bytes (never more than the built-in limit). */
+  maxAttachmentBytes?: number;
+};
+export type InstanceLimitName = keyof InstanceLimits;
+/** The limits on something the instance holds, counted before and after a write (LimitPolicy). */
+export type CountedInstanceLimit = Exclude<InstanceLimitName, "maxAttachmentBytes">;
+
+export const instanceStates = ["active", "read_only"] as const;
+export type InstanceState = (typeof instanceStates)[number];
+export type InstanceSettings = { limits: InstanceLimits; state: InstanceState; stateReason: string | null };
+
+export const limitNames = ["maxProjects", "maxMembers", "maxStorageBytes", "maxAttachmentBytes"] as const;
+/** What an instance without settings has: no limits, active. */
+export const defaultInstanceSettings: InstanceSettings = { limits: {}, state: "active", stateReason: null };
+/** The longest reason kept for a state change; a longer one is cut. */
+export const maxStateReasonLength = 200;
+
+/** Only the known limits, each a whole number ≥ 0; null or absent removes it. Anything else is refused. */
+export function checkLimits(value: unknown): InstanceLimits {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new ApplicationError("invalid_limits", 400);
+  const limits: InstanceLimits = {};
+  for (const [name, limit] of Object.entries(value)) {
+    if (!(limitNames as readonly string[]).includes(name)) throw new ApplicationError("invalid_limits", 400, { name });
+    if (limit === null || limit === undefined) continue;
+    if (!Number.isSafeInteger(limit) || (limit as number) < 0)
+      throw new ApplicationError("invalid_limits", 400, { name });
+    limits[name as InstanceLimitName] = limit as number;
+  }
+  return limits;
+}
+
+/** Limits as stored: anything that is not a valid set of limits is read as none (never refuses a request). */
+export function storedLimits(value: unknown): InstanceLimits {
+  try {
+    return checkLimits(value);
+  } catch {
+    return {};
+  }
+}
+
+/** A state as stored: anything but read-only is active. */
+export function storedState(value: unknown): InstanceState {
+  return value === "read_only" ? "read_only" : "active";
+}
+
+/** A state change as sent: `active` or `read_only` (400 `invalid_state` otherwise), with an optional reason. */
+export function instanceStateOf(body: { state?: unknown; reason?: unknown }): {
+  state: InstanceState;
+  stateReason: string | null;
+} {
+  if (!(instanceStates as readonly unknown[]).includes(body.state)) throw new ApplicationError("invalid_state", 400);
+  const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, maxStateReasonLength) : "";
+  return { state: body.state as InstanceState, stateReason: reason || null };
+}
+
+export type InstanceSettingsPatch = { limits?: InstanceLimits; state?: InstanceState; stateReason?: string | null };
+
+/** The settings after a change: what it leaves out is kept, and switching to active clears the reason. */
+export function applyInstanceSettings(current: InstanceSettings, patch: InstanceSettingsPatch): InstanceSettings {
+  return {
+    limits: patch.limits ?? current.limits,
+    state: patch.state ?? current.state,
+    stateReason:
+      patch.state === "active" ? null : patch.stateReason !== undefined ? patch.stateReason : current.stateReason,
+  };
+}
+
+/** The answer when an instance limit is used up: 409, with the limit and its value. */
+export const instanceLimitReached = (limit: InstanceLimitName, max: number) =>
+  new ApplicationError("limit_reached", 409, { limit, max });

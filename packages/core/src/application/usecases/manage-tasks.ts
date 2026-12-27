@@ -1,5 +1,5 @@
 import { ApplicationError } from "../../domain/errors";
-import { checkTaskValues } from "../../domain/task-input";
+import { checkTaskValues, maxTasksPerProject, taskLimitReached } from "../../domain/task-input";
 import {
   type CalendarDate,
   maxPosition,
@@ -351,10 +351,14 @@ export async function createTaskWithHistoryUseCase(
       const projectTasks = await ports.tasks.listByProjectId(input.projectId);
       validateTaskParent({ taskId: null, projectId: input.projectId, parentTaskId, projectTasks });
     }
+    // A project that holds `maxTasksPerProject` tasks takes no more (the write checks again, atomically).
+    if ((await ports.tasks.count(input.projectId)) >= maxTasksPerProject) throw taskLimitReached();
     // Every check has passed: now a category or milestone given by name is found or made.
     if (named.categoryId) task.category_id = await named.categoryId(input.projectId);
     if (named.milestoneId) task.milestone_id = await named.milestoneId(input.projectId);
-    if (await ports.tasks.create(task, events, { treeVersion, recurrenceRun: write.recurrenceRun })) break;
+    const written = await ports.tasks.create(task, events, { treeVersion, recurrenceRun: write.recurrenceRun });
+    if (written.ok) break;
+    if (written.reason === "limit") throw taskLimitReached();
     if (attempt >= maxWriteAttempts) throw new ApplicationError("task_version_conflict", 409);
   }
   // Read back: the repository numbered it (number, task_key).

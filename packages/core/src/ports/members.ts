@@ -1,6 +1,7 @@
 import type { InvitableWorkspaceRole, ProjectRole, WorkspaceRole } from "../domain/access";
 import type { Workspace } from "../domain/project";
 import type { Name } from "../domain/values";
+import type { LimitPorts } from "./instance";
 
 export type WorkspaceMember = {
   user_id: string;
@@ -81,7 +82,10 @@ export type MemberRepository = {
   findWorkspaceMember(workspaceId: string, userId: string): Promise<WorkspaceMember | null>;
   findUserByEmail(email: string): Promise<{ id: string; email: string; name: string | null } | null>;
   countOwners(workspaceId: string): Promise<number>;
+  /** Adds the membership; one that exists already is kept as it is (the use case keeps it within the member limit). */
   addWorkspaceMember(workspaceId: string, userId: string, role: WorkspaceRole): Promise<void>;
+  /** Takes back a membership just added (only the membership): used when a limit was passed concurrently. */
+  deleteWorkspaceMembership(workspaceId: string, userId: string): Promise<void>;
   setWorkspaceRole(workspaceId: string, userId: string, role: WorkspaceRole): Promise<void>;
   /** Also removes the user from the organization's projects. */
   removeWorkspaceMember(workspaceId: string, userId: string): Promise<void>;
@@ -118,4 +122,5 @@ export type MemberUseCasePorts = {
   tokens: { create(): string; hash(token: string): Promise<string> };
   members: MemberRepository;
   mailer: InvitationMailer;
+  limits: LimitPorts;
 };

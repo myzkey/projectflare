@@ -21,6 +21,7 @@ import {
   workspaceRoleChangeError,
 } from "../packages/core/src/domain/access";
 import type { Invitation, MemberUseCasePorts } from "../packages/core/src/ports/members";
+import { noLimits } from "./support/limits";
 
 const now = "2026-12-08T00:00:00.000Z";
 
@@ -47,6 +48,7 @@ function createPorts(
     clock: { now: () => now },
     tokens: { create: () => `token_${++tokenCount}`, hash: async (token) => `hash:${token}` },
     mailer,
+    limits: noLimits,
     members: {
       findWorkspace: async (id) => (id === "ws_1" ? { id, name: "Acme", created_at: now, updated_at: now } : null),
       updateWorkspace: async () => undefined,
@@ -89,6 +91,7 @@ function createPorts(
       addWorkspaceMember: async (_workspaceId, userId, role) => {
         if (!workspaceMembers.has(userId)) workspaceMembers.set(userId, role);
       },
+      deleteWorkspaceMembership: async (_workspaceId, userId) => void workspaceMembers.delete(userId),
       setWorkspaceRole: async (_workspaceId, userId, role) => void workspaceMembers.set(userId, role),
       removeWorkspaceMember: async (_workspaceId, userId) => {
         workspaceMembers.delete(userId);

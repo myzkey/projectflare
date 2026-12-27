@@ -8,8 +8,7 @@ import type {
 } from "@projectflare/core/ports/attachments";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { ApplicationError } from "@projectflare/core/domain/errors";
-import { attachmentByteLimit, withinLimit } from "./instance-settings-repository";
+import { createLimitPorts } from "./instance-settings-repository";
 
 const memoryFiles = new Map<string, AttachmentStorageObject>();
 const memoryAttachments = new Map<string, Attachment>();
@@ -20,6 +19,7 @@ export function createAttachmentUseCasePorts(env: Env): AttachmentUseCasePorts {
     clock: { now: () => new Date().toISOString() },
     attachments: createD1AttachmentRepository(env),
     storage: createR2AttachmentStorage(env),
+    limits: createLimitPorts(env),
   };
 }
 
@@ -64,31 +64,25 @@ export function createD1AttachmentRepository(env: Env): AttachmentRepository {
         created_by_user_id: attachment.created_by_user_id,
         created_at: attachment.created_at,
       };
-      const largest = await attachmentByteLimit(env);
-      if (largest !== undefined && attachment.byte_size > largest) {
-        throw new ApplicationError("limit_reached", 409, { limit: "maxAttachmentBytes", max: largest });
+      try {
+        await db()
+          .insertInto("attachments")
+          .values({ ...row, project_id: attachment.project_id })
+          .execute();
+      } catch (error) {
+        if (!String(error).includes("project_id")) throw error;
+        await db()
+          .insertInto("attachments")
+          .values(row as typeof row & { project_id: string })
+          .execute();
       }
-      // Within the instance's storage limit (docs/limits.md); undone if concurrent uploads passed together.
-      await withinLimit(env, "maxStorageBytes", {
-        adds: attachment.byte_size,
-        write: async () => {
-          try {
-            await db()
-              .insertInto("attachments")
-              .values({ ...row, project_id: attachment.project_id })
-              .execute();
-          } catch (error) {
-            if (!String(error).includes("project_id")) throw error;
-            await db()
-              .insertInto("attachments")
-              .values(row as typeof row & { project_id: string })
-              .execute();
-          }
-        },
-        undo: async () => {
-          await db().deleteFrom("attachments").where("id", "=", attachment.id).execute();
-        },
-      });
+    },
+    delete: async (id) => {
+      if (!hasDatabase(env)) {
+        memoryAttachments.delete(id);
+        return;
+      }
+      await db().deleteFrom("attachments").where("id", "=", id).execute();
     },
     listForOwner: async (ownerType, ownerId) => {
       if (!hasDatabase(env)) {

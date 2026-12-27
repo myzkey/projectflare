@@ -9,6 +9,7 @@ import {
 } from "../../domain/attachment";
 import { ApplicationError } from "../../domain/errors";
 import type { AttachmentUseCasePorts } from "../../ports/attachments";
+import { limitPolicy } from "./limit-policy";
 
 export async function uploadAttachmentUseCase(
   input: {
@@ -52,13 +53,20 @@ export async function uploadAttachmentUseCase(
     created_at: ports.clock.now(),
   };
 
+  const limits = limitPolicy(ports.limits);
+  // One file larger than the instance takes is refused before anything is stored.
+  await limits.checkAttachmentSize(byteSize);
   await ports.storage.put(objectKey, {
     body: input.body,
     contentType,
     byteSize,
   });
   try {
-    await ports.attachments.create(attachment);
+    // Within the instance's storage limit (docs/limits.md); undone if concurrent uploads passed together.
+    await limits.withinInstanceLimit("maxStorageBytes", byteSize, {
+      write: () => ports.attachments.create(attachment),
+      undo: () => ports.attachments.delete(attachment.id),
+    });
   } catch (error) {
     // Not recorded (a limit, a lost database): the stored file would be reachable by nobody, so it goes.
     await ports.storage.delete?.(objectKey).catch(() => undefined);

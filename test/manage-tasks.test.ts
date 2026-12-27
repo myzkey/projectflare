@@ -31,9 +31,10 @@ function createPorts(seedTasks: Task[] = []) {
       ),
       findById: vi.fn(async (id) => tasks.get(id) ?? null),
       findByKey: vi.fn(async () => null),
+      count: vi.fn(async (projectId) => [...tasks.values()].filter((task) => task.project_id === projectId).length),
       create: vi.fn(async (task) => {
         tasks.set(task.id, task);
-        return true;
+        return { ok: true } as const;
       }),
       treeVersion: vi.fn(async () => 0),
       // Ids ending in "_other" belong to another project.

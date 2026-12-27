@@ -1,4 +1,5 @@
 import type { Attachment, AttachmentOwnerType } from "../domain/attachment";
+import type { LimitPorts } from "./instance";
 
 export type AttachmentOwner = {
   workspace_id: string;
@@ -7,7 +8,10 @@ export type AttachmentOwner = {
 
 export type AttachmentRepository = {
   findOwner(ownerType: AttachmentOwnerType, ownerId: string): Promise<AttachmentOwner | null>;
+  /** Records the attachment (the use case keeps it within the instance's limits). */
   create(attachment: Attachment): Promise<void>;
+  /** Takes back a record just made: used when a limit was passed concurrently. */
+  delete(id: string): Promise<void>;
   listForOwner(ownerType: AttachmentOwnerType, ownerId: string): Promise<Attachment[]>;
   findById(id: string): Promise<Attachment | null>;
 };
@@ -34,4 +38,5 @@ export type AttachmentUseCasePorts = {
   };
   attachments: AttachmentRepository;
   storage: AttachmentStorage;
+  limits: LimitPorts;
 };

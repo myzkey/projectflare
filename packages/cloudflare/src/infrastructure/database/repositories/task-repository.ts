@@ -8,11 +8,7 @@ import type { Env } from "../../cloudflare/env";
 import { insertTaskOutbox } from "./outbox-repository";
 import { taskSortDefaults } from "@projectflare/core/domain/task-query";
 import { containsPattern } from "../text-match";
-import {
-  maxTasksPerProject,
-  taskDescriptionExcerptLength,
-  taskLimitReached,
-} from "@projectflare/core/domain/task-input";
+import { maxTasksPerProject, taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
 
 type TaskRow = Omit<Task, "tags"> & {
   tags_json?: string | null;
@@ -205,8 +201,12 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         .executeTakeFirst()) as TaskRow | undefined;
       return row ? taskFromRow(row) : null;
     },
+    count: async (projectId) => {
+      if (!hasDatabase(env)) return 0;
+      return taskCount(sql().db, projectId);
+    },
     create: async (task, events = [], guard = {}) => {
-      if (!hasDatabase(env)) return true;
+      if (!hasDatabase(env)) return { ok: true };
 
       const { db, batch, dialect } = sql();
       const insert = numberedTaskInsert(db, dialect, {
@@ -238,9 +238,9 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       try {
         // The change, its history and the work that follows it (automations, notifications): all or none.
         await batch([...tree, ...insert, ...insertTaskEvents(db, events), ...insertTaskOutbox(db, events), ...run]);
-        return true;
+        return { ok: true };
       } catch (failure) {
-        if (await taskLimitHit(db, task.project_id)) throw taskLimitReached();
+        if ((await taskCount(db, task.project_id)) >= maxTasksPerProject) return { ok: false, reason: "limit" };
         if (guard.treeVersion === undefined) throw failure;
         const project = await db
           .selectFrom("projects")
@@ -248,7 +248,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
           .where("id", "=", task.project_id)
           .executeTakeFirst();
         if (project && Number(project.task_tree_version) === guard.treeVersion) throw failure;
-        return false;
+        return { ok: false, reason: "tree_moved" };
       }
     },
     update: async (id, patch, events, guard) => {
@@ -392,7 +392,8 @@ function parseTags(value: string | null | undefined): string[] {
  *
  * The bump also fails the batch when the project already holds `maxTasksPerProject` tasks. Tasks are only ever
  * added with a number, so a counter below the limit proves there is room without counting (CASE is evaluated
- * lazily); past it the tasks are counted. The caller turns that failure into `taskLimitReached` (taskLimitHit).
+ * lazily); past it the tasks are counted. The caller tells that failure apart by counting (taskCount) and answers
+ * `{ ok: false, reason: "limit" }`, so the domain error is raised by the use case.
  */
 export function numberedTaskInsert(
   db: SqlDatabase["db"],
@@ -424,14 +425,14 @@ export function numberedTaskInsert(
   ];
 }
 
-/** Whether the project holds `maxTasksPerProject` tasks or more: why a new task's batch failed, if it did. */
-async function taskLimitHit(db: SqlDatabase["db"], projectId: string) {
+/** How many tasks the project holds: `maxTasksPerProject` or more is why a new task's batch failed, if it did. */
+async function taskCount(db: SqlDatabase["db"], projectId: string) {
   const row = await db
     .selectFrom("tasks")
     .select((eb) => eb.fn.countAll<number>().as("count"))
     .where("project_id", "=", projectId)
     .executeTakeFirst();
-  return Number(row?.count ?? 0) >= maxTasksPerProject;
+  return Number(row?.count ?? 0);
 }
 
 /**
@@ -505,8 +506,11 @@ export function insertTaskEvents(db: SqlDatabase["db"], events: TaskEvent[]) {
  * New tasks, in order, with their history and follow-up work, in one transaction (an import's chunk). Each takes
  * the project's next number, so the numbers follow the order given.
  */
-export async function createTasksInOrder(env: Env, items: { task: Task; events: TaskEvent[] }[]) {
-  if (!hasDatabase(env) || !items.length) return;
+export async function createTasksInOrder(
+  env: Env,
+  items: { task: Task; events: TaskEvent[] }[],
+): Promise<{ ok: true } | { ok: false; reason: "limit" }> {
+  if (!hasDatabase(env) || !items.length) return { ok: true };
   const { db, batch, dialect } = database(env);
   const statements = items.flatMap(({ task, events }) => [
     ...numberedTaskInsert(db, dialect, {
@@ -535,9 +539,10 @@ export async function createTasksInOrder(env: Env, items: { task: Task; events: 
   ]);
   try {
     await batch(statements);
+    return { ok: true };
   } catch (failure) {
     const projectId = items[0]?.task.project_id;
-    if (projectId && (await taskLimitHit(db, projectId))) throw taskLimitReached();
+    if (projectId && (await taskCount(db, projectId)) >= maxTasksPerProject) return { ok: false, reason: "limit" };
     throw failure;
   }
 }
