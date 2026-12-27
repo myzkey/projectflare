@@ -105,19 +105,36 @@ test("creates a task and adds a comment", async ({ page, app, projectPage: _proj
   await expect(comments.getByRole("article").getByRole("img", { name: "pasted-task.png" }).first()).toBeVisible();
 });
 
-test("changes a task's status in the task and shows it in the list", async ({ page, app, api, project, unique }) => {
+/** In the page: whether leaving it now would be asked about (a change is still being saved). Shows no dialog. */
+function leavingAsks() {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+test("changes a task's status in the task and shows it in the list", async ({ page, app, api, unique }) => {
+  // A project of its own: the list shows 50 tasks a page, by status, and the demo project fills up with other tests'
+  // tasks, which would push this one to a later page.
+  const project = await api.createProject({ name: unique("E2E workflow") });
   const task = await api.createTask(project.id, { title: unique("E2E status") });
   const taskRow = page.getByRole("row").filter({ hasText: task.title });
 
   // The list shows the status; it is changed in the task (or on the board).
   await app.gotoProjectPage(project, `tasks/${task.taskKey}`);
   await expect(page.getByRole("heading", { name: task.title, exact: true })).toBeVisible();
+  // The new status shows at once, before the server has it: the reload below waits for the save.
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "PATCH" && response.url().endsWith(`/api/tasks/${task.id}`),
+  );
   await page.getByRole("combobox", { name: "Status", exact: true }).selectOption("review");
   await expect(page.getByRole("combobox", { name: "Status", exact: true })).toHaveValue("review");
 
   await app.nav("Tasks").click();
   await expect(taskRow.getByRole("cell", { name: "Review", exact: true })).toBeVisible();
-  // The change is saved, not only shown.
+  // The change is saved, not only shown. While it is on its way the page asks before it is left (a reload then would
+  // lose it), so the reload waits until the page has the answer too.
+  expect((await saved).ok()).toBe(true);
+  await expect.poll(() => page.evaluate(leavingAsks)).toBe(false);
   await page.reload();
   await expect(taskRow.getByRole("cell", { name: "Review", exact: true })).toBeVisible();
 });
