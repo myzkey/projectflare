@@ -7,6 +7,9 @@ import type { ChangeContext } from "../../domain/task-history";
 import type { Task } from "../../domain/task";
 import type { TaskComment } from "../../domain/task-collaboration";
 import type { CommentFlowPorts, TaskCreateRequest, TaskFlowPorts, TaskUpdateRequest } from "../../ports/task-flow";
+import { checkDate } from "../../domain/input-checks";
+import { parseMilestoneName } from "../../domain/milestone";
+import { parseCategoryName } from "../../domain/task-category";
 import { notifyCommentUseCase } from "./manage-inbox";
 import { assignableUserIdUseCase } from "./manage-members";
 import { notifyProjectUseCase } from "./manage-notifications";
@@ -19,16 +22,34 @@ async function assignee(projectId: string, userId: string | null | undefined, po
   return assignableUserIdUseCase(projectId, userId, { members: ports.members });
 }
 
+/**
+ * The category and milestone a request names, checked as their own routes check them (a task cannot make a longer
+ * one): blank or left out names none.
+ */
+function namesOf(request: { categoryName?: unknown; milestoneName?: unknown }) {
+  const blank = (value: unknown) =>
+    value === undefined || value === null || (typeof value === "string" && !value.trim());
+  const options = (field: string) => ({ field, typeCode: "invalid_task_field" });
+  return {
+    category: blank(request.categoryName) ? null : parseCategoryName(request.categoryName, options("categoryName")),
+    milestone: blank(request.milestoneName)
+      ? null
+      : parseMilestoneName(request.milestoneName, options("milestoneName")),
+  };
+}
+
 export async function createTaskFlowUseCase(
   request: TaskCreateRequest,
   ports: TaskFlowPorts,
   context?: ChangeContext,
 ): Promise<Task> {
-  const { categoryName, milestoneName, milestoneDueOn, ...input } = request;
+  const { categoryName: _category, milestoneName: _milestone, milestoneDueOn, ...input } = request;
   const { projectId } = input;
-  const categoryId = input.categoryId || (await ports.references.categoryIdByName(projectId, categoryName));
+  const names = namesOf(request);
+  const dueOn = checkDate(milestoneDueOn, "milestoneDueOn") || null;
+  const categoryId = input.categoryId || (await ports.references.categoryIdByName(projectId, names.category));
   const milestoneId =
-    input.milestoneId || (await ports.references.milestoneIdByName(projectId, milestoneName, milestoneDueOn));
+    input.milestoneId || (await ports.references.milestoneIdByName(projectId, names.milestone, dueOn));
   const assigneeUserId = await assignee(projectId, input.assigneeUserId, ports);
   const { task, events } = await createTaskWithHistoryUseCase(
     { ...input, categoryId, milestoneId, assigneeUserId },
@@ -46,7 +67,8 @@ export async function updateTaskFlowUseCase(
   ports: TaskFlowPorts,
   context?: ChangeContext,
 ): Promise<Task> {
-  const { categoryName, milestoneName, ...input } = request;
+  const { categoryName: _category, milestoneName: _milestone, ...input } = request;
+  const names = namesOf(request);
   const byCategoryName = Object.hasOwn(request, "categoryName") && !Object.hasOwn(request, "categoryId");
   const byMilestoneName = Object.hasOwn(request, "milestoneName") && !Object.hasOwn(request, "milestoneId");
   const hasAssignee = Object.hasOwn(request, "assigneeUserId");
@@ -58,10 +80,10 @@ export async function updateTaskFlowUseCase(
   // The assignee is a project member, given by id; null unassigns.
   if (hasAssignee) patch.assigneeUserId = projectId ? await assignee(projectId, input.assigneeUserId, ports) : null;
   if (byCategoryName) {
-    patch.categoryId = projectId ? await ports.references.categoryIdByName(projectId, categoryName) : null;
+    patch.categoryId = projectId ? await ports.references.categoryIdByName(projectId, names.category) : null;
   }
   if (byMilestoneName) {
-    patch.milestoneId = projectId ? await ports.references.milestoneIdByName(projectId, milestoneName, null) : null;
+    patch.milestoneId = projectId ? await ports.references.milestoneIdByName(projectId, names.milestone, null) : null;
   }
   const { task, events } = await updateTaskWithHistoryUseCase(taskId, patch, ports, context);
   await ports.followUps.request(events);

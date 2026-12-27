@@ -1,6 +1,7 @@
 import { ApplicationError } from "../../domain/errors";
-import { type Milestone, milestoneNameMaxLength } from "../../domain/milestone";
+import { type Milestone, parseMilestoneName } from "../../domain/milestone";
 import type { MilestoneUseCasePorts } from "../../ports/milestones";
+import { type CalendarDate, type Name, parseCalendarDate, storedValue } from "../../domain/values";
 
 export function listMilestonesUseCase(projectId: string, ports: MilestoneUseCasePorts): Promise<Milestone[]> {
   return ports.milestones.list(projectId);
@@ -8,9 +9,10 @@ export function listMilestonesUseCase(projectId: string, ports: MilestoneUseCase
 
 /** A new milestone of the project: a name not used by another of its milestones, and a due date or none. */
 export async function createMilestoneUseCase(
-  input: { projectId: string; name?: string | null; dueOn?: string | null },
+  input: { projectId: string; name?: unknown; dueOn?: unknown },
   ports: MilestoneUseCasePorts,
 ): Promise<Milestone> {
+  const dueOn = checkDate(input.dueOn);
   const existing = await ports.milestones.list(input.projectId);
   const name = checkName(input.name, existing, null);
   const now = ports.clock.now();
@@ -18,7 +20,7 @@ export async function createMilestoneUseCase(
     id: ports.ids.create(),
     project_id: input.projectId,
     name,
-    due_on: checkDate(input.dueOn),
+    due_on: dueOn,
     created_at: now,
     updated_at: now,
   };
@@ -28,14 +30,15 @@ export async function createMilestoneUseCase(
 
 /** Renames a milestone or changes its date; what is left out stays as it is (null clears the date). */
 export async function updateMilestoneUseCase(
-  input: { projectId: string; milestoneId: string; name?: string | null; dueOn?: string | null },
+  input: { projectId: string; milestoneId: string; name?: unknown; dueOn?: unknown },
   ports: MilestoneUseCasePorts,
 ): Promise<Milestone> {
   const milestones = await ports.milestones.list(input.projectId);
   const milestone = milestones.find((item) => item.id === input.milestoneId);
   if (!milestone) throw new ApplicationError("milestone_not_found", 404);
-  const name = input.name === undefined ? milestone.name : checkName(input.name, milestones, milestone.id);
-  const due = input.dueOn === undefined ? milestone.due_on : checkDate(input.dueOn);
+  const name =
+    input.name === undefined ? storedValue<Name>(milestone.name) : checkName(input.name, milestones, milestone.id);
+  const due = input.dueOn === undefined ? storedValue<CalendarDate>(milestone.due_on) : checkDate(input.dueOn);
   await ports.milestones.update(milestone.id, { name, due_on: due });
   return { ...milestone, name, due_on: due, updated_at: ports.clock.now() };
 }
@@ -52,10 +55,9 @@ export async function deleteMilestoneUseCase(
   await ports.milestones.delete(input.milestoneId);
 }
 
-function checkName(value: string | null | undefined, milestones: Milestone[], selfId: string | null) {
-  const name = value?.trim() ?? "";
-  if (!name) throw new ApplicationError("milestone_name_required", 400);
-  if (name.length > milestoneNameMaxLength) throw new ApplicationError("milestone_name_too_long", 400);
+function checkName(value: unknown, milestones: Milestone[], selfId: string | null): Name {
+  if (value === undefined || value === null) throw new ApplicationError("milestone_name_required", 400);
+  const name = parseMilestoneName(value, { field: "name" });
   // Tasks name their milestone: two of the same name could not be told apart.
   if (milestones.some((item) => item.id !== selfId && item.name === name)) {
     throw new ApplicationError("milestone_name_taken", 409);
@@ -63,10 +65,8 @@ function checkName(value: string | null | undefined, milestones: Milestone[], se
   return name;
 }
 
-function checkDate(value: string | null | undefined) {
-  if (!value) return null;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) {
-    throw new ApplicationError("milestone_due_invalid", 400);
-  }
-  return value;
+/** A real day as YYYY-MM-DD (2026-02-31 is refused), or none: the shared CalendarDate rule. */
+function checkDate(value: unknown): CalendarDate | null {
+  if (value === undefined || value === null || value === "") return null;
+  return parseCalendarDate(value, { field: "dueOn", code: "milestone_due_invalid" });
 }

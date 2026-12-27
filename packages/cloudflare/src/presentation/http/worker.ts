@@ -933,46 +933,39 @@ async function listTaskStatuses(env: Env, projectId: string) {
   return listTaskStatusesUseCase(projectId, createTaskUseCasePorts(env));
 }
 
+/**
+ * A status flag as clients send it: true or false, or 0 or 1 as the API returns it (the web app sends back what it
+ * read). Anything else, such as the string "false", goes on to be refused by the use case.
+ */
+function statusFlag(value: unknown): unknown {
+  return value === 0 || value === 1 ? value === 1 : value;
+}
+
 async function createTaskStatus(request: Request, env: Env, projectId: string) {
-  const body = await readJsonObject<{
-    name?: string | null;
-    color?: string | null;
-    isDone?: boolean | null;
-    isArchived?: boolean | null;
-    is_done?: boolean | null;
-    is_archived?: boolean | null;
-  }>(request);
+  const body = await readJsonObject<Record<string, unknown>>(request);
   return createTaskStatusUseCase(
     {
       projectId,
       name: body.name,
-      color: body.color,
-      isDone: body.isDone ?? body.is_done,
-      isArchived: body.isArchived ?? body.is_archived,
+      color: typeof body.color === "string" ? body.color : null,
+      isDone: statusFlag(body.isDone ?? body.is_done),
+      isArchived: statusFlag(body.isArchived ?? body.is_archived),
     },
     createTaskUseCasePorts(env),
   );
 }
 
 async function updateTaskStatus(request: Request, env: Env, projectId: string, statusId: string) {
-  const body = await readJsonObject<{
-    name?: string | null;
-    color?: string | null;
-    position?: number | null;
-    isDone?: boolean | null;
-    isArchived?: boolean | null;
-    is_done?: boolean | null;
-    is_archived?: boolean | null;
-  }>(request);
+  const body = await readJsonObject<Record<string, unknown>>(request);
   return updateTaskStatusUseCase(
     {
       projectId,
       statusId,
       name: body.name,
-      color: body.color,
+      color: typeof body.color === "string" ? body.color : null,
       position: body.position,
-      isDone: body.isDone ?? body.is_done,
-      isArchived: body.isArchived ?? body.is_archived,
+      isDone: statusFlag(body.isDone ?? body.is_done),
+      isArchived: statusFlag(body.isArchived ?? body.is_archived),
     },
     createTaskUseCasePorts(env),
   );
@@ -989,7 +982,10 @@ async function uploadAttachment(
   ownerType: AttachmentOwnerType,
   ownerId: string,
 ) {
-  const form = await request.formData();
+  // A body that is not multipart form data (or is cut off) is the caller's mistake: 400 (413 past the limit).
+  const form = await request.formData().catch(() => {
+    throw bodyCutOff(request) ?? new ApplicationError("invalid_form_data", 400);
+  });
   const file = form.get("file");
   if (!(file instanceof File)) throw new ApplicationError("attachment_file_required", 400);
 

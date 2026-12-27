@@ -5,6 +5,7 @@ import {
   checkTemplatePriority,
   checkTemplateTags,
   checkTemplateTitle,
+  maxTemplatesPerProject,
   type TaskTemplate,
   type TaskTemplateFields,
 } from "../../domain/task-template";
@@ -30,6 +31,12 @@ export async function createTaskTemplateUseCase(
 ): Promise<TaskTemplate> {
   const existing = await ports.templates.list(input.projectId);
   const fields = await checkFields(input.projectId, input, null, ports);
+  if (existing.length >= maxTemplatesPerProject) {
+    throw new ApplicationError("template_limit_reached", 409, {
+      limit: "templatesPerProject",
+      max: maxTemplatesPerProject,
+    });
+  }
   const now = ports.clock.now();
   const template: TaskTemplate = {
     id: ports.ids.create(),

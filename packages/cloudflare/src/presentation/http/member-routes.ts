@@ -42,7 +42,7 @@ export const memberRoutes = {
   "PATCH /api/workspaces/:workspaceId": async (context) => {
     const { ports, actor, body } = members(context);
     const input = await body();
-    return json(await updateWorkspaceUseCase(context.params.workspaceId, { name: text(input.name) }, actor, ports));
+    return json(await updateWorkspaceUseCase(context.params.workspaceId, { name: input.name }, actor, ports));
   },
   "GET /api/workspaces/:workspaceId/members": async (context) => {
     const { ports, actor } = members(context);

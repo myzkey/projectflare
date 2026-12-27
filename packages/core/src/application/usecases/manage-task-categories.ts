@@ -1,6 +1,7 @@
 import { ApplicationError } from "../../domain/errors";
-import { categoryNameMaxLength, type TaskCategory } from "../../domain/task-category";
+import { parseCategoryName, type TaskCategory } from "../../domain/task-category";
 import type { TaskCategoryUseCasePorts } from "../../ports/task-categories";
+import { type Name, storedValue } from "../../domain/values";
 
 /** A new category's colour when none is given. */
 export const defaultCategoryColor = "#2563eb";
@@ -11,7 +12,7 @@ export function listTaskCategoriesUseCase(projectId: string, ports: TaskCategory
 
 /** A new category of the project: a name not used by another of its categories, and a colour. */
 export async function createTaskCategoryUseCase(
-  input: { projectId: string; name?: string | null; color?: string | null },
+  input: { projectId: string; name?: unknown; color?: unknown },
   ports: TaskCategoryUseCasePorts,
 ): Promise<TaskCategory> {
   const existing = await ports.categories.list(input.projectId);
@@ -31,13 +32,14 @@ export async function createTaskCategoryUseCase(
 
 /** Renames a category or changes its colour; what is left out stays as it is. */
 export async function updateTaskCategoryUseCase(
-  input: { projectId: string; categoryId: string; name?: string | null; color?: string | null },
+  input: { projectId: string; categoryId: string; name?: unknown; color?: unknown },
   ports: TaskCategoryUseCasePorts,
 ): Promise<TaskCategory> {
   const categories = await ports.categories.list(input.projectId);
   const category = categories.find((item) => item.id === input.categoryId);
   if (!category) throw new ApplicationError("category_not_found", 404);
-  const name = input.name === undefined ? category.name : checkName(input.name, categories, category.id);
+  const name =
+    input.name === undefined ? storedValue<Name>(category.name) : checkName(input.name, categories, category.id);
   const color = input.color === undefined ? category.color : checkColor(input.color);
   await ports.categories.update(category.id, { name, color });
   return { ...category, name, color, updated_at: ports.clock.now() };
@@ -53,10 +55,9 @@ export async function deleteTaskCategoryUseCase(
   await ports.categories.delete(input.categoryId);
 }
 
-function checkName(value: string | null | undefined, categories: TaskCategory[], selfId: string | null) {
-  const name = value?.trim() ?? "";
-  if (!name) throw new ApplicationError("category_name_required", 400);
-  if (name.length > categoryNameMaxLength) throw new ApplicationError("category_name_too_long", 400);
+function checkName(value: unknown, categories: TaskCategory[], selfId: string | null): Name {
+  if (value === undefined || value === null) throw new ApplicationError("category_name_required", 400);
+  const name = parseCategoryName(value, { field: "name" });
   // Tasks may name their category: two of the same name could not be told apart.
   if (categories.some((item) => item.id !== selfId && item.name === name)) {
     throw new ApplicationError("category_name_taken", 409);
@@ -64,7 +65,9 @@ function checkName(value: string | null | undefined, categories: TaskCategory[],
   return name;
 }
 
-function checkColor(value: string | null | undefined) {
-  if (!value || !/^#[0-9a-fA-F]{6}$/.test(value)) throw new ApplicationError("category_color_invalid", 400);
+function checkColor(value: unknown) {
+  if (typeof value !== "string" || !/^#[0-9a-fA-F]{6}$/.test(value)) {
+    throw new ApplicationError("category_color_invalid", 400);
+  }
   return value.toLowerCase();
 }

@@ -1,5 +1,6 @@
 import { checkTextFields } from "../../domain/input-checks";
 import { ApplicationError } from "../../domain/errors";
+import { parseId } from "../../domain/values";
 import type { TaskComment, TaskDependency } from "../../domain/task-collaboration";
 import type { Cursor } from "../../ports/pagination";
 import type { TaskCollaborationUseCasePorts } from "../../ports/task-collaboration";
@@ -18,12 +19,20 @@ export async function listTaskDependenciesUseCase(
   return ports.collaboration.listTaskDependencies(taskId);
 }
 
+/** The most dependencies between the tasks of one project. */
+export const maxDependenciesPerProject = 5_000;
+
 export async function createTaskDependencyUseCase(
-  input: { taskId: string; dependsOnTaskId?: string | null },
+  input: { taskId: string; dependsOnTaskId?: unknown },
   ports: TaskCollaborationUseCasePorts,
 ): Promise<TaskDependency> {
-  const dependsOnTaskId = input.dependsOnTaskId?.trim();
-  if (!dependsOnTaskId) throw new ApplicationError("depends_on_task_id_required", 400);
+  if (input.dependsOnTaskId === undefined || input.dependsOnTaskId === null) {
+    throw new ApplicationError("depends_on_task_id_required", 400);
+  }
+  const dependsOnTaskId = parseId(input.dependsOnTaskId, {
+    field: "dependsOnTaskId",
+    codes: { required: "depends_on_task_id_required" },
+  });
   if (dependsOnTaskId === input.taskId) throw new ApplicationError("task_cannot_depend_on_itself", 400);
   // Access was checked on the task: the task it depends on must be in the same project, or the link would leak it.
   const [projectId, dependsOnProjectId] = await Promise.all([
@@ -34,6 +43,21 @@ export async function createTaskDependencyUseCase(
     if (!dependsOnProjectId) throw new ApplicationError("task_not_found", 404);
     if (projectId !== dependsOnProjectId) throw new ApplicationError("dependency_must_be_in_same_project", 400);
   }
+  if (projectId) {
+    const dependencies = await ports.collaboration.listProjectDependencies(projectId);
+    const exists = dependencies.some(
+      (item) => item.task_id === input.taskId && item.depends_on_task_id === dependsOnTaskId,
+    );
+    if (!exists && dependencies.length >= maxDependenciesPerProject) {
+      throw new ApplicationError("dependency_limit_reached", 409, {
+        limit: "dependenciesPerProject",
+        max: maxDependenciesPerProject,
+      });
+    }
+    if (dependsOnTask(dependencies, dependsOnTaskId, input.taskId)) {
+      throw new ApplicationError("dependency_cycle", 400);
+    }
+  }
 
   const dependency: TaskDependency = {
     task_id: input.taskId,
@@ -43,6 +67,26 @@ export async function createTaskDependencyUseCase(
 
   await ports.collaboration.createDependency(dependency);
   return dependency;
+}
+
+/** Whether `from` already depends on `target`, directly or through other tasks: a link back would close a loop. */
+function dependsOnTask(dependencies: TaskDependency[], from: string, target: string): boolean {
+  const next = new Map<string, string[]>();
+  for (const { task_id, depends_on_task_id } of dependencies) {
+    next.set(task_id, [...(next.get(task_id) ?? []), depends_on_task_id]);
+  }
+  const seen = new Set<string>([from]);
+  const queue = [from];
+  while (queue.length) {
+    for (const id of next.get(queue.pop() as string) ?? []) {
+      if (id === target) return true;
+      if (!seen.has(id)) {
+        seen.add(id);
+        queue.push(id);
+      }
+    }
+  }
+  return false;
 }
 
 export async function listTaskCommentsUseCase(

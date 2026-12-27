@@ -1,5 +1,6 @@
 import type { InvitableWorkspaceRole, ProjectRole, WorkspaceRole } from "../domain/access";
 import type { Workspace } from "../domain/project";
+import type { Name } from "../domain/values";
 
 export type WorkspaceMember = {
   user_id: string;
@@ -63,7 +64,7 @@ export type ProjectResourceKind = "task" | "wiki_page" | "attachment";
 
 export type MemberRepository = {
   findWorkspace(workspaceId: string): Promise<Workspace | null>;
-  updateWorkspace(workspaceId: string, patch: { name: string }): Promise<void>;
+  updateWorkspace(workspaceId: string, patch: { name: Name }): Promise<void>;
   /** Makes the user the owner if nobody is a member of anything yet: of several at once, one. */
   addFirstOwner(workspaceId: string, userId: string): Promise<void>;
   countWorkspaceMembers(): Promise<number>;

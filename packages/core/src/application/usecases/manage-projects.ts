@@ -1,4 +1,13 @@
 import { checkDate, checkTextFields } from "../../domain/input-checks";
+import {
+  type CalendarDate,
+  type HttpUrl,
+  type Name,
+  parseDateRange,
+  parseHttpUrl,
+  parseName,
+  storedValue,
+} from "../../domain/values";
 import { ApplicationError } from "../../domain/errors";
 import { isProjectRole, type WorkspaceRole } from "../../domain/access";
 import {
@@ -11,6 +20,7 @@ import {
   suggestProjectKey,
   suggestProjectSlug,
   type Workspace,
+  workspaceNameOf,
 } from "../../domain/project";
 import type { ProjectMemberInput, ProjectUseCasePorts } from "../../ports/projects";
 
@@ -23,10 +33,10 @@ export async function listWorkspacesUseCase(
 }
 
 export async function createWorkspaceUseCase(
-  input: { name?: string | null; ownerUserId: string },
+  input: { name?: unknown; ownerUserId: string },
   ports: ProjectUseCasePorts,
 ): Promise<Workspace> {
-  const name = input.name?.trim() || "Untitled workspace";
+  const name = workspaceNameOf(input.name) ?? "Untitled workspace";
   const workspace: Workspace = {
     id: ports.ids.create(),
     name,
@@ -59,7 +69,22 @@ const projectTextFields = {
   startsOn: null,
   dueOn: null,
   githubRepositoryUrl: 500,
+  icon: 64,
+  color: 64,
 };
+
+/** A project's name as sent: a Name of at most 200 characters; blank (or left out) is null. */
+function projectNameOf(value: unknown): Name | null {
+  if (value === undefined || value === null || (typeof value === "string" && !value.trim())) return null;
+  return parseName(value, { field: "name", max: projectTextFields.name });
+}
+
+/** A repository link as sent: an http(s) URL; null or blank is null (none), left out undefined. */
+function repositoryUrlOf(value: string | null | undefined): HttpUrl | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || !value.trim()) return null;
+  return parseHttpUrl(value, { field: "githubRepositoryUrl", max: projectTextFields.githubRepositoryUrl });
+}
 
 export async function createProjectUseCase(
   input: {
@@ -81,8 +106,10 @@ export async function createProjectUseCase(
   ports: ProjectUseCasePorts,
 ): Promise<Project> {
   checkTextFields(input, projectTextFields);
-  for (const field of ["startsOn", "dueOn"] as const) checkDate(input[field], field);
-  const name = input.name?.trim() || "Untitled project";
+  // Stored as the dates they are (YYYY-MM-DD), the start not after the due date.
+  const dates = parseDateRange(checkDate(input.startsOn, "startsOn") || null, checkDate(input.dueOn, "dueOn") || null);
+  const githubRepositoryUrl = repositoryUrlOf(input.githubRepositoryUrl);
+  const name = projectNameOf(input.name) ?? "Untitled project";
   const slug = input.slug?.trim()
     ? await requireFreeSlug(input.workspaceId, input.slug.trim(), ports)
     : await freeSlugFor(input.workspaceId, name, ports);
@@ -98,9 +125,9 @@ export async function createProjectUseCase(
     key,
     description: input.description || null,
     status: input.status || "active",
-    starts_on: input.startsOn || null,
-    due_on: input.dueOn || null,
-    github_repository_url: input.githubRepositoryUrl || null,
+    starts_on: dates.start,
+    due_on: dates.end,
+    github_repository_url: githubRepositoryUrl ?? null,
     created_at: ports.clock.now(),
     updated_at: ports.clock.now(),
   };
@@ -149,7 +176,12 @@ async function readMembers(
   input: { userId?: unknown; role?: unknown }[],
   ports: ProjectUseCasePorts,
 ): Promise<ProjectMemberInput[]> {
-  if (!Array.isArray(input) || input.length === 0) return [];
+  if (!Array.isArray(input)) throw new ApplicationError("invalid_field", 400, { field: "members" });
+  if (input.length === 0) return [];
+  // Each one an object: anything else (null, a string) is the caller's mistake, not a 500.
+  if (!input.every((member) => member && typeof member === "object" && !Array.isArray(member))) {
+    throw new ApplicationError("invalid_field", 400, { field: "members" });
+  }
   const inWorkspace = new Set(await ports.projects.workspaceMemberIds(workspaceId));
   const members = new Map<string, ProjectMemberInput>();
   for (const member of input) {
@@ -198,12 +230,21 @@ export async function updateProjectUseCase(
   ports: ProjectUseCasePorts,
 ): Promise<Project> {
   checkTextFields(input, projectTextFields);
-  for (const field of ["startsOn", "dueOn"] as const) checkDate(input[field], field);
+  const startsOn = checkDate(input.startsOn, "startsOn");
+  const dueOn = checkDate(input.dueOn, "dueOn");
+  const githubRepositoryUrl = repositoryUrlOf(input.githubRepositoryUrl);
+  const name = projectNameOf(input.name);
   const existing = await ports.projects.findProject(projectId);
   if (!existing) throw new ApplicationError("project_not_found", 404);
+  // Left out: kept. Given as null or "": cleared. A date that moves keeps the start on or before the due date.
+  const dates = {
+    start: startsOn === undefined ? storedValue<CalendarDate>(existing.starts_on) : startsOn || null,
+    end: dueOn === undefined ? storedValue<CalendarDate>(existing.due_on) : dueOn || null,
+  };
+  if (startsOn !== undefined || dueOn !== undefined) parseDateRange(dates.start, dates.end);
 
   await ports.projects.updateProject(projectId, {
-    name: input.name?.trim() || existing.name,
+    name: name ?? storedValue<Name>(existing.name),
     slug:
       input.slug?.trim() && input.slug.trim() !== existing.slug
         ? await requireFreeSlug(existing.workspace_id, input.slug.trim(), ports, projectId)
@@ -216,10 +257,13 @@ export async function updateProjectUseCase(
     color: input.color === undefined ? (existing.color ?? null) : requireColor(input.color),
     description: input.description === undefined ? existing.description : input.description?.trim() || null,
     status: input.status || existing.status,
-    // Left out: kept. Given as null or "": cleared.
-    starts_on: input.startsOn === undefined ? existing.starts_on : input.startsOn || null,
-    due_on: input.dueOn === undefined ? existing.due_on : input.dueOn || null,
-    github_repository_url: input.githubRepositoryUrl ?? existing.github_repository_url,
+    starts_on: dates.start,
+    due_on: dates.end,
+    // Left out (or null, as before) keeps the link; "" takes it away.
+    github_repository_url:
+      githubRepositoryUrl === undefined || (githubRepositoryUrl === null && input.githubRepositoryUrl === null)
+        ? storedValue<HttpUrl>(existing.github_repository_url)
+        : githubRepositoryUrl,
   });
 
   const updated = await ports.projects.findProject(projectId);
