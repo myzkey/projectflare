@@ -146,8 +146,8 @@ describe("deleting a milestone or a category", () => {
     const ports: MilestoneUseCasePorts = {
       milestones: {
         list: async () => [{ id: "ms_1", projectId: "prj_a" } as Milestone],
-        create: async () => {},
-        update: async () => {},
+        create: async () => true,
+        update: async () => true,
         deleteAndDetachTasks: async (id) => void calls.push(id),
       },
       ids,
@@ -165,8 +165,8 @@ describe("deleting a milestone or a category", () => {
     const ports: TaskCategoryUseCasePorts = {
       categories: {
         list: async () => [{ id: "cat_1", projectId: "prj_a" } as TaskCategory],
-        create: async () => {},
-        update: async () => {},
+        create: async () => true,
+        update: async () => true,
         deleteAndDetachTasksAndTemplates: async (id) => void calls.push(id),
       },
       ids,

@@ -262,15 +262,15 @@ export const demoNotificationRepository = unstored<NotificationRepository>({
 
 export const demoMilestoneRepository = unstored<MilestoneRepository>({
   list: async () => [],
-  create: async () => {},
-  update: async () => {},
+  create: async () => true,
+  update: async () => true,
   deleteAndDetachTasks: async () => {},
 });
 
 export const demoTaskCategoryRepository = unstored<TaskCategoryRepository>({
   list: async () => [],
-  create: async () => {},
-  update: async () => {},
+  create: async () => true,
+  update: async () => true,
   deleteAndDetachTasksAndTemplates: async () => {},
 });
 
@@ -314,9 +314,9 @@ export const demoWikiRepository = unstored<WikiRepository>({
   searchPages: async () => [],
   findPage: async () => null,
   takenSlugs: async () => [],
-  createPage: async () => {},
+  createPage: async () => true,
   arrangePages: async () => {},
-  updatePage: async () => true,
+  updatePage: async () => "saved",
   findRevision: async () => null,
   listRevisions: async () => [],
 });

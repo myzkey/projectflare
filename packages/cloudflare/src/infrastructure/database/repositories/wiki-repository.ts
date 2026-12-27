@@ -2,6 +2,7 @@ import { containsPattern } from "../text-match";
 import { wikiRevisionCharactersKept, wikiRevisionsKept } from "@projectflare/core/domain/wiki";
 import type { WikiRepository, WikiUseCasePorts } from "@projectflare/core/ports/wiki";
 import { sql as sqlQuery } from "kysely";
+import { isUniqueViolation, writtenUnlessTaken } from "../constraint-errors";
 import { database } from "../database";
 import {
   wikiPageColumns as pageColumns,
@@ -141,12 +142,16 @@ export function createD1WikiRepository(env: Env): WikiRepository {
       if (exceptPageId) query = query.where("id", "<>", exceptPageId);
       return (await query.execute()).map((row) => row.slug);
     },
-    createPage: async (page, revision) => {
+    // A slug another page of the project took at the same time (the (project_id, slug) key): false, nothing stored.
+    createPage: (page, revision) => {
       const { db, batch } = sql();
-      await batch([
-        db.insertInto("wiki_pages").values(wikiPageToRow(page)),
-        db.insertInto("wiki_revisions").values(wikiRevisionToRow(revision, { revisionNumber: 1, title: page.title })),
-      ]);
+      return writtenUnlessTaken(
+        batch([
+          db.insertInto("wiki_pages").values(wikiPageToRow(page)),
+          db.insertInto("wiki_revisions").values(wikiRevisionToRow(revision, { revisionNumber: 1, title: page.title })),
+        ]),
+        "slug",
+      );
     },
     arrangePages: async (pages) => {
       if (!pages.length) return;
@@ -166,26 +171,32 @@ export function createD1WikiRepository(env: Env): WikiRepository {
           .where("revision", "=", baseRevision);
       const row = wikiRevisionToRow(revision, { revisionNumber: baseRevision + 1, title: patch.title });
 
-      if (dialect === "postgres") {
-        return db.transaction().execute(async (trx) => {
-          const updated = await update(trx).executeTakeFirst();
-          if (Number(updated.numUpdatedRows) !== 1) return false;
-          await trx.insertInto("wiki_revisions").values(row).execute();
-          await pruneRevisions(pageId).execute(trx);
-          return true;
-        });
+      try {
+        if (dialect === "postgres") {
+          return await db.transaction().execute(async (trx) => {
+            const updated = await update(trx).executeTakeFirst();
+            if (Number(updated.numUpdatedRows) !== 1) return "stale";
+            await trx.insertInto("wiki_revisions").values(row).execute();
+            await pruneRevisions(pageId).execute(trx);
+            return "saved";
+          });
+        }
+        // D1: one batch (transaction); the insert is skipped unless the update changed a row.
+        const [updated] = await batch([
+          update(db),
+          sqlQuery`INSERT INTO wiki_revisions (id, wiki_page_id, body_markdown, author_user_id, revision_number, title,
+                     restored_from_revision_id, created_at)
+                   SELECT ${row.id}, ${row.wiki_page_id}, ${row.body_markdown}, ${row.author_user_id},
+                          ${row.revision_number}, ${row.title}, ${row.restored_from_revision_id}, ${row.created_at}
+                   WHERE changes() = 1`.compile(db),
+          pruneRevisions(pageId).compile(db),
+        ]);
+        return Number(updated?.numAffectedRows ?? 0) === 1 ? "saved" : "stale";
+      } catch (error) {
+        // Another page of the project took the slug since the use case checked it: nothing was saved.
+        if (isUniqueViolation(error, "slug")) return "slug_taken";
+        throw error;
       }
-      // D1: one batch (transaction); the insert is skipped unless the update changed a row.
-      const [updated] = await batch([
-        update(db),
-        sqlQuery`INSERT INTO wiki_revisions (id, wiki_page_id, body_markdown, author_user_id, revision_number, title,
-                   restored_from_revision_id, created_at)
-                 SELECT ${row.id}, ${row.wiki_page_id}, ${row.body_markdown}, ${row.author_user_id},
-                        ${row.revision_number}, ${row.title}, ${row.restored_from_revision_id}, ${row.created_at}
-                 WHERE changes() = 1`.compile(db),
-        pruneRevisions(pageId).compile(db),
-      ]);
-      return Number(updated?.numAffectedRows ?? 0) === 1;
     },
     findRevision: async (pageId, revisionId) => {
       const row = await revisions()

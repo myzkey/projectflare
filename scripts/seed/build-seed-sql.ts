@@ -7,6 +7,7 @@
  */
 import { createHash } from "node:crypto";
 import { commentExcerpt, commentRecipients } from "../../packages/core/src/domain/inbox.ts";
+import { nameKey } from "../../packages/core/src/domain/names.ts";
 import { defaultTaskStatuses } from "../../packages/core/src/domain/task.ts";
 
 /**
@@ -513,6 +514,7 @@ export function buildSeedSql(today = new Date()): string {
           id: `cat_${key(category.key)}`,
           project_id: project.id,
           name: category.name,
+          name_key: nameKey(category.name),
           color: category.color,
         }),
       );
@@ -523,6 +525,7 @@ export function buildSeedSql(today = new Date()): string {
           id: `ms_${key(milestone.key)}`,
           project_id: project.id,
           name: milestone.name,
+          name_key: nameKey(milestone.name),
           due_on: day(milestone.due),
         }),
       );

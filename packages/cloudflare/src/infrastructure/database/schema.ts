@@ -368,6 +368,7 @@ export type TaskCategoriesTable = {
   color: Generated<string>;
   created_at: Generated<string>;
   updated_at: Generated<string>;
+  name_key: string | null;
 };
 
 export type TaskCommentsTable = {
@@ -420,6 +421,7 @@ export type TaskMilestonesTable = {
   due_on: string | null;
   created_at: Generated<string>;
   updated_at: Generated<string>;
+  name_key: string | null;
 };
 
 export type TaskRecurrenceRunsTable = {
@@ -886,7 +888,7 @@ export const tableColumns = {
     "started_at",
     "finished_at",
   ],
-  task_categories: ["id", "project_id", "name", "color", "created_at", "updated_at"],
+  task_categories: ["id", "project_id", "name", "color", "created_at", "updated_at", "name_key"],
   task_comments: ["id", "task_id", "author_user_id", "body", "created_at", "updated_at", "external_id"],
   task_dependencies: ["task_id", "depends_on_task_id", "created_at"],
   task_events: [
@@ -905,7 +907,7 @@ export const tableColumns = {
   ],
   task_label_assignments: ["task_id", "label_id"],
   task_labels: ["id", "workspace_id", "name", "color"],
-  task_milestones: ["id", "project_id", "name", "due_on", "created_at", "updated_at"],
+  task_milestones: ["id", "project_id", "name", "due_on", "created_at", "updated_at", "name_key"],
   task_recurrence_runs: [
     "id",
     "recurrence_id",
@@ -1049,6 +1051,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0037_users_email_lower.sql",
-  postgres: "0029_users_email_lower.sql",
+  sqlite: "0038_name_keys.sql",
+  postgres: "0030_name_keys.sql",
 } as const;

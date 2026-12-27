@@ -128,6 +128,8 @@ describe.each(testDialects)("the project aggregate's mappers on %s", (dialect) =
       id: "m1",
       project_id: "p1",
       name: "Beta",
+      // core's nameKey, written by the mapper: the database only keeps it unique per project.
+      name_key: "beta",
       due_on: "2026-09-01",
       created_at: stored,
       updated_at: stored,
@@ -143,8 +145,9 @@ describe.each(testDialects)("the project aggregate's mappers on %s", (dialect) =
     expect(typeof read?.taskCount).toBe("number");
 
     await milestones.update("m1", { name: "GA" as Name, dueOn: null, updatedAt: "2026-06-02T00:00:00.000Z" });
-    expect(await db.get("SELECT name, due_on, updated_at FROM task_milestones WHERE id = 'm1'")).toEqual({
+    expect(await db.get("SELECT name, name_key, due_on, updated_at FROM task_milestones WHERE id = 'm1'")).toEqual({
       name: "GA",
+      name_key: "ga",
       due_on: null,
       updated_at: "2026-06-02 00:00:00",
     });
@@ -165,6 +168,7 @@ describe.each(testDialects)("the project aggregate's mappers on %s", (dialect) =
       id: "c1",
       project_id: "p1",
       name: "Design",
+      name_key: "design",
       color: "#9333ea",
       created_at: stored,
       updated_at: stored,
