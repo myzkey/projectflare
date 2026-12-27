@@ -131,6 +131,11 @@ Rules:
   lines; body text breaks long URLs (`overflow-wrap: anywhere`).
 - Sideways scrolling only for project tabs, filter chips, board columns (tablet) and wiki tables and code, with the
   right edge faded to show there is more. The page itself never scrolls sideways.
+- Long views stay light, without a virtualization library: a board column shows its first 50 cards and a "show more"
+  button for the next 50 (the column's count and the phone tab still give the whole column; the open card and cards
+  moved during the visit stay shown wherever they fall), and the Gantt chart (tablet and desktop) draws only the rows
+  and dependency arrows near the scrolled view, with spacers of the same height for the rest (each row keeps
+  `aria-posinset`/`aria-setsize`; the focused or dragged row stays drawn). The phone Gantt still draws every row.
 - Nothing depends on hover: actions shown on hover are always shown on touch, or open from a "…" button.
 - Fixed bars and sheets add `env(safe-area-inset-bottom)` at the bottom.
 - Sheets (`Sheet`) open from the bottom with a 36 × 4px handle, 12px top corners, the page dimmed with ink at 40%,

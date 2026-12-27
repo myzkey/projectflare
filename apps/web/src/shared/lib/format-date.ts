@@ -10,20 +10,30 @@ export function formatDate(value: string, locale: Locale) {
   }).format(new Date(value));
 }
 
+// Formatters of formatShortDate by locale and with or without the year: making one is slow, and long lists (the
+// Gantt chart's date columns) format thousands of dates.
+const shortDateFormats = new Map<string, Intl.DateTimeFormat>();
+
 /** Keep date-only values in their calendar day, while using the reader's date order and numerals. */
 export function formatShortDate(value: string, locale: Locale = "en", now = new Date()) {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
   if (!match) return value;
   const date = new Date(`${match[0]}T00:00:00Z`);
   if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== match[0]) return value;
-  const year = Number(match[1]);
-  return new Intl.DateTimeFormat(locale === "pseudo" ? "en" : locale, {
-    year: year === now.getFullYear() ? undefined : "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    calendar: "gregory",
-    timeZone: "UTC",
-  }).format(date);
+  const withYear = Number(match[1]) !== now.getFullYear();
+  const key = `${locale}|${withYear}`;
+  let format = shortDateFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale === "pseudo" ? "en" : locale, {
+      year: withYear ? "numeric" : undefined,
+      month: "2-digit",
+      day: "2-digit",
+      calendar: "gregory",
+      timeZone: "UTC",
+    });
+    shortDateFormats.set(key, format);
+  }
+  return format.format(date);
 }
 
 /** A month or day of two digits: 08. */
