@@ -1,5 +1,6 @@
 import { ApplicationError } from "../../domain/errors";
-import type { GitHubRepository } from "../../domain/github";
+import { type GitHubRepository, parseGitHubRepositoryRef } from "../../domain/github";
+import { parseId, parseOptional } from "../../domain/values";
 import type { GitHubRepositoryUseCasePorts } from "../../ports/github-repositories";
 
 export async function listGitHubRepositoriesUseCase(
@@ -23,24 +24,23 @@ export async function listGitHubRepositoriesUseCase(
 export async function createGitHubRepositoryUseCase(
   input: {
     workspaceId: string;
-    projectId?: string | null;
-    owner?: string | null;
-    name?: string | null;
-    repositoryUrl?: string | null;
+    projectId?: unknown;
+    owner?: unknown;
+    name?: unknown;
+    repositoryUrl?: unknown;
   },
   ports: GitHubRepositoryUseCasePorts,
 ): Promise<GitHubRepository> {
-  const owner = input.owner?.trim();
-  const name = input.name?.trim();
-  if (!owner || !name) throw new ApplicationError("github_owner_and_name_required", 400);
-  if (!/^[\w-]{1,100}$/.test(owner) || !/^[\w.-]{1,100}$/.test(name)) {
-    throw new ApplicationError("invalid_github_repository", 400);
-  }
-  const repositoryUrl = input.repositoryUrl?.trim() || `https://github.com/${owner}/${name}`;
-  if (!repositoryUrl.startsWith("https://") || !URL.canParse(repositoryUrl)) {
-    throw new ApplicationError("invalid_github_repository", 400);
-  }
-  const projectId = input.projectId || null;
+  const {
+    owner,
+    name,
+    url: repositoryUrl,
+  } = parseGitHubRepositoryRef({
+    owner: input.owner,
+    name: input.name,
+    url: input.repositoryUrl,
+  });
+  const projectId = parseOptional(input.projectId, (value) => parseId(value, { field: "projectId" })) ?? null;
   if (projectId && !(await ports.repositories.projectInWorkspace(projectId, input.workspaceId))) {
     throw new ApplicationError("project_not_found", 404);
   }
@@ -70,7 +70,7 @@ export async function createGitHubRepositoryUseCase(
     throw new ApplicationError("github_repository_linked_elsewhere", 409);
   }
   if (projectId) {
-    await ports.repositories.linkProjectRepository(input.workspaceId, projectId, repository.repository_url);
+    await ports.repositories.linkProjectRepository(input.workspaceId, projectId, repositoryUrl);
   }
   return repository;
 }

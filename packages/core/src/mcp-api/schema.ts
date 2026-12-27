@@ -1,3 +1,5 @@
+import { notificationLimits } from "../domain/notification";
+
 /**
  * The tools ProjectFlare exposes to AI agents over Remote MCP (see ../../../cloudflare/src/presentation/mcp).
  * `access` says whether a read-only token may call the tool; the project role each tool needs is the role of the
@@ -216,7 +218,11 @@ export const projectFlareMcpTools: McpToolDescriptor[] = [
     access: "write",
     requiredCapabilities: ["notifications:write"],
     inputSchema: object(
-      { projectId: id, title: { type: "string", minLength: 1 }, body: { type: "string", minLength: 1 } },
+      {
+        projectId: id,
+        title: { type: "string", minLength: 1, maxLength: notificationLimits.title },
+        body: { type: "string", minLength: 1, maxLength: notificationLimits.body },
+      },
       ["projectId", "title", "body"],
     ),
   },

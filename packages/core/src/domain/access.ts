@@ -1,3 +1,5 @@
+import { invalid, type Name, parseName } from "./values";
+
 /**
  * Who may do what.
  *
@@ -67,10 +69,6 @@ export function normalizeEmail(value: string | null | undefined): string {
   return (value ?? "").trim().toLowerCase();
 }
 
-export function isEmail(value: string): boolean {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
-}
-
 export function invitationExpiry(now: string): string {
   return new Date(Date.parse(now) + invitationLifetimeDays * 24 * 60 * 60 * 1000).toISOString();
 }
@@ -81,4 +79,18 @@ export function isInvitationOpen(
   now: string,
 ): boolean {
   return !invitation.accepted_at && !invitation.revoked_at && Date.parse(invitation.expires_at) > Date.parse(now);
+}
+
+/** The longest name a person goes by here, in characters. */
+export const personNameMaxLength = 80;
+
+/**
+ * A person's name as sent (their profile, the owner a control plane provisions): runs of spaces become one, then a
+ * Name of at most 80 characters. Anything else is 400 `invalid_name`.
+ */
+export function parsePersonName(value: unknown, field = "name"): Name {
+  const code = "invalid_name";
+  if (typeof value !== "string") invalid(code, field);
+  const codes = { type: code, invalid: code, tooLong: code, required: code };
+  return parseName(value.replace(/\s+/g, " "), { field, max: personNameMaxLength, codes });
 }

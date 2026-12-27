@@ -1,7 +1,16 @@
 import { ApplicationError } from "../../domain/errors";
 import { checkOutboundUrl, maskedUrl } from "../../domain/outbound-url";
-import type { Notification, NotificationChannel } from "../../domain/notification";
-import type { NotificationUseCasePorts, ProjectNotificationInput } from "../../ports/notifications";
+import {
+  type Notification,
+  type NotificationChannel,
+  parseNotificationChannelInput,
+  parseNotificationContent,
+} from "../../domain/notification";
+import type {
+  NotificationUseCasePorts,
+  ProjectNotificationInput,
+  ProjectNotificationRequest,
+} from "../../ports/notifications";
 import type { Cursor } from "../../ports/pagination";
 
 export async function listNotificationChannelsUseCase(
@@ -20,26 +29,27 @@ const publicChannel = (channel: NotificationChannel): NotificationChannel => ({
 export async function createNotificationChannelUseCase(
   input: {
     projectId: string;
-    name?: string | null;
-    channelType?: string | null;
-    targetUrl?: string | null;
+    name?: unknown;
+    channelType?: unknown;
+    targetUrl?: unknown;
   },
   ports: NotificationUseCasePorts,
 ): Promise<NotificationChannel> {
-  const channelType = normalizeChannelType(input.channelType);
+  const { name, channelType } = parseNotificationChannelInput({ name: input.name, channelType: input.channelType });
+  const sentUrl = input.targetUrl;
+  if (sentUrl === undefined || sentUrl === null || (typeof sentUrl === "string" && !sentUrl.trim())) {
+    throw new ApplicationError("notification_target_url_required", 400, { field: "targetUrl" });
+  }
   const channel: NotificationChannel = {
     id: ports.ids.create(),
     project_id: input.projectId,
-    name: input.name?.trim() || `${channelType} channel`,
+    name,
     channel_type: channelType,
-    target_url: input.targetUrl?.trim() || "",
+    target_url: checkOutboundUrl(sentUrl, "invalid_notification_target_url", "targetUrl"),
     enabled: 1,
     created_at: ports.clock.now(),
     updated_at: ports.clock.now(),
   };
-
-  if (!channel.target_url) throw new ApplicationError("notification_target_url_required", 400);
-  checkOutboundUrl(channel.target_url, "invalid_notification_target_url");
 
   await ports.notifications.createChannel(channel);
   return publicChannel(channel);
@@ -64,18 +74,23 @@ export async function listNotificationsUseCase(
   return ports.notifications.listNotifications(projectId, pageSize, before);
 }
 
+/**
+ * Records a notification and sends it to the project's channels. Its title and body are checked here
+ * (`parseNotificationContent`), however it is sent: REST, MCP, automations and the app's own notifications.
+ */
 export async function notifyProjectUseCase(
   projectId: string,
-  input: ProjectNotificationInput,
+  input: ProjectNotificationRequest,
   ports: NotificationUseCasePorts,
   /** A fixed id makes the notification once only: sent again with it, no second one is made (automations). */
   options: { id?: string } = {},
 ): Promise<Notification> {
+  const content = parseNotificationContent(input);
   const notification: Notification = {
     id: options.id ?? ports.ids.create(),
     project_id: projectId,
-    title: input.title,
-    body: input.body,
+    title: content.title,
+    body: content.body,
     source: input.source,
     read_at: null,
     created_at: ports.clock.now(),
@@ -83,12 +98,9 @@ export async function notifyProjectUseCase(
 
   await ports.notifications.createNotification(notification);
   const channels = await ports.notifications.listChannels(projectId);
+  const message: ProjectNotificationInput = { ...content, source: input.source };
   await Promise.all(
-    channels.filter((channel) => channel.enabled).map((channel) => ports.delivery.send(channel, input)),
+    channels.filter((channel) => channel.enabled).map((channel) => ports.delivery.send(channel, message)),
   );
   return notification;
-}
-
-function normalizeChannelType(value: string | null | undefined): NotificationChannel["channel_type"] {
-  return value === "slack" || value === "lark" ? value : "webhook";
 }

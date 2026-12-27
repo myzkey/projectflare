@@ -1,4 +1,5 @@
 import { ApplicationError } from "./errors";
+import { type Brand, type HttpUrl, maxUrlLength, parseHttpUrl } from "./values";
 
 const privateSuffixes = [".localhost", ".local", ".localdomain", ".internal", ".intranet", ".lan", ".home.arpa"];
 
@@ -18,12 +19,26 @@ export function isPublicUrl(value: string): boolean {
   return !privateSuffixes.some((suffix) => host.endsWith(suffix));
 }
 
-/** The URL to save for later requests, trimmed: public, and https, since the URL itself is often the secret. */
-export function checkOutboundUrl(value: string, code: string): string {
-  const url = value.trim();
-  if (url.length > 2000 || !isPublicUrl(url) || new URL(url).protocol !== "https:")
-    throw new ApplicationError(code, 400);
-  return url;
+/** An https URL to a public host that requests may be sent to later (a webhook, a notification channel). */
+export type OutboundUrl = HttpUrl & Brand<string, "OutboundUrl">;
+
+/**
+ * The URL to save for later requests, trimmed: a string of Text, public, and https, since the URL itself is often
+ * the secret. Save the value returned, never the one sent. 400 `code` (with `field` when given) otherwise.
+ */
+export function checkOutboundUrl(value: unknown, code: string, field?: string): OutboundUrl {
+  const refuse = (): never => {
+    throw new ApplicationError(code, 400, field ? { field } : undefined);
+  };
+  if (typeof value !== "string") return refuse();
+  let url: string;
+  try {
+    url = parseHttpUrl(value, { field: field ?? "url", max: maxUrlLength });
+  } catch {
+    return refuse();
+  }
+  if (!isPublicUrl(url) || new URL(url).protocol !== "https:") refuse();
+  return url as OutboundUrl;
 }
 
 /**

@@ -238,9 +238,7 @@ describe("processGitHubWebhookUseCase", () => {
       ports,
     );
 
-    expect(comments).toContainEqual(
-      expect.objectContaining({ taskId: "task_1", author: "octocat", body: "Looks good" }),
-    );
+    expect(comments).toContainEqual(expect.objectContaining({ taskId: "task_1", body: "[GitHub:octocat] Looks good" }));
     expect(notifications).toContainEqual(expect.objectContaining({ title: "GitHub comment synced" }));
   });
 

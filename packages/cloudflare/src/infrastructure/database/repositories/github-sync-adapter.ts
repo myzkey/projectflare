@@ -1,4 +1,4 @@
-import { gitHubCommentBody, gitHubIssueClaimMs } from "@projectflare/core/domain/github";
+import { gitHubIssueClaimMs } from "@projectflare/core/domain/github";
 import type {
   GitHubNotificationInput,
   GitHubSyncPorts,
@@ -50,7 +50,7 @@ export function createGitHubSyncPorts(
             id: input.id,
             task_id: input.taskId,
             author_user_id: null,
-            body: gitHubCommentBody(input.author, input.body),
+            body: input.body,
             external_id: input.externalId,
           })
           // Made once per GitHub comment: a repeat finds it.
@@ -63,7 +63,7 @@ export function createGitHubSyncPorts(
         if (!hasDatabase(env)) return;
         await database(env)
           .db.updateTable("task_comments")
-          .set({ body: gitHubCommentBody(input.author, input.body), updated_at: sqlNow() })
+          .set({ body: input.body, updated_at: sqlNow() })
           .where("task_id", "=", input.taskId)
           .where("external_id", "=", input.externalId)
           .execute();

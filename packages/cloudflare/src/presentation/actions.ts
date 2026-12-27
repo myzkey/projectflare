@@ -25,6 +25,7 @@ import {
   createTaskFlowUseCase,
   updateTaskFlowUseCase,
 } from "@projectflare/core/application/usecases/task-flow";
+import type { ProjectNotificationRequest } from "@projectflare/core/ports/notifications";
 import type { TaskUpdateRequest } from "@projectflare/core/ports/task-flow";
 import {
   createWikiPageUseCase,
@@ -651,7 +652,7 @@ export async function createTaskDependency(env: Env, taskId: string, input: unkn
 export async function notifyProject(
   env: Env,
   projectId: string,
-  input: { title: string; body: string; source: string },
+  input: ProjectNotificationRequest,
   options: { id?: string } = {},
 ) {
   if (!hasDatabase(env)) return;

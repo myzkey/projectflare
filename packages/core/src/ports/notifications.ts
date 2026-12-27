@@ -1,9 +1,18 @@
 import type { Notification, NotificationChannel } from "../domain/notification";
+import type { Name, Text } from "../domain/values";
 import type { Cursor } from "./pagination";
 
+/** A notification as it is sent on: its title and body checked (`parseNotificationContent`). */
 export type ProjectNotificationInput = {
-  title: string;
-  body: string;
+  title: Name;
+  body: Text;
+  source: string;
+};
+
+/** A notification as asked for: the title and body as sent, checked by the use case. */
+export type ProjectNotificationRequest = {
+  title: unknown;
+  body: unknown;
   source: string;
 };
 

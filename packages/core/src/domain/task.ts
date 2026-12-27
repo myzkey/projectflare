@@ -2,6 +2,9 @@ export type TaskStatus = string;
 
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
 
+/** Every priority, lowest first. */
+export const taskPriorities = ["low", "medium", "high", "urgent"] as const satisfies readonly TaskPriority[];
+
 export type TaskStatusDefinition = {
   id: string;
   project_id: string;

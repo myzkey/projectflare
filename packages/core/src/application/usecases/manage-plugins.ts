@@ -1,14 +1,17 @@
 import { ApplicationError } from "../../domain/errors";
 import {
   assertValidPluginId,
-  hasCapabilities,
   type InstalledPlugin,
+  parseApprovedCapabilities,
+  parsePluginId,
+  parsePluginSettings,
   type PluginDescriptor,
   type PluginHookEvent,
   type PluginInstallInput,
   type PluginRouteInvocation,
   type PluginRouteResult,
 } from "../../domain/plugin";
+import { parseBoolean } from "../../domain/values";
 import type { PluginUseCasePorts } from "../../ports/plugins";
 
 export async function listPluginCatalogUseCase(ports: PluginUseCasePorts): Promise<PluginDescriptor[]> {
@@ -32,23 +35,18 @@ export async function installPluginUseCase(
   input: PluginInstallInput,
   ports: PluginUseCasePorts,
 ): Promise<InstalledPlugin> {
-  try {
-    assertValidPluginId(input.pluginId);
-  } catch {
-    throw new ApplicationError("invalid_plugin_id", 400);
-  }
-  const descriptor = await ports.catalog.findById(input.pluginId);
+  const pluginId = parsePluginId(input.pluginId);
+  const descriptor = await ports.catalog.findById(pluginId);
   if (!descriptor) throw new ApplicationError("plugin_not_found", 404);
-  if (!hasCapabilities(input.approvedCapabilities, descriptor.capabilities)) {
-    throw new ApplicationError("plugin_capability_consent_required", 400);
-  }
+  const approvedCapabilities = parseApprovedCapabilities(input.approvedCapabilities, descriptor);
+  const settings = parsePluginSettings(input.settings, descriptor);
 
   const installed = await ports.plugins.install({
     workspaceId: input.workspaceId,
     pluginId: descriptor.id,
     version: descriptor.version,
-    approvedCapabilities: input.approvedCapabilities,
-    settings: input.settings ?? null,
+    approvedCapabilities,
+    settings,
   });
 
   await ports.runtime.dispatchHook(descriptor, installed, {
@@ -71,9 +69,10 @@ export async function installPluginUseCase(
 export async function setPluginEnabledUseCase(
   workspaceId: string,
   pluginId: string,
-  enabled: boolean,
+  sentEnabled: unknown,
   ports: PluginUseCasePorts,
 ): Promise<InstalledPlugin> {
+  const enabled = parseBoolean(sentEnabled, { field: "enabled" });
   try {
     assertValidPluginId(pluginId);
   } catch {

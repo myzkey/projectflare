@@ -78,9 +78,9 @@ export const memberRoutes = {
     const result = await inviteMemberUseCase(
       context.params.workspaceId,
       {
-        email: text(input.email),
+        email: input.email,
         role: input.role,
-        projectId: text(input.projectId),
+        projectId: input.projectId,
         projectRole: input.projectRole,
       },
       actor,
@@ -125,8 +125,7 @@ export const memberRoutes = {
   "POST /api/projects/:projectId/members": async (context) => {
     const { ports, body } = members(context);
     const input = await body();
-    const userId = String(input.userId ?? "");
-    return json(await setProjectMemberUseCase(context.params.projectId, userId, input.role, ports), 201);
+    return json(await setProjectMemberUseCase(context.params.projectId, input.userId, input.role, ports), 201);
   },
   "PATCH /api/projects/:projectId/members/:userId": async (context) => {
     const { ports, body } = members(context);
@@ -138,7 +137,3 @@ export const memberRoutes = {
     return json(await removeProjectMemberUseCase(projectId, userId, members(context).ports));
   },
 } satisfies RouteHandlers;
-
-function text(value: unknown) {
-  return typeof value === "string" ? value : null;
-}

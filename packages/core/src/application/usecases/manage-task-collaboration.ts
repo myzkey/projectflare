@@ -1,7 +1,6 @@
-import { checkTextFields } from "../../domain/input-checks";
 import { ApplicationError } from "../../domain/errors";
 import { parseId } from "../../domain/values";
-import type { TaskComment, TaskDependency } from "../../domain/task-collaboration";
+import { parseCommentBody, type TaskComment, type TaskDependency } from "../../domain/task-collaboration";
 import type { Cursor } from "../../ports/pagination";
 import type { TaskCollaborationUseCasePorts } from "../../ports/task-collaboration";
 
@@ -102,16 +101,11 @@ function normalizeCommentLimit(limit?: number | null) {
   return Math.min(Math.max(Math.floor(limit), 1), 50);
 }
 
-/** The longest comment, in characters. */
-const commentBodyLimit = 100_000;
-
 export async function createTaskCommentUseCase(
-  input: { taskId: string; authorUserId: string; authorName: string; body?: string | null },
+  input: { taskId: string; authorUserId: string; authorName: string; body?: unknown },
   ports: TaskCollaborationUseCasePorts,
 ): Promise<{ comment: TaskComment; notificationTarget: { project_id: string; title: string } | null }> {
-  checkTextFields(input, { body: commentBodyLimit });
-  const body = input.body?.trim() || "";
-  if (!body) throw new ApplicationError("comment_body_required", 400);
+  const body = parseCommentBody(input.body);
 
   const comment: TaskComment = {
     id: ports.ids.create(),
@@ -133,15 +127,13 @@ export async function createTaskCommentUseCase(
  * `updated_at`. Mentions added by the edit are not notified again.
  */
 export async function updateTaskCommentUseCase(
-  input: { taskId: string; commentId: string; userId: string; body?: string | null },
+  input: { taskId: string; commentId: string; userId: string; body?: unknown },
   ports: TaskCollaborationUseCasePorts,
 ): Promise<TaskComment> {
   const comment = await ports.collaboration.findComment(input.commentId);
   if (!comment || comment.task_id !== input.taskId) throw new ApplicationError("comment_not_found", 404);
   if (comment.author_user_id !== input.userId) throw new ApplicationError("comment_not_yours", 403);
-  checkTextFields(input, { body: commentBodyLimit });
-  const body = input.body?.trim() || "";
-  if (!body) throw new ApplicationError("comment_body_required", 400);
+  const body = parseCommentBody(input.body);
   if (body === comment.body) return comment;
   const updatedAt = ports.clock.now();
   await ports.collaboration.updateComment(comment.id, body, updatedAt);

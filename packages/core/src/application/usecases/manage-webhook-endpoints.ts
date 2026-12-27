@@ -1,6 +1,5 @@
 import { ApplicationError } from "../../domain/errors";
-import { normalizePriority } from "../../domain/task";
-import type { PublicWebhookEndpoint, WebhookEndpoint } from "../../domain/webhook";
+import { type PublicWebhookEndpoint, parseWebhookEndpointInput, type WebhookEndpoint } from "../../domain/webhook";
 import type { WebhookEndpointUseCasePorts } from "../../ports/webhook-endpoints";
 
 export async function listWebhookEndpointsUseCase(
@@ -15,24 +14,22 @@ export async function createWebhookEndpointUseCase(
   input: {
     projectId: string;
     baseUrl: string;
-    name?: string | null;
-    source?: string | null;
-    defaultPriority?: string | null;
+    name?: unknown;
+    source?: unknown;
+    defaultPriority?: unknown;
   },
   ports: WebhookEndpointUseCasePorts,
 ): Promise<PublicWebhookEndpoint> {
+  const { name, source, defaultPriority } = parseWebhookEndpointInput(input);
   const token = ports.tokens.create();
   const tokenHash = await ports.tokens.hash(token);
   const now = ports.clock.now();
   const endpoint: WebhookEndpoint = {
     id: ports.ids.create(),
     project_id: input.projectId,
-    name: input.name?.trim() || "Generic intake",
+    name,
     secret_hash: tokenHash,
-    mapping_json: JSON.stringify({
-      source: input.source || "generic_webhook",
-      defaultPriority: normalizePriority(input.defaultPriority),
-    }),
+    mapping_json: JSON.stringify({ source, defaultPriority }),
     enabled: 1,
     created_at: now,
     updated_at: now,

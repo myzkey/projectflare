@@ -1,7 +1,9 @@
 import { ApplicationError } from "./errors";
+import { notificationLimits } from "./notification";
 import { checkOutboundUrl, maskedUrl } from "./outbound-url";
-import type { Task } from "./task";
+import { type Task, taskPriorities } from "./task";
 import type { TaskEvent } from "./task-history";
+import { invalid, parseBoolean, parseEnum, parseId, parseInteger, parseName, parseText } from "./values";
 
 /**
  * Automation rules: a trigger, conditions on the task, and actions. Rules only write through the task use cases,
@@ -76,69 +78,217 @@ export type AutomationRule = {
   cascade: boolean;
 };
 
-const conditionFields = ["status", "priority", "assignee_user_id", "category_id", "milestone_id", "tags", "due_on"];
-const conditionOps = ["eq", "neq", "in", "empty", "not_empty", "contains"];
+const triggerTypes = ["task.created", "task.status_changed", "task.field_changed", "task.overdue"] as const;
+const conditionFields = [
+  "status",
+  "priority",
+  "assignee_user_id",
+  "category_id",
+  "milestone_id",
+  "tags",
+  "due_on",
+] as const;
+const conditionOps = ["eq", "neq", "in", "empty", "not_empty", "contains"] as const;
+const actionTypes = ["set_status", "assign", "set_priority", "set_due", "notify", "webhook"] as const;
 
+/** How long each part of a rule may be (docs/limits.md); a longer one is refused, not cut. */
+export const automationTextLimits = {
+  name: 120,
+  /** A trigger's field, from and to: field names and status ids. */
+  triggerValue: 100,
+  /** One condition value, and how many a list of values may hold. */
+  conditionValue: 200,
+  conditionValues: 100,
+  /** A status or user id an action names. */
+  actionId: 200,
+  notifyTitle: notificationLimits.title,
+  notifyBody: notificationLimits.body,
+  maxSetDueDays: 3650,
+} as const;
+
+type Fail = (field: string) => never;
+
+/** An object as sent (not null, not a list), or the failure. */
+function objectOf(value: unknown, field: string, fail: Fail): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return fail(field);
+  return value as Record<string, unknown>;
+}
+
+/** Runs a value object's parse function, answering any refusal with the rule's own code (and the field). */
+function check<T>(parse: () => T, field: string, fail: Fail): T {
+  try {
+    return parse();
+  } catch (error) {
+    if (error instanceof ApplicationError && error.status === 400) return fail(field);
+    throw error;
+  }
+}
+
+/**
+ * A rule as sent, rebuilt from the keys it may have and nothing else: every part goes through a value object, so
+ * what is saved is bounded and typed however the rule was sent. `enabled` and `cascade` are true or false (left
+ * out: on, and not cascading). Each part answers 400 with its code and field: `automation_name_required`,
+ * `invalid_automation_trigger`, `invalid_automation_conditions`, `invalid_automation_actions`, `invalid_field`.
+ */
 export function validateAutomationRule(input: Record<string, unknown>): Omit<AutomationRule, "id" | "project_id"> {
-  const fail = (code: string): never => {
-    throw new ApplicationError(code, 400);
-  };
-  const name = typeof input.name === "string" ? input.name.trim().slice(0, 120) : "";
-  if (!name) fail("automation_name_required");
-  const trigger = input.trigger as AutomationTrigger | undefined;
-  if (
-    !trigger ||
-    !["task.created", "task.status_changed", "task.field_changed", "task.overdue"].includes(trigger.type) ||
-    (trigger.type === "task.field_changed" && typeof trigger.field !== "string")
-  ) {
-    fail("invalid_automation_trigger");
-  }
-  const conditions = (input.conditions ?? []) as AutomationCondition[];
-  if (!Array.isArray(conditions) || conditions.length > maxConditions) fail("invalid_automation_conditions");
-  for (const condition of conditions) {
-    if (!conditionFields.includes(condition?.field) || !conditionOps.includes(condition?.op)) {
-      fail("invalid_automation_conditions");
-    }
-  }
-  const actions = (input.actions ?? []) as AutomationAction[];
-  if (!Array.isArray(actions) || !actions.length || actions.length > maxActions) fail("invalid_automation_actions");
-  for (const action of actions) validateAction(action, fail);
+  const name = parseName(input.name, {
+    field: "name",
+    max: automationTextLimits.name,
+    codes: { type: "automation_name_required", required: "automation_name_required" },
+  });
+  const trigger = parseTrigger(input.trigger);
+
+  const conditionsFail: Fail = (field) => invalid("invalid_automation_conditions", field);
+  const sentConditions = input.conditions ?? [];
+  if (!Array.isArray(sentConditions) || sentConditions.length > maxConditions) conditionsFail("conditions");
+  const conditions = (sentConditions as unknown[]).map((condition, index) =>
+    parseCondition(condition, `conditions[${index}]`, conditionsFail),
+  );
+
+  const actionsFail: Fail = (field) => invalid("invalid_automation_actions", field);
+  const sentActions = input.actions ?? [];
+  if (!Array.isArray(sentActions) || !sentActions.length || sentActions.length > maxActions) actionsFail("actions");
+  const actions = (sentActions as unknown[]).map((action, index) =>
+    parseAction(action, `actions[${index}]`, actionsFail),
+  );
+
   return {
     name,
-    enabled: input.enabled !== false,
-    trigger: trigger as AutomationTrigger,
+    enabled: input.enabled === undefined ? true : parseBoolean(input.enabled, { field: "enabled" }),
+    trigger,
     conditions,
     actions,
-    cascade: input.cascade === true,
+    cascade: input.cascade === undefined ? false : parseBoolean(input.cascade, { field: "cascade" }),
   };
 }
 
-function validateAction(action: AutomationAction, fail: (code: string) => never) {
-  switch (action?.type) {
-    case "set_status":
-      if (typeof action.status !== "string" || !action.status) fail("invalid_automation_actions");
-      return;
-    case "assign":
-      if (action.userId !== null && typeof action.userId !== "string") fail("invalid_automation_actions");
-      return;
-    case "set_priority":
-      if (!["low", "medium", "high", "urgent"].includes(action.priority)) fail("invalid_automation_actions");
-      return;
-    case "set_due":
-      if (!Number.isInteger(action.inDays) || Math.abs(action.inDays) > 3650) fail("invalid_automation_actions");
-      return;
-    case "notify":
-      if (typeof action.title !== "string" || typeof action.body !== "string" || !action.title.trim()) {
-        fail("invalid_automation_actions");
-      }
-      return;
-    case "webhook":
-      if (typeof action.url !== "string") fail("invalid_automation_actions");
-      checkOutboundUrl(action.url, "invalid_automation_actions");
-      return;
+function parseTrigger(value: unknown): AutomationTrigger {
+  const fail: Fail = (field) => invalid("invalid_automation_trigger", field);
+  const trigger = objectOf(value, "trigger", fail);
+  const type = check(() => parseEnum(trigger.type, triggerTypes, { field: "trigger.type" }), "trigger.type", fail);
+  /** A field name or status id: one line, at most 100 characters. */
+  const short = (key: string) =>
+    check(
+      () => parseName(trigger[key], { field: `trigger.${key}`, max: automationTextLimits.triggerValue }),
+      `trigger.${key}`,
+      fail,
+    );
+  switch (type) {
+    case "task.status_changed": {
+      // Left out or blank: any status.
+      const optional = (key: "from" | "to") => {
+        const sent = trigger[key];
+        return sent === undefined || sent === null || (typeof sent === "string" && !sent.trim()) ? null : short(key);
+      };
+      const from = optional("from");
+      const to = optional("to");
+      return { type, ...(from ? { from } : {}), ...(to ? { to } : {}) };
+    }
+    case "task.field_changed":
+      return { type, field: short("field") };
     default:
-      fail("invalid_automation_actions");
+      return { type };
   }
+}
+
+function parseCondition(value: unknown, field: string, fail: Fail): AutomationCondition {
+  const condition = objectOf(value, field, fail);
+  const conditionField = check(
+    () => parseEnum(condition.field, conditionFields, { field: `${field}.field` }),
+    `${field}.field`,
+    fail,
+  );
+  const op = check(() => parseEnum(condition.op, conditionOps, { field: `${field}.op` }), `${field}.op`, fail);
+  const text = (item: unknown, at: string) =>
+    check(() => parseText(item, { field: at, max: automationTextLimits.conditionValue }), at, fail);
+  const sent = condition.value;
+  let conditionValue: AutomationCondition["value"];
+  if (sent === undefined || sent === null) conditionValue = null;
+  else if (typeof sent === "string") conditionValue = text(sent, `${field}.value`);
+  else if (Array.isArray(sent)) {
+    if (sent.length > automationTextLimits.conditionValues) fail(`${field}.value`);
+    conditionValue = sent.map((item, index) => text(item, `${field}.value[${index}]`));
+  } else return fail(`${field}.value`);
+  return { field: conditionField, op, value: conditionValue };
+}
+
+function parseAction(value: unknown, field: string, fail: Fail): AutomationAction {
+  const action = objectOf(value, field, fail);
+  const type = check(() => parseEnum(action.type, actionTypes, { field: `${field}.type` }), `${field}.type`, fail);
+  const at = (key: string) => `${field}.${key}`;
+  switch (type) {
+    case "set_status":
+      return {
+        type,
+        status: check(
+          () => parseName(action.status, { field: at("status"), max: automationTextLimits.actionId }),
+          at("status"),
+          fail,
+        ),
+      };
+    case "assign":
+      return {
+        type,
+        userId:
+          action.userId === null || action.userId === undefined
+            ? null
+            : check(() => parseId(action.userId, { field: at("userId") }), at("userId"), fail),
+      };
+    case "set_priority":
+      return {
+        type,
+        priority: check(
+          () => parseEnum(action.priority, taskPriorities, { field: at("priority") }),
+          at("priority"),
+          fail,
+        ),
+      };
+    case "set_due": {
+      const max = automationTextLimits.maxSetDueDays;
+      return {
+        type,
+        inDays: check(() => parseInteger(action.inDays, { field: at("inDays"), min: -max, max }), at("inDays"), fail),
+      };
+    }
+    case "notify":
+      return {
+        type,
+        title: check(
+          () => parseName(action.title, { field: at("title"), max: automationTextLimits.notifyTitle }),
+          at("title"),
+          fail,
+        ),
+        body: check(
+          () => parseText(action.body, { field: at("body"), max: automationTextLimits.notifyBody }),
+          at("body"),
+          fail,
+        ),
+      };
+    case "webhook":
+      // The URL as checkOutboundUrl gives it back (trimmed), never as sent.
+      return { type, url: checkOutboundUrl(action.url, "invalid_automation_actions", at("url")) };
+  }
+}
+
+/**
+ * A notify action's title and body for one task: the placeholders filled in, then cut to the notification limits
+ * (a long task title can make a title of 200 characters longer). A title that comes out blank is the rule's name.
+ */
+export function renderedNotification(
+  action: Extract<AutomationAction, { type: "notify" }>,
+  task: Task,
+  ruleName: string,
+): { title: string; body: string } {
+  const title = fitText(renderTemplate(action.title, task).replace(/\s+/g, " ").trim(), notificationLimits.title);
+  const body = fitText(renderTemplate(action.body, task).trim(), notificationLimits.body);
+  return { title: title || fitText(ruleName, notificationLimits.title), body: body || title || ruleName };
+}
+
+/** At most `max` UTF-16 units, never ending in half a surrogate pair. */
+function fitText(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const last = text.charCodeAt(max - 1);
+  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? max - 1 : max);
 }
 
 /** A saved rule, as far as the limits count it. */

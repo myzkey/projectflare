@@ -19,7 +19,8 @@ export function createNotificationDelivery(): NotificationDelivery {
 
 export function notificationPayloadFor(
   channel: Pick<NotificationChannel, "channel_type">,
-  input: ProjectNotificationInput,
+  // Any text: what it is given is escaped for the channel, checked or not.
+  input: { [K in keyof ProjectNotificationInput]: string },
 ) {
   // Titles and bodies come from task titles, GitHub issue titles, webhooks and display names: other people's text,
   // which must not mention a whole channel or carry a disguised link.
