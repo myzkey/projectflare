@@ -279,6 +279,10 @@ Lists and searches read what they show:
 - `GET /api/projects/:id/wiki` lists the pages without their bodies (`?fields=summary`, which the web app sends for
   the tree, gives the same); the open page is read with `GET /api/wiki/:id`. No repository method lists pages with
   their bodies.
+- The web app's page tree (`entities/wiki-page/lib/page-tree.ts`) is built in one pass over the pages, and the list
+  draws only the children of open pages. Pages start closed; the open page and the pages above it are opened when
+  it changes (closing one afterwards is kept), so a 10,000-page wiki draws its top level and the way to the page
+  being read, not every page.
 - The MCP task and wiki searches filter, sort and page in SQL (`TaskRepository.search`, `WikiRepository.searchPages`,
   terms in `core/domain/task-query.ts`), with a cursor on the list's own order, and return the first 200 characters
   of each description or body, never the whole. Text is compared in lower case for
