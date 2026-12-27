@@ -6,6 +6,7 @@ import type {
   WikiRevision,
   WikiRevisionSummary,
   WikiSearchResult,
+  WikiSlug,
 } from "../domain/wiki";
 
 export type WikiRepository = {
@@ -17,7 +18,10 @@ export type WikiRepository = {
   /** The project's pages that match, in the same order, each with the first 200 characters of its body. */
   searchPages(projectId: string, search: WikiSearch): Promise<WikiSearchResult[]>;
   findPage(pageId: string): Promise<WikiPage | null>;
-  createPage(page: WikiPage, revision: WikiRevision): Promise<void>;
+  /** Which of these slugs pages of the project already have (but the page `exceptPageId`). */
+  takenSlugs(projectId: string, slugs: WikiSlug[], exceptPageId?: string): Promise<string[]>;
+  /** Stores the page as given: its slug was chosen by the use case (manage-wiki.ts). */
+  createPage(page: WikiPage & { slug: WikiSlug }, revision: WikiRevision): Promise<void>;
   /**
    * Saves the change only if the page is still at `baseRevision` (and records `revision` as baseRevision + 1).
    * Returns false, changing nothing, when someone saved first. Then deletes the page's oldest revisions past
@@ -41,7 +45,7 @@ export type WikiRepository = {
 
 export type WikiPageUpdatePatch = {
   title: string;
-  slug: string;
+  slug: WikiSlug;
   body_markdown: string;
   parent_page_id: string | null;
   updated_by_user_id: string | null;

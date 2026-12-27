@@ -1,5 +1,5 @@
 import type { AutomationAction, AutomationRule } from "../domain/automation";
-import type { CalendarDate } from "../domain/values";
+import type { CalendarDate, Name } from "../domain/values";
 import type { TaskEvent } from "../domain/task-history";
 import type { InboxUseCasePorts } from "./inbox";
 import type { MemberRepository } from "./members";
@@ -28,17 +28,18 @@ export type TaskUpdateRequest = TaskUpdateInput & {
 /** Categories, milestones and owners, looked up for a request that names them. */
 export type TaskReferences = {
   projectOfTask(taskId: string): Promise<string | null>;
+  /** The project's categories, ids and names only: which one a name means is the domain's (`findByName`). */
+  categories(projectId: string): Promise<{ id: string; name: string }[]>;
+  /** The project's milestones, ids and names only. */
+  milestones(projectId: string): Promise<{ id: string; name: string }[]>;
   /**
-   * The project's category with this name, made if missing; null for no name. The name is checked by the caller
-   * (`parseCategoryName`; the CSV import checks its rows): this only looks up and stores.
+   * The id of the project's category named exactly `name`, made if there is none, in one step: two requests that
+   * make it at once both get the same one. Whether a new one is wanted, and its name, are decided by the use case;
+   * this only stores. Null where nothing is stored (the demo).
    */
-  categoryIdByName(projectId: string, name: string | null | undefined): Promise<string | null>;
-  /** The project's milestone with this name, made if missing (with the due date); null for no name. As above. */
-  milestoneIdByName(
-    projectId: string,
-    name: string | null | undefined,
-    dueOn: CalendarDate | null | undefined,
-  ): Promise<string | null>;
+  categoryIdByName(projectId: string, name: Name): Promise<string | null>;
+  /** The same for a milestone; `dueOn` is only given to one that is made. */
+  milestoneIdByName(projectId: string, name: Name, dueOn: CalendarDate | null): Promise<string | null>;
 };
 
 /**

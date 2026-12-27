@@ -1,3 +1,5 @@
+import { type Brand, invalid, parseText } from "./values";
+
 export type WikiPage = {
   id: string;
   project_id: string;
@@ -50,3 +52,58 @@ export const wikiRevisionsKept = 50;
  * revision (the page's current text) is always kept.
  */
 export const wikiRevisionCharactersKept = 5_000_000;
+
+/** A page's slug: lower-case letters, digits and single dashes, at most `wikiSlugMaxLength`, never empty. */
+export type WikiSlug = Brand<string, "Text" | "WikiSlug">;
+
+/** The longest slug a page gets (a number added to a taken one stays within it). */
+export const wikiSlugMaxLength = 100;
+
+/** The longest slug a request may send, before it is made into a slug. */
+export const wikiSlugInputMaxLength = 200;
+
+/** The slug of a page whose title has no letters or digits a slug can keep (a title in Japanese, say). */
+export const wikiSlugFallback = "page";
+
+/** Room left for "-2", "-10", ... after a slug's base when it is taken. */
+const numberRoom = 6;
+
+/** Letters and digits of `value` in lower case, joined by single dashes (accents dropped: "Café" is "cafe"). */
+function slugPart(value: string, max: number): string {
+  return value
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, max)
+    .replace(/-+$/, "");
+}
+
+/** The slug a page's title gives: never empty (`wikiSlugFallback`), short enough to be numbered. */
+export function wikiSlugFrom(title: string): WikiSlug {
+  return (slugPart(title, wikiSlugMaxLength - numberRoom) || wikiSlugFallback) as WikiSlug;
+}
+
+/**
+ * A slug a request sends ("Getting Started" is `getting-started`): text of at most `wikiSlugInputMaxLength`
+ * characters made into a slug. One that keeps nothing (only punctuation, or no Latin letters or digits) is
+ * `400 wiki_slug_invalid`.
+ */
+export function parseWikiSlug(value: unknown, options: { field: string }): WikiSlug {
+  const sent = parseText(value, { field: options.field, max: wikiSlugInputMaxLength });
+  const slug = slugPart(sent, wikiSlugMaxLength);
+  if (!slug) invalid("wiki_slug_invalid", options.field);
+  return slug as WikiSlug;
+}
+
+/**
+ * The candidates for a page's slug, in order: the base, then the base numbered ("notes", "notes-2", "notes-3", ...),
+ * `count` of them from the `from`th.
+ */
+export function wikiSlugCandidates(base: WikiSlug, from: number, count: number): WikiSlug[] {
+  return Array.from({ length: count }, (_, index) => {
+    const n = from + index;
+    return (n === 1 ? base : `${base}-${n}`) as WikiSlug;
+  });
+}

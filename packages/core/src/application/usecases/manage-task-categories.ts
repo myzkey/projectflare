@@ -1,4 +1,5 @@
 import { ApplicationError } from "../../domain/errors";
+import { nameKey } from "../../domain/names";
 import { parseCategoryName, type TaskCategory } from "../../domain/task-category";
 import type { TaskCategoryUseCasePorts } from "../../ports/task-categories";
 import { type Name, storedValue } from "../../domain/values";
@@ -58,8 +59,8 @@ export async function deleteTaskCategoryUseCase(
 function checkName(value: unknown, categories: TaskCategory[], selfId: string | null): Name {
   if (value === undefined || value === null) throw new ApplicationError("category_name_required", 400);
   const name = parseCategoryName(value, { field: "name" });
-  // Tasks may name their category: two of the same name could not be told apart.
-  if (categories.some((item) => item.id !== selfId && item.name === name)) {
+  // Tasks may name their category: two of the same name (case aside) could not be told apart.
+  if (categories.some((item) => item.id !== selfId && nameKey(item.name) === nameKey(name))) {
     throw new ApplicationError("category_name_taken", 409);
   }
   return name;

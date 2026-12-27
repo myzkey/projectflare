@@ -5,8 +5,6 @@ import { database, hasDatabase } from "../../infrastructure/database/database";
 import { createD1AuditLog } from "../../infrastructure/database/repositories/audit-log-repository";
 import { projectWorkspaceId } from "../../infrastructure/database/repositories/lookups";
 import { createD1MemberRepository } from "../../infrastructure/database/repositories/member-repository";
-import { createD1MilestoneRepository } from "../../infrastructure/database/repositories/milestone-repository";
-import { createD1TaskCategoryRepository } from "../../infrastructure/database/repositories/task-category-repository";
 import { createTasksInOrder } from "../../infrastructure/database/repositories/task-repository";
 import { taskFlowPorts } from "../automation/task-flow";
 import type { RouteContext, RouteHandlers } from "./api-route";
@@ -18,10 +16,6 @@ function importPorts(env: Env): TaskImportPorts {
   return {
     ...taskFlowPorts(env),
     people: { listProjectMembers: (projectId) => members.listProjectMembers(projectId) },
-    catalog: {
-      categories: (projectId) => createD1TaskCategoryRepository(env).list(projectId),
-      milestones: (projectId) => createD1MilestoneRepository(env).list(projectId),
-    },
     writer: { createMany: (items) => createTasksInOrder(env, items) },
     audit: createD1AuditLog(env),
     workspaceOf: (projectId) => projectWorkspaceId(env, projectId),

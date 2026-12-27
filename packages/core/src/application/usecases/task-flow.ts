@@ -6,15 +6,23 @@
 import type { ChangeContext } from "../../domain/task-history";
 import type { Task } from "../../domain/task";
 import type { TaskComment } from "../../domain/task-collaboration";
-import type { CommentFlowPorts, TaskCreateRequest, TaskFlowPorts, TaskUpdateRequest } from "../../ports/task-flow";
+import type {
+  CommentFlowPorts,
+  TaskCreateRequest,
+  TaskFlowPorts,
+  TaskReferences,
+  TaskUpdateRequest,
+} from "../../ports/task-flow";
 import { checkDate } from "../../domain/input-checks";
 import { parseMilestoneName } from "../../domain/milestone";
+import { findByName } from "../../domain/names";
+import type { CalendarDate, Name } from "../../domain/values";
 import { parseCategoryName } from "../../domain/task-category";
 import { notifyCommentUseCase } from "./manage-inbox";
 import { assignableUserIdUseCase } from "./manage-members";
 import { notifyProjectUseCase } from "./manage-notifications";
 import { createTaskCommentUseCase } from "./manage-task-collaboration";
-import { createTaskWithHistoryUseCase, updateTaskWithHistoryUseCase } from "./manage-tasks";
+import { createTaskWithHistoryUseCase, type NamedTaskReferences, updateTaskWithHistoryUseCase } from "./manage-tasks";
 
 /** The assignee as given, if they are a member of the project (400 assignee_not_member otherwise); none: null. */
 async function assignee(projectId: string, userId: string | null | undefined, ports: TaskFlowPorts) {
@@ -38,6 +46,21 @@ function namesOf(request: { categoryName?: unknown; milestoneName?: unknown }) {
   };
 }
 
+/**
+ * The id of the project's category with this name (`findByName`: case aside, the exact spelling first), made under
+ * the name as typed when the project has none. Only the use case decides which one a name means.
+ */
+async function categoryIdNamed(projectId: string, name: Name, references: TaskReferences) {
+  const found = findByName(await references.categories(projectId), name);
+  return found ? found.id : references.categoryIdByName(projectId, name);
+}
+
+/** The same for a milestone; `dueOn` is given only to one that is made. */
+async function milestoneIdNamed(projectId: string, name: Name, dueOn: CalendarDate | null, references: TaskReferences) {
+  const found = findByName(await references.milestones(projectId), name);
+  return found ? found.id : references.milestoneIdByName(projectId, name, dueOn);
+}
+
 export async function createTaskFlowUseCase(
   request: TaskCreateRequest,
   ports: TaskFlowPorts,
@@ -47,15 +70,17 @@ export async function createTaskFlowUseCase(
   const { projectId } = input;
   const names = namesOf(request);
   const dueOn = checkDate(milestoneDueOn, "milestoneDueOn") || null;
-  const categoryId = input.categoryId || (await ports.references.categoryIdByName(projectId, names.category));
-  const milestoneId =
-    input.milestoneId || (await ports.references.milestoneIdByName(projectId, names.milestone, dueOn));
   const assigneeUserId = await assignee(projectId, input.assigneeUserId, ports);
-  const { task, events } = await createTaskWithHistoryUseCase(
-    { ...input, categoryId, milestoneId, assigneeUserId },
-    ports,
-    context,
-  );
+  // Found or made only once the whole task has passed its checks: a refused task makes neither.
+  const { category, milestone } = names;
+  const named: NamedTaskReferences = {
+    categoryId: !input.categoryId && category ? (id) => categoryIdNamed(id, category, ports.references) : undefined,
+    milestoneId:
+      !input.milestoneId && milestone ? (id) => milestoneIdNamed(id, milestone, dueOn, ports.references) : undefined,
+  };
+  const { task, events } = await createTaskWithHistoryUseCase({ ...input, assigneeUserId }, ports, context, {
+    named,
+  });
   // Saved with the record of its follow-up work: a failure there does not fail the change.
   await ports.followUps.request(events);
   return task;
@@ -72,20 +97,21 @@ export async function updateTaskFlowUseCase(
   const byCategoryName = Object.hasOwn(request, "categoryName") && !Object.hasOwn(request, "categoryId");
   const byMilestoneName = Object.hasOwn(request, "milestoneName") && !Object.hasOwn(request, "milestoneId");
   const hasAssignee = Object.hasOwn(request, "assigneeUserId");
-  const projectId =
-    byCategoryName || byMilestoneName || hasAssignee
-      ? ((await ports.references.projectOfTask(taskId)) ?? undefined)
-      : undefined;
+  const projectId = hasAssignee ? ((await ports.references.projectOfTask(taskId)) ?? undefined) : undefined;
   const patch: TaskUpdateRequest = { ...input };
   // The assignee is a project member, given by id; null unassigns.
   if (hasAssignee) patch.assigneeUserId = projectId ? await assignee(projectId, input.assigneeUserId, ports) : null;
-  if (byCategoryName) {
-    patch.categoryId = projectId ? await ports.references.categoryIdByName(projectId, names.category) : null;
-  }
-  if (byMilestoneName) {
-    patch.milestoneId = projectId ? await ports.references.milestoneIdByName(projectId, names.milestone, null) : null;
-  }
-  const { task, events } = await updateTaskWithHistoryUseCase(taskId, patch, ports, context);
+  // By name: found or made once the change has passed its checks; a blank name clears it.
+  const { category, milestone } = names;
+  const named: NamedTaskReferences = {
+    categoryId: byCategoryName
+      ? async (id) => (category ? categoryIdNamed(id, category, ports.references) : null)
+      : undefined,
+    milestoneId: byMilestoneName
+      ? async (id) => (milestone ? milestoneIdNamed(id, milestone, null, ports.references) : null)
+      : undefined,
+  };
+  const { task, events } = await updateTaskWithHistoryUseCase(taskId, patch, ports, context, named);
   await ports.followUps.request(events);
   return task;
 }
