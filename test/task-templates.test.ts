@@ -77,6 +77,16 @@ describe.each(testDialects)("task templates on %s", (dialect) => {
     expect(other).toMatchObject({ status: 400, body: { error: "category_not_found" } });
   });
 
+  it("refuses a tag longer than a task's tag", async () => {
+    const tag = "t".repeat(50);
+    const tooLong = await api("POST", "/api/projects/prj_a/task-templates", { name: "X", tags: `a, ${tag}x` });
+    expect(tooLong).toMatchObject({ status: 400, body: { error: "template_tag_too_long" } });
+    const fine = await api("POST", "/api/projects/prj_a/task-templates", { name: "X", tags: [tag] });
+    expect(fine).toMatchObject({ status: 201, body: { tags: [tag] } });
+    const changed = await api("PATCH", `/api/projects/prj_a/task-templates/${fine.body.id}`, { tags: [`${tag}x`] });
+    expect(changed).toMatchObject({ status: 400, body: { error: "template_tag_too_long" } });
+  });
+
   it("leaves a template in no category when its category is deleted", async () => {
     const template = (await api("POST", "/api/projects/prj_a/task-templates", { name: "Bug", categoryId: "cat_bug" }))
       .body;

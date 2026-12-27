@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { attachmentHeaders, detectAttachmentType } from "../packages/core/src/domain/attachment";
+import { attachmentFilename, attachmentHeaders, detectAttachmentType } from "../packages/core/src/domain/attachment";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { bodyCutOff, withLimitedBody } from "../packages/cloudflare/src/presentation/http/request-limits";
@@ -57,6 +57,24 @@ describe("the headers of a stored file", () => {
     );
     expect(() => new Headers({ "content-disposition": value })).not.toThrow();
     expect(() => attachmentHeaders(file("\ud800.png"), "image/png")).not.toThrow();
+  });
+});
+
+describe("the filename an upload is stored under", () => {
+  it("keeps a name within 255 characters as it is, and names a blank one upload", () => {
+    expect(attachmentFilename(" 画面 1.png ")).toBe("画面 1.png");
+    expect(attachmentFilename("\u0000\n ")).toBe("upload");
+    expect(attachmentFilename("x".repeat(255))).toBe("x".repeat(255));
+  });
+
+  it("cuts a longer one at the end of its name, keeping a short extension and whole characters", () => {
+    expect(attachmentFilename(`${"a".repeat(300)}.jpeg`)).toBe(`${"a".repeat(250)}.jpeg`);
+    expect(attachmentFilename("b".repeat(300))).toBe("b".repeat(255));
+    // An "extension" too long to be one is cut with the rest.
+    expect(attachmentFilename(`a.${"c".repeat(300)}`)).toHaveLength(255);
+    // 😀 is two code units: it is not split in half at the cut.
+    expect(attachmentFilename(`${"a".repeat(249)}${"😀".repeat(10)}.png`)).toBe(`${"a".repeat(249)}😀.png`);
+    expect(attachmentFilename(`${"a".repeat(250)}${"😀".repeat(10)}.png`)).toBe(`${"a".repeat(250)}.png`);
   });
 });
 
@@ -148,6 +166,14 @@ describe.each(testDialects)("attachments on %s", (dialect) => {
     expect(content.status).toBe(200);
     expect(content.headers.get("content-type")).toBe("image/png");
     expect(new Uint8Array(await content.arrayBuffer())).toEqual(png);
+  });
+
+  it("cuts a long filename to 255 characters, keeping its extension, and drops control characters", async () => {
+    const response = await upload(`${"a".repeat(300)}\u0007.png`, "image/png", png);
+    expect(response.status).toBe(201);
+    const { filename } = (await response.json()) as { filename: string };
+    expect(filename).toBe(`${"a".repeat(251)}.png`);
+    expect(await db.all("SELECT filename FROM attachments")).toEqual([{ filename }]);
   });
 
   it("answers a kept copy with 304 only while the caller may still see it", async () => {

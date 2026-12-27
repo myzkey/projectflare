@@ -1,3 +1,4 @@
+import { taskTagLimits } from "@projectflare/core/domain/task";
 import { Button, Dialog, Field, FieldRow, Form, Inline, Input, MarkdownEditor, Select } from "@projectflare/ui";
 import { priorities, taskNs, useCategories, useTaskTemplateMutations } from "@/entities/task";
 import { ApiError, type TaskTemplate, type TaskTemplateBody } from "@/shared/api";
@@ -10,6 +11,7 @@ const errorKeys = [
   "template_name_too_long",
   "template_title_too_long",
   "template_too_many_tags",
+  "template_tag_too_long",
   "category_not_found",
 ] as const;
 
@@ -17,6 +19,9 @@ export function templateErrorMessage(failure: unknown): `errors.${(typeof errorK
   const code = failure instanceof ApiError ? failure.code : "";
   return `errors.${(errorKeys as readonly string[]).includes(code) ? (code as (typeof errorKeys)[number]) : "failed"}`;
 }
+
+/** The tags field ("a, b"): room for a template's 20 full-length tags with their separators. */
+const tagsInputMaxLength = 20 * (taskTagLimits.length + 2);
 
 /**
  * A template's fields in a dialog: a new one (`initial` from a task, for "Save as template"), or `template` to change.
@@ -124,7 +129,12 @@ export function TaskTemplateDialog(props: {
           </Field>
         </FieldRow>
         <Field label={t("tags")}>
-          <Input name="tags" placeholder="bug, ui" defaultValue={(start.tags ?? []).join(", ")} />
+          <Input
+            name="tags"
+            placeholder="bug, ui"
+            maxLength={tagsInputMaxLength}
+            defaultValue={(start.tags ?? []).join(", ")}
+          />
         </Field>
         <Inline justify="end" gap="sm">
           <Button variant="secondary" onClick={props.onClose}>

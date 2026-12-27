@@ -6,22 +6,43 @@ offering (its control plane), outside this repository.
 
 ## What exists, and who limits what
 
-| What                                     | Limit                                                                             | Where                                                   |
-| ---------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Request body                             | 4 MiB; 33 MiB for attachment uploads; 2 MiB for webhooks                          | ProjectFlare (`request-limits.ts`), always              |
-| One attachment                           | 8 MiB for images, 32 MiB for videos; only checked types                           | ProjectFlare (`domain/attachment.ts`), always           |
-| Task text                                | title 500, description 100,000 characters                                         | ProjectFlare (`domain/task-input.ts`), always           |
-| Task fields another system sends         | `source` 100, `externalUrl` / GitHub / Backlog issue URL 2,000 characters         | ProjectFlare (`domain/task-input.ts`), always           |
-| Generic webhook events                   | see **Generic webhooks** below                                                    | ProjectFlare (`domain/webhook.ts`), always              |
-| CSV import                               | 5,000 rows a file, 100 a request                                                  | ProjectFlare (`domain/task-import.ts`), always          |
-| Automation rules and their runs          | **automation limits** below (409 `automation_limit_reached`; runs skipped)        | ProjectFlare (`domain/automation.ts`), always           |
-| Requests per caller (API, MCP, webhooks) | the `RATE_LIMITER` binding's limit (429 `rate_limited`); none without the binding | Cloudflare Rate Limiting, set in `wrangler.toml`        |
-| Projects, people, storage, one file      | **instance limits** below (409 `limit_reached`); none unless set                  | ProjectFlare, set by the operator                       |
-| Queue retries                            | `max_retries` and the dead-letter queue                                           | Cloudflare Queues, set in `wrangler.toml`               |
-| CPU, requests, D1 / R2 / Queue usage     | the account's plan                                                                | Cloudflare; read from its analytics, never counted here |
+| What                                     | Limit                                                                                  | Where                                                                   |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Request body                             | 4 MiB; 33 MiB for attachment uploads; 2 MiB for webhooks                               | ProjectFlare (`request-limits.ts`), always                              |
+| One attachment                           | 8 MiB for images, 32 MiB for videos; only checked types                                | ProjectFlare (`domain/attachment.ts`), always                           |
+| Task text                                | title 500, description 100,000 characters                                              | ProjectFlare (`domain/task-input.ts`), always                           |
+| Task fields another system sends         | `source` 100, `externalUrl` / GitHub / Backlog issue URL 2,000 characters              | ProjectFlare (`domain/task-input.ts`), always                           |
+| Task tags                                | 50 characters a tag (400 `value_too_long`, `field`: `tags`); a task keeps the first 12 | ProjectFlare (`domain/task.ts`), always                                 |
+| Category / milestone names               | 60 / 120 characters, also when a task or an import makes one by name                   | ProjectFlare (`domain/task-category.ts`, `domain/milestone.ts`), always |
+| Attachment filename                      | 255 characters; a longer one is cut, keeping its extension                             | ProjectFlare (`domain/attachment.ts`), always                           |
+| Generic webhook events                   | see **Generic webhooks** below                                                         | ProjectFlare (`domain/webhook.ts`), always                              |
+| CSV import                               | 5,000 rows a file, 100 a request                                                       | ProjectFlare (`domain/task-import.ts`), always                          |
+| Automation rules and their runs          | **automation limits** below (409 `automation_limit_reached`; runs skipped)             | ProjectFlare (`domain/automation.ts`), always                           |
+| Requests per caller (API, MCP, webhooks) | the `RATE_LIMITER` binding's limit (429 `rate_limited`); none without the binding      | Cloudflare Rate Limiting, set in `wrangler.toml`                        |
+| Projects, people, storage, one file      | **instance limits** below (409 `limit_reached`); none unless set                       | ProjectFlare, set by the operator                                       |
+| Queue retries                            | `max_retries` and the dead-letter queue                                                | Cloudflare Queues, set in `wrangler.toml`                               |
+| CPU, requests, D1 / R2 / Queue usage     | the account's plan                                                                     | Cloudflare; read from its analytics, never counted here                 |
 
 ProjectFlare does not count every request or compute usage for billing: what the platform measures (requests, CPU,
 storage, queue operations) is read from Cloudflare by the operator.
+
+## Names, tags and filenames
+
+Text that every task list repeats is bounded on every way in, so one editor cannot make other people's lists heavy:
+
+- **Tags.** Each tag is at most 50 characters. REST (including bulk changes), MCP and webhooks refuse a longer one with
+  `400 value_too_long` (`field`: `tags`); a CSV import row with one is an error (`tag_too_long`); a template refuses
+  it with `400 template_tag_too_long`. A task keeps its first 12 tags (a template up to 20, of which a task made from
+  it keeps 12). A template saved before this limit keeps its tags, but a recurring task made from it leaves out the
+  ones over 50 characters. Tags already stored are not changed; saving a task sends its tags again, so a longer one
+  has to be shortened then.
+- **Category and milestone names.** 60 and 120 characters, the same whether the category or milestone is made on its
+  own page or by naming it on a task (`categoryName` / `milestoneName` in REST and bulk changes): past them the
+  answer is `400 category_name_too_long` / `milestone_name_too_long` and nothing is made. A CSV import row that would
+  make one with a longer name is an error with the same code.
+- **Attachment filenames.** At most 255 characters, with control characters removed. A longer name is not refused:
+  it is cut at the end of its name, keeping an extension of up to 15 characters (`a…a.png`).
+- The web forms hold their inputs to the same lengths (the tags field to room for the tags a task or template keeps).
 
 ## Generic webhooks
 

@@ -131,6 +131,29 @@ describe.each(testDialects)("importing tasks on %s", (dialect) => {
     expect(done?.completed_at).toBeTruthy();
   });
 
+  it("refuses rows with a tag, or a new category or milestone name, past its limit", async () => {
+    const checked = await send([
+      { line: 2, title: "Tag", tags: `ok, ${"t".repeat(51)}` },
+      { line: 3, title: "Category", category: "c".repeat(61) },
+      { line: 4, title: "Milestone", milestone: "m".repeat(121) },
+      { line: 5, title: "Fine", tags: "t".repeat(50), category: "c".repeat(60), milestone: "m".repeat(120) },
+    ]);
+    expect(checked.status).toBe(200);
+    expect(checked.body.rows.map((row: any) => [row.line, row.result, row.errors])).toEqual([
+      [2, "error", [{ field: "tags", code: "tag_too_long" }]],
+      [3, "error", [{ field: "category", code: "category_name_too_long" }]],
+      [4, "error", [{ field: "milestone", code: "milestone_name_too_long" }]],
+      [5, "ok", []],
+    ]);
+    expect((await tasks()).map((task) => task.title)).toEqual(["Fine"]);
+    expect(await db.all("SELECT name FROM task_categories WHERE project_id = 'prj_i' AND id <> 'cat_ops'")).toEqual([
+      { name: "c".repeat(60) },
+    ]);
+    expect(await db.all("SELECT name FROM task_milestones WHERE project_id = 'prj_i'")).toEqual([
+      { name: "m".repeat(120) },
+    ]);
+  });
+
   it("skips rows whose key is one of the project's tasks and warns about likely duplicates", async () => {
     await send([{ line: 2, title: "Existing", dueOn: "2026-04-01" }]);
     const again = await send(

@@ -1,5 +1,5 @@
 import { ApplicationError } from "../../domain/errors";
-import type { TaskCategory } from "../../domain/task-category";
+import { categoryNameMaxLength, type TaskCategory } from "../../domain/task-category";
 import type { TaskCategoryUseCasePorts } from "../../ports/task-categories";
 
 /** A new category's colour when none is given. */
@@ -56,7 +56,7 @@ export async function deleteTaskCategoryUseCase(
 function checkName(value: string | null | undefined, categories: TaskCategory[], selfId: string | null) {
   const name = value?.trim() ?? "";
   if (!name) throw new ApplicationError("category_name_required", 400);
-  if (name.length > 60) throw new ApplicationError("category_name_too_long", 400);
+  if (name.length > categoryNameMaxLength) throw new ApplicationError("category_name_too_long", 400);
   // Tasks may name their category: two of the same name could not be told apart.
   if (categories.some((item) => item.id !== selfId && item.name === name)) {
     throw new ApplicationError("category_name_taken", 409);

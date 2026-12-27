@@ -104,9 +104,25 @@ export function createTask(input: {
   };
 }
 
-export function normalizeTags(value: unknown): string[] {
+/**
+ * How many tags a task keeps (the first ones; more are dropped) and the longest tag in characters (a longer one is
+ * refused: checkTaskValues for REST and MCP, a row error for an import, template_tag_too_long for a template).
+ */
+export const taskTagLimits = { count: 12, length: 50 } as const;
+
+/** The tags as sent, a list or "a, b": trimmed, blanks dropped, before duplicates are removed or any is dropped. */
+export function splitTags(value: unknown): string[] {
   const raw = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
-  return [...new Set(raw.map((tag) => String(tag).trim()).filter(Boolean))].slice(0, 12);
+  return raw.map((tag) => String(tag).trim()).filter(Boolean);
+}
+
+/** True when one of the tags (a list or "a, b") is longer than taskTagLimits.length. */
+export function hasTooLongTag(value: unknown): boolean {
+  return splitTags(value).some((tag) => tag.length > taskTagLimits.length);
+}
+
+export function normalizeTags(value: unknown): string[] {
+  return [...new Set(splitTags(value))].slice(0, taskTagLimits.count);
 }
 
 function clamp(value: number, min: number, max: number): number {

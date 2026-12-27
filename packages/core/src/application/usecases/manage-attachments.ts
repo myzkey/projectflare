@@ -1,6 +1,7 @@
 import {
   type Attachment,
   type AttachmentOwnerType,
+  attachmentFilename,
   attachmentObjectKey,
   checkAttachment,
   type PublicAttachment,
@@ -25,6 +26,8 @@ export async function uploadAttachmentUseCase(
   const byteSize = input.body.byteLength;
   const owner = await ports.attachments.findOwner(input.ownerType, input.ownerId);
   if (!owner) throw new ApplicationError("attachment_owner_not_found", 404);
+  // Cut to its limit rather than refused: the uploader did not choose a long name to be told so.
+  const filename = attachmentFilename(input.filename);
 
   const id = ports.ids.create();
   const objectKey = attachmentObjectKey({
@@ -33,14 +36,14 @@ export async function uploadAttachmentUseCase(
     ownerType: input.ownerType,
     ownerId: input.ownerId,
     attachmentId: id,
-    filename: input.filename,
+    filename,
   });
   const attachment: Attachment = {
     id,
     workspace_id: owner.workspace_id,
     project_id: owner.project_id,
     object_key: objectKey,
-    filename: input.filename.trim() || "upload",
+    filename,
     content_type: contentType,
     byte_size: byteSize,
     attachable_type: input.ownerType,

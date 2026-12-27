@@ -11,3 +11,6 @@ export type Milestone = {
   task_count?: number;
   done_count?: number;
 };
+
+/** The longest milestone name in characters, however the milestone is made (its own route, a task, an import). */
+export const milestoneNameMaxLength = 120;

@@ -10,3 +10,6 @@ export type TaskCategory = {
   /** How many of the project's tasks are in it. */
   task_count?: number;
 };
+
+/** The longest category name in characters, however the category is made (its own route, a task, an import). */
+export const categoryNameMaxLength = 60;

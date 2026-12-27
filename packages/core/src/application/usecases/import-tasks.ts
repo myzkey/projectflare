@@ -1,5 +1,7 @@
 import { ApplicationError } from "../../domain/errors";
-import { createTask, type Task } from "../../domain/task";
+import { milestoneNameMaxLength } from "../../domain/milestone";
+import { createTask, hasTooLongTag, type Task } from "../../domain/task";
+import { categoryNameMaxLength } from "../../domain/task-category";
 import { type ChangeContext, type TaskEvent, taskEventsFor } from "../../domain/task-history";
 import {
   duplicateKey,
@@ -173,6 +175,18 @@ export async function importTasksUseCase(
     const milestone = row.milestone?.trim() ?? "";
     const milestoneName = milestoneIds.has(milestone) ? "" : milestone;
     const milestoneId = milestoneIds.has(milestone) ? milestone : null;
+    // A new category or milestone is held to the limits of its own route; a tag to the limit of a task's tag.
+    if (categoryName && !categoryNames.has(importName(categoryName)) && categoryName.length > categoryNameMaxLength) {
+      errors.push({ field: "category", code: "category_name_too_long" });
+    }
+    if (
+      milestoneName &&
+      !milestoneNames.has(importName(milestoneName)) &&
+      milestoneName.length > milestoneNameMaxLength
+    ) {
+      errors.push({ field: "milestone", code: "milestone_name_too_long" });
+    }
+    if (hasTooLongTag(row.tags)) errors.push({ field: "tags", code: "tag_too_long" });
 
     if (errors.length) {
       result.result = "error";

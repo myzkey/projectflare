@@ -69,7 +69,10 @@ export function importPriority(value: string | undefined): string | null | undef
   return priorityNames[text];
 }
 
-/** Tags as the export writes them: separated by commas, trimmed, without duplicates. */
+/**
+ * Tags as the export writes them: separated by commas, trimmed, without duplicates. A task keeps the first
+ * taskTagLimits.count; a row with a tag longer than taskTagLimits.length is an error (tag_too_long).
+ */
 export function importTags(value: string | undefined): string[] {
   return [
     ...new Set(
