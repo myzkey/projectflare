@@ -154,7 +154,8 @@ describe("the demo's adapters", () => {
 });
 
 // The task aggregate in core is the domain's, not the database's: its entities (the task, its project's statuses,
-// its comments and dependencies) and the ports that carry them import nothing from outside core (not even a type: no
+// its comments and dependencies, its recorded changes and the read models built from them, the inbox's
+// notifications) and the ports that carry them import nothing from outside core (not even a type: no
 // schema, row type or Kysely), and their fields are named as the domain names them, not after columns (snake_case,
 // which the repositories' mappers and the presenters translate).
 const taskAggregate = [
@@ -165,7 +166,11 @@ const taskAggregate = [
   "packages/core/src/domain/task-metrics.ts",
   "packages/core/src/domain/project-report.ts",
   "packages/core/src/domain/automation.ts",
+  "packages/core/src/domain/inbox.ts",
   "packages/core/src/ports/tasks.ts",
+  "packages/core/src/ports/task-history.ts",
+  "packages/core/src/ports/queue.ts",
+  "packages/core/src/ports/recurrences.ts",
   "packages/core/src/ports/task-flow.ts",
   "packages/core/src/ports/task-import.ts",
   "packages/core/src/ports/task-collaboration.ts",
@@ -176,6 +181,10 @@ const taskAggregate = [
   "packages/core/src/application/usecases/manage-tasks.ts",
   "packages/core/src/application/usecases/manage-task-collaboration.ts",
   "packages/core/src/application/usecases/task-flow.ts",
+  "packages/core/src/application/usecases/task-follow-ups.ts",
+  "packages/core/src/application/usecases/task-history.ts",
+  "packages/core/src/application/usecases/manage-inbox.ts",
+  "packages/core/src/application/usecases/import-tasks.ts",
 ].map((file) => join(repo, file));
 
 /**
@@ -214,7 +223,10 @@ describe("the task aggregate in core", () => {
       "packages/core/src/ports/tasks.ts": ["TaskUpdatePatch", "TaskStatusUpdatePatch"],
       "packages/core/src/domain/task-collaboration.ts": ["TaskComment", "TaskDependency"],
       "packages/core/src/ports/task-collaboration.ts": ["TaskNotificationTarget"],
-      "packages/core/src/domain/task-metrics.ts": ["MetricsStatus"],
+      "packages/core/src/domain/task-metrics.ts": ["MetricsStatus", "StatusChange", "MetricsTask"],
+      "packages/core/src/domain/task-history.ts": ["TaskEvent"],
+      "packages/core/src/domain/project-report.ts": ["ReportTask", "ProjectReport"],
+      "packages/core/src/domain/inbox.ts": ["InboxNotification"],
       "packages/core/src/domain/automation.ts": ["OverdueTask"],
       "packages/core/src/ports/inbox.ts": ["InboxTaskContext"],
     };
@@ -227,6 +239,12 @@ describe("the task aggregate in core", () => {
     expect(fields).toContain("TaskStatusFlags.isArchived");
     expect(fields).toContain("TaskComment.authorUserId");
     expect(fields).toContain("OverdueTask.dueOn");
+    expect(fields).toContain("TaskEvent.oldValue");
+    expect(fields).toContain("StatusChange.taskId");
+    expect(fields).toContain("MetricsTask.createdAt");
+    expect(fields).toContain("ReportTask.assigneeName");
+    expect(fields).toContain("ProjectReport.openWithDueDate");
+    expect(fields).toContain("InboxNotification.readAt");
     expect(fields.filter((field) => field.includes("_"))).toEqual([]);
   });
 });

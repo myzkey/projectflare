@@ -4,7 +4,7 @@ import type { Task } from "../packages/core/src/domain/task";
 import { taskFlow } from "../packages/core/src/domain/task-metrics";
 import worker from "../packages/cloudflare/src";
 import {
-  evaluateAutomations,
+  evaluateQueuedAutomations,
   runOverdueAutomations,
 } from "../packages/cloudflare/src/presentation/automation/automation-runner";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
@@ -100,12 +100,12 @@ describe.each(testDialects)("on %s", (dialect) => {
     ];
     it("computes lead time, cycle time, time per status and rework", () => {
       const flow = taskFlow(
-        { id: "t", status: "done", created_at: "2026-01-01T00:00:00Z" },
+        { id: "t", status: "done", createdAt: "2026-01-01T00:00:00Z" },
         [
-          { task_id: "t", from: "todo", to: "doing", at: "2026-01-01T10:00:00Z" },
-          { task_id: "t", from: "doing", to: "done", at: "2026-01-02T00:00:00Z" },
-          { task_id: "t", from: "done", to: "doing", at: "2026-01-02T01:00:00Z" },
-          { task_id: "t", from: "doing", to: "done", at: "2026-01-02T03:00:00Z" },
+          { taskId: "t", from: "todo", to: "doing", at: "2026-01-01T10:00:00Z" },
+          { taskId: "t", from: "doing", to: "done", at: "2026-01-02T00:00:00Z" },
+          { taskId: "t", from: "done", to: "doing", at: "2026-01-02T01:00:00Z" },
+          { taskId: "t", from: "doing", to: "done", at: "2026-01-02T03:00:00Z" },
         ],
         statuses,
         "2026-01-02T03:00:00Z",
@@ -118,7 +118,7 @@ describe.each(testDialects)("on %s", (dialect) => {
 
     it("has no lead time for an unfinished task", () => {
       const flow = taskFlow(
-        { id: "t", status: "todo", created_at: "2026-01-01T00:00:00Z" },
+        { id: "t", status: "todo", createdAt: "2026-01-01T00:00:00Z" },
         [],
         statuses,
         "2026-01-01T05:00:00Z",
@@ -168,8 +168,8 @@ describe.each(testDialects)("on %s", (dialect) => {
           })) as any,
         },
       };
-      await evaluateAutomations(env, message);
-      await evaluateAutomations(env, message);
+      await evaluateQueuedAutomations(env, message);
+      await evaluateQueuedAutomations(env, message);
       expect(await runs()).toHaveLength(1);
       expect((await events()).filter((event) => event.field === "due_on")).toHaveLength(1);
     });
@@ -274,17 +274,17 @@ describe.each(testDialects)("on %s", (dialect) => {
       const rule = { ...valid, id: "r", project_id: "p" };
       const event = {
         id: "e",
-        task_id: "t",
-        project_id: "p",
+        taskId: "t",
+        projectId: "p",
         field: "assignee_user_id",
-        old_value: null,
-        new_value: "u",
-        actor_user_id: "u",
-        actor_type: "user" as const,
+        oldValue: null,
+        newValue: "u",
+        actorUserId: "u",
+        actorType: "user" as const,
         source: "ui" as const,
-        operation_id: "op",
-        automation_depth: 0,
-        occurred_at: "2026-01-01T00:00:00Z",
+        operationId: "op",
+        automationDepth: 0,
+        occurredAt: "2026-01-01T00:00:00Z",
       };
       const highTask = { priority: "high", tags: [] } as unknown as Task;
       expect(ruleMatches(rule, { kind: "events", events: [event] }, highTask)).toBe(true);

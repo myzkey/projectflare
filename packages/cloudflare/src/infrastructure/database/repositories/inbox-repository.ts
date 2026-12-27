@@ -1,11 +1,15 @@
 import { projectMembersOf } from "@projectflare/core/domain/access";
-import { taskKeyOf } from "@projectflare/core/domain/project";
-import type { InboxNotification } from "@projectflare/core/domain/inbox";
 import type { InboxRepository, InboxUseCasePorts } from "@projectflare/core/ports/inbox";
 import { database, sqlList, sqlRowChunks } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1MemberRepository } from "./member-repository";
 import { systemClock } from "../../clock";
+import {
+  inboxNotificationColumns,
+  inboxNotificationFromRow,
+  type InboxNotificationRow,
+  inboxNotificationToRow,
+} from "./inbox-mapper";
 
 export function createInboxUseCasePorts(env: Env): InboxUseCasePorts {
   return {
@@ -19,8 +23,6 @@ export function createInboxUseCasePorts(env: Env): InboxUseCasePorts {
 export function createInboxFollowUpPorts(env: Env) {
   return { ...createInboxUseCasePorts(env), exists: (id: string) => inboxNotificationExists(env, id) };
 }
-
-type InboxRow = InboxNotification & { project_key?: string | null; task_number?: number | null };
 
 /** Whether a notification with this id was made (one made under a fixed id is made once). */
 export async function inboxNotificationExists(env: Env, id: string): Promise<boolean> {
@@ -66,19 +68,7 @@ export function createD1InboxRepository(env: Env): InboxRepository {
     create: async (notifications) => {
       if (!notifications.length) return;
       const { db, batch } = database(env);
-      const rows = notifications.map((notification) => ({
-        id: notification.id,
-        workspace_id: notification.workspace_id,
-        user_id: notification.user_id,
-        kind: notification.kind,
-        project_id: notification.project_id,
-        task_id: notification.task_id,
-        comment_id: notification.comment_id,
-        actor_user_id: notification.actor_user_id,
-        excerpt: notification.excerpt,
-        read_at: notification.read_at,
-        created_at: notification.created_at,
-      }));
+      const rows = notifications.map(inboxNotificationToRow);
       // However many people it reaches: in inserts of at most 100 parameters, all or none.
       await batch(sqlRowChunks(rows).map((chunk) => db.insertInto("inbox_notifications").values(chunk)));
     },
@@ -88,7 +78,7 @@ export function createD1InboxRepository(env: Env): InboxRepository {
         .innerJoin("tasks as t", "t.id", "n.task_id")
         .innerJoin("projects as p", "p.id", "n.project_id")
         .leftJoin("users as a", "a.id", "n.actor_user_id")
-        .selectAll("n")
+        .select(inboxNotificationColumns.map((column) => `n.${column}` as const))
         .select([
           "a.name as actor_name",
           "t.title as task_title",
@@ -111,11 +101,8 @@ export function createD1InboxRepository(env: Env): InboxRepository {
         .orderBy("n.created_at", "desc")
         .orderBy("n.id", "desc")
         .limit(options.limit)
-        .execute()) as InboxRow[];
-      return rows.map(({ project_key, task_number, ...row }) => ({
-        ...row,
-        task_key: taskKeyOf(project_key, task_number),
-      }));
+        .execute()) as InboxNotificationRow[];
+      return rows.map(inboxNotificationFromRow);
     },
     countUnread: async (userId, workspaceId, projectIds) => {
       if (!projectIds.length) return 0;
@@ -127,12 +114,13 @@ export function createD1InboxRepository(env: Env): InboxRepository {
       return Number(row?.count ?? 0);
     },
     find: async (userId, notificationId) => {
-      return ((await db()
+      const row = await db()
         .selectFrom("inbox_notifications")
-        .selectAll()
+        .select(inboxNotificationColumns)
         .where("id", "=", notificationId)
         .where("user_id", "=", userId)
-        .executeTakeFirst()) ?? null) as InboxNotification | null;
+        .executeTakeFirst();
+      return row ? inboxNotificationFromRow(row) : null;
     },
     setRead: async (userId, notificationId, readAt) => {
       await db()

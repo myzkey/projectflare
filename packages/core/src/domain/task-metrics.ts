@@ -2,8 +2,8 @@
  * Flow metrics computed from the status history (task_events with field = "status"). They are read-time
  * projections: never stored, so they always agree with the history they come from.
  */
-export type StatusChange = { task_id: string; from: string | null; to: string; at: string };
-export type MetricsTask = { id: string; status: string; created_at: string };
+export type StatusChange = { taskId: string; from: string | null; to: string; at: string };
+export type MetricsTask = { id: string; status: string; createdAt: string };
 /** A status as the metrics need it: whether a task in it is finished. */
 export type MetricsStatus = { id: string; position: number; isDone: boolean };
 
@@ -31,7 +31,7 @@ const doneStatuses = (statuses: MetricsStatus[]) =>
   new Set(statuses.filter((status) => status.isDone).map((status) => status.id));
 
 export function taskFlow(task: MetricsTask, changes: StatusChange[], statuses: MetricsStatus[], now: string): TaskFlow {
-  const own = changes.filter((change) => change.task_id === task.id);
+  const own = changes.filter((change) => change.taskId === task.id);
   return flowOf(task, own, doneStatuses(statuses), now);
 }
 
@@ -40,7 +40,7 @@ function flowOf(task: MetricsTask, changes: StatusChange[], done: Set<string>, n
   const ordered = [...changes].sort((a, b) => a.at.localeCompare(b.at));
   const hoursInStatus: Record<string, number> = {};
   let status = ordered[0]?.from ?? task.status;
-  let since = task.created_at;
+  let since = task.createdAt;
   let started: string | null = null;
   let completed: string | null = null;
   let reworkCount = 0;
@@ -62,7 +62,7 @@ function flowOf(task: MetricsTask, changes: StatusChange[], done: Set<string>, n
 
   return {
     taskId: task.id,
-    leadTimeHours: completed ? hours(task.created_at, completed) : null,
+    leadTimeHours: completed ? hours(task.createdAt, completed) : null,
     cycleTimeHours: completed && started ? hours(started, completed) : null,
     reworkCount,
     hoursInStatus,
@@ -89,9 +89,9 @@ export function projectFlowMetrics(
   // Each task's changes, grouped in one pass: the work grows with tasks + changes, not their product.
   const byTask = new Map<string, StatusChange[]>();
   for (const change of changes) {
-    const own = byTask.get(change.task_id);
+    const own = byTask.get(change.taskId);
     if (own) own.push(change);
-    else byTask.set(change.task_id, [change]);
+    else byTask.set(change.taskId, [change]);
   }
   const flows = tasks.map((task) => flowOf(task, byTask.get(task.id) ?? [], done, now));
   const hoursInStatus: Record<string, number> = {};

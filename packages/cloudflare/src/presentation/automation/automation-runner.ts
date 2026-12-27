@@ -15,12 +15,22 @@ import { overdueScanLimits, stalledRunLimits } from "@projectflare/core/domain/a
 import type { AutomationDispatch } from "@projectflare/core/ports/automation";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { createD1AutomationRepository } from "../../infrastructure/adapters";
+import {
+  automationMessageFromJson,
+  type AutomationQueueMessageJson,
+  automationMessageToJson,
+} from "../../infrastructure/task-event-json";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { automationPorts } from "./task-flow";
 
 /** Evaluates the rules for one trigger. Throws if an action failed, so the queue retries the message. */
 export async function evaluateAutomations(env: Env, message: AutomationQueueMessage) {
   await evaluateAutomationsUseCase(message, automationPorts(env));
+}
+
+/** A message from the queue: its events under the names they are sent with (`automationMessageToJson`). */
+export async function evaluateQueuedAutomations(env: Env, body: AutomationQueueMessageJson) {
+  await evaluateAutomations(env, automationMessageFromJson(body));
 }
 
 /** A queue takes at most 100 messages a batch. */
@@ -36,8 +46,9 @@ function automationDispatch(env: Env, budgetMs: number): AutomationDispatch {
     return {
       kind: "queue",
       batchSize: queueBatchSize,
-      send: async (message) => void (await queue.send(message)),
-      sendBatch: async (messages) => void (await queue.sendBatch(messages.map((body) => ({ body })))),
+      send: async (message) => void (await queue.send(automationMessageToJson(message))),
+      sendBatch: async (messages) =>
+        void (await queue.sendBatch(messages.map((message) => ({ body: automationMessageToJson(message) })))),
     };
   }
   let deadline: number | null = null;

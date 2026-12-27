@@ -19,7 +19,7 @@ export async function runTaskFollowUpsUseCase(
   if (!task) return;
   const created = events.find((event) => event.field === "created");
   const assigned = events.find((event) => event.field === "assignee_user_id");
-  const actorUserId = (created ?? assigned ?? events[0])?.actor_user_id ?? null;
+  const actorUserId = (created ?? assigned ?? events[0])?.actorUserId ?? null;
 
   if (created) {
     await notifyProjectUseCase(
@@ -29,7 +29,7 @@ export async function runTaskFollowUpsUseCase(
       { id: `${id}_project` },
     );
   }
-  const assigneeUserId = assigned ? (assigned.new_value as string | null) : created ? task.assigneeUserId : null;
+  const assigneeUserId = assigned ? (assigned.newValue as string | null) : created ? task.assigneeUserId : null;
   const assignedId = `${id}_assigned`;
   // Told once, unless they assigned it themselves.
   if (assigneeUserId && !(await ports.inbox.exists(assignedId))) {

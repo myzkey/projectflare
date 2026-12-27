@@ -141,7 +141,7 @@ describe.each(testDialects)("what a project's task list costs, on %s", (dialect)
     expect(newest.map((change) => change.at)).toEqual(["2026-01-02T00:00:00.000Z", "2026-01-03T00:00:00.000Z"]);
     const oldest = await history.listStatusChanges("prj_c", { since }, { limit: 2, keep: "oldest" });
     expect(oldest.map((change) => change.at)).toEqual(["2026-01-01T00:00:00.000Z", "2026-01-02T00:00:00.000Z"]);
-    expect(oldest[0]).toMatchObject({ task_id: "tsk_1", from: "todo", to: "done" });
+    expect(oldest[0]).toMatchObject({ taskId: "tsk_1", from: "todo", to: "done" });
   });
 });
 
@@ -158,14 +158,14 @@ describe("flow metrics over many tasks and changes", () => {
     const tasks = Array.from({ length: taskCount }, (_, index) => ({
       id: `tsk_${index}`,
       status: "done",
-      created_at: at(0),
+      createdAt: at(0),
     }));
     const changes: StatusChange[] = [];
     const cycle = ["doing", "done", "todo"];
     for (let step = 0; step < changesPerTask; step++) {
       for (const [index, task] of tasks.entries()) {
         changes.push({
-          task_id: task.id,
+          taskId: task.id,
           from: step ? (cycle[(step - 1) % 3] as string) : "todo",
           to: cycle[step % 3] as string,
           at: at(step * 10 + 1 + (index % 7)),
@@ -195,7 +195,7 @@ describe("flow metrics over many tasks and changes", () => {
   it(`works on at most ${maxStatusChanges} changes, the newest, and says when it left some out`, async () => {
     const asked: StatusChangeBound[] = [];
     const changes: StatusChange[] = Array.from({ length: maxStatusChanges + 1 }, (_, index) => ({
-      task_id: "tsk_1",
+      taskId: "tsk_1",
       from: index % 2 ? "done" : "todo",
       to: index % 2 ? "todo" : "done",
       at: at(index),
@@ -206,7 +206,7 @@ describe("flow metrics over many tasks and changes", () => {
         asked.push(bound);
         return bound.keep === "newest" ? changes.slice(-bound.limit) : changes.slice(0, bound.limit);
       },
-      listMetricsTasks: async () => [{ id: "tsk_1", status: "done", created_at: at(0) }],
+      listMetricsTasks: async () => [{ id: "tsk_1", status: "done", createdAt: at(0) }],
       listStatuses: async () => statuses,
     };
     const metrics = await projectMetricsUseCase({ projectId: "prj_c", days: 365, now }, history);

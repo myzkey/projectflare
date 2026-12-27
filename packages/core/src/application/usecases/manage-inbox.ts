@@ -63,10 +63,10 @@ export async function listInboxUseCase(
   },
   actor: Actor<"user" | "visibleProjects">,
   ports: InboxReadPorts,
-): Promise<{ items: InboxNotification[]; unread_count: number; has_more: boolean }> {
+): Promise<{ items: InboxNotification[]; unreadCount: number; hasMore: boolean }> {
   const limit = Math.min(Math.max(Math.trunc(Number(input.limit) || defaultPageSize), 1), maxPageSize);
   const projectIds = await visibleProjectIdsUseCase(input.workspaceId, actor, ports);
-  if (!projectIds.length) return { items: [], unread_count: 0, has_more: false };
+  if (!projectIds.length) return { items: [], unreadCount: 0, hasMore: false };
   const userId = actor.user.id;
   const [items, unread] = await Promise.all([
     ports.inbox.list(userId, input.workspaceId, {
@@ -77,7 +77,7 @@ export async function listInboxUseCase(
     }),
     ports.inbox.countUnread(userId, input.workspaceId, projectIds),
   ]);
-  return { items: items.slice(0, limit), unread_count: unread, has_more: items.length > limit };
+  return { items: items.slice(0, limit), unreadCount: unread, hasMore: items.length > limit };
 }
 
 /** How many of the actor's notifications in the organization are unread, from projects they can see now. */
@@ -101,12 +101,12 @@ export async function markInboxNotificationUseCase(
 ): Promise<InboxNotification> {
   const userId = actor.user.id;
   const existing = await ports.inbox.find(userId, input.notificationId);
-  if (!existing || (actor.token && actor.token.workspaceId !== existing.workspace_id)) {
+  if (!existing || (actor.token && actor.token.workspaceId !== existing.workspaceId)) {
     throw new ApplicationError("notification_not_found", 404);
   }
-  const readAt = input.read === false ? null : (existing.read_at ?? ports.clock.now());
-  if (readAt !== existing.read_at) await ports.inbox.setRead(userId, input.notificationId, readAt);
-  return { ...existing, read_at: readAt };
+  const readAt = input.read === false ? null : (existing.readAt ?? ports.clock.now());
+  if (readAt !== existing.readAt) await ports.inbox.setRead(userId, input.notificationId, readAt);
+  return { ...existing, readAt };
 }
 
 export async function markAllInboxReadUseCase(
@@ -126,15 +126,15 @@ function notification(
 ): InboxNotification {
   return {
     id: ports.ids.create(),
-    workspace_id: task.workspaceId,
-    user_id: recipient.userId,
+    workspaceId: task.workspaceId,
+    userId: recipient.userId,
     kind: recipient.kind,
-    project_id: task.projectId,
-    task_id: task.taskId,
-    comment_id: commentId,
-    actor_user_id: actorUserId,
+    projectId: task.projectId,
+    taskId: task.taskId,
+    commentId,
+    actorUserId,
     excerpt,
-    read_at: null,
-    created_at: ports.clock.now(),
+    readAt: null,
+    createdAt: ports.clock.now(),
   };
 }

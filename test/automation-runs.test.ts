@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../packages/cloudflare/src";
 import {
-  evaluateAutomations,
+  evaluateQueuedAutomations,
   resumeStalledAutomations,
   stalledRunLimits,
 } from "../packages/cloudflare/src/presentation/automation/automation-runner";
@@ -106,15 +106,15 @@ describe.each(testDialects)("automation runs on %s", (dialect) => {
     webhookFails = () => true;
     const message = await statusMessage("doing");
     // The change ran the rule once (inline, as no queue is bound); the queue delivers it twice more.
-    await expect(evaluateAutomations(env, message)).rejects.toThrow("webhook answered 503");
-    await expect(evaluateAutomations(env, message)).rejects.toThrow("webhook answered 503");
+    await expect(evaluateQueuedAutomations(env, message)).rejects.toThrow("webhook answered 503");
+    await expect(evaluateQueuedAutomations(env, message)).rejects.toThrow("webhook answered 503");
     expect(await priorityEvents()).toBe(1);
     expect(await notifications()).toBe(1);
     expect((await runs())[0]).toMatchObject({ status: "failed", attempts: 3 });
 
     // The priority is urgent now, so the condition fails; the webhook is still sent, with the same key every time.
     webhookFails = () => false;
-    await evaluateAutomations(env, message);
+    await evaluateQueuedAutomations(env, message);
     expect((await runs())[0]).toMatchObject({ status: "succeeded", attempts: 4 });
     const runId = (await runs())[0].id;
     expect(hooks).toHaveLength(4);
@@ -125,7 +125,7 @@ describe.each(testDialects)("automation runs on %s", (dialect) => {
     expect(await notifications()).toBe(1);
 
     // Finished: a further delivery does nothing.
-    await evaluateAutomations(env, message);
+    await evaluateQueuedAutomations(env, message);
     expect(hooks).toHaveLength(4);
   });
 
@@ -141,7 +141,7 @@ describe.each(testDialects)("automation runs on %s", (dialect) => {
     webhookFails = (url) => url.endsWith("/b");
     const message = await statusMessage("doing");
     webhookFails = () => false;
-    await evaluateAutomations(env, message);
+    await evaluateQueuedAutomations(env, message);
     const runId = (await runs())[0].id;
     expect(hooks.map((hook) => [hook.url.slice(-1), hook.key])).toEqual([
       ["a", `${runId}:0`],
@@ -168,7 +168,7 @@ describe.each(testDialects)("automation runs on %s", (dialect) => {
     await db.exec(`UPDATE automation_runs SET status = 'running', lease_expires_at = '${later}' WHERE id = '${runId}'`);
 
     // Held: neither a redelivery nor the cron runs it.
-    await evaluateAutomations(env, message);
+    await evaluateQueuedAutomations(env, message);
     await resumeStalledAutomations(env);
     expect(hooks).toHaveLength(1);
 
@@ -196,7 +196,7 @@ describe.each(testDialects)("automation runs on %s", (dialect) => {
       `UPDATE automation_runs SET status = 'running', lease_expires_at = '2026-01-01T00:00:00.000Z' WHERE id = '${runId}'`,
     );
     webhookFails = () => false;
-    await evaluateAutomations(env, message);
+    await evaluateQueuedAutomations(env, message);
     expect((await runs())[0]).toMatchObject({ status: "succeeded", attempts: 2 });
     const { createD1AutomationRepository } =
       await import("../packages/cloudflare/src/infrastructure/database/repositories/automation-repository");
@@ -288,7 +288,7 @@ describe.each(testDialects)("automation runs on %s", (dialect) => {
         trigger: { kind: "overdue" as const, dueOn },
         ruleId: hook.id,
       });
-      await evaluateAutomations(env, message("a"));
+      await evaluateQueuedAutomations(env, message("a"));
       expect(await statusOf("a")).toMatchObject({ status: "skipped" });
 
       // Turned on again, but the task was moved to another project meanwhile.
@@ -299,7 +299,7 @@ describe.each(testDialects)("automation runs on %s", (dialect) => {
           ('todo', 'prj_other', 'Todo', '#64748b', 1, 0, 0);
         UPDATE tasks SET project_id = 'prj_other' WHERE id = 'tsk_a';
       `);
-      await evaluateAutomations(env, message("b"));
+      await evaluateQueuedAutomations(env, message("b"));
       expect(await statusOf("b")).toMatchObject({
         status: "skipped",
         error: expect.stringContaining("automation_task_gone"),

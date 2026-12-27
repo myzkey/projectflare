@@ -11,6 +11,7 @@ import type {
   StalledAutomationRun,
 } from "@projectflare/core/ports/automation";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
+import { automationMessageFromJson, automationMessageToJson } from "../../task-event-json";
 import { sql as sqlQuery } from "kysely";
 import { database, sqlList, sqlRowChunks, sqlTimestamp } from "../database";
 import { openTaskCondition } from "../open-task";
@@ -216,7 +217,7 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
           started_at: input.now,
           lease_expires_at: input.leaseExpiresAt,
           actions_json: JSON.stringify(input.actions),
-          message_json: JSON.stringify(input.message),
+          message_json: JSON.stringify(automationMessageToJson(input.message)),
         })
         .onConflict((oc) => oc.columns(["rule_id", "trigger_key"]).doNothing())
         .returning("id")
@@ -375,7 +376,7 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
       if (!row) return null;
       let message: AutomationQueueMessage | null = null;
       try {
-        message = row.message_json ? (JSON.parse(row.message_json) as AutomationQueueMessage) : null;
+        message = row.message_json ? automationMessageFromJson(JSON.parse(row.message_json)) : null;
       } catch {
         message = null;
       }
@@ -485,7 +486,7 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
 function parseMessage(json: string | null): AutomationQueueMessage | null {
   try {
     const message = JSON.parse(json ?? "");
-    return message && typeof message === "object" ? (message as AutomationQueueMessage) : null;
+    return message && typeof message === "object" ? automationMessageFromJson(message) : null;
   } catch {
     return null;
   }

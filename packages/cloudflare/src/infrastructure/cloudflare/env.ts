@@ -1,5 +1,9 @@
-import type { ProjectFlareQueueMessage } from "@projectflare/core/ports/queue";
+import type { AutomationQueueMessage, ProjectFlareQueueMessage } from "@projectflare/core/ports/queue";
 import type { SqlDatabase } from "../database/database";
+import type { AutomationQueueMessageJson } from "../task-event-json";
+
+/** A queue message as it is sent: an automation's trigger events under the names they have always been sent with. */
+export type QueuedMessage = Exclude<ProjectFlareQueueMessage, AutomationQueueMessage> | AutomationQueueMessageJson;
 
 export type Env = {
   ASSETS?: Fetcher;
@@ -15,7 +19,7 @@ export type Env = {
    */
   SQL?: SqlDatabase;
   FILES?: R2Bucket;
-  PROJECTFLARE_QUEUE?: Queue<ProjectFlareQueueMessage>;
+  PROJECTFLARE_QUEUE?: Queue<QueuedMessage>;
   /** Limits requests per caller (see request-guards.ts); without the binding nothing is limited. */
   RATE_LIMITER?: RateLimit;
   GITHUB_WEBHOOK_SECRET?: string;

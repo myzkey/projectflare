@@ -14,7 +14,6 @@ import { createPluginCatalog } from "../../infrastructure/cloudflare/plugins/bui
 import { postToUserUrl } from "../../infrastructure/cloudflare/outbound";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { presentTask } from "../task-presenter";
-import type { TaskChangedPayload } from "../../infrastructure/database/repositories/outbox-repository";
 import {
   createCommentNotifyPorts,
   createD1AutomationRepository,
@@ -29,6 +28,7 @@ import {
   createTaskReferencePorts,
   createTaskUseCasePorts,
 } from "../../infrastructure/adapters";
+import { readTaskChangedPayload } from "../../infrastructure/task-event-json";
 
 export function taskFlowPorts(env: Env): TaskFlowPorts {
   return {
@@ -106,8 +106,7 @@ export async function processOutbox(env: Env, id: string): Promise<void> {
   if (!row || row.processed_at || !(await outbox.claim(id))) return;
   try {
     if (row.type === "task.changed") {
-      const payload = JSON.parse(row.payload_json) as TaskChangedPayload;
-      await runTaskFollowUpsUseCase({ id, ...payload }, followUpPorts(env));
+      await runTaskFollowUpsUseCase({ id, ...readTaskChangedPayload(row.payload_json) }, followUpPorts(env));
     }
     await outbox.finish(id);
   } catch (error) {

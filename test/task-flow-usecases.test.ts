@@ -275,11 +275,11 @@ describe("automation evaluation", () => {
     );
     expect((await flow.tasks.findById(task.id))?.status).toBe("done");
     expect(followUps.at(-1)?.[0]).toMatchObject({
-      actor_type: "automation",
+      actorType: "automation",
       source: "automation",
-      operation_id: "auto_run_1",
+      operationId: "auto_run_1",
       // The change it came from: the chain's budget is counted against it.
-      root_operation_id: followUps[0][0].operation_id,
+      rootOperationId: followUps[0][0].operationId,
     });
     expect(posted).toEqual([{ url: "https://hooks.example/close", headers: { "idempotency-key": "run_1:1" } }]);
     expect(finished).toEqual([0, 1]);

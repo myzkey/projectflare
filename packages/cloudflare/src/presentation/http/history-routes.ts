@@ -20,6 +20,7 @@ import { json } from "./responses";
 import { systemClock } from "../../infrastructure/clock";
 import { readJsonObject } from "./request-body";
 import { requireStored } from "./request-guards";
+import { presentProjectReport, presentTaskEvents } from "../task-history-presenter";
 
 /** The recorded changes: none in the demo (503). */
 const history = (env: Env) => requireStored(createTaskHistoryRepository(env));
@@ -35,7 +36,7 @@ export const historyRoutes = {
   "GET /api/tasks/:taskId/history": async ({ env, url, params }) => {
     const recorded = history(env);
     const query = { limit: Number(url.searchParams.get("limit")), before: url.searchParams.get("before") };
-    return json(await listTaskHistoryUseCase({ taskId: params.taskId, ...query }, recorded));
+    return json(presentTaskEvents(await listTaskHistoryUseCase({ taskId: params.taskId, ...query }, recorded)));
   },
   "GET /api/projects/:projectId/metrics": async ({ env, url, params }) => {
     const recorded = history(env);
@@ -55,10 +56,12 @@ export const historyRoutes = {
       now: systemClock.now(),
     };
     return json(
-      await projectReportUseCase(input, {
-        history: recorded,
-        tasks: createTaskUseCasePorts(env).tasks,
-      }),
+      presentProjectReport(
+        await projectReportUseCase(input, {
+          history: recorded,
+          tasks: createTaskUseCasePorts(env).tasks,
+        }),
+      ),
     );
   },
   "GET /api/projects/:projectId/automations": async ({ env, access, params }) => {
