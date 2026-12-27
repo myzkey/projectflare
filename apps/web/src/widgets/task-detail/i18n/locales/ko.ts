@@ -82,6 +82,6 @@ export default {
     clearStart: "시작일 없애기",
     previousMonth: "이전 달",
     nextMonth: "다음 달",
-    input: "12/25 또는 2026-12-25",
+    input: "2026-12-25",
   },
 } satisfies LocaleTranslation<typeof taskDetailJa, "ko">;

@@ -8,7 +8,7 @@ export default {
     taskCreated: "Utworzono zadanie",
     taskCreatedBody: "Utworzono „{{task}}”.",
     commentAdded: "Dodano komentarz do zadania",
-    commentAddedBody: "{{author}} skomentował(a) „{{task}}”.",
+    commentAddedBody: "Skomentowano „{{task}}” · {{author}}.",
     webhookTaskCreated: "Utworzono zadanie z Webhook",
     webhookTaskCreatedBody: "Utworzono „{{task}}” z {{source}}.",
     webhookCreatedTask: "Webhook {{source}} utworzył zadanie.",

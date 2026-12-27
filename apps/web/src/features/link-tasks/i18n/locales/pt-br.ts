@@ -4,6 +4,7 @@ import type { linkTasksJa } from "../ja";
 export default {
   title: "Dependências",
   count: "{{count}} dependências",
+  count_zero: "{{count}} dependências",
   count_one: "{{count}} dependência",
   count_many: "{{count}} dependências",
   hint: "A segunda tarefa começa depois que a primeira termina.",

@@ -41,5 +41,7 @@ export default {
   reset: "Restablecer",
   close: "Cerrar",
   showResults: "Mostrar {{count}} tareas",
+  showResults_one: "Mostrar {{count}} tarea",
+  showResults_many: "Mostrar {{count}} tareas",
   current: "{{label}}: {{value}}",
 } satisfies LocaleTranslation<typeof filterTasksJa, "es-419">;

@@ -19,7 +19,7 @@ export default {
   period: "期間",
   members: "成員",
   noDescription: "尚無描述。",
-  dueSoon: "即將到期的任務",
+  dueSoon: "逾期與即將到期的任務",
   emptyDueSoon: "沒有逾期或即將到期的任務。",
   flowMetrics: "流程指標",
   noMilestones: "尚無里程碑。",

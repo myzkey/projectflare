@@ -14,6 +14,8 @@ export default {
   collapseSidebar: "طي الشريط الجانبي",
   expandSidebar: "توسيع الشريط الجانبي",
   mainNav: "القائمة الرئيسية",
+  appNavigation: "التنقل في التطبيق",
+  projectNavigation: "التنقل في المشروع",
   accountMenu: "الحساب والإعدادات",
   backToProjects: "العودة إلى المشاريع",
   switchProject: "تبديل المشروع",

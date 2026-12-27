@@ -5,9 +5,9 @@ export default {
   title: "صندوق الوارد",
   unread: "غير مقروء",
   action: {
-    assigned: "أسند إليك {{task}}",
-    commented: "علّق على {{task}}",
-    mentioned: "أشار إليك في {{task}}",
+    assigned: "تم إسناد المهمة {{task}} إليك بواسطة {{actor}}",
+    commented: "تعليق من {{actor}} على {{task}}",
+    mentioned: "إشارة إليك من {{actor}} في {{task}}",
   },
   someone: "أتمتة",
   aTask: "مهمة",

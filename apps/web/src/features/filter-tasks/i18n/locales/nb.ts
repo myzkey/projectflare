@@ -41,5 +41,6 @@ export default {
   reset: "Tilbakestill",
   close: "Lukk",
   showResults: "Vis {{count}} oppgaver",
+  showResults_one: "Vis {{count}} oppgave",
   current: "{{label}}: {{value}}",
 } satisfies LocaleTranslation<typeof filterTasksJa, "nb">;

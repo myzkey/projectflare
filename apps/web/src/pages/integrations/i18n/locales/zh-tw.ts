@@ -37,8 +37,9 @@ export default {
   deleteEndpointConfirm: "要刪除端點「{{name}}」嗎？其權杖將立即失效。",
   deleteChannel: "刪除頻道",
   deleteChannelConfirm: "要刪除頻道「{{name}}」嗎？",
-  deleteRepository: "解除儲存庫",
-  deleteRepositoryConfirm: "要將 {{name}} 從本組織解除嗎？它的 Webhook 將不再變更專案，其他組織之後可以連結它。",
+  deleteRepository: "解除儲存庫連結",
+  deleteRepositoryConfirm:
+    "要解除 {{name}} 與本組織的連結嗎？其 Webhook 將不再更新專案，其他組織之後可以連結此儲存庫。",
   organizationWebhook: "組織 Webhook",
   organizationWebhookHelp:
     "在 GitHub 儲存庫（或 GitHub 組織）的 Webhook 中填入此 URL 與 secret，content type 選 application/json。送到這裡的事件只會變更本組織的儲存庫。",

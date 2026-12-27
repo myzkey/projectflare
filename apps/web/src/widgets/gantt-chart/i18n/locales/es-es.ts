@@ -16,7 +16,7 @@ export default {
   showUndated: "Mostrar sin fechas",
   undated: "Sin fechas",
   empty: "Aún no hay tareas programadas. Define una fecha de inicio o una fecha límite para ver una tarea aquí.",
-  datedCount: "{{dated}} de {{total}} programadas",
+  datedCount: "Programadas: {{dated}} / {{total}}",
   dragHint: "Arrastra una barra para moverla, o sus extremos para cambiar la fecha de inicio o la fecha límite.",
   dependencies: "Dependencias",
   columns: {

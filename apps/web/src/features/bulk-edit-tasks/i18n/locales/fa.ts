@@ -13,4 +13,5 @@ export default {
   due: "سررسید",
   choose: "تغییر…",
   updated: "{{count}} وظیفه به‌روز شد",
+  updated_one: "{{count}} وظیفه به‌روز شد",
 } satisfies LocaleTranslation<typeof bulkEditTasksJa, "fa">;

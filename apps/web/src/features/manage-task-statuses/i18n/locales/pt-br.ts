@@ -4,6 +4,7 @@ import type { taskStatusesJa } from "../ja";
 export default {
   title: "Status",
   count: "{{count}} status",
+  count_zero: "{{count}} status",
   count_one: "Um status",
   count_many: "{{count}} status",
   name: "Nome do status",

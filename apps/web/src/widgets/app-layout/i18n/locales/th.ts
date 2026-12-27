@@ -14,6 +14,8 @@ export default {
   collapseSidebar: "ยุบแถบด้านข้าง",
   expandSidebar: "ขยายแถบด้านข้าง",
   mainNav: "เมนูหลัก",
+  appNavigation: "เมนูแอป",
+  projectNavigation: "เมนูโปรเจกต์",
   accountMenu: "บัญชีและการตั้งค่า",
   backToProjects: "กลับไปที่โปรเจกต์",
   switchProject: "สลับโปรเจกต์",

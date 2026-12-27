@@ -14,6 +14,8 @@ export default {
   collapseSidebar: "收合側邊欄",
   expandSidebar: "展開側邊欄",
   mainNav: "主選單",
+  appNavigation: "應用程式導覽",
+  projectNavigation: "專案導覽",
   accountMenu: "帳號與設定",
   backToProjects: "返回專案清單",
   switchProject: "切換專案",

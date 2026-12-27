@@ -14,6 +14,8 @@ export default {
   collapseSidebar: "Tolestu alboko barra",
   expandSidebar: "Zabaldu alboko barra",
   mainNav: "Menu nagusia",
+  appNavigation: "Aplikazioaren nabigazioa",
+  projectNavigation: "Proiektuaren nabigazioa",
   accountMenu: "Kontua eta ezarpenak",
   backToProjects: "Itzuli proiektuetara",
   switchProject: "Aldatu proiektuz",

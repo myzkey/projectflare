@@ -14,6 +14,8 @@ export default {
   collapseSidebar: "Zwiń pasek boczny",
   expandSidebar: "Rozwiń pasek boczny",
   mainNav: "Menu główne",
+  appNavigation: "Nawigacja aplikacji",
+  projectNavigation: "Nawigacja projektu",
   accountMenu: "Konto i ustawienia",
   backToProjects: "Wróć do projektów",
   switchProject: "Przełącz projekt",

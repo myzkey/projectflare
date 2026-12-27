@@ -13,4 +13,5 @@ export default {
   due: "Fälligkeitsdatum",
   choose: "Ändern…",
   updated: "{{count}} Aufgaben aktualisiert",
+  updated_one: "{{count}} Aufgabe aktualisiert",
 } satisfies LocaleTranslation<typeof bulkEditTasksJa, "de">;

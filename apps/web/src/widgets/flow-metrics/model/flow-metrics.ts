@@ -30,3 +30,15 @@ export function dailyThroughput(
   }
   return days;
 }
+
+/** Localized units include the appropriate plural and number formatting, including fractions. */
+export function formatDuration(hours: number, locale: string): string {
+  const { value, unit } = durationParts(hours);
+  const formatted = new Intl.NumberFormat(locale === "pseudo" ? "en" : locale, {
+    style: "unit",
+    unit: { minutes: "minute", hours: "hour", days: "day" }[unit],
+    unitDisplay: "short",
+    maximumFractionDigits: 1,
+  }).format(value);
+  return locale === "ja" ? formatted.replace(/\s+/g, "") : formatted;
+}

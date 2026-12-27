@@ -41,5 +41,10 @@ export default {
   reset: "إعادة تعيين",
   close: "إغلاق",
   showResults: "عرض المهام ({{count}})",
+  showResults_zero: "عرض المهام ({{count}})",
+  showResults_one: "عرض المهام ({{count}})",
+  showResults_two: "عرض المهام ({{count}})",
+  showResults_few: "عرض المهام ({{count}})",
+  showResults_many: "عرض المهام ({{count}})",
   current: "{{label}}: {{value}}",
 } satisfies LocaleTranslation<typeof filterTasksJa, "ar">;

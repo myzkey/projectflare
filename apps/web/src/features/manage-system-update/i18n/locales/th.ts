@@ -23,7 +23,7 @@ export default {
   releaseNotes: "บันทึกประจำรุ่น",
   openRelease: "ดูบน GitHub",
   managedByProvider: "อินสแตนซ์นี้จัดการโดยผู้ให้บริการ ซึ่งเป็นผู้อัปเดตด้วย",
-  hookMissingTitle: "ต้องตั้งค่าหนึ่งอย่างก่อนอัปเดต",
+  hookMissingTitle: "ตั้งค่าการอัปเดต",
   hookMissing:
     "ในแดชบอร์ด Cloudflare เปิด Workers & Pages → Worker นี้ → Settings → Build → Deploy Hooks สร้าง deploy hook (branch main) แล้วเพิ่ม URL ของมันใน Settings → Variables and Secrets เป็น secret ชื่อ DEPLOY_HOOK_URL",
   progressTitle: "กำลังอัปเดตเป็น {{tag}}",

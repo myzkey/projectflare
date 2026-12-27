@@ -4,6 +4,7 @@ import type { commentJa } from "../ja";
 export default {
   title: "Comentários",
   count: "{{count}} comentários",
+  count_zero: "{{count}} comentários",
   count_one: "{{count}} comentário",
   count_many: "{{count}} comentários",
   empty: "Nenhum comentário ainda.",

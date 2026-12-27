@@ -15,7 +15,7 @@ export default {
   disabled: "معطّلة",
   runStatus: "حالة التشغيل",
   routeResult: "نتيجة المسار",
-  noRouteResult: "شغّل مسارًا لإضافة لفحص الاستجابة.",
+  noRouteResult: "شغّل أحد مسارات الإضافة لفحص الاستجابة.",
   capabilities: "الصلاحيات",
   hookCount: "{{count}} خطاف",
   hookCount_zero: "لا توجد خطافات",

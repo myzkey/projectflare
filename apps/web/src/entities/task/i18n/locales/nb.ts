@@ -51,6 +51,7 @@ export default {
   newCategoryName: "Navn på ny kategori",
   subtasks: "Deloppgaver",
   showSubtasks: "Vis {{count}} deloppgaver",
+  showSubtasks_one: "Vis {{count}} deloppgave",
   hideSubtasks: "Skjul deloppgaver",
   resizeTitle: "Endre bredden på tittelkolonnen (dobbeltklikk for å tilbakestille)",
 } satisfies LocaleTranslation<typeof taskJa, "nb">;

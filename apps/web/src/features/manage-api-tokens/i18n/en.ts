@@ -14,6 +14,7 @@ export const manageApiTokensEn = {
   allProjects: "All projects",
   expiresIn: "Expires in",
   days: "{{count}} days",
+  days_one: "{{count}} day",
   create: "Create token",
   createdTitle: "New token",
   createdHelp: "This is the only time the token is shown. Store it somewhere safe.",

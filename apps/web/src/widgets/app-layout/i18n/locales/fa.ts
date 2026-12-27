@@ -14,6 +14,8 @@ export default {
   collapseSidebar: "جمع کردن نوار کناری",
   expandSidebar: "باز کردن نوار کناری",
   mainNav: "منوی اصلی",
+  appNavigation: "ناوبری برنامه",
+  projectNavigation: "ناوبری پروژه",
   accountMenu: "حساب و تنظیمات",
   backToProjects: "بازگشت به پروژه‌ها",
   switchProject: "تعویض پروژه",

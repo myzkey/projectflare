@@ -6,6 +6,7 @@ export default {
   expandAll: "Utvid alle",
   collapseAll: "Skjul alle",
   projectCount: "{{count}} prosjekter",
+  projectCount_one: "{{count}} prosjekt",
   noProjects: "Ingen prosjekter å vise.",
   truncated: "Noen oppgaver vises ikke fordi det er for mange.",
   unscheduled: "Ingen datoer",

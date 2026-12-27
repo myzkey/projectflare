@@ -40,9 +40,9 @@ export default {
   deleteEndpointConfirm: "Slette endepunktet «{{name}}»? Tokenet slutter å virke med en gang.",
   deleteChannel: "Slett kanal",
   deleteChannelConfirm: "Slette kanalen «{{name}}»?",
-  deleteRepository: "Frigi depot",
+  deleteRepository: "Koble fra depot",
   deleteRepositoryConfirm:
-    "Frigi {{name}} fra denne organisasjonen? Webhookene endrer ikke lenger prosjektet, og en annen organisasjon kan da koble det.",
+    "Koble {{name}} fra denne organisasjonen? Webhookene vil ikke lenger oppdatere prosjektet, og en annen organisasjon kan koble til depotet.",
   organizationWebhook: "Organisasjonens webhook",
   organizationWebhookHelp:
     "Legg inn denne URL-en og hemmeligheten i webhooken til GitHub-depotet (eller GitHub-organisasjonen), med content type application/json. Hendelser sendt hit endrer bare denne organisasjonens depoter.",

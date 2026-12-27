@@ -5,6 +5,7 @@ export default {
   title: "Flytmålinger",
   period: "Periode",
   lastDays: "{{count}} dager",
+  lastDays_one: "{{count}} dag",
   completed: "Fullført",
   completedHint: "Oppgaver fullført i perioden",
   leadTime: "Median gjennomløpstid",

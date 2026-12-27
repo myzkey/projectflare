@@ -23,7 +23,7 @@ export default {
   releaseNotes: "Notas de versão",
   openRelease: "Ver no GitHub",
   managedByProvider: "Esta instância é gerenciada pelo provedor, que também a atualiza.",
-  hookMissingTitle: "As atualizações precisam de uma configuração antes",
+  hookMissingTitle: "Configure as atualizações",
   hookMissing:
     "No painel do Cloudflare, abra Workers & Pages → este Worker → Settings → Build → Deploy Hooks, crie um deploy hook (branch main) e adicione a URL dele em Settings → Variables and Secrets como o secret DEPLOY_HOOK_URL.",
   progressTitle: "Atualizando para {{tag}}",
@@ -42,7 +42,7 @@ export default {
   fromRepository: "arquivos do repositório",
   sourceUpdate: "atualização",
   sourcePush: "build normal",
-  requestedAt: "solicitado em {{date}}",
+  requestedAt: "Solicitado em {{date}}",
   finishedAt: "terminado em {{date}}",
   errors: {
     update_in_progress: "Outra atualização está em andamento.",

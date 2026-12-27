@@ -4,7 +4,7 @@ import type { editProjectJa } from "../ja";
 export default {
   edit: "프로젝트 설정",
   general: "기본 정보",
-  help: "설명과 기간은 개요의 “이 프로젝트에 대해”에 표시됩니다.",
+  help: "설명과 기간은 개요의 “프로젝트 정보”에 표시됩니다.",
   icon: "아이콘",
   color: "색상",
   none: "없음",

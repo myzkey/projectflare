@@ -4,6 +4,7 @@ import type { projectsPageJa } from "../ja";
 export default {
   roadmap: "Ibilbide-orria",
   roadmapDescription: "{{count}} proiekturen datak eta mugarriak",
+  roadmapDescription_one: "Proiektu baten datak eta mugarriak",
   all: "Proiektu guztiak",
   open: "{{count}} irekita",
   behind: "Atzeratuta",

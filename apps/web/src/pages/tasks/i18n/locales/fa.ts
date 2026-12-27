@@ -21,4 +21,5 @@ export default {
   noTasksThisMonth: "هیچ وظیفه‌ای در این ماه سررسید یا شروع ندارد.",
   noTasksThisWeek: "هیچ وظیفه‌ای در این هفته سررسید یا شروع ندارد.",
   undatedHidden: "{{count}} وظیفه که نه سررسید دارند و نه تاریخ شروع نشان داده نمی‌شوند.",
+  undatedHidden_one: "{{count}} وظیفه که نه سررسید دارند و نه تاریخ شروع نشان داده نمی‌شوند.",
 } satisfies LocaleTranslation<typeof taskListJa, "fa">;

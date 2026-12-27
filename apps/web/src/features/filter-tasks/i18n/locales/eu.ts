@@ -41,5 +41,6 @@ export default {
   reset: "Berrezarri",
   close: "Itxi",
   showResults: "Erakutsi {{count}} zeregin",
+  showResults_one: "Erakutsi zeregin bat",
   current: "{{label}} – {{value}}",
 } satisfies LocaleTranslation<typeof filterTasksJa, "eu">;

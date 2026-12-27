@@ -19,7 +19,7 @@ export const manageSystemUpdateEn = {
   confirm: "Update to {{tag}}? It takes a few minutes; the current version keeps running meanwhile.",
   confirmUpdate: "Update",
   cancel: "Cancel",
-  requested: "Asked for the update to {{tag}}.",
+  requested: "Update to {{tag}} requested.",
   releaseNotes: "Release notes",
   openRelease: "View on GitHub",
   managedByProvider: "This instance is managed by its provider, who also updates it.",
@@ -42,7 +42,7 @@ export const manageSystemUpdateEn = {
   fromRepository: "repository files",
   sourceUpdate: "update",
   sourcePush: "regular build",
-  requestedAt: "asked {{date}}",
+  requestedAt: "Requested {{date}}",
   finishedAt: "ended {{date}}",
   errors: {
     update_in_progress: "Another update is in progress.",

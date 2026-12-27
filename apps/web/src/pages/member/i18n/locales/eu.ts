@@ -11,6 +11,7 @@ export default {
   viaWorkspace: "Erakundeko rola {{role}} denez, proiektu guztien administratzailea da.",
   noProjects: "Ez dago inongo proiektutan.",
   openTasks: "{{count}} zeregin ireki esleituta",
+  openTasks_one: "Zeregin ireki bat esleituta",
   showTasks: "Erakutsi bere zereginak",
   open: "Ireki",
   notFound: "Pertsona hau ez da erakundeko kidea.",

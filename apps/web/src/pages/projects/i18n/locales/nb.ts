@@ -4,8 +4,10 @@ import type { projectsPageJa } from "../ja";
 export default {
   roadmap: "Veikart",
   roadmapDescription: "Datoer og milepæler for {{count}} prosjekter",
+  roadmapDescription_one: "Datoer og milepæler for {{count}} prosjekt",
   all: "Alle prosjekter",
   open: "{{count}} åpne",
+  open_one: "{{count}} åpen",
   behind: "På etterskudd",
   onTrack: "I rute",
   arrange: "Endre rekkefølge",

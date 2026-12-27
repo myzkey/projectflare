@@ -14,6 +14,8 @@ export const layoutEn = {
   collapseSidebar: "Collapse sidebar",
   expandSidebar: "Expand sidebar",
   mainNav: "Main menu",
+  appNavigation: "App navigation",
+  projectNavigation: "Project navigation",
   accountMenu: "Account and settings",
   backToProjects: "Back to projects",
   switchProject: "Switch project",

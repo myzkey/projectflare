@@ -202,7 +202,7 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
           <SearchButton label={t("search")} shortcut={isMac ? "⌘K" : "Ctrl K"} onClick={() => setPaletteOpen(true)} />
         }
         nav={
-          <NavMenu label="Workspace">
+          <NavMenu label={t("appNavigation")}>
             <NavItem
               icon={<ListTodo />}
               label={t("nav.myTasks")}
@@ -236,7 +236,7 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
         }
         footer={
           <>
-            <NavMenu label="Organization">
+            <NavMenu label={t("nav.settings")}>
               <NavItem
                 icon={<NavIcon view="settings" />}
                 label={t("nav.settings")}
@@ -291,7 +291,7 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
               }
               back={{ label: t("backToProjects"), onClick: () => goTo("projects") }}
               switcher={{ label: t("switchProject"), onClick: () => setSheet("projects") }}
-              tabsLabel="Primary"
+              tabsLabel={t("projectNavigation")}
               moreTabsLabel={t("moreTabs")}
               allTabsLabel={t("allTabs")}
               closeLabel={commonT("dismiss")}

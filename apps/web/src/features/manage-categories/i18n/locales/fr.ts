@@ -4,7 +4,7 @@ import type { manageCategoriesJa } from "../ja";
 export default {
   title: "Catégories",
   description:
-    "Types de travail, comme la conception, le développement ou la documentation. Le formulaire et le détail d’une tâche en proposent une d’ici.",
+    "Classez les tâches par type de travail, comme la conception, le développement ou la documentation. Choisissez une catégorie lors de la création ou de la modification d’une tâche.",
   empty: "Aucune catégorie pour le moment. Ajoutez-en une ci-dessous.",
   name: "Nom",
   color: "Couleur",

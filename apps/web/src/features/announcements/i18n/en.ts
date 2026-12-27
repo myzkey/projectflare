@@ -2,7 +2,7 @@ import type { TranslationOf } from "@/shared/i18n";
 import type { announcementsJa } from "./ja";
 
 export const announcementsEn = {
-  help: "Announcements from your organization's admins, and the updates of ProjectFlare.",
+  help: "Announcements from your organization’s admins and ProjectFlare release updates.",
   list: "Announcements",
   empty: "No announcements yet.",
   unread: "Unread",

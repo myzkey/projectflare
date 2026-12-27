@@ -51,6 +51,7 @@ export default {
   newCategoryName: "Name der neuen Kategorie",
   subtasks: "Unteraufgaben",
   showSubtasks: "{{count}} Unteraufgaben anzeigen",
+  showSubtasks_one: "{{count}} Unteraufgabe anzeigen",
   hideSubtasks: "Unteraufgaben ausblenden",
   resizeTitle: "Breite der Titelspalte ändern (Doppelklick zum Zurücksetzen)",
 } satisfies LocaleTranslation<typeof taskJa, "de">;

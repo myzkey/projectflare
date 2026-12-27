@@ -3,7 +3,7 @@ import type { layoutJa } from "../ja";
 
 export default {
   account: "Pengaturan pribadi",
-  signedIn: "Masuk",
+  signedIn: "Sudah masuk",
   noWorkspace: "Tidak ada organisasi",
   noProject: "Buat proyek",
   selectProject: "Pilih proyek",
@@ -14,6 +14,8 @@ export default {
   collapseSidebar: "Ciutkan bilah samping",
   expandSidebar: "Bentangkan bilah samping",
   mainNav: "Menu utama",
+  appNavigation: "Navigasi aplikasi",
+  projectNavigation: "Navigasi proyek",
   accountMenu: "Akun dan pengaturan",
   backToProjects: "Kembali ke proyek",
   switchProject: "Ganti proyek",

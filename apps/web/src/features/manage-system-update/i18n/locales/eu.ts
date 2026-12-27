@@ -24,7 +24,7 @@ export default {
   releaseNotes: "Bertsio-oharrak",
   openRelease: "Ikusi GitHub-en",
   managedByProvider: "Instantzia hau hornitzaileak kudeatzen du, eta hark eguneratzen du.",
-  hookMissingTitle: "Eguneratzeek ezarpen bat behar dute lehenik",
+  hookMissingTitle: "Konfiguratu eguneratzeak",
   hookMissing:
     "Cloudflareren panelean, ireki Workers & Pages → Worker hau → Settings → Build → Deploy Hooks, sortu deploy hook bat (main adarra), eta gehitu bere URLa Settings → Variables and Secrets atalean DEPLOY_HOOK_URL secret gisa.",
   progressTitle: "{{tag}} bertsiora eguneratzen",
@@ -43,7 +43,7 @@ export default {
   fromRepository: "biltegiko fitxategiak",
   sourceUpdate: "eguneratzea",
   sourcePush: "ohiko eraikitzea",
-  requestedAt: "eskatua: {{date}}",
+  requestedAt: "Eskatua: {{date}}",
   finishedAt: "amaitua: {{date}}",
   errors: {
     update_in_progress: "Beste eguneratze bat abian da.",

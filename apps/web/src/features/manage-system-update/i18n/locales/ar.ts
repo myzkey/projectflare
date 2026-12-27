@@ -23,7 +23,7 @@ export default {
   releaseNotes: "ملاحظات الإصدار",
   openRelease: "العرض على GitHub",
   managedByProvider: "يدير مزوّد هذه النسخة شؤونها، وهو من يحدّثها أيضًا.",
-  hookMissingTitle: "تحتاج التحديثات إلى إعداد واحد أولًا",
+  hookMissingTitle: "إعداد التحديثات",
   hookMissing:
     "في لوحة تحكم Cloudflare، افتح Workers & Pages ← هذا الـ Worker ← Settings ← Build ← Deploy Hooks، وأنشئ Deploy Hook (الفرع main)، ثم أضف عنوان URL الخاص به في Settings ← Variables and Secrets كسرّ باسم DEPLOY_HOOK_URL.",
   progressTitle: "جار التحديث إلى {{tag}}",
@@ -53,7 +53,7 @@ export default {
     deploy_hook_failed: "فشل استدعاء Deploy Hook. تحقق من السرّ DEPLOY_HOOK_URL.",
     release_check_failed: "تعذّر جلب الإصدارات من GitHub.",
     build_not_started: "لم يبدأ البناء",
-    managed_by_control_plane: "يحدّث مزوّد هذه النسخة شؤونها.",
+    managed_by_control_plane: "يتولى مزوّد هذه النسخة تحديثها.",
     build_timed_out: "لم ينتهِ البناء في الوقت المحدد",
   },
 } satisfies LocaleTranslation<typeof manageSystemUpdateJa, "ar">;

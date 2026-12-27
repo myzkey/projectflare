@@ -6,6 +6,7 @@ export default {
   expandAll: "باز کردن همه",
   collapseAll: "بستن همه",
   projectCount: "{{count}} پروژه",
+  projectCount_one: "{{count}} پروژه",
   noProjects: "پروژه‌ای برای نمایش نیست.",
   truncated: "برخی وظیفه‌ها نشان داده نمی‌شوند، چون تعدادشان زیاد است.",
   unscheduled: "بدون تاریخ",
@@ -16,7 +17,7 @@ export default {
   },
   state: {
     done: "انجام شد",
-    late: "دیرکرده",
+    late: "با سررسید گذشته",
     atRisk: "در خطر",
     notStarted: "شروع‌نشده",
     onTrack: "طبق برنامه",

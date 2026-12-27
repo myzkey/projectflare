@@ -40,9 +40,9 @@ export default {
   deleteEndpointConfirm: "Den Endpunkt „{{name}}“ löschen? Sein Token funktioniert sofort nicht mehr.",
   deleteChannel: "Kanal löschen",
   deleteChannelConfirm: "Den Kanal „{{name}}“ löschen?",
-  deleteRepository: "Repository freigeben",
+  deleteRepository: "Repository-Verknüpfung aufheben",
   deleteRepositoryConfirm:
-    "{{name}} von dieser Organisation freigeben? Seine Webhooks ändern das Projekt nicht mehr, und eine andere Organisation kann es dann verknüpfen.",
+    "Verknüpfung von {{name}} mit dieser Organisation aufheben? Webhooks aktualisieren das Projekt dann nicht mehr, und eine andere Organisation kann das Repository verknüpfen.",
   organizationWebhook: "Organisations-Webhook",
   organizationWebhookHelp:
     "Tragen Sie diese URL und dieses Secret im Webhook des GitHub-Repositorys (oder der GitHub-Organisation) ein, mit Content type application/json. Ereignisse an diese URL ändern nur die Repositorys dieser Organisation.",

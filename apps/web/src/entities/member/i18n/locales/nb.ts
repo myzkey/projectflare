@@ -21,7 +21,7 @@ export default {
   projectRoleHelp: {
     admin: "Administrerer prosjektets innstillinger, medlemmer, statuser og integrasjoner, og eksporterer det.",
     editor: "Oppretter og redigerer oppgaver, kommentarer og wikisider.",
-    viewer: "Kan bare se.",
+    viewer: "Kan se innhold, men ikke gjøre endringer.",
   },
   you: "Du",
   role: "Rolle",

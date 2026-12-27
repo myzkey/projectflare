@@ -19,7 +19,7 @@ export default {
   period: "ช่วงเวลา",
   members: "สมาชิก",
   noDescription: "ยังไม่มีคำอธิบาย",
-  dueSoon: "ใกล้ครบกำหนด",
+  dueSoon: "งานเกินกำหนดและใกล้ครบกำหนด",
   emptyDueSoon: "ไม่มีงานที่เลยกำหนดหรือใกล้ครบกำหนด",
   flowMetrics: "ตัวชี้วัดการไหลของงาน",
   noMilestones: "ยังไม่มีไมล์สโตน",

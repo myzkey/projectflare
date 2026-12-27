@@ -8,7 +8,7 @@ export default {
   empty: "Aucun jalon pour le moment. Ajoutez-en un ci-dessous.",
   name: "Nom",
   due: "Date d’échéance",
-  tasks: "{{done}} tâches terminées sur {{total}}",
+  tasks: "Terminées : {{done}} / {{total}}",
   noTasks: "Aucune tâche",
   add: "Ajouter un jalon",
   newName: "Nouveau jalon (p. ex. Version bêta)",

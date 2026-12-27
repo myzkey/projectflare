@@ -3,7 +3,7 @@ import type { manageApiTokensJa } from "../ja";
 
 export default {
   title: "Tokens de API (Remote MCP)",
-  help: "Os tokens permitem que agentes de IA trabalhem no ProjectFlare via MCP. Um token age como você e nunca tem mais permissões do que você.",
+  help: "Os tokens permitem que agentes de IA trabalhem no ProjectFlare via MCP, em seu nome e dentro dos seus limites de acesso.",
   endpoint: "Endpoint MCP",
   name: "Nome",
   namePlaceholder: "ex.: Claude no meu notebook",
@@ -14,6 +14,9 @@ export default {
   allProjects: "Todos os projetos",
   expiresIn: "Expira em",
   days: "{{count}} dias",
+  days_zero: "{{count}} dias",
+  days_one: "{{count}} dia",
+  days_many: "{{count}} dias",
   create: "Criar token",
   createdTitle: "Novo token",
   createdHelp: "Esta é a única vez que o token é mostrado. Guarde-o em um lugar seguro.",

@@ -23,7 +23,7 @@ export default {
   releaseNotes: "Versionshinweise",
   openRelease: "Auf GitHub ansehen",
   managedByProvider: "Diese Instanz wird von ihrem Anbieter verwaltet, der sie auch aktualisiert.",
-  hookMissingTitle: "Updates brauchen zuerst eine Einstellung",
+  hookMissingTitle: "Updates einrichten",
   hookMissing:
     "Öffnen Sie im Cloudflare-Dashboard Workers & Pages → dieser Worker → Settings → Build → Deploy Hooks, erstellen Sie einen Deploy Hook (Branch main) und fügen Sie dessen URL unter Settings → Variables and Secrets als Secret DEPLOY_HOOK_URL hinzu.",
   progressTitle: "Aktualisierung auf {{tag}}",
@@ -42,7 +42,7 @@ export default {
   fromRepository: "Repository-Dateien",
   sourceUpdate: "Update",
   sourcePush: "regulärer Build",
-  requestedAt: "angefordert {{date}}",
+  requestedAt: "Angefordert {{date}}",
   finishedAt: "beendet {{date}}",
   errors: {
     update_in_progress: "Ein anderes Update läuft bereits.",

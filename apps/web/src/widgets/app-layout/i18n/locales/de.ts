@@ -14,6 +14,8 @@ export default {
   collapseSidebar: "Seitenleiste einklappen",
   expandSidebar: "Seitenleiste ausklappen",
   mainNav: "Hauptmenü",
+  appNavigation: "App-Navigation",
+  projectNavigation: "Projektnavigation",
   accountMenu: "Konto und Einstellungen",
   backToProjects: "Zurück zu den Projekten",
   switchProject: "Projekt wechseln",

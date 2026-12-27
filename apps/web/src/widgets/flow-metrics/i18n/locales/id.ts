@@ -7,7 +7,7 @@ export default {
   lastDays: "{{count}} hari",
   completed: "Selesai",
   completedHint: "Tugas yang selesai dalam periode ini",
-  leadTime: "Median waktu tunggu",
+  leadTime: "Median waktu penyelesaian",
   leadTimeHint: "Dari dibuat hingga selesai",
   cycleTime: "Median waktu siklus",
   cycleTimeHint: "Dari dimulai hingga selesai",

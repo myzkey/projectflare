@@ -14,6 +14,8 @@ export default {
   collapseSidebar: "사이드바 접기",
   expandSidebar: "사이드바 펼치기",
   mainNav: "메인 메뉴",
+  appNavigation: "앱 메뉴",
+  projectNavigation: "프로젝트 메뉴",
   accountMenu: "계정 및 설정",
   backToProjects: "프로젝트 목록으로 돌아가기",
   switchProject: "프로젝트 전환",

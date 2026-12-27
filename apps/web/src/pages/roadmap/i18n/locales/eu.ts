@@ -6,6 +6,7 @@ export default {
   expandAll: "Zabaldu denak",
   collapseAll: "Tolestu denak",
   projectCount: "{{count}} proiektu",
+  projectCount_one: "Proiektu bat",
   noProjects: "Ez dago erakusteko proiekturik.",
   truncated: "Zeregin batzuk ez dira erakusten, gehiegi daudelako.",
   unscheduled: "Datarik gabe",

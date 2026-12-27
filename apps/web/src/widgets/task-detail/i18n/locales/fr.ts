@@ -84,6 +84,6 @@ export default {
     clearStart: "Aucune date de début",
     previousMonth: "Mois précédent",
     nextMonth: "Mois suivant",
-    input: "12/25 ou 2026-12-25",
+    input: "2026-12-25",
   },
 } satisfies LocaleTranslation<typeof taskDetailJa, "fr">;

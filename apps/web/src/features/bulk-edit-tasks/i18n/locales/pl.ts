@@ -13,4 +13,7 @@ export default {
   due: "Termin",
   choose: "Zmień…",
   updated: "Zaktualizowano zadania: {{count}}",
+  updated_one: "Zaktualizowano zadania: {{count}}",
+  updated_few: "Zaktualizowano zadania: {{count}}",
+  updated_many: "Zaktualizowano zadania: {{count}}",
 } satisfies LocaleTranslation<typeof bulkEditTasksJa, "pl">;

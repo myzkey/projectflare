@@ -5,9 +5,9 @@ export default {
   title: "Innboks",
   unread: "Ulest",
   action: {
-    assigned: "tildelte deg {{task}}",
-    commented: "kommenterte {{task}}",
-    mentioned: "nevnte deg i {{task}}",
+    assigned: "{{actor}} tildelte deg {{task}}",
+    commented: "{{actor}} kommenterte {{task}}",
+    mentioned: "{{actor}} nevnte deg i {{task}}",
   },
   someone: "En automatisering",
   aTask: "en oppgave",

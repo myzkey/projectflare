@@ -3,7 +3,7 @@ import type { manageApiTokensJa } from "../ja";
 
 export default {
   title: "API 토큰(Remote MCP)",
-  help: "AI 에이전트가 MCP로 ProjectFlare를 조작하기 위한 토큰입니다. 토큰은 나로서 동작하며 내 권한을 넘지 않습니다.",
+  help: "AI 에이전트가 MCP로 ProjectFlare를 조작하기 위한 토큰입니다. 토큰은 사용자의 권한 범위 내에서 작동합니다.",
   endpoint: "MCP 엔드포인트",
   name: "이름",
   namePlaceholder: "예: Claude(내 노트북)",

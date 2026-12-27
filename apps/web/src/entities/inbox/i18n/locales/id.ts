@@ -5,9 +5,9 @@ export default {
   title: "Kotak masuk",
   unread: "Belum dibaca",
   action: {
-    assigned: "menugaskan {{task}} kepada Anda",
-    commented: "mengomentari {{task}}",
-    mentioned: "menyebut Anda di {{task}}",
+    assigned: "{{actor}} menugaskan {{task}} kepada Anda",
+    commented: "{{actor}} mengomentari {{task}}",
+    mentioned: "{{actor}} menyebut Anda di {{task}}",
   },
   someone: "Sebuah otomatisasi",
   aTask: "sebuah tugas",

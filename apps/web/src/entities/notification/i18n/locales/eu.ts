@@ -8,7 +8,7 @@ export default {
     taskCreated: "Zeregina sortu da",
     taskCreatedBody: "Sortu da: {{task}}.",
     commentAdded: "Iruzkina gehitu zaio zereginari",
-    commentAddedBody: "{{author}}(e)k iruzkina egin du: {{task}}.",
+    commentAddedBody: "Iruzkina {{task}} zereginean · {{author}}.",
     webhookTaskCreated: "Zeregina sortu da webhook bidez",
     webhookTaskCreatedBody: "{{task}} sortu da ({{source}}).",
     webhookCreatedTask: "{{source}} webhook batek zeregin bat sortu du.",

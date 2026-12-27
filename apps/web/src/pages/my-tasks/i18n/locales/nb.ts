@@ -15,10 +15,13 @@ export default {
   project: "Prosjekt",
   allProjects: "Alle prosjekter",
   count: "{{count}} oppgaver",
+  count_one: "{{count}} oppgave",
   filters: "Filtre",
   close: "Lukk",
   showResults: "Vis {{count}} oppgaver",
+  showResults_one: "Vis {{count}} oppgave",
   tasksUnit: "oppgaver",
+  tasksUnit_one: "oppgave",
   summary: "Status nå",
   kpi: {
     overdue: "Forsinket",

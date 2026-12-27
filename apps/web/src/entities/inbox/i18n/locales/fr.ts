@@ -5,9 +5,9 @@ export default {
   title: "Boîte de réception",
   unread: "Non lus",
   action: {
-    assigned: "vous a assigné {{task}}",
-    commented: "a commenté {{task}}",
-    mentioned: "vous a mentionné dans {{task}}",
+    assigned: "{{actor}} vous a assigné {{task}}",
+    commented: "{{actor}} a commenté {{task}}",
+    mentioned: "{{actor}} vous a mentionné dans {{task}}",
   },
   someone: "Une automatisation",
   aTask: "une tâche",

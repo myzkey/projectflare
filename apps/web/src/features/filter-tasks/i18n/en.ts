@@ -41,5 +41,6 @@ export const filterTasksEn = {
   reset: "Reset",
   close: "Close",
   showResults: "Show {{count}} tasks",
+  showResults_one: "Show {{count}} task",
   current: "{{label}}: {{value}}",
 } as const satisfies TranslationOf<typeof filterTasksJa>;

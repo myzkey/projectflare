@@ -5,9 +5,9 @@ export default {
   title: "Caixa de entrada",
   unread: "Não lidas",
   action: {
-    assigned: "atribuiu {{task}} a você",
-    commented: "comentou em {{task}}",
-    mentioned: "mencionou você em {{task}}",
+    assigned: "{{actor}} atribuiu {{task}} a você",
+    commented: "{{actor}} comentou em {{task}}",
+    mentioned: "{{actor}} mencionou você em {{task}}",
   },
   someone: "Uma automação",
   aTask: "uma tarefa",

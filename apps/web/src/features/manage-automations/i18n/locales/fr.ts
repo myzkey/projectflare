@@ -32,7 +32,7 @@ export default {
   toStatus: "Vers",
   anyStatus: "N’importe lequel",
   watchedField: "Champ modifié",
-  conditions: "Conditions (facultatif)",
+  conditions: "Conditions (facultatives)",
   noConditions: "Aucune condition : s’applique à toutes les tâches.",
   addCondition: "Ajouter une condition",
   conditionField: "Champ",

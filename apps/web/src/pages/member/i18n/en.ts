@@ -11,6 +11,7 @@ export const memberPageEn = {
   viaWorkspace: "As an organization {{role}}, they are an admin of every project.",
   noProjects: "Not in any project.",
   openTasks: "{{count}} open tasks assigned",
+  openTasks_one: "{{count}} open task assigned",
   showTasks: "Show their tasks",
   open: "Open",
   notFound: "This person is not a member of the organization.",

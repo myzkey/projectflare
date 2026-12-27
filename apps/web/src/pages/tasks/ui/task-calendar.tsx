@@ -63,7 +63,8 @@ export function TaskCalendar(props: {
   const byDay = tasksByDay(props.tasks);
   const undated = props.tasks.length - [...byDay.values()].reduce((sum, tasks) => sum + tasks.length, 0);
   const shownKeys = new Set(days.map(dayKey));
-  const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, options);
+  const format = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale === "pseudo" ? "en" : locale, { ...options, calendar: "gregory" });
   const title = week
     ? format({ year: "numeric", month: "short", day: "numeric" }).formatRange(week, days[6] as Date)
     : format({ year: "numeric", month: "long" }).format(month);

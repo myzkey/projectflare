@@ -13,4 +13,5 @@ export default {
   due: "Forfallsdato",
   choose: "Endre…",
   updated: "Oppdaterte {{count}} oppgaver",
+  updated_one: "Oppdaterte {{count}} oppgave",
 } satisfies LocaleTranslation<typeof bulkEditTasksJa, "nb">;

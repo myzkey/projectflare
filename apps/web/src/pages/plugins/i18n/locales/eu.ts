@@ -18,10 +18,10 @@ export default {
   noRouteResult: "Exekutatu pluginaren bide bat erantzuna ikuskatzeko.",
   capabilities: "Baimenak",
   hookCount: "{{count}} hook",
-  hookCount_one: "Hook {{count}}",
+  hookCount_one: "Hook bat",
   routeCount: "{{count}} bide",
-  routeCount_one: "Bide {{count}}",
+  routeCount_one: "Bide bat",
   storageCount: "{{count}} biltegiratze",
-  storageCount_one: "Biltegiratze {{count}}",
+  storageCount_one: "Biltegiratze bat",
   noneInstalled: "Instalatzen dituzun pluginak hemen agertzen dira.",
 } satisfies LocaleTranslation<typeof pluginsJa, "eu">;

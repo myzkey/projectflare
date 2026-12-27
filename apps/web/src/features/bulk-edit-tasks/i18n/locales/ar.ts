@@ -13,4 +13,9 @@ export default {
   due: "تاريخ الاستحقاق",
   choose: "تغيير…",
   updated: "تم تحديث المهام: {{count}}",
+  updated_zero: "تم تحديث المهام: {{count}}",
+  updated_one: "تم تحديث المهام: {{count}}",
+  updated_two: "تم تحديث المهام: {{count}}",
+  updated_few: "تم تحديث المهام: {{count}}",
+  updated_many: "تم تحديث المهام: {{count}}",
 } satisfies LocaleTranslation<typeof bulkEditTasksJa, "ar">;

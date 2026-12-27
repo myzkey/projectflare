@@ -16,7 +16,7 @@ export default {
   showUndated: "Mostrar sem datas",
   undated: "Sem datas",
   empty: "Nenhuma tarefa com datas ainda. Defina uma data de início ou um prazo para ver uma tarefa aqui.",
-  datedCount: "{{dated}} de {{total}} com datas",
+  datedCount: "Agendadas: {{dated}} / {{total}}",
   dragHint: "Arraste uma barra para movê-la, ou as bordas para alterar a data de início ou o prazo.",
   dependencies: "Dependências",
   columns: {

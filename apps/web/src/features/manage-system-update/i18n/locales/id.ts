@@ -23,7 +23,7 @@ export default {
   releaseNotes: "Catatan rilis",
   openRelease: "Lihat di GitHub",
   managedByProvider: "Instans ini dikelola oleh penyedianya, yang juga memperbaruinya.",
-  hookMissingTitle: "Pembaruan memerlukan satu pengaturan dulu",
+  hookMissingTitle: "Siapkan pembaruan",
   hookMissing:
     "Di dasbor Cloudflare, buka Workers & Pages → Worker ini → Settings → Build → Deploy Hooks, buat deploy hook (branch main), lalu tambahkan URL-nya di Settings → Variables and Secrets sebagai secret DEPLOY_HOOK_URL.",
   progressTitle: "Memperbarui ke {{tag}}",
@@ -42,7 +42,7 @@ export default {
   fromRepository: "file repositori",
   sourceUpdate: "pembaruan",
   sourcePush: "build biasa",
-  requestedAt: "diminta {{date}}",
+  requestedAt: "Diminta {{date}}",
   finishedAt: "selesai {{date}}",
   errors: {
     update_in_progress: "Pembaruan lain sedang berlangsung.",

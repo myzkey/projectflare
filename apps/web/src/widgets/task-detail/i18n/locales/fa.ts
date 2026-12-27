@@ -68,7 +68,7 @@ export default {
   recurrenceSummary: "از وظیفهٔ تکراری: {{name}}",
   recurrenceNoTemplate: "(الگو حذف شده است)",
   subtasksProgress: "{{done}} از {{total}} انجام شد",
-  overdueCount: "{{count}} دیرکرده",
+  overdueCount: "{{count}} با سررسید گذشته",
   add: "افزودن",
   addDescription: "توضیح",
   addSubtaskShort: "زیروظیفه",
@@ -83,6 +83,6 @@ export default {
     clearStart: "بدون تاریخ شروع",
     previousMonth: "ماه قبل",
     nextMonth: "ماه بعد",
-    input: "12/25 یا 2026-12-25",
+    input: "2026-12-25",
   },
 } satisfies LocaleTranslation<typeof taskDetailJa, "fa">;

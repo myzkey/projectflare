@@ -11,6 +11,7 @@ export default {
   viaWorkspace: "به‌عنوان {{role}} سازمان، مدیر همهٔ پروژه‌هاست.",
   noProjects: "در هیچ پروژه‌ای نیست.",
   openTasks: "{{count}} وظیفهٔ باز واگذارشده",
+  openTasks_one: "{{count}} وظیفهٔ باز واگذارشده",
   showTasks: "نمایش وظیفه‌هایش",
   open: "باز کردن",
   notFound: "این شخص عضو سازمان نیست.",

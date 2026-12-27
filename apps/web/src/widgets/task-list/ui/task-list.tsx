@@ -201,7 +201,7 @@ export function TaskList(props: {
                   card={false}
                   title={at ? formatDate(utc(at), locale) : undefined}
                 >
-                  {at ? formatShortDate(localDayKey(utc(at))) : <TablePlaceholder />}
+                  {at ? formatShortDate(localDayKey(utc(at)), locale) : <TablePlaceholder />}
                 </TableCell>
               ))}
             </TableRow>

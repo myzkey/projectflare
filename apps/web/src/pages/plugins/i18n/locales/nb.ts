@@ -4,6 +4,7 @@ import type { pluginsJa } from "../ja";
 export default {
   catalog: "Katalog over programtillegg",
   availableCount: "{{count}} tilgjengelige",
+  availableCount_one: "{{count}} tilgjengelig",
   installedPlugins: "Installerte programtillegg",
   enabledCount: "{{count}} aktivert",
   installed: "Installert",

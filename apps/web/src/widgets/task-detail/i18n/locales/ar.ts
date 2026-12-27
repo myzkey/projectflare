@@ -24,8 +24,8 @@ export default {
   activity: "النشاط",
   activityEmpty: "لا توجد تعليقات أو تغييرات بعد.",
   historyEmpty: "لا توجد تغييرات بعد.",
-  createdSummary: "أنشأ المهمة",
-  changedSummary: "غيّر {{fields}}",
+  createdSummary: "· تم إنشاء المهمة",
+  changedSummary: "· التغييرات: {{fields}}",
   times: " ({{count}} مرة)",
   times_zero: " (ولا مرة)",
   times_one: " (مرة واحدة)",
@@ -87,6 +87,6 @@ export default {
     clearStart: "بلا تاريخ بدء",
     previousMonth: "الشهر السابق",
     nextMonth: "الشهر التالي",
-    input: "12/25 أو 2026-12-25",
+    input: "2026-12-25",
   },
 } satisfies LocaleTranslation<typeof taskDetailJa, "ar">;

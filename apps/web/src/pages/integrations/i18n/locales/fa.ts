@@ -40,9 +40,9 @@ export default {
   deleteEndpointConfirm: "نقطهٔ پایانی «{{name}}» حذف شود؟ توکن آن بلافاصله از کار می‌افتد.",
   deleteChannel: "حذف کانال",
   deleteChannelConfirm: "کانال «{{name}}» حذف شود؟",
-  deleteRepository: "آزاد کردن مخزن",
+  deleteRepository: "قطع اتصال مخزن",
   deleteRepositoryConfirm:
-    "{{name}} از این سازمان آزاد شود؟ Webhookهای آن دیگر پروژه را تغییر نمی‌دهند و سازمان دیگری می‌تواند آن را متصل کند.",
+    "اتصال مخزن {{name}} به این سازمان قطع شود؟ Webhookهای آن دیگر پروژه را تغییر نمی‌دهند و سازمان دیگری می‌تواند آن را متصل کند.",
   organizationWebhook: "Webhook سازمان",
   organizationWebhookHelp:
     "این URL و secret را در Webhook مخزن GitHub (یا سازمان GitHub) با content type برابر application/json وارد کنید. رویدادهای ارسالی به آن فقط مخزن‌های این سازمان را تغییر می‌دهند.",

@@ -8,7 +8,7 @@ export const manageMilestonesEn = {
   empty: "No milestones yet. Add one below.",
   name: "Name",
   due: "Due date",
-  tasks: "{{done}} of {{total}} tasks done",
+  tasks: "Completed: {{done}} / {{total}}",
   noTasks: "No tasks",
   add: "Add milestone",
   newName: "New milestone (e.g. Beta release)",

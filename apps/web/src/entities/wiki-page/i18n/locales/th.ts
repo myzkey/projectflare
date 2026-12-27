@@ -42,7 +42,7 @@ export default {
   editing: "กำลังแก้ไข",
   pagesUnder: "หน้าภายใต้ {{title}}",
   breadcrumb: "ตำแหน่งของหน้า",
-  parentPage: "หน้าหลัก",
+  parentPage: "หน้าระดับบน",
   topLevel: "ไม่มี (ระดับบนสุด)",
   parentHint: "ตำแหน่งของหน้านี้ในวิกิ คุณสามารถลากในรายการหน้าได้เช่นกัน",
   moveToTop: "วางที่นี่เพื่อย้ายไประดับบนสุด",

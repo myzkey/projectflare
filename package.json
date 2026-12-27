@@ -26,11 +26,15 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "check": "pnpm typecheck && pnpm lint && pnpm test",
+    "check": "pnpm typecheck && pnpm lint && pnpm i18n:validate --strict && pnpm test",
     "licenses:notices": "node scripts/licenses/notices.ts",
-    "licenses:check": "node scripts/licenses/notices.ts --check"
+    "licenses:check": "node scripts/licenses/notices.ts --check",
+    "i18n:validate": "node scripts/i18n/validate.ts"
   },
   "dependencies": {
+    "@formatjs/intl-datetimeformat": "^9.0.1",
+    "@formatjs/intl-pluralrules": "^8.0.0",
+    "@formatjs/intl-relativetimeformat": "^13.0.7",
     "@lexical/code": "^0.54.0",
     "@lexical/link": "^0.54.0",
     "@lexical/list": "^0.54.0",
@@ -61,6 +65,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "husky": "^9.1.7",
     "jsdom": "^31.0.1",
+    "oxc-parser": "^0.164.0",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
     "tailwindcss": "^4.3.5",

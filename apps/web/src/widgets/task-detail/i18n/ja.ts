@@ -79,6 +79,6 @@ export const taskDetailJa = {
     clearStart: "開始日をなくす",
     previousMonth: "前の月",
     nextMonth: "次の月",
-    input: "12/25 または 2026-12-25",
+    input: "2026-12-25",
   },
 } as const;

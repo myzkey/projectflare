@@ -23,6 +23,8 @@ export default {
   showResults_one: "Afficher {{count}} tâche",
   showResults_many: "Afficher {{count}} tâches",
   tasksUnit: "tâches",
+  tasksUnit_many: "tâches",
+  tasksUnit_one: "tâche",
   summary: "Où en sont les choses",
   kpi: {
     overdue: "En retard",

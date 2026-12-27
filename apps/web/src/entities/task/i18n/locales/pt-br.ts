@@ -26,6 +26,7 @@ export default {
   dueSoonHint: "Tarefas com prazo nos próximos {{days}} dias",
   tasks: "Tarefas",
   count: "{{count}} tarefas",
+  count_zero: "{{count}} tarefas",
   count_one: "{{count}} tarefa",
   count_many: "{{count}} tarefas",
   field: {
@@ -52,6 +53,9 @@ export default {
   newCategoryName: "Nome da nova categoria",
   subtasks: "Subtarefas",
   showSubtasks: "Mostrar {{count}} subtarefas",
+  showSubtasks_zero: "Mostrar {{count}} subtarefas",
+  showSubtasks_one: "Mostrar {{count}} subtarefa",
+  showSubtasks_many: "Mostrar {{count}} subtarefas",
   hideSubtasks: "Ocultar subtarefas",
   resizeTitle: "Redimensionar a coluna do título (clique duplo para redefinir)",
 } satisfies LocaleTranslation<typeof taskJa, "pt-BR">;

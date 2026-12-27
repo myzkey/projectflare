@@ -1,6 +1,6 @@
 export const manageApiTokensJa = {
   title: "API トークン（Remote MCP）",
-  help: "AI エージェントが MCP で ProjectFlare を操作するためのトークンです。トークンはあなたとして動作し、あなたの権限を超えることはありません。",
+  help: "AI エージェントが MCP 経由で ProjectFlare を操作するためのトークンです。トークンはあなたの権限の範囲内で動作します。",
   endpoint: "MCP エンドポイント",
   name: "名前",
   namePlaceholder: "例: Claude（自分の PC）",

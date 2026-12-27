@@ -55,6 +55,11 @@ export default {
   newCategoryName: "اسم الفئة الجديدة",
   subtasks: "المهام الفرعية",
   showSubtasks: "عرض المهام الفرعية ({{count}})",
+  showSubtasks_zero: "عرض المهام الفرعية ({{count}})",
+  showSubtasks_one: "عرض المهام الفرعية ({{count}})",
+  showSubtasks_two: "عرض المهام الفرعية ({{count}})",
+  showSubtasks_few: "عرض المهام الفرعية ({{count}})",
+  showSubtasks_many: "عرض المهام الفرعية ({{count}})",
   hideSubtasks: "إخفاء المهام الفرعية",
   resizeTitle: "تغيير عرض عمود العنوان (انقر نقرًا مزدوجًا لإعادة الضبط)",
 } satisfies LocaleTranslation<typeof taskJa, "ar">;

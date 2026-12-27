@@ -3,11 +3,13 @@ import type { manageCategoriesJa } from "./ja";
 
 export const manageCategoriesEn = {
   title: "Categories",
-  description: "Kinds of work, such as design, build or docs. A task's form and its details pick one from here.",
+  description:
+    "Organize tasks by type of work, such as design, development or documentation. Choose a category when creating or editing a task.",
   empty: "No categories yet. Add one below.",
   name: "Name",
   color: "Color",
   tasks: "{{count}} tasks",
+  tasks_one: "{{count}} task",
   noTasks: "No tasks",
   add: "Add category",
   newName: "New category (e.g. Design)",

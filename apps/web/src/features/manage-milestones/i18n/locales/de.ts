@@ -8,7 +8,7 @@ export default {
   empty: "Noch keine Meilensteine. Fügen Sie unten einen hinzu.",
   name: "Name",
   due: "Fälligkeitsdatum",
-  tasks: "{{done}} von {{total}} Aufgaben erledigt",
+  tasks: "Erledigt: {{done}} / {{total}}",
   noTasks: "Keine Aufgaben",
   add: "Meilenstein hinzufügen",
   newName: "Neuer Meilenstein (z. B. Beta-Release)",

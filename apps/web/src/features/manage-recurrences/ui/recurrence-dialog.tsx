@@ -19,6 +19,7 @@ import { ApiError, type Recurrence, type RecurrenceRule } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { manageRecurrencesNs } from "../i18n";
+import { recurrenceOrdinal } from "../i18n/ordinal-forms";
 import {
   browserTimeZone,
   formatOccurrence,
@@ -187,6 +188,7 @@ export function RecurrenceDialog(props: { projectId: string; recurrence: Recurre
                 : draft.freq === "weekly"
                   ? "form.intervalWeekly"
                   : "form.intervalMonthly",
+              { count: Math.max(1, Math.round(draft.interval) || 1) },
             )}
           >
             <Input
@@ -249,10 +251,10 @@ export function RecurrenceDialog(props: { projectId: string; recurrence: Recurre
                   >
                     {([1, 2, 3, 4] as const).map((week) => (
                       <option key={week} value={week}>
-                        {t("form.nth", { n: week })}
+                        {t("form.nth", { n: recurrenceOrdinal(week, draft.weekday, locale) ?? week })}
                       </option>
                     ))}
-                    <option value={-1}>{t("form.last")}</option>
+                    <option value={-1}>{recurrenceOrdinal(-1, draft.weekday, locale) ?? t("form.last")}</option>
                   </Select>
                 </Field>
                 <Field label={t("form.weekday")}>

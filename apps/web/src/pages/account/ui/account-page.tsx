@@ -94,7 +94,6 @@ function Memberships() {
             <PersonRow
               key={project.id}
               name={project.name}
-              detail={t("projects")}
               badges={project.my_role && <Badge>{memberT(`projectRole.${project.my_role}`)}</Badge>}
               actions={
                 <Button

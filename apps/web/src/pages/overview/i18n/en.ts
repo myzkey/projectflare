@@ -4,6 +4,7 @@ import type { overviewJa } from "./ja";
 export const overviewEn = {
   overdue: "Overdue",
   daysLeft: "{{date}} · {{count}} days left",
+  daysLeft_one: "{{date}} · {{count}} day left",
   dueToday: "{{date}} · today",
   milestones: "Milestones",
   openMilestoneTasks: "Show its tasks",
@@ -19,11 +20,11 @@ export const overviewEn = {
   period: "Dates",
   members: "Members",
   noDescription: "No description yet.",
-  dueSoon: "Due soon",
+  dueSoon: "Overdue and due soon",
   emptyDueSoon: "Nothing overdue or due soon.",
   flowMetrics: "Flow metrics",
   noMilestones: "No milestones yet.",
-  noMilestonesHint: "Make releases and other points milestones to see how far they are here.",
+  noMilestonesHint: "Add milestones for releases and other key dates to track progress.",
   setMilestones: "Set milestones",
   editLayout: "Edit layout",
   arrangeHelp:

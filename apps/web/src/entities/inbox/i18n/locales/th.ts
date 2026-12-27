@@ -5,9 +5,9 @@ export default {
   title: "กล่องข้อความ",
   unread: "ยังไม่ได้อ่าน",
   action: {
-    assigned: "มอบหมาย {{task}} ให้คุณ",
-    commented: "แสดงความคิดเห็นใน {{task}}",
-    mentioned: "กล่าวถึงคุณใน {{task}}",
+    assigned: "{{actor}} มอบหมาย {{task}} ให้คุณ",
+    commented: "{{actor}} แสดงความคิดเห็นใน {{task}}",
+    mentioned: "{{actor}} กล่าวถึงคุณใน {{task}}",
   },
   someone: "ระบบอัตโนมัติ",
   aTask: "งาน",

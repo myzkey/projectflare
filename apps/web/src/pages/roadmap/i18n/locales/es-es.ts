@@ -6,6 +6,8 @@ export default {
   expandAll: "Expandir todo",
   collapseAll: "Contraer todo",
   projectCount: "{{count}} proyectos",
+  projectCount_one: "{{count}} proyecto",
+  projectCount_many: "{{count}} proyectos",
   noProjects: "No hay proyectos para mostrar.",
   truncated: "Algunas tareas no se muestran porque hay demasiadas.",
   unscheduled: "Sin fechas",
