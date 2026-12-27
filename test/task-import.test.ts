@@ -131,6 +131,40 @@ describe.each(testDialects)("importing tasks on %s", (dialect) => {
     expect(done?.completed_at).toBeTruthy();
   });
 
+  it("sends every imported task's follow-up work on together, and keeps it for the cron when that fails", async () => {
+    const batches: unknown[][] = [];
+    let failing = false;
+    const queue = {
+      send: async () => {
+        throw new Error("sent one by one");
+      },
+      sendBatch: async (messages: { body: unknown }[]) => {
+        if (failing) throw new Error("queue down");
+        batches.push(messages.map((message) => message.body));
+      },
+    };
+    env = { ...env, PROJECTFLARE_QUEUE: queue as never };
+    const rows = Array.from({ length: 3 }, (_, index) => ({ line: index + 2, title: `Task ${index + 1}` }));
+    expect((await send(rows)).status).toBe(200);
+    const outbox = () =>
+      db.all<{ id: string; dispatched_at: string | null; attempts: number }>(
+        "SELECT id, dispatched_at, attempts FROM outbox_messages ORDER BY created_at, id",
+      );
+    // One batch, one message per task, every row marked sent.
+    expect(batches).toHaveLength(1);
+    expect(batches[0]).toHaveLength(3);
+    const sent = await outbox();
+    expect(sent).toHaveLength(3);
+    expect(new Set(batches[0].map((body: any) => body.id))).toEqual(new Set(sent.map((row) => row.id)));
+    expect(sent.every((row) => row.dispatched_at)).toBe(true);
+
+    failing = true;
+    expect((await api("POST", "/api/projects/prj_i/tasks/import", { importId: "import_0002", rows })).status).toBe(200);
+    const kept = (await outbox()).filter((row) => !sent.some((done) => done.id === row.id));
+    expect(kept).toHaveLength(3);
+    for (const row of kept) expect([row.dispatched_at, Number(row.attempts)]).toEqual([null, 1]);
+  });
+
   it("refuses rows with a tag, or a new category or milestone name, past its limit", async () => {
     const checked = await send([
       { line: 2, title: "Tag", tags: `ok, ${"t".repeat(51)}` },

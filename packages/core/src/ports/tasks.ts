@@ -136,6 +136,26 @@ export type TaskRepository = {
   updateStatus(projectId: string, statusId: string, patch: TaskStatusUpdatePatch): Promise<void>;
 };
 
+/** One task's change in a write of several: the fields that change, their events, and the version it was read at. */
+export type TaskBatchWrite = {
+  id: string;
+  patch: Partial<TaskUpdatePatch> & { updatedAt: string };
+  events: TaskEvent[];
+  version: number;
+};
+
+/** Several tasks of one project, read and written at once (a bulk change). */
+export type BulkTaskRepository = {
+  /** The tasks with these ids that exist, whole (as findById gives each), in any order. */
+  findByIds(ids: string[]): Promise<Task[]>;
+  /**
+   * Writes every change with its events and its follow-up record, all or nothing (one batch / transaction), only if
+   * every task is still at its `version` and, with `guard.treeVersion`, the project's task tree is still at it (it
+   * is raised once). False when any of them moved on: nothing is written.
+   */
+  updateMany(writes: TaskBatchWrite[], guard: { projectId: string; treeVersion?: number }): Promise<boolean>;
+};
+
 /** What a task write did: written, or not, and why (nothing is written then). */
 export type TaskCreateResult = { ok: true } | { ok: false; reason: "limit" | "tree_moved" };
 

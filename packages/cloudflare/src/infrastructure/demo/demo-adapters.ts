@@ -78,15 +78,13 @@ export const demoTaskRepository = unstored<TaskRepository>({
 /** An import's tasks, written all at once: nothing is written. */
 export const demoTaskWriter = { createMany: async () => ({ ok: true }) as const };
 
-export const demoTaskReferences: TaskReferences & { projectsOfTasks(taskIds: string[]): Promise<Map<string, string>> } =
-  {
-    projectOfTask: async () => null,
-    projectsOfTasks: async () => new Map<string, string>(),
-    categories: async () => [],
-    milestones: async () => [],
-    categoryIdByName: async () => null,
-    milestoneIdByName: async () => null,
-  };
+export const demoTaskReferences: TaskReferences = {
+  projectOfTask: async () => null,
+  categories: async () => [],
+  milestones: async () => [],
+  categoryIdByName: async () => null,
+  milestoneIdByName: async () => null,
+};
 
 export const demoProjectRepository = unstored<ProjectRepository>({
   listUserWorkspaces: async () => [],

@@ -37,6 +37,7 @@ import {
   type TaskStatusDefinition,
 } from "../../domain/task";
 import type {
+  BulkTaskRepository,
   ProjectTaskFigures,
   TaskCreateInput,
   TaskUpdateInput,
@@ -433,23 +434,72 @@ async function tryUpdateTask(
 ): Promise<{ task: Task; events: TaskEvent[] } | null> {
   const taskId = existing.id;
   const statuses = await listTaskStatusesUseCase(existing.projectId, ports);
+  const hasParentUpdate = Object.hasOwn(input, "parentTaskId");
+  // Read before the tasks it checks: the write applies only if no other tree change came in between.
+  const treeVersion = parentChangeOf(existing, input) ? await ports.tasks.treeVersion(existing.projectId) : undefined;
+  const projectTasks = hasParentUpdate ? await ports.tasks.listByProjectId(existing.projectId) : null;
+  const plan = await planTaskUpdate(existing, input, ports, context, {
+    statuses,
+    projectTasks,
+    ownedId: (kind, value) => ownedTaxonomyId(kind, value, existing.projectId, ports),
+    named,
+  });
+  // Nothing changes: nothing is written (no new version, no event).
+  if (!plan) return { task: existing, events: [] };
+  const written = await ports.tasks.update(taskId, plan.patch, plan.events, {
+    version: versionOf(existing),
+    treeVersion,
+  });
+  if (!written) return null;
 
+  const updated = await ports.tasks.findById(taskId);
+  if (!updated) throw new ApplicationError("task_not_found", 404);
+  return { task: updated, events: plan.events };
+}
+
+/** The new parent an update gives the task, when it gives it another one than it has. */
+function parentChangeOf(existing: Task, input: CheckedTaskUpdate) {
+  return Object.hasOwn(input, "parentTaskId") && normalizeParentTaskId(input.parentTaskId) !== existing.parentTaskId;
+}
+
+/** What checking an update needs besides the task: read once for one task, or once for all of a bulk change. */
+type TaskUpdateLookups = {
+  statuses: TaskStatusDefinition[];
+  /** The project's tasks, given when the update sets a parent (it is checked against them). */
+  projectTasks: Task[] | null;
+  /** A category or milestone id from the update, once checked to be the project's (404 otherwise). */
+  ownedId(kind: "category" | "milestone", value: string | null | undefined): Promise<string | null>;
+  named: ReturnType<typeof lookedUpOnce>;
+};
+
+/**
+ * Every rule of a task update, applied to `existing` as read: the fields that really change (the patch to write,
+ * with `updatedAt`) and one event each. Null when nothing changes. Throws the update's 400 / 404 when a check fails.
+ */
+async function planTaskUpdate(
+  existing: Task,
+  input: CheckedTaskUpdate,
+  ports: TaskUseCasePorts,
+  context: ChangeContext,
+  lookups: TaskUpdateLookups,
+): Promise<{
+  patch: Partial<TaskUpdatePatch> & { updatedAt: string };
+  events: TaskEvent[];
+  next: TaskUpdatePatch;
+} | null> {
+  const { statuses, named } = lookups;
   const hasParentUpdate = Object.hasOwn(input, "parentTaskId");
   const hasAssigneeUpdate = Object.hasOwn(input, "assigneeUserId");
   const parentTaskId = hasParentUpdate ? normalizeParentTaskId(input.parentTaskId) : existing.parentTaskId;
   const hasCategoryUpdate = Object.hasOwn(input, "categoryId");
   const hasMilestoneUpdate = Object.hasOwn(input, "milestoneId");
   const hasTagsUpdate = Object.hasOwn(input, "tags");
-  const parentChanges = hasParentUpdate && parentTaskId !== existing.parentTaskId;
-  // Read before the tasks it checks: the write applies only if no other tree change came in between.
-  const treeVersion = parentChanges ? await ports.tasks.treeVersion(existing.projectId) : undefined;
   if (hasParentUpdate) {
-    const projectTasks = await ports.tasks.listByProjectId(existing.projectId);
     validateTaskParent({
-      taskId,
+      taskId: existing.id,
       projectId: existing.projectId,
       parentTaskId,
-      projectTasks,
+      projectTasks: lookups.projectTasks ?? [],
     });
   }
 
@@ -473,12 +523,8 @@ async function tryUpdateTask(
     dueOn: input.dueOn === undefined ? existing.dueOn : input.dueOn || null,
     progress: clampProgress(progress),
     parentTaskId,
-    categoryId: hasCategoryUpdate
-      ? await ownedTaxonomyId("category", input.categoryId, existing.projectId, ports)
-      : existing.categoryId,
-    milestoneId: hasMilestoneUpdate
-      ? await ownedTaxonomyId("milestone", input.milestoneId, existing.projectId, ports)
-      : existing.milestoneId,
+    categoryId: hasCategoryUpdate ? await lookups.ownedId("category", input.categoryId) : existing.categoryId,
+    milestoneId: hasMilestoneUpdate ? await lookups.ownedId("milestone", input.milestoneId) : existing.milestoneId,
     tags: hasTagsUpdate ? normalizeTags(input.tags) : existing.tags,
   };
   // A date this update moves must keep the start on or before the due date, the other one as the task has it.
@@ -489,8 +535,7 @@ async function tryUpdateTask(
   if (named.categoryId) next.categoryId = await named.categoryId(existing.projectId);
   if (named.milestoneId) next.milestoneId = await named.milestoneId(existing.projectId);
   const changes = taskChanges(existing, next);
-  // Nothing changes: nothing is written (no new version, no event).
-  if (!changes.length) return { task: existing, events: [] };
+  if (!changes.length) return null;
   // Only what changes: a field this update does not touch keeps whatever another write gave it.
   const patch: Partial<TaskUpdatePatch> = Object.fromEntries(changes.map((change) => [change.key, next[change.key]]));
   const now = ports.clock.now();
@@ -499,15 +544,97 @@ async function tryUpdateTask(
     else if (isDoneStatus(existing.status)) patch.completedAt = null;
   }
   const events = taskEventsFor(existing, changes, context, now, () => ports.ids.create());
-  const written = await ports.tasks.update(taskId, { ...patch, updatedAt: now }, events, {
-    version: versionOf(existing),
-    treeVersion,
-  });
-  if (!written) return null;
+  return { patch: { ...patch, updatedAt: now }, events, next };
+}
 
-  const updated = await ports.tasks.findById(taskId);
-  if (!updated) throw new ApplicationError("task_not_found", 404);
-  return { task: updated, events };
+/**
+ * One update applied to several tasks of a project (a bulk change; `tasks` as read, in order, each the project's),
+ * with every rule of a task update for each, as if they were changed one after another in that order. Their
+ * statuses, the category and milestone given and the project's tree are read once; the changes, their events and
+ * their follow-up records are written together, all or nothing. A task that another write changed in between makes
+ * the whole change start again on the latest tasks (as one task's update does); after `maxWriteAttempts` it is
+ * 409 task_version_conflict with that task, nothing written. A category or milestone given by name is found or
+ * made once, only when every task has passed its checks. Returns the tasks as they are now, in order, and the
+ * events of each task that changed.
+ */
+export async function updateTasksWithHistoryUseCase(
+  projectId: string,
+  tasks: Task[],
+  sent: TaskUpdateInput,
+  ports: TaskUseCasePorts & { bulk: BulkTaskRepository },
+  context: ChangeContext,
+  namedReferences?: NamedTaskReferences,
+): Promise<{ tasks: Task[]; events: TaskEvent[][] }> {
+  const input = checkTaskValues(sent);
+  const taskIds = tasks.map((task) => task.id);
+  const statuses = await listTaskStatusesUseCase(projectId, ports);
+  // The update is the same for every task: an id it gives is checked once.
+  const owned = new Map<string, Promise<string | null>>();
+  const ownedId = (kind: "category" | "milestone", value: string | null | undefined) => {
+    if (!owned.has(kind)) owned.set(kind, ownedTaxonomyId(kind, value, projectId, ports));
+    return owned.get(kind) as Promise<string | null>;
+  };
+  const named = lookedUpOnce(namedReferences);
+  const byName = Boolean(named.categoryId || named.milestoneId);
+  let current = tasks;
+  for (let attempt = 1; ; attempt++) {
+    const parentChanges = current.some((task) => parentChangeOf(task, input));
+    const treeVersion = parentChanges ? await ports.tasks.treeVersion(projectId) : undefined;
+    const projectTasks = Object.hasOwn(input, "parentTaskId") ? await ports.tasks.listByProjectId(projectId) : null;
+    /** Each task checked in turn against the tree as the ones before it leave it. */
+    const plan = async (lookupsNamed: ReturnType<typeof lookedUpOnce>) => {
+      let tree = projectTasks;
+      const plans = [];
+      for (const task of current) {
+        const planned = await planTaskUpdate(task, input, ports, context, {
+          statuses,
+          projectTasks: tree,
+          ownedId,
+          named: lookupsNamed,
+        });
+        if (planned && tree && planned.next.parentTaskId !== task.parentTaskId) {
+          tree = tree.map((item) =>
+            item.id === task.id ? { ...item, parentTaskId: planned.next.parentTaskId } : item,
+          );
+        }
+        plans.push(planned);
+      }
+      return plans;
+    };
+    // By name: every task is checked first, so a refused one leaves no new category or milestone behind.
+    if (byName) await plan({ categoryId: undefined, milestoneId: undefined });
+    const plans = await plan(named);
+    const writes = plans.flatMap((planned, index) =>
+      planned
+        ? [{ id: current[index].id, patch: planned.patch, events: planned.events, version: versionOf(current[index]) }]
+        : [],
+    );
+    if (!writes.length) return { tasks: current, events: [] };
+    if (await ports.bulk.updateMany(writes, { projectId, treeVersion })) {
+      const updated = new Map((await ports.bulk.findByIds(taskIds)).map((task) => [task.id, task]));
+      return {
+        tasks: current.map((task) => updated.get(task.id) ?? task),
+        events: writes.map((write) => write.events),
+      };
+    }
+    // Someone wrote in between: the latest tasks, still the project's.
+    const latest = await projectTasksByIds(projectId, taskIds, ports.bulk);
+    if (attempt >= maxWriteAttempts) {
+      const moved = latest.find((task, index) => versionOf(task) !== versionOf(current[index])) ?? latest[0];
+      throw versionConflict(moved);
+    }
+    current = latest;
+  }
+}
+
+/** The tasks with these ids, in that order: 404 task_not_found when one is missing or not the project's. */
+export async function projectTasksByIds(projectId: string, taskIds: string[], tasks: BulkTaskRepository) {
+  const found = new Map((await tasks.findByIds(taskIds)).map((task) => [task.id, task]));
+  return taskIds.map((id) => {
+    const task = found.get(id);
+    if (!task || task.projectId !== projectId) throw new ApplicationError("task_not_found", 404);
+    return task;
+  });
 }
 
 /** A status of the project, by id; none given picks the first. A status the project does not have is refused. */

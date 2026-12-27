@@ -23,7 +23,7 @@ import type {
 } from "@projectflare/core/ports/github-sync";
 import type { Clock } from "@projectflare/core/ports/clock";
 import type { EmailSignInPorts } from "@projectflare/core/ports/sign-in";
-import type { BulkTaskUpdatePorts, TaskUpdateRequest } from "@projectflare/core/ports/task-flow";
+import type { BulkTaskUpdatePorts, TaskFlowPorts, TaskUpdateRequest } from "@projectflare/core/ports/task-flow";
 import type { Task } from "@projectflare/core/domain/task";
 import type { TaskCollaborationRepository } from "@projectflare/core/ports/task-collaboration";
 import type { TaskHistoryRepository } from "@projectflare/core/ports/task-history";
@@ -87,7 +87,10 @@ import {
 } from "./database/repositories/task-history-repository";
 import { createTaskImportPorts as createSqlTaskImportPorts } from "./database/repositories/task-import-repository";
 import { createTaskReferencePorts as createSqlTaskReferencePorts } from "./database/repositories/task-metadata";
-import { createTaskUseCasePorts as createSqlTaskUseCasePorts } from "./database/repositories/task-repository";
+import {
+  createD1TaskRepository as createSqlTaskRepository,
+  createTaskUseCasePorts as createSqlTaskUseCasePorts,
+} from "./database/repositories/task-repository";
 import { createTaskTemplateUseCasePorts as createSqlTaskTemplateUseCasePorts } from "./database/repositories/task-template-ports";
 import {
   createEmailUserRepository as createSqlEmailUserRepository,
@@ -221,17 +224,40 @@ export const createTaskReadPorts = (env: Env) =>
   pick(env, createSqlTaskUseCasePorts, () => ({ ...createSqlTaskUseCasePorts(env), tasks: demo.sampleTaskRepository }));
 
 /**
- * How tasks are changed, one or several (`BulkTaskUpdatePorts`): `save` changes a stored task (the task flow). The
- * demo saves nothing: a change is answered by echoing it, and every task is the project's.
+ * How a task is changed: `save` changes a stored task (the task flow). The demo saves nothing: a change is answered by
+ * echoing it.
  */
 export function createTaskChangePorts<T>(
   env: Env,
   save: (taskId: string, request: TaskUpdateRequest) => Promise<T>,
+): {
+  updateTask(taskId: string, request: TaskUpdateRequest): Promise<T | Awaited<ReturnType<typeof demo.echoTaskChange>>>;
+} {
+  type Change = (
+    taskId: string,
+    request: TaskUpdateRequest,
+  ) => Promise<T | Awaited<ReturnType<typeof demo.echoTaskChange>>>;
+  return {
+    updateTask: pick<Change>(
+      env,
+      () => save,
+      () => demo.echoTaskChange,
+    ),
+  };
+}
+
+/**
+ * How several tasks are changed at once (`BulkTaskUpdatePorts`): read and written together where they are stored,
+ * through the task flow `store` gives; echoed in the demo, where every task is the project's.
+ */
+export function createBulkTaskUpdatePorts<T>(
+  env: Env,
+  store: () => { flow: TaskFlowPorts; present(task: Task): T },
 ): BulkTaskUpdatePorts<T | Awaited<ReturnType<typeof demo.echoTaskChange>>> {
   return pick<BulkTaskUpdatePorts<T | Awaited<ReturnType<typeof demo.echoTaskChange>>>>(
     env,
-    (env) => ({ projectsOfTasks: createSqlTaskReferencePorts(env).projectsOfTasks, updateTask: save }),
-    () => ({ projectsOfTasks: null, updateTask: demo.echoTaskChange }),
+    (env) => ({ store: { ...store(), tasks: createSqlTaskRepository(env) }, echo: demo.echoTaskChange }),
+    () => ({ store: null, echo: demo.echoTaskChange }),
   );
 }
 

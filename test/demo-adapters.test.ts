@@ -79,7 +79,9 @@ describe("the demo's adapters (no database)", () => {
     const changes = adapters.createTaskChangePorts(demo, async () => {
       throw new Error("not saved in the demo");
     });
-    expect(changes.projectsOfTasks).toBeNull();
+    expect(
+      adapters.createBulkTaskUpdatePorts(demo, () => ({ flow: {} as never, present: () => null })).store,
+    ).toBeNull();
     expect(await changes.updateTask("tsk_ui", { status: "done", progress: 120.4 })).toEqual({
       id: "tsk_ui",
       status: "done",
@@ -117,7 +119,9 @@ describe("the composition root with a database", () => {
     expect(adapters.createAccessFacts(db.env)).not.toBe(demoAccessFacts);
     expect(adapters.createApiTokenUseCasePorts(db.env)).not.toBeNull();
     expect(adapters.createTaskHistoryRepository(db.env)).not.toBeNull();
-    expect(adapters.createTaskChangePorts(db.env, async () => null).projectsOfTasks).not.toBeNull();
+    expect(
+      adapters.createBulkTaskUpdatePorts(db.env, () => ({ flow: {} as never, present: () => null })).store,
+    ).not.toBeNull();
     expect(() => adapters.refuseDemoOnDeployedWorker(db.env)).not.toThrow();
   });
 });

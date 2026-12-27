@@ -74,6 +74,9 @@ function flowPorts(existing: { categories?: { id: string; name: string }[] } = {
       request: async (events) => {
         followUps.push(events);
       },
+      requestAll: async (changes) => {
+        followUps.push(...changes);
+      },
     },
   };
   return { ports, tasks, followUps };
