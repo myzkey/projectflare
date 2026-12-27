@@ -26,10 +26,7 @@ async function openWikiPage(page: Page, project: Project, wikiPage: { id: string
   await expect(page.getByRole("heading", { name: wikiPage.title, exact: true })).toBeVisible();
 }
 
-/**
- * Opens the open page's editor once its code has loaded: until then a stand-in shows the same fields, and what is
- * typed into the slug there is lost when the editor replaces it (see the fixme test below).
- */
+/** Opens the open page's editor and waits for its code to load (until then a stand-in shows the same fields). */
 async function openEditor(page: Page) {
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByRole("toolbar", { name: "Formatting" })).toBeVisible();
@@ -246,11 +243,9 @@ test("shows the differences when someone saved the page while it was being edite
   expect((await getPage(api, wikiPage.id)).revision).toBe(3);
 });
 
-// Bug: until the editor's code has loaded, WikiPageForm's fields are drawn by LazyMarkdownEditor's stand-in
-// (packages/ui/src/markdown-editor/lazy-markdown-editor.tsx, EditorFallback renders `header`); when the editor
-// arrives it draws `header` again in another place, so the uncontrolled slug and parent fields go back to their
-// saved values and "Advanced settings" closes. On a slow connection what was typed there is lost.
-test.fixme("keeps a slug typed before the editor has loaded", async ({ page, api, unique }) => {
+// Until the editor's code has loaded, WikiPageForm's fields sit in LazyMarkdownEditor's stand-in; when the editor
+// arrives they must be the same fields, with what was typed and opened in them.
+test("keeps a slug typed before the editor has loaded", async ({ page, api, unique }) => {
   const project = await wikiProject(api, unique);
   const wikiPage = await createPage(api, project, unique("Slow editor"));
   const slug = slugOf(unique("typed-early"));
@@ -271,4 +266,5 @@ test.fixme("keeps a slug typed before the editor has loaded", async ({ page, api
   release();
   await expect(page.getByRole("toolbar", { name: "Formatting" })).toBeVisible();
   await expect(page.getByLabel("slug", { exact: true })).toHaveValue(slug);
+  await expect(page.getByLabel("slug", { exact: true })).toBeVisible();
 });
