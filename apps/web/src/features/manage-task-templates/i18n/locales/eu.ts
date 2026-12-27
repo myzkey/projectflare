@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageTaskTemplatesJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "eu">;
+export default {
+  title: "Txantiloiak",
+  description:
+    "Maiz sortzen dituzun zereginen hasierako balioak. Zeregin berriaren inprimakiaren goialdean aukeratuta, izenburua, deskribapena, lehentasuna, kategoria eta etiketak betetzen dituzte.",
+  empty: "Ez dago txantiloirik oraindik.",
+  add: "Gehitu txantiloia",
+  edit: "Editatu {{name}}",
+  editTitle: "Editatu txantiloia",
+  newTitle: "Txantiloi berria",
+  fromTaskTitle: "Gorde txantiloi gisa",
+  name: "Txantiloiaren izena",
+  namePlaceholder: "adib. Akats-txostena",
+  taskTitle: "Zereginaren hasierako izenburua",
+  descriptionField: "Deskribapena",
+  priority: "Lehentasuna",
+  noPriority: "Ezarri gabe",
+  category: "Kategoria",
+  noCategory: "Ezarri gabe",
+  tags: "Etiketak",
+  save: "Gorde",
+  saved: "“{{name}}” txantiloia gorde da",
+  moveUp: "Eraman {{name}} gora",
+  moveDown: "Eraman {{name}} behera",
+  drag: "Arrastatu {{name}} berrantolatzeko",
+  remove: "Ezabatu {{name}}",
+  removeConfirm: "Sakatu berriro ezabatzeko. Hartatik sortutako zereginak dauden bezala geratzen dira.",
+  readOnly: "Editoreek eta goragokoek bakarrik alda ditzakete txantiloiak.",
+  summary: {
+    priority: "Lehentasuna: {{value}}",
+    category: "Kategoria: {{value}}",
+    tags: "Etiketak: {{value}}",
+  },
+  errors: {
+    template_name_required: "Idatzi txantiloiaren izena.",
+    template_name_too_long: "Txantiloiaren izenak gehienez 60 karaktere izan ditzake.",
+    template_title_too_long: "Zereginaren izenburuak gehienez 200 karaktere izan ditzake.",
+    template_too_many_tags: "Gehienez 20 etiketa.",
+    template_tag_too_long: "Etiketa bakoitzak gehienez 50 karaktere izan ditzake.",
+    category_not_found: "Kategoria hori ez dago jada.",
+    failed: "Ezin izan da gorde.",
+  },
+} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "eu">;

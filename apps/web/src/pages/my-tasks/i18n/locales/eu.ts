@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { myTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof myTasksJa, "eu">;
+export default {
+  title: "Nire zereginak",
+  view: "Taldekatu honen arabera",
+  byDue: "Epemuga",
+  byProject: "Proiektua",
+  assignee: "Arduraduna",
+  me: "Ni",
+  anyone: "Edonor",
+  status: "Egoera",
+  open: "Irekiak",
+  all: "Denak",
+  project: "Proiektua",
+  allProjects: "Proiektu guztiak",
+  count: "{{count}} zeregin",
+  filters: "Iragazkiak",
+  close: "Itxi",
+  showResults: "Erakutsi {{count}} zeregin",
+  tasksUnit: "zeregin",
+  summary: "Egoera orokorra",
+  kpi: {
+    overdue: "Atzeratuak",
+    today: "Gaur amaitzen dira",
+    week: "Aste honetan amaitzen dira",
+    noDate: "Epemugarik gabe",
+  },
+  weekTitle: "Aste hau",
+  weekDay: "{{weekday}} {{date}}: {{count}} epemuga",
+  complete: "Markatu eginda: {{title}}",
+  reopen: "Markatu egin gabe: {{title}}",
+  showMore: "Erakutsi beste {{count}}",
+  empty: "Ez dago bat datorren zereginik.",
+  emptyMine: "Ez duzu zeregin irekirik esleituta.",
+  truncated: "Zeregin gehiegi daude aldi berean erakusteko. Murriztu arduradunaren edo proiektuaren arabera.",
+  group: {
+    overdue: "Atzeratuak",
+    today: "Gaur",
+    week: "Aste honetan",
+    later: "Geroago",
+    noDate: "Epemugarik gabe",
+    done: "Eginda",
+  },
+} satisfies LocaleTranslation<typeof myTasksJa, "eu">;

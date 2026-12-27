@@ -1,4 +1,35 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageApiTokensJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageApiTokensJa, "eu">;
+export default {
+  title: "API tokenak (Remote MCP)",
+  help: "Tokenei esker, AA agenteek ProjectFlaren lan egin dezakete MCP bidez. Token batek zu bezala jarduten du, eta ez du inoiz zure baimenak baino gehiago.",
+  endpoint: "MCP endpointa",
+  name: "Izena",
+  namePlaceholder: "adib. Claude nire ordenagailu eramangarrian",
+  access: "Sarbidea",
+  accessRead: "Irakurtzeko soilik",
+  accessWrite: "Irakurri eta idatzi",
+  projects: "Proiektuak",
+  allProjects: "Proiektu guztiak",
+  expiresIn: "Iraungitzea",
+  days: "{{count}} egun",
+  create: "Sortu tokena",
+  createdTitle: "Token berria",
+  createdHelp: "Tokena oraingo honetan bakarrik erakusten da. Gorde leku seguru batean.",
+  configLabel: "MCP bezeroaren konfigurazioa",
+  copy: "Kopiatu",
+  copied: "Kopiatu da.",
+  done: "Eginda",
+  empty: "Ez duzu tokenik.",
+  expires: "{{date}} arte",
+  lastUsed: "Azken erabilera: {{date}}",
+  neverUsed: "Inoiz ez da erabili",
+  revoked: "Baliogabetuta",
+  expired: "Iraungita",
+  revoke: "Baliogabetu",
+  revokeConfirm: "“{{name}}” baliogabetu? Erabiltzen duten agenteek funtzionatzeari utziko diote.",
+  revokedMessage: "Tokena baliogabetu da.",
+  invalidName: "Idatzi izen bat.",
+  selectProjects: "Aukeratu proiektu bat gutxienez.",
+} satisfies LocaleTranslation<typeof manageApiTokensJa, "eu">;

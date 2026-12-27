@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { filterTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof filterTasksJa, "eu">;
+export default {
+  status: "Egoera",
+  assignee: "Arduraduna",
+  assigneeAll: "Edonor",
+  assigneeMe: "Ni",
+  assigneeNone: "Esleitu gabe",
+  milestone: "Mugarria",
+  milestoneAll: "Denak",
+  milestoneNone: "Mugarririk ez",
+  category: "Kategoria",
+  categoryAll: "Denak",
+  categoryNone: "Kategoriarik ez",
+  sort: "Ordenatu",
+  sortBy: "Ordenatu irizpide honen arabera: {{column}}",
+  sorts: {
+    default: "Lehenetsia",
+    due: "Epemuga",
+    priority: "Lehentasuna",
+    title: "Izenburua",
+    status: "Egoera",
+    assignee: "Arduraduna",
+    key: "Zenbakia",
+    starts: "Hasiera-data",
+    created: "Sortze-data",
+    updated: "Eguneratze-data",
+  },
+  group: "Taldekatu",
+  groupings: {
+    status: "Egoera",
+    milestone: "Mugarria",
+    category: "Kategoria",
+    assignee: "Arduraduna",
+    none: "Bat ere ez",
+  },
+  withCount: "{{label}} – {{count}}",
+  search: "Bilatu",
+  filter: "Iragazi",
+  reset: "Berrezarri",
+  close: "Itxi",
+  showResults: "Erakutsi {{count}} zeregin",
+  current: "{{label}} – {{value}}",
+} satisfies LocaleTranslation<typeof filterTasksJa, "eu">;

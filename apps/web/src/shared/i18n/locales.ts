@@ -40,6 +40,7 @@ export const completeLocales: readonly Exclude<Locale, "pseudo">[] = [
   "en",
   "es-419",
   "es-ES",
+  "eu",
   "fa",
   "fr",
   "id",

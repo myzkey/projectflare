@@ -1,4 +1,60 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageSystemUpdateJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageSystemUpdateJa, "eu">;
+export default {
+  title: "Sistemaren eguneratzea",
+  help: "ProjectFlare bertsio ofizial batera eguneratzen du. Cloudflarek bertsioa eskuratu, eraiki, datu-basea eguneratu eta hedatu egiten du.",
+  notAvailable:
+    "Lehenik konfiguratutako erakundearen jabeek eta administratzaileek bakarrik egin dezakete eguneratzea.",
+  current: "Uneko bertsioa",
+  latest: "Azken bertsioa",
+  noRelease: "Oraindik ez dago bertsio ofizialik.",
+  notChecked: "Ez da egiaztatu oraindik",
+  lastChecked: "Azken egiaztapena",
+  checkFailed: "Ezin izan dira bertsioak egiaztatu: {{message}}",
+  check: "Bilatu eguneratzeak",
+  checking: "Egiaztatzen…",
+  upToDate: "Azken bertsioa duzu.",
+  available: "{{tag}} eskuragarri dago.",
+  updateNow: "Eguneratu orain",
+  confirm: "{{tag}} bertsiora eguneratu? Minutu batzuk behar ditu; bitartean, uneko bertsioak martxan jarraitzen du.",
+  confirmUpdate: "Eguneratu",
+  cancel: "Utzi",
+  requested: "{{tag}} bertsiorako eguneratzea eskatu da.",
+  releaseNotes: "Bertsio-oharrak",
+  openRelease: "Ikusi GitHub-en",
+  managedByProvider: "Instantzia hau hornitzaileak kudeatzen du, eta hark eguneratzen du.",
+  hookMissingTitle: "Eguneratzeek ezarpen bat behar dute lehenik",
+  hookMissing:
+    "Cloudflareren panelean, ireki Workers & Pages → Worker hau → Settings → Build → Deploy Hooks, sortu deploy hook bat (main adarra), eta gehitu bere URLa Settings → Variables and Secrets atalean DEPLOY_HOOK_URL secret gisa.",
+  progressTitle: "{{tag}} bertsiora eguneratzen",
+  status: {
+    requested: "Eraikitzea noiz hasiko zain",
+    building: "Eraikitzen eta hedatzen",
+    deployed: "Eginda",
+    failed: "Huts egin du",
+  },
+  progressHelp:
+    "Orri hau bere kabuz freskatzen da. Eraikitzea 20 minututan hasten ez bada edo 60 minututan amaitzen ez bada, eguneratzeak huts egin duela joko da eta berriro saia zaitezke.",
+  history: "Eguneratzeak",
+  noHistory: "Ez dago eguneratzerik oraindik.",
+  deployments: "Hedapenak",
+  noDeployments: "Ez dago hedapenik erregistratuta oraindik.",
+  fromRepository: "biltegiko fitxategiak",
+  sourceUpdate: "eguneratzea",
+  sourcePush: "ohiko eraikitzea",
+  requestedAt: "eskatua: {{date}}",
+  finishedAt: "amaitua: {{date}}",
+  errors: {
+    update_in_progress: "Beste eguneratze bat abian da.",
+    release_not_latest: "Azken bertsioa aldatu egin da. Egiaztatu berriro.",
+    already_up_to_date: "Eguneratuta dago jada.",
+    no_release: "Ez dago bertsio ofizialik.",
+    deploy_hook_not_configured: "Ez dago deploy hook-ik konfiguratuta.",
+    deploy_hook_failed: "Deploy hook-a deitzeak huts egin du. Egiaztatu DEPLOY_HOOK_URL secreta.",
+    release_check_failed: "Ezin izan dira bertsioak GitHub-etik eskuratu.",
+    build_not_started: "Eraikitzea ez da hasi",
+    managed_by_control_plane: "Instantzia hau hornitzaileak eguneratzen du.",
+    build_timed_out: "Eraikitzea ez da garaiz amaitu",
+  },
+} satisfies LocaleTranslation<typeof manageSystemUpdateJa, "eu">;
