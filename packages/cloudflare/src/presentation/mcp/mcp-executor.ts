@@ -29,6 +29,7 @@ import {
   updateWikiPage,
 } from "../actions";
 import { hasDatabase } from "../../infrastructure/database/database";
+import { asCallerError } from "../../infrastructure/database/constraint-errors";
 
 type Args = Record<string, unknown>;
 
@@ -144,7 +145,9 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
     const result = await run();
     await auditWrite(call, tool, args, "success", result);
     return result;
-  } catch (error) {
+  } catch (caught) {
+    // A write the database refused (a unique key, ...) is a 409/400, as the REST routes answer it.
+    const error = asCallerError(caught);
     await auditWrite(call, tool, args, "failure", null, error);
     throw error;
   }

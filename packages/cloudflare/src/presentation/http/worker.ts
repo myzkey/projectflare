@@ -44,6 +44,7 @@ import {
 import { processGitHubWebhookUseCase } from "@projectflare/core/application/usecases/process-github-webhook";
 import { attachmentEtag, attachmentHeaders, type AttachmentOwnerType } from "@projectflare/core/domain/attachment";
 import { ApplicationError } from "@projectflare/core/domain/errors";
+import { constraintError } from "../../infrastructure/database/constraint-errors";
 import { type GitHubWebhookPayload, repositoryFullNameFromPayload } from "@projectflare/core/domain/github";
 import type { NotificationChannel } from "@projectflare/core/domain/notification";
 import type { PluginCapability } from "@projectflare/core/domain/plugin";
@@ -313,11 +314,18 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
       requireContentType(request, path);
       return apiHandlers[route]({ request, env, access, params, url });
     });
-  } catch (error) {
+  } catch (caught) {
     // A chunked body past its limit, whatever error its reader made of it.
     const cut = bodyCutOff(request);
     if (cut) return jsonError(cut.code, cut.status, cut.details);
-    if (error instanceof ApplicationError) return jsonError(error.code, error.status, error.details);
+    if (caught instanceof ApplicationError) return jsonError(caught.code, caught.status, caught.details);
+    // A write the database refused (a unique key, a foreign key): a 409/400, never a 500. Logged without the SQL or
+    // values, as a refusal the domain should have made itself (constraint-errors.ts).
+    const refused = constraintError(caught);
+    if (refused) {
+      console.warn(JSON.stringify({ event: "database_refused", requestId, error: refused.code, ...refused.details }));
+      return jsonError(refused.code, refused.status, refused.details);
+    }
     // The details stay in the log (they can describe the database); the answer gives an id to find them by. The
     // JSON line holds no URL query, body or header: only what finds the failure.
     console.error(
@@ -327,10 +335,10 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
         method: incoming.method,
         route: matchApiRoute(incoming.method, path)?.route ?? (path.startsWith("/api/") ? "unknown" : path),
         status: 500,
-        error: error instanceof Error ? error.name : typeof error,
+        error: caught instanceof Error ? caught.name : typeof caught,
       }),
     );
-    console.error(`request ${requestId} failed`, error);
+    console.error(`request ${requestId} failed`, caught);
     return json({ error: "internal_error", requestId }, 500);
   }
 }
