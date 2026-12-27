@@ -34,7 +34,7 @@ export type TranslatedLocale = Exclude<Locale, "ja" | "en" | "pseudo">;
  * Languages with every key translated: `test/i18n-resources.test.ts` fails when one of them misses a key.
  * A translator adds their language here when it is done (docs/architecture.md, "Translations").
  */
-export const completeLocales: readonly Exclude<Locale, "pseudo">[] = ["en", "ja"];
+export const completeLocales: readonly Exclude<Locale, "pseudo">[] = ["de", "en", "ja"];
 
 /**
  * The plural forms each language has (`Intl.PluralRules`' categories, which i18next uses): a key used with

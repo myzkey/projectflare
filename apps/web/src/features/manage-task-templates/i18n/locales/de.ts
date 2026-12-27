@@ -1,0 +1,45 @@
+import type { LocaleTranslation } from "@/shared/i18n";
+import type { manageTaskTemplatesJa } from "../ja";
+
+export default {
+  title: "Vorlagen",
+  description:
+    "Startwerte für Aufgaben, die Sie oft erstellen. Oben im Formular für neue Aufgaben gewählt, füllen sie Titel, Beschreibung, Priorität, Kategorie und Schlagwörter aus.",
+  empty: "Noch keine Vorlagen.",
+  add: "Vorlage hinzufügen",
+  edit: "{{name}} bearbeiten",
+  editTitle: "Vorlage bearbeiten",
+  newTitle: "Neue Vorlage",
+  fromTaskTitle: "Als Vorlage speichern",
+  name: "Vorlagenname",
+  namePlaceholder: "z. B. Fehlerbericht",
+  taskTitle: "Anfänglicher Aufgabentitel",
+  descriptionField: "Beschreibung",
+  priority: "Priorität",
+  noPriority: "Nicht festgelegt",
+  category: "Kategorie",
+  noCategory: "Nicht festgelegt",
+  tags: "Schlagwörter",
+  save: "Speichern",
+  saved: "Vorlage „{{name}}“ gespeichert",
+  moveUp: "{{name}} nach oben",
+  moveDown: "{{name}} nach unten",
+  drag: "{{name}} ziehen, um neu anzuordnen",
+  remove: "{{name}} löschen",
+  removeConfirm: "Zum Löschen erneut drücken. Daraus erstellte Aufgaben bleiben unverändert.",
+  readOnly: "Nur Bearbeiter und höher können Vorlagen ändern.",
+  summary: {
+    priority: "Priorität: {{value}}",
+    category: "Kategorie: {{value}}",
+    tags: "Schlagwörter: {{value}}",
+  },
+  errors: {
+    template_name_required: "Geben Sie einen Vorlagennamen ein.",
+    template_name_too_long: "Der Vorlagenname darf höchstens 60 Zeichen lang sein.",
+    template_title_too_long: "Der Aufgabentitel darf höchstens 200 Zeichen lang sein.",
+    template_too_many_tags: "Bis zu 20 Schlagwörter.",
+    template_tag_too_long: "Jedes Schlagwort darf höchstens 50 Zeichen lang sein.",
+    category_not_found: "Diese Kategorie existiert nicht mehr.",
+    failed: "Speichern nicht möglich.",
+  },
+} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "de">;
