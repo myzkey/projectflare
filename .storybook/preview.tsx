@@ -26,6 +26,12 @@ function startWorker() {
   return worker;
 }
 
+/**
+ * How wide a story's canvas is, as `parameters.width`: apps/web keeps styling out of its own files
+ * (test/ui-boundary.test.ts), so its stories pick a width here rather than wrapping themselves in a class.
+ */
+const widthClass = { narrow: "max-w-xs", medium: "max-w-xl", wide: "max-w-2xl" } as const;
+
 /** Shared by the catalogue and the play tests in vitest (test/stories.test.tsx). */
 const preview: Preview = {
   parameters: {
@@ -50,10 +56,12 @@ const preview: Preview = {
   ],
   decorators: [
     // The app's providers (translations, queries, URL state), and the page background and body text.
-    (Story, { globals }) => (
+    (Story, { globals, parameters }) => (
       <StoryProviders locale={(globals.locale as Locale | undefined) ?? "en"}>
         <div className="min-h-dvh bg-bg p-6 font-sans text-base text-fg">
-          <Story />
+          <div className={widthClass[parameters.width as keyof typeof widthClass] ?? ""}>
+            <Story />
+          </div>
         </div>
       </StoryProviders>
     ),

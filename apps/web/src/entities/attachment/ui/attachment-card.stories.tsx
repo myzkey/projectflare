@@ -7,13 +7,7 @@ const meta = {
   title: "App/Entities/AttachmentCard",
   component: AttachmentCard,
   args: { attachment: fixtures.attachment() },
-  decorators: [
-    (Story) => (
-      <div className="max-w-xs">
-        <Story />
-      </div>
-    ),
-  ],
+  parameters: { width: "narrow" },
 } satisfies Meta<typeof AttachmentCard>;
 
 export default meta;

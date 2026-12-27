@@ -149,7 +149,7 @@ Play functions are tests: `test/stories.test.tsx` runs every story of both folde
 
 ### Stories of apps/web
 
-The decorator in `preview.tsx` gives every story what `app/app.tsx` gives the app (`StoryProviders` in `apps/web/src/shared/storybook`): a new TanStack Query client per story, translations (English unless the toolbar says otherwise) and nuqs's URL state. There is no router to provide: the app's routes are plain URLs (`shared/routing`).
+The decorator in `preview.tsx` gives every story what `app/app.tsx` gives the app (`StoryProviders` in `apps/web/src/shared/storybook`): a new TanStack Query client per story, translations (English unless the toolbar says otherwise) and nuqs's URL state. There is no router to provide: the app's routes are plain URLs (`shared/routing`). apps/web keeps styling out of its files (`test/ui-boundary.test.ts`), so a story there does not wrap itself in a `className`: it sets `parameters.width` (`narrow`, `medium` or `wide`), which the same decorator applies, and lays itself out with `@projectflare/ui` components.
 
 Prefer a component that takes its data as props. For one that loads or saves through the API, mock the API with [MSW](https://mswjs.io) in the story's `parameters.msw.handlers`. `apiHandlers` answers the reads most screens make (the session, the projects, a project's statuses and members, tasks) from the sample data in `fixtures`; add handlers for what the story changes and record what they receive with an `fn()`:
 

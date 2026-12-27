@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { NotificationList } from "@projectflare/ui";
 import { expect, fn, userEvent } from "storybook/test";
 import { fixtures } from "@/shared/storybook";
 import { InboxNotificationItem } from "./inbox-notification-item";
@@ -7,11 +8,13 @@ const meta = {
   title: "App/Entities/InboxNotificationItem",
   component: InboxNotificationItem,
   args: { notification: fixtures.notification(), onOpen: fn() },
+  parameters: { width: "medium" },
   decorators: [
+    // As the inbox page lists them.
     (Story) => (
-      <ul className="max-w-xl rounded-lg border border-line bg-surface">
+      <NotificationList label="Notifications">
         <Story />
-      </ul>
+      </NotificationList>
     ),
   ],
 } satisfies Meta<typeof InboxNotificationItem>;

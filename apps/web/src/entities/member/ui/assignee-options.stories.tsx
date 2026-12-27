@@ -8,15 +8,13 @@ const meta = {
   title: "App/Entities/AssigneeOptions",
   component: AssigneeOptions,
   args: { projectId: "website" },
-  parameters: { msw: { handlers: apiHandlers } },
+  parameters: { width: "narrow", msw: { handlers: apiHandlers } },
   render: (args) => (
-    <div className="max-w-xs">
-      <Field label="Assignee">
-        <Select defaultValue={args.current?.id ?? ""}>
-          <AssigneeOptions {...args} />
-        </Select>
-      </Field>
-    </div>
+    <Field label="Assignee">
+      <Select defaultValue={args.current?.id ?? ""}>
+        <AssigneeOptions {...args} />
+      </Select>
+    </Field>
   ),
 } satisfies Meta<typeof AssigneeOptions>;
 

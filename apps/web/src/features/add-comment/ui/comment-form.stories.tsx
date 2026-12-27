@@ -7,14 +7,7 @@ const meta = {
   title: "App/Features/CommentForm",
   component: CommentForm,
   args: { task: fixtures.task() },
-  parameters: { msw: { handlers: apiHandlers } },
-  decorators: [
-    (Story) => (
-      <div className="max-w-2xl">
-        <Story />
-      </div>
-    ),
-  ],
+  parameters: { width: "wide", msw: { handlers: apiHandlers } },
 } satisfies Meta<typeof CommentForm>;
 
 export default meta;

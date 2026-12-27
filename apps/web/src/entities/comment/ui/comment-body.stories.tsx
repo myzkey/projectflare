@@ -6,13 +6,7 @@ const meta = {
   title: "App/Entities/CommentBody",
   component: CommentBody,
   args: { body: "Looks good to me. I moved the **legacy plan** to the bottom of the table." },
-  decorators: [
-    (Story) => (
-      <div className="max-w-xl">
-        <Story />
-      </div>
-    ),
-  ],
+  parameters: { width: "medium" },
 } satisfies Meta<typeof CommentBody>;
 
 export default meta;
