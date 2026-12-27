@@ -91,8 +91,11 @@ describe("roadmap rows", () => {
       state: "late",
       alert: true,
     });
-    // Done tasks still count as done only: an archived one is not progress.
-    expect(rowsOf([{ status_is_done: 1 }, archived])[0]?.progress).toBe(50);
+    // Done tasks still count as done only: an archived one is not progress, but it is counted apart.
+    expect(rowsOf([{ status_is_done: 1 }, archived])[0]).toMatchObject({ progress: 50, archived: 1 });
+    expect(rowsOf([{ status_is_done: 1 }, {}])[0]?.archived).toBe(0);
+    // Only project rows carry the count.
+    expect(rowsOf([archived, archived]).filter((row) => row.archived !== undefined)).toHaveLength(1);
   });
 
   it("gives an open project's milestones its colour and the share of their tasks done", () => {

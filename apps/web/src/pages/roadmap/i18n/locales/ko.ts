@@ -9,6 +9,7 @@ export default {
   noProjects: "표시할 프로젝트가 없습니다.",
   truncated: "작업이 많아 일부 작업은 표시되지 않았습니다.",
   unscheduled: "기간 없음",
+  archivedCount: "보관됨 {{count}}개",
   columns: {
     project: "프로젝트",
     state: "상태",

@@ -14,6 +14,12 @@ export default {
   noProjects: "لا توجد مشاريع لعرضها.",
   truncated: "بعض المهام غير معروضة لكثرتها.",
   unscheduled: "بلا تواريخ",
+  archivedCount: "المؤرشفة: {{count}}",
+  archivedCount_zero: "المؤرشفة: {{count}}",
+  archivedCount_one: "المؤرشفة: {{count}}",
+  archivedCount_two: "المؤرشفة: {{count}}",
+  archivedCount_few: "المؤرشفة: {{count}}",
+  archivedCount_many: "المؤرشفة: {{count}}",
   columns: {
     project: "المشروع",
     state: "الحالة",

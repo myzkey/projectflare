@@ -12,6 +12,10 @@ export default {
   noProjects: "Brak projektów do wyświetlenia.",
   truncated: "Niektóre zadania nie są wyświetlane, ponieważ jest ich zbyt wiele.",
   unscheduled: "Bez dat",
+  archivedCount: "{{count}} zarchiwizowanego",
+  archivedCount_one: "{{count}} zarchiwizowane",
+  archivedCount_few: "{{count}} zarchiwizowane",
+  archivedCount_many: "{{count}} zarchiwizowanych",
   columns: {
     project: "Projekt",
     state: "Stan",

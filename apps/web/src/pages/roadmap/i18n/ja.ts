@@ -6,6 +6,7 @@ export const roadmapJa = {
   noProjects: "表示できるプロジェクトはありません。",
   truncated: "タスクが多いため、一部のタスクは表示されていません。",
   unscheduled: "期間なし",
+  archivedCount: "アーカイブ {{count}} 件",
   columns: {
     project: "プロジェクト",
     state: "状態",

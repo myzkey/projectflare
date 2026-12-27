@@ -103,8 +103,10 @@ test("the roadmap shows whether each project is late, at risk or done", async ({
   await expect(row(late.name)).toContainText("Late");
   await expect(row(atRisk.name)).toContainText("At risk");
   await expect(row(done.name)).toContainText("Done");
-  // Progress is done tasks out of all of them, archived ones included (docs/architecture.md).
-  await expect(row(done.name)).toContainText("50%");
+  // Progress is done tasks out of all of them, archived ones included, with the archived ones counted beside it
+  // (docs/architecture.md).
+  await expect(row(done.name)).toContainText("50% · 1 archived");
+  await expect(row(late.name)).not.toContainText("archived");
   await expect(row(onTrack.name)).toContainText("On track");
   // The bar spans the project's own period.
   await expect(

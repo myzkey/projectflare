@@ -71,12 +71,15 @@ export function RoadmapPage() {
     () => roadmapRows(visible, tasks, new Set(open), localToday(), (id) => lookOf(id).color),
     [visible, tasks, open, lookOf],
   );
+  // Archived tasks count towards a project's total but are never done: their number is shown by its progress, so
+  // that a finished project at 50% reads as such. The column widens only when some project has one.
+  const anyArchived = rows.some((row) => (row.archived ?? 0) > 0);
   const columns = useMemo<GanttColumn[]>(
     () => [
       { key: "state", header: t("columns.state"), width: 92, stacked: true },
-      { key: "progress", header: t("columns.progress"), width: 48, align: "end", stacked: true },
+      { key: "progress", header: t("columns.progress"), width: anyArchived ? 136 : 48, align: "end", stacked: true },
     ],
-    [t],
+    [t, anyArchived],
   );
   const ganttRows = useMemo<GanttRow[]>(
     () =>
@@ -117,7 +120,9 @@ export function RoadmapPage() {
                   }
                 : {
                     state: row.state && <Pill color={stateColors[row.state]}>{t(`state.${row.state}`)}</Pill>,
-                    progress: `${row.progress}%`,
+                    progress: row.archived
+                      ? `${row.progress}% · ${t("archivedCount", { count: row.archived })}`
+                      : `${row.progress}%`,
                   }
               : row.kind === "milestone"
                 ? { progress: range }

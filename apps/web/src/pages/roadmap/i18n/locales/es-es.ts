@@ -11,6 +11,9 @@ export default {
   noProjects: "No hay proyectos para mostrar.",
   truncated: "Algunas tareas no se muestran porque hay demasiadas.",
   unscheduled: "Sin fechas",
+  archivedCount: "{{count}} archivadas",
+  archivedCount_one: "{{count}} archivada",
+  archivedCount_many: "{{count}} archivadas",
   columns: {
     project: "Proyecto",
     state: "Estado",

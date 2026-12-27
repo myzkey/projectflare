@@ -9,6 +9,7 @@ export default {
   noProjects: "ไม่มีโปรเจกต์ที่จะแสดง",
   truncated: "งานบางส่วนไม่ได้แสดงเนื่องจากมีจำนวนมากเกินไป",
   unscheduled: "ไม่มีช่วงเวลา",
+  archivedCount: "เก็บถาวร {{count}} รายการ",
   columns: {
     project: "โปรเจกต์",
     state: "สถานะ",
