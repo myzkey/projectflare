@@ -165,7 +165,7 @@ export type AutomationAction =
 
 export type AutomationRule = {
   id: string;
-  project_id: string;
+  projectId: string;
   name: string;
   enabled: boolean;
   trigger: AutomationTrigger;
@@ -226,7 +226,7 @@ function check<T>(parse: () => T, field: string, fail: Fail): T {
  * out: on, and not cascading). Each part answers 400 with its code and field: `automation_name_required`,
  * `invalid_automation_trigger`, `invalid_automation_conditions`, `invalid_automation_actions`, `invalid_field`.
  */
-export function validateAutomationRule(input: Record<string, unknown>): Omit<AutomationRule, "id" | "project_id"> {
+export function validateAutomationRule(input: Record<string, unknown>): Omit<AutomationRule, "id" | "projectId"> {
   const name = parseName(input.name, {
     field: "name",
     max: automationTextLimits.name,

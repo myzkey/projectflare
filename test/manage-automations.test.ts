@@ -28,7 +28,7 @@ import type { AutomationQueueMessage } from "../packages/core/src/ports/queue";
 
 const rule = (id: string, extra: Partial<AutomationRule> = {}): AutomationRule => ({
   id,
-  project_id: "prj",
+  projectId: "prj",
   name: id,
   enabled: true,
   trigger: { type: "task.created" },

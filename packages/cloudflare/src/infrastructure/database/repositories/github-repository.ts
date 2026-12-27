@@ -1,4 +1,3 @@
-import type { GitHubRepository } from "@projectflare/core/domain/github";
 import { deriveGitHubWebhookSecret, randomHex } from "@projectflare/core/domain/security";
 import type { GitHubRepositoryStore, GitHubRepositoryUseCasePorts } from "@projectflare/core/ports/github-repositories";
 import type { GitHubDeliveryPorts } from "@projectflare/core/ports/webhook-events";
@@ -6,6 +5,12 @@ import { sql as sqlQuery } from "kysely";
 import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
+import {
+  gitHubRepositoryColumns,
+  gitHubRepositoryFromRow,
+  type GitHubRepositoryRow,
+  gitHubRepositoryToRow,
+} from "./github-repository-mapper";
 
 export function createGitHubRepositoryUseCasePorts(env: Env): GitHubRepositoryUseCasePorts {
   return {
@@ -24,14 +29,15 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
   const db = () => database(env).db;
   return {
     listRepositories: async (workspaceId) => {
-      return (await db()
+      const rows = (await db()
         .selectFrom("github_repositories as r")
         .innerJoin("github_integrations as i", "i.id", "r.github_integration_id")
-        .selectAll("r")
+        .select(gitHubRepositoryColumns)
         .where("i.workspace_id", "=", workspaceId)
         .orderBy("r.updated_at", "desc")
         .orderBy("r.id", "desc")
-        .execute()) as GitHubRepository[];
+        .execute()) as GitHubRepositoryRow[];
+      return rows.map(gitHubRepositoryFromRow);
     },
     ensureIntegration: async (workspaceId) => {
       const existing = await db()
@@ -61,17 +67,17 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
         WHERE lower(r.owner) = ${owner} AND lower(r.name) = ${name}`;
       // Written only if no other organization has it, or (older data) this one has it too and does not link it to a
       // project while another does: checked by the write itself, so a link made a moment ago elsewhere counts.
-      const notLinkedElsewhere = repository.project_id
+      const row = gitHubRepositoryToRow(repository);
+      const notLinkedElsewhere = row.project_id
         ? sqlQuery`AND NOT EXISTS (${links} AND i.workspace_id <> ${workspaceId})`
         : sqlQuery``;
-      const createdAt = sqlTimestamp(repository.created_at);
-      const updatedAt = sqlTimestamp(repository.updated_at);
+      const updatedAt = row.updated_at;
       const insert = sqlQuery`INSERT INTO github_repositories
           (id, github_integration_id, project_id, owner, name, repository_url, created_at, updated_at)
-        SELECT CAST(${repository.id} AS TEXT), CAST(${repository.github_integration_id} AS TEXT),
-          CAST(${repository.project_id} AS TEXT), CAST(${repository.owner} AS TEXT),
-          CAST(${repository.name} AS TEXT), CAST(${repository.repository_url} AS TEXT),
-          CAST(${createdAt} AS TEXT), CAST(${updatedAt} AS TEXT)
+        SELECT CAST(${row.id} AS TEXT), CAST(${row.github_integration_id} AS TEXT),
+          CAST(${row.project_id} AS TEXT), CAST(${row.owner} AS TEXT),
+          CAST(${row.name} AS TEXT), CAST(${row.repository_url} AS TEXT),
+          CAST(${row.created_at} AS TEXT), CAST(${updatedAt} AS TEXT)
         WHERE NOT EXISTS (${records} AND i.workspace_id <> ${workspaceId})
           OR (EXISTS (${records} AND i.workspace_id = ${workspaceId}) ${notLinkedElsewhere})
         ON CONFLICT (github_integration_id, owner, name) DO UPDATE SET

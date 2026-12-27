@@ -23,7 +23,7 @@ export async function listNotificationChannelsUseCase(
 /** Without the secret part of the URL. */
 const publicChannel = (channel: NotificationChannel): NotificationChannel => ({
   ...channel,
-  target_url: maskedUrl(channel.target_url),
+  targetUrl: maskedUrl(channel.targetUrl),
 });
 
 export async function createNotificationChannelUseCase(
@@ -42,13 +42,13 @@ export async function createNotificationChannelUseCase(
   }
   const channel: NotificationChannel = {
     id: ports.ids.create(),
-    project_id: input.projectId,
+    projectId: input.projectId,
     name,
-    channel_type: channelType,
-    target_url: checkOutboundUrl(sentUrl, "invalid_notification_target_url", "targetUrl"),
-    enabled: 1,
-    created_at: ports.clock.now(),
-    updated_at: ports.clock.now(),
+    channelType,
+    targetUrl: checkOutboundUrl(sentUrl, "invalid_notification_target_url", "targetUrl"),
+    enabled: true,
+    createdAt: ports.clock.now(),
+    updatedAt: ports.clock.now(),
   };
 
   await ports.notifications.createChannel(channel);
@@ -88,12 +88,12 @@ export async function notifyProjectUseCase(
   const content = parseNotificationContent(input);
   const notification: Notification = {
     id: options.id ?? ports.ids.create(),
-    project_id: projectId,
+    projectId,
     title: content.title,
     body: content.body,
     source: input.source,
-    read_at: null,
-    created_at: ports.clock.now(),
+    readAt: null,
+    createdAt: ports.clock.now(),
   };
 
   await ports.notifications.createNotification(notification);

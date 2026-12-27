@@ -1,9 +1,5 @@
 import { sha256Hex, timingSafeEqual } from "@projectflare/core/domain/security";
-import type {
-  GenericWebhookPorts,
-  GenericWebhookTaskInput,
-  WebhookEndpointRecord,
-} from "@projectflare/core/ports/generic-webhook";
+import type { GenericWebhookPorts, GenericWebhookTaskInput } from "@projectflare/core/ports/generic-webhook";
 import type { Task } from "@projectflare/core/domain/task";
 import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
@@ -11,6 +7,7 @@ import { createD1TaskRepository } from "./task-repository";
 import { createWebhookEventRepository } from "./webhook-event-repository";
 import type { Clock } from "@projectflare/core/ports/clock";
 import { systemClock } from "../../clock";
+import { webhookEndpointColumns, webhookEndpointRecordFromRow, type WebhookEndpointRow } from "./webhook-mapper";
 
 /**
  * `createTask` makes a task as the app does (history, automations, hooks, notification); the Worker passes it in,
@@ -31,21 +28,21 @@ export function createGenericWebhookPorts(
     },
     webhookEndpoints: {
       findById: async (id) => {
-        return (
-          ((await database(env)
-            .db.selectFrom("webhook_endpoints")
-            .selectAll()
-            .where("id", "=", id)
-            .limit(1)
-            .executeTakeFirst()) as WebhookEndpointRecord | undefined) ?? null
-        );
+        const row = (await database(env)
+          .db.selectFrom("webhook_endpoints")
+          .select(webhookEndpointColumns)
+          .where("id", "=", id)
+          .limit(1)
+          .executeTakeFirst()) as WebhookEndpointRow | undefined;
+        return row ? webhookEndpointRecordFromRow(row) : null;
       },
       listByProjectId: async (projectId) => {
-        return (await database(env)
+        const rows = (await database(env)
           .db.selectFrom("webhook_endpoints")
-          .selectAll()
+          .select(webhookEndpointColumns)
           .where("project_id", "=", projectId)
-          .execute()) as WebhookEndpointRecord[];
+          .execute()) as WebhookEndpointRow[];
+        return rows.map(webhookEndpointRecordFromRow);
       },
     },
     webhookEvents: createWebhookEventRepository(env),

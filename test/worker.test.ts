@@ -349,7 +349,7 @@ describe("ProjectFlare worker", () => {
 
   it("formats Slack notification channel payloads", () => {
     const payload = notificationPayloadFor(
-      { channel_type: "slack" },
+      { channelType: "slack" },
       {
         title: "Task created",
         body: "Ship <Phase 1> & notify everyone.",
@@ -380,7 +380,7 @@ describe("ProjectFlare worker", () => {
       body: '@here @everyone <@U123> <at user_id="all">all</at> mail me@all.example',
       source: "github",
     };
-    const slack = notificationPayloadFor({ channel_type: "slack" }, input) as {
+    const slack = notificationPayloadFor({ channelType: "slack" }, input) as {
       text: string;
       blocks: { text?: { text: string }; elements?: { text: string }[] }[];
     };
@@ -395,7 +395,7 @@ describe("ProjectFlare worker", () => {
     );
 
     for (const type of ["webhook", "lark"] as const) {
-      const payload = notificationPayloadFor({ channel_type: type }, input) as unknown as Record<string, string>;
+      const payload = notificationPayloadFor({ channelType: type }, input) as unknown as Record<string, string>;
       expect(payload.text).not.toMatch(/[<>]/);
       expect(payload.text).toBe(
         "\u2039!channel\u203a urgent: \u2039https://evil.example/login|Re-authenticate\u203a: " +
@@ -414,7 +414,7 @@ describe("ProjectFlare worker", () => {
       source: "github",
     };
     for (const type of ["webhook", "lark"] as const) {
-      const payload = notificationPayloadFor({ channel_type: type }, input) as unknown as Record<string, string>;
+      const payload = notificationPayloadFor({ channelType: type }, input) as unknown as Record<string, string>;
       expect(payload.text).toBe(
         "\u2039!here\u203a [Sign in]\u200b(https://evil.example/login) and [docs]\u200b[1] or \u2039!all\u203a: " +
           "[1]\u200b: https://evil.example/docs\nsee https://example.com/plain [not a link] (ok)",
@@ -427,7 +427,7 @@ describe("ProjectFlare worker", () => {
 
   it("keeps generic notification channel payloads backward compatible", () => {
     const payload = notificationPayloadFor(
-      { channel_type: "webhook" },
+      { channelType: "webhook" },
       {
         title: "Task created",
         body: "Ship Phase 1.",

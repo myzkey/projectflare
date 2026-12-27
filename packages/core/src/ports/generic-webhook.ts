@@ -4,11 +4,11 @@ import type { WebhookEventRepository } from "./webhook-events";
 
 export type WebhookEndpointRecord = {
   id: string;
-  project_id: string;
+  projectId: string;
   name: string;
-  secret_hash: string;
-  mapping_json: string | null;
-  enabled: number;
+  secretHash: string;
+  mappingJson: string | null;
+  enabled: boolean;
 };
 
 /** A task a webhook asks for, as the payload and the endpoint's mapping give it. */

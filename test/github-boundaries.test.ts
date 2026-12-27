@@ -352,13 +352,13 @@ describe.each(testDialects)("GitHub links between organizations on %s", (dialect
     const integration = await store.ensureIntegration("ws_b");
     const record = (projectId: string | null, owner = "Acme") => ({
       id: crypto.randomUUID(),
-      github_integration_id: integration,
-      project_id: projectId,
+      githubIntegrationId: integration,
+      projectId,
       owner,
       name: "late",
-      repository_url: "https://github.com/acme/late",
-      created_at: "2026-01-01T00:00:00.000Z",
-      updated_at: "2026-01-01T00:00:00.000Z",
+      repositoryUrl: "https://github.com/acme/late",
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
     });
     expect(await store.upsertRepository(record("pb"), "ws_b")).toBe(false);
     expect(await store.upsertRepository(record(null), "ws_b")).toBe(false);
@@ -366,7 +366,7 @@ describe.each(testDialects)("GitHub links between organizations on %s", (dialect
     expect(await store.upsertRepository(record("pb", "bee"), "ws_b")).toBe(true);
     // Its own organization still changes its record.
     const own = await store.ensureIntegration("ws_demo");
-    expect(await store.upsertRepository({ ...record("pa", "acme"), github_integration_id: own }, "ws_demo")).toBe(true);
+    expect(await store.upsertRepository({ ...record("pa", "acme"), githubIntegrationId: own }, "ws_demo")).toBe(true);
     expect(await db.get("SELECT project_id FROM github_repositories WHERE owner = 'acme' AND name = 'late'")).toEqual({
       project_id: "pa",
     });

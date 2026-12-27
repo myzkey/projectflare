@@ -134,7 +134,7 @@ export async function processGitHubEventUseCase(
   const event = await events.find(message.eventId);
   if (event && isFinishedWebhookStatus(event.status)) return;
   // Messages sent before payloads stayed with the event carry theirs.
-  const payload = message.payload ?? (event ? (JSON.parse(event.payload_json) as GitHubWebhookPayload) : null);
+  const payload = message.payload ?? (event ? (JSON.parse(event.payloadJson) as GitHubWebhookPayload) : null);
   if (!payload) return;
   if (event && !(await events.transition(message.eventId, claimWebhookEvent(ports.clock.now())))) {
     const now = await events.find(message.eventId);
@@ -171,8 +171,8 @@ export async function retryWebhookEventUseCase(
   const events = ports.webhookEvents;
   const event = await events.find(input.eventId);
   checkWebhookEventRetry(event, input.projectId);
-  const payload = JSON.parse(event!.payload_json) as GitHubWebhookPayload;
-  const [eventName = "unknown"] = event!.event_type.split(".");
+  const payload = JSON.parse(event!.payloadJson) as GitHubWebhookPayload;
+  const [eventName = "unknown"] = event!.eventType.split(".");
   await events.transition(input.eventId, requeueWebhookEvent());
   await sendGitHubEvent(
     {
@@ -200,7 +200,7 @@ export async function resendUnsentGitHubEventsUseCase(ports: GitHubDeliveryPorts
     limit,
   );
   for (const event of unsent) {
-    if (event.project_id) await retryWebhookEventUseCase({ projectId: event.project_id, eventId: event.id }, ports);
+    if (event.projectId) await retryWebhookEventUseCase({ projectId: event.projectId, eventId: event.id }, ports);
   }
 }
 

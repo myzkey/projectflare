@@ -13,6 +13,8 @@ import type { Env } from "../../infrastructure/cloudflare/env";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
+import { presentApiToken, presentApiTokens } from "../api-token-presenter";
+import { presentAuditLogRecords } from "../audit-log-presenter";
 import { readJsonObject } from "./request-body";
 import { requireStored } from "./request-guards";
 
@@ -48,7 +50,7 @@ export const tokenRoutes = {
   "GET /api/workspaces/:workspaceId/api-tokens": async (context) => {
     const ports = tokenPorts(context);
     const input = { workspaceId: context.params.workspaceId, actor: context.access };
-    return json(await listApiTokensUseCase(input, ports));
+    return json(presentApiTokens(await listApiTokensUseCase(input, ports)));
   },
   "POST /api/workspaces/:workspaceId/api-tokens": async (context) => {
     const ports = tokenPorts(context);
@@ -60,9 +62,9 @@ export const tokenRoutes = {
       userId: access.user.id,
       action: "api_token.create",
       tokenId: created.apiToken.id,
-      metadata: { accessLevel: created.apiToken.access_level, projectIds: created.apiToken.project_ids },
+      metadata: { accessLevel: created.apiToken.accessLevel, projectIds: created.apiToken.projectIds },
     });
-    return json(created, 201);
+    return json({ token: created.token, apiToken: presentApiToken(created.apiToken) }, 201);
   },
   "DELETE /api/api-tokens/:tokenId": async (context) => {
     const ports = tokenPorts(context);
@@ -70,12 +72,12 @@ export const tokenRoutes = {
     const input = { tokenId: params.tokenId, actor: access };
     const revoked = await revokeApiTokenUseCase(input, ports);
     await auditTokenChange(env, {
-      workspaceId: revoked.workspace_id,
+      workspaceId: revoked.workspaceId,
       userId: access.user.id,
       action: "api_token.revoke",
       tokenId: revoked.id,
     });
-    return json(revoked);
+    return json(presentApiToken(revoked));
   },
   "GET /api/workspaces/:workspaceId/audit-logs": async (context) => {
     signedInOnly(context);
@@ -83,14 +85,16 @@ export const tokenRoutes = {
     const auditLogs = requireStored(createAuditLogReaderRepository(context.env));
     const params = context.url.searchParams;
     return json(
-      await listAuditLogsUseCase(
-        {
-          workspaceId: context.params.workspaceId,
-          source: params.get("source"),
-          before: params.get("before"),
-          limit: params.get("limit"),
-        },
-        { auditLogs },
+      presentAuditLogRecords(
+        await listAuditLogsUseCase(
+          {
+            workspaceId: context.params.workspaceId,
+            source: params.get("source"),
+            before: params.get("before"),
+            limit: params.get("limit"),
+          },
+          { auditLogs },
+        ),
       ),
     );
   },

@@ -39,7 +39,7 @@ export async function createSavedViewUseCase(
   if (shared && !actor.canEditShared) throw new ApplicationError("forbidden", 403);
   const owner = shared ? null : actor.userId;
   const group = (await ports.views.listOwnAndShared(input.projectId, actor.userId)).filter(
-    (view) => view.owner_user_id === owner,
+    (view) => view.ownerUserId === owner,
   );
   if (group.length >= maxSavedViewsPerGroup) {
     throw new ApplicationError("saved_view_limit_reached", 409, {
@@ -50,15 +50,15 @@ export async function createSavedViewUseCase(
   const now = ports.clock.now();
   const view: SavedView = {
     id: ports.ids.create(),
-    project_id: input.projectId,
-    owner_user_id: owner,
+    projectId: input.projectId,
+    ownerUserId: owner,
     name: checkViewName(input.name),
     layout: checkViewLayout(input.layout),
     state: checkViewState(input.state),
     position: group.length + 1,
-    created_by_user_id: actor.userId,
-    created_at: now,
-    updated_at: now,
+    createdByUserId: actor.userId,
+    createdAt: now,
+    updatedAt: now,
   };
   await ports.views.create(view);
   return view;
@@ -74,13 +74,13 @@ export async function updateSavedViewUseCase(
 ): Promise<SavedView> {
   const actor = await viewActorOf(input.actor, input.projectId);
   const view = await findChangeable(input.projectId, input.viewId, actor, ports);
-  let owner = view.owner_user_id;
+  let owner = view.ownerUserId;
   let position = view.position;
-  if (input.shared !== undefined && (input.shared === true) !== (view.owner_user_id === null)) {
+  if (input.shared !== undefined && (input.shared === true) !== (view.ownerUserId === null)) {
     if (!actor.canEditShared) throw new ApplicationError("forbidden", 403);
     owner = input.shared === true ? null : actor.userId;
     const group = (await ports.views.listOwnAndShared(input.projectId, actor.userId)).filter(
-      (item) => item.owner_user_id === owner,
+      (item) => item.ownerUserId === owner,
     );
     if (group.length >= maxSavedViewsPerGroup) {
       throw new ApplicationError("saved_view_limit_reached", 409, {
@@ -95,9 +95,9 @@ export async function updateSavedViewUseCase(
     name: input.name === undefined ? view.name : checkViewName(input.name),
     layout: input.layout === undefined ? view.layout : checkViewLayout(input.layout),
     state: input.state === undefined ? view.state : checkViewState(input.state),
-    owner_user_id: owner,
+    ownerUserId: owner,
     position,
-    updated_at: ports.clock.now(),
+    updatedAt: ports.clock.now(),
   };
   await ports.views.update(view.id, next);
   return next;
@@ -121,7 +121,7 @@ export async function reorderSavedViewsUseCase(
   if (shared && !actor.canEditShared) throw new ApplicationError("forbidden", 403);
   const owner = shared ? null : actor.userId;
   const views = await ports.views.listOwnAndShared(input.projectId, actor.userId);
-  const group = new Set(views.filter((view) => view.owner_user_id === owner).map((view) => view.id));
+  const group = new Set(views.filter((view) => view.ownerUserId === owner).map((view) => view.id));
   const ids = Array.isArray(input.ids) ? input.ids.map(String) : [];
   if (ids.length !== group.size || new Set(ids).size !== ids.length || ids.some((id) => !group.has(id))) {
     throw new ApplicationError("view_order_invalid", 400);
@@ -133,9 +133,9 @@ export async function reorderSavedViewsUseCase(
 /** Someone else's own view is not found at all; a shared one is found, but changed by editors only. */
 async function findChangeable(projectId: string, viewId: string, actor: ViewActor, ports: SavedViewUseCasePorts) {
   const view = await ports.views.find(viewId);
-  if (!view || view.project_id !== projectId || !isViewVisibleTo(view, actor.userId)) {
+  if (!view || view.projectId !== projectId || !isViewVisibleTo(view, actor.userId)) {
     throw new ApplicationError("view_not_found", 404);
   }
-  if (view.owner_user_id === null && !actor.canEditShared) throw new ApplicationError("forbidden", 403);
+  if (view.ownerUserId === null && !actor.canEditShared) throw new ApplicationError("forbidden", 403);
   return view;
 }

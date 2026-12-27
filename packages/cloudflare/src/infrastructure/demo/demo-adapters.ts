@@ -208,35 +208,35 @@ function demoOwner(ownerType: AttachmentOwnerType, ownerId: string): AttachmentO
 export const demoPluginRepository = unstored<PluginRepository>({
   listInstalled: async (workspaceId) => demoInstalledPlugins(workspaceId),
   findInstalled: async (workspaceId, pluginId) =>
-    demoInstalledPlugins(workspaceId).find((plugin) => plugin.plugin_id === pluginId) ?? null,
+    demoInstalledPlugins(workspaceId).find((plugin) => plugin.pluginId === pluginId) ?? null,
   install: async (input) => ({
-    workspace_id: input.workspaceId,
-    plugin_id: input.pluginId,
+    workspaceId: input.workspaceId,
+    pluginId: input.pluginId,
     version: input.version,
-    enabled: input.enabled ? 1 : 0,
-    capabilities_json: JSON.stringify(input.approvedCapabilities),
-    settings_json: input.settings ? JSON.stringify(input.settings) : null,
-    installed_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
+    enabled: input.enabled,
+    capabilitiesJson: JSON.stringify(input.approvedCapabilities),
+    settingsJson: input.settings ? JSON.stringify(input.settings) : null,
+    installedAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   }),
   setEnabled: async (workspaceId, pluginId, enabled) => {
-    const existing = demoInstalledPlugins(workspaceId).find((plugin) => plugin.plugin_id === pluginId);
+    const existing = demoInstalledPlugins(workspaceId).find((plugin) => plugin.pluginId === pluginId);
     if (!existing) return null;
-    return { ...existing, enabled: enabled ? 1 : 0, updated_at: new Date().toISOString() };
+    return { ...existing, enabled, updatedAt: new Date().toISOString() };
   },
 });
 
 function demoInstalledPlugins(workspaceId: string): InstalledPlugin[] {
   return [
     {
-      workspace_id: workspaceId,
-      plugin_id: "projectflare-demo-plugin",
+      workspaceId,
+      pluginId: "projectflare-demo-plugin",
       version: "0.1.0",
-      enabled: 1,
-      capabilities_json: JSON.stringify(["routes:register", "hooks.lifecycle:register", "storage:kv"]),
-      settings_json: JSON.stringify({ mode: "demo" }),
-      installed_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      enabled: true,
+      capabilitiesJson: JSON.stringify(["routes:register", "hooks.lifecycle:register", "storage:kv"]),
+      settingsJson: JSON.stringify({ mode: "demo" }),
+      installedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     },
   ];
 }

@@ -1,24 +1,17 @@
-import type { WebhookEvent, WebhookEventSummary } from "@projectflare/core/domain/webhook";
 import type { WebhookEventRepository } from "@projectflare/core/ports/webhook-events";
 import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
-
-/** A webhook event as kept (core's `WebhookEvent`). */
-export type WebhookEventRow = WebhookEvent;
-
-const columns = [
-  "id",
-  "project_id",
-  "source",
-  "scope",
-  "event_type",
-  "payload_json",
-  "status",
-  "error",
-  "task_id",
-  "created_at",
-  "processed_at",
-] as const;
+import {
+  gitHubEventSummaryColumns,
+  gitHubEventSummaryFromRow,
+  newWebhookEventToRow,
+  webhookEventColumns as columns,
+  webhookEventFromRow,
+  type WebhookEventRow,
+  webhookEventSummaryColumns,
+  webhookEventSummaryFromRow,
+  webhookEventTransitionToRow,
+} from "./webhook-mapper";
 
 /**
  * Webhook events (GitHub, generic endpoints), each kept once per sender's id within its source and scope. Only
@@ -28,27 +21,16 @@ const columns = [
  */
 export function createWebhookEventRepository(env: Env): WebhookEventRepository {
   const db = () => database(env).db;
-  const find = async (id: string) =>
-    ((await db().selectFrom("webhook_events").select(columns).where("id", "=", id).executeTakeFirst()) as
-      | WebhookEvent
-      | undefined) ?? null;
+  const find = async (id: string) => {
+    const row = await db().selectFrom("webhook_events").select(columns).where("id", "=", id).executeTakeFirst();
+    return row ? webhookEventFromRow(row as WebhookEventRow) : null;
+  };
   return {
     find,
     async insertOnce(event) {
       const inserted = await db()
         .insertInto("webhook_events")
-        .values({
-          id: event.id,
-          project_id: event.projectId,
-          endpoint_id: event.endpointId,
-          source: event.source,
-          scope: event.scope,
-          external_id: event.externalId,
-          event_type: event.eventType,
-          payload_json: event.payload,
-          status: event.status,
-          created_at: sqlTimestamp(event.receivedAt),
-        })
+        .values(newWebhookEventToRow(event))
         .onConflict((oc) => oc.columns(["source", "scope", "external_id"]).doNothing())
         .returning("id")
         .executeTakeFirst();
@@ -59,19 +41,12 @@ export function createWebhookEventRepository(env: Env): WebhookEventRepository {
         .where("source", "=", event.source)
         .where("scope", "=", event.scope)
         .where("external_id", "=", event.externalId)
-        .executeTakeFirst()) as WebhookEvent | undefined;
-      return { event: earlier ?? null, repeat: true };
+        .executeTakeFirst()) as WebhookEventRow | undefined;
+      return { event: earlier ? webhookEventFromRow(earlier) : null, repeat: true };
     },
-    async transition(id, { set, when }) {
-      let query = db()
-        .updateTable("webhook_events")
-        .set({
-          status: set.status,
-          ...(set.error !== undefined ? { error: set.error } : {}),
-          ...(set.taskId !== undefined ? { task_id: set.taskId } : {}),
-          ...(set.processedAt ? { processed_at: sqlTimestamp(set.processedAt) } : {}),
-        })
-        .where("id", "=", id);
+    async transition(id, transition) {
+      const { when } = transition;
+      let query = db().updateTable("webhook_events").set(webhookEventTransitionToRow(transition)).where("id", "=", id);
       if (when) {
         const takenBefore = when.orProcessingTakenBefore;
         query = query.where((eb) =>
@@ -88,28 +63,26 @@ export function createWebhookEventRepository(env: Env): WebhookEventRepository {
     async listByProject(projectId, status, limit) {
       let query = db()
         .selectFrom("webhook_events")
-        .select(["id", "source", "event_type", "status", "error", "task_id", "created_at", "processed_at"])
+        .select(webhookEventSummaryColumns)
         .where("project_id", "=", projectId);
       if (status) query = query.where("status", "=", status);
-      return (await query
-        .orderBy("created_at", "desc")
-        .orderBy("id", "desc")
-        .limit(limit)
-        .execute()) as WebhookEventSummary[];
+      const rows = await query.orderBy("created_at", "desc").orderBy("id", "desc").limit(limit).execute();
+      return rows.map(webhookEventSummaryFromRow);
     },
     async listBySource(projectId, source, limit) {
-      return db()
+      const rows = await db()
         .selectFrom("webhook_events")
-        .select(["id", "project_id", "source", "event_type", "status", "created_at", "processed_at"])
+        .select(gitHubEventSummaryColumns)
         .where("source", "=", source)
         .where("project_id", "=", projectId)
         .orderBy("created_at", "desc")
         .orderBy("id", "desc")
         .limit(limit)
         .execute();
+      return rows.map(gitHubEventSummaryFromRow);
     },
     async listOldest(filter, limit) {
-      return (await db()
+      const rows = (await db()
         .selectFrom("webhook_events")
         .select(columns)
         .where("source", "=", filter.source)
@@ -117,7 +90,8 @@ export function createWebhookEventRepository(env: Env): WebhookEventRepository {
         .where("error", "=", filter.error)
         .orderBy("created_at")
         .limit(limit)
-        .execute()) as WebhookEvent[];
+        .execute()) as WebhookEventRow[];
+      return rows.map(webhookEventFromRow);
     },
     async trimEndpoint(endpointId, keep) {
       const oldestKept = await db()

@@ -14,16 +14,16 @@ const maxRestrictedProjects = 100;
 
 export type ApiToken = {
   id: string;
-  workspace_id: string;
-  user_id: string;
+  workspaceId: string;
+  userId: string;
   name: string;
-  token_prefix: string;
-  access_level: TokenAccessLevel;
-  project_ids: string[] | null;
-  expires_at: string;
-  revoked_at: string | null;
-  last_used_at: string | null;
-  created_at: string;
+  tokenPrefix: string;
+  accessLevel: TokenAccessLevel;
+  projectIds: string[] | null;
+  expiresAt: string;
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+  createdAt: string;
 };
 
 /** What a request made with a token may reach, on top of the user's roles. */
@@ -67,18 +67,18 @@ export function normalizeApiTokenInput(input: ApiTokenInput, now: Date) {
 }
 
 /** Why a stored token cannot be used now, or null. */
-export function unusableTokenReason(token: Pick<ApiToken, "revoked_at" | "expires_at">, now: Date): string | null {
-  if (token.revoked_at) return "token_revoked";
-  if (Date.parse(token.expires_at) <= now.getTime()) return "token_expired";
+export function unusableTokenReason(token: Pick<ApiToken, "revokedAt" | "expiresAt">, now: Date): string | null {
+  if (token.revokedAt) return "token_revoked";
+  if (Date.parse(token.expiresAt) <= now.getTime()) return "token_expired";
   return null;
 }
 
 export function tokenRestrictionOf(token: ApiToken): TokenRestriction {
   return {
     tokenId: token.id,
-    workspaceId: token.workspace_id,
-    accessLevel: token.access_level,
-    projectIds: token.project_ids,
+    workspaceId: token.workspaceId,
+    accessLevel: token.accessLevel,
+    projectIds: token.projectIds,
   };
 }
 

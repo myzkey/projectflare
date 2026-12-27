@@ -158,17 +158,23 @@ function createGitHubIssueLinks(env: Env): GitHubSyncPorts["issueLinks"] {
 async function listTasksByGitHubIssueUrl(env: Env, issueUrl: string, projectId: string): Promise<GitHubTaskRecord[]> {
   if (!issueUrl) return [];
 
-  return (
-    database(env)
-      .db.selectFrom("tasks as t")
-      .innerJoin("projects as p", "p.id", "t.project_id")
-      .innerJoin("projects as source", "source.workspace_id", "p.workspace_id")
-      .select(["t.id", "t.project_id", "t.title", "t.description", "t.status"])
-      .where("source.id", "=", projectId)
-      .where("t.github_issue_url", "=", issueUrl)
-      // Oldest first: of two tasks made for one issue before links, the first is the one linked.
-      .orderBy("t.created_at")
-      .orderBy("t.id")
-      .execute()
-  );
+  const rows = await database(env)
+    .db.selectFrom("tasks as t")
+    .innerJoin("projects as p", "p.id", "t.project_id")
+    .innerJoin("projects as source", "source.workspace_id", "p.workspace_id")
+    .select(["t.id", "t.project_id", "t.title", "t.description", "t.status"])
+    .where("source.id", "=", projectId)
+    .where("t.github_issue_url", "=", issueUrl)
+    // Oldest first: of two tasks made for one issue before links, the first is the one linked.
+    .orderBy("t.created_at")
+    .orderBy("t.id")
+    .execute();
+  // A task as the sync reads it (its status checked when it was written).
+  return rows.map((row) => ({
+    id: row.id,
+    projectId: row.project_id,
+    title: row.title,
+    description: row.description,
+    status: row.status as GitHubTaskRecord["status"],
+  }));
 }

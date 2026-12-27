@@ -89,12 +89,12 @@ export async function projectReportUseCase(
 /** Rules may only point at this project's statuses and members. */
 async function checkRuleTargets(rule: AutomationRule, rules: AutomationRuleRepository) {
   for (const action of rule.actions) {
-    if (action.type === "set_status" && !(await rules.statusExists(rule.project_id, action.status))) {
+    if (action.type === "set_status" && !(await rules.statusExists(rule.projectId, action.status))) {
       throw new ApplicationError("task_status_not_found", 400);
     }
     // The same rule as assigning a task by hand: someone who can open the project (assignableUserIdUseCase).
     if (action.type === "assign" && action.userId) {
-      const access = await rules.findProjectAccess(rule.project_id, action.userId);
+      const access = await rules.findProjectAccess(rule.projectId, action.userId);
       if (!access || !canOpenProject(access.workspaceRole, access.projectRole)) {
         throw new ApplicationError("assignee_not_project_member", 400);
       }
@@ -108,7 +108,7 @@ export async function saveAutomationRuleUseCase(
 ) {
   const rule: AutomationRule = {
     id: input.ruleId ?? `rule_${ports.ids.create()}`,
-    project_id: input.projectId,
+    projectId: input.projectId,
     ...validateAutomationRule(input.body),
   };
   await checkRuleTargets(rule, ports.rules);

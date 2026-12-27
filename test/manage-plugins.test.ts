@@ -37,21 +37,21 @@ function createPorts() {
         return installed;
       },
       async findInstalled(workspaceId, pluginId) {
-        return installed.find((plugin) => plugin.workspace_id === workspaceId && plugin.plugin_id === pluginId) ?? null;
+        return installed.find((plugin) => plugin.workspaceId === workspaceId && plugin.pluginId === pluginId) ?? null;
       },
       async install(input) {
         const plugin: InstalledPlugin = {
-          workspace_id: input.workspaceId,
-          plugin_id: input.pluginId,
+          workspaceId: input.workspaceId,
+          pluginId: input.pluginId,
           version: input.version,
-          enabled: input.enabled ? 1 : 0,
-          capabilities_json: JSON.stringify(input.approvedCapabilities),
-          settings_json: input.settings ? JSON.stringify(input.settings) : null,
-          installed_at: "2026-06-12T00:00:00.000Z",
-          updated_at: "2026-06-12T00:00:00.000Z",
+          enabled: input.enabled,
+          capabilitiesJson: JSON.stringify(input.approvedCapabilities),
+          settingsJson: input.settings ? JSON.stringify(input.settings) : null,
+          installedAt: "2026-06-12T00:00:00.000Z",
+          updatedAt: "2026-06-12T00:00:00.000Z",
         };
         const index = installed.findIndex(
-          (candidate) => candidate.workspace_id === plugin.workspace_id && candidate.plugin_id === plugin.plugin_id,
+          (candidate) => candidate.workspaceId === plugin.workspaceId && candidate.pluginId === plugin.pluginId,
         );
         if (index >= 0) installed[index] = plugin;
         else installed.push(plugin);
@@ -59,10 +59,10 @@ function createPorts() {
       },
       async setEnabled(workspaceId, pluginId, enabled) {
         const plugin = installed.find(
-          (candidate) => candidate.workspace_id === workspaceId && candidate.plugin_id === pluginId,
+          (candidate) => candidate.workspaceId === workspaceId && candidate.pluginId === pluginId,
         );
         if (!plugin) return null;
-        plugin.enabled = enabled ? 1 : 0;
+        plugin.enabled = enabled;
         return plugin;
       },
     },
@@ -71,7 +71,7 @@ function createPorts() {
         return {
           ok: true,
           data: {
-            pluginId: plugin.plugin_id,
+            pluginId: plugin.pluginId,
             routeName: invocation.routeName,
             input: invocation.input,
           },
@@ -255,7 +255,7 @@ describe("plugin management use cases", () => {
 
     const reinstalled = await installPluginUseCase(input, ports);
 
-    expect(reinstalled.enabled).toBe(1);
+    expect(reinstalled.enabled).toBe(true);
     expect(await ports.plugins.listInstalled("ws_demo")).toHaveLength(1);
     expect(hookEvents).toEqual([
       "plugin:install",

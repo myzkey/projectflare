@@ -55,7 +55,7 @@ describe.each(testDialects)("webhook event repository on %s", (dialect) => {
 
   it("keeps an event once per sender's id within source and scope, and always one without an id", async () => {
     const first = await events.insertOnce(event("e1", { externalId: "d-1" }));
-    expect(first).toMatchObject({ repeat: false, event: { id: "e1", status: "queued", project_id: "prj_ev" } });
+    expect(first).toMatchObject({ repeat: false, event: { id: "e1", status: "queued", projectId: "prj_ev" } });
     expect(await events.insertOnce(event("e2", { externalId: "d-1" }))).toMatchObject({
       repeat: true,
       event: { id: "e1" },
@@ -70,7 +70,7 @@ describe.each(testDialects)("webhook event repository on %s", (dialect) => {
     await events.insertOnce(event("e1"));
     const now = "2026-12-01T10:00:00Z";
     expect(await events.transition("e1", claimWebhookEvent(now))).toBe(true);
-    expect(await events.find("e1")).toMatchObject({ status: "processing", processed_at: "2026-12-01 10:00:00" });
+    expect(await events.find("e1")).toMatchObject({ status: "processing", processedAt: "2026-12-01 10:00:00" });
     // Held: neither taken again within the lease nor queued again.
     expect(await events.transition("e1", claimWebhookEvent("2026-12-01T10:04:00Z"))).toBe(false);
     expect(await events.transition("e1", requeueWebhookEvent())).toBe(false);
@@ -104,7 +104,7 @@ describe.each(testDialects)("webhook event repository on %s", (dialect) => {
     expect((await events.listByProject("prj_ev", "failed", 10)).map((one) => one.id)).toEqual(["e3", "e1"]);
     const oldest = await events.listOldest({ source: "github", status: "failed", error: "queue_send_failed" }, 10);
     expect(oldest.map((one) => one.id)).toEqual(["e1", "e3"]);
-    expect(oldest[0]).toMatchObject({ project_id: "prj_ev", payload_json: "{}" });
+    expect(oldest[0]).toMatchObject({ projectId: "prj_ev", payloadJson: "{}" });
   });
 
   it("trims an endpoint to its newest events and deletes by age, status and endpoint", async () => {

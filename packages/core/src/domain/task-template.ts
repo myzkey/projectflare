@@ -8,24 +8,24 @@ import { normalizePriority, splitTags, type TaskPriority, taskTagLimits } from "
  */
 export type TaskTemplate = {
   id: string;
-  project_id: string;
+  projectId: string;
   name: string;
   title: string;
   description: string;
   priority: TaskPriority | null;
-  category_id: string | null;
+  categoryId: string | null;
   /** The category's name, for showing it (read with the template). */
-  category_name?: string | null;
+  categoryName?: string | null;
   tags: string[];
   position: number;
-  created_by_user_id: string | null;
-  created_at: string;
-  updated_at: string;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type TaskTemplateFields = Pick<
   TaskTemplate,
-  "name" | "title" | "description" | "priority" | "category_id" | "tags"
+  "name" | "title" | "description" | "priority" | "categoryId" | "tags"
 >;
 
 const maxTags = 20;

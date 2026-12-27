@@ -2,7 +2,7 @@ import type { ProjectRole, WorkspaceRole } from "../domain/access";
 import type { ApiToken } from "../domain/api-token";
 import type { Clock } from "./clock";
 
-export type StoredApiToken = ApiToken & { token_hash: string };
+export type StoredApiToken = ApiToken & { tokenHash: string };
 
 export type ApiTokenRepository = {
   create(token: StoredApiToken): Promise<void>;
@@ -23,6 +23,6 @@ export type ApiTokenUseCasePorts = {
   access: {
     workspaceRole(workspaceId: string, userId: string): Promise<WorkspaceRole | null>;
     /** Every project of the organization with the user's role in it (null: none). */
-    projectRoles(workspaceId: string, userId: string): Promise<{ project_id: string; role: ProjectRole | null }[]>;
+    projectRoles(workspaceId: string, userId: string): Promise<{ projectId: string; role: ProjectRole | null }[]>;
   };
 };

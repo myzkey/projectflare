@@ -68,6 +68,19 @@ import { instanceWritableUseCase, runInstanceCommand } from "@projectflare/core/
 import { presentProject, type ProjectJson } from "../project-presenter";
 import { presentAttachment, presentAttachments } from "../attachment-presenter";
 import { presentUserWorkspaces, presentWorkspace } from "../workspace-presenter";
+import {
+  presentGitHubEventSummaries,
+  presentWebhookEndpoint,
+  presentWebhookEndpoints,
+  presentWebhookEventSummaries,
+} from "../webhook-presenter";
+import { presentGitHubRepositories, presentGitHubRepository } from "../github-repository-presenter";
+import { presentInstalledPlugin, presentInstalledPlugins } from "../plugin-presenter";
+import {
+  presentNotificationChannel,
+  presentNotificationChannels,
+  presentNotifications,
+} from "../notification-presenter";
 import { verifyGitHubSignature } from "@projectflare/core/domain/security";
 import { WebhookEventBusyError } from "@projectflare/core/domain/webhook";
 import type { GitHubQueueMessage } from "@projectflare/core/ports/queue";
@@ -396,7 +409,7 @@ export const coreRoutes = {
   "POST /api/workspaces": async ({ request, env, access }) =>
     json(presentWorkspace(await createWorkspace(request, env, access.user)), 201),
   "GET /api/workspaces/:workspaceId/plugins": async ({ env, params }) =>
-    json(await listInstalledPluginsUseCase(params.workspaceId, createPluginPorts(env))),
+    json(presentInstalledPlugins(await listInstalledPluginsUseCase(params.workspaceId, createPluginPorts(env)))),
   "POST /api/workspaces/:workspaceId/plugins": async ({ request, env, params }) =>
     json(await installPlugin(request, env, params.workspaceId), 201),
   "PATCH /api/workspaces/:workspaceId/plugins/:pluginId": async ({ request, env, params }) =>
@@ -441,16 +454,22 @@ export const coreRoutes = {
     return json(withWebhookUrl(created, url), 201);
   },
   "GET /api/projects/:projectId/github/events": async ({ env, params }) =>
-    json(await listGitHubEventsUseCase(params.projectId, { webhookEvents: createWebhookEventRepository(env) })),
+    json(
+      presentGitHubEventSummaries(
+        await listGitHubEventsUseCase(params.projectId, { webhookEvents: createWebhookEventRepository(env) }),
+      ),
+    ),
   "GET /api/projects/:projectId/webhook-events": async ({ env, params, url }) =>
     json(
-      await listWebhookEventsUseCase(
-        {
-          projectId: params.projectId,
-          status: url.searchParams.get("status"),
-          limit: url.searchParams.get("limit"),
-        },
-        { webhookEvents: createWebhookEventRepository(env) },
+      presentWebhookEventSummaries(
+        await listWebhookEventsUseCase(
+          {
+            projectId: params.projectId,
+            status: url.searchParams.get("status"),
+            limit: url.searchParams.get("limit"),
+          },
+          { webhookEvents: createWebhookEventRepository(env) },
+        ),
       ),
     ),
   "POST /api/projects/:projectId/webhook-events/:eventId/retry": async ({ env, params }) =>
@@ -754,7 +773,7 @@ async function createWorkspace(request: Request, env: Env, user: AccessUser) {
 
 async function installPlugin(request: Request, env: Env, workspaceId: string) {
   const body = await readJsonObject<Record<string, unknown>>(request);
-  return installPluginUseCase(
+  const installed = await installPluginUseCase(
     {
       workspaceId,
       pluginId: body.pluginId ?? body.plugin_id,
@@ -763,11 +782,14 @@ async function installPlugin(request: Request, env: Env, workspaceId: string) {
     },
     createPluginPorts(env),
   );
+  return presentInstalledPlugin(installed);
 }
 
 async function setPluginEnabled(request: Request, env: Env, workspaceId: string, pluginId: string) {
   const body = await readJsonObject<{ enabled?: unknown }>(request);
-  return setPluginEnabledUseCase(workspaceId, pluginId, body.enabled, createPluginPorts(env));
+  return presentInstalledPlugin(
+    await setPluginEnabledUseCase(workspaceId, pluginId, body.enabled, createPluginPorts(env)),
+  );
 }
 
 async function invokePluginRoute(request: Request, env: Env, workspaceId: string, pluginId: string, routeName: string) {
@@ -869,12 +891,14 @@ function withWebhookUrl<T extends { path: string | null }>(webhook: T, url: URL)
 
 /** The organization's repositories, but those linked to a project only to people who can open the project. */
 async function listGitHubRepositories(env: Env, access: RequestAccess, workspaceId: string) {
-  return listGitHubRepositoriesUseCase(workspaceId, access, createGitHubRepositoryReadPorts(env));
+  return presentGitHubRepositories(
+    await listGitHubRepositoriesUseCase(workspaceId, access, createGitHubRepositoryReadPorts(env)),
+  );
 }
 
 async function createGitHubRepository(request: Request, env: Env, workspaceId: string) {
   const body = await readJsonObject<Record<string, unknown>>(request);
-  return createGitHubRepositoryUseCase(
+  const created = await createGitHubRepositoryUseCase(
     {
       workspaceId,
       projectId: body.projectId ?? body.project_id,
@@ -884,15 +908,16 @@ async function createGitHubRepository(request: Request, env: Env, workspaceId: s
     },
     createGitHubRepositoryUseCasePorts(env),
   );
+  return presentGitHubRepository(created);
 }
 
 async function listWebhookEndpoints(env: Env, projectId: string) {
-  return listWebhookEndpointsUseCase(projectId, createWebhookEndpointReadPorts(env));
+  return presentWebhookEndpoints(await listWebhookEndpointsUseCase(projectId, createWebhookEndpointReadPorts(env)));
 }
 
 async function createWebhookEndpoint(request: Request, env: Env, projectId: string) {
   const body = await readJsonObject<Record<string, unknown>>(request);
-  return createWebhookEndpointUseCase(
+  const created = await createWebhookEndpointUseCase(
     {
       projectId,
       baseUrl: request.url,
@@ -902,15 +927,18 @@ async function createWebhookEndpoint(request: Request, env: Env, projectId: stri
     },
     createWebhookEndpointUseCasePorts(env),
   );
+  return presentWebhookEndpoint(created);
 }
 
 async function listNotificationChannels(env: Env, projectId: string) {
-  return listNotificationChannelsUseCase(projectId, createNotificationUseCasePorts(env));
+  return presentNotificationChannels(
+    await listNotificationChannelsUseCase(projectId, createNotificationUseCasePorts(env)),
+  );
 }
 
 async function createNotificationChannel(request: Request, env: Env, projectId: string) {
   const body = await readJsonObject<Record<string, unknown>>(request);
-  return createNotificationChannelUseCase(
+  const created = await createNotificationChannelUseCase(
     {
       projectId,
       name: body.name,
@@ -919,6 +947,7 @@ async function createNotificationChannel(request: Request, env: Env, projectId: 
     },
     createNotificationUseCasePorts(env),
   );
+  return presentNotificationChannel(created);
 }
 
 /** Sends a notification to the project's channels (the REST twin of the MCP notifications.send tool). */
@@ -930,7 +959,9 @@ async function sendNotification(request: Request, env: Env, projectId: string) {
 
 async function listNotifications(request: Request, env: Env, projectId: string) {
   const limit = Number(new URL(request.url).searchParams.get("limit") ?? "30");
-  return listNotificationsUseCase(projectId, createNotificationUseCasePorts(env), limit, cursorFrom(request));
+  return presentNotifications(
+    await listNotificationsUseCase(projectId, createNotificationUseCasePorts(env), limit, cursorFrom(request)),
+  );
 }
 
 async function listTaskStatuses(env: Env, projectId: string) {

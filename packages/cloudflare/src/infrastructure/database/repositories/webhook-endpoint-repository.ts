@@ -1,10 +1,15 @@
 import { createApiToken, sha256Hex } from "@projectflare/core/domain/security";
-import type { WebhookEndpoint } from "@projectflare/core/domain/webhook";
 import type { WebhookEndpointStore, WebhookEndpointUseCasePorts } from "@projectflare/core/ports/webhook-endpoints";
 import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createWebhookEventRepository } from "./webhook-event-repository";
 import { systemClock } from "../../clock";
+import {
+  webhookEndpointColumns,
+  webhookEndpointFromRow,
+  type WebhookEndpointRow,
+  webhookEndpointToRow,
+} from "./webhook-mapper";
 
 export function createWebhookEndpointUseCasePorts(env: Env): WebhookEndpointUseCasePorts {
   return {
@@ -22,13 +27,14 @@ export function createWebhookEndpointUseCasePorts(env: Env): WebhookEndpointUseC
 export function createD1WebhookEndpointStore(env: Env): WebhookEndpointStore {
   return {
     listByProject: async (projectId) => {
-      return (await database(env)
+      const rows = (await database(env)
         .db.selectFrom("webhook_endpoints")
-        .select(["id", "project_id", "name", "secret_hash", "mapping_json", "enabled", "created_at", "updated_at"])
+        .select(webhookEndpointColumns)
         .where("project_id", "=", projectId)
         .orderBy("created_at", "desc")
         .orderBy("id", "desc")
-        .execute()) as WebhookEndpoint[];
+        .execute()) as WebhookEndpointRow[];
+      return rows.map(webhookEndpointFromRow);
     },
     delete: async (projectId, id) => {
       const deleted = await database(env)
@@ -40,17 +46,7 @@ export function createD1WebhookEndpointStore(env: Env): WebhookEndpointStore {
       return deleted.length > 0;
     },
     create: async (endpoint) => {
-      await database(env)
-        .db.insertInto("webhook_endpoints")
-        .values({
-          id: endpoint.id,
-          project_id: endpoint.project_id,
-          name: endpoint.name,
-          secret_hash: endpoint.secret_hash,
-          mapping_json: endpoint.mapping_json,
-          enabled: endpoint.enabled,
-        })
-        .execute();
+      await database(env).db.insertInto("webhook_endpoints").values(webhookEndpointToRow(endpoint)).execute();
     },
   };
 }

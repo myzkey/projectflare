@@ -60,9 +60,9 @@ describe("the webhook event state machine", () => {
     expect(claimable).toEqual(["received", "queued", "failed"]);
     expect(applyWebhookEventTransition(at("queued"), claimWebhookEvent(now))).toMatchObject({
       status: "processing",
-      processed_at: "2026-12-01 10:00:00",
+      processedAt: "2026-12-01 10:00:00",
     });
-    const held = at("processing", { processed_at: "2026-12-01 10:00:00" });
+    const held = at("processing", { processedAt: "2026-12-01 10:00:00" });
     expect(applyWebhookEventTransition(held, claimWebhookEvent(minutes(4)))).toBeNull();
     expect(applyWebhookEventTransition(held, claimWebhookEvent(minutes(6)))).toMatchObject({ status: "processing" });
     expect(applyWebhookEventTransition(at("processed"), claimWebhookEvent(minutes(600)))).toBeNull();
@@ -86,16 +86,16 @@ describe("the webhook event state machine", () => {
       at("processing", { error: "old" }),
       finishWebhookEvent({ status: "processed", taskId: "tsk_1" }, now),
     );
-    expect(processed).toMatchObject({ status: "processed", error: null, task_id: "tsk_1" });
+    expect(processed).toMatchObject({ status: "processed", error: null, taskId: "tsk_1" });
     expect(
       applyWebhookEventTransition(
         processed!,
         finishWebhookEvent({ status: "skipped", reason: "older_than_applied" }, now),
       ),
-    ).toMatchObject({ status: "skipped", error: "older_than_applied", task_id: "tsk_1" });
+    ).toMatchObject({ status: "skipped", error: "older_than_applied", taskId: "tsk_1" });
     expect(
       applyWebhookEventTransition(at("processing"), failWebhookEvent(new Error("x".repeat(5000)), now)),
-    ).toMatchObject({ status: "failed", processed_at: "2026-12-01 10:00:00" });
+    ).toMatchObject({ status: "failed", processedAt: "2026-12-01 10:00:00" });
     expect(failWebhookEvent(new Error("x".repeat(5000)), now).set.error).toHaveLength(1000);
     expect(failWebhookEvent("plain", now).set.error).toBe("plain");
     expect(queueSendFailedWebhookEvent(now).set).toMatchObject({ status: "failed", error: "queue_send_failed" });
@@ -114,7 +114,7 @@ describe("the webhook event state machine", () => {
   it("retries only the project's own failed GitHub events", () => {
     const notFound = new ApplicationError("webhook_event_not_found", 404);
     expect(() => checkWebhookEventRetry(null, "project_1")).toThrow(notFound);
-    expect(() => checkWebhookEventRetry(at("failed", { project_id: "other" }), "project_1")).toThrow(notFound);
+    expect(() => checkWebhookEventRetry(at("failed", { projectId: "other" }), "project_1")).toThrow(notFound);
     expect(() => checkWebhookEventRetry(at("failed", { source: "generic_webhook" }), "project_1")).toThrow(notFound);
     expect(() => checkWebhookEventRetry(at("processed"), "project_1")).toThrow(
       new ApplicationError("webhook_event_not_failed", 409),
@@ -163,7 +163,7 @@ describe("receiveGitHubDeliveryUseCase", () => {
     const { ports, events, sent } = deliveryPorts();
     const first = await receiveGitHubDeliveryUseCase(delivery(), ports);
     expect(first).toEqual({ eventId: "id_1", duplicate: false, queued: true, projectId: "project_1" });
-    expect(events.get("id_1")).toMatchObject({ status: "queued", event_type: "issues.opened", scope: "" });
+    expect(events.get("id_1")).toMatchObject({ status: "queued", eventType: "issues.opened", scope: "" });
     expect(sent).toEqual([
       {
         type: "github.webhook",
@@ -244,7 +244,7 @@ describe("processGitHubEventUseCase", () => {
   }
 
   it("processes an event once: a finished one is left as it is", async () => {
-    const { ports, events } = syncPorts([storedWebhookEvent({ payload_json: '{"action":"opened"}' })]);
+    const { ports, events } = syncPorts([storedWebhookEvent({ payloadJson: '{"action":"opened"}' })]);
     await processGitHubEventUseCase(message(), ports);
     expect(events.get("evt_1")).toMatchObject({ status: "skipped", error: "no_project_match" });
     await processGitHubEventUseCase(message(), ports);
@@ -252,7 +252,7 @@ describe("processGitHubEventUseCase", () => {
   });
 
   it("leaves an event another consumer holds to it", async () => {
-    const held = storedWebhookEvent({ status: "processing", processed_at: "2026-12-01 09:58:00" });
+    const held = storedWebhookEvent({ status: "processing", processedAt: "2026-12-01 09:58:00" });
     const { ports } = syncPorts([held]);
     await expect(processGitHubEventUseCase(message(), ports)).rejects.toBeInstanceOf(WebhookEventBusyError);
     expect(ports.projects.findIdByRepositoryFullName).not.toHaveBeenCalled();
@@ -280,8 +280,8 @@ describe("retryWebhookEventUseCase and the cron's resend", () => {
     storedWebhookEvent({
       status: "failed",
       error: "boom",
-      payload_json: JSON.stringify({ action: "labeled", repository: { full_name: "acme/app" } }),
-      event_type: "issues.labeled",
+      payloadJson: JSON.stringify({ action: "labeled", repository: { full_name: "acme/app" } }),
+      eventType: "issues.labeled",
       ...fields,
     });
 
@@ -337,7 +337,7 @@ describe("retryWebhookEventUseCase and the cron's resend", () => {
   it("resends the events the queue refused, with a queue only", async () => {
     const initial = [
       failed({ id: "u1", error: "queue_send_failed" }),
-      failed({ id: "u2", error: "queue_send_failed", project_id: null }),
+      failed({ id: "u2", error: "queue_send_failed", projectId: null }),
       failed({ id: "f1" }),
     ];
     const without = deliveryPorts({ queue: false, initial });

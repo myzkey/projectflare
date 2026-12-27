@@ -12,6 +12,12 @@ import { createRecurrenceUseCasePorts } from "../../infrastructure/adapters";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { readJsonObject } from "./request-body";
 import { json } from "./responses";
+import {
+  presentRecurrence,
+  presentRecurrenceRuns,
+  presentRecurrences,
+  presentTaskRecurrenceOrigin,
+} from "../recurrence-presenter";
 
 const ports = (context: RouteContext) => createRecurrenceUseCasePorts(context.env);
 const target = ({ params }: RouteContext) => ({ projectId: params.projectId, recurrenceId: params.recurrenceId });
@@ -31,33 +37,40 @@ const target = ({ params }: RouteContext) => ({ projectId: params.projectId, rec
  */
 export const recurrenceRoutes = {
   "GET /api/projects/:projectId/recurrences": async (context) =>
-    json(await listRecurrencesUseCase(context.params.projectId, ports(context))),
+    json(presentRecurrences(await listRecurrencesUseCase(context.params.projectId, ports(context)))),
   "POST /api/projects/:projectId/recurrences": async (context) =>
     json(
-      await createRecurrenceUseCase(
-        {
-          ...(await readJsonObject(context.request)),
-          projectId: context.params.projectId,
-          userId: context.access.user.id,
-        },
-        ports(context),
+      presentRecurrence(
+        await createRecurrenceUseCase(
+          {
+            ...(await readJsonObject(context.request)),
+            projectId: context.params.projectId,
+            userId: context.access.user.id,
+          },
+          ports(context),
+        ),
       ),
       201,
     ),
   "PATCH /api/projects/:projectId/recurrences/:recurrenceId": async (context) =>
     json(
-      await updateRecurrenceUseCase({ ...(await readJsonObject(context.request)), ...target(context) }, ports(context)),
+      presentRecurrence(
+        await updateRecurrenceUseCase(
+          { ...(await readJsonObject(context.request)), ...target(context) },
+          ports(context),
+        ),
+      ),
     ),
   "DELETE /api/projects/:projectId/recurrences/:recurrenceId": async (context) => {
     await deleteRecurrenceUseCase(target(context), ports(context));
     return new Response(null, { status: 204 });
   },
   "POST /api/projects/:projectId/recurrences/:recurrenceId/pause": async (context) =>
-    json(await pauseRecurrenceUseCase(target(context), ports(context))),
+    json(presentRecurrence(await pauseRecurrenceUseCase(target(context), ports(context)))),
   "POST /api/projects/:projectId/recurrences/:recurrenceId/resume": async (context) =>
-    json(await resumeRecurrenceUseCase(target(context), ports(context))),
+    json(presentRecurrence(await resumeRecurrenceUseCase(target(context), ports(context)))),
   "GET /api/projects/:projectId/recurrences/:recurrenceId/runs": async (context) =>
-    json(await listRecurrenceRunsUseCase(target(context), ports(context))),
+    json(presentRecurrenceRuns(await listRecurrenceRunsUseCase(target(context), ports(context)))),
   "GET /api/tasks/:taskId/recurrence": async (context) =>
-    json(await recurrenceOfTaskUseCase(context.params.taskId, ports(context))),
+    json(presentTaskRecurrenceOrigin(await recurrenceOfTaskUseCase(context.params.taskId, ports(context)))),
 } satisfies RouteHandlers;

@@ -63,11 +63,11 @@ describe("handleGenericWebhookUseCase", () => {
   it("creates the mapped task through the app's task creation, as the webhook event's operation", async () => {
     const endpoint: WebhookEndpointRecord = {
       id: "endpoint_1",
-      project_id: "project_1",
+      projectId: "project_1",
       name: "Support",
-      secret_hash: "hash",
-      mapping_json: JSON.stringify({ source: "support", defaultPriority: "urgent" }),
-      enabled: 1,
+      secretHash: "hash",
+      mappingJson: JSON.stringify({ source: "support", defaultPriority: "urgent" }),
+      enabled: true,
     };
     const { ports, tasks, events } = createPorts(endpoint);
 
@@ -101,11 +101,11 @@ describe("handleGenericWebhookUseCase", () => {
   it("rejects invalid endpoint tokens before creating side effects", async () => {
     const endpoint: WebhookEndpointRecord = {
       id: "endpoint_1",
-      project_id: "project_1",
+      projectId: "project_1",
       name: "Support",
-      secret_hash: "hash",
-      mapping_json: null,
-      enabled: 1,
+      secretHash: "hash",
+      mappingJson: null,
+      enabled: true,
     };
     const { ports, tasks, events } = createPorts(endpoint, { tokenValid: false });
 
@@ -127,11 +127,11 @@ describe("handleGenericWebhookUseCase", () => {
   it("reads the body only after the token is checked", async () => {
     const endpoint: WebhookEndpointRecord = {
       id: "endpoint_1",
-      project_id: "project_1",
+      projectId: "project_1",
       name: "Support",
-      secret_hash: "hash",
-      mapping_json: null,
-      enabled: 1,
+      secretHash: "hash",
+      mappingJson: null,
+      enabled: true,
     };
     const refused = createPorts(endpoint, { tokenValid: false });
     const unread = vi.fn(async () => ({ title: "Never read" }));
@@ -156,11 +156,11 @@ describe("handleGenericWebhookUseCase", () => {
   it("refuses a legacy project-id URL unless project URLs are allowed, without looking the project up", async () => {
     const legacyEndpoint: WebhookEndpointRecord = {
       id: "endpoint_legacy",
-      project_id: "prj_launch",
+      projectId: "prj_launch",
       name: "Legacy",
-      secret_hash: "hash",
-      mapping_json: null,
-      enabled: 1,
+      secretHash: "hash",
+      mappingJson: null,
+      enabled: true,
     };
     const { ports, tasks, events } = createPorts(null, { projectEndpoints: [legacyEndpoint] });
 
@@ -181,11 +181,11 @@ describe("handleGenericWebhookUseCase", () => {
   it("accepts an allowed legacy project-id URL only with the token of one of the project's enabled endpoints", async () => {
     const legacyEndpoint: WebhookEndpointRecord = {
       id: "endpoint_legacy",
-      project_id: "prj_launch",
+      projectId: "prj_launch",
       name: "Legacy",
-      secret_hash: "hash",
-      mapping_json: JSON.stringify({ source: "legacy" }),
-      enabled: 1,
+      secretHash: "hash",
+      mappingJson: JSON.stringify({ source: "legacy" }),
+      enabled: true,
     };
     const { ports, tasks } = createPorts(null, { projectEndpoints: [legacyEndpoint] });
 
@@ -221,11 +221,11 @@ describe("handleGenericWebhookUseCase", () => {
   it("refuses an allowed legacy project-id URL whose token matches no enabled endpoint", async () => {
     const disabled: WebhookEndpointRecord = {
       id: "endpoint_off",
-      project_id: "prj_launch",
+      projectId: "prj_launch",
       name: "Off",
-      secret_hash: "hash",
-      mapping_json: null,
-      enabled: 0,
+      secretHash: "hash",
+      mappingJson: null,
+      enabled: false,
     };
     const { ports, tasks } = createPorts(null, { projectEndpoints: [disabled] });
 
@@ -242,11 +242,11 @@ describe("handleGenericWebhookUseCase", () => {
   it("rejects disabled endpoints before token verification", async () => {
     const endpoint: WebhookEndpointRecord = {
       id: "endpoint_disabled",
-      project_id: "project_1",
+      projectId: "project_1",
       name: "Disabled",
-      secret_hash: "hash",
-      mapping_json: null,
-      enabled: 0,
+      secretHash: "hash",
+      mappingJson: null,
+      enabled: false,
     };
     const { ports, tasks, events } = createPorts(endpoint);
 
@@ -269,11 +269,11 @@ describe("handleGenericWebhookUseCase", () => {
   it("falls back to safe mapping and untitled task defaults", async () => {
     const endpoint: WebhookEndpointRecord = {
       id: "endpoint_bad_mapping",
-      project_id: "project_1",
+      projectId: "project_1",
       name: "Bad mapping",
-      secret_hash: "hash",
-      mapping_json: "{not-json",
-      enabled: 1,
+      secretHash: "hash",
+      mappingJson: "{not-json",
+      enabled: true,
     };
     const { ports, tasks } = createPorts(endpoint);
 
@@ -302,11 +302,11 @@ describe("handleGenericWebhookUseCase", () => {
 
   const endpoint: WebhookEndpointRecord = {
     id: "endpoint_1",
-    project_id: "project_1",
+    projectId: "project_1",
     name: "Support",
-    secret_hash: "hash",
-    mapping_json: null,
-    enabled: 1,
+    secretHash: "hash",
+    mappingJson: null,
+    enabled: true,
   };
   const send = (ports: GenericWebhookPorts, payload: Record<string, unknown>, idempotencyKey?: string) =>
     handleGenericWebhookUseCase({ endpointOrProjectId: "endpoint_1", token: "t", payload, idempotencyKey }, ports);
@@ -329,7 +329,7 @@ describe("handleGenericWebhookUseCase", () => {
   it("answers a repeat with which task was made, never the task as it is now", async () => {
     const { ports } = createPorts(endpoint);
     ports.webhookEvents.insertOnce = vi.fn(async () => ({
-      event: storedWebhookEvent({ id: "evt_1", status: "processed", task_id: "tsk_1" }),
+      event: storedWebhookEvent({ id: "evt_1", status: "processed", taskId: "tsk_1" }),
       repeat: true,
     }));
     ports.tasks.find = vi.fn(

@@ -66,7 +66,7 @@ async function issueLink(projectId: string, issueUrl: string, ports: GitHubSyncP
   const link = await ports.issueLinks.find(projectId, issueUrl);
   if (link) return link;
   const legacy = (await ports.tasks.listByGitHubIssueUrl(issueUrl, projectId)).find(
-    (task) => task.project_id === projectId,
+    (task) => task.projectId === projectId,
   );
   if (!legacy) return null;
   await ports.issueLinks.link(projectId, issueUrl, legacy.id);
@@ -178,7 +178,7 @@ async function syncGitHubIssueComment(
   const issueUrl = payload.issue.html_url || "";
   const link = await issueLink(projectId, issueUrl, ports);
   const task = (await ports.tasks.listByGitHubIssueUrl(issueUrl, projectId)).find(
-    (candidate) => candidate.project_id === projectId && (!link?.taskId || candidate.id === link.taskId),
+    (candidate) => candidate.projectId === projectId && (!link?.taskId || candidate.id === link.taskId),
   );
   if (!task) return "processed";
 
@@ -209,7 +209,7 @@ async function syncGitHubIssueComment(
   });
   // Already synced (a repeat, a retry): not notified again.
   if (!created) return "processed";
-  await ports.notifications.notifyProject(task.project_id, {
+  await ports.notifications.notifyProject(task.projectId, {
     title: "GitHub comment synced",
     body: `${author} commented on ${task.title}.`,
     source: "github",
@@ -259,7 +259,7 @@ async function syncGitHubPullRequest(
   const linkedIssueUrls = closingIssueUrls(pullRequest.body || "", repositoryFullName).slice(0, maxLinkedIssues);
   for (const issueUrl of linkedIssueUrls) {
     const tasks = (await ports.tasks.listByGitHubIssueUrl(issueUrl, projectId)).filter(
-      (task) => task.project_id === projectId,
+      (task) => task.projectId === projectId,
     );
     for (const task of tasks) {
       // A pull request event older than the last one applied to this issue's task does not undo it.

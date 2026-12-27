@@ -5,18 +5,18 @@ import { type Name, parseEnum, parseName } from "./values";
 
 export type WebhookEndpoint = {
   id: string;
-  project_id: string;
+  projectId: string;
   name: string;
-  secret_hash: string;
-  mapping_json: string | null;
-  enabled: number;
-  created_at: string;
-  updated_at: string;
+  secretHash: string;
+  mappingJson: string | null;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type PublicWebhookEndpoint = WebhookEndpoint & {
   token?: string;
-  endpoint_url?: string;
+  endpointUrl?: string;
 };
 
 export type WebhookMapping = {
@@ -158,24 +158,24 @@ export function parseWebhookEndpointInput(input: {
 /** A webhook event (GitHub or generic) as kept: what it was and how far it got. */
 export type WebhookEvent = {
   id: string;
-  project_id: string | null;
+  projectId: string | null;
   source: string;
   /** A generic endpoint's id; for GitHub, the organization of its own webhook URL, or "" (the installation's). */
   scope: string;
-  event_type: string;
-  payload_json: string;
+  eventType: string;
+  payloadJson: string;
   status: string;
   error: string | null;
-  task_id: string | null;
-  created_at: string;
+  taskId: string | null;
+  createdAt: string;
   /** While `processing`, when a consumer took it; else when it finished or failed. */
-  processed_at: string | null;
+  processedAt: string | null;
 };
 
 /** What a project's list of events shows of each (the payload stays out). */
 export type WebhookEventSummary = Pick<
   WebhookEvent,
-  "id" | "source" | "event_type" | "status" | "error" | "task_id" | "created_at" | "processed_at"
+  "id" | "source" | "eventType" | "status" | "error" | "taskId" | "createdAt" | "processedAt"
 >;
 
 /**
@@ -184,7 +184,7 @@ export type WebhookEventSummary = Pick<
  */
 export type GitHubEventSummary = Pick<
   WebhookEvent,
-  "id" | "project_id" | "source" | "event_type" | "status" | "created_at" | "processed_at"
+  "id" | "projectId" | "source" | "eventType" | "status" | "createdAt" | "processedAt"
 >;
 
 /** How many of a project's latest GitHub events its activity list shows. */
@@ -279,14 +279,14 @@ export function queueSendFailedWebhookEvent(now: string): WebhookEventTransition
 
 /** Whether a transition's condition lets it change the event as it stands. */
 export function webhookEventTransitionAllowed(
-  event: Pick<WebhookEvent, "status" | "processed_at">,
+  event: Pick<WebhookEvent, "status" | "processedAt">,
   transition: WebhookEventTransition,
 ): boolean {
   const when = transition.when;
   if (!when) return true;
   if (when.statusIn.includes(event.status)) return true;
-  if (!when.orProcessingTakenBefore || event.status !== "processing" || !event.processed_at) return false;
-  return storedTime(event.processed_at) < new Date(when.orProcessingTakenBefore).getTime();
+  if (!when.orProcessingTakenBefore || event.status !== "processing" || !event.processedAt) return false;
+  return storedTime(event.processedAt) < new Date(when.orProcessingTakenBefore).getTime();
 }
 
 /** The event after the transition, or null when its condition refuses it (the event stays as it was). */
@@ -300,8 +300,8 @@ export function applyWebhookEventTransition(
     ...event,
     status: set.status,
     ...(set.error !== undefined ? { error: set.error } : {}),
-    ...(set.taskId !== undefined ? { task_id: set.taskId } : {}),
-    ...(set.processedAt ? { processed_at: storedTimestamp(set.processedAt) } : {}),
+    ...(set.taskId !== undefined ? { taskId: set.taskId } : {}),
+    ...(set.processedAt ? { processedAt: storedTimestamp(set.processedAt) } : {}),
   };
 }
 
@@ -333,10 +333,10 @@ export function webhookDeliveryAction(received: {
  * so another project's events are not revealed), and failed (409 `webhook_event_not_failed`).
  */
 export function checkWebhookEventRetry(
-  event: Pick<WebhookEvent, "project_id" | "source" | "status"> | null,
+  event: Pick<WebhookEvent, "projectId" | "source" | "status"> | null,
   projectId: string,
 ): void {
-  if (!event || event.project_id !== projectId || event.source !== "github") {
+  if (!event || event.projectId !== projectId || event.source !== "github") {
     throw new ApplicationError("webhook_event_not_found", 404);
   }
   if (event.status !== "failed") throw new ApplicationError("webhook_event_not_failed", 409);

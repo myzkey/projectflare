@@ -21,6 +21,7 @@ import { systemClock } from "../../infrastructure/clock";
 import { readJsonObject } from "./request-body";
 import { requireStored } from "./request-guards";
 import { presentProjectReport, presentTaskEvents } from "../task-history-presenter";
+import { presentAutomationRule, presentAutomationRules, presentAutomationRuns } from "../automation-presenter";
 
 /** The recorded changes: none in the demo (503). */
 const history = (env: Env) => requireStored(createTaskHistoryRepository(env));
@@ -67,19 +68,19 @@ export const historyRoutes = {
   "GET /api/projects/:projectId/automations": async ({ env, access, params }) => {
     const stored = rules(env);
     const input = { projectId: params.projectId };
-    return json(await listAutomationRulesUseCase(input, access, stored));
+    return json(presentAutomationRules(await listAutomationRulesUseCase(input, access, stored)));
   },
   "POST /api/projects/:projectId/automations": async ({ request, env, access, params }) => {
     const ports = automationPorts(env);
     const body = await readJsonObject<Record<string, unknown>>(request);
     const input = { projectId: params.projectId, ruleId: null, userId: access.user.id, body };
-    return json(await saveAutomationRuleUseCase(input, ports), 201);
+    return json(presentAutomationRule(await saveAutomationRuleUseCase(input, ports)), 201);
   },
   "PATCH /api/projects/:projectId/automations/:ruleId": async ({ request, env, access, params }) => {
     const ports = automationPorts(env);
     const body = await readJsonObject<Record<string, unknown>>(request);
     const input = { projectId: params.projectId, ruleId: params.ruleId, userId: access.user.id, body };
-    return json(await saveAutomationRuleUseCase(input, ports));
+    return json(presentAutomationRule(await saveAutomationRuleUseCase(input, ports)));
   },
   "DELETE /api/projects/:projectId/automations/:ruleId": async ({ env, params }) => {
     const stored = rules(env);
@@ -90,7 +91,7 @@ export const historyRoutes = {
   "GET /api/projects/:projectId/automation-runs": async ({ env, url, params }) => {
     rules(env);
     const input = { projectId: params.projectId, limit: url.searchParams.get("limit") };
-    return json(await listAutomationRunsUseCase(input, createD1AutomationRepository(env)));
+    return json(presentAutomationRuns(await listAutomationRunsUseCase(input, createD1AutomationRepository(env))));
   },
   "POST /api/projects/:projectId/automation-runs/:runId/retry": async ({ env, params }) => {
     rules(env);

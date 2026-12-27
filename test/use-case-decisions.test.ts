@@ -21,12 +21,12 @@ const ids = { create: () => "id_new" };
 const clock = { now: () => now };
 
 describe("deleting a task template", () => {
-  function ports(templates: Pick<TaskTemplate, "id" | "project_id">[]) {
+  function ports(templates: Pick<TaskTemplate, "id" | "projectId">[]) {
     const calls: string[] = [];
     const value: TaskTemplateUseCasePorts = {
       templates: {
         list: async (projectId) =>
-          templates.filter((template) => template.project_id === projectId) as unknown as TaskTemplate[],
+          templates.filter((template) => template.projectId === projectId) as unknown as TaskTemplate[],
         create: async () => {},
         update: async () => {},
         delete: async (templateId) => void calls.push(`delete ${templateId}`),
@@ -43,14 +43,14 @@ describe("deleting a task template", () => {
   }
 
   it("pauses the template's recurrences with the reason template_deleted, then deletes it", async () => {
-    const { ports: value, calls } = ports([{ id: "tpl_1", project_id: "prj_a" }]);
+    const { ports: value, calls } = ports([{ id: "tpl_1", projectId: "prj_a" }]);
     await deleteTaskTemplateUseCase({ projectId: "prj_a", templateId: "tpl_1" }, value);
     expect(templateDeletedPauseReason).toBe("template_deleted");
     expect(calls).toEqual([`pause tpl_1 template_deleted ${now}`, "delete tpl_1"]);
   });
 
   it("pauses nothing for a template of another project", async () => {
-    const { ports: value, calls } = ports([{ id: "tpl_1", project_id: "prj_b" }]);
+    const { ports: value, calls } = ports([{ id: "tpl_1", projectId: "prj_b" }]);
     await expect(deleteTaskTemplateUseCase({ projectId: "prj_a", templateId: "tpl_1" }, value)).rejects.toMatchObject({
       code: "template_not_found",
       status: 404,
@@ -189,7 +189,7 @@ describe("deleting a webhook endpoint", () => {
       tokens: { create: () => "token", hash: async (token) => token },
       webhookEndpoints: {
         listByProject: async (projectId) =>
-          projectId === "prj_a" ? [{ id: "wh_1", project_id: "prj_a" } as WebhookEndpoint] : [],
+          projectId === "prj_a" ? [{ id: "wh_1", projectId: "prj_a" } as WebhookEndpoint] : [],
         create: async () => {},
         delete: async (projectId, endpointId) => {
           calls.push(`endpoint ${endpointId}`);

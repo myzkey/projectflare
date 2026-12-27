@@ -84,7 +84,7 @@ export async function evaluateAutomationsUseCase(message: AutomationQueueMessage
       (!spent && ruleMatches(rule, message.trigger, task)
         ? await automations.claimRun({
             ruleId: rule.id,
-            projectId: rule.project_id,
+            projectId: rule.projectId,
             taskId: task.id,
             triggerKey: key,
             now,
@@ -100,7 +100,7 @@ export async function evaluateAutomationsUseCase(message: AutomationQueueMessage
       if (!resumed) {
         // Counted once, when the run starts: a retry goes on with what it was counted for.
         const over = await automations.reserveBudget({
-          projectId: rule.project_id,
+          projectId: rule.projectId,
           budgets,
           amount: actions.length,
           now,

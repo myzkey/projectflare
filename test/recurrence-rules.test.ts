@@ -144,8 +144,8 @@ describe("recurrence time zones", () => {
   it("schedules the next run from now and previews the same dates", () => {
     const schedule = {
       rule: rule({ freq: "weekly", weekdays: [1] }) as RecurrenceRule,
-      starts_on: "2026-01-01",
-      ends_on: null,
+      startsOn: "2026-01-01",
+      endsOn: null,
       timezone: "Pacific/Auckland",
     };
     // Monday 2026-07-06 05:00 in Auckland: that day's 06:00 is still ahead.
@@ -162,8 +162,8 @@ describe("recurrence time zones", () => {
   it("finds only the latest due date after a gap, and the ones before it as missed", () => {
     const schedule = {
       rule: rule({ freq: "daily" }),
-      starts_on: "2026-01-01",
-      ends_on: null,
+      startsOn: "2026-01-01",
+      endsOn: null,
       timezone: "Asia/Tokyo",
     };
     // Handled up to Jan 3; now is Jan 6 at 10:00 in Tokyo.
@@ -184,8 +184,8 @@ describe("recurrence preview and words in the settings", () => {
       await import("../apps/web/src/features/manage-recurrences/model/rules");
     const schedule = {
       rule: rule({ freq: "monthly", day: 31 }),
-      starts_on: "2027-01-01",
-      ends_on: null,
+      startsOn: "2027-01-01",
+      endsOn: null,
       timezone: "Europe/Berlin",
     };
     const now = "2027-01-15T12:00:00.000Z";

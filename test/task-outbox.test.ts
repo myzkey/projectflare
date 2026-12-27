@@ -221,7 +221,7 @@ describe("notification delivery", () => {
     vi.stubGlobal("fetch", fetchMock);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     await createNotificationDelivery().send(
-      { id: "ch_1", kind: "webhook", target_url: "https://hooks.example.com/n" } as never,
+      { id: "ch_1", channelType: "webhook", targetUrl: "https://hooks.example.com/n" } as never,
       { title: "Hi", body: "There", source: "app" } as never,
     );
     expect(fetchMock.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);

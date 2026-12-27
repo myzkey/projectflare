@@ -58,7 +58,7 @@ export function createPluginRuntime(env: Env): PluginRuntime {
         .values({
           id: crypto.randomUUID(),
           workspace_id: event.workspaceId,
-          plugin_id: plugin.plugin_id,
+          plugin_id: plugin.pluginId,
           event_name: event.name,
           payload_json: JSON.stringify(event),
         })
@@ -73,7 +73,7 @@ export function createPluginRuntime(env: Env): PluginRuntime {
                 .insertInto("plugin_kv")
                 .values({
                   workspace_id: event.workspaceId,
-                  plugin_id: plugin.plugin_id,
+                  plugin_id: plugin.pluginId,
                   key,
                   value_json: JSON.stringify(value),
                 })
@@ -110,10 +110,10 @@ function demoPluginStatusRoute(
         id: descriptor.id,
         name: descriptor.name,
         version: plugin.version,
-        enabled: Boolean(plugin.enabled),
+        enabled: plugin.enabled,
       },
       workspaceId: invocation.workspaceId,
-      capabilities: JSON.parse(plugin.capabilities_json) as string[],
+      capabilities: JSON.parse(plugin.capabilitiesJson) as string[],
       input: invocation.input,
     },
   };

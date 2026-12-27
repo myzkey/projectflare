@@ -216,7 +216,7 @@ describe("task flows", () => {
 describe("automation evaluation", () => {
   const rule: AutomationRule = {
     id: "rule_1",
-    project_id: "prj",
+    projectId: "prj",
     name: "Close and tell",
     enabled: true,
     trigger: { type: "task.created" },

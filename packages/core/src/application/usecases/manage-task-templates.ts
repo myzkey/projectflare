@@ -41,12 +41,12 @@ export async function createTaskTemplateUseCase(
   const now = ports.clock.now();
   const template: TaskTemplate = {
     id: ports.ids.create(),
-    project_id: input.projectId,
+    projectId: input.projectId,
     ...fields,
     position: existing.length + 1,
-    created_by_user_id: input.userId,
-    created_at: now,
-    updated_at: now,
+    createdByUserId: input.userId,
+    createdAt: now,
+    updatedAt: now,
   };
   await ports.templates.create(template);
   return (await ports.templates.list(input.projectId)).find((item) => item.id === template.id) ?? template;
@@ -105,7 +105,7 @@ async function checkFields(
   ports: TaskTemplateUseCasePorts,
 ): Promise<TaskTemplateFields> {
   const given = (key: keyof TaskTemplateInput) => input[key] !== undefined || !current;
-  let categoryId = current?.category_id ?? null;
+  let categoryId = current?.categoryId ?? null;
   if (given("categoryId")) {
     categoryId = typeof input.categoryId === "string" && input.categoryId ? input.categoryId : null;
     if (categoryId && !(await ports.templates.categoryExists(projectId, categoryId))) {
@@ -117,7 +117,7 @@ async function checkFields(
     title: given("title") ? checkTemplateTitle(input.title) : (current?.title ?? ""),
     description: given("description") ? checkTemplateDescription(input.description) : (current?.description ?? ""),
     priority: given("priority") ? checkTemplatePriority(input.priority) : (current?.priority ?? null),
-    category_id: categoryId,
+    categoryId,
     tags: given("tags") ? checkTemplateTags(input.tags) : (current?.tags ?? []),
   };
 }

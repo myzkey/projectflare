@@ -1,8 +1,14 @@
-import { parseViewState, type SavedView } from "@projectflare/core/domain/saved-view";
 import type { SavedViewRepository, SavedViewUseCasePorts } from "@projectflare/core/ports/saved-views";
 import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
+import {
+  savedViewColumns as columns,
+  savedViewFromRow,
+  savedViewPatchToRow,
+  type SavedViewRow,
+  savedViewToRow,
+} from "./saved-view-mapper";
 
 export function createSavedViewUseCasePorts(env: Env): SavedViewUseCasePorts {
   return {
@@ -11,30 +17,6 @@ export function createSavedViewUseCasePorts(env: Env): SavedViewUseCasePorts {
     clock: systemClock,
   };
 }
-
-type Row = Omit<SavedView, "state" | "layout" | "position"> & { layout: string; state_json: string; position: number };
-
-function toView({ state_json, ...row }: Row): SavedView {
-  return {
-    ...row,
-    layout: row.layout as SavedView["layout"],
-    position: Number(row.position),
-    state: parseViewState(state_json),
-  };
-}
-
-const columns = [
-  "id",
-  "project_id",
-  "owner_user_id",
-  "name",
-  "layout",
-  "state_json",
-  "position",
-  "created_by_user_id",
-  "created_at",
-  "updated_at",
-] as const;
 
 export function createSavedViewRepository(env: Env): SavedViewRepository {
   return {
@@ -47,7 +29,7 @@ export function createSavedViewRepository(env: Env): SavedViewRepository {
         .orderBy("position")
         .orderBy("created_at")
         .execute();
-      return rows.map((row) => toView(row as Row));
+      return rows.map((row) => savedViewFromRow(row as SavedViewRow));
     },
     async find(viewId) {
       const row = await database(env)
@@ -55,36 +37,15 @@ export function createSavedViewRepository(env: Env): SavedViewRepository {
         .select(columns)
         .where("id", "=", viewId)
         .executeTakeFirst();
-      return row ? toView(row as Row) : null;
+      return row ? savedViewFromRow(row as SavedViewRow) : null;
     },
     async create(view) {
-      await database(env)
-        .db.insertInto("saved_views")
-        .values({
-          id: view.id,
-          project_id: view.project_id,
-          owner_user_id: view.owner_user_id,
-          name: view.name,
-          layout: view.layout,
-          state_json: JSON.stringify(view.state),
-          position: view.position,
-          created_by_user_id: view.created_by_user_id,
-          created_at: view.created_at,
-          updated_at: view.updated_at,
-        })
-        .execute();
+      await database(env).db.insertInto("saved_views").values(savedViewToRow(view)).execute();
     },
     async update(viewId, fields) {
       await database(env)
         .db.updateTable("saved_views")
-        .set({
-          name: fields.name,
-          layout: fields.layout,
-          state_json: JSON.stringify(fields.state),
-          owner_user_id: fields.owner_user_id,
-          position: fields.position,
-          updated_at: fields.updated_at,
-        })
+        .set(savedViewPatchToRow(fields))
         .where("id", "=", viewId)
         .execute();
     },

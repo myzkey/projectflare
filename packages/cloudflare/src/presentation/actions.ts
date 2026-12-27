@@ -83,6 +83,8 @@ import {
   presentWikiRevisionSummaries,
   type WikiPageJson,
 } from "./wiki-presenter";
+import { presentSavedView, presentSavedViews } from "./saved-view-presenter";
+import { presentTaskTemplate, presentTaskTemplates } from "./task-template-presenter";
 import type { Env } from "../infrastructure/cloudflare/env";
 import type { AccessUser } from "../infrastructure/cloudflare/identity/access-user";
 import { commentFlowPorts, taskFlowPorts } from "./automation/task-flow";
@@ -387,7 +389,7 @@ export async function deleteTaskCategory(env: Env, projectId: string, categoryId
 
 /** The project's task templates, in their order. */
 export async function listTaskTemplates(env: Env, projectId: string) {
-  return listTaskTemplatesUseCase(projectId, createTaskTemplateUseCasePorts(env));
+  return presentTaskTemplates(await listTaskTemplatesUseCase(projectId, createTaskTemplateUseCasePorts(env)));
 }
 
 function templateInput(input: unknown): TaskTemplateInput {
@@ -407,16 +409,20 @@ function templateInput(input: unknown): TaskTemplateInput {
 }
 
 export async function createTaskTemplate(env: Env, user: { id: string } | null, projectId: string, input: unknown) {
-  return createTaskTemplateUseCase(
-    { projectId, userId: user?.id ?? null, ...templateInput(input) },
-    createTaskTemplateUseCasePorts(env),
+  return presentTaskTemplate(
+    await createTaskTemplateUseCase(
+      { projectId, userId: user?.id ?? null, ...templateInput(input) },
+      createTaskTemplateUseCasePorts(env),
+    ),
   );
 }
 
 export async function updateTaskTemplate(env: Env, projectId: string, templateId: string, input: unknown) {
-  return updateTaskTemplateUseCase(
-    { projectId, templateId, ...templateInput(input) },
-    createTaskTemplateUseCasePorts(env),
+  return presentTaskTemplate(
+    await updateTaskTemplateUseCase(
+      { projectId, templateId, ...templateInput(input) },
+      createTaskTemplateUseCasePorts(env),
+    ),
   );
 }
 
@@ -425,9 +431,11 @@ export async function deleteTaskTemplate(env: Env, projectId: string, templateId
 }
 
 export async function reorderTaskTemplates(env: Env, projectId: string, input: unknown) {
-  return reorderTaskTemplatesUseCase(
-    { projectId, ids: ((input ?? {}) as { ids?: unknown }).ids },
-    createTaskTemplateUseCasePorts(env),
+  return presentTaskTemplates(
+    await reorderTaskTemplatesUseCase(
+      { projectId, ids: ((input ?? {}) as { ids?: unknown }).ids },
+      createTaskTemplateUseCasePorts(env),
+    ),
   );
 }
 
@@ -437,17 +445,21 @@ function viewInput(input: unknown): SavedViewInput {
 }
 
 export async function listSavedViews(env: Env, access: ViewAccess, projectId: string) {
-  return listSavedViewsUseCase({ projectId, actor: access }, createSavedViewUseCasePorts(env));
+  return presentSavedViews(await listSavedViewsUseCase({ projectId, actor: access }, createSavedViewUseCasePorts(env)));
 }
 
 export async function createSavedView(env: Env, access: ViewAccess, projectId: string, input: unknown) {
-  return createSavedViewUseCase({ projectId, actor: access, ...viewInput(input) }, createSavedViewUseCasePorts(env));
+  return presentSavedView(
+    await createSavedViewUseCase({ projectId, actor: access, ...viewInput(input) }, createSavedViewUseCasePorts(env)),
+  );
 }
 
 export async function updateSavedView(env: Env, access: ViewAccess, projectId: string, viewId: string, input: unknown) {
-  return updateSavedViewUseCase(
-    { projectId, viewId, actor: access, ...viewInput(input) },
-    createSavedViewUseCasePorts(env),
+  return presentSavedView(
+    await updateSavedViewUseCase(
+      { projectId, viewId, actor: access, ...viewInput(input) },
+      createSavedViewUseCasePorts(env),
+    ),
   );
 }
 
@@ -457,9 +469,11 @@ export async function deleteSavedView(env: Env, access: ViewAccess, projectId: s
 
 export async function reorderSavedViews(env: Env, access: ViewAccess, projectId: string, input: unknown) {
   const body = (input ?? {}) as { shared?: unknown; ids?: unknown };
-  return reorderSavedViewsUseCase(
-    { projectId, actor: access, shared: body.shared, ids: body.ids },
-    createSavedViewUseCasePorts(env),
+  return presentSavedViews(
+    await reorderSavedViewsUseCase(
+      { projectId, actor: access, shared: body.shared, ids: body.ids },
+      createSavedViewUseCasePorts(env),
+    ),
   );
 }
 
