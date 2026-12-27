@@ -4,8 +4,9 @@
   "includeSubpathExports": true,
   "workspaces": {
     ".": {
-      // Invoked by the external control plane; not imported by application code.
-      "entry": ["scripts/cloudflare/{backup,instance}.ts"],
+      // Invoked by the external control plane, or by hand for local load tests (docs/development.md); not imported by
+      // application code.
+      "entry": ["scripts/cloudflare/{backup,instance}.ts", "scripts/load/*.ts"],
       // Scope root-owned code; include CSS for Vite's registered compiler.
       "project": ["{scripts,test,e2e}/**/*.{ts,tsx,cjs,css}", "*.config.{ts,cjs}"],
     },
