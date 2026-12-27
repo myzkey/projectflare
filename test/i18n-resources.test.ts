@@ -106,8 +106,7 @@ describe("API error messages", () => {
             : [],
       );
     const server = [...source("packages/core/src"), ...source("packages/cloudflare/src")].join("\n");
-    // wiki_page_limit_reached comes with the wiki page limit (docs/limits.md), which may land on its own.
-    const missing = codes.filter((code) => !server.includes(`"${code}"`) && code !== "wiki_page_limit_reached");
+    const missing = codes.filter((code) => !server.includes(`"${code}"`));
     expect(missing).toEqual([]);
   });
 
