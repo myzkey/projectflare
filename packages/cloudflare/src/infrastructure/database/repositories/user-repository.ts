@@ -30,17 +30,19 @@ export function createD1UserRepository(env: Env): UserRepository {
       const find = () =>
         db()
           .selectFrom("users")
-          .select(["id", "email", "name"])
+          .select(["id", "email", "name", "access_group"])
           .where((eb) => eb(eb.fn("lower", ["email"]), "=", input.email.toLowerCase()))
           .executeTakeFirst();
       let stored = await find();
-      if (stored) {
+      // Every authenticated request signs in: a known user is written only when their Access group changed, so the
+      // common request writes nothing (nothing reads users.updated_at as a "last seen" time).
+      if (stored && stored.access_group !== input.group) {
         await db()
           .updateTable("users")
           .set({ access_group: input.group, updated_at: now })
           .where("id", "=", stored.id)
           .execute();
-      } else {
+      } else if (!stored) {
         // A new user. Should the id be taken all the same, nothing is written (rather than an error on every sign-in)
         // and another random id is tried. A sign-in of the same email at the same moment is found by email.
         for (const id of [input.id, newUserId()]) {
