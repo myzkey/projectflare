@@ -67,6 +67,7 @@ Not imported in the first version. They depend on the order of the rows and on k
 
 - Editors and above (`project("editor")` in the route table). A read-only API token is refused.
 - One audit log entry per import: action `tasks.imported`, with the import id, the file name, the counts (created, skipped, failed) and the new categories and milestones. Not one entry per task.
+- An import belongs to the person who started it. Its id shows in its tasks' history, so another editor who sends it gets `403 import_not_owned`, both for more rows and for finishing it. A finished import takes no more rows (`409 import_finished`).
 - Each task has `source = "import"`, and its `created` event in `task_events` has source `import`, which is already an allowed value.
 - Automations run for imported tasks as for tasks created in the UI, because an import is a create. The audit entry says so, and the preview warns when the project has active rules on task creation.
 
@@ -86,7 +87,7 @@ POST /api/projects/:projectId/tasks/import
 
 - Server: `packages/core/src/domain/task-import.ts` (how values are read: dates, priorities, tags, names, the duplicate key) and `application/usecases/import-tasks.ts` (checking and writing a chunk; the audit entry). Routes in `packages/cloudflare/src/presentation/http/import-routes.ts`.
 - A chunk's tasks are written by `createTasksInOrder`, one D1 batch (a PostgreSQL transaction): each `INSERT` takes the project's next number, then its `created` event and outbox row. Categories and milestones are made by name first, one each however many rows name them.
-- The audit entry is written by `POST /api/projects/:projectId/tasks/import/finish`, which the page calls after its last chunk: `created` is counted from the `created` events with the import's id, so it is right even after a resume; `skipped`, `failed`, the file name and the new names are what the page reports. Called twice, it writes one entry.
+- The audit entry is written by `POST /api/projects/:projectId/tasks/import/finish`, which the page calls after its last chunk: `created` is counted from the `created` events with the import's id, so it is right even after a resume; `skipped`, `failed`, the file name and the new names are what the page reports. Called twice, it writes one entry. Only the person whose `created` events carry the id (or, with none yet, whoever finishes it first) can write that entry.
 - A task whose status is a done status gets `completed_at` at once, as when it is created in that status in the app.
 - Browser: `apps/web/src/features/import-tasks` (the reader, the guessing and the page's own checks in `model/csv.ts`). Project settings → Import, for editors and above. Rows the page refuses itself (no title, a bad date or priority, more cells than the header) are not sent.
 

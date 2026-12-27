@@ -7,9 +7,12 @@ describe.each(testDialects)("project export on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(path: string, email = "owner@example.com") {
+  async function api(path: string, email = "owner@example.com", method = "GET", headers: Record<string, string> = {}) {
     const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, { headers: { "CF-Access-Authenticated-User-Email": email } }),
+      new Request(`http://pf.test${path}`, {
+        method,
+        headers: { "CF-Access-Authenticated-User-Email": email, ...headers },
+      }),
       env,
     );
     return { status: response.status, body: (await response.json().catch(() => null)) as any };
@@ -33,7 +36,7 @@ describe.each(testDialects)("project export on %s", (dialect) => {
   });
 
   it("describes the export: format, versions and the project's counts", async () => {
-    const { status, body } = await api("/api/projects/prj_a/export");
+    const { status, body } = await api("/api/projects/prj_a/export", "owner@example.com", "POST");
     expect(status).toBe(200);
     expect(body).toMatchObject({ format: "projectflare-project-export", formatVersion: 1, projectId: "prj_a" });
     expect(body.counts).toMatchObject({ project: 1, tasks: 3, comments: 1, dependencies: 1, wikiPages: 1 });
@@ -54,13 +57,26 @@ describe.each(testDialects)("project export on %s", (dialect) => {
     expect((await api("/api/projects/prj_a/export/rows?kind=users")).status).toBe(400);
   });
 
+  it("is started by a POST from the app itself, not by a link or an image in Markdown", async () => {
+    const audits = () => db.all("SELECT id FROM audit_logs WHERE action = 'project.export'");
+    // What an <img src="/api/projects/prj_a/export"> in a task or comment makes the browser send.
+    const image = { "sec-fetch-site": "same-origin", "sec-fetch-mode": "no-cors", "sec-fetch-dest": "image" };
+    expect((await api("/api/projects/prj_a/export", "owner@example.com", "GET", image)).status).toBe(404);
+    const crossSite = { "sec-fetch-site": "cross-site", "content-type": "application/json" };
+    expect((await api("/api/projects/prj_a/export", "owner@example.com", "POST", crossSite)).status).toBe(403);
+    expect(await audits()).toHaveLength(0);
+    const app = { "sec-fetch-site": "same-origin", "sec-fetch-dest": "empty", "content-type": "application/json" };
+    expect((await api("/api/projects/prj_a/export", "owner@example.com", "POST", app)).status).toBe(200);
+    expect(await audits()).toHaveLength(1);
+  });
+
   it("is for the project's admins only", async () => {
     await db.exec(`
     INSERT INTO users (id, email, name) VALUES ('usr_v', 'viewer@example.com', 'Viewer');
     INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_v', 'member');
     INSERT INTO project_members (project_id, user_id, role) VALUES ('prj_a', 'usr_v', 'editor');
   `);
-    expect((await api("/api/projects/prj_a/export", "viewer@example.com")).status).toBe(403);
+    expect((await api("/api/projects/prj_a/export", "viewer@example.com", "POST")).status).toBe(403);
     expect((await api("/api/projects/prj_a/export/rows?kind=tasks", "viewer@example.com")).status).toBe(403);
   });
 });

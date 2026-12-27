@@ -76,7 +76,7 @@ describe.each(testDialects)("the audit log of settings on %s", (dialect) => {
     const made = await call(owner, "POST", "/api/projects/p1/webhook-endpoints", { name: "In" });
     const { id, token } = (await made.json()) as { id: string; token: string };
     await call(owner, "DELETE", `/api/projects/p1/webhook-endpoints/${id}`);
-    await call(owner, "GET", "/api/projects/p1/export");
+    await call(owner, "POST", "/api/projects/p1/export");
     const all = await entries();
     expect(all.slice().map((entry) => entry.action)).toEqual(
       expect.arrayContaining([
@@ -93,7 +93,7 @@ describe.each(testDialects)("the audit log of settings on %s", (dialect) => {
   it("does not let a stranger write to it, nor records reading", async () => {
     const before = (await entries()).length;
     expect((await call(stranger, "DELETE", `/api/workspaces/ws_demo/members/${memberId}`)).status).toBe(404);
-    expect((await call(stranger, "GET", "/api/projects/p1/export")).status).toBe(404);
+    expect((await call(stranger, "POST", "/api/projects/p1/export")).status).toBe(404);
     await call(owner, "GET", "/api/workspaces/ws_demo/members");
     expect(await entries()).toHaveLength(before);
   });

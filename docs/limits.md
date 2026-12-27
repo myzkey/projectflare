@@ -122,7 +122,7 @@ An instance can be made read-only, for a migration, a backup, a move or before i
 
 | Way in   | While read-only                                                                                                                                                                                                                                                                                                                                                                   |
 | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| REST     | `GET` works, exports included. Any change answers `503 instance_read_only`, except `PUT /api/system/state` (to resume). Nothing is written to the audit log, refusals included.                                                                                                                                                                                                   |
+| REST     | `GET` works, exports included. Any change answers `503 instance_read_only`, except `PUT /api/system/state` (to resume) and `POST /api/projects/:projectId/export` (which starts an export). Nothing is written to the audit log, refusals included.                                                                                                                               |
 | MCP      | Only the reading tools are listed and callable, whatever the token allows. A write tool's call is refused (`token_read_only`) and not audited.                                                                                                                                                                                                                                    |
 | Webhooks | GitHub and generic webhooks answer 503, so the sender delivers them again later; nothing is stored.                                                                                                                                                                                                                                                                               |
 | Cron     | Does nothing.                                                                                                                                                                                                                                                                                                                                                                     |
@@ -142,7 +142,7 @@ instance's own admins are refused (403 `managed_by_control_plane`).
 Read-only and limits never delete customer data. Taking an instance out of service is the operator's sequence:
 
 1. Make it read-only.
-2. Take what must be kept: the project exports (`GET /api/projects/:projectId/export…`) or a backup (see
+2. Take what must be kept: the project exports (`POST /api/projects/:projectId/export`, then `GET /api/projects/:projectId/export/rows…`) or a backup (see
    `docs/operations.md`), while reads still work.
 3. Deleting the data and the resources (Worker, D1, R2, queues) is done by the operator or the control plane with
    Cloudflare's own tools, after its own retention and confirmation rules. ProjectFlare has no endpoint that deletes

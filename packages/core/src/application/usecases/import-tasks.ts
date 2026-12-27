@@ -40,6 +40,23 @@ function checkImportId(value: unknown): string {
   return value;
 }
 
+/**
+ * An import belongs to the person who started it: its id is shown in the history of its tasks, so another editor
+ * must not add tasks under it or write its audit entry. Once finished, it takes no more tasks.
+ */
+async function checkImportOwner(
+  ports: Pick<TaskImportPorts, "importActors" | "finishedBy">,
+  projectId: string,
+  importId: string,
+  actorUserId: string,
+) {
+  const actors = await ports.importActors(projectId, importId);
+  if (actors.some((actor) => actor !== actorUserId)) throw new ApplicationError("import_not_owned", 403);
+  const finishedBy = await ports.finishedBy(projectId, importId);
+  if (finishedBy !== null && finishedBy !== actorUserId) throw new ApplicationError("import_not_owned", 403);
+  return finishedBy !== null;
+}
+
 function checkRows(value: unknown): TaskImportRow[] {
   if (!Array.isArray(value) || !value.length) throw new ApplicationError("import_rows_required", 400);
   if (value.length > taskImportLimits.requestRows) throw new ApplicationError("import_too_many_rows", 400);
@@ -200,6 +217,9 @@ export async function importTasksUseCase(
     newMilestones: [...newMilestones.values()],
   };
   if (dryRun) return response;
+  if (await checkImportOwner(ports, projectId, importId, request.actorUserId)) {
+    throw new ApplicationError("import_finished", 409);
+  }
 
   // Categories and milestones by name, made where missing (one each, however many rows name them).
   const categoryIdOf = new Map<string, string | null>();
@@ -276,11 +296,11 @@ export async function finishTaskImportUseCase(
     newCategories?: unknown;
     newMilestones?: unknown;
   },
-  ports: Pick<TaskImportPorts, "audit" | "workspaceOf" | "countImported" | "finished">,
+  ports: Pick<TaskImportPorts, "audit" | "workspaceOf" | "countImported" | "importActors" | "finishedBy">,
 ): Promise<{ created: number }> {
   const importId = checkImportId(request.importId);
-  // Reported twice (a retry): one entry still.
-  if (await ports.finished(request.projectId, importId)) {
+  // Only its owner finishes it. Reported twice by them (a retry): one entry still.
+  if (await checkImportOwner(ports, request.projectId, importId, request.actorUserId)) {
     return { created: await ports.countImported(request.projectId, importId) };
   }
   const count = (value: unknown) => (Number.isInteger(value) && (value as number) >= 0 ? (value as number) : 0);
