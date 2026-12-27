@@ -7,5 +7,7 @@ export default {
   upload: "Téléverser un média",
   empty: "Aucun média pour le moment.",
   insert: "Insérer",
+  attach: "Joindre une image ou une vidéo",
+  dropToComment: "Déposez ici pour joindre à un commentaire",
   copyMarkdown: "Copier le Markdown",
 } satisfies LocaleTranslation<typeof attachmentJa, "fr">;

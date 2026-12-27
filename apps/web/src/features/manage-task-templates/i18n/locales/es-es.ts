@@ -1,0 +1,45 @@
+import type { LocaleTranslation } from "@/shared/i18n";
+import type { manageTaskTemplatesJa } from "../ja";
+
+export default {
+  title: "Plantillas",
+  description:
+    "Valores iniciales para las tareas que creas a menudo. Se eligen arriba del formulario de nueva tarea y completan el título, la descripción, la prioridad, la categoría y las etiquetas.",
+  empty: "Aún no hay plantillas.",
+  add: "Añadir plantilla",
+  edit: "Editar {{name}}",
+  editTitle: "Editar plantilla",
+  newTitle: "Nueva plantilla",
+  fromTaskTitle: "Guardar como plantilla",
+  name: "Nombre de la plantilla",
+  namePlaceholder: "p. ej., Informe de error",
+  taskTitle: "Título inicial de la tarea",
+  descriptionField: "Descripción",
+  priority: "Prioridad",
+  noPriority: "Sin definir",
+  category: "Categoría",
+  noCategory: "Sin definir",
+  tags: "Etiquetas",
+  save: "Guardar",
+  saved: "Se ha guardado la plantilla “{{name}}”",
+  moveUp: "Subir {{name}}",
+  moveDown: "Bajar {{name}}",
+  drag: "Arrastra {{name}} para reordenar",
+  remove: "Eliminar {{name}}",
+  removeConfirm: "Pulsa de nuevo para eliminar. Las tareas creadas con ella se quedan como están.",
+  readOnly: "Solo los editores o superiores pueden cambiar las plantillas.",
+  summary: {
+    priority: "Prioridad: {{value}}",
+    category: "Categoría: {{value}}",
+    tags: "Etiquetas: {{value}}",
+  },
+  errors: {
+    template_name_required: "Escribe un nombre para la plantilla.",
+    template_name_too_long: "El nombre de la plantilla debe tener 60 caracteres como máximo.",
+    template_title_too_long: "El título de la tarea debe tener 200 caracteres como máximo.",
+    template_too_many_tags: "Hasta 20 etiquetas.",
+    template_tag_too_long: "Cada etiqueta debe tener 50 caracteres como máximo.",
+    category_not_found: "Esa categoría ya no existe.",
+    failed: "No se ha podido guardar.",
+  },
+} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "es-ES">;
