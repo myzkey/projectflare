@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { commentExcerpt, commentRecipients, findMentions } from "../packages/core/src/domain/inbox";
 
 const people = [
-  { user_id: "mia", name: "Mia Chen", email: "mia.chen@example.com" },
-  { user_id: "mi", name: "Mi", email: "mi@example.com" },
-  { user_id: "sato", name: "佐藤 美咲", email: "sato@example.com" },
-  { user_id: "yamada", name: "山田", email: "taro@example.com" },
-  { user_id: "noname", name: null, email: "ops@example.com" },
+  { userId: "mia", name: "Mia Chen", email: "mia.chen@example.com" },
+  { userId: "mi", name: "Mi", email: "mi@example.com" },
+  { userId: "sato", name: "佐藤 美咲", email: "sato@example.com" },
+  { userId: "yamada", name: "山田", email: "taro@example.com" },
+  { userId: "noname", name: null, email: "ops@example.com" },
 ];
 
 describe("findMentions", () => {
@@ -38,7 +38,7 @@ describe("findMentions", () => {
 });
 
 describe("commentRecipients", () => {
-  const audience = people.filter((person) => person.user_id !== "yamada");
+  const audience = people.filter((person) => person.userId !== "yamada");
 
   it("notifies the mentioned, then the assignee, never the author or people outside the project", () => {
     expect(

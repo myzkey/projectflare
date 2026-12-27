@@ -1,5 +1,3 @@
-import type { WorkspaceRole } from "@projectflare/core/domain/access";
-import type { Workspace } from "@projectflare/core/domain/project";
 import type { ProjectRepository, ProjectUseCasePorts } from "@projectflare/core/ports/projects";
 import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
@@ -7,6 +5,7 @@ import { createLimitPorts } from "./instance-settings-repository";
 import { systemClock } from "../../clock";
 import { newTaskStatusToRow } from "./task-status-mapper";
 import { projectFromRow, projectPatchToRow, type ProjectRow, projectToRow } from "./project-mapper";
+import { userWorkspaceFromRow, workspaceToRow } from "./workspace-mapper";
 
 /** The organization a project belongs to, or null when it does not exist (or nothing is stored). */
 export async function projectWorkspaceId(env: Env, projectId: string) {
@@ -43,7 +42,7 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
   return {
     listUserWorkspaces: async (userId) => {
       // Only the user's own memberships: the work does not grow with the instance's other organizations.
-      return (await db()
+      const rows = await db()
         .selectFrom("workspace_members as wm")
         .innerJoin("workspaces as w", "w.id", "wm.workspace_id")
         .selectAll("w")
@@ -51,22 +50,18 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
         .where("wm.user_id", "=", userId)
         .orderBy("w.created_at", "desc")
         .orderBy("w.id")
-        .execute()) as (Workspace & { my_role: WorkspaceRole })[];
+        .execute();
+      return rows.map(userWorkspaceFromRow);
     },
     createWorkspace: async (workspace, ownerUserId) => {
       const { db, batch } = database(env);
       await batch([
-        db.insertInto("workspaces").values({
-          id: workspace.id,
-          name: workspace.name,
-          created_at: sqlTimestamp(workspace.created_at),
-          updated_at: sqlTimestamp(workspace.updated_at),
-        }),
+        db.insertInto("workspaces").values(workspaceToRow(workspace)),
         db.insertInto("workspace_members").values({
           workspace_id: workspace.id,
           user_id: ownerUserId,
           role: "owner",
-          created_at: sqlTimestamp(workspace.created_at),
+          created_at: sqlTimestamp(workspace.createdAt),
         }),
       ]);
     },

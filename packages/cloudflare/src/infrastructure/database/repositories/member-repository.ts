@@ -1,18 +1,20 @@
 import type { ProjectRole, WorkspaceRole } from "@projectflare/core/domain/access";
-import type { Workspace } from "@projectflare/core/domain/project";
 import { createSecretToken, sha256Hex } from "@projectflare/core/domain/security";
-import type {
-  Invitation,
-  MemberRepository,
-  MemberUseCasePorts,
-  ProjectResourceKind,
-  WorkspaceMember,
-} from "@projectflare/core/ports/members";
+import type { MemberRepository, MemberUseCasePorts, ProjectResourceKind } from "@projectflare/core/ports/members";
 import type { Kysely } from "kysely";
 import { type Database, database, sqlNow } from "../database";
 import { openTaskCondition } from "../open-task";
 import { createLimitPorts } from "./instance-settings-repository";
 import { projectMembershipFromRow, type ProjectMembershipRow } from "./project-mapper";
+import { invitationFromRow, type InvitationRow, invitationToRow } from "./invitation-mapper";
+import {
+  memberProjectFromRow,
+  userProjectRoleFromRow,
+  userWorkspaceRoleFromRow,
+  workspaceFromRow,
+  workspaceMemberFromRow,
+  type WorkspaceMemberRow,
+} from "./workspace-mapper";
 import type { Env } from "../../cloudflare/env";
 import { createInvitationMailer } from "../../cloudflare/mail/invitation-mailer";
 import { systemClock } from "../../clock";
@@ -70,9 +72,10 @@ export function createD1MemberRepository(env: Env): MemberRepository {
       .innerJoin("users as u", "u.id", "wm.user_id")
       .select(["wm.user_id", "u.email", "u.name", "wm.role", "wm.created_at"]);
   return {
-    findWorkspace: async (workspaceId) =>
-      ((await db().selectFrom("workspaces").selectAll().where("id", "=", workspaceId).executeTakeFirst()) ??
-        null) as Workspace | null,
+    findWorkspace: async (workspaceId) => {
+      const row = await db().selectFrom("workspaces").selectAll().where("id", "=", workspaceId).executeTakeFirst();
+      return row ? workspaceFromRow(row) : null;
+    },
     updateWorkspace: async (workspaceId, patch) => {
       await db()
         .updateTable("workspaces")
@@ -117,11 +120,12 @@ export function createD1MemberRepository(env: Env): MemberRepository {
       return (row?.role as WorkspaceRole | undefined) ?? null;
     },
     listUserWorkspaceRoles: async (userId) => {
-      return (await db()
+      const rows = await db()
         .selectFrom("workspace_members")
         .select(["workspace_id", "role"])
         .where("user_id", "=", userId)
-        .execute()) as { workspace_id: string; role: WorkspaceRole }[];
+        .execute();
+      return rows.map(userWorkspaceRoleFromRow);
     },
     findProjectAccess: async (projectId, userId) => {
       const row = (await db()
@@ -150,19 +154,21 @@ export function createD1MemberRepository(env: Env): MemberRepository {
       return row?.project_id ?? null;
     },
     listUserProjectRoles: async (userId) => {
-      return (await db()
+      const rows = await db()
         .selectFrom("project_members")
         .select(["project_id", "role"])
         .where("user_id", "=", userId)
-        .execute()) as { project_id: string; role: ProjectRole }[];
+        .execute();
+      return rows.map(userProjectRoleFromRow);
     },
     listWorkspaceMembers: async (workspaceId) => {
-      return (await workspaceMembers()
+      const rows = await workspaceMembers()
         .where("wm.workspace_id", "=", workspaceId)
         .orderBy((eb) => eb.case("wm.role").when("owner").then(0).when("admin").then(1).else(2).end())
         .orderBy((eb) => eb.fn.coalesce("u.name", "u.email"))
         .orderBy("wm.user_id")
-        .execute()) as WorkspaceMember[];
+        .execute();
+      return rows.map((row) => workspaceMemberFromRow(row as WorkspaceMemberRow));
     },
     listMemberProjects: async (workspaceId, userId) => {
       const rows = await db()
@@ -191,20 +197,17 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .orderBy("p.name")
         .orderBy("p.id")
         .execute();
-      return rows.map((row) => ({
-        project_id: row.project_id,
-        name: row.name,
-        slug: row.slug,
-        role: (row.role as ProjectRole | null) ?? null,
-        // Postgres counts come back as strings.
-        open_task_count: Number(row.open_task_count ?? 0),
-      }));
+      return rows.map((row) =>
+        memberProjectFromRow({ ...row, open_task_count: row.open_task_count as number | string | null }),
+      );
     },
-    findWorkspaceMember: async (workspaceId, userId) =>
-      ((await workspaceMembers()
+    findWorkspaceMember: async (workspaceId, userId) => {
+      const row = await workspaceMembers()
         .where("wm.workspace_id", "=", workspaceId)
         .where("wm.user_id", "=", userId)
-        .executeTakeFirst()) ?? null) as WorkspaceMember | null,
+        .executeTakeFirst();
+      return row ? workspaceMemberFromRow(row as WorkspaceMemberRow) : null;
+    },
     findUserByEmail: async (email) =>
       (await db()
         .selectFrom("users")
@@ -295,40 +298,31 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .execute();
     },
     listOpenInvitations: async (workspaceId, now) => {
-      return (await openInvitations(now)
+      const rows = await openInvitations(now)
         .where("i.workspace_id", "=", workspaceId)
         .orderBy("i.created_at", "desc")
         .orderBy("i.id", "desc")
-        .execute()) as Invitation[];
+        .execute();
+      return rows.map((row) => invitationFromRow(row as InvitationRow));
     },
     listOpenInvitationsForEmail: async (email, now) => {
-      return (await openInvitations(now)
+      const rows = await openInvitations(now)
         .where("i.email", "=", email)
         .orderBy("i.created_at")
         .orderBy("i.id")
-        .execute()) as Invitation[];
-    },
-    findInvitation: async (invitationId) =>
-      ((await invitationSelect(db()).where("i.id", "=", invitationId).executeTakeFirst()) ?? null) as Invitation | null,
-    findInvitationByTokenHash: async (tokenHash) =>
-      ((await invitationSelect(db()).where("i.token_hash", "=", tokenHash).executeTakeFirst()) ??
-        null) as Invitation | null,
-    createInvitation: async (invitation, tokenHash) => {
-      await db()
-        .insertInto("workspace_invitations")
-        .values({
-          id: invitation.id,
-          workspace_id: invitation.workspace_id,
-          email: invitation.email,
-          role: invitation.role,
-          project_id: invitation.project_id,
-          project_role: invitation.project_role,
-          token_hash: tokenHash,
-          invited_by_user_id: invitation.invited_by_user_id,
-          expires_at: invitation.expires_at,
-          created_at: invitation.created_at,
-        })
         .execute();
+      return rows.map((row) => invitationFromRow(row as InvitationRow));
+    },
+    findInvitation: async (invitationId) => {
+      const row = await invitationSelect(db()).where("i.id", "=", invitationId).executeTakeFirst();
+      return row ? invitationFromRow(row as InvitationRow) : null;
+    },
+    findInvitationByTokenHash: async (tokenHash) => {
+      const row = await invitationSelect(db()).where("i.token_hash", "=", tokenHash).executeTakeFirst();
+      return row ? invitationFromRow(row as InvitationRow) : null;
+    },
+    createInvitation: async (invitation, tokenHash) => {
+      await db().insertInto("workspace_invitations").values(invitationToRow(invitation, tokenHash)).execute();
     },
     renewInvitation: async (invitationId, tokenHash, expiresAt) => {
       await db()

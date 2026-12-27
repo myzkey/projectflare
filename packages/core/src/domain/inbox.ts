@@ -35,7 +35,7 @@ export type InboxNotification = {
 };
 
 /** Someone who can be mentioned: a person who can see the project. */
-export type MentionCandidate = { user_id: string; name: string | null; email: string };
+export type MentionCandidate = { userId: string; name: string | null; email: string };
 
 /**
  * The people a text mentions, in the order first mentioned.
@@ -50,7 +50,7 @@ export function findMentions(text: string, people: readonly MentionCandidate[]):
     .flatMap((person) =>
       [person.name?.trim(), person.email.split("@")[0]]
         .filter((handle): handle is string => Boolean(handle))
-        .map((handle) => ({ handle: handle.toLowerCase(), userId: person.user_id })),
+        .map((handle) => ({ handle: handle.toLowerCase(), userId: person.userId })),
     )
     .sort((a, b) => b.handle.length - a.handle.length);
   const lower = text.toLowerCase();
@@ -85,7 +85,7 @@ export function commentRecipients(input: {
   assigneeUserId: string | null;
   audience: readonly MentionCandidate[];
 }): { userId: string; kind: "mentioned" | "commented" }[] {
-  const canSee = new Set(input.audience.map((person) => person.user_id));
+  const canSee = new Set(input.audience.map((person) => person.userId));
   const recipients: { userId: string; kind: "mentioned" | "commented" }[] = findMentions(
     input.body,
     input.audience,

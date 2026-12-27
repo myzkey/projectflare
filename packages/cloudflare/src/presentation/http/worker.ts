@@ -65,9 +65,9 @@ import {
 } from "@projectflare/core/domain/github";
 import { type InstanceOperation, readOnlyQueueAction } from "@projectflare/core/domain/instance";
 import { instanceWritableUseCase, runInstanceCommand } from "@projectflare/core/application/usecases/manage-instance";
-import type { Workspace } from "@projectflare/core/domain/project";
 import { presentProject, type ProjectJson } from "../project-presenter";
 import { presentAttachment, presentAttachments } from "../attachment-presenter";
+import { presentUserWorkspaces, presentWorkspace } from "../workspace-presenter";
 import { verifyGitHubSignature } from "@projectflare/core/domain/security";
 import { WebhookEventBusyError } from "@projectflare/core/domain/webhook";
 import type { GitHubQueueMessage } from "@projectflare/core/ports/queue";
@@ -392,9 +392,9 @@ export const coreRoutes = {
     return json(await getMe(env, access));
   },
   "GET /api/plugins/catalog": async ({ env }) => json(await listPluginCatalogUseCase(createPluginPorts(env))),
-  "GET /api/workspaces": async ({ env, access }) => json(await listWorkspaces(env, access)),
+  "GET /api/workspaces": async ({ env, access }) => json(presentUserWorkspaces(await listWorkspaces(env, access))),
   "POST /api/workspaces": async ({ request, env, access }) =>
-    json(await createWorkspace(request, env, access.user), 201),
+    json(presentWorkspace(await createWorkspace(request, env, access.user)), 201),
   "GET /api/workspaces/:workspaceId/plugins": async ({ env, params }) =>
     json(await listInstalledPluginsUseCase(params.workspaceId, createPluginPorts(env))),
   "POST /api/workspaces/:workspaceId/plugins": async ({ request, env, params }) =>
@@ -736,13 +736,13 @@ function restContext(access: RequestAccess) {
   };
 }
 
-/** The organizations the user belongs to, each with the user's role there (my_role). */
+/** The organizations the user belongs to, each with the user's role there (myRole). */
 async function listWorkspaces(env: Env, access: RequestAccess) {
   return listWorkspacesUseCase(access, createProjectReadPorts(env));
 }
 
 async function createWorkspace(request: Request, env: Env, user: AccessUser) {
-  const body = await readJsonObject<Partial<Workspace>>(request);
+  const body = await readJsonObject<{ name?: unknown }>(request);
   return createWorkspaceUseCase(
     {
       name: body.name,
@@ -795,7 +795,7 @@ async function invokePluginRoute(request: Request, env: Env, workspaceId: string
 /** The signed-in user and the organizations they belong to (empty when they have not been invited yet). */
 async function getMe(env: Env, access: RequestAccess) {
   const workspaces = await listWorkspaces(env, access);
-  return { ...access.user, workspaces: workspaces.map((workspace) => ({ id: workspace.id, role: workspace.my_role })) };
+  return { ...access.user, workspaces: workspaces.map((workspace) => ({ id: workspace.id, role: workspace.myRole })) };
 }
 
 /** Changes the signed-in user's own profile (only the name: the email belongs to Cloudflare Access). */

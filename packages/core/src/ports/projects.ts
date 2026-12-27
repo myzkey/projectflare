@@ -5,12 +5,15 @@ import type { LimitPorts } from "./instance";
 import type { CalendarDate, HttpUrl, Name } from "../domain/values";
 import type { Clock } from "./clock";
 
+/** An organization the user belongs to, with their role there. */
+export type UserWorkspace = Workspace & { myRole: WorkspaceRole };
+
 export type ProjectRepository = {
   /** The organizations the user belongs to, newest first, each with their role there: one query. */
-  listUserWorkspaces(userId: string): Promise<(Workspace & { my_role: WorkspaceRole })[]>;
+  listUserWorkspaces(userId: string): Promise<UserWorkspace[]>;
   /**
    * Creates the organization with its owner (the use case keeps it within `maxOwnedWorkspaces`), both stamped with
-   * the workspace's `created_at` / `updated_at`.
+   * the workspace's `createdAt` / `updatedAt`.
    */
   createWorkspace(workspace: Workspace, ownerUserId: string): Promise<void>;
   /** Takes back an organization just created, with its members: used when a limit was passed concurrently. */

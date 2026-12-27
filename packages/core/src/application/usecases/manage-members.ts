@@ -20,6 +20,7 @@ import { type Workspace, workspaceNameOf } from "../../domain/project";
 import type {
   Invitation,
   MemberProfile,
+  MemberProfileProject,
   MemberUseCasePorts,
   ProjectMember,
   WorkspaceMember,
@@ -78,16 +79,19 @@ export async function getWorkspaceMemberUseCase(
   const member = await ports.members.findWorkspaceMember(workspaceId, userId);
   if (!member) throw new ApplicationError("member_not_found", 404);
   const actorProjectRoles = new Map(
-    (await ports.members.listUserProjectRoles(actor.id)).map((row) => [row.project_id, row.role]),
+    (await ports.members.listUserProjectRoles(actor.id)).map((row) => [row.projectId, row.role]),
   );
   const viaWorkspace = isWorkspaceAdmin(member.role);
   const projects = (await ports.members.listMemberProjects(workspaceId, userId))
-    .filter((row) => canOpenProject(actorRole, actorProjectRoles.get(row.project_id)) && (viaWorkspace || row.role))
-    .map((row) => ({
-      ...row,
+    .filter((row) => canOpenProject(actorRole, actorProjectRoles.get(row.projectId)) && (viaWorkspace || row.role))
+    .map((row): MemberProfileProject => ({
+      projectId: row.projectId,
+      name: row.name,
+      slug: row.slug,
       // Organization admins are admins of every project, whatever their project role says.
-      role: viaWorkspace ? ("admin" as const) : (row.role as ProjectRole),
-      via_workspace: viaWorkspace,
+      role: viaWorkspace ? "admin" : (row.role as ProjectRole),
+      viaWorkspace,
+      openTaskCount: row.openTaskCount,
     }));
   return { member, projects };
 }
@@ -145,11 +149,11 @@ export async function leaveWorkspaceUseCase(workspaceId: string, actor: Actor, p
 }
 
 async function removeMembership(workspaceId: string, target: WorkspaceMember, ports: MemberUseCasePorts) {
-  await ports.members.removeWorkspaceMember(workspaceId, target.user_id);
+  await ports.members.removeWorkspaceMember(workspaceId, target.userId);
   // An invitation still open for the same email would let them back in the next time they sign in.
   const now = ports.clock.now();
   for (const invitation of await ports.members.listOpenInvitationsForEmail(normalizeEmail(target.email), now)) {
-    if (invitation.workspace_id === workspaceId) await ports.members.revokeInvitation(invitation.id, now);
+    if (invitation.workspaceId === workspaceId) await ports.members.revokeInvitation(invitation.id, now);
   }
 }
 
@@ -208,16 +212,16 @@ export async function inviteMemberUseCase(
   const token = ports.tokens.create();
   const invitation: Invitation = {
     id: ports.ids.create(),
-    workspace_id: workspaceId,
+    workspaceId,
     email,
     role,
-    project_id: projectId,
-    project_role: projectRole,
-    invited_by_user_id: actor.id,
-    expires_at: invitationExpiry(now),
-    accepted_at: null,
-    revoked_at: null,
-    created_at: now,
+    projectId,
+    projectRole,
+    invitedByUserId: actor.id,
+    expiresAt: invitationExpiry(now),
+    acceptedAt: null,
+    revokedAt: null,
+    createdAt: now,
   };
   await ports.members.createInvitation(invitation, await ports.tokens.hash(token));
   const saved = (await ports.members.findInvitation(invitation.id)) ?? invitation;
@@ -235,13 +239,13 @@ export async function resendInvitationUseCase(
 ): Promise<InvitationResult> {
   const invitation = await ports.members.findInvitation(invitationId);
   if (!invitation) throw new ApplicationError("invitation_not_found", 404);
-  await requireWorkspaceAdmin(invitation.workspace_id, actor, ports);
-  if (invitation.accepted_at || invitation.revoked_at) throw new ApplicationError("invitation_closed", 409);
+  await requireWorkspaceAdmin(invitation.workspaceId, actor, ports);
+  if (invitation.acceptedAt || invitation.revokedAt) throw new ApplicationError("invitation_closed", 409);
 
   const token = ports.tokens.create();
   const expiresAt = invitationExpiry(ports.clock.now());
   await ports.members.renewInvitation(invitationId, await ports.tokens.hash(token), expiresAt);
-  const renewed = { ...invitation, expires_at: expiresAt };
+  const renewed = { ...invitation, expiresAt };
   const inviteUrl = invitationUrl(context.baseUrl, token);
   return {
     status: "invited",
@@ -263,7 +267,7 @@ export async function listInvitationsUseCase(
 export async function revokeInvitationUseCase(invitationId: string, actor: Actor, ports: MemberUseCasePorts) {
   const invitation = await ports.members.findInvitation(invitationId);
   if (!invitation) throw new ApplicationError("invitation_not_found", 404);
-  await requireWorkspaceAdmin(invitation.workspace_id, actor, ports);
+  await requireWorkspaceAdmin(invitation.workspaceId, actor, ports);
   await ports.members.revokeInvitation(invitationId, ports.clock.now());
 }
 
@@ -278,7 +282,7 @@ export async function previewInvitationUseCase(
 ): Promise<Invitation & { joined: boolean }> {
   const invitation = await ports.members.findInvitationByTokenHash(await ports.tokens.hash(token));
   if (invitation && isInvitationOpen(invitation, ports.clock.now())) return { ...invitation, joined: false };
-  if (invitation?.accepted_at && user && normalizeEmail(user.email) === invitation.email) {
+  if (invitation?.acceptedAt && user && normalizeEmail(user.email) === invitation.email) {
     return { ...invitation, joined: true };
   }
   throw new ApplicationError("invitation_not_found", 404);
@@ -316,7 +320,7 @@ export async function admitSignedInUserUseCase(
   const newcomer = invitations.length > 0 && (await ports.members.listUserWorkspaceRoles(user.id)).length === 0;
   for (const invitation of newcomer ? invitations : []) {
     await joinByInvitation(invitation, user.id, ports);
-    joined.push({ workspaceId: invitation.workspace_id, invitationId: invitation.id, role: invitation.role });
+    joined.push({ workspaceId: invitation.workspaceId, invitationId: invitation.id, role: invitation.role });
   }
   if (!bootstrap) return joined;
   if (bootstrap.onlyEmail && normalizeEmail(bootstrap.onlyEmail) !== normalizeEmail(user.email)) return joined;
@@ -335,7 +339,7 @@ export async function admitSignedInUserUseCase(
  */
 async function addWorkspaceMember(workspaceId: string, userId: string, role: WorkspaceRole, ports: MemberUseCasePorts) {
   const memberships = await ports.members.listUserWorkspaceRoles(userId);
-  if (memberships.some((membership) => membership.workspace_id === workspaceId)) return;
+  if (memberships.some((membership) => membership.workspaceId === workspaceId)) return;
   await limitPolicy(ports.limits).withinInstanceLimit("maxMembers", memberships.length ? 0 : 1, {
     write: () => ports.members.addWorkspaceMember(workspaceId, userId, role),
     undo: () => ports.members.deleteWorkspaceMembership(workspaceId, userId),
@@ -343,24 +347,24 @@ async function addWorkspaceMember(workspaceId: string, userId: string, role: Wor
 }
 
 async function joinByInvitation(invitation: Invitation, userId: string, ports: MemberUseCasePorts) {
-  if (!(await ports.members.findWorkspaceRole(invitation.workspace_id, userId))) {
-    await addWorkspaceMember(invitation.workspace_id, userId, invitation.role, ports);
+  if (!(await ports.members.findWorkspaceRole(invitation.workspaceId, userId))) {
+    await addWorkspaceMember(invitation.workspaceId, userId, invitation.role, ports);
   }
-  if (invitation.project_id && invitation.project_role) {
-    await ports.members.setProjectRole(invitation.project_id, userId, invitation.project_role);
+  if (invitation.projectId && invitation.projectRole) {
+    await ports.members.setProjectRole(invitation.projectId, userId, invitation.projectRole);
   }
   await ports.members.markInvitationAccepted(invitation.id, ports.clock.now());
 }
 
 async function sendInvitation(invitation: Invitation, url: string, actor: Actor, ports: MemberUseCasePorts) {
-  const workspace = await ports.members.findWorkspace(invitation.workspace_id);
+  const workspace = await ports.members.findWorkspace(invitation.workspaceId);
   return ports.mailer.send({
     to: invitation.email,
-    workspaceName: workspace?.name ?? invitation.workspace_name ?? "ProjectFlare",
+    workspaceName: workspace?.name ?? invitation.workspaceName ?? "ProjectFlare",
     inviterName: actor.name ?? null,
-    projectName: invitation.project_name ?? null,
+    projectName: invitation.projectName ?? null,
     url,
-    expiresAt: invitation.expires_at,
+    expiresAt: invitation.expiresAt,
   });
 }
 

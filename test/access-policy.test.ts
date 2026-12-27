@@ -17,7 +17,7 @@ function facts(workspaceRole: WorkspaceRole | null, projectRole: ProjectRole | n
   const projects: Record<string, string> = { prj_1: "ws_1", prj_2: "ws_1", prj_x: "ws_2" };
   return {
     findWorkspaceRole: async (workspaceId) => (workspaceId === "ws_1" ? workspaceRole : null),
-    listUserWorkspaceRoles: async () => (workspaceRole ? [{ workspace_id: "ws_1", role: workspaceRole }] : []),
+    listUserWorkspaceRoles: async () => (workspaceRole ? [{ workspaceId: "ws_1", role: workspaceRole }] : []),
     findProjectAccess: async (projectId) =>
       projects[projectId]
         ? {
@@ -27,7 +27,7 @@ function facts(workspaceRole: WorkspaceRole | null, projectRole: ProjectRole | n
           }
         : null,
     findProjectIdOf: async (_kind, id) => (["tsk_1", "page_1", "att_1"].includes(id) ? "prj_1" : null),
-    listUserProjectRoles: async () => (projectRole ? [{ project_id: "prj_1", role: projectRole }] : []),
+    listUserProjectRoles: async () => (projectRole ? [{ projectId: "prj_1", role: projectRole }] : []),
   };
 }
 

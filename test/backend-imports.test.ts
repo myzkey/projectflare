@@ -353,3 +353,64 @@ describe("the wiki aggregate in core", () => {
     expect(fields.filter((field) => field.includes("_"))).toEqual([]);
   });
 });
+
+// The organization aggregate in core follows the same rule: the organization, its members and invitations, a member's
+// projects, the user's roles and the inbox's mention candidates, the ports that carry them and their use cases import
+// nothing from outside core, and their fields are named as the domain names them (workspace-mapper.ts and
+// invitation-mapper.ts know the columns; presentation/workspace-presenter.ts gives today's JSON).
+const workspaceAggregate = [
+  "packages/core/src/domain/project.ts",
+  "packages/core/src/domain/access.ts",
+  "packages/core/src/domain/inbox.ts",
+  "packages/core/src/ports/members.ts",
+  "packages/core/src/ports/projects.ts",
+  "packages/core/src/ports/users.ts",
+  "packages/core/src/application/usecases/manage-members.ts",
+  "packages/core/src/application/usecases/manage-projects.ts",
+].map((file) => join(repo, file));
+
+describe("the organization aggregate in core", () => {
+  it("imports nothing from outside core, not even a type", () => {
+    const outside = workspaceAggregate.flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(/(?:^|\n)\s*(?:import|export)[^;]*?from\s+"([^"]+)"/g)]
+        .map((match) => match[1] as string)
+        .filter((target) => {
+          const resolved = resolveImport(file, target);
+          return resolved ? !resolved.includes("packages/core/src/") : !target.startsWith("node:");
+        })
+        .map((target) => `${name(file)} -> ${target}`),
+    );
+    expect(outside).toEqual([]);
+  });
+
+  it("names the organization's fields as the domain does, not after columns", () => {
+    const types: Record<string, string[]> = {
+      "packages/core/src/domain/project.ts": ["Workspace"],
+      "packages/core/src/domain/inbox.ts": ["MentionCandidate"],
+      "packages/core/src/ports/members.ts": [
+        "WorkspaceMember",
+        "UserWorkspaceRole",
+        "UserProjectRole",
+        "KnownUser",
+        "Invitation",
+        "MemberProject",
+        "MemberProfileProject",
+        "MemberProfile",
+      ],
+      "packages/core/src/ports/users.ts": ["UserProfile"],
+    };
+    const fields = Object.entries(types).flatMap(([file, names]) => {
+      const text = readFileSync(join(repo, file), "utf8");
+      return names.flatMap((type) => fieldsOf(text, type).map((field) => `${type}.${field}`));
+    });
+    expect(fields).toContain("Workspace.createdAt");
+    expect(fields).toContain("Workspace.checklistDismissedAt");
+    expect(fields).toContain("MentionCandidate.userId");
+    expect(fields).toContain("WorkspaceMember.userId");
+    expect(fields).toContain("UserWorkspaceRole.workspaceId");
+    expect(fields).toContain("Invitation.invitedByUserId");
+    expect(fields).toContain("MemberProfileProject.viaWorkspace");
+    expect(fields).toContain("MemberProject.openTaskCount");
+    expect(fields.filter((field) => field.includes("_"))).toEqual([]);
+  });
+});

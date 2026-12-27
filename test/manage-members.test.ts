@@ -50,7 +50,7 @@ function createPorts(
     mailer,
     limits: noLimits,
     members: {
-      findWorkspace: async (id) => (id === "ws_1" ? { id, name: "Acme", created_at: now, updated_at: now } : null),
+      findWorkspace: async (id) => (id === "ws_1" ? { id, name: "Acme", createdAt: now, updatedAt: now } : null),
       updateWorkspace: async () => undefined,
       countWorkspaceMembers: async () => workspaceMembers.size,
       addFirstOwner: async (_workspaceId, userId) => {
@@ -59,7 +59,7 @@ function createPorts(
       findWorkspaceRole: async (_workspaceId, userId) => workspaceMembers.get(userId) ?? null,
       listUserWorkspaceRoles: async (userId) =>
         workspaceMembers.has(userId)
-          ? [{ workspace_id: "ws_1", role: workspaceMembers.get(userId) as WorkspaceRole }]
+          ? [{ workspaceId: "ws_1", role: workspaceMembers.get(userId) as WorkspaceRole }]
           : [],
       findProjectAccess: async (projectId, userId) =>
         projectId === "prj_1"
@@ -71,20 +71,20 @@ function createPorts(
           : null,
       findProjectIdOf: async () => "prj_1",
       listUserProjectRoles: async (userId) =>
-        projectMembers.has(userId) ? [{ project_id: "prj_1", role: projectMembers.get(userId) as ProjectRole }] : [],
+        projectMembers.has(userId) ? [{ projectId: "prj_1", role: projectMembers.get(userId) as ProjectRole }] : [],
       listWorkspaceMembers: async () => [],
       listMemberProjects: async (_workspaceId, userId) => [
-        { project_id: "prj_1", name: "One", slug: "one", role: projectMembers.get(userId) ?? null, open_task_count: 2 },
-        { project_id: "prj_2", name: "Two", slug: "two", role: null, open_task_count: 0 },
+        { projectId: "prj_1", name: "One", slug: "one", role: projectMembers.get(userId) ?? null, openTaskCount: 2 },
+        { projectId: "prj_2", name: "Two", slug: "two", role: null, openTaskCount: 0 },
       ],
       findWorkspaceMember: async (_workspaceId, userId) =>
         workspaceMembers.has(userId)
           ? {
-              user_id: userId,
+              userId,
               email: "",
               name: null,
               role: workspaceMembers.get(userId) as WorkspaceRole,
-              created_at: now,
+              createdAt: now,
             }
           : null,
       findUserByEmail: async (email) => users.get(email) ?? null,
@@ -111,15 +111,15 @@ function createPorts(
         void invitations.set(invitation.id, { ...invitation, token_hash: tokenHash }),
       renewInvitation: async (id, tokenHash, expiresAt) => {
         const item = invitations.get(id);
-        if (item) invitations.set(id, { ...item, token_hash: tokenHash, expires_at: expiresAt });
+        if (item) invitations.set(id, { ...item, token_hash: tokenHash, expiresAt: expiresAt });
       },
       revokeInvitation: async (id, at) => {
         const item = invitations.get(id);
-        if (item) invitations.set(id, { ...item, revoked_at: at });
+        if (item) invitations.set(id, { ...item, revokedAt: at });
       },
       markInvitationAccepted: async (id, at) => {
         const item = invitations.get(id);
-        if (item) invitations.set(id, { ...item, accepted_at: at });
+        if (item) invitations.set(id, { ...item, acceptedAt: at });
       },
     },
   };
@@ -186,7 +186,7 @@ describe("invitations", () => {
     expect(result.invitation).toMatchObject({
       email: "someone@example.com",
       role: "admin",
-      expires_at: "2026-12-15T00:00:00.000Z",
+      expiresAt: "2026-12-15T00:00:00.000Z",
     });
     expect(invitations.get("inv_1")?.token_hash).toBe("hash:token_1");
     expect(mailer.send).toHaveBeenCalledWith(
@@ -211,11 +211,11 @@ describe("invitations", () => {
     const profile = await getWorkspaceMemberUseCase("ws_1", "usr_member", admin, ports);
     expect(profile.member.role).toBe("member");
     expect(profile.projects).toEqual([
-      { project_id: "prj_1", name: "One", slug: "one", role: "editor", via_workspace: false, open_task_count: 2 },
+      { projectId: "prj_1", name: "One", slug: "one", role: "editor", viaWorkspace: false, openTaskCount: 2 },
     ]);
     // Organization admins are admins of every project, through the organization.
     const ofAdmin = await getWorkspaceMemberUseCase("ws_1", "usr_admin", admin, ports);
-    expect(ofAdmin.projects.map((project) => [project.project_id, project.role, project.via_workspace])).toEqual([
+    expect(ofAdmin.projects.map((project) => [project.projectId, project.role, project.viaWorkspace])).toEqual([
       ["prj_1", "admin", true],
       ["prj_2", "admin", true],
     ]);
@@ -248,7 +248,7 @@ describe("invitations", () => {
       context,
       ports,
     );
-    expect(result.invitation).toMatchObject({ role: "member", project_id: "prj_1", project_role: "viewer" });
+    expect(result.invitation).toMatchObject({ role: "member", projectId: "prj_1", projectRole: "viewer" });
   });
 
   it("adds an existing organization member straight to the project instead of inviting them", async () => {
@@ -288,7 +288,7 @@ describe("invitations", () => {
 
     expect(workspaceMembers.get("usr_new")).toBe("member");
     expect(projectMembers.get("usr_new")).toBe("viewer");
-    expect(invitations.get("inv_1")?.accepted_at).toBe(now);
+    expect(invitations.get("inv_1")?.acceptedAt).toBe(now);
     // The invited person opening their link again sees it as joined; anyone else finds nothing.
     await expect(previewInvitationUseCase("token_1", { email: "new@example.com" }, ports)).resolves.toMatchObject({
       joined: true,
@@ -317,13 +317,13 @@ describe("invitations", () => {
     // usr_new already belongs to another organization.
     const roles = ports.members.listUserWorkspaceRoles;
     ports.members.listUserWorkspaceRoles = async (userId) =>
-      userId === "usr_new" ? [{ workspace_id: "ws_other", role: "owner" }] : roles(userId);
+      userId === "usr_new" ? [{ workspaceId: "ws_other", role: "owner" }] : roles(userId);
 
     await expect(
       admitSignedInUserUseCase({ id: "usr_new", email: "new@example.com" }, { workspaceId: "ws_1" }, ports),
     ).resolves.toEqual([]);
     expect(workspaceMembers.has("usr_new")).toBe(false);
-    expect(invitations.get("inv_1")?.accepted_at).toBeNull();
+    expect(invitations.get("inv_1")?.acceptedAt).toBeNull();
 
     await acceptInvitationUseCase("token_1", { id: "usr_new", email: "new@example.com" }, ports);
     expect(workspaceMembers.get("usr_new")).toBe("member");
@@ -385,17 +385,17 @@ describe("members", () => {
     ports.members.findWorkspaceMember = async (_workspaceId, userId) =>
       workspaceMembers.has(userId)
         ? {
-            user_id: userId,
+            userId,
             email: userId === "usr_new" ? "new@example.com" : "",
             name: null,
             role: workspaceMembers.get(userId) as WorkspaceRole,
-            created_at: now,
+            createdAt: now,
           }
         : null;
     await leaveWorkspaceUseCase("ws_1", owner, ports);
     expect(workspaceMembers.has("usr_owner")).toBe(false);
     await leaveWorkspaceUseCase("ws_1", newcomer, ports);
-    expect(invitations.get("inv_1")?.revoked_at).toBe(now);
+    expect(invitations.get("inv_1")?.revokedAt).toBe(now);
   });
 
   it("assigns tasks only to people who can open the project", async () => {

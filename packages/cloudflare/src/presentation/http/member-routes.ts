@@ -19,6 +19,16 @@ import { createMemberUseCasePorts } from "../../infrastructure/adapters";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
 import { presentProjectMembers } from "../project-presenter";
+import {
+  presentAcceptedInvitation,
+  presentInvitationPreview,
+  presentInvitationResult,
+  presentInvitations,
+  presentMemberProfile,
+  presentWorkspace,
+  presentWorkspaceMember,
+  presentWorkspaceMembers,
+} from "../workspace-presenter";
 import { readJsonObject } from "./request-body";
 
 type Body = Record<string, unknown>;
@@ -38,26 +48,32 @@ function members({ request, env, access }: RouteContext) {
  * `authorizeApiRoute` has already checked who may call each route.
  */
 export const memberRoutes = {
-  "GET /api/workspaces/:workspaceId": async (context) =>
-    json(await members(context).ports.members.findWorkspace(context.params.workspaceId)),
+  "GET /api/workspaces/:workspaceId": async (context) => {
+    const workspace = await members(context).ports.members.findWorkspace(context.params.workspaceId);
+    return json(workspace ? presentWorkspace(workspace) : null);
+  },
   "PATCH /api/workspaces/:workspaceId": async (context) => {
     const { ports, actor, body } = members(context);
     const input = await body();
-    return json(await updateWorkspaceUseCase(context.params.workspaceId, { name: input.name }, actor, ports));
+    return json(
+      presentWorkspace(await updateWorkspaceUseCase(context.params.workspaceId, { name: input.name }, actor, ports)),
+    );
   },
   "GET /api/workspaces/:workspaceId/members": async (context) => {
     const { ports, actor } = members(context);
-    return json(await listWorkspaceMembersUseCase(context.params.workspaceId, actor, ports));
+    return json(presentWorkspaceMembers(await listWorkspaceMembersUseCase(context.params.workspaceId, actor, ports)));
   },
   "GET /api/workspaces/:workspaceId/members/:userId": async (context) => {
     const { ports, actor } = members(context);
     const { workspaceId, userId } = context.params;
-    return json(await getWorkspaceMemberUseCase(workspaceId, userId, actor, ports));
+    return json(presentMemberProfile(await getWorkspaceMemberUseCase(workspaceId, userId, actor, ports)));
   },
   "PATCH /api/workspaces/:workspaceId/members/:userId": async (context) => {
     const { ports, actor, body } = members(context);
     const { workspaceId, userId } = context.params;
-    return json(await changeWorkspaceRoleUseCase(workspaceId, userId, (await body()).role, actor, ports));
+    return json(
+      presentWorkspaceMember(await changeWorkspaceRoleUseCase(workspaceId, userId, (await body()).role, actor, ports)),
+    );
   },
   "DELETE /api/workspaces/:workspaceId/members/:userId": async (context) => {
     const { ports, actor } = members(context);
@@ -71,7 +87,7 @@ export const memberRoutes = {
   },
   "GET /api/workspaces/:workspaceId/invitations": async (context) => {
     const { ports, actor } = members(context);
-    return json(await listInvitationsUseCase(context.params.workspaceId, actor, ports));
+    return json(presentInvitations(await listInvitationsUseCase(context.params.workspaceId, actor, ports)));
   },
   "POST /api/workspaces/:workspaceId/invitations": async (context) => {
     const { ports, actor, baseUrl, body } = members(context);
@@ -88,11 +104,13 @@ export const memberRoutes = {
       { baseUrl },
       ports,
     );
-    return json(result, result.status === "invited" ? 201 : 200);
+    return json(presentInvitationResult(result), result.status === "invited" ? 201 : 200);
   },
   "POST /api/invitations/:invitationId/resend": async (context) => {
     const { ports, actor, baseUrl } = members(context);
-    return json(await resendInvitationUseCase(context.params.invitationId, actor, { baseUrl }, ports));
+    return json(
+      presentInvitationResult(await resendInvitationUseCase(context.params.invitationId, actor, { baseUrl }, ports)),
+    );
   },
   "DELETE /api/invitations/:invitationId": async (context) => {
     const { ports, actor } = members(context);
@@ -105,21 +123,11 @@ export const memberRoutes = {
       context.access.user,
       members(context).ports,
     );
-    return json({
-      workspace_name: invitation.workspace_name,
-      project_name: invitation.project_name,
-      email: invitation.email,
-      role: invitation.role,
-      project_role: invitation.project_role,
-      invited_by_name: invitation.invited_by_name,
-      expires_at: invitation.expires_at,
-      project_id: invitation.joined ? invitation.project_id : null,
-      joined: invitation.joined,
-    });
+    return json(presentInvitationPreview(invitation));
   },
   "POST /api/invite/:token/accept": async (context) => {
     const invitation = await acceptInvitationUseCase(context.params.token, context.access.user, members(context).ports);
-    return json({ workspace_id: invitation.workspace_id, project_id: invitation.project_id });
+    return json(presentAcceptedInvitation(invitation));
   },
   "GET /api/projects/:projectId/members": async (context) =>
     json(presentProjectMembers(await listProjectMembersUseCase(context.params.projectId, members(context).ports))),

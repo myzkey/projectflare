@@ -1,7 +1,7 @@
 import { checkDate, checkTextFields } from "../../domain/input-checks";
 import { type HttpUrl, type Name, parseDateRange, parseHttpUrl, parseName, storedValue } from "../../domain/values";
 import { ApplicationError } from "../../domain/errors";
-import { isProjectRole, type ProjectRole, type WorkspaceRole } from "../../domain/access";
+import { isProjectRole, type ProjectRole } from "../../domain/access";
 import {
   isProjectKey,
   isProjectSlug,
@@ -15,7 +15,7 @@ import {
   workspaceNameOf,
 } from "../../domain/project";
 import { defaultTaskStatuses } from "../../domain/task";
-import type { ProjectMemberInput, ProjectRepository, ProjectUseCasePorts } from "../../ports/projects";
+import type { ProjectMemberInput, ProjectRepository, ProjectUseCasePorts, UserWorkspace } from "../../ports/projects";
 import type { Actor } from "./access-policy";
 import { limitPolicy } from "./limit-policy";
 
@@ -26,7 +26,7 @@ import { limitPolicy } from "./limit-policy";
 export async function listWorkspacesUseCase(
   actor: Actor<"user" | "token">,
   ports: ProjectUseCasePorts,
-): Promise<(Workspace & { my_role: WorkspaceRole })[]> {
+): Promise<UserWorkspace[]> {
   const workspaces = await ports.projects.listUserWorkspaces(actor.user.id);
   const token = actor.token;
   return token ? workspaces.filter((workspace) => workspace.id === token.workspaceId) : workspaces;
@@ -41,8 +41,8 @@ export async function createWorkspaceUseCase(
   const workspace: Workspace = {
     id: ports.ids.create(),
     name,
-    created_at: now,
-    updated_at: now,
+    createdAt: now,
+    updatedAt: now,
   };
 
   await limitPolicy(ports.limits).withinOwnedWorkspaces(input.ownerUserId, {

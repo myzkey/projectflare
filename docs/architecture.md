@@ -130,7 +130,8 @@ packages/cloudflare/src/presentation/http/worker.ts
   same. `presentation/task-history-presenter.ts` shows the history (`GET /api/tasks/:taskId/history`, the timeline's
   changes) and the report (`GET /api/projects/:projectId/report`) as before. The inbox's notifications
   (`InboxNotification`) are mapped by `inbox-mapper.ts` and shown by `presentation/inbox-presenter.ts`.
-- Still row-shaped: the inbox's mention candidates (`MentionCandidate`).
+- The inbox's mention candidates (`MentionCandidate`: `userId`, `name`, `email`) are camelCase too (see the
+  organization aggregate below).
 
 Projects, their milestones, categories and members:
 
@@ -159,8 +160,7 @@ packages/cloudflare/src/presentation/http/worker.ts, member-routes.ts, presentat
   PostgreSQL may give as text are read as numbers). `presentation/project-presenter.ts` gives the JSON clients have
   always read: REST projects (with `my_role`), milestones, categories and project members, and MCP's
   `projectflare.projects.list` / `projectflare.projects.get` with their snake_case keys. The demo's sample project is
-  an entity. The project export still sends the tables' rows as they are (its file format), and organizations stay
-  row-shaped for now.
+  an entity. The project export still sends the tables' rows as they are (its file format).
 - `test/backend-imports.test.ts` checks the project aggregate in core as it does the task's.
 
 Wiki pages, their revisions and attachments:
@@ -191,6 +191,34 @@ packages/cloudflare/src/presentation/http/worker.ts, presentation/actions.ts, mc
   (with `url` and `markdown`). The demo's sample page, revision and in-memory attachments are entities. The project
   export and backups still send the tables' rows as they are.
 - `test/backend-imports.test.ts` checks the wiki aggregate in core as it does the task's.
+
+Organizations, their members and invitations:
+
+```txt
+packages/cloudflare/src/presentation/http/worker.ts, member-routes.ts (REST)
+  -> packages/cloudflare/src/presentation/workspace-presenter.ts (Workspace, WorkspaceMember, MemberProfile, Invitation -> JSON)
+  -> packages/core/src/application/usecases/manage-projects.ts, manage-members.ts
+    -> packages/core/src/domain/project.ts (Workspace), access.ts (isInvitationOpen), inbox.ts (MentionCandidate)
+    -> packages/core/src/ports/projects.ts (UserWorkspace), members.ts, users.ts
+      <- .../repositories/project-repository.ts, member-repository.ts, inbox-repository.ts
+        -> .../repositories/workspace-mapper.ts    (rows <-> Workspace; members, the user's roles, a member's projects)
+        -> .../repositories/invitation-mapper.ts   (rows <-> Invitation; the token's hash is a column, never a field)
+```
+
+- The organization aggregate follows the project's pattern. `Workspace` is camelCase; its onboarding fields
+  (`onboardedAt`, `checklistDismissedAt`) are what a read adds, so an organization made and not yet read back leaves
+  them out, and `UserWorkspace` adds the user's `myRole`. `WorkspaceMember`, the user's roles (`UserWorkspaceRole`,
+  `UserProjectRole`), a person found by email (`KnownUser`), a member's projects (`MemberProject` as read,
+  `MemberProfileProject` with `viaWorkspace` as `getWorkspaceMemberUseCase` gives it) and `Invitation` (its email an
+  `Email`; the organization's, project's and inviter's names only when read with it) are camelCase too, and
+  `isInvitationOpen` reads `acceptedAt`, `revokedAt` and `expiresAt`. `UserProfile` (`id`, `email`, `name`) already
+  had the domain's names.
+- The mappers are the only places that know these columns, for D1 and PostgreSQL alike (a member's open-task count
+  PostgreSQL may give as text is read as a number). `presentation/workspace-presenter.ts` gives the JSON clients have
+  always read: organizations (with `my_role` when listed, and the onboarding fields when read), members, a member's
+  profile, invitations and what inviting answers, and the invitation page's preview and acceptance; `GET /api/me`
+  lists the user's organizations as `{ id, role }` as before. The demo's sample organization is an entity.
+- `test/backend-imports.test.ts` checks the organization aggregate in core as it does the project's.
 
 Task flows (creating, changing and commenting on tasks, and running automations):
 

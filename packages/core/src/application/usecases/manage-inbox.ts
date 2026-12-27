@@ -18,7 +18,7 @@ export async function notifyTaskAssignedUseCase(
   const task = await ports.inbox.findTask(input.taskId);
   if (!task) return [];
   const audience = await ports.inbox.listAudience(task.projectId);
-  if (!audience.some((person) => person.user_id === input.assigneeUserId)) return [];
+  if (!audience.some((person) => person.userId === input.assigneeUserId)) return [];
   const notifications = [
     notification(ports, task, { userId: input.assigneeUserId, kind: "assigned" }, input.actorUserId, null, null),
   ];
