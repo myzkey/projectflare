@@ -1,5 +1,6 @@
 # Security headers of the app's files (Workers static assets). The API and /mcp set their own.
-# Images and videos in Markdown may come from other https sites; scripts and requests only from the app itself.
+# Images in Markdown may come from other https sites (loaded only when the viewer clicks, see docs/security.md); scripts
+# and requests only from the app itself.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; media-src 'self' https: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff

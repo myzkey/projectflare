@@ -32,7 +32,10 @@ export function App() {
   );
 }
 
-/** The image viewer's words (images in comments, descriptions, wiki pages and attachments open larger). */
+/**
+ * The image viewer's words (images in comments, descriptions, wiki pages and attachments open larger; images from other
+ * sites load when asked).
+ */
 function ImageViewer({ children }: { children: ReactNode }) {
   const { t } = useAppTranslation(commonNs);
   return (
@@ -42,6 +45,8 @@ function ImageViewer({ children }: { children: ReactNode }) {
       openOriginal={t("openOriginal")}
       download={t("downloadImage")}
       copy={t("copyImage")}
+      loadExternal={t("loadExternalImage")}
+      externalNotLoaded={t("externalImageNotLoaded")}
       onCopied={(copied) => (copied ? notify.success(t("imageCopied")) : notify.error(t("imageCopyFailed")))}
     >
       {children}

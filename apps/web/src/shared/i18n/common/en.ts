@@ -9,6 +9,8 @@ export const commonEn = {
   copyImage: "Copy image",
   imageCopied: "Image copied",
   imageCopyFailed: "The image could not be copied",
+  loadExternalImage: "Load external image",
+  externalImageNotLoaded: "External image not loaded",
   menu: "Menu",
   closeMenu: "Close menu",
   loading: "Loading ProjectFlare",

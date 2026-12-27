@@ -1,5 +1,12 @@
-import { Copy, Download, ExternalLink, X } from "lucide-react";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { Copy, Download, ExternalLink, ImageOff, X } from "lucide-react";
+import {
+  createContext,
+  type HTMLAttributeReferrerPolicy,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../lib/cn";
 
@@ -9,6 +16,10 @@ type Labels = {
   openOriginal: string;
   download: string;
   copy: string;
+  /** The button that loads one image from another site (see ExternalImage). */
+  loadExternal: string;
+  /** Says that an image from another site was not loaded, before its host. */
+  externalNotLoaded: string;
   /** Told whether the image was copied (e.g. to show a toast). */
   onCopied?(copied: boolean): void;
 };
@@ -18,6 +29,8 @@ const LabelsContext = createContext<Labels>({
   openOriginal: "Open original",
   download: "Download",
   copy: "Copy image",
+  loadExternal: "Load external image",
+  externalNotLoaded: "External image not loaded",
 });
 
 /** Copies an image to the clipboard as PNG (the type every browser takes), drawn through a canvas if it is not. */
@@ -51,7 +64,12 @@ export function ImageViewerLabels({ children, ...labels }: Labels & { children: 
  * task's attachments), at most three quarters of the screen's height and 1100px wide, so the page still shows
  * around it. Escape, the ✕ or a click beside it closes it; the original opens in a new tab from there.
  */
-export function ZoomableImage(props: { src: string; alt: string; className?: string }) {
+export function ZoomableImage(props: {
+  src: string;
+  alt: string;
+  className?: string;
+  referrerPolicy?: HTMLAttributeReferrerPolicy;
+}) {
   const labels = useContext(LabelsContext);
   const [open, setOpen] = useState(false);
   return (
@@ -62,14 +80,70 @@ export function ZoomableImage(props: { src: string; alt: string; className?: str
         className="block max-w-full cursor-zoom-in rounded-lg"
         onClick={() => setOpen(true)}
       >
-        <img src={props.src} alt={props.alt} className={props.className} />
+        <img src={props.src} alt={props.alt} className={props.className} referrerPolicy={props.referrerPolicy} />
       </button>
-      {open && <ImageLightbox src={props.src} alt={props.alt} onClose={() => setOpen(false)} />}
+      {open && (
+        <ImageLightbox
+          src={props.src}
+          alt={props.alt}
+          referrerPolicy={props.referrerPolicy}
+          onClose={() => setOpen(false)}
+        />
+      )}
     </>
   );
 }
 
-function ImageLightbox(props: { src: string; alt: string; onClose(): void }) {
+/** Whether a URL leads to the app's own origin (relative URLs do), so loading it tells no other site anything. */
+export function isSameOriginUrl(src: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return new URL(src, window.location.href).origin === window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * An image from another site (e.g. in an issue synced from GitHub), not loaded until the viewer asks: loading it would
+ * tell that site who looked and when. Shows its host as a plain link and a button that loads this one image,
+ * sent without a Referer.
+ */
+export function ExternalImage(props: { src: string; alt: string; className?: string }) {
+  const labels = useContext(LabelsContext);
+  const [loaded, setLoaded] = useState(false);
+  if (loaded) return <ZoomableImage {...props} referrerPolicy="no-referrer" />;
+  let host = props.src;
+  try {
+    host = new URL(props.src, window.location.href).host || props.src;
+  } catch {
+    // Not a URL: the source as written.
+  }
+  return (
+    <span className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-dashed border-line bg-subtle px-3 py-2 text-sm text-fg-muted">
+      <ImageOff aria-hidden className="size-4 shrink-0" />
+      <span>{labels.externalNotLoaded}:</span>
+      <a href={props.src} target="_blank" rel="noopener noreferrer" className="min-w-0 break-all">
+        {host}
+      </a>
+      {props.alt && <span className="min-w-0 truncate">({props.alt})</span>}
+      <button
+        type="button"
+        className="cursor-pointer rounded-md border border-line bg-bg px-2 py-0.5 text-fg hover:bg-line-soft"
+        onClick={() => setLoaded(true)}
+      >
+        {labels.loadExternal}
+      </button>
+    </span>
+  );
+}
+
+function ImageLightbox(props: {
+  src: string;
+  alt: string;
+  referrerPolicy?: HTMLAttributeReferrerPolicy;
+  onClose(): void;
+}) {
   const labels = useContext(LabelsContext);
   const { onClose } = props;
   useEffect(() => {
@@ -109,6 +183,7 @@ function ImageLightbox(props: { src: string; alt: string; onClose(): void }) {
       <img
         src={props.src}
         alt={props.alt}
+        referrerPolicy={props.referrerPolicy}
         className="relative max-h-[75dvh] max-w-[min(85vw,1100px)] rounded-lg object-contain shadow-panel"
       />
       <div className="absolute end-3 top-3 flex gap-2">

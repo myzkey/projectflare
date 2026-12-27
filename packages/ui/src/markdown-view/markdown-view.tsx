@@ -2,7 +2,7 @@ import { type ComponentPropsWithoutRef, type ReactNode, useEffect, useRef } from
 import { headingSlug, type MarkdownHeading } from "./heading-slug";
 import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ZoomableImage } from "../image-viewer/image-viewer";
+import { ExternalImage, isSameOriginUrl, ZoomableImage } from "../image-viewer/image-viewer";
 import { cn } from "../lib/cn";
 
 const baseClass = cn(
@@ -90,8 +90,14 @@ export function MarkdownView({ markdown, size = "sm", onHeadings }: MarkdownView
       );
     };
   const components: Components = {
-    // Images open larger when clicked.
-    img: ({ src, alt }) => (typeof src === "string" ? <ZoomableImage src={src} alt={alt ?? ""} /> : null),
+    // Images open larger when clicked. Images from other sites (anyone's, e.g. in an issue synced from GitHub) load
+    // only when the viewer asks, so their site cannot see who viewed them; the app's own (attachments) load at once.
+    img: ({ src, alt }) =>
+      typeof src !== "string" ? null : isSameOriginUrl(src) ? (
+        <ZoomableImage src={src} alt={alt ?? ""} />
+      ) : (
+        <ExternalImage src={src} alt={alt ?? ""} />
+      ),
     ...(onHeadings ? { h1: heading(1), h2: heading(2), h3: heading(3) } : {}),
   };
 
