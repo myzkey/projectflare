@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../packages/cloudflare/src";
 import { automationBudget, automationRuleLimits, type AutomationRule } from "../packages/core/src/domain/automation";
 import { deleteOldAutomationBudgets } from "../packages/cloudflare/src/presentation/automation/automation-runner";
+import { saveAutomationRule } from "../packages/core/src/application/usecases/manage-automations";
 import { createD1AutomationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-repository";
+import { createD1AutomationRuleRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
@@ -95,8 +97,12 @@ describe.each(testDialects)("automation fan-out limits on %s", (dialect) => {
       expect((await api("POST", "/api/projects/prj_a/automations", dueRule(50))).status).toBe(201);
     });
 
-    it("checks the limits in the repository, whatever called it", async () => {
-      const repository = createD1AutomationRepository(env);
+    it("checks the limits wherever a rule is stored, whatever called it", async () => {
+      const rules = createD1AutomationRuleRepository(env);
+      const repository = {
+        saveRule: (rule: AutomationRule, userId: null, isNew: boolean, now: string) =>
+          saveAutomationRule(rule, userId, isNew, rules, now),
+      };
       const rule = (index: number, extra: Partial<AutomationRule> = {}): AutomationRule => ({
         id: `rule_direct_${index}`,
         project_id: "prj_a",

@@ -1,9 +1,15 @@
 import {
   type AutomationAction,
   type AutomationRule,
-  automationRuleLimitError,
-  type CountedRule,
+  type OverdueScan,
+  type OverdueTask,
+  overdueTaskCriteria,
 } from "@projectflare/core/domain/automation";
+import type {
+  AutomationRepository,
+  AutomationRuleSnapshot,
+  StalledAutomationRun,
+} from "@projectflare/core/ports/automation";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase, sqlList, sqlRowChunks, sqlTimestamp } from "../database";
@@ -38,7 +44,14 @@ function ruleFromRow(row: RuleRow): AutomationRule | null {
   }
 }
 
-export function createD1AutomationRepository(env: Env) {
+/** The stored columns of a rule, put back as they were when a save is undone. */
+type RuleSnapshotRow = Omit<RuleRow, "id" | "project_id"> & { updated_at: string };
+
+/**
+ * Automation rules, runs, budgets and overdue records (core `AutomationRepository`). The rules about them (limits,
+ * stalled runs, overdue criteria, retries) are the core's: this reads and writes.
+ */
+export function createD1AutomationRepository(env: Env): AutomationRepository {
   const db = () => {
     if (!hasDatabase(env)) throw new Error("database_required");
     return database(env).db;
@@ -53,38 +66,20 @@ export function createD1AutomationRepository(env: Env) {
     "actions_json",
     "cascades",
   ] as const;
-  /** Writes the rule (no limits): false when the rule to edit is not in the project. */
-  async function writeRule(rule: AutomationRule, userId: string | null, isNew: boolean, now: string) {
-    const values = {
-      name: rule.name,
-      enabled: rule.enabled ? 1 : 0,
-      trigger_json: JSON.stringify(rule.trigger),
-      conditions_json: JSON.stringify(rule.conditions),
-      actions_json: JSON.stringify(rule.actions),
-      cascades: rule.cascade ? 1 : 0,
-    };
-    if (isNew) {
-      await db()
-        .insertInto("automation_rules")
-        .values({
-          ...values,
-          id: rule.id,
-          project_id: rule.project_id,
-          created_by_user_id: userId,
-          created_at: sqlTimestamp(now),
-          updated_at: sqlTimestamp(now),
-        })
-        .execute();
-      return true;
-    }
-    const result = await db()
-      .updateTable("automation_rules")
-      .set({ ...values, updated_at: sqlTimestamp(now) })
-      .where("id", "=", rule.id)
-      .where("project_id", "=", rule.project_id)
-      .executeTakeFirst();
-    return Number(result.numUpdatedRows) === 1;
-  }
+  const ruleValues = (rule: AutomationRule) => ({
+    name: rule.name,
+    enabled: rule.enabled ? 1 : 0,
+    trigger_json: JSON.stringify(rule.trigger),
+    conditions_json: JSON.stringify(rule.conditions),
+    actions_json: JSON.stringify(rule.actions),
+    cascades: rule.cascade ? 1 : 0,
+  });
+  const stalled = (now: string) =>
+    db()
+      .updateTable("automation_runs")
+      .set({ finished_at: now, lease_expires_at: null })
+      .where("status", "=", "running")
+      .where((eb) => eb.or([eb("lease_expires_at", "is", null), eb("lease_expires_at", "<", now)]));
   return {
     async hasEnabledRules(projectId: string) {
       if (!hasDatabase(env)) return false;
@@ -104,53 +99,54 @@ export function createD1AutomationRepository(env: Env) {
       const results: RuleRow[] = await query.orderBy("created_at").orderBy("id").execute();
       return results.map(ruleFromRow).filter((rule): rule is AutomationRule => rule !== null);
     },
-    /**
-     * Saves a rule within the project's limits (`automationRuleLimits`, docs/limits.md): every way a rule is saved
-     * comes here. Checked before the write, and counted again after it: if concurrent saves passed together, this
-     * one is undone and refused (at worst both are).
-     */
-    async saveRule(rule: AutomationRule, userId: string | null, isNew: boolean, now: string) {
-      const counted = async (): Promise<CountedRule[]> =>
-        (
-          await db()
-            .selectFrom("automation_rules")
-            .select(["id", "enabled", "cascades"])
-            .where("project_id", "=", rule.project_id)
-            .execute()
-        ).map((row) => ({ id: row.id, enabled: Boolean(row.enabled), cascade: Boolean(row.cascades) }));
-      const before = await counted();
-      const refused = automationRuleLimitError(rule, before);
-      if (refused) throw refused;
-      const previous = isNew
-        ? undefined
-        : await db()
-            .selectFrom("automation_rules")
-            .select(["name", "enabled", "trigger_json", "conditions_json", "actions_json", "cascades", "updated_at"])
-            .where("id", "=", rule.id)
-            .where("project_id", "=", rule.project_id)
-            .executeTakeFirst();
-      if (!isNew && !previous) return false;
-      const saved = await writeRule(rule, userId, isNew, now);
-      if (!saved) return false;
-      // The rule as it was before this save: only concurrent saves are counted against it now.
-      const was = before.find((other) => other.id === rule.id);
-      const after = (await counted()).filter((other) => other.id !== rule.id);
-      const raced = automationRuleLimitError(rule, was ? [...after, was] : after);
-      if (raced) {
-        if (isNew) await db().deleteFrom("automation_rules").where("id", "=", rule.id).execute();
-        else if (previous) {
-          await db().updateTable("automation_rules").set(previous).where("id", "=", rule.id).execute();
-        }
-        throw raced;
-      }
-      // An overdue rule saved on (new, turned on, or changed): the project's overdue tasks are checked again.
-      if (rule.enabled && rule.trigger.type === "task.overdue") {
-        await db()
-          .deleteFrom("automation_overdue_checks")
-          .where("task_id", "in", (eb) => eb.selectFrom("tasks").select("id").where("project_id", "=", rule.project_id))
-          .execute();
-      }
-      return true;
+    async countRules(projectId: string) {
+      const rows = await db()
+        .selectFrom("automation_rules")
+        .select(["id", "enabled", "cascades"])
+        .where("project_id", "=", projectId)
+        .execute();
+      return rows.map((row) => ({ id: row.id, enabled: Boolean(row.enabled), cascade: Boolean(row.cascades) }));
+    },
+    async snapshotRule(projectId: string, ruleId: string) {
+      const row: RuleSnapshotRow | undefined = await db()
+        .selectFrom("automation_rules")
+        .select(["name", "enabled", "trigger_json", "conditions_json", "actions_json", "cascades", "updated_at"])
+        .where("id", "=", ruleId)
+        .where("project_id", "=", projectId)
+        .executeTakeFirst();
+      return row ? (row as unknown as AutomationRuleSnapshot) : null;
+    },
+    async insertRule(rule: AutomationRule, userId: string | null, now: string) {
+      await db()
+        .insertInto("automation_rules")
+        .values({
+          ...ruleValues(rule),
+          id: rule.id,
+          project_id: rule.project_id,
+          created_by_user_id: userId,
+          created_at: sqlTimestamp(now),
+          updated_at: sqlTimestamp(now),
+        })
+        .execute();
+    },
+    async updateRule(rule: AutomationRule, now: string) {
+      const result = await db()
+        .updateTable("automation_rules")
+        .set({ ...ruleValues(rule), updated_at: sqlTimestamp(now) })
+        .where("id", "=", rule.id)
+        .where("project_id", "=", rule.project_id)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) === 1;
+    },
+    async restoreRule(ruleId: string, snapshot: AutomationRuleSnapshot) {
+      const previous = snapshot as unknown as RuleSnapshotRow;
+      await db().updateTable("automation_rules").set(previous).where("id", "=", ruleId).execute();
+    },
+    async resetOverdueChecks(projectId: string) {
+      await db()
+        .deleteFrom("automation_overdue_checks")
+        .where("task_id", "in", (eb) => eb.selectFrom("tasks").select("id").where("project_id", "=", projectId))
+        .execute();
     },
     async deleteRule(projectId: string, ruleId: string) {
       const result = await db()
@@ -322,43 +318,32 @@ export function createD1AutomationRepository(env: Env) {
       if (!hasDatabase(env)) return;
       await db().deleteFrom("automation_budgets").where("created_at", "<", before.toISOString()).execute();
     },
-    /**
-     * Ends the stalled runs (running, lease run out) that can never go on, so they do not hold up the others: those
-     * of rules turned off, those that stalled `maxAttempts` times, and those without a message that can be read.
-     */
-    async finishDeadStalledRuns(now: string, maxAttempts: number) {
-      const stalled = () =>
-        db()
-          .updateTable("automation_runs")
-          .set({ finished_at: now, lease_expires_at: null })
-          .where("status", "=", "running")
-          .where((eb) => eb.or([eb("lease_expires_at", "is", null), eb("lease_expires_at", "<", now)]));
-      await stalled()
-        .set({ status: "skipped", error: "automation_rule_disabled: the rule was turned off before the run finished" })
-        .where("rule_id", "in", (eb) => eb.selectFrom("automation_rules").select("id").where("enabled", "=", 0))
-        .execute();
-      await stalled()
-        .set({
-          status: "failed",
-          error: `automation_run_stalled: its worker stopped ${maxAttempts} times; retry it from Recent runs`,
-        })
-        .where("attempts", ">=", maxAttempts)
-        .execute();
-      // Unreadable messages (none are written so, but one must not block the rest forever).
+    /** Every stalled run (running, lease run out), oldest first, with what the core decides on. */
+    async listStalledRuns(now: string): Promise<StalledAutomationRun[]> {
       const rows = await db()
-        .selectFrom("automation_runs")
-        .select(["id", "message_json"])
-        .where("status", "=", "running")
-        .where((eb) => eb.or([eb("lease_expires_at", "is", null), eb("lease_expires_at", "<", now)]))
-        .where("message_json", "is not", null)
+        .selectFrom("automation_runs as r")
+        .leftJoin("automation_rules as a", "a.id", "r.rule_id")
+        .select(["r.id", "r.rule_id", "r.attempts", "r.message_json", "a.enabled"])
+        .where("r.status", "=", "running")
+        .where((eb) => eb.or([eb("r.lease_expires_at", "is", null), eb("r.lease_expires_at", "<", now)]))
+        .orderBy("r.started_at")
+        .orderBy("r.id")
         .execute();
-      const unreadable = rows.filter((row) => parseMessage(row.message_json) === null).map((row) => row.id);
-      if (unreadable.length) {
-        await stalled()
-          .set({ status: "failed", error: "automation_run_unreadable: its saved message cannot be read" })
-          .where("id", "in", sqlList(database(env).dialect, unreadable))
-          .execute();
-      }
+      return rows.map((row) => ({
+        id: row.id,
+        ruleId: row.rule_id,
+        ruleEnabled: row.enabled === null || row.enabled === undefined ? null : Boolean(row.enabled),
+        attempts: Number(row.attempts),
+        message: row.message_json === null ? null : (parseMessage(row.message_json) ?? "unreadable"),
+      }));
+    },
+    /** Ends these runs, each only if it is still stalled (a run taken up again meanwhile is left to its worker). */
+    async finishStalledRuns(ids: string[], status: "failed" | "skipped", error: string, now: string) {
+      if (!ids.length) return;
+      await stalled(now)
+        .set({ status, error })
+        .where("id", "in", sqlList(database(env).dialect, ids))
+        .execute();
     },
     /**
      * Ends a stalled run (running, lease run out) for (rule, trigger) that cannot go on: its rule was turned off or
@@ -379,28 +364,6 @@ export function createD1AutomationRepository(env: Env) {
         .where("status", "=", "running")
         .where((eb) => eb.or([eb("lease_expires_at", "is", null), eb("lease_expires_at", "<", input.now)]))
         .execute();
-    },
-    /**
-     * Messages of runs that stalled (running, lease run out) whose rule is on, oldest first: the cron sends them
-     * again. Runs that can never go on are ended first (`finishDeadStalledRuns`), so they do not fill the page.
-     */
-    async listStalledRuns(now: string, limit: number) {
-      const rows = await db()
-        .selectFrom("automation_runs as r")
-        .innerJoin("automation_rules as a", "a.id", "r.rule_id")
-        .select(["r.rule_id", "r.message_json"])
-        .where("a.enabled", "=", 1)
-        .where("r.status", "=", "running")
-        .where((eb) => eb.or([eb("r.lease_expires_at", "is", null), eb("r.lease_expires_at", "<", now)]))
-        .where("r.message_json", "is not", null)
-        .orderBy("r.started_at")
-        .orderBy("r.id")
-        .limit(limit)
-        .execute();
-      return rows.flatMap((row) => {
-        const message = parseMessage(row.message_json);
-        return message ? [{ ...message, ruleId: row.rule_id }] : [];
-      });
     },
     /** One run of the project's rules, with what a retry needs. */
     async findRun(projectId: string, runId: string) {
@@ -442,12 +405,11 @@ export function createD1AutomationRepository(env: Env) {
         .execute();
     },
     /**
-     * Open tasks past their due date, in projects that have an overdue rule, that were not sent yet for their due
-     * date as they are now (`automation_overdue_checks`). At most `perProject` of each project and `perPass` in
-     * all, taken in turn: every project's first (by due date, then id), then every project's second, and so on, so
-     * a project with many cannot hold up the others.
+     * The tasks the scan takes, as core `overdueTaskCriteria` specifies (in SQL here: a window function ranks each
+     * project's tasks). "Sent" is a row in `automation_overdue_checks` for the task's due date and last change.
      */
-    async listOverdueTasks(today: string, limits: { perPass: number; perProject: number }) {
+    async listOverdueTasks(scan: OverdueScan) {
+      const { today } = scan;
       // The trigger type lives in JSON: read it here rather than with a dialect-specific JSON function.
       const rules = await db()
         .selectFrom("automation_rules")
@@ -456,7 +418,9 @@ export function createD1AutomationRepository(env: Env) {
         .execute();
       const projectIds = [
         ...new Set(
-          rules.filter((rule) => triggerType(rule.trigger_json) === "task.overdue").map((rule) => rule.project_id),
+          rules
+            .filter((rule) => triggerType(rule.trigger_json) === overdueTaskCriteria.trigger)
+            .map((rule) => rule.project_id),
         ),
       ];
       if (!projectIds.length) return [];
@@ -491,16 +455,16 @@ export function createD1AutomationRepository(env: Env) {
       const rows = await db()
         .selectFrom(ranked.as("o"))
         .select(["o.id", "o.project_id", "o.due_on", "o.updated_at"])
-        .where("o.turn", "<=", limits.perProject)
+        .where("o.turn", "<=", scan.perProject)
         .orderBy("o.turn")
         .orderBy("o.due_on")
         .orderBy("o.id")
-        .limit(limits.perPass)
+        .limit(scan.perPass)
         .execute();
-      return rows as { id: string; project_id: string; due_on: string; updated_at: string }[];
+      return rows as OverdueTask[];
     },
     /** Records overdue tasks as sent for their due date as they are now: the scan leaves them out after. */
-    async markOverdueChecked(tasks: { id: string; due_on: string; updated_at: string }[], now: string) {
+    async markOverdueChecked(tasks: OverdueTask[], now: string) {
       const values = tasks.map((task) => ({
         task_id: task.id,
         due_on: task.due_on,

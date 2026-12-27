@@ -10,12 +10,8 @@ import type { Task } from "../packages/core/src/domain/task";
 import type { TaskEvent } from "../packages/core/src/domain/task-history";
 import type { InboxUseCasePorts } from "../packages/core/src/ports/inbox";
 import type { NotificationUseCasePorts } from "../packages/core/src/ports/notifications";
-import type {
-  AutomationPorts,
-  AutomationRun,
-  CommentFlowPorts,
-  TaskFlowPorts,
-} from "../packages/core/src/ports/task-flow";
+import type { AutomationRun } from "../packages/core/src/ports/automation";
+import type { AutomationPorts, CommentFlowPorts, TaskFlowPorts } from "../packages/core/src/ports/task-flow";
 import type { TaskUpdatePatch } from "../packages/core/src/ports/tasks";
 
 const now = "2026-12-26T00:00:00.000Z";
