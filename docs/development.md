@@ -81,6 +81,7 @@ pnpm lint       # oxlint, then oxfmt --check
 pnpm lint:fix   # oxlint --fix, then oxfmt
 pnpm format     # oxfmt
 pnpm i18n:validate # dictionaries and potential untranslated UI text
+pnpm i18n:usage    # translation references, unknown uses and adapter boundary
 pnpm test
 pnpm test:e2e
 ```
@@ -106,6 +107,20 @@ Review warnings include copied English phrases, copied Japanese text containing 
 The default command exits with 1 for errors; `--strict` also fails for review warnings. Exit 2 indicates invalid options or a validation failure. JSON output contains counts and findings with file, line, language, namespace and key where applicable. `pnpm check` runs the strict audit before the test suite, so new findings are caught by the normal local gate.
 
 The source scan covers `apps/web/src` and `packages/ui/src`. Literal dictionaries must follow the existing `defineNamespace`/`ja.ts`/`en.ts`/`locales/*.ts` convention. It does not prove natural wording, runtime-generated strings, every text-valued prop/object, server-saved messages or actual browser locale/date behavior. English-invariant words can also need different plural forms in translation; the structural plural check follows the English declarations and cannot infer grammar. Use the existing i18n regression tests and actual browser checks alongside it.
+
+## Translation usage
+
+```sh
+pnpm i18n:usage
+pnpm i18n:usage --json > /tmp/projectflare-i18n-usage.json
+pnpm i18n:usage --strict
+```
+
+Usage analysis uses TypeScript's namespace and key types to resolve static calls, finite dynamic unions and translator helpers. It reports referenced, unreferenced and unknown basic keys with source locations. It also rejects direct translation-engine access outside the adapter (the app's provider import is allowed).
+
+The known legacy keys in `scripts/i18n/usage-baseline.json` remain visible. Strict mode fails for new unreferenced keys, unknown uses, obsolete baseline entries or adapter bypasses; the normal `pnpm check` gate and the Translation validation workflow include it. Removing an old key requires removing its baseline entry too. There is no automatic deletion or baseline update command.
+
+See [Translation usage analysis](./i18n-usage-analysis.md) for the design, supported cases and limits. Static references are not proof that code executes in production.
 
 ## Commit Messages
 
