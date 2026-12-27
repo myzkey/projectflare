@@ -103,8 +103,8 @@ describe("the sample tasks", () => {
   it("carry their status's flags, so they are open as their status says", () => {
     const statuses = defaultTaskStatuses();
     for (const task of demoTasks()) {
-      expect(task.status_is_done).not.toBeNull();
-      expect(isOpenTask({ is_done: task.status_is_done ?? 0, is_archived: task.status_is_archived ?? 0 })).toBe(
+      expect(task.statusIsDone).not.toBeNull();
+      expect(isOpenTask({ is_done: task.statusIsDone ?? 0, is_archived: task.statusIsArchived ?? 0 })).toBe(
         isOpenTaskIn(task, statuses),
       );
     }

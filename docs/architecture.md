@@ -94,11 +94,22 @@ Task management:
 
 ```txt
 packages/cloudflare/src/presentation/http/worker.ts
+  -> packages/cloudflare/src/presentation/task-presenter.ts   (Task -> the JSON clients read)
   -> packages/core/src/application/usecases/manage-tasks.ts
-    -> packages/core/src/domain/task.ts
+    -> packages/core/src/domain/task.ts                       (the Task entity)
     -> packages/core/src/ports/tasks.ts
       <- packages/cloudflare/src/infrastructure/database/repositories/task-repository.ts
+        -> .../repositories/task-mapper.ts                      (rows <-> Task, D1 and PostgreSQL)
 ```
+
+- The `Task` entity is the domain's: camelCase fields, real booleans for its status's flags, dates as
+  `CalendarDate`. The task ports speak it; the repository's mapper (`task-mapper.ts`) turns rows into tasks and tasks
+  into columns (tags as JSON text, flags as 0/1), and the presenter (`presentation/task-presenter.ts`) gives the JSON
+  REST, MCP and automation webhooks have always sent (snake_case keys, flags as 0/1; REST's `json()` then camelCases
+  every key, as for every answer). History events, automation conditions and notification templates keep their
+  stored field names (`due_on`, `assignee_user_id`, ...): `taskFieldKeys` maps them to the entity's properties.
+  `test/backend-imports.test.ts` checks that the task aggregate in core imports nothing from outside core and names
+  no field after a column. The task's statuses, comments, dependencies and history events are still row-shaped.
 
 Task flows (creating, changing and commenting on tasks, and running automations):
 

@@ -13,6 +13,7 @@ import type {
 import { createPluginCatalog } from "../../infrastructure/cloudflare/plugins/builtin";
 import { postToUserUrl } from "../../infrastructure/cloudflare/outbound";
 import type { Env } from "../../infrastructure/cloudflare/env";
+import { presentTask } from "../task-presenter";
 import type { TaskChangedPayload } from "../../infrastructure/database/repositories/outbox-repository";
 import {
   createCommentNotifyPorts,
@@ -51,7 +52,8 @@ export function automationPorts(env: Env): AutomationPorts {
     automations: createD1AutomationRepository(env),
     flow: taskFlowPorts(env),
     notifications: createNotificationUseCasePorts(env),
-    webhooks: { post: (url, body, headers) => postToUserUrl(url, body, headers) },
+    // The task as HTTP shows it: the body receivers have always read.
+    webhooks: { post: (url, body, headers) => postToUserUrl(url, { ...body, task: presentTask(body.task) }, headers) },
   };
 }
 

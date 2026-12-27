@@ -1,5 +1,4 @@
 import type { TaskEvent } from "@projectflare/core/domain/task-history";
-import { taskKeyOf } from "@projectflare/core/domain/project";
 import type { Task, TaskStatusDefinition } from "@projectflare/core/domain/task";
 import type { TaskRepository, TaskUseCasePorts } from "@projectflare/core/ports/tasks";
 import { type Insertable, sql as sqlQuery } from "kysely";
@@ -11,11 +10,7 @@ import { containsPattern } from "../text-match";
 import { openTaskCondition } from "../open-task";
 import { maxTasksPerProject, taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
 import { systemClock } from "../../clock";
-
-type TaskRow = Omit<Task, "tags"> & {
-  tags_json?: string | null;
-  project_key?: string | null;
-};
+import { taskFromRow, taskPatchToRow, type TaskRow, taskToRow } from "./task-mapper";
 
 export function createTaskUseCasePorts(env: Env): TaskUseCasePorts {
   return {
@@ -201,45 +196,23 @@ export function createD1TaskRepository(env: Env): TaskRepository {
     },
     create: async (task, events = [], guard = {}) => {
       const { db, batch, dialect } = sql();
-      const insert = numberedTaskInsert(db, dialect, {
-        id: task.id,
-        project_id: task.project_id,
-        title: task.title,
-        description: task.description,
-        status: task.status,
-        priority: task.priority,
-        assignee_user_id: task.assignee_user_id,
-        starts_on: task.starts_on,
-        due_on: task.due_on,
-        progress: task.progress,
-        parent_task_id: task.parent_task_id,
-        category_id: task.category_id,
-        milestone_id: task.milestone_id,
-        tags_json: JSON.stringify(task.tags),
-        source: task.source,
-        external_url: task.external_url,
-        github_issue_url: task.github_issue_url,
-        backlog_issue_url: task.backlog_issue_url,
-        completed_at: task.completed_at ?? null,
-        created_at: sqlTimestamp(task.created_at),
-        updated_at: sqlTimestamp(task.updated_at),
-      });
+      const insert = numberedTaskInsert(db, dialect, taskToRow(task));
       const tree =
         guard.treeVersion === undefined
           ? []
-          : [treeGuard(db, dialect, guard.treeVersion).where("id", "=", task.project_id)];
+          : [treeGuard(db, dialect, guard.treeVersion).where("id", "=", task.projectId)];
       const run = guard.recurrenceRun ? [recurrenceRunCreated(db, dialect, guard.recurrenceRun, task.id)] : [];
       try {
         // The change, its history and the work that follows it (automations, notifications): all or none.
         await batch([...tree, ...insert, ...insertTaskEvents(db, events), ...insertTaskOutbox(db, events), ...run]);
         return { ok: true };
       } catch (failure) {
-        if ((await taskCount(db, task.project_id)) >= maxTasksPerProject) return { ok: false, reason: "limit" };
+        if ((await taskCount(db, task.projectId)) >= maxTasksPerProject) return { ok: false, reason: "limit" };
         if (guard.treeVersion === undefined) throw failure;
         const project = await db
           .selectFrom("projects")
           .select("task_tree_version")
-          .where("id", "=", task.project_id)
+          .where("id", "=", task.projectId)
           .executeTakeFirst();
         if (project && Number(project.task_tree_version) === guard.treeVersion) throw failure;
         return { ok: false, reason: "tree_moved" };
@@ -247,16 +220,11 @@ export function createD1TaskRepository(env: Env): TaskRepository {
     },
     update: async (id, patch, events, guard) => {
       const { db, batch, dialect } = sql();
-      const { tags, completed_at, updated_at, ...fields } = patch;
       const update = db
         .updateTable("tasks")
         .set((eb) => ({
           // Only the fields that change: whatever another write gave the others stays.
-          ...fields,
-          ...(tags === undefined ? {} : { tags_json: JSON.stringify(tags) }),
-          // completed_at only changes when the patch says so.
-          ...(completed_at === undefined ? {} : { completed_at: completed_at ?? null }),
-          updated_at: sqlTimestamp(updated_at),
+          ...taskPatchToRow(patch),
           version: eb
             .case()
             .when("version", "=", guard.version)
@@ -354,24 +322,6 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         .execute();
     },
   };
-}
-
-function taskFromRow({ project_key, tags_json, ...row }: TaskRow): Task {
-  return {
-    ...row,
-    tags: parseTags(tags_json),
-    task_key: taskKeyOf(project_key, row.number),
-  };
-}
-
-function parseTags(value: string | null | undefined): string[] {
-  if (!value) return [];
-  try {
-    const parsed = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed.map(String).filter(Boolean) : [];
-  } catch {
-    return [];
-  }
 }
 
 /**
@@ -502,29 +452,7 @@ export async function createTasksInOrder(
   if (!items.length) return { ok: true };
   const { db, batch, dialect } = database(env);
   const statements = items.flatMap(({ task, events }) => [
-    ...numberedTaskInsert(db, dialect, {
-      id: task.id,
-      project_id: task.project_id,
-      title: task.title,
-      description: task.description,
-      status: task.status,
-      priority: task.priority,
-      assignee_user_id: task.assignee_user_id,
-      starts_on: task.starts_on,
-      due_on: task.due_on,
-      progress: task.progress,
-      parent_task_id: task.parent_task_id,
-      category_id: task.category_id,
-      milestone_id: task.milestone_id,
-      tags_json: JSON.stringify(task.tags),
-      source: task.source,
-      external_url: task.external_url,
-      github_issue_url: task.github_issue_url,
-      backlog_issue_url: task.backlog_issue_url,
-      completed_at: task.completed_at ?? null,
-      created_at: sqlTimestamp(task.created_at),
-      updated_at: sqlTimestamp(task.updated_at),
-    }),
+    ...numberedTaskInsert(db, dialect, taskToRow(task)),
     ...insertTaskEvents(db, events),
     ...insertTaskOutbox(db, events),
   ]);
@@ -532,7 +460,7 @@ export async function createTasksInOrder(
     await batch(statements);
     return { ok: true };
   } catch (failure) {
-    const projectId = items[0]?.task.project_id;
+    const projectId = items[0]?.task.projectId;
     if (projectId && (await taskCount(db, projectId)) >= maxTasksPerProject) return { ok: false, reason: "limit" };
     throw failure;
   }

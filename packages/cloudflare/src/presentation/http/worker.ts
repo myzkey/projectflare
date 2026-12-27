@@ -1,4 +1,7 @@
-import { handleGenericWebhookUseCase } from "@projectflare/core/application/usecases/handle-generic-webhook";
+import {
+  handleGenericWebhookUseCase,
+  type TaskReceipt,
+} from "@projectflare/core/application/usecases/handle-generic-webhook";
 import {
   getAttachmentContentUseCase,
   listAttachmentsUseCase,
@@ -52,6 +55,8 @@ import {
 } from "@projectflare/core/application/usecases/webhook-events";
 import { attachmentEtag, attachmentHeaders, type AttachmentOwnerType } from "@projectflare/core/domain/attachment";
 import { ApplicationError } from "@projectflare/core/domain/errors";
+import type { Task } from "@projectflare/core/domain/task";
+import { presentTask } from "../task-presenter";
 import { constraintError } from "../../infrastructure/database/constraint-errors";
 import {
   type GitHubWebhookPayload,
@@ -122,6 +127,7 @@ import type { RouteHandler, RouteHandlers } from "./api-route";
 import {
   createPluginPorts,
   createTask,
+  createTaskFrom,
   createTaskComment,
   createTaskDependency,
   createWikiPage,
@@ -1110,7 +1116,7 @@ async function processGitHubQueueMessage(env: Env, message: GitHubQueueMessage) 
       async (taskId, patch) => void (await updateTask(env, taskId, patch, webhookContext(message.eventId))),
       async (input) =>
         (
-          await createTask(
+          await createTaskFrom(
             env,
             input.projectId,
             {
@@ -1142,7 +1148,7 @@ function webhookContext(eventId: string) {
 
 async function handleGenericWebhook(request: Request, env: Env, projectId: string) {
   try {
-    return await handleGenericWebhookUseCase(
+    const result = await handleGenericWebhookUseCase(
       {
         endpointOrProjectId: projectId,
         token: bearerTokenFromRequest(request),
@@ -1152,7 +1158,7 @@ async function handleGenericWebhook(request: Request, env: Env, projectId: strin
         allowProjectUrls: env.GENERIC_WEBHOOK_PROJECT_URLS?.trim() === "true",
       },
       createGenericWebhookPorts(env, (input) =>
-        createTask(
+        createTaskFrom(
           env,
           input.projectId,
           {
@@ -1167,10 +1173,19 @@ async function handleGenericWebhook(request: Request, env: Env, projectId: strin
         ),
       ),
     );
+    return { ...result, task: presentWebhookTask(result.task) };
   } catch (error) {
     if (error instanceof ApplicationError) return jsonError(error.code, error.status, error.details);
     throw error;
   }
+}
+
+/** The task a webhook made, as JSON; a repeat's answer names the task the first request made (id, key, when). */
+function presentWebhookTask(task: Task | TaskReceipt) {
+  if ("projectId" in task) return presentTask(task);
+  return task.createdAt === undefined
+    ? { id: task.id }
+    : { id: task.id, task_key: task.taskKey ?? null, created_at: task.createdAt };
 }
 
 function bearerTokenFromRequest(request: Request): string | null {

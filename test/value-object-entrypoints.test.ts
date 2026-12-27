@@ -564,7 +564,7 @@ describe("entry point value objects in the domain", () => {
   });
 
   it("fits an automation's notification to the limits without splitting a character", () => {
-    const task = { id: "t", title: `${"x".repeat(199)}😀`, status: "todo", priority: "low", due_on: null } as Task;
+    const task = { id: "t", title: `${"x".repeat(199)}😀`, status: "todo", priority: "low", dueOn: null } as Task;
     const rendered = renderedNotification({ type: "notify", title: "{{task.title}}", body: "" }, task, "Rule");
     expect(rendered.title).toBe("x".repeat(199));
     expect(rendered.body).toBe(rendered.title);

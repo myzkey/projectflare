@@ -1,4 +1,4 @@
-import type { Task } from "./task";
+import { type Task, taskFieldKeys } from "./task";
 
 /** Who changed something, and through which channel: carried into history, audit and automations. */
 export type ChangeContext = {
@@ -45,16 +45,22 @@ export const trackedTaskFields = [
   "tags",
 ] as const;
 export type TrackedTaskField = (typeof trackedTaskFields)[number];
+/** The Task property of each tracked field (`taskFieldKeys`). */
+export type TrackedTaskKey = (typeof taskFieldKeys)[TrackedTaskField];
 
-/** Only fields whose value really changed (compared as JSON), never invented. */
-export function taskChanges(before: Task, after: Pick<Task, TrackedTaskField>) {
+/**
+ * Only fields whose value really changed (compared as JSON), never invented: each under its history name (`field`)
+ * and its Task property (`key`).
+ */
+export function taskChanges(before: Task, after: Pick<Task, TrackedTaskKey>) {
   return trackedTaskFields
-    .filter((field) => JSON.stringify(before[field] ?? null) !== JSON.stringify(after[field] ?? null))
-    .map((field) => ({ field, oldValue: before[field] ?? null, newValue: after[field] ?? null }));
+    .map((field) => ({ field, key: taskFieldKeys[field] }))
+    .filter(({ key }) => JSON.stringify(before[key] ?? null) !== JSON.stringify(after[key] ?? null))
+    .map(({ field, key }) => ({ field, key, oldValue: before[key] ?? null, newValue: after[key] ?? null }));
 }
 
 export function taskEventsFor(
-  task: Pick<Task, "id" | "project_id">,
+  task: Pick<Task, "id" | "projectId">,
   changes: { field: string; oldValue: unknown; newValue: unknown }[],
   context: ChangeContext,
   now: string,
@@ -63,7 +69,7 @@ export function taskEventsFor(
   return changes.map((change) => ({
     id: createId(),
     task_id: task.id,
-    project_id: task.project_id,
+    project_id: task.projectId,
     field: change.field,
     old_value: change.oldValue,
     new_value: change.newValue,

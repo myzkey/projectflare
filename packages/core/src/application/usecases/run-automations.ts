@@ -71,7 +71,7 @@ export async function evaluateAutomationsUseCase(message: AutomationQueueMessage
   for (const rule of rules) {
     // Read again for each rule: it sees what the rules before it changed.
     const task = await tasks.findById(message.taskId);
-    if (!task || task.project_id !== message.projectId) {
+    if (!task || task.projectId !== message.projectId) {
       return endStalled("automation_task_gone: the task was deleted or moved before the run finished");
     }
     const now = clock.now();
@@ -167,7 +167,7 @@ async function runAction(
   }
   if (action.type === "notify") {
     await notifyProjectUseCase(
-      task.project_id,
+      task.projectId,
       { ...renderedNotification(action, task, rule.name), source: "automation" },
       ports.notifications,
       { id: `auto_${run.runId}_${run.index}` },

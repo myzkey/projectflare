@@ -2,6 +2,7 @@
  * Importing tasks from a CSV file (docs/csv-import.md). The browser reads the file and maps its columns; these are
  * the values of one row as it sends them, and the rules both sides apply to them. Pure: no I/O.
  */
+import type { CalendarDate } from "./values";
 
 /** One row of the file, by field; `line` is its line in the file, for messages. Every value is text as written. */
 export type TaskImportRow = {
@@ -39,7 +40,7 @@ export const taskImportLimits = {
 };
 
 /** A date as YYYY-MM-DD or YYYY/MM/DD (with or without a time, which is dropped); null when empty, undefined when invalid. */
-export function importDate(value: string | undefined): string | null | undefined {
+export function importDate(value: string | undefined): CalendarDate | null | undefined {
   const text = value?.trim() ?? "";
   if (!text) return null;
   const match = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[T ].*)?$/.exec(text);
@@ -47,7 +48,7 @@ export function importDate(value: string | undefined): string | null | undefined
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
   const date = new Date(Date.UTC(year, month - 1, day));
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return undefined;
-  return date.toISOString().slice(0, 10);
+  return date.toISOString().slice(0, 10) as CalendarDate;
 }
 
 const priorityNames: Record<string, string> = {

@@ -39,7 +39,7 @@ import {
   moveWikiPageUseCase,
   updateWikiPageUseCase,
 } from "@projectflare/core/application/usecases/manage-wiki";
-import { parseTaskVersion, type Task } from "@projectflare/core/domain/task";
+import { parseTaskVersion } from "@projectflare/core/domain/task";
 import type { ChangeContext } from "@projectflare/core/domain/task-history";
 import {
   projectExportManifestUseCase,
@@ -103,6 +103,7 @@ import {
   createWikiReadPorts,
   createWikiUseCasePorts,
 } from "../infrastructure/adapters";
+import { presentTask, presentTasks, type TaskJson, withPresentedTask } from "./task-presenter";
 
 /** The projects the user can open, each with the user's role there (my_role). */
 export async function listProjects(env: Env, access: RequestAccess, workspaceId?: string) {
@@ -116,11 +117,11 @@ export async function getProject(env: Env, access: RequestAccess, projectId: str
 
 /** The project's tasks without their descriptions (see listProjectTasksUseCase); getTask has one whole. */
 export async function listTasks(env: Env, projectId: string) {
-  return listProjectTasksUseCase(projectId, createTaskReadPorts(env));
+  return presentTasks(await listProjectTasksUseCase(projectId, createTaskReadPorts(env)));
 }
 
 export async function getTask(env: Env, taskId: string) {
-  return getTaskUseCase(taskId, createTaskReadPorts(env));
+  return presentTask(await getTaskUseCase(taskId, createTaskReadPorts(env)));
 }
 
 /**
@@ -131,7 +132,7 @@ export async function listWorkspaceTasks(request: Request, env: Env, access: Req
   const params = new URL(request.url).searchParams;
   const projects = await listProjects(env, access, workspaceId);
   const assignee = params.get("assignee") || "me";
-  return listWorkspaceTasksUseCase(
+  const { tasks, truncated } = await listWorkspaceTasksUseCase(
     {
       projectIds: projects.map((project) => project.id),
       assigneeUserId: assignee === "any" ? null : assignee === "me" ? access.user.id : assignee,
@@ -141,6 +142,7 @@ export async function listWorkspaceTasks(request: Request, env: Env, access: Req
     // The lists across projects (my tasks, the roadmap, ⌘K) show no descriptions, which can be long: not read.
     createTaskReadPorts(env),
   );
+  return { tasks: presentTasks(tasks), truncated };
 }
 
 /** Open and overdue tasks of each project the person can open (`?today=YYYY-MM-DD`, their date). */
@@ -155,8 +157,14 @@ export function assignableUserId(env: Env, projectId: string, userId: string | n
   return assignableUserIdUseCase(projectId, userId, { members: createMemberRepository(env) });
 }
 
+/** A new task as JSON (`createTaskFrom` gives the Task). */
 export async function createTask(env: Env, projectId: string, input: unknown, context?: ChangeContext) {
-  const body = input as Partial<Task> & {
+  return presentTask(await createTaskFrom(env, projectId, input, context));
+}
+
+/** A new task from a request's body (camelCase or snake_case keys). */
+export async function createTaskFrom(env: Env, projectId: string, input: unknown, context?: ChangeContext) {
+  const body = input as Partial<TaskJson> & {
     dueDate?: string;
     dueOn?: string;
     parentTaskId?: string | null;
@@ -198,7 +206,7 @@ export async function createTask(env: Env, projectId: string, input: unknown, co
 }
 
 /** A task change as REST and MCP send it: camelCase or snake_case keys. */
-type TaskUpdateBody = Partial<Task> & {
+type TaskUpdateBody = Partial<TaskJson> & {
   assigneeUserId?: string | null;
   startsOn?: string | null;
   dueOn?: string | null;
@@ -232,9 +240,14 @@ function taskChangePorts(
   context: ChangeContext | undefined,
   withVersion: (request: TaskUpdateRequest) => TaskUpdateRequest = (request) => request,
 ) {
-  return createTaskChangePorts(env, (taskId, request) =>
-    updateTaskFlowUseCase(taskId, withVersion(request), taskFlowPorts(env), context),
-  );
+  return createTaskChangePorts(env, async (taskId, request) => {
+    try {
+      return presentTask(await updateTaskFlowUseCase(taskId, withVersion(request), taskFlowPorts(env), context));
+    } catch (error) {
+      // 409 task_version_conflict carries the task as it is now: as JSON, as the answer is.
+      throw withPresentedTask(error);
+    }
+  });
 }
 
 /** The fields of a task change; the version it was made against is read by the caller. */

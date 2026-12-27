@@ -29,6 +29,7 @@ import {
   updateWikiPage,
 } from "../actions";
 import { asCallerError } from "../../infrastructure/database/constraint-errors";
+import { presentTask, presentTasks } from "../task-presenter";
 
 type Args = Record<string, unknown>;
 
@@ -58,14 +59,15 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
       case "projectflare.tasks.list": {
         const projectId = str(args, "projectId");
         await authorize("tasks.read", projectId);
-        return mcpPage(await searchProjectTasksUseCase(projectId, args, createTaskUseCasePorts(env)));
+        const page = await searchProjectTasksUseCase(projectId, args, createTaskUseCasePorts(env));
+        return mcpPage({ ...page, items: presentTasks(page.items) });
       }
       case "projectflare.tasks.get": {
         const taskId = str(args, "taskId");
         await authorize("task.read", taskId);
         const task = await createTaskUseCasePorts(env).tasks.findById(taskId);
         if (!task) throw new ApplicationError("task_not_found", 404);
-        return task;
+        return presentTask(task);
       }
       case "projectflare.tasks.create": {
         const projectId = str(args, "projectId");

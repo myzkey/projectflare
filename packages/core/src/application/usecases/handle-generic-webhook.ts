@@ -1,5 +1,5 @@
 import { ApplicationError } from "../../domain/errors";
-import { normalizePriority } from "../../domain/task";
+import { normalizePriority, type Task } from "../../domain/task";
 import { taskTextLimits } from "../../domain/task-input";
 import {
   failWebhookEvent,
@@ -34,7 +34,13 @@ export type HandleGenericWebhookInput = {
   allowProjectUrls?: boolean;
 };
 
-export async function handleGenericWebhookUseCase(input: HandleGenericWebhookInput, ports: GenericWebhookPorts) {
+/** Which task an earlier request made (a repeat's answer): its id, and its key and when it was made if it is found. */
+export type TaskReceipt = { id: string; taskKey?: string | null; createdAt?: string };
+
+export async function handleGenericWebhookUseCase(
+  input: HandleGenericWebhookInput,
+  ports: GenericWebhookPorts,
+): Promise<{ accepted: true; task: Task | TaskReceipt; duplicate: boolean }> {
   const endpoint = await authenticatedEndpoint(input, ports);
   const payload = typeof input.payload === "function" ? await input.payload() : input.payload;
   const projectId = endpoint.project_id;
@@ -98,9 +104,9 @@ export async function handleGenericWebhookUseCase(input: HandleGenericWebhookInp
  * What a repeat answers: which task the first request made (id, key, when), never the task as it is now. The token
  * only lets its holder make tasks, not read what members wrote in them since.
  */
-async function madeEarlier(taskId: string, ports: GenericWebhookPorts) {
+async function madeEarlier(taskId: string, ports: GenericWebhookPorts): Promise<TaskReceipt> {
   const task = await ports.tasks.find(taskId);
-  return task ? { id: task.id, task_key: task.task_key, created_at: task.created_at } : { id: taskId };
+  return task ? { id: task.id, taskKey: task.taskKey ?? null, createdAt: task.createdAt } : { id: taskId };
 }
 
 /**
@@ -112,7 +118,7 @@ async function createWebhookTask(
   eventId: string,
   ports: GenericWebhookPorts,
   input: Omit<Parameters<GenericWebhookPorts["tasks"]["create"]>[0], "eventId">,
-) {
+): Promise<Task | TaskReceipt> {
   let task: Awaited<ReturnType<GenericWebhookPorts["tasks"]["create"]>>;
   try {
     task = await ports.tasks.create({ ...input, eventId });

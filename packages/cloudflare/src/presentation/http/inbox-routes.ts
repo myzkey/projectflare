@@ -10,6 +10,7 @@ import type { Env } from "../../infrastructure/cloudflare/env";
 import type { RouteHandlers } from "./api-route";
 import { json } from "./responses";
 import { readOptionalJsonObject } from "./request-body";
+import { presentTask } from "../task-presenter";
 
 /**
  * The signed-in person's inbox, and tasks found by key. Authorization is done by the route table before this;
@@ -53,7 +54,7 @@ export const inboxRoutes = {
   },
   "GET /api/workspaces/:workspaceId/tasks/:key": async ({ env, access, params }) => {
     const input = { workspaceId: params.workspaceId, key: params.key };
-    return json(await findTaskByKeyUseCase(input, access, createTaskReadPorts(env)));
+    return json(presentTask(await findTaskByKeyUseCase(input, access, createTaskReadPorts(env))));
   },
 } satisfies RouteHandlers;
 

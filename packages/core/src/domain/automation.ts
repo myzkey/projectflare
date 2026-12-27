@@ -1,7 +1,7 @@
 import { ApplicationError } from "./errors";
 import { notificationLimits } from "./notification";
 import { checkOutboundUrl, maskedUrl } from "./outbound-url";
-import { isOpenTask, type Task, type TaskStatusFlags, taskPriorities } from "./task";
+import { isOpenTask, type Task, taskFieldKeys, type TaskStatusFlags, taskPriorities } from "./task";
 import type { TaskEvent } from "./task-history";
 import { invalid, parseBoolean, parseEnum, parseId, parseInteger, parseName, parseText } from "./values";
 
@@ -477,7 +477,7 @@ function triggerFires(trigger: AutomationTrigger, input: AutomationTriggerInput)
 }
 
 function conditionHolds(condition: AutomationCondition, task: Task): boolean {
-  const actual = task[condition.field] as string | string[] | null;
+  const actual = task[taskFieldKeys[condition.field]] as string | string[] | null;
   const empty = actual === null || actual === "" || (Array.isArray(actual) && !actual.length);
   const values = Array.isArray(condition.value) ? condition.value : [condition.value ?? null];
   switch (condition.op) {
@@ -498,8 +498,9 @@ function conditionHolds(condition: AutomationCondition, task: Task): boolean {
 
 /** Replaces {{task.title}}, {{task.status}}, {{task.due_on}}, {{task.id}} in notification texts. */
 export function renderTemplate(text: string, task: Task): string {
-  return text.replace(/\{\{\s*task\.(title|status|due_on|id|priority)\s*\}\}/g, (_match, key: keyof Task) =>
-    String(task[key] ?? ""),
+  return text.replace(
+    /\{\{\s*task\.(title|status|due_on|id|priority)\s*\}\}/g,
+    (_match, field: "title" | "status" | "due_on" | "id" | "priority") => String(task[taskFieldKeys[field]] ?? ""),
   );
 }
 
