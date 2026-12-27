@@ -1,6 +1,6 @@
 import type { AuditLog, AuditLogReader, AuditScopes } from "@projectflare/core/ports/audit";
 import type { Clock } from "@projectflare/core/ports/clock";
-import { database, hasDatabase, sqlTimestamp } from "../database";
+import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 
@@ -15,7 +15,6 @@ import { systemClock } from "../../clock";
 export function createD1AuditLog(env: Env, clock: Clock = systemClock): AuditLog {
   return {
     record: async (entry) => {
-      if (!hasDatabase(env)) return;
       try {
         const { db } = database(env);
         await db

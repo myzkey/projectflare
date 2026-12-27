@@ -7,12 +7,11 @@ import {
   removeSampleProjectUseCase,
 } from "@projectflare/core/application/usecases/manage-onboarding";
 import { bootstrapWorkspaceId } from "../../infrastructure/cloudflare/identity/access-user";
-import { hasDatabase } from "../../infrastructure/database/database";
-import { createOnboardingPorts } from "../../infrastructure/database/repositories/onboarding-repository";
+import { createOnboardingPorts } from "../../infrastructure/adapters";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
 
-/** Without a database (the in-memory demo) there is nothing to set up: everything reads as done. */
+/** The demo (no database) has nothing to set up: everything reads as done. */
 const settled = {
   onboarded: true,
   checklistDismissed: true,
@@ -35,8 +34,9 @@ async function actor({ access, params }: RouteContext) {
 const handle =
   (run: typeof onboardingStateUseCase) =>
   async (context: RouteContext): Promise<Response> => {
-    if (!hasDatabase(context.env)) return json(settled);
-    return json(await run(await actor(context), createOnboardingPorts(context.env)));
+    const ports = createOnboardingPorts(context.env);
+    if (!ports) return json(settled);
+    return json(await run(await actor(context), ports));
   };
 
 /**

@@ -1,18 +1,16 @@
-import type { Attachment, AttachmentOwnerType } from "@projectflare/core/domain/attachment";
+import type { Attachment } from "@projectflare/core/domain/attachment";
 import type {
-  AttachmentOwner,
   AttachmentRepository,
   AttachmentStorage,
   AttachmentStorageObject,
   AttachmentUseCasePorts,
 } from "@projectflare/core/ports/attachments";
-import { database, hasDatabase } from "../database";
+import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createLimitPorts } from "./instance-settings-repository";
 import { systemClock } from "../../clock";
 
 const memoryFiles = new Map<string, AttachmentStorageObject>();
-const memoryAttachments = new Map<string, Attachment>();
 
 export function createAttachmentUseCasePorts(env: Env): AttachmentUseCasePorts {
   return {
@@ -28,7 +26,6 @@ export function createD1AttachmentRepository(env: Env): AttachmentRepository {
   const db = () => database(env).db;
   return {
     findOwner: async (ownerType, ownerId) => {
-      if (!hasDatabase(env)) return demoOwner(ownerType, ownerId);
       if (ownerType === "task") {
         return (
           (await db()
@@ -49,10 +46,6 @@ export function createD1AttachmentRepository(env: Env): AttachmentRepository {
       );
     },
     create: async (attachment) => {
-      if (!hasDatabase(env)) {
-        memoryAttachments.set(attachment.id, attachment);
-        return;
-      }
       const row = {
         id: attachment.id,
         workspace_id: attachment.workspace_id,
@@ -79,18 +72,9 @@ export function createD1AttachmentRepository(env: Env): AttachmentRepository {
       }
     },
     delete: async (id) => {
-      if (!hasDatabase(env)) {
-        memoryAttachments.delete(id);
-        return;
-      }
       await db().deleteFrom("attachments").where("id", "=", id).execute();
     },
     listForOwner: async (ownerType, ownerId) => {
-      if (!hasDatabase(env)) {
-        return [...memoryAttachments.values()].filter(
-          (attachment) => attachment.attachable_type === ownerType && attachment.attachable_id === ownerId,
-        );
-      }
       return (await db()
         .selectFrom("attachments")
         .selectAll()
@@ -101,7 +85,6 @@ export function createD1AttachmentRepository(env: Env): AttachmentRepository {
         .execute()) as Attachment[];
     },
     findById: async (id) => {
-      if (!hasDatabase(env)) return memoryAttachments.get(id) ?? null;
       return ((await db().selectFrom("attachments").selectAll().where("id", "=", id).limit(1).executeTakeFirst()) ??
         null) as Attachment | null;
     },
@@ -138,12 +121,4 @@ export function createR2AttachmentStorage(env: Env): AttachmentStorage {
       await env.FILES.delete(key);
     },
   };
-}
-
-function demoOwner(ownerType: AttachmentOwnerType, ownerId: string): AttachmentOwner | null {
-  if (ownerType === "task" && ownerId.startsWith("tsk_")) return { workspace_id: "ws_demo", project_id: "prj_launch" };
-  if (ownerType === "wiki_page" && ownerId.startsWith("wiki_")) {
-    return { workspace_id: "ws_demo", project_id: "prj_launch" };
-  }
-  return null;
 }

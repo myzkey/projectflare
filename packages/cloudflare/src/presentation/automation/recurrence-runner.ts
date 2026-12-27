@@ -9,10 +9,11 @@ import {
 import type { RecurrenceQueueMessage } from "@projectflare/core/ports/queue";
 import type { RecurrenceRunPorts } from "@projectflare/core/ports/recurrences";
 import type { Env } from "../../infrastructure/cloudflare/env";
-import { hasDatabase } from "../../infrastructure/database/database";
-import { createOutboxRepository } from "../../infrastructure/database/repositories/outbox-repository";
-import { createRecurrenceUseCasePorts } from "../../infrastructure/database/repositories/recurrence-repository";
-import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
+import {
+  createOutboxRepository,
+  createRecurrenceUseCasePorts,
+  createTaskUseCasePorts,
+} from "../../infrastructure/adapters";
 import { dispatchOutbox } from "./task-flow";
 
 function recurrenceRunPorts(env: Env): RecurrenceRunPorts {
@@ -30,7 +31,6 @@ export function runRecurrence(env: Env, message: RecurrenceQueueMessage) {
 
 /** Cron: the occurrences that are due, one message each. */
 export async function runDueRecurrences(env: Env) {
-  if (!hasDatabase(env)) return;
   const messages = await findDueRecurrencesUseCase(createRecurrenceUseCasePorts(env));
   const queue = env.PROJECTFLARE_QUEUE;
   if (queue) {

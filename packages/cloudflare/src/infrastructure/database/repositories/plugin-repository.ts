@@ -1,15 +1,11 @@
 import type { InstalledPlugin } from "@projectflare/core/domain/plugin";
 import type { PluginRepository } from "@projectflare/core/ports/plugins";
-import { database, hasDatabase, sqlNow } from "../database";
+import { database, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
 
 export function createPluginRepository(env: Env): PluginRepository {
   const db = () => database(env).db;
   const findInstalled = async (workspaceId: string, pluginId: string): Promise<InstalledPlugin | null> => {
-    if (!hasDatabase(env)) {
-      return demoInstalledPlugins(workspaceId).find((plugin) => plugin.plugin_id === pluginId) ?? null;
-    }
-
     return (
       ((await db()
         .selectFrom("installed_plugins")
@@ -22,8 +18,6 @@ export function createPluginRepository(env: Env): PluginRepository {
 
   return {
     async listInstalled(workspaceId) {
-      if (!hasDatabase(env)) return demoInstalledPlugins(workspaceId);
-
       return (await db()
         .selectFrom("installed_plugins")
         .selectAll()
@@ -46,8 +40,6 @@ export function createPluginRepository(env: Env): PluginRepository {
         installed_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };
-
-      if (!hasDatabase(env)) return plugin;
 
       await db()
         .insertInto("installed_plugins")
@@ -75,12 +67,6 @@ export function createPluginRepository(env: Env): PluginRepository {
     },
 
     async setEnabled(workspaceId, pluginId, enabled) {
-      if (!hasDatabase(env)) {
-        const existing = demoInstalledPlugins(workspaceId).find((plugin) => plugin.plugin_id === pluginId);
-        if (!existing) return null;
-        return { ...existing, enabled: enabled ? 1 : 0, updated_at: new Date().toISOString() };
-      }
-
       await db()
         .updateTable("installed_plugins")
         .set({ enabled: enabled ? 1 : 0, updated_at: sqlNow() })
@@ -91,19 +77,4 @@ export function createPluginRepository(env: Env): PluginRepository {
       return findInstalled(workspaceId, pluginId);
     },
   };
-}
-
-function demoInstalledPlugins(workspaceId: string): InstalledPlugin[] {
-  return [
-    {
-      workspace_id: workspaceId,
-      plugin_id: "projectflare-demo-plugin",
-      version: "0.1.0",
-      enabled: 1,
-      capabilities_json: JSON.stringify(["routes:register", "hooks.lifecycle:register", "storage:kv"]),
-      settings_json: JSON.stringify({ mode: "demo" }),
-      installed_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-  ];
 }

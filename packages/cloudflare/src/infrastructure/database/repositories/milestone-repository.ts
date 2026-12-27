@@ -1,7 +1,7 @@
 import type { Milestone } from "@projectflare/core/domain/milestone";
 import type { MilestoneRepository, MilestoneUseCasePorts } from "@projectflare/core/ports/milestones";
 import { sql } from "kysely";
-import { database, hasDatabase, sqlTimestamp } from "../database";
+import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 
@@ -16,7 +16,6 @@ export function createMilestoneUseCasePorts(env: Env): MilestoneUseCasePorts {
 export function createD1MilestoneRepository(env: Env): MilestoneRepository {
   return {
     async list(projectId) {
-      if (!hasDatabase(env)) return [];
       const { db } = database(env);
       const rows = await db
         .selectFrom("task_milestones as m")
@@ -51,7 +50,6 @@ export function createD1MilestoneRepository(env: Env): MilestoneRepository {
       })) as Milestone[];
     },
     async create(milestone) {
-      if (!hasDatabase(env)) return;
       await database(env)
         .db.insertInto("task_milestones")
         .values({
@@ -65,7 +63,6 @@ export function createD1MilestoneRepository(env: Env): MilestoneRepository {
         .execute();
     },
     async update(milestoneId, patch) {
-      if (!hasDatabase(env)) return;
       await database(env)
         .db.updateTable("task_milestones")
         .set({ name: patch.name, due_on: patch.due_on, updated_at: sqlTimestamp(patch.updated_at) })
@@ -73,7 +70,6 @@ export function createD1MilestoneRepository(env: Env): MilestoneRepository {
         .execute();
     },
     async deleteAndDetachTasks(milestoneId) {
-      if (!hasDatabase(env)) return;
       const { db, batch } = database(env);
       await batch([
         db.updateTable("tasks").set({ milestone_id: null }).where("milestone_id", "=", milestoneId),

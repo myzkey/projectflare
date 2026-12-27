@@ -2,7 +2,7 @@ import type { ProjectRole, WorkspaceRole } from "@projectflare/core/domain/acces
 import type { ApiToken } from "@projectflare/core/domain/api-token";
 import { createSecretToken, sha256Hex } from "@projectflare/core/domain/security";
 import type { ApiTokenRepository, ApiTokenUseCasePorts } from "@projectflare/core/ports/api-tokens";
-import { database, hasDatabase } from "../database";
+import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 
@@ -40,11 +40,9 @@ function parseIds(json: string | null): string[] | null {
 }
 
 export function createD1ApiTokenRepository(env: Env): ApiTokenRepository {
-  const enabled = hasDatabase(env);
   const db = () => database(env).db;
   return {
     create: async (token) => {
-      if (!enabled) throw new Error("database_required");
       await db()
         .insertInto("api_tokens")
         .values({
@@ -62,14 +60,12 @@ export function createD1ApiTokenRepository(env: Env): ApiTokenRepository {
         .execute();
     },
     listByWorkspace: async (workspaceId, userId) => {
-      if (!enabled) return [];
       let query = db().selectFrom("api_tokens").select(columns).where("workspace_id", "=", workspaceId);
       if (userId !== null && userId !== undefined) query = query.where("user_id", "=", userId);
       const rows = (await query.orderBy("created_at", "desc").orderBy("id", "desc").execute()) as ApiTokenRow[];
       return rows.map((row) => fromRow(row) as ApiToken);
     },
     findById: async (id) => {
-      if (!enabled) return null;
       return fromRow(
         (await db().selectFrom("api_tokens").select(columns).where("id", "=", id).executeTakeFirst()) as
           | ApiTokenRow
@@ -77,7 +73,6 @@ export function createD1ApiTokenRepository(env: Env): ApiTokenRepository {
       );
     },
     findByHash: async (hash) => {
-      if (!enabled) return null;
       return fromRow(
         (await db().selectFrom("api_tokens").select(columns).where("token_hash", "=", hash).executeTakeFirst()) as
           | ApiTokenRow
@@ -85,7 +80,6 @@ export function createD1ApiTokenRepository(env: Env): ApiTokenRepository {
       );
     },
     revoke: async (id, at) => {
-      if (!enabled) return;
       await db()
         .updateTable("api_tokens")
         .set({ revoked_at: at })
@@ -94,7 +88,6 @@ export function createD1ApiTokenRepository(env: Env): ApiTokenRepository {
         .execute();
     },
     touch: async (id, at) => {
-      if (!enabled) return;
       // Written at most once an hour: the threshold is an hour before `at`, in the same (ISO) format as `at`.
       const time = Date.parse(at);
       const threshold = Number.isNaN(time) ? at : new Date(time - 60 * 60 * 1000).toISOString();
@@ -110,7 +103,6 @@ export function createD1ApiTokenRepository(env: Env): ApiTokenRepository {
 
 export function createApiTokenUseCasePorts(env: Env): ApiTokenUseCasePorts {
   const workspaceRole = async (workspaceId: string, userId: string) => {
-    if (!hasDatabase(env)) return null;
     const row = await database(env)
       .db.selectFrom("workspace_members")
       .select("role")
@@ -127,7 +119,6 @@ export function createApiTokenUseCasePorts(env: Env): ApiTokenUseCasePorts {
     access: {
       workspaceRole,
       projectRoles: async (workspaceId, userId) => {
-        if (!hasDatabase(env)) return [];
         return (await database(env)
           .db.selectFrom("projects as p")
           .leftJoin("project_members as pm", (join) =>

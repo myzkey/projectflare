@@ -7,8 +7,7 @@ import {
 import { isWorkspaceAdmin } from "@projectflare/core/domain/access";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { bootstrapWorkspaceId } from "../../infrastructure/cloudflare/identity/access-user";
-import { hasDatabase } from "../../infrastructure/database/database";
-import { createAnnouncementPorts } from "../../infrastructure/database/repositories/announcement-repository";
+import { createAnnouncementPorts } from "../../infrastructure/adapters";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
 import { readOptionalJsonObject } from "./request-body";
@@ -26,10 +25,12 @@ async function actor({ access, params }: RouteContext) {
 
 const body = (context: RouteContext) => readOptionalJsonObject(context.request);
 
-/** Without a database (the in-memory demo) there is nothing to announce, and nothing can be posted. */
+/** The demo (no database) keeps no announcements: there is nothing to announce, and nothing can be posted. */
 const empty = { items: [], unreadCount: 0 };
-function needsDatabase(context: RouteContext) {
-  if (!hasDatabase(context.env)) throw new ApplicationError("not_found", 404);
+function storedPorts(context: RouteContext) {
+  const ports = createAnnouncementPorts(context.env);
+  if (!ports) throw new ApplicationError("not_found", 404);
+  return ports;
 }
 
 /**
@@ -43,25 +44,23 @@ function needsDatabase(context: RouteContext) {
  */
 export const announcementRoutes = {
   "GET /api/workspaces/:workspaceId/announcements": async (context) => {
-    if (!hasDatabase(context.env)) return json(empty);
-    return json(await listAnnouncementsUseCase(await actor(context), createAnnouncementPorts(context.env)));
+    const ports = createAnnouncementPorts(context.env);
+    if (!ports) return json(empty);
+    return json(await listAnnouncementsUseCase(await actor(context), ports));
   },
   "POST /api/workspaces/:workspaceId/announcements/read": async (context) => {
-    needsDatabase(context);
+    const ports = storedPorts(context);
     const input = await body(context);
-    return json(await markAnnouncementsReadUseCase(await actor(context), input, createAnnouncementPorts(context.env)));
+    return json(await markAnnouncementsReadUseCase(await actor(context), input, ports));
   },
   "POST /api/workspaces/:workspaceId/announcements": async (context) => {
-    needsDatabase(context);
+    const ports = storedPorts(context);
     const input = await body(context);
-    return json(
-      await createAnnouncementUseCase(await actor(context), input, createAnnouncementPorts(context.env)),
-      201,
-    );
+    return json(await createAnnouncementUseCase(await actor(context), input, ports), 201);
   },
   "DELETE /api/workspaces/:workspaceId/announcements/:announcementId": async (context) => {
-    needsDatabase(context);
+    const ports = storedPorts(context);
     const input = { announcementId: context.params.announcementId };
-    return json(await deleteAnnouncementUseCase(await actor(context), input, createAnnouncementPorts(context.env)));
+    return json(await deleteAnnouncementUseCase(await actor(context), input, ports));
   },
 } satisfies RouteHandlers;

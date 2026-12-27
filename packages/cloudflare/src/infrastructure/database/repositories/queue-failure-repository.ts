@@ -1,5 +1,5 @@
 import type { ProjectFlareQueueMessage } from "@projectflare/core/ports/queue";
-import { database, hasDatabase } from "../database";
+import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 
 /** A queue message as the consumer received it. */
@@ -32,7 +32,6 @@ export function createQueueFailureRepository(env: Env) {
   return {
     /** A failed attempt, with its error: the latest one is kept. */
     async recordFailure(queue: string, message: ReceivedMessage, error: string, now: string) {
-      if (!hasDatabase(env)) return;
       await db()
         .insertInto("queue_failures")
         .values({ ...row(queue, message), error, attempts: message.attempts, last_failed_at: now })
@@ -46,7 +45,6 @@ export function createQueueFailureRepository(env: Env) {
      * of its failures gets the time; otherwise it gets a row of its own (with no error).
      */
     async recordDeadLetter(queue: string, message: ReceivedMessage, now: string) {
-      if (!hasDatabase(env)) return;
       await db()
         .insertInto("queue_failures")
         .values({ ...row(queue, message), dead_at: now })

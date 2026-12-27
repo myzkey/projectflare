@@ -1,7 +1,6 @@
 import { accessMode, type Env, isDevelopmentMode, isManagedMode } from "../../infrastructure/cloudflare/env";
 import { currentAccessMode } from "../../infrastructure/cloudflare/identity/access-user";
 import { managedStatus } from "../../infrastructure/cloudflare/identity/managed-user";
-import { hasDatabase } from "../../infrastructure/database/database";
 import { createSchemaStatus } from "../../infrastructure/database/schema-status";
 import { json } from "./responses";
 
@@ -12,6 +11,8 @@ import { json } from "./responses";
 export async function healthResponse(env: Env): Promise<Response> {
   // A database that is not ready answers below; the variables alone still say how sign-in is set up.
   const managed = isManagedMode(env);
+  // Whether a database is configured is reported here (its dialect, null without one): health tells, it decides nothing.
+  const schema = createSchemaStatus(env);
   const access = isDevelopmentMode(env) || managed ? null : await currentAccessMode(env).catch(() => accessMode(env));
   const base = {
     service: "projectflare",
@@ -25,12 +26,12 @@ export async function healthResponse(env: Env): Promise<Response> {
     // "unconfigured" until ACCESS_TEAM_DOMAIN and ACCESS_AUD (or ACCESS_TRUST_HEADERS) are set: nobody can sign in
     // yet. "learned" when an earlier version recorded the Access application from the first sign-in.
     access,
-    database: createSchemaStatus(env).dialect,
-    bindings: { db: hasDatabase(env), files: Boolean(env.FILES), queue: Boolean(env.PROJECTFLARE_QUEUE) },
+    database: schema.dialect,
+    bindings: { db: schema.dialect !== null, files: Boolean(env.FILES), queue: Boolean(env.PROJECTFLARE_QUEUE) },
   };
-  if (!hasDatabase(env)) return json({ ok: true, ...base, migration: null });
+  if (schema.dialect === null) return json({ ok: true, ...base, migration: null });
   try {
-    return json({ ok: true, ...base, migration: { latest: await createSchemaStatus(env).latest() } });
+    return json({ ok: true, ...base, migration: { latest: await schema.latest() } });
   } catch {
     return json({ ok: false, ...base, error: "database_not_ready", migration: null }, 503);
   }
@@ -65,12 +66,12 @@ export async function readiness(env: Env): Promise<Readiness> {
   const development = isDevelopmentMode(env);
   const checks: Readiness["checks"] = { database: "ok", schema: "ok", bindings: "ok", auth: "ok" };
 
-  if (!hasDatabase(env)) {
+  const schema = createSchemaStatus(env);
+  if (schema.dialect === null) {
     // Demo data (no database) is a valid local setup, never a deployed or managed one.
     checks.database = development && !managed ? "ok" : "missing";
     checks.schema = development && !managed ? "ok" : "unknown";
   } else {
-    const schema = createSchemaStatus(env);
     const latest = await schema.latest().catch(() => undefined);
     if (latest === undefined) {
       checks.database = "unreachable";

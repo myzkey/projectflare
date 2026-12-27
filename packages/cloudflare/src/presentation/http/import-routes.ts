@@ -1,7 +1,7 @@
 import { finishTaskImportUseCase, importTasksUseCase } from "@projectflare/core/application/usecases/import-tasks";
 import type { TaskImportPorts } from "@projectflare/core/ports/task-import";
 import type { Env } from "../../infrastructure/cloudflare/env";
-import { createTaskImportPorts } from "../../infrastructure/database/repositories/task-import-repository";
+import { createTaskImportPorts } from "../../infrastructure/adapters";
 import { taskFlowPorts } from "../automation/task-flow";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { readJsonObject } from "./request-body";

@@ -1,9 +1,9 @@
 /**
  * What the REST routes and the MCP tools do, given parsed input and an already authorized caller.
- * Both call these, so the business flow (plugin hooks, notifications, demo fallbacks) exists once.
+ * Both call these, so the business flow (plugin hooks, notifications) exists once. The ports come from the
+ * composition root (infrastructure/adapters.ts): the demo's adapters without a database, so nothing here asks.
  * Authorization is not checked here: callers run `authorizeApiRoute` (REST) or the same rule via the MCP executor.
  */
-import { ApplicationError } from "@projectflare/core/domain/errors";
 import { assignableUserIdUseCase } from "@projectflare/core/application/usecases/manage-members";
 import { notifyProjectUseCase } from "@projectflare/core/application/usecases/manage-notifications";
 import { getProjectUseCase, listVisibleProjectsUseCase } from "@projectflare/core/application/usecases/manage-projects";
@@ -39,10 +39,8 @@ import {
   moveWikiPageUseCase,
   updateWikiPageUseCase,
 } from "@projectflare/core/application/usecases/manage-wiki";
-import { defaultTaskStatuses, isOpenTaskIn, parseTaskVersion, type Task } from "@projectflare/core/domain/task";
-import { taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
+import { parseTaskVersion, type Task } from "@projectflare/core/domain/task";
 import type { ChangeContext } from "@projectflare/core/domain/task-history";
-import { mergeTaskTimeline } from "@projectflare/core/domain/task-timeline";
 import {
   projectExportManifestUseCase,
   projectExportRowsUseCase,
@@ -53,14 +51,12 @@ import {
   listMilestonesUseCase,
   updateMilestoneUseCase,
 } from "@projectflare/core/application/usecases/manage-milestones";
-import { createMilestoneUseCasePorts } from "../infrastructure/database/repositories/milestone-repository";
 import {
   createTaskCategoryUseCase,
   deleteTaskCategoryUseCase,
   listTaskCategoriesUseCase,
   updateTaskCategoryUseCase,
 } from "@projectflare/core/application/usecases/manage-task-categories";
-import { createTaskCategoryUseCasePorts } from "../infrastructure/database/repositories/task-category-repository";
 import {
   createTaskTemplateUseCase,
   deleteTaskTemplateUseCase,
@@ -69,7 +65,6 @@ import {
   type TaskTemplateInput,
   updateTaskTemplateUseCase,
 } from "@projectflare/core/application/usecases/manage-task-templates";
-import { createTaskTemplateUseCasePorts } from "../infrastructure/database/repositories/task-template-ports";
 import {
   createSavedViewUseCase,
   deleteSavedViewUseCase,
@@ -79,76 +74,53 @@ import {
   updateSavedViewUseCase,
   type ViewAccess,
 } from "@projectflare/core/application/usecases/manage-saved-views";
-import { createSavedViewUseCasePorts } from "../infrastructure/database/repositories/saved-view-repository";
-import { createD1ProjectExportRepository } from "../infrastructure/database/repositories/project-export-repository";
 import { taskTimelineUseCase } from "@projectflare/core/application/usecases/task-history";
-import { createD1TaskHistoryRepository } from "../infrastructure/database/repositories/task-history-repository";
 import type { WikiPage } from "@projectflare/core/domain/wiki";
-import { createD1MemberRepository } from "../infrastructure/database/repositories/member-repository";
-import { createNotificationUseCasePorts } from "../infrastructure/database/repositories/notification-repository";
-import { createPluginRepository } from "../infrastructure/database/repositories/plugin-repository";
-import {
-  createProjectScopeRepository,
-  createProjectUseCasePorts,
-} from "../infrastructure/database/repositories/project-repository";
-import {
-  createD1TaskCollaborationRepository,
-  createTaskCollaborationUseCasePorts,
-} from "../infrastructure/database/repositories/task-collaboration-repository";
-import { createTaskUseCasePorts } from "../infrastructure/database/repositories/task-repository";
-import { createWikiUseCasePorts } from "../infrastructure/database/repositories/wiki-repository";
 import type { Env } from "../infrastructure/cloudflare/env";
 import type { AccessUser } from "../infrastructure/cloudflare/identity/access-user";
-import { createPluginCatalog, createPluginRuntime } from "../infrastructure/cloudflare/plugins/builtin";
 import { commentFlowPorts, taskFlowPorts } from "./automation/task-flow";
 import type { RequestAccess } from "./http/access-control";
-import {
-  demoComments,
-  demoDependencies,
-  demoProjects,
-  demoTasks,
-  demoWikiPages,
-  demoWikiRevisions,
-} from "./http/demo-data";
 import type { TaskComment } from "./http/types";
-import { createTaskReferencePorts } from "../infrastructure/database/repositories/task-metadata";
 import { createSchemaStatus } from "../infrastructure/database/schema-status";
-import { hasDatabase } from "../infrastructure/database/database";
+import { createPluginCatalog } from "../infrastructure/cloudflare/plugins/builtin";
+import {
+  createD1ProjectExportRepository,
+  createMemberRepository,
+  createMilestoneUseCasePorts,
+  createPluginRepository,
+  createPluginRuntime,
+  createProjectNotificationPorts,
+  createProjectReadPorts,
+  createProjectScopeRepository,
+  createSavedViewUseCasePorts,
+  createTaskCategoryUseCasePorts,
+  createTaskChangePorts,
+  createTaskCollaborationReadPorts,
+  createTaskCollaborationUseCasePorts,
+  createTaskReadPorts,
+  createTaskTemplateUseCasePorts,
+  createTaskTimelinePorts,
+  createWikiReadPorts,
+  createWikiUseCasePorts,
+} from "../infrastructure/adapters";
 
 /** The projects the user can open, each with the user's role there (my_role). */
 export async function listProjects(env: Env, access: RequestAccess, workspaceId?: string) {
-  const fallback = workspaceId
-    ? demoProjects().filter((project) => project.workspace_id === workspaceId)
-    : demoProjects();
-  if (!hasDatabase(env)) return fallback.map((project) => ({ ...project, my_role: "admin" }));
-  return listVisibleProjectsUseCase({ workspaceId }, access, createProjectUseCasePorts(env));
+  return listVisibleProjectsUseCase({ workspaceId }, access, createProjectReadPorts(env));
 }
 
 export async function getProject(env: Env, access: RequestAccess, projectId: string) {
-  const project =
-    (await getProjectUseCase(projectId, createProjectUseCasePorts(env))) ??
-    (hasDatabase(env) ? null : demoProjects().find((candidate) => candidate.id === projectId)) ??
-    null;
-  return project && { ...project, my_role: hasDatabase(env) ? await access.projectRole(projectId) : "admin" };
+  const project = await getProjectUseCase(projectId, createProjectReadPorts(env));
+  return project && { ...project, my_role: await access.projectRole(projectId) };
 }
 
 /** The project's tasks without their descriptions (see listProjectTasksUseCase); getTask has one whole. */
 export async function listTasks(env: Env, projectId: string) {
-  if (hasDatabase(env)) return listProjectTasksUseCase(projectId, createTaskUseCasePorts(env));
-  return demoTasks()
-    .filter((task) => task.project_id === projectId)
-    .map((task) => ({
-      ...task,
-      description: null,
-      description_excerpt: task.description?.slice(0, taskDescriptionExcerptLength) ?? null,
-    }));
+  return listProjectTasksUseCase(projectId, createTaskReadPorts(env));
 }
 
 export async function getTask(env: Env, taskId: string) {
-  if (hasDatabase(env)) return getTaskUseCase(taskId, createTaskUseCasePorts(env));
-  const task = demoTasks().find((candidate) => candidate.id === taskId);
-  if (!task) throw new ApplicationError("task_not_found", 404);
-  return task;
+  return getTaskUseCase(taskId, createTaskReadPorts(env));
 }
 
 /**
@@ -159,20 +131,16 @@ export async function listWorkspaceTasks(request: Request, env: Env, access: Req
   const params = new URL(request.url).searchParams;
   const projects = await listProjects(env, access, workspaceId);
   const assignee = params.get("assignee") || "me";
-  const result = await listWorkspaceTasksUseCase(
+  return listWorkspaceTasksUseCase(
     {
       projectIds: projects.map((project) => project.id),
       assigneeUserId: assignee === "any" ? null : assignee === "me" ? access.user.id : assignee,
       openOnly: params.get("status") !== "all",
       limit: params.get("limit"),
     },
-    createTaskUseCasePorts(env),
+    // The lists across projects (my tasks, the roadmap, ⌘K) show no descriptions, which can be long: not read.
+    createTaskReadPorts(env),
   );
-  // The lists across projects (my tasks, the roadmap, ⌘K) show no descriptions, which can be long: not read.
-  if (hasDatabase(env)) return result;
-  // Demo mode (no database): the sample tasks, as for a project.
-  const ids = new Set(projects.map((project) => project.id));
-  return { tasks: demoTasks().filter((task) => ids.has(task.project_id)), truncated: false };
 }
 
 /** Open and overdue tasks of each project the person can open (`?today=YYYY-MM-DD`, their date). */
@@ -180,27 +148,11 @@ export async function projectTaskFigures(request: Request, env: Env, access: Req
   const today = new URL(request.url).searchParams.get("today");
   const projects = await listProjects(env, access, workspaceId);
   const projectIds = projects.map((project) => project.id);
-  if (hasDatabase(env)) {
-    return projectTaskFiguresUseCase({ projectIds, today }, createTaskUseCasePorts(env));
-  }
-  // Demo mode (no database): count the sample tasks' open ones, against the statuses a project starts with.
-  const day = today ?? new Date().toISOString().slice(0, 10);
-  const statuses = defaultTaskStatuses();
-  const figures = new Map<string, { projectId: string; open: number; overdue: number }>();
-  for (const task of demoTasks()) {
-    if (!projectIds.includes(task.project_id) || !isOpenTaskIn(task, statuses)) continue;
-    const figure = figures.get(task.project_id) ?? { projectId: task.project_id, open: 0, overdue: 0 };
-    figure.open++;
-    if (task.due_on && task.due_on.slice(0, 10) < day) figure.overdue++;
-    figures.set(task.project_id, figure);
-  }
-  return [...figures.values()];
+  return projectTaskFiguresUseCase({ projectIds, today }, createTaskReadPorts(env));
 }
 
 export function assignableUserId(env: Env, projectId: string, userId: string | null | undefined) {
-  // Demo mode (no database) has no members to check against.
-  if (!hasDatabase(env)) return userId || null;
-  return assignableUserIdUseCase(projectId, userId, { members: createD1MemberRepository(env) });
+  return assignableUserIdUseCase(projectId, userId, { members: createMemberRepository(env) });
 }
 
 export async function createTask(env: Env, projectId: string, input: unknown, context?: ChangeContext) {
@@ -262,13 +214,27 @@ type TaskUpdateBody = Partial<Task> & {
 
 export async function updateTask(env: Env, taskId: string, input: unknown, context?: ChangeContext) {
   const body = input as TaskUpdateBody;
-  // Sample data is not saved: the answer only echoes the change.
-  if (!hasDatabase(env)) return demoTaskUpdate(taskId, body);
-  const request: TaskUpdateRequest = {
-    ...taskUpdateRequestOf(body),
-    expectedVersion: parseTaskVersion(body.expectedVersion ?? body.expected_version),
-  };
-  return updateTaskFlowUseCase(taskId, request, taskFlowPorts(env), context);
+  const version = body.expectedVersion ?? body.expected_version;
+  // The version the change was made against is checked where it is saved (the demo saves nothing).
+  const changes = taskChangePorts(env, context, (request) => ({
+    ...request,
+    expectedVersion: parseTaskVersion(version),
+  }));
+  return changes.updateTask(taskId, taskUpdateRequestOf(body));
+}
+
+/**
+ * How tasks are changed: through the task flow where they are saved (the composition root's demo answers a change by
+ * echoing it). `withVersion` adds what the change was made against.
+ */
+function taskChangePorts(
+  env: Env,
+  context: ChangeContext | undefined,
+  withVersion: (request: TaskUpdateRequest) => TaskUpdateRequest = (request) => request,
+) {
+  return createTaskChangePorts(env, (taskId, request) =>
+    updateTaskFlowUseCase(taskId, withVersion(request), taskFlowPorts(env), context),
+  );
 }
 
 /** The fields of a task change; the version it was made against is read by the caller. */
@@ -295,13 +261,6 @@ function taskUpdateRequestOf(body: TaskUpdateBody): TaskUpdateRequest {
   return request;
 }
 
-/** The demo's answer to a task change: the change echoed, nothing saved. */
-function demoTaskUpdate(taskId: string, change: { status?: unknown; progress?: unknown }) {
-  const progress =
-    typeof change.progress === "number" ? Math.min(100, Math.max(0, Math.round(change.progress))) : undefined;
-  return { id: taskId, status: typeof change.status === "string" ? change.status : undefined, progress };
-}
-
 /**
  * Applies one change to several tasks of a project: `{ taskIds, patch }`, the patch as for one task
  * (`bulkUpdateTasksUseCase`), with one operation id for all of them.
@@ -312,15 +271,7 @@ export async function updateTasks(env: Env, projectId: string, input: unknown, c
     body.patch && typeof body.patch === "object" && !Array.isArray(body.patch)
       ? taskUpdateRequestOf(body.patch as TaskUpdateBody)
       : null;
-  const stored = hasDatabase(env);
-  return bulkUpdateTasksUseCase(
-    { projectId, taskIds: body.taskIds, patch },
-    {
-      projectsOfTasks: stored ? createTaskReferencePorts(env).projectsOfTasks : null,
-      updateTask: async (taskId, request) =>
-        stored ? updateTaskFlowUseCase(taskId, request, taskFlowPorts(env), context) : demoTaskUpdate(taskId, request),
-    },
-  );
+  return bulkUpdateTasksUseCase({ projectId, taskIds: body.taskIds, patch }, taskChangePorts(env, context));
 }
 
 export async function listTaskComments(
@@ -329,9 +280,7 @@ export async function listTaskComments(
   options: { limit: number; before: { createdAt: string; id: string } | null },
 ) {
   const { limit, before } = options;
-  const comments = await listTaskCommentsUseCase({ taskId, limit, before }, createTaskCollaborationUseCasePorts(env));
-  if (hasDatabase(env) || before) return comments;
-  return demoComments(taskId).slice(0, Math.min(Math.max(limit || 20, 1), 50));
+  return listTaskCommentsUseCase({ taskId, limit, before }, createTaskCollaborationReadPorts(env));
 }
 
 /** The project's milestones, by due date, with how many of their tasks are done. */
@@ -476,11 +425,10 @@ export async function projectExportManifest(env: Env, projectId: string) {
       projectId,
       appVersion: env.APP_VERSION ?? "dev",
       // Recorded by the migration tools: a database set up otherwise (e.g. in tests) has no record.
-      schemaMigration: hasDatabase(env)
-        ? await createSchemaStatus(env)
-            .latest()
-            .catch(() => null)
-        : null,
+      // Recorded by the migration tools: none without a database (the demo).
+      schemaMigration: await createSchemaStatus(env)
+        .latest()
+        .catch(() => null),
       now: new Date().toISOString(),
     },
     createD1ProjectExportRepository(env),
@@ -500,16 +448,9 @@ export async function projectExportRows(env: Env, projectId: string, url: URL) {
   );
 }
 
-/** A task's comments and changes in one list, newest first (the demo, without a database, has its comments only). */
+/** A task's comments and changes in one list, newest first (the demo records no changes: its comments only). */
 export async function listTaskTimeline(env: Env, taskId: string, limit: number) {
-  if (!hasDatabase(env)) {
-    const comments = demoComments(taskId) as unknown as Parameters<typeof mergeTaskTimeline>[0];
-    return mergeTaskTimeline(comments, [], Math.min(Math.max(limit || 30, 1), 200));
-  }
-  return taskTimelineUseCase(
-    { taskId, limit },
-    { comments: createD1TaskCollaborationRepository(env), history: createD1TaskHistoryRepository(env) },
-  );
+  return taskTimelineUseCase({ taskId, limit }, createTaskTimelinePorts(env));
 }
 
 /** Changes the text of a comment the user wrote. */
@@ -527,22 +468,16 @@ export async function createTaskComment(env: Env, user: AccessUser, taskId: stri
 }
 
 export async function listWikiPages(env: Env, projectId: string) {
-  const pages = await listWikiPagesUseCase(projectId, createWikiUseCasePorts(env));
-  return hasDatabase(env) ? pages : demoWikiPages(projectId);
+  return listWikiPagesUseCase(projectId, createWikiReadPorts(env));
 }
 
-/** The pages without their bodies (the demo's, without a database). */
+/** The pages without their bodies. */
 export async function listWikiPageSummaries(env: Env, projectId: string) {
-  if (!hasDatabase(env)) return demoWikiPages(projectId).map(({ body_markdown: _body, ...page }) => page);
-  return listWikiPageSummariesUseCase(projectId, createWikiUseCasePorts(env));
+  return listWikiPageSummariesUseCase(projectId, createWikiReadPorts(env));
 }
 
 export async function getWikiPage(env: Env, pageId: string) {
-  return (
-    (await getWikiPageUseCase(pageId, createWikiUseCasePorts(env))) ??
-    (hasDatabase(env) ? null : demoWikiPages("prj_launch").find((page) => page.id === pageId)) ??
-    null
-  );
+  return getWikiPageUseCase(pageId, createWikiReadPorts(env));
 }
 
 export async function createWikiPage(env: Env, user: AccessUser, projectId: string, input: unknown) {
@@ -591,22 +526,15 @@ export async function updateWikiPage(env: Env, user: AccessUser, pageId: string,
 }
 
 export async function listWikiRevisions(env: Env, pageId: string) {
-  const revisions = await listWikiRevisionsUseCase(pageId, createWikiUseCasePorts(env));
-  return hasDatabase(env)
-    ? revisions
-    : demoWikiRevisions(pageId).map(({ body_markdown: _body, ...summary }) => summary);
+  return listWikiRevisionsUseCase(pageId, createWikiReadPorts(env));
 }
 
 export async function listTaskDependencies(env: Env, taskId: string) {
-  const dependencies = await listTaskDependenciesUseCase(taskId, createTaskCollaborationUseCasePorts(env));
-  return hasDatabase(env) ? dependencies : demoDependencies().filter((dependency) => dependency.task_id === taskId);
+  return listTaskDependenciesUseCase(taskId, createTaskCollaborationReadPorts(env));
 }
 
 export async function listProjectDependencies(env: Env, projectId: string) {
-  const dependencies = await listProjectDependenciesUseCase(projectId, createTaskCollaborationUseCasePorts(env));
-  return hasDatabase(env)
-    ? dependencies
-    : demoDependencies().filter((dependency) => dependency.task_id.startsWith("tsk_"));
+  return listProjectDependenciesUseCase(projectId, createTaskCollaborationReadPorts(env));
 }
 
 export async function createTaskDependency(env: Env, taskId: string, input: unknown) {
@@ -626,13 +554,13 @@ export async function notifyProject(
   input: ProjectNotificationRequest,
   options: { id?: string } = {},
 ) {
-  if (!hasDatabase(env)) return;
-  await notifyProjectUseCase(projectId, input, createNotificationUseCasePorts(env), options);
+  // The demo sends no notifications.
+  const ports = createProjectNotificationPorts(env);
+  if (!ports) return;
+  await notifyProjectUseCase(projectId, input, ports, options);
 }
 
 export async function findWorkspaceIdForProject(env: Env, projectId: string): Promise<string | null> {
-  if (!hasDatabase(env)) return projectId === "prj_launch" ? "ws_demo" : null;
-
   return createProjectScopeRepository(env).workspaceOfProject(projectId);
 }
 
@@ -645,9 +573,7 @@ export function createPluginPorts(env: Env) {
 }
 
 export async function getWikiRevision(env: Env, pageId: string, revisionId: string) {
-  const demo = hasDatabase(env) ? null : demoWikiRevisions(pageId).find((revision) => revision.id === revisionId);
-  if (demo) return demo;
-  return getWikiRevisionUseCase(pageId, revisionId, createWikiUseCasePorts(env));
+  return getWikiRevisionUseCase(pageId, revisionId, createWikiReadPorts(env));
 }
 
 export async function restoreWikiRevision(

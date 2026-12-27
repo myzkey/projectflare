@@ -1,6 +1,6 @@
 import type { EmailUserRepository } from "@projectflare/core/ports/sign-in";
 import type { UserRepository, UserUseCasePorts } from "@projectflare/core/ports/users";
-import { database, hasDatabase, sqlNow } from "../database";
+import { database, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { newUserId } from "../../cloudflare/ids";
 import { ApplicationError } from "@projectflare/core/domain/errors";
@@ -11,12 +11,10 @@ export function createUserUseCasePorts(env: Env): UserUseCasePorts {
 
 export function createD1UserRepository(env: Env): UserRepository {
   const db = () => {
-    if (!hasDatabase(env)) throw new Error("D1 binding DB is not configured.");
     return database(env).db;
   };
   return {
     async findById(userId) {
-      if (!hasDatabase(env)) return null;
       const row = await db()
         .selectFrom("users")
         .select(["id", "email", "name"])
@@ -25,7 +23,6 @@ export function createD1UserRepository(env: Env): UserRepository {
       return row ? { ...row, name: row.name ?? "" } : null;
     },
     async recordSignIn(input) {
-      if (!hasDatabase(env)) return input;
       const now = sqlNow();
       // Found by email: a user created earlier (seed data, older ids) keeps its id and name. The name is set when the
       // user is created; after that it is theirs to change (Access may not send one). Whatever its case: one stored

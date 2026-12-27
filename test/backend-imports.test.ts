@@ -90,16 +90,14 @@ describe("backend imports", () => {
   });
 });
 
-// What presentation may take from the database side: port factories (`create...Ports`, `...Repository`,
-// `...AuditLog`, or `...Ports(env)` such as `instanceStatePorts`) to compose use cases with, never Kysely, SQL
-// helpers, the schema's row types or a repository's query functions. Error translation (constraint-errors.ts) and the
-// per-request connection (`withDatabase`) are edge work.
+// What presentation may take from the database side: nothing to compose use cases with (their ports come from the
+// composition root, infrastructure/adapters.ts, which picks the SQL or the demo's adapters), never Kysely, SQL
+// helpers, the schema's row types or a repository's query functions; a type a repository exports for its own
+// payloads only. Error translation (constraint-errors.ts), the per-request connection (`withDatabase`) and the
+// schema's status (health, diagnostics) are edge work. Whether a database is bound is never asked (`hasDatabase`).
 const databaseRoot = join(repo, "packages/cloudflare/src/infrastructure/database");
-const portFactory = /^(create\w+(Ports|Repository|AuditLog)|[a-z]\w*Ports)$/;
 const allowedFrom: Record<string, (name: string) => boolean> = {
-  "database.ts": (symbol) =>
-    // hasDatabase picks demo data when no database is bound (to become a demo adapter set).
-    symbol === "hasDatabase" || symbol === "withDatabase",
+  "database.ts": (symbol) => symbol === "withDatabase",
   "constraint-errors.ts": () => true,
   "schema-status.ts": (symbol) => symbol === "createSchemaStatus",
 };
@@ -120,9 +118,7 @@ function presentationDatabaseImports(file: string) {
     if (/^[\w$]+\s*(,|$)|\*\s+as/.test(clause.trim())) names.push("<default or namespace>");
     // A type a repository exports for its own payloads is no query; the database's own types (rows, Kysely) are.
     const types = module.startsWith("repositories/") ? [] : specifiers.filter(isType);
-    const allowed = module.startsWith("repositories/")
-      ? (symbol: string) => portFactory.test(symbol)
-      : (allowedFrom[module] ?? (() => false));
+    const allowed = module.startsWith("repositories/") ? () => false : (allowedFrom[module] ?? (() => false));
     return [...names.filter((symbol) => !allowed(symbol)), ...types].map((symbol) => `${module}: ${symbol}`);
   });
 }
@@ -131,9 +127,28 @@ describe("presentation and the database", () => {
   const presentation = sources.filter((file) => file.includes("packages/cloudflare/src/presentation/"));
 
   it.each(presentation.map((file) => [name(file), file]))(
-    "%s reaches the database only through port factories",
+    "%s reaches the database only through the composition root",
     (_name, file) => {
       expect(presentationDatabaseImports(file)).toEqual([]);
     },
   );
+});
+
+// The demo (no database) is the composition root's choice of adapters: nothing else asks whether a database is bound.
+// The schema's status reports it (health), and managed mode, which provisions its database, refuses to run without.
+const asksForDatabase = new Set([
+  "packages/cloudflare/src/infrastructure/adapters.ts",
+  "packages/cloudflare/src/infrastructure/database/schema-status.ts",
+  "packages/cloudflare/src/infrastructure/cloudflare/identity/managed-user.ts",
+]);
+
+describe("the demo's adapters", () => {
+  it("are chosen in the composition root only", () => {
+    const askers = sources
+      .filter((file) => !file.endsWith("infrastructure/database/database.ts"))
+      .filter((file) => /\bhasDatabase\b/.test(readFileSync(file, "utf8")))
+      .map(name)
+      .filter((file) => !asksForDatabase.has(file));
+    expect(askers).toEqual([]);
+  });
 });

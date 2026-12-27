@@ -1,7 +1,7 @@
 import { createApiToken, sha256Hex } from "@projectflare/core/domain/security";
 import type { WebhookEndpoint } from "@projectflare/core/domain/webhook";
 import type { WebhookEndpointStore, WebhookEndpointUseCasePorts } from "@projectflare/core/ports/webhook-endpoints";
-import { database, hasDatabase } from "../database";
+import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createWebhookEventRepository } from "./webhook-event-repository";
 import { systemClock } from "../../clock";
@@ -22,7 +22,6 @@ export function createWebhookEndpointUseCasePorts(env: Env): WebhookEndpointUseC
 export function createD1WebhookEndpointStore(env: Env): WebhookEndpointStore {
   return {
     listByProject: async (projectId) => {
-      if (!hasDatabase(env)) return [];
       return (await database(env)
         .db.selectFrom("webhook_endpoints")
         .select(["id", "project_id", "name", "secret_hash", "mapping_json", "enabled", "created_at", "updated_at"])
@@ -32,7 +31,6 @@ export function createD1WebhookEndpointStore(env: Env): WebhookEndpointStore {
         .execute()) as WebhookEndpoint[];
     },
     delete: async (projectId, id) => {
-      if (!hasDatabase(env)) return false;
       const deleted = await database(env)
         .db.deleteFrom("webhook_endpoints")
         .where("id", "=", id)
@@ -42,7 +40,6 @@ export function createD1WebhookEndpointStore(env: Env): WebhookEndpointStore {
       return deleted.length > 0;
     },
     create: async (endpoint) => {
-      if (!hasDatabase(env)) return;
       await database(env)
         .db.insertInto("webhook_endpoints")
         .values({

@@ -3,7 +3,7 @@ import { deriveGitHubWebhookSecret, randomHex } from "@projectflare/core/domain/
 import type { GitHubRepositoryStore, GitHubRepositoryUseCasePorts } from "@projectflare/core/ports/github-repositories";
 import type { GitHubDeliveryPorts } from "@projectflare/core/ports/webhook-events";
 import { sql as sqlQuery } from "kysely";
-import { database, hasDatabase, sqlTimestamp } from "../database";
+import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 
@@ -24,7 +24,6 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
   const db = () => database(env).db;
   return {
     listRepositories: async (workspaceId) => {
-      if (!hasDatabase(env)) return [];
       return (await db()
         .selectFrom("github_repositories as r")
         .innerJoin("github_integrations as i", "i.id", "r.github_integration_id")
@@ -35,7 +34,6 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
         .execute()) as GitHubRepository[];
     },
     ensureIntegration: async (workspaceId) => {
-      if (!hasDatabase(env)) return "github_integration_demo";
       const existing = await db()
         .selectFrom("github_integrations")
         .select("id")
@@ -49,7 +47,6 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
       return id;
     },
     upsertRepository: async (repository, workspaceId) => {
-      if (!hasDatabase(env)) return true;
       const { db, dialect, batch } = database(env);
       const owner = repository.owner.toLowerCase();
       const name = repository.name.toLowerCase();
@@ -90,7 +87,6 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
       return Number(results.at(-1)?.numAffectedRows ?? 0) > 0;
     },
     projectInWorkspace: async (projectId, workspaceId) => {
-      if (!hasDatabase(env)) return true;
       const row = await db()
         .selectFrom("projects")
         .select("id")
@@ -100,7 +96,6 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
       return Boolean(row);
     },
     heldElsewhere: async (workspaceId, owner, name) => {
-      if (!hasDatabase(env)) return null;
       if (
         await linkedRepositories(env, owner, name)
           .where("p.workspace_id", "!=", workspaceId)
@@ -116,7 +111,6 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
       return recorded ? "recorded" : null;
     },
     recordedHere: async (workspaceId, owner, name) => {
-      if (!hasDatabase(env)) return false;
       const row = await recordedRepositories(env, owner, name)
         .where("i.workspace_id", "=", workspaceId)
         .limit(1)
@@ -124,7 +118,6 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
       return Boolean(row);
     },
     deleteRepository: async (workspaceId, repositoryId) => {
-      if (!hasDatabase(env)) return false;
       const row = await db()
         .selectFrom("github_repositories as r")
         .innerJoin("github_integrations as i", "i.id", "r.github_integration_id")
@@ -137,7 +130,6 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
       return true;
     },
     linkProjectRepository: async (workspaceId, projectId, repositoryUrl, now) => {
-      if (!hasDatabase(env)) return;
       await db()
         .updateTable("projects")
         .set({ github_repository_url: repositoryUrl, updated_at: sqlTimestamp(now) })
@@ -146,7 +138,6 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
         .execute();
     },
     findWebhook: async (workspaceId) => {
-      if (!hasDatabase(env)) return null;
       const rows = await db()
         .selectFrom("github_integrations")
         .select(["id", "webhook_secret_nonce", "webhook_secret_created_at"])
@@ -159,7 +150,6 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
       return { integrationId: row.id, nonce: row.webhook_secret_nonce, createdAt: row.webhook_secret_created_at };
     },
     saveWebhookNonce: async (integrationId, nonce, createdAt) => {
-      if (!hasDatabase(env)) throw new Error("database_required");
       await db()
         .updateTable("github_integrations")
         .set({ webhook_secret_nonce: nonce, webhook_secret_created_at: createdAt, updated_at: sqlTimestamp(createdAt) })
@@ -190,7 +180,7 @@ export async function findGitHubWebhookTarget(
   env: Env,
   integrationId: string,
 ): Promise<{ workspaceId: string; secret: string } | null> {
-  if (!hasDatabase(env) || !env.GITHUB_WEBHOOK_SECRET) return null;
+  if (!env.GITHUB_WEBHOOK_SECRET) return null;
   const row = await database(env)
     .db.selectFrom("github_integrations")
     .select(["workspace_id", "webhook_secret_nonce"])
@@ -236,7 +226,7 @@ export async function findProjectIdForGitHubRepository(
   workspaceId?: string | null,
 ): Promise<string | null> {
   const [owner, name] = repositoryFullName.split("/");
-  if (!hasDatabase(env) || !owner || !name) return null;
+  if (!owner || !name) return null;
   let query = linkedRepositories(env, owner, name);
   if (workspaceId) query = query.where("i.workspace_id", "=", workspaceId);
   const row = await query.orderBy("r.updated_at", "desc").orderBy("r.id", "desc").limit(1).executeTakeFirst();

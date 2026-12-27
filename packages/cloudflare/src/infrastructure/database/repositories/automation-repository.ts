@@ -12,7 +12,7 @@ import type {
 } from "@projectflare/core/ports/automation";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { sql as sqlQuery } from "kysely";
-import { database, hasDatabase, sqlList, sqlRowChunks, sqlTimestamp } from "../database";
+import { database, sqlList, sqlRowChunks, sqlTimestamp } from "../database";
 import { openTaskCondition } from "../open-task";
 import type { Env } from "../../cloudflare/env";
 
@@ -54,7 +54,6 @@ type RuleSnapshotRow = Omit<RuleRow, "id" | "project_id"> & { updated_at: string
  */
 export function createD1AutomationRepository(env: Env): AutomationRepository {
   const db = () => {
-    if (!hasDatabase(env)) throw new Error("database_required");
     return database(env).db;
   };
   const ruleColumns = [
@@ -83,7 +82,6 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
       .where((eb) => eb.or([eb("lease_expires_at", "is", null), eb("lease_expires_at", "<", now)]));
   return {
     async hasEnabledRules(projectId: string) {
-      if (!hasDatabase(env)) return false;
       return Boolean(
         await db()
           .selectFrom("automation_rules")
@@ -316,7 +314,6 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
     },
     /** Budgets are only needed while a chain runs: the cron deletes those older than this. */
     async deleteBudgetsBefore(before: Date) {
-      if (!hasDatabase(env)) return;
       await db().deleteFrom("automation_budgets").where("created_at", "<", before.toISOString()).execute();
     },
     /** Every stalled run (running, lease run out), oldest first, with what the core decides on. */

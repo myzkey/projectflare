@@ -1,6 +1,6 @@
 import type { TaskCategory } from "@projectflare/core/domain/task-category";
 import type { TaskCategoryRepository, TaskCategoryUseCasePorts } from "@projectflare/core/ports/task-categories";
-import { database, hasDatabase, sqlTimestamp } from "../database";
+import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 
@@ -15,7 +15,6 @@ export function createTaskCategoryUseCasePorts(env: Env): TaskCategoryUseCasePor
 export function createD1TaskCategoryRepository(env: Env): TaskCategoryRepository {
   return {
     async list(projectId) {
-      if (!hasDatabase(env)) return [];
       const rows = await database(env)
         .db.selectFrom("task_categories as c")
         .leftJoin("tasks as t", "t.category_id", "c.id")
@@ -35,7 +34,6 @@ export function createD1TaskCategoryRepository(env: Env): TaskCategoryRepository
       return rows.map((row) => ({ ...row, task_count: Number(row.task_count ?? 0) })) as TaskCategory[];
     },
     async create(category) {
-      if (!hasDatabase(env)) return;
       await database(env)
         .db.insertInto("task_categories")
         .values({
@@ -49,7 +47,6 @@ export function createD1TaskCategoryRepository(env: Env): TaskCategoryRepository
         .execute();
     },
     async update(categoryId, patch) {
-      if (!hasDatabase(env)) return;
       await database(env)
         .db.updateTable("task_categories")
         .set({ name: patch.name, color: patch.color, updated_at: sqlTimestamp(patch.updated_at) })
@@ -57,7 +54,6 @@ export function createD1TaskCategoryRepository(env: Env): TaskCategoryRepository
         .execute();
     },
     async deleteAndDetachTasksAndTemplates(categoryId) {
-      if (!hasDatabase(env)) return;
       const { db, batch } = database(env);
       await batch([
         db.updateTable("tasks").set({ category_id: null }).where("category_id", "=", categoryId),

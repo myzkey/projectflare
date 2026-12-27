@@ -2,17 +2,18 @@ import { authenticateTokenCallerUseCase } from "@projectflare/core/application/u
 import { tokenRestrictionOf } from "@projectflare/core/domain/api-token";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { handleMcpMessage, projectFlareMcpTools, rpcError, rpcErrors } from "@projectflare/core/mcp-api";
-import { createApiTokenUseCasePorts } from "../../infrastructure/database/repositories/api-token-repository";
-import { createD1AuditLog } from "../../infrastructure/database/repositories/audit-log-repository";
-import { createD1UserRepository } from "../../infrastructure/database/repositories/user-repository";
+import {
+  createApiTokenUseCasePorts,
+  createD1AuditLog,
+  createUserUseCasePorts,
+  instanceStatePorts,
+} from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import { createRequestAccess } from "../http/access-control";
 import { callerAddress, limitRate } from "../http/request-guards";
 import { bodyCutOff } from "../http/request-limits";
 import { auditRefusedWrite, executeMcpTool } from "./mcp-executor";
-import { hasDatabase } from "../../infrastructure/database/database";
-import { instanceStatePorts } from "../../infrastructure/database/repositories/instance-settings-repository";
 import { instanceWritableUseCase } from "@projectflare/core/application/usecases/manage-instance";
 
 const jsonHeaders = {
@@ -47,7 +48,10 @@ export async function handleMcpRequest(request: Request, env: Env): Promise<Resp
   if (accept && !/application\/json|\*\/\*|text\/event-stream/i.test(accept)) {
     return reply(406, rpcError(null, rpcErrors.invalidRequest, "Accept must include application/json"));
   }
-  if (!hasDatabase(env)) return reply(503, rpcError(null, rpcErrors.internal, "database_required"));
+  // Tokens are kept in the database: the demo (no database) has none, so no MCP.
+  const ports = createApiTokenUseCasePorts(env);
+  const users = createUserUseCasePorts(env);
+  if (!ports || !users) return reply(503, rpcError(null, rpcErrors.internal, "database_required"));
 
   try {
     // Before the token is looked up, so guessing tokens is limited too.
@@ -57,13 +61,12 @@ export async function handleMcpRequest(request: Request, env: Env): Promise<Resp
     return reply(error.status, rpcError(null, rpcErrors.invalidRequest, error.code), { "retry-after": "60" });
   }
 
-  const ports = createApiTokenUseCasePorts(env);
   let user: AccessUser;
   let restriction;
   try {
     const caller = await authenticateTokenCallerUseCase(bearer(request), {
       ...ports,
-      users: createD1UserRepository(env),
+      users: users.users,
     });
     const token = caller.token;
     user = { ...caller.user, group: null };

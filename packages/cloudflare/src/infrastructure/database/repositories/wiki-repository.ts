@@ -11,7 +11,7 @@ import {
 } from "@projectflare/core/domain/wiki";
 import type { WikiPageUpdatePatch, WikiRepository, WikiUseCasePorts } from "@projectflare/core/ports/wiki";
 import { sql as sqlQuery } from "kysely";
-import { database, hasDatabase, sqlTimestamp } from "../database";
+import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 
@@ -81,7 +81,6 @@ export function createD1WikiRepository(env: Env): WikiRepository {
 
   return {
     listPages: async (projectId) => {
-      if (!hasDatabase(env)) return [];
       return (await sql()
         .db.selectFrom("wiki_pages")
         .select(pageColumns)
@@ -92,7 +91,6 @@ export function createD1WikiRepository(env: Env): WikiRepository {
         .execute()) as WikiPage[];
     },
     listPageSummaries: async (projectId) => {
-      if (!hasDatabase(env)) return [];
       return (await sql()
         .db.selectFrom("wiki_pages")
         .select(summaryColumns)
@@ -103,7 +101,6 @@ export function createD1WikiRepository(env: Env): WikiRepository {
         .execute()) as WikiPageSummary[];
     },
     listPagePlaces: async (projectId) => {
-      if (!hasDatabase(env)) return [];
       return (await sql()
         .db.selectFrom("wiki_pages")
         .select(["id", "parent_page_id", "position"])
@@ -114,7 +111,6 @@ export function createD1WikiRepository(env: Env): WikiRepository {
         .execute()) as WikiPagePlace[];
     },
     searchPages: async (projectId, search) => {
-      if (!hasDatabase(env)) return [];
       const { dialect } = sql();
       // The text in lower case as `containsPattern` compares it (A–Z only, on both databases).
       const folded = (column: "title" | "body_markdown") =>
@@ -151,7 +147,6 @@ export function createD1WikiRepository(env: Env): WikiRepository {
         .execute()) as WikiSearchResult[];
     },
     findPage: async (pageId) => {
-      if (!hasDatabase(env)) return null;
       return ((await sql()
         .db.selectFrom("wiki_pages")
         .select(pageColumns)
@@ -159,7 +154,7 @@ export function createD1WikiRepository(env: Env): WikiRepository {
         .executeTakeFirst()) ?? null) as WikiPage | null;
     },
     takenSlugs: async (projectId, slugs, exceptPageId) => {
-      if (!hasDatabase(env) || !slugs.length) return [];
+      if (!slugs.length) return [];
       let query = sql()
         .db.selectFrom("wiki_pages")
         .select("slug")
@@ -169,7 +164,6 @@ export function createD1WikiRepository(env: Env): WikiRepository {
       return (await query.execute()).map((row) => row.slug);
     },
     createPage: async (page, revision) => {
-      if (!hasDatabase(env)) return;
       const { db, batch } = sql();
       await batch([
         db.insertInto("wiki_pages").values({
@@ -197,7 +191,7 @@ export function createD1WikiRepository(env: Env): WikiRepository {
       ]);
     },
     arrangePages: async (pages) => {
-      if (!hasDatabase(env) || !pages.length) return;
+      if (!pages.length) return;
       const { db, batch } = sql();
       await batch(
         pages.map((page) =>
@@ -209,7 +203,6 @@ export function createD1WikiRepository(env: Env): WikiRepository {
       );
     },
     updatePage: async (pageId, patch: WikiPageUpdatePatch, revision, baseRevision) => {
-      if (!hasDatabase(env)) return true;
       const { db, batch, dialect } = sql();
       // The update only applies to the revision the edit started from; the revision row is written only if it did.
       const update = (trx: typeof db) =>
@@ -259,7 +252,6 @@ export function createD1WikiRepository(env: Env): WikiRepository {
       return Number(updated?.numAffectedRows ?? 0) === 1;
     },
     findRevision: async (pageId, revisionId) => {
-      if (!hasDatabase(env)) return null;
       return ((await revisions()
         .select("r.body_markdown")
         .where("r.wiki_page_id", "=", pageId)
@@ -267,7 +259,6 @@ export function createD1WikiRepository(env: Env): WikiRepository {
         .executeTakeFirst()) ?? null) as WikiRevision | null;
     },
     listRevisions: async (pageId, limit) => {
-      if (!hasDatabase(env)) return [];
       return (await revisions()
         .where("r.wiki_page_id", "=", pageId)
         .orderBy("r.revision_number", "desc")

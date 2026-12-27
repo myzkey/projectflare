@@ -15,7 +15,7 @@ import {
   updateWorkspaceUseCase,
   getWorkspaceMemberUseCase,
 } from "@projectflare/core/application/usecases/manage-members";
-import { createMemberUseCasePorts } from "../../infrastructure/database/repositories/member-repository";
+import { createMemberUseCasePorts } from "../../infrastructure/adapters";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
 import { readJsonObject } from "./request-body";

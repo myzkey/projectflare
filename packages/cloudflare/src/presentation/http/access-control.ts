@@ -6,25 +6,16 @@ import {
 import type { AccessOperation } from "@projectflare/core/domain/access-policy";
 import type { TokenRestriction } from "@projectflare/core/domain/api-token";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import { createD1MemberRepository } from "../../infrastructure/database/repositories/member-repository";
+import { createAccessFacts } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { type AccessUser, bootstrapWorkspaceId } from "../../infrastructure/cloudflare/identity/access-user";
-import { hasDatabase } from "../../infrastructure/database/database";
 
 /** What the signed-in user may do (core's RequestAccess). Every /api route checks it before doing anything. */
 export type RequestAccess = CoreRequestAccess<AccessUser>;
 
 export function createRequestAccess(env: Env, user: AccessUser, token: TokenRestriction | null = null): RequestAccess {
-  const access = createCoreRequestAccess(user, token, { members: createD1MemberRepository(env) });
-  if (hasDatabase(env)) return access;
-  // Demo data (no D1) has projects that are not in the database: everything is open there.
-  return {
-    ...access,
-    requireProject: async () => "admin",
-    requireResource: async () => {},
-    visibleProjects: async (projects) => projects,
-    isAdminSomewhere: async () => !token,
-  };
+  // The demo's facts (no database) open everything to everyone: see demoAccessFacts.
+  return createCoreRequestAccess(user, token, { members: createAccessFacts(env) });
 }
 
 /** Who may do what is core's (accessRequirements): the installation's organization is this deployment's. */

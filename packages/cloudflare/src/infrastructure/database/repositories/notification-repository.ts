@@ -5,7 +5,7 @@ import type {
   NotificationUseCasePorts,
   ProjectNotificationInput,
 } from "@projectflare/core/ports/notifications";
-import { database, hasDatabase, sqlTimestamp } from "../database";
+import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createNotificationDelivery } from "../../cloudflare/notifications/delivery";
 import { systemClock } from "../../clock";
@@ -25,8 +25,6 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
   const db = () => database(env).db;
   return {
     listChannels: async (projectId) => {
-      if (!hasDatabase(env)) return [];
-
       return (await db()
         .selectFrom("notification_channels")
         .selectAll()
@@ -36,8 +34,6 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
         .execute()) as NotificationChannel[];
     },
     createChannel: async (channel) => {
-      if (!hasDatabase(env)) return;
-
       await db()
         .insertInto("notification_channels")
         .values({
@@ -53,7 +49,6 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
         .execute();
     },
     deleteChannel: async (projectId, id) => {
-      if (!hasDatabase(env)) return false;
       const deleted = await database(env)
         .db.deleteFrom("notification_channels")
         .where("id", "=", id)
@@ -63,8 +58,6 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
       return deleted.length > 0;
     },
     listNotifications: async (projectId, limit, before) => {
-      if (!hasDatabase(env)) return [];
-
       let query = db().selectFrom("notifications").selectAll().where("project_id", "=", projectId);
       // Keyset paging: only notifications older than the cursor (ties on created_at broken by id).
       if (before?.createdAt != null) {
@@ -76,8 +69,6 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
       return (await query.orderBy("created_at", "desc").orderBy("id", "desc").limit(limit).execute()) as Notification[];
     },
     createNotification: async (notification) => {
-      if (!hasDatabase(env)) return;
-
       await db()
         .insertInto("notifications")
         .values({

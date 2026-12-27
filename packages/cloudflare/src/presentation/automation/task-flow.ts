@@ -10,32 +10,29 @@ import type {
   TaskFlowPorts,
   TaskFollowUpPorts,
 } from "@projectflare/core/ports/task-flow";
-import { createPluginCatalog, createPluginRuntime } from "../../infrastructure/cloudflare/plugins/builtin";
+import { createPluginCatalog } from "../../infrastructure/cloudflare/plugins/builtin";
 import { postToUserUrl } from "../../infrastructure/cloudflare/outbound";
 import type { Env } from "../../infrastructure/cloudflare/env";
-import { hasDatabase } from "../../infrastructure/database/database";
-import { createD1AutomationRepository } from "../../infrastructure/database/repositories/automation-repository";
+import type { TaskChangedPayload } from "../../infrastructure/database/repositories/outbox-repository";
 import {
+  createCommentNotifyPorts,
+  createD1AutomationRepository,
   createInboxFollowUpPorts,
-  createInboxUseCasePorts,
-} from "../../infrastructure/database/repositories/inbox-repository";
-import { createD1MemberRepository } from "../../infrastructure/database/repositories/member-repository";
-import { createNotificationUseCasePorts } from "../../infrastructure/database/repositories/notification-repository";
-import {
+  createMemberRepository,
+  createNotificationUseCasePorts,
   createOutboxRepository,
-  type TaskChangedPayload,
-} from "../../infrastructure/database/repositories/outbox-repository";
-import { createPluginRepository } from "../../infrastructure/database/repositories/plugin-repository";
-import { createTaskCollaborationUseCasePorts } from "../../infrastructure/database/repositories/task-collaboration-repository";
-import { createProjectScopeRepository } from "../../infrastructure/database/repositories/project-repository";
-import { createTaskReferencePorts } from "../../infrastructure/database/repositories/task-metadata";
-import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
+  createPluginRepository,
+  createPluginRuntime,
+  createProjectScopeRepository,
+  createTaskCollaborationUseCasePorts,
+  createTaskReferencePorts,
+  createTaskUseCasePorts,
+} from "../../infrastructure/adapters";
 
 export function taskFlowPorts(env: Env): TaskFlowPorts {
   return {
     ...createTaskUseCasePorts(env),
-    // Demo mode (no database) has no members to check against.
-    members: hasDatabase(env) ? createD1MemberRepository(env) : null,
+    members: createMemberRepository(env),
     references: createTaskReferencePorts(env),
     followUps: { request: (events) => dispatchOutbox(env, createOutboxRepository(env).idOf(events)) },
   };
@@ -44,9 +41,7 @@ export function taskFlowPorts(env: Env): TaskFlowPorts {
 export function commentFlowPorts(env: Env): CommentFlowPorts {
   return {
     ...createTaskCollaborationUseCasePorts(env),
-    notify: hasDatabase(env)
-      ? { inbox: createInboxUseCasePorts(env), project: createNotificationUseCasePorts(env) }
-      : null,
+    notify: createCommentNotifyPorts(env),
     log: { error: (error) => console.error(error) },
   };
 }
@@ -81,7 +76,8 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
  * and a row that could not be sent or done is tried again by the cron.
  */
 export async function dispatchOutbox(env: Env, id: string | null): Promise<void> {
-  if (!id || !hasDatabase(env)) return;
+  // No id: nothing was recorded (no events, or the demo, which records nothing).
+  if (!id) return;
   const outbox = createOutboxRepository(env);
   try {
     if (env.PROJECTFLARE_QUEUE) {
@@ -120,7 +116,6 @@ export async function processOutbox(env: Env, id: string): Promise<void> {
 
 /** Sends again the rows not sent (or not done, without a queue) when due, and deletes those done a week ago. */
 export async function redeliverOutbox(env: Env, now = new Date(), limit = 100) {
-  if (!hasDatabase(env)) return;
   const outbox = createOutboxRepository(env);
   for (const id of await outbox.listDue(now, limit)) await dispatchOutbox(env, id);
   await outbox.deleteProcessedBefore(new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000));

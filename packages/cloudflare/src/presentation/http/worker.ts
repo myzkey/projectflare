@@ -76,26 +76,31 @@ import { recurrenceRoutes } from "./recurrence-routes";
 import { importRoutes } from "./import-routes";
 import { backupRoute, isBackupPath } from "./backup-routes";
 import { controlPlaneInstanceRoute, instanceRoutes } from "./instance-routes";
-import { instanceStatePorts } from "../../infrastructure/database/repositories/instance-settings-repository";
 import { historyRoutes } from "./history-routes";
 import { inboxRoutes } from "./inbox-routes";
-import { createAttachmentUseCasePorts } from "../../infrastructure/database/repositories/attachment-repository";
-import { createGenericWebhookPorts } from "../../infrastructure/database/repositories/generic-webhook-adapter";
 import {
+  createAttachmentUseCasePorts,
+  createGenericWebhookPorts,
   createGitHubLinkedProjectRepository,
+  createGitHubRepositoryReadPorts,
   createGitHubRepositoryUseCasePorts,
+  createGitHubSyncPorts,
+  createGitHubWebhookSecretPorts,
   createGitHubWebhookTargetRepository,
-} from "../../infrastructure/database/repositories/github-repository";
-import { createGitHubSyncPorts } from "../../infrastructure/database/repositories/github-sync-adapter";
-import { createNotificationUseCasePorts } from "../../infrastructure/database/repositories/notification-repository";
-import { createProjectUseCasePorts } from "../../infrastructure/database/repositories/project-repository";
-import { createQueueFailureRepository } from "../../infrastructure/database/repositories/queue-failure-repository";
-import { createWebhookEventRepository } from "../../infrastructure/database/repositories/webhook-event-repository";
+  createNotificationUseCasePorts,
+  createProjectReadPorts,
+  createProjectUseCasePorts,
+  createQueueFailureRepository,
+  createTaskUseCasePorts,
+  createUserUseCasePorts,
+  createWebhookEndpointReadPorts,
+  createWebhookEndpointUseCasePorts,
+  createWebhookEventRepository,
+  instanceStatePorts,
+  refuseDemoOnDeployedWorker,
+} from "../../infrastructure/adapters";
 import { processOutbox, redeliverOutbox } from "../automation/task-flow";
 import { systemClock } from "../../infrastructure/clock";
-import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
-import { createUserUseCasePorts } from "../../infrastructure/database/repositories/user-repository";
-import { createWebhookEndpointUseCasePorts } from "../../infrastructure/database/repositories/webhook-endpoint-repository";
 import { type Env, isDevelopmentMode, isManagedMode } from "../../infrastructure/cloudflare/env";
 import { type AccessUser, getOrCreateAccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import {
@@ -112,9 +117,8 @@ import {
   matchApiRoute,
   type RequestAccess,
 } from "./access-control";
-import { callerAddress, limitRate, refuseCrossSite, requireContentType } from "./request-guards";
+import { callerAddress, limitRate, refuseCrossSite, requireContentType, requireStored } from "./request-guards";
 import type { RouteHandler, RouteHandlers } from "./api-route";
-import { demoGitHubRepositories, demoWebhookEndpoints, demoWorkspaces } from "./demo-data";
 import {
   createPluginPorts,
   createTask,
@@ -175,7 +179,7 @@ import { systemUpdateRoutes } from "./system-update-routes";
 import { htmlResponse, json, jsonError } from "./responses";
 import { withAudit } from "./route-audit";
 import { bodyCutOff, maxBodyBytes, withLimitedBody } from "./request-limits";
-import { hasDatabase, withDatabase } from "../../infrastructure/database/database";
+import { withDatabase } from "../../infrastructure/database/database";
 import { readJsonObject, readOptionalJsonObject } from "./request-body";
 
 export default {
@@ -316,7 +320,7 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
     refuseCrossSite(request);
     const user = await getOrCreateAccessUser(request, env);
     await limitRate(request, env, `user:${user.id}`);
-    requireDatabaseWhenDeployed(env);
+    refuseDemoOnDeployedWorker(env);
     const access = createRequestAccess(env, user);
     const matched = matchApiRoute(request.method, path);
     if (!matched) throw new ApplicationError("not_found", 404);
@@ -372,11 +376,6 @@ function instanceOperationOf(method: string, route: ApiRoute): InstanceOperation
   return namedOperations[route] ?? "write";
 }
 
-/** A deployed Worker without its database (a lost binding) is broken, not a demo: it would drop what is saved. */
-function requireDatabaseWhenDeployed(env: Env) {
-  if (!hasDatabase(env) && !isDevelopmentMode(env)) throw new ApplicationError("database_required", 503);
-}
-
 /** Organizations, projects, tasks, wiki pages, attachments, notifications, plugins and GitHub. */
 export const coreRoutes = {
   "GET /api/me": async ({ env, access }) => json(await getMe(env, access)),
@@ -427,9 +426,10 @@ export const coreRoutes = {
       withWebhookUrl(await getGitHubWebhookUseCase(params.workspaceId, createGitHubRepositoryUseCasePorts(env)), url),
     ),
   "POST /api/workspaces/:workspaceId/github/webhook": async ({ env, params, url }) => {
-    requireDatabaseWhenDeployed(env);
-    if (!hasDatabase(env)) throw new ApplicationError("database_required", 503);
-    const created = await rotateGitHubWebhookSecretUseCase(params.workspaceId, createGitHubRepositoryUseCasePorts(env));
+    refuseDemoOnDeployedWorker(env);
+    // The demo stores no webhook secret (503).
+    const ports = requireStored(createGitHubWebhookSecretPorts(env));
+    const created = await rotateGitHubWebhookSecretUseCase(params.workspaceId, ports);
     return json(withWebhookUrl(created, url), 201);
   },
   "GET /api/projects/:projectId/github/events": async ({ env, params }) =>
@@ -730,8 +730,7 @@ function restContext(access: RequestAccess) {
 
 /** The organizations the user belongs to, each with the user's role there (my_role). */
 async function listWorkspaces(env: Env, access: RequestAccess) {
-  if (!hasDatabase(env)) return demoWorkspaces().map((workspace) => ({ ...workspace, my_role: "owner" as const }));
-  return listWorkspacesUseCase(access, createProjectUseCasePorts(env));
+  return listWorkspacesUseCase(access, createProjectReadPorts(env));
 }
 
 async function createWorkspace(request: Request, env: Env, user: AccessUser) {
@@ -793,12 +792,9 @@ async function getMe(env: Env, access: RequestAccess) {
 
 /** Changes the signed-in user's own profile (only the name: the email belongs to Cloudflare Access). */
 async function updateMe(request: Request, env: Env, access: RequestAccess) {
-  if (!hasDatabase(env)) throw new ApplicationError("database_required", 503);
-  const { name } = await updateProfileUseCase(
-    access.user.id,
-    await readJsonObject<{ name?: unknown }>(request),
-    createUserUseCasePorts(env),
-  );
+  // The demo keeps no users (503).
+  const ports = requireStored(createUserUseCasePorts(env));
+  const { name } = await updateProfileUseCase(access.user.id, await readJsonObject<{ name?: unknown }>(request), ports);
   access.user.name = name;
 }
 
@@ -863,13 +859,7 @@ function withWebhookUrl<T extends { path: string | null }>(webhook: T, url: URL)
 
 /** The organization's repositories, but those linked to a project only to people who can open the project. */
 async function listGitHubRepositories(env: Env, access: RequestAccess, workspaceId: string) {
-  const repositories = await listGitHubRepositoriesUseCase(
-    workspaceId,
-    access,
-    createGitHubRepositoryUseCasePorts(env),
-  );
-  if (!hasDatabase(env)) return demoGitHubRepositories(workspaceId);
-  return repositories;
+  return listGitHubRepositoriesUseCase(workspaceId, access, createGitHubRepositoryReadPorts(env));
 }
 
 async function createGitHubRepository(request: Request, env: Env, workspaceId: string) {
@@ -887,8 +877,7 @@ async function createGitHubRepository(request: Request, env: Env, workspaceId: s
 }
 
 async function listWebhookEndpoints(env: Env, projectId: string) {
-  const endpoints = await listWebhookEndpointsUseCase(projectId, createWebhookEndpointUseCasePorts(env));
-  return hasDatabase(env) ? endpoints : demoWebhookEndpoints(projectId);
+  return listWebhookEndpointsUseCase(projectId, createWebhookEndpointReadPorts(env));
 }
 
 async function createWebhookEndpoint(request: Request, env: Env, projectId: string) {
@@ -1050,7 +1039,7 @@ async function handleGitHubWebhook(request: Request, env: Env, integrationId?: s
     return jsonError("github_webhook_secret_not_configured", 503);
   }
 
-  requireDatabaseWhenDeployed(env);
+  refuseDemoOnDeployedWorker(env);
   let payload: GitHubWebhookPayload;
   try {
     payload = JSON.parse(rawBody) as GitHubWebhookPayload;

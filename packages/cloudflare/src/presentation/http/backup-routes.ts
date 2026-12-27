@@ -6,8 +6,7 @@
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { hasProvisioningSecret } from "../../infrastructure/cloudflare/identity/managed-user";
-import { createBackupRepository } from "../../infrastructure/database/repositories/backup-repository";
-import { instanceStatePorts } from "../../infrastructure/database/repositories/instance-settings-repository";
+import { createBackupRepository, instanceStatePorts } from "../../infrastructure/adapters";
 import { requireBackupConsistentUseCase } from "@projectflare/core/application/usecases/manage-instance";
 import { callerAddress, limitRate } from "./request-guards";
 import { readJsonObject } from "./request-body";
