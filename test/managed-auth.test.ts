@@ -338,6 +338,34 @@ describe.each(testDialects)("managed mode on %s", (dialect) => {
     expect(await db.all("SELECT accepted_at FROM workspace_invitations WHERE accepted_at IS NULL")).toEqual([]);
   });
 
+  it("cuts a provider's long name to 80 characters, and uses the email's local part for an invalid one", async () => {
+    await provision(owner);
+    const long = `${"名".repeat(79)}😀 and more`;
+    const cut = await asUser("/api/me", await tokenOf("long-sub", "long@example.com", { name: long }));
+    expect(cut.status).toBe(200);
+    // 79 characters and the emoji would be 81 UTF-16 units: cut before it, never halving it.
+    await expect(cut.json()).resolves.toMatchObject({ name: "名".repeat(79) });
+    expect(await db.get("SELECT name FROM users WHERE email = 'long@example.com'")).toEqual({ name: "名".repeat(79) });
+
+    const spaced = await asUser(
+      "/api/me",
+      await tokenOf("spaced-sub", "spaced@example.com", { name: ` Ada \n ${"x".repeat(100)}` }),
+    );
+    expect(spaced.status).toBe(200);
+    expect(await db.get("SELECT name FROM users WHERE email = 'spaced@example.com'")).toEqual({
+      name: `Ada ${"x".repeat(76)}`,
+    });
+
+    for (const [subject, email, name] of [
+      ["ctrl-sub", "ctrl@example.com", "Bad\u0000Name"],
+      ["blank-sub", "blank@example.com", "   "],
+    ]) {
+      const response = await asUser("/api/me", await tokenOf(subject, email, { name }));
+      expect(response.status).toBe(200);
+      expect(await db.get("SELECT name FROM users WHERE email = ?", email)).toEqual({ name: email.split("@")[0] });
+    }
+  });
+
   it("lets new people in without any role, joins them by invitation, and keeps the existing authorization", async () => {
     await provision(owner);
     const ownerToken = await tokenOf("owner-sub", "owner@example.com");

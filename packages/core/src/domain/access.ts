@@ -118,3 +118,25 @@ export function parsePersonName(value: unknown, field = "name"): Name {
   const codes = { type: code, invalid: code, tooLong: code, required: code };
   return parseName(value.replace(/\s+/g, " "), { field, max: personNameMaxLength, codes });
 }
+
+/** `value` as a person's name with a longer one cut to `personNameMaxLength` (never halving a character); or null. */
+function cutPersonName(value: string | null | undefined): Name | null {
+  if (!value) return null;
+  let name = value.replace(/\s+/g, " ").trim().slice(0, personNameMaxLength);
+  if (/[\uD800-\uDBFF]$/.test(name)) name = name.slice(0, -1);
+  try {
+    return parsePersonName(name);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The name a person signing in gets from their identity (an identity provider's ID token, Cloudflare Access): a
+ * person's name (parsePersonName), never a refusal, since the person cannot change what the provider sends. A name
+ * longer than `personNameMaxLength` is cut to it; one that is no valid name (blank, control characters, broken text)
+ * gives way to `fallback` (the email's local part), made the same way; "" when neither is one.
+ */
+export function personNameFromIdentity(value: string | null | undefined, fallback: string): Name | "" {
+  return cutPersonName(value) ?? cutPersonName(fallback) ?? "";
+}

@@ -1,4 +1,6 @@
 import { notificationLimits } from "../domain/notification";
+import { taskDescriptionExcerptLength } from "../domain/task-input";
+import { searchLimits } from "../domain/task-query";
 
 /**
  * The tools ProjectFlare exposes to AI agents over Remote MCP (see ../../../cloudflare/src/presentation/mcp).
@@ -41,8 +43,7 @@ export const projectFlareMcpTools: McpToolDescriptor[] = [
   {
     name: "projectflare.tasks.list",
     title: "Search tasks",
-    description:
-      "List or search a project's tasks. Filters combine with AND; `query` matches the title and description (A-Z ignore case). When `hasMore` is true, pass `nextCursor` as `cursor` for the next page.",
+    description: `List or search a project's tasks. Filters combine with AND; \`query\` matches the title and description (A-Z ignore case). Each task carries the first ${taskDescriptionExcerptLength} characters of its description as \`description_excerpt\` (\`description\` is null): get the whole one with projectflare.tasks.get. At most \`limit\` tasks (default ${searchLimits.default}, at most ${searchLimits.max}): when \`hasMore\` is true, pass \`nextCursor\` as \`cursor\` for the next page.`,
     access: "read",
     requiredCapabilities: ["tasks:read"],
     inputSchema: object(
@@ -61,7 +62,7 @@ export const projectFlareMcpTools: McpToolDescriptor[] = [
   {
     name: "projectflare.tasks.get",
     title: "Get a task",
-    description: "Get one task by id.",
+    description: "Get one task by id, with its whole description.",
     access: "read",
     requiredCapabilities: ["tasks:read"],
     inputSchema: object({ taskId: id }, ["taskId"]),

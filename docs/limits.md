@@ -22,7 +22,7 @@ offering (its control plane), outside this repository.
 | Task dependencies                        | 5,000 a project (409 `dependency_limit_reached`); none that closes a loop (400 `dependency_cycle`)                    | ProjectFlare (`manage-task-collaboration.ts`), always                   |
 | Attachment filename                      | 255 characters; a longer one is cut, keeping its extension                                                            | ProjectFlare (`domain/attachment.ts`), always                           |
 | Generic webhook events                   | see **Generic webhooks** below                                                                                        | ProjectFlare (`domain/webhook.ts`), always                              |
-| Wiki pages and their revisions           | see **Wiki** below                                                                                                    | ProjectFlare (`domain/wiki.ts`), always                                 |
+| Wiki pages and their revisions           | 10,000 pages a project (409 `wiki_page_limit_reached`); revisions: see **Wiki** below                                 | ProjectFlare (`domain/wiki.ts`), always                                 |
 | CSV import                               | 5,000 rows a file, 100 a request                                                                                      | ProjectFlare (`domain/task-import.ts`), always                          |
 | Automation rules and their runs          | **automation limits** below (409 `automation_limit_reached`; runs skipped)                                            | ProjectFlare (`domain/automation.ts`), always                           |
 | Notifications                            | title 200, body 10,000 characters, trimmed, neither blank (REST, MCP, automations alike)                              | ProjectFlare (`domain/notification.ts`), always                         |
@@ -30,7 +30,7 @@ offering (its control plane), outside this repository.
 | Comments                                 | 100,000 characters, not blank: written here, through the API or MCP, or synced from GitHub                            | ProjectFlare (`domain/task-collaboration.ts`), always                   |
 | GitHub links and deliveries              | owner 39, repository 100 characters (GitHub's rules); event, delivery id and action 100 characters                    | ProjectFlare (`domain/github.ts`), always                               |
 | Plugin settings                          | 16,000 characters as JSON, only what the plugin's `settingsSchema` lists; strings 2,000 characters                    | ProjectFlare (`domain/plugin.ts`), always                               |
-| Emails, people's names                   | an email 254 characters (an invitation, the provisioned owner); a person's name 80                                    | ProjectFlare (`domain/values/text.ts`, `domain/access.ts`), always      |
+| Emails, people's names                   | an email 254 characters (an invitation, the provisioned owner); a person's name 80 (**sign-in names** below)          | ProjectFlare (`domain/values/text.ts`, `domain/access.ts`), always      |
 | Recurrences and the hourly cron          | **scheduled work** below (409 `recurrence_limit_reached`; per-pass caps)                                              | ProjectFlare (cron in `worker.ts`), always                              |
 | Organizations one person owns            | 50; see **Organizations** below (409 `workspace_limit_reached`)                                                       | ProjectFlare (`domain/project.ts`), always                              |
 | Requests per caller (API, MCP, webhooks) | the `RATE_LIMITER` binding's limit (429 `rate_limited`); none without the binding                                     | Cloudflare Rate Limiting, set in `wrangler.toml`                        |
@@ -64,6 +64,13 @@ Text that every task list repeats is bounded on every way in, so one editor cann
 - **Attachment filenames.** At most 255 characters, with control characters removed. A longer name is not refused:
   it is cut at the end of its name, keeping an extension of up to 15 characters (`a…a.png`).
 - The web forms hold their inputs to the same lengths (the tags field to room for the tags a task or template keeps).
+- **Sign-in names.** The name a new person gets from their identity (the `name` claim of a managed instance's ID
+  token, Cloudflare Access's name) is a person's name like any other (`personNameFromIdentity` in
+  `domain/access.ts`, applied by `sign-in.ts` on both ways in), but a sign-in is never refused for it: the person
+  cannot change what their provider sends. Runs of spaces become one, a name longer than 80 characters is cut to 80
+  (never halving a character), and a name that is not one (blank, control characters, broken text) gives way to the
+  email's local part (`ada` for `ada@example.com`), made the same way. Names already stored are not changed; the
+  profile page renames with the usual rule (400 `invalid_name` past 80).
 
 ## Statuses, templates, saved views and dependencies
 
@@ -120,7 +127,18 @@ only its newest revisions:
 - `GET /api/wiki/:pageId/revisions` lists at most the newest 50 revisions, newest first, without their bodies; a
   revision's body is read with `GET /api/wiki/:pageId/revisions/:revisionId`.
 - Creating, moving and re-parenting a page read only the project's page ids, parents and places, never the bodies.
-- The number of pages per project is not limited.
+- **At most 10,000 pages a project** (`maxWikiPagesPerProject` in `domain/wiki.ts`), as many as its tasks: the tree,
+  and every create and move, read all of a project's pages (without bodies), so this bounds what they cost. The
+  create use case checks it before it writes (REST and MCP alike; no other way in makes pages): past it the answer
+  is `409 { "error": "wiki_page_limit_reached", "limit": "wikiPagesPerProject", "max": 10000 }`. Pages are never
+  deleted, so another project makes room. A project that holds more from before (or from a restored backup) keeps
+  them; only new pages are refused, and saving an existing page never is. Two pages created at the same moment at
+  the limit may both pass (pages cannot be deleted, so there is no undo as for the instance limits).
+- **No list of pages carries their bodies.** `GET /api/projects/:projectId/wiki` gives each page without
+  `bodyMarkdown`, with or without `?fields=summary` (which the web app and older clients send; it is now the only
+  shape). A page's body comes with `GET /api/wiki/:pageId` (MCP `projectflare.wiki.get`); the MCP search
+  (`projectflare.wiki.list`) gives the first 200 characters as `excerpt`. Until this version, the list without
+  `fields` carried every page's body.
 - **Slugs.** A page's slug is made from its title (`wikiSlugFrom` in `domain/wiki.ts`): lower-case letters, digits and
   dashes, accents dropped, at most 94 characters, and `page` for a title with nothing a slug can keep (a Japanese
   title, say). A slug another page of the project has is numbered: `notes`, `notes-2`, `notes-3`. A slug sent on
@@ -139,7 +157,9 @@ make it run out of the Worker's memory:
   the first 200 characters of it as `descriptionExcerpt` (null when there is none). The whole description comes
   with the task on its own: `GET /api/tasks/:taskId` (anyone who can see the project; MCP
   `projectflare.tasks.get`). The app reads it when a task is opened or edited. The search (MCP
-  `projectflare.tasks.list`) still returns descriptions, a page of at most 200 tasks at a time.
+  `projectflare.tasks.list`) is the same: `description` null and the first 200 characters in
+  `description_excerpt`, a page of at most 200 tasks at a time (default 50); `query` still matches the whole
+  description. Until this version, the search returned whole descriptions.
 - **At most 10,000 tasks a project** (`maxTasksPerProject`). Every way of making a task (REST, MCP, generic
   webhooks, GitHub, CSV import, recurrences) is checked by the use case before it writes, and again by the
   repository's guard in the same transaction as the task (reported back to the use case as a refusal, not an

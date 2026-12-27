@@ -185,7 +185,7 @@ packages/cloudflare/src/presentation/http/worker.ts, presentation/actions.ts, mc
   `AttachmentOwner` gives `workspaceId` / `projectId`.
 - `wiki-mapper.ts` and `attachment-mapper.ts` are the only places that know these columns, for D1 and PostgreSQL
   alike; the revision a write records is numbered by the page's write (1, or the revision it started from + 1).
-  `presentation/wiki-presenter.ts` gives the JSON clients have always read: REST's pages (with or without bodies),
+  `presentation/wiki-presenter.ts` gives the JSON clients have always read: REST's pages (one with its body, lists without),
   revisions (the list without bodies, one revision with its body) and MCP's `projectflare.wiki.*` with their
   snake_case keys; `presentation/attachment-presenter.ts` gives the attachments REST lists and returns from an upload
   (with `url` and `markdown`). The demo's sample page, revision and in-memory attachments are entities. The project
@@ -276,10 +276,12 @@ packages/core/src/ports/task-flow.ts
 
 Lists and searches read what they show:
 
-- `GET /api/projects/:id/wiki?fields=summary` lists the pages without their bodies; the web app uses it for the
-  tree and reads the open page with `GET /api/wiki/:id`. Without `fields`, the list still carries the bodies.
+- `GET /api/projects/:id/wiki` lists the pages without their bodies (`?fields=summary`, which the web app sends for
+  the tree, gives the same); the open page is read with `GET /api/wiki/:id`. No repository method lists pages with
+  their bodies.
 - The MCP task and wiki searches filter, sort and page in SQL (`TaskRepository.search`, `WikiRepository.searchPages`,
-  terms in `core/domain/task-query.ts`), with a cursor on the list's own order. Text is compared in lower case for
+  terms in `core/domain/task-query.ts`), with a cursor on the list's own order, and return the first 200 characters
+  of each description or body, never the whole. Text is compared in lower case for
   A–Z only (`lower()` on D1, `lower(... COLLATE "C")` on PostgreSQL), so both databases give the same results.
 - The list across projects (my tasks, the roadmap, ⌘K) does not select descriptions.
 - The board, Gantt chart and roadmap still load every task of a project: they need all of them, and saved views
@@ -688,7 +690,7 @@ The work that follows a saved task change (automations, the new assignee's inbox
     - webhook endpoints: `parseWebhookEndpointInput` (`domain/webhook.ts`)
     - GitHub: `parseGitHubRepositoryRef` (owner, name, derived URL), `parseGitHubDelivery` (headers of a signed delivery), comments through `parseCommentBody` (`domain/task-collaboration.ts`), the rule of every comment
     - plugins: `parsePluginId`, `parseApprovedCapabilities`, `parsePluginSettings` (against the descriptor's `settingsSchema`) in `domain/plugin.ts`
-    - invitations `parseEmail`; a person's name (profile, provisioned owner) `parsePersonName` (`domain/access.ts`)
+    - invitations `parseEmail`; a person's name (profile, provisioned owner) `parsePersonName` (`domain/access.ts`); the name a sign-in's identity gives `personNameFromIdentity` (cut to 80, never refused)
   - Routes read only the transport (the JSON body, headers) and pass the values on as they came; they do not drop or coerce a value of the wrong type, so the use case answers it with 400.
   - The errors are 400 with the field: `invalid_task_field`, `invalid_field`, `invalid_text`, `value_too_long`, `invalid_url`, `invalid_priority`, `invalid_progress`, `invalid_date`, `due_before_start`.
 - **Value objects** (`core/src/domain/values/`, imported as `@projectflare/core/domain/values`): a request's value becomes one only through its parse function, which throws `400 { error, field }`. Each is a branded TypeScript type, so a port that takes one cannot be handed an unchecked string:

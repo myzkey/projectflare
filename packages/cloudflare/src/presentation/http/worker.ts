@@ -179,7 +179,6 @@ import {
   getTask,
   listWorkspaceTasks,
   projectTaskFigures,
-  listWikiPages,
   listWikiPageSummaries,
   listWikiRevisions,
   notifyProject,
@@ -518,13 +517,10 @@ export const coreRoutes = {
     json(await updateTaskStatus(request, env, params.projectId, params.statusId)),
   "GET /api/projects/:projectId/dependencies": async ({ env, params }) =>
     json(await listProjectDependencies(env, params.projectId)),
-  // `?fields=summary`: the pages without their bodies (the tree); a page's body comes with GET /api/wiki/:pageId.
-  "GET /api/projects/:projectId/wiki": async ({ env, params, request }) =>
-    json(
-      new URL(request.url).searchParams.get("fields") === "summary"
-        ? await listWikiPageSummaries(env, params.projectId)
-        : await listWikiPages(env, params.projectId),
-    ),
+  // The pages without their bodies (the tree), with or without `?fields=summary` (which older clients send); a
+  // page's body comes with GET /api/wiki/:pageId.
+  "GET /api/projects/:projectId/wiki": async ({ env, params }) =>
+    json(await listWikiPageSummaries(env, params.projectId)),
   "POST /api/projects/:projectId/wiki": async ({ request, env, access, params }) =>
     json(await createWikiPage(env, access.user, params.projectId, await readJsonObject(request)), 201),
   "GET /api/tasks/:taskId": async ({ env, params }) => json(await getTask(env, params.taskId)),

@@ -33,7 +33,6 @@ import {
   getWikiRevisionUseCase,
   restoreWikiRevisionUseCase,
   getWikiPageUseCase,
-  listWikiPagesUseCase,
   listWikiPageSummariesUseCase,
   listWikiRevisionsUseCase,
   moveWikiPageUseCase,
@@ -77,7 +76,6 @@ import {
 import { taskTimelineUseCase } from "@projectflare/core/application/usecases/task-history";
 import {
   presentWikiPage,
-  presentWikiPages,
   presentWikiPageSummaries,
   presentWikiRevision,
   presentWikiRevisionSummaries,
@@ -530,11 +528,7 @@ export async function createTaskComment(env: Env, user: AccessUser, taskId: stri
   );
 }
 
-export async function listWikiPages(env: Env, projectId: string) {
-  return presentWikiPages(await listWikiPagesUseCase(projectId, createWikiReadPorts(env)));
-}
-
-/** The pages without their bodies. */
+/** The project's pages without their bodies (every list of them: a page's body comes with getWikiPage). */
 export async function listWikiPageSummaries(env: Env, projectId: string) {
   return presentWikiPageSummaries(await listWikiPageSummariesUseCase(projectId, createWikiReadPorts(env)));
 }
