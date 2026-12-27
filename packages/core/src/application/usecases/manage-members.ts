@@ -122,7 +122,24 @@ export async function removeWorkspaceMemberUseCase(
     ownerCount: await ports.members.countOwners(workspaceId),
   });
   if (error) throw new ApplicationError(error, error === "last_owner" ? 409 : 403);
-  await ports.members.removeWorkspaceMember(workspaceId, userId);
+  await removeMembership(workspaceId, target, ports);
+}
+
+/**
+ * The signed-in person leaves the organization themselves, whatever their role, so nobody can keep them in one
+ * against their will. Only its last owner cannot: they make someone else owner first.
+ */
+export async function leaveWorkspaceUseCase(workspaceId: string, actor: Actor, ports: MemberUseCasePorts) {
+  const target = await ports.members.findWorkspaceMember(workspaceId, actor.id);
+  if (!target) throw new ApplicationError("member_not_found", 404);
+  if (target.role === "owner" && (await ports.members.countOwners(workspaceId)) <= 1) {
+    throw new ApplicationError("last_owner", 409);
+  }
+  await removeMembership(workspaceId, target, ports);
+}
+
+async function removeMembership(workspaceId: string, target: WorkspaceMember, ports: MemberUseCasePorts) {
+  await ports.members.removeWorkspaceMember(workspaceId, target.user_id);
   // An invitation still open for the same email would let them back in the next time they sign in.
   const now = ports.clock.now();
   for (const invitation of await ports.members.listOpenInvitationsForEmail(normalizeEmail(target.email), now)) {
@@ -244,7 +261,7 @@ export async function revokeInvitationUseCase(invitationId: string, actor: Actor
 }
 
 /**
- * What the invitation page shows. Signing in already accepts invitations for the user's email,
+ * What the invitation page shows. Signing in may already have accepted it (for someone in no organization yet),
  * so the invited person opening their own link sees it as joined rather than as used up.
  */
 export async function previewInvitationUseCase(
@@ -273,7 +290,9 @@ export async function acceptInvitationUseCase(
 }
 
 /**
- * Run when a user signs in: open invitations for their email are accepted, so following the email link is optional.
+ * Run when a user signs in. Someone who belongs to no organization yet joins the ones whose invitations are open
+ * for their email, so a newcomer need not follow the email link. Someone who already belongs to one is never added
+ * to another without saying so: they accept each invitation on its page (acceptInvitationUseCase).
  * The very first user of a fresh installation becomes the owner of the given organization; with `onlyEmail`, only
  * the person with that email does; with no `bootstrap` (managed mode, whose owner is provisioned), nobody does.
  * Returns what they joined just now.
@@ -285,7 +304,10 @@ export async function admitSignedInUserUseCase(
 ): Promise<{ workspaceId: string; invitationId: string | null; role: WorkspaceRole }[]> {
   const now = ports.clock.now();
   const joined = [];
-  for (const invitation of await ports.members.listOpenInvitationsForEmail(normalizeEmail(user.email), now)) {
+  const invitations = await ports.members.listOpenInvitationsForEmail(normalizeEmail(user.email), now);
+  // Looked up only when there is something to accept: this runs on every request.
+  const newcomer = invitations.length > 0 && (await ports.members.listUserWorkspaceRoles(user.id)).length === 0;
+  for (const invitation of newcomer ? invitations : []) {
     await joinByInvitation(invitation, user.id, ports);
     joined.push({ workspaceId: invitation.workspace_id, invitationId: invitation.id, role: invitation.role });
   }

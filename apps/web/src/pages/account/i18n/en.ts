@@ -11,4 +11,7 @@ export const accountEn = {
   organization: "Organization",
   projects: "Projects",
   open: "Open",
+  leave: "Leave",
+  leaveConfirm: "Leave {{name}}? You can no longer open its projects until someone invites you again.",
+  leaveLastOwner: "You are the organization's only owner. Make someone else an owner first.",
 } as const satisfies TranslationOf<typeof accountJa>;

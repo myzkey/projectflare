@@ -1,6 +1,6 @@
 import { checkDate, checkTextFields } from "../../domain/input-checks";
 import { ApplicationError } from "../../domain/errors";
-import { isProjectRole } from "../../domain/access";
+import { isProjectRole, type WorkspaceRole } from "../../domain/access";
 import {
   isProjectKey,
   isProjectSlug,
@@ -14,8 +14,12 @@ import {
 } from "../../domain/project";
 import type { ProjectMemberInput, ProjectUseCasePorts } from "../../ports/projects";
 
-export async function listWorkspacesUseCase(ports: ProjectUseCasePorts): Promise<Workspace[]> {
-  return ports.projects.listWorkspaces();
+/** The organizations the user belongs to, with their role in each (never the instance's other ones). */
+export async function listWorkspacesUseCase(
+  userId: string,
+  ports: ProjectUseCasePorts,
+): Promise<(Workspace & { my_role: WorkspaceRole })[]> {
+  return ports.projects.listUserWorkspaces(userId);
 }
 
 export async function createWorkspaceUseCase(

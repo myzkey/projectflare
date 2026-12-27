@@ -133,6 +133,11 @@ const ownInProject: Check = async (access, [projectId]) => {
 const ownInbox: Check = async (access) => {
   if (access.token && access.token.accessLevel !== "write") throw new ApplicationError("token_read_only", 403);
 };
+/** Leaving an organization: any member, for themselves, but never with a token (like administering it). */
+const ownMembership: Check = async (access, params) => {
+  await workspaceMember(access, params);
+  if (access.token) throw new ApplicationError("forbidden", 403);
+};
 const workspaceInbox: Check = async (access, params) => {
   await workspaceMember(access, params);
   await ownInbox(access, params);
@@ -182,6 +187,8 @@ const rules = {
   "GET /api/workspaces/:workspaceId/members/:userId": workspaceMember,
   "PATCH /api/workspaces/:workspaceId/members/:userId": workspaceAdmin,
   "DELETE /api/workspaces/:workspaceId/members/:userId": workspaceAdmin,
+  // Any member may leave by themselves (only the last owner cannot); the use case checks that.
+  "POST /api/workspaces/:workspaceId/leave": ownMembership,
   "GET /api/workspaces/:workspaceId/invitations": workspaceAdmin,
   // Project admins may invite into their project; the use case checks that.
   "POST /api/workspaces/:workspaceId/invitations": workspaceAdmin,

@@ -19,6 +19,7 @@ offering (its control plane), outside this repository.
 | Wiki pages and their revisions           | see **Wiki** below                                                                     | ProjectFlare (`domain/wiki.ts`), always                                 |
 | CSV import                               | 5,000 rows a file, 100 a request                                                       | ProjectFlare (`domain/task-import.ts`), always                          |
 | Automation rules and their runs          | **automation limits** below (409 `automation_limit_reached`; runs skipped)             | ProjectFlare (`domain/automation.ts`), always                           |
+| Organizations one person owns            | 50; see **Organizations** below (409 `workspace_limit_reached`)                        | ProjectFlare (`domain/project.ts`), always                              |
 | Requests per caller (API, MCP, webhooks) | the `RATE_LIMITER` binding's limit (429 `rate_limited`); none without the binding      | Cloudflare Rate Limiting, set in `wrangler.toml`                        |
 | Projects, people, storage, one file      | **instance limits** below (409 `limit_reached`); none unless set                       | ProjectFlare, set by the operator                                       |
 | Queue retries                            | `max_retries` and the dead-letter queue                                                | Cloudflare Queues, set in `wrangler.toml`                               |
@@ -117,6 +118,20 @@ PUT /api/system/limits  { "limits": { "maxProjects": 50, "maxMembers": 25, "maxS
 `PUT` replaces the limits (a limit left out or `null` is removed); unknown names and values that are not whole numbers
 ≥ 0 are refused (400 `invalid_limits`). Changes apply within seconds on every Worker isolate. A self-hosted
 installation's admins see them (and the state) at `GET /api/system/instance`.
+
+## Organizations
+
+Any owner or admin of an organization can create another one (`POST /api/workspaces`), and becomes its owner. So
+that one person cannot fill the instance with them, a person may own at most 50 (`maxOwnedWorkspaces`); it is fixed,
+not a setting.
+
+- Counted in the repository that creates organizations: refused before when the person already owns 50, and counted
+  again after, so concurrent creations that passed together are undone and refused.
+- The answer is `409 { "error": "workspace_limit_reached", "limit": "ownedWorkspaces", "max": 50 }`.
+- Every organization the person is an owner of counts, however they became owner. Joining one, or being made owner
+  of one, is never refused; a person who owns more (from before the limit) keeps them.
+- Signing in and listing organizations (`/api/me`, `/api/workspaces`) read only the person's own memberships, in one
+  query, so their cost does not grow with the number of organizations in the instance.
 
 ## Automation limits
 

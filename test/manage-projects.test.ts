@@ -24,7 +24,7 @@ function createPorts(taken: string[] = ["site"]) {
     ids: { create: () => "prj_new" },
     clock: { now: () => "2026-12-08T00:00:00.000Z" },
     projects: {
-      listWorkspaces: async () => [],
+      listUserWorkspaces: async () => [],
       createWorkspace: async () => undefined,
       listProjects: async () => [existing],
       findProject: async (id) => (id === existing.id ? existing : null),

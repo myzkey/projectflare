@@ -48,11 +48,22 @@ What ProjectFlare checks, where, and what it leaves to whoever runs it. To repor
 - The project export's `tasks.csv` puts a `'` before a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return, so a spreadsheet shows it as text instead of running it as a formula (OWASP's CSV injection guidance). The CSV import takes that `'` off again (see `docs/csv-import.md`).
 - To change a leaked webhook token or channel URL, make a new one and delete the old one under **Integrations**. Deleting works at once.
 
+## Organizations
+
+- Nobody is kept in an organization against their will. Someone who already belongs to an organization joins
+  another only by accepting its invitation on the invitation page (`POST /api/invite/:token/accept`); signing in
+  accepts invitations by itself only for someone who belongs to none yet. Any member can leave an organization
+  under **Personal settings → Memberships** (`POST /api/workspaces/:workspaceId/leave`, not with an API token),
+  except its last owner. Leaving also revokes the organization's open invitations for their email.
+- Any organization owner or admin can create organizations, at most 50 owned per person
+  ([limits.md](limits.md#organizations)). `/api/me` and `/api/workspaces` read only the caller's own memberships, so
+  their cost does not depend on how many organizations the instance has.
+
 ## Audit Log
 
 Organization admins read it at `GET /api/workspaces/:id/audit-logs`. It records, with who did it and whether it was refused:
 
-- the first owner, invitations (sent, accepted, revoked), roles, and members added or removed
+- the first owner, invitations (sent, accepted, revoked), roles, and members added, removed or leaving
 - API tokens created and revoked, and every MCP write
 - plugins, GitHub links, webhook endpoints, notification channels and automations changed
 - projects created, changed and exported, and system updates requested

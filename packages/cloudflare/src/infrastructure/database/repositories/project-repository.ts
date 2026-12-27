@@ -1,4 +1,10 @@
-import type { Project, Workspace } from "@projectflare/core/domain/project";
+import type { WorkspaceRole } from "@projectflare/core/domain/access";
+import {
+  maxOwnedWorkspaces,
+  type Project,
+  type Workspace,
+  workspaceLimitReached,
+} from "@projectflare/core/domain/project";
 import type { ProjectRepository, ProjectUpdatePatch, ProjectUseCasePorts } from "@projectflare/core/ports/projects";
 import type { Kysely } from "kysely";
 import { type Database, database, hasDatabase, sqlNow } from "../database";
@@ -22,22 +28,47 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
       .selectAll("p")
       .select("w.name as workspace_name");
   return {
-    listWorkspaces: async () => {
+    listUserWorkspaces: async (userId) => {
       if (!hasDatabase(env)) return [];
+      // Only the user's own memberships: the work does not grow with the instance's other organizations.
       return (await db()
-        .selectFrom("workspaces")
-        .selectAll()
-        .orderBy("created_at", "desc")
-        .orderBy("id")
-        .execute()) as Workspace[];
+        .selectFrom("workspace_members as wm")
+        .innerJoin("workspaces as w", "w.id", "wm.workspace_id")
+        .selectAll("w")
+        .select("wm.role as my_role")
+        .where("wm.user_id", "=", userId)
+        .orderBy("w.created_at", "desc")
+        .orderBy("w.id")
+        .execute()) as (Workspace & { my_role: WorkspaceRole })[];
     },
     createWorkspace: async (workspace, ownerUserId) => {
       if (!hasDatabase(env)) return;
       const { db, batch } = database(env);
+      const owned = async () =>
+        Number(
+          (
+            await db
+              .selectFrom("workspace_members")
+              .select((eb) => eb.fn.countAll<number>().as("n"))
+              .where("user_id", "=", ownerUserId)
+              .where("role", "=", "owner")
+              .executeTakeFirst()
+          )?.n ?? 0,
+        );
+      // Refused before when the person already owns the most allowed, and counted again after: if concurrent
+      // creations passed together, this one is undone, so the count never stays above the limit.
+      if ((await owned()) >= maxOwnedWorkspaces) throw workspaceLimitReached();
       await batch([
         db.insertInto("workspaces").values({ id: workspace.id, name: workspace.name }),
         db.insertInto("workspace_members").values({ workspace_id: workspace.id, user_id: ownerUserId, role: "owner" }),
       ]);
+      if ((await owned()) > maxOwnedWorkspaces) {
+        await batch([
+          db.deleteFrom("workspace_members").where("workspace_id", "=", workspace.id),
+          db.deleteFrom("workspaces").where("id", "=", workspace.id),
+        ]);
+        throw workspaceLimitReached();
+      }
     },
     listProjects: async (workspaceId) => {
       if (!hasDatabase(env)) return [];

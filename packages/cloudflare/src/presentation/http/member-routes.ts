@@ -8,6 +8,7 @@ import {
   previewInvitationUseCase,
   removeProjectMemberUseCase,
   removeWorkspaceMemberUseCase,
+  leaveWorkspaceUseCase,
   resendInvitationUseCase,
   revokeInvitationUseCase,
   setProjectMemberUseCase,
@@ -60,6 +61,11 @@ export const memberRoutes = {
   "DELETE /api/workspaces/:workspaceId/members/:userId": async (context) => {
     const { ports, actor } = members(context);
     await removeWorkspaceMemberUseCase(context.params.workspaceId, context.params.userId, actor, ports);
+    return new Response(null, { status: 204 });
+  },
+  "POST /api/workspaces/:workspaceId/leave": async (context) => {
+    const { ports, actor } = members(context);
+    await leaveWorkspaceUseCase(context.params.workspaceId, actor, ports);
     return new Response(null, { status: 204 });
   },
   "GET /api/workspaces/:workspaceId/invitations": async (context) => {
