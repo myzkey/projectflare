@@ -62,6 +62,22 @@ describe("my tasks by due date", () => {
     expect(week.filter((entry) => entry.today).map((entry) => entry.date)).toEqual(["2026-12-22"]);
   });
 
+  it("puts archived tasks with the done ones, never overdue, and keeps a task whose status was deleted open", () => {
+    const archived = { ...task("archived", "2026-12-21"), status_is_archived: 1 } as Task;
+    const deleted = { ...task("deleted", "2026-12-21"), status_is_done: null, status_is_archived: null } as Task;
+    const groups = groupTasksByDue([archived, deleted, task("finished", "2026-12-21", true)], now);
+    expect(groups.map(({ group, tasks }) => [group, tasks.map((item) => item.id)])).toEqual([
+      ["overdue", ["deleted"]],
+      ["done", ["archived", "finished"]],
+    ]);
+    expect(
+      dueThisWeek([archived, deleted, task("finished", "2026-12-22", true)], now).map((entry) => entry.count),
+    ).toEqual([1, 0, 0, 0, 0, 0, 0]);
+    expect(groupTasksByProject([archived, task("open", "2026-12-30")], ["p"])[0]?.tasks.map((item) => item.id)).toEqual(
+      ["open", "archived"],
+    );
+  });
+
   it("starts the week on Monday when today is Sunday", () => {
     expect(dueThisWeek([], new Date(2026, 11, 27))[0]?.date).toBe("2026-12-21");
   });

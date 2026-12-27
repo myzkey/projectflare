@@ -68,6 +68,33 @@ describe("roadmap rows", () => {
     expect(states([{ starts_on: "2026-12-01", due_on: "2027-01-10" }, { status_is_done: 1 }])).toBe("onTrack");
   });
 
+  it("leaves archived tasks out of work left and overdue, and keeps a task whose status was deleted open", () => {
+    const rowsOf = (fields: Partial<Task>[], dates: Partial<Project> = {}) =>
+      roadmapRows(
+        [project("p", dates)],
+        fields.map((field, index) => task(`t${index}`, "p", field)),
+        new Set(["p"]),
+        "2026-12-22",
+      );
+    const archived = { status_is_archived: 1, due_on: "2026-12-20" };
+    // Past its due date, but every task is done or archived: finished, not late.
+    const finished = rowsOf([{ status_is_done: 1 }, archived], { due_on: "2026-12-10" });
+    expect(finished[0]).toMatchObject({ state: "done", alert: false });
+    // An archived task past its due date is not overdue: the project is not at risk and the task is not flagged.
+    const rows = rowsOf([archived, { starts_on: "2026-12-01", due_on: "2027-01-10" }]);
+    expect(rows[0]?.state).toBe("onTrack");
+    expect(rows.find((row) => row.id === "t0")?.alert).toBe(false);
+    // A task whose status was deleted (no flags joined) is open: overdue, and work left.
+    const deleted = { status_is_done: null, status_is_archived: null, due_on: "2026-12-20" };
+    expect(rowsOf([deleted])[0]?.state).toBe("atRisk");
+    expect(rowsOf([deleted, { status_is_done: 1 }], { due_on: "2026-12-10" })[0]).toMatchObject({
+      state: "late",
+      alert: true,
+    });
+    // Done tasks still count as done only: an archived one is not progress.
+    expect(rowsOf([{ status_is_done: 1 }, archived])[0]?.progress).toBe(50);
+  });
+
   it("gives an open project's milestones its colour and the share of their tasks done", () => {
     const withMilestone = [
       ...tasks,

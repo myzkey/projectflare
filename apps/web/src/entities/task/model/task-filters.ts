@@ -1,3 +1,4 @@
+import { isOpenTaskIn } from "@projectflare/core/domain/task";
 import type { Task, TaskStatusDefinition } from "@/shared/api";
 
 export const taskFilters = ["all", "open", "review", "dueSoon", "overdue", "done"] as const;
@@ -20,12 +21,12 @@ function parseDueDate(value: string) {
 
 export function createTaskClassifier(statuses: TaskStatusDefinition[], now = new Date()) {
   const doneStatuses = new Set(statuses.filter((status) => status.is_done).map((status) => status.id));
-  const archivedStatuses = new Set(statuses.filter((status) => status.is_archived).map((status) => status.id));
   const reviewStatus = statuses.find((status) => status.id === "review" || /review/i.test(status.name));
   const today = startOfToday(now);
 
   const isDone = (task: Task) => doneStatuses.has(task.status);
-  const isOpen = (task: Task) => !isDone(task) && !archivedStatuses.has(task.status);
+  // Core's one definition: neither done nor archived; a status the project deleted is open.
+  const isOpen = (task: Task) => isOpenTaskIn(task, statuses);
 
   const dueState = (task: Task): DueState => {
     if (!task.due_on) return "none";

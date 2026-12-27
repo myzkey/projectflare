@@ -445,9 +445,18 @@ shows it.
   tasks", the projects' open and overdue counts or a member's open tasks, and no longer keep a recurrence with
   `skip_if_open` from making its next task. Tasks whose status was deleted now count in a member's open tasks and are
   taken by the overdue scan (they were left out of both before).
-- Not changed: the web app's own counters. Its task filter ("open", `entities/task/model/task-filters.ts`) already
-  follows this definition; the due groups, the roadmap and the overview count "done" from `status_is_done` only, so
-  an archived task shows there as not done.
+- The web app follows it too. A project's task classifier (`entities/task/model/task-filters.ts`: the "open",
+  "overdue" and "due soon" filters, the due-date colours, the overview's member load and its overdue list, the board,
+  list and Gantt) calls core's `isOpenTaskIn` with the project's statuses. Lists of tasks from several projects
+  (`entities/task/model/open-task.ts`, `isOpenTask`) read the status flags joined onto each task (`status_is_done`,
+  `status_is_archived`, both null when the status was deleted) and call core's `isOpenTask`: "my tasks" by due date
+  (an archived task is in the "done" group, never overdue), the week's open tasks, the order by project, and the
+  roadmap (a project's work left, "late", "at risk", its alert and its tasks' overdue flag). A roadmap project is
+  "done" when it has a done task and no open one. Done counts and progress (done tasks out of all) still count done
+  tasks only. Demo mode (no database) counts the sample tasks' open ones the same way.
+- Behaviour change in the web app: tasks in an archived status no longer count as overdue, at risk or open in "my
+  tasks" (by due date or by project) or on the roadmap, and a project whose remaining tasks are all archived is no
+  longer "late".
 
 ## Creating Tasks
 
