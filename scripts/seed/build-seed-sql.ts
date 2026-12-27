@@ -8,7 +8,7 @@
 import { createHash } from "node:crypto";
 import { commentExcerpt, commentRecipients } from "../../packages/core/src/domain/inbox.ts";
 import { nameKey } from "../../packages/core/src/domain/names.ts";
-import { defaultTaskStatuses } from "../../packages/core/src/domain/task.ts";
+import { defaultTaskStatuses } from "../../packages/core/src/domain/task-status.ts";
 
 /**
  * The ids earlier versions of the Worker gave users. Seeded people keep them; signing in finds a user by email, so a

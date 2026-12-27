@@ -90,6 +90,45 @@ pnpm test:e2e
 
 Linting uses [oxlint](https://oxc.rs/docs/guide/usage/linter) (`.oxlintrc.json`) and formatting uses [oxfmt](https://oxc.rs/docs/guide/usage/formatter) (`.oxfmtrc.json`). To silence a rule on one line, write `// oxlint-disable-next-line <rule>` with a comment saying why.
 
+## End-to-end tests
+
+`pnpm test:e2e` runs the Playwright specs in `e2e/` in Chromium against the real Worker. You do not start anything first: `scripts/e2e/server.ts` builds the app, deletes `.wrangler/e2e-<port>`, applies the D1 migrations there, loads the demo data, then runs `wrangler dev` on `127.0.0.1:<port>` with `AUTH_MODE=development` (you are `local@example.com`). Your own database of `pnpm dev` (`.wrangler/state`) is never read or changed, and every run starts from the same data. The Worker runs without the rate limit of `wrangler.toml` (from a copy, `wrangler.e2e-<port>.toml`, ignored by git): every test is the same user. The setup also finishes the demo organization's first-run walk-through, so the app opens on its pages.
+
+```sh
+pnpm exec playwright install chromium   # once
+pnpm test:e2e                           # port 8788
+E2E_PORT=8790 pnpm test:e2e             # another port (another worktree, a second run)
+pnpm test:e2e e2e/wiki.spec.ts          # one file; add --headed, --debug or --ui to watch
+E2E_REUSE_SERVER=1 E2E_PORT=8790 pnpm test:e2e   # a server you already started with E2E_PORT=8790 node scripts/e2e/server.ts
+```
+
+`E2E_SKIP_BUILD=1` reuses `dist/` from an earlier build. In CI (the End-to-end tests workflow) a failed test is retried once, with a trace; screenshots of failures, the HTML report and the traces are uploaded as the `playwright-report` artifact. Open a trace with `pnpm exec playwright show-trace <trace.zip>`.
+
+Write a spec as `e2e/<area>.spec.ts` and import `test` and `expect` from `./support/fixtures`, not from `@playwright/test`:
+
+```ts
+import { expect, test } from "./support/fixtures";
+
+test("shows a new task on the board", async ({ page, app, api, project, unique }) => {
+  const task = await api.createTask(project.id, { title: unique("E2E task") });
+  await app.openProject(project, "board");
+  await expect(page.getByRole("region", { name: "Todo", exact: true })).toContainText(task.title);
+});
+```
+
+| Fixture       | What it gives                                                                                                                                                                  |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `page`        | The page with the English UI (a test may switch the language).                                                                                                                 |
+| `unique`      | `unique("E2E task")` → `E2E task 3f9a1c2b`: a name no other test or retry uses.                                                                                                |
+| `api`         | Arranges data through the REST API as the owner: `createProject`, `createTask`, `updateTask`, `createWikiPage`, `addMember(projectId, email, role)`, and `get`/`post`/`patch`. |
+| `app`         | The app shell: `openProject(project, view?)`, `gotoProjectPage(project, "settings?tab=import")`, `nav("Tasks")`, `toast`, `expectToast(text)`.                                 |
+| `project`     | The demo project "Cloudflare Native MVP" (`id`, `slug`, `key`, `name`), not opened.                                                                                            |
+| `projectPage` | The same project with its overview open when the test starts.                                                                                                                  |
+
+- Every test makes its own data with `unique` names and must pass alone, in any order and next to the others (the files run in parallel). Do not change what other tests read: shared settings of the demo organization, the demo project's statuses, or the demo project itself (it is the organization's sample project; do not remove it). Make a project with `api.createProject` when a test changes project settings or needs a list of only its own rows.
+- Arrange through `api` and drive in the browser only what the test is about. The app keeps what it has loaded, so arrange before opening a page, or reload after.
+- Find elements by role and accessible name (`getByRole`, `getByLabel`) with English labels; do not wait for fixed times.
+
 ## Unused code and dependencies
 
 `pnpm knip` runs the pinned Knip version across every pnpm workspace, tests and tooling. It is included in the normal local gate and the Static analysis workflow. Findings, stale suppressions and configuration hints fail the command. `pnpm knip:report` shows the complete report without suppressions and exits 1 when candidates exist. Use `pnpm knip:report --reporter json` for machine-readable output.

@@ -160,6 +160,7 @@ describe("the demo's adapters", () => {
 // which the repositories' mappers and the presenters translate).
 const taskAggregate = [
   "packages/core/src/domain/task.ts",
+  "packages/core/src/domain/task-status.ts",
   "packages/core/src/domain/task-history.ts",
   "packages/core/src/domain/task-collaboration.ts",
   "packages/core/src/domain/task-timeline.ts",
@@ -219,7 +220,8 @@ describe("the task aggregate in core", () => {
 
   it("names the task's fields as the domain does, not after columns", () => {
     const types: Record<string, string[]> = {
-      "packages/core/src/domain/task.ts": ["Task", "TaskStatusDefinition", "TaskStatusFlags"],
+      "packages/core/src/domain/task.ts": ["Task", "TaskStatusFlags"],
+      "packages/core/src/domain/task-status.ts": ["TaskStatusDefinition"],
       "packages/core/src/ports/tasks.ts": ["TaskUpdatePatch", "TaskStatusUpdatePatch"],
       "packages/core/src/domain/task-collaboration.ts": ["TaskComment", "TaskDependency"],
       "packages/core/src/ports/task-collaboration.ts": ["TaskNotificationTarget"],
