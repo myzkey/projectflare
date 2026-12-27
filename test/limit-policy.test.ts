@@ -169,10 +169,10 @@ describe("limits in use cases", () => {
       ids: { create: () => `att_${records.size + 1}` },
       clock: { now: () => "2026-12-27T00:00:00.000Z" },
       attachments: {
-        findOwner: async () => ({ workspace_id: "ws", project_id: "prj" }),
+        findOwner: async () => ({ workspaceId: "ws", projectId: "prj" }),
         create: vi.fn(async (attachment) => {
-          records.set(attachment.id, attachment.byte_size);
-          bytes += attachment.byte_size + 100; // a concurrent upload landed too
+          records.set(attachment.id, attachment.byteSize);
+          bytes += attachment.byteSize + 100; // a concurrent upload landed too
         }),
         delete: vi.fn(async (id) => void records.delete(id)),
         listForOwner: async () => [],

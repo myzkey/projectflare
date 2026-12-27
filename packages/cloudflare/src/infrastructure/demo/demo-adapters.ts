@@ -192,16 +192,15 @@ export const demoAttachmentRepository = unstored<AttachmentRepository>({
   },
   listForOwner: async (ownerType, ownerId) =>
     [...memoryAttachments.values()].filter(
-      (attachment) => attachment.attachable_type === ownerType && attachment.attachable_id === ownerId,
+      (attachment) => attachment.ownerType === ownerType && attachment.ownerId === ownerId,
     ),
   findById: async (id) => memoryAttachments.get(id) ?? null,
 });
 
 function demoOwner(ownerType: AttachmentOwnerType, ownerId: string): AttachmentOwner | null {
-  if (ownerType === "task" && ownerId.startsWith("tsk_")) return { workspace_id: "ws_demo", project_id: "prj_launch" };
-  if (ownerType === "wiki_page" && ownerId.startsWith("wiki_")) {
-    return { workspace_id: "ws_demo", project_id: "prj_launch" };
-  }
+  if (ownerType === "task" && ownerId.startsWith("tsk_")) return { workspaceId: "ws_demo", projectId: "prj_launch" };
+  if (ownerType === "wiki_page" && ownerId.startsWith("wiki_"))
+    return { workspaceId: "ws_demo", projectId: "prj_launch" };
   return null;
 }
 
@@ -464,11 +463,11 @@ export const sampleTaskCollaborationRepository = unstored<TaskCollaborationRepos
 export const sampleWikiRepository = unstored<WikiRepository>({
   ...demoWikiRepository,
   listPages: async (projectId) => demoWikiPages(projectId),
-  listPageSummaries: async (projectId) => demoWikiPages(projectId).map(({ body_markdown: _body, ...page }) => page),
+  listPageSummaries: async (projectId) => demoWikiPages(projectId).map(({ bodyMarkdown: _body, ...page }) => page),
   findPage: async (pageId) => demoWikiPages("prj_launch").find((page) => page.id === pageId) ?? null,
   findRevision: async (pageId, revisionId) =>
     demoWikiRevisions(pageId).find((revision) => revision.id === revisionId) ?? null,
-  listRevisions: async (pageId) => demoWikiRevisions(pageId).map(({ body_markdown: _body, ...summary }) => summary),
+  listRevisions: async (pageId) => demoWikiRevisions(pageId).map(({ bodyMarkdown: _body, ...summary }) => summary),
 });
 
 export const sampleGitHubRepositoryStore = unstored<GitHubRepositoryStore>({

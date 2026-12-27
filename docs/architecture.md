@@ -163,6 +163,35 @@ packages/cloudflare/src/presentation/http/worker.ts, member-routes.ts, presentat
   row-shaped for now.
 - `test/backend-imports.test.ts` checks the project aggregate in core as it does the task's.
 
+Wiki pages, their revisions and attachments:
+
+```txt
+packages/cloudflare/src/presentation/http/worker.ts, presentation/actions.ts, mcp/mcp-executor.ts (REST and MCP)
+  -> packages/cloudflare/src/presentation/wiki-presenter.ts         (WikiPage, its summary, search results, revisions -> JSON)
+  -> packages/cloudflare/src/presentation/attachment-presenter.ts   (PublicAttachment -> JSON)
+  -> packages/core/src/application/usecases/manage-wiki.ts, manage-attachments.ts
+    -> packages/core/src/domain/wiki.ts, attachment.ts   (the entities)
+    -> packages/core/src/ports/wiki.ts, attachments.ts
+      <- .../repositories/wiki-repository.ts, attachment-repository.ts
+        -> .../repositories/wiki-mapper.ts         (rows <-> WikiPage, its summary and place, search results, WikiRevision)
+        -> .../repositories/attachment-mapper.ts   (rows <-> Attachment; a task's or page's organization and project)
+```
+
+- The wiki follows the same pattern. `WikiPage` is camelCase with its slug as a `WikiSlug` (one older rules made is
+  read back as stored); `WikiPageSummary` (no body), `WikiPagePlace` (id, parent, place) and `WikiSearchResult` (with
+  its excerpt) are cut from it. `WikiRevision` / `WikiRevisionSummary` carry `pageId`, `revisionNumber` and the
+  author's name as read; the update patch (`WikiPageUpdatePatch`) and the places `arrangePages` writes are camelCase
+  too. `Attachment` names its owner `ownerType` / `ownerId` (the columns' `attachable_type` / `attachable_id`), and
+  `AttachmentOwner` gives `workspaceId` / `projectId`.
+- `wiki-mapper.ts` and `attachment-mapper.ts` are the only places that know these columns, for D1 and PostgreSQL
+  alike; the revision a write records is numbered by the page's write (1, or the revision it started from + 1).
+  `presentation/wiki-presenter.ts` gives the JSON clients have always read: REST's pages (with or without bodies),
+  revisions (the list without bodies, one revision with its body) and MCP's `projectflare.wiki.*` with their
+  snake_case keys; `presentation/attachment-presenter.ts` gives the attachments REST lists and returns from an upload
+  (with `url` and `markdown`). The demo's sample page, revision and in-memory attachments are entities. The project
+  export and backups still send the tables' rows as they are.
+- `test/backend-imports.test.ts` checks the wiki aggregate in core as it does the task's.
+
 Task flows (creating, changing and commenting on tasks, and running automations):
 
 ```txt

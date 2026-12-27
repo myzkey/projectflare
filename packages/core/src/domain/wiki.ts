@@ -1,16 +1,23 @@
 import { type Brand, invalid, parseText } from "./values";
 
+/**
+ * A wiki page as the domain sees it: camelCase fields and its slug as a WikiSlug, independent of how a database
+ * stores it (the repositories' mapper turns rows into pages) or how HTTP and MCP show it (a presenter gives today's
+ * JSON).
+ */
 export type WikiPage = {
   id: string;
-  project_id: string;
-  parent_page_id: string | null;
+  projectId: string;
+  /** The page it sits under in the tree; null at the top. */
+  parentPageId: string | null;
   title: string;
-  slug: string;
-  body_markdown: string;
-  created_by_user_id: string | null;
-  updated_by_user_id: string | null;
-  created_at: string;
-  updated_at: string;
+  /** Its name in links, unique in its project (one older rules made is kept as it is). */
+  slug: WikiSlug;
+  bodyMarkdown: string;
+  createdByUserId: string | null;
+  updatedByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
   /** Increases with every saved change; updates name the revision they started from. */
   revision: number;
   /** Its place among the pages under the same parent: smaller first; equal ones, the most recently edited first. */
@@ -18,28 +25,33 @@ export type WikiPage = {
 };
 
 /** A page without its body: what a list of pages (the tree) needs. */
-export type WikiPageSummary = Omit<WikiPage, "body_markdown">;
+export type WikiPageSummary = Omit<WikiPage, "bodyMarkdown">;
 
 /** A page's place in the tree: what creating, moving and re-parenting pages need (never the body). */
-export type WikiPagePlace = Pick<WikiPage, "id" | "parent_page_id" | "position">;
+export type WikiPagePlace = Pick<WikiPage, "id" | "parentPageId" | "position">;
 
 /** A page found by a search: its summary and the start of its body. */
 export type WikiSearchResult = WikiPageSummary & { excerpt: string };
 
+/** One saved version of a page's text. The fields marked "read with the revision" are filled when one is read. */
 export type WikiRevision = {
   id: string;
-  wiki_page_id: string;
-  body_markdown: string;
-  author_user_id: string | null;
-  author_name?: string | null;
-  created_at: string;
-  revision_number?: number | null;
+  pageId: string;
+  bodyMarkdown: string;
+  authorUserId: string | null;
+  /** Read with the revision: its author's name (null: none, or the author is gone). */
+  authorName?: string | null;
+  createdAt: string;
+  /** The page's revision this one made (1 for a new page); null on revisions from before they were numbered. */
+  revisionNumber?: number | null;
+  /** The page's title as this revision saved it (null on revisions from before titles were kept). */
   title?: string | null;
-  restored_from_revision_id?: string | null;
+  /** The revision whose text this one put back, if it was a restore. */
+  restoredFromRevisionId?: string | null;
 };
 
 /** A revision in a page's history list: everything but its body, which is read one revision at a time. */
-export type WikiRevisionSummary = Omit<WikiRevision, "body_markdown">;
+export type WikiRevisionSummary = Omit<WikiRevision, "bodyMarkdown">;
 
 /**
  * How many revisions a page keeps (docs/limits.md): every save stores the whole body, so older ones are deleted when

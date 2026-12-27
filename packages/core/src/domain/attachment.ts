@@ -2,20 +2,28 @@ import { ApplicationError } from "./errors";
 
 export type AttachmentOwnerType = "task" | "wiki_page";
 
+/**
+ * A file attached to a task or a wiki page, as the domain sees it: camelCase fields, independent of how a database
+ * stores it (the repositories' mapper) or how HTTP shows it (presentation/attachment-presenter.ts).
+ */
 export type Attachment = {
   id: string;
-  workspace_id: string;
-  project_id: string;
-  object_key: string;
+  workspaceId: string;
+  projectId: string;
+  /** Where its bytes are kept in the file storage. */
+  objectKey: string;
   filename: string;
-  content_type: string;
-  byte_size: number;
-  attachable_type: AttachmentOwnerType;
-  attachable_id: string;
-  created_by_user_id: string | null;
-  created_at: string;
+  /** The type its content has (checkAttachment), never the one the uploader declared. */
+  contentType: string;
+  byteSize: number;
+  /** What it is attached to. */
+  ownerType: AttachmentOwnerType;
+  ownerId: string;
+  createdByUserId: string | null;
+  createdAt: string;
 };
 
+/** An attachment with the link its content is served at and the Markdown that shows it. */
 export type PublicAttachment = Attachment & {
   url: string;
   markdown: string;
@@ -152,7 +160,7 @@ export function attachmentObjectKey(input: {
 
 export function publicAttachment(attachment: Attachment): PublicAttachment {
   const url = `/api/attachments/${attachment.id}/content`;
-  const markdown = attachment.content_type.startsWith("video/")
+  const markdown = attachment.contentType.startsWith("video/")
     ? `[${attachment.filename}](${url})`
     : `![${attachment.filename}](${url})`;
   return {

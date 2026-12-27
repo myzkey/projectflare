@@ -2,9 +2,10 @@ import type { Attachment, AttachmentOwnerType } from "../domain/attachment";
 import type { LimitPorts } from "./instance";
 import type { Clock } from "./clock";
 
+/** The organization and project of what a file is attached to. */
 export type AttachmentOwner = {
-  workspace_id: string;
-  project_id: string;
+  workspaceId: string;
+  projectId: string;
 };
 
 export type AttachmentRepository = {

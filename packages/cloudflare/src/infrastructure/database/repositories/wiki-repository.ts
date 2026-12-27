@@ -1,17 +1,22 @@
 import { containsPattern } from "../text-match";
-import {
-  type WikiPage,
-  type WikiPagePlace,
-  type WikiPageSummary,
-  type WikiRevision,
-  type WikiRevisionSummary,
-  type WikiSearchResult,
-  wikiRevisionCharactersKept,
-  wikiRevisionsKept,
-} from "@projectflare/core/domain/wiki";
-import type { WikiPageUpdatePatch, WikiRepository, WikiUseCasePorts } from "@projectflare/core/ports/wiki";
+import { wikiRevisionCharactersKept, wikiRevisionsKept } from "@projectflare/core/domain/wiki";
+import type { WikiRepository, WikiUseCasePorts } from "@projectflare/core/ports/wiki";
 import { sql as sqlQuery } from "kysely";
-import { database, sqlTimestamp } from "../database";
+import { database } from "../database";
+import {
+  wikiPageColumns as pageColumns,
+  wikiPageFromRow,
+  wikiPagePatchToRow,
+  wikiPagePlaceFromRow,
+  wikiPagePlaceToRow,
+  wikiPageSummaryColumns as summaryColumns,
+  wikiPageSummaryFromRow,
+  wikiPageToRow,
+  wikiRevisionFromRow,
+  wikiRevisionSummaryFromRow,
+  wikiRevisionToRow,
+  wikiSearchResultFromRow,
+} from "./wiki-mapper";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 
@@ -22,25 +27,6 @@ export function createWikiUseCasePorts(env: Env): WikiUseCasePorts {
     wiki: createD1WikiRepository(env),
   };
 }
-
-const pageColumns = [
-  "id",
-  "project_id",
-  "parent_page_id",
-  "title",
-  "slug",
-  "body_markdown",
-  "created_by_user_id",
-  "updated_by_user_id",
-  "created_at",
-  "updated_at",
-  "revision",
-  "position",
-] as const;
-
-const summaryColumns = pageColumns.filter(
-  (column): column is Exclude<(typeof pageColumns)[number], "body_markdown"> => column !== "body_markdown",
-);
 
 /**
  * Deletes a page's oldest revisions past the newest `wikiRevisionsKept`, or once the bodies counted from the newest
@@ -81,34 +67,40 @@ export function createD1WikiRepository(env: Env): WikiRepository {
 
   return {
     listPages: async (projectId) => {
-      return (await sql()
-        .db.selectFrom("wiki_pages")
-        .select(pageColumns)
-        .where("project_id", "=", projectId)
-        .orderBy("position")
-        .orderBy("updated_at", "desc")
-        .orderBy("id")
-        .execute()) as WikiPage[];
+      return (
+        await sql()
+          .db.selectFrom("wiki_pages")
+          .select(pageColumns)
+          .where("project_id", "=", projectId)
+          .orderBy("position")
+          .orderBy("updated_at", "desc")
+          .orderBy("id")
+          .execute()
+      ).map(wikiPageFromRow);
     },
     listPageSummaries: async (projectId) => {
-      return (await sql()
-        .db.selectFrom("wiki_pages")
-        .select(summaryColumns)
-        .where("project_id", "=", projectId)
-        .orderBy("position")
-        .orderBy("updated_at", "desc")
-        .orderBy("id")
-        .execute()) as WikiPageSummary[];
+      return (
+        await sql()
+          .db.selectFrom("wiki_pages")
+          .select(summaryColumns)
+          .where("project_id", "=", projectId)
+          .orderBy("position")
+          .orderBy("updated_at", "desc")
+          .orderBy("id")
+          .execute()
+      ).map(wikiPageSummaryFromRow);
     },
     listPagePlaces: async (projectId) => {
-      return (await sql()
-        .db.selectFrom("wiki_pages")
-        .select(["id", "parent_page_id", "position"])
-        .where("project_id", "=", projectId)
-        .orderBy("position")
-        .orderBy("updated_at", "desc")
-        .orderBy("id")
-        .execute()) as WikiPagePlace[];
+      return (
+        await sql()
+          .db.selectFrom("wiki_pages")
+          .select(["id", "parent_page_id", "position"])
+          .where("project_id", "=", projectId)
+          .orderBy("position")
+          .orderBy("updated_at", "desc")
+          .orderBy("id")
+          .execute()
+      ).map(wikiPagePlaceFromRow);
     },
     searchPages: async (projectId, search) => {
       const { dialect } = sql();
@@ -139,19 +131,17 @@ export function createD1WikiRepository(env: Env): WikiRepository {
           ]),
         );
       }
-      return (await query
-        .orderBy("position")
-        .orderBy("updated_at", "desc")
-        .orderBy("id")
-        .limit(search.limit)
-        .execute()) as WikiSearchResult[];
+      return (
+        await query.orderBy("position").orderBy("updated_at", "desc").orderBy("id").limit(search.limit).execute()
+      ).map(wikiSearchResultFromRow);
     },
     findPage: async (pageId) => {
-      return ((await sql()
+      const row = await sql()
         .db.selectFrom("wiki_pages")
         .select(pageColumns)
         .where("id", "=", pageId)
-        .executeTakeFirst()) ?? null) as WikiPage | null;
+        .executeTakeFirst();
+      return row ? wikiPageFromRow(row) : null;
     },
     takenSlugs: async (projectId, slugs, exceptPageId) => {
       if (!slugs.length) return [];
@@ -166,69 +156,27 @@ export function createD1WikiRepository(env: Env): WikiRepository {
     createPage: async (page, revision) => {
       const { db, batch } = sql();
       await batch([
-        db.insertInto("wiki_pages").values({
-          id: page.id,
-          project_id: page.project_id,
-          parent_page_id: page.parent_page_id,
-          title: page.title,
-          slug: page.slug,
-          body_markdown: page.body_markdown,
-          created_by_user_id: page.created_by_user_id,
-          updated_by_user_id: page.updated_by_user_id,
-          position: page.position ?? 0,
-          created_at: sqlTimestamp(page.created_at),
-          updated_at: sqlTimestamp(page.updated_at),
-        }),
-        db.insertInto("wiki_revisions").values({
-          id: revision.id,
-          wiki_page_id: revision.wiki_page_id,
-          body_markdown: revision.body_markdown,
-          author_user_id: revision.author_user_id,
-          revision_number: 1,
-          title: page.title,
-          created_at: sqlTimestamp(revision.created_at),
-        }),
+        db.insertInto("wiki_pages").values(wikiPageToRow(page)),
+        db.insertInto("wiki_revisions").values(wikiRevisionToRow(revision, { revisionNumber: 1, title: page.title })),
       ]);
     },
     arrangePages: async (pages) => {
       if (!pages.length) return;
       const { db, batch } = sql();
       await batch(
-        pages.map((page) =>
-          db
-            .updateTable("wiki_pages")
-            .set({ parent_page_id: page.parent_page_id, position: page.position })
-            .where("id", "=", page.id),
-        ),
+        pages.map((page) => db.updateTable("wiki_pages").set(wikiPagePlaceToRow(page)).where("id", "=", page.id)),
       );
     },
-    updatePage: async (pageId, patch: WikiPageUpdatePatch, revision, baseRevision) => {
+    updatePage: async (pageId, patch, revision, baseRevision) => {
       const { db, batch, dialect } = sql();
       // The update only applies to the revision the edit started from; the revision row is written only if it did.
       const update = (trx: typeof db) =>
         trx
           .updateTable("wiki_pages")
-          .set((eb) => ({
-            title: patch.title,
-            slug: patch.slug,
-            body_markdown: patch.body_markdown,
-            parent_page_id: patch.parent_page_id,
-            updated_by_user_id: patch.updated_by_user_id,
-            updated_at: sqlTimestamp(patch.updated_at),
-            revision: eb("revision", "+", 1),
-          }))
+          .set((eb) => ({ ...wikiPagePatchToRow(patch), revision: eb("revision", "+", 1) }))
           .where("id", "=", pageId)
           .where("revision", "=", baseRevision);
-      const row = {
-        id: revision.id,
-        wiki_page_id: revision.wiki_page_id,
-        body_markdown: revision.body_markdown,
-        author_user_id: revision.author_user_id,
-        revision_number: baseRevision + 1,
-        title: revision.title ?? patch.title,
-        restored_from_revision_id: revision.restored_from_revision_id ?? null,
-        created_at: sqlTimestamp(revision.created_at),
-      };
+      const row = wikiRevisionToRow(revision, { revisionNumber: baseRevision + 1, title: patch.title });
 
       if (dialect === "postgres") {
         return db.transaction().execute(async (trx) => {
@@ -252,19 +200,22 @@ export function createD1WikiRepository(env: Env): WikiRepository {
       return Number(updated?.numAffectedRows ?? 0) === 1;
     },
     findRevision: async (pageId, revisionId) => {
-      return ((await revisions()
+      const row = await revisions()
         .select("r.body_markdown")
         .where("r.wiki_page_id", "=", pageId)
         .where("r.id", "=", revisionId)
-        .executeTakeFirst()) ?? null) as WikiRevision | null;
+        .executeTakeFirst();
+      return row ? wikiRevisionFromRow(row) : null;
     },
     listRevisions: async (pageId, limit) => {
-      return (await revisions()
-        .where("r.wiki_page_id", "=", pageId)
-        .orderBy("r.revision_number", "desc")
-        .orderBy("r.created_at", "desc")
-        .limit(limit)
-        .execute()) as WikiRevisionSummary[];
+      return (
+        await revisions()
+          .where("r.wiki_page_id", "=", pageId)
+          .orderBy("r.revision_number", "desc")
+          .orderBy("r.created_at", "desc")
+          .limit(limit)
+          .execute()
+      ).map(wikiRevisionSummaryFromRow);
     },
   };
 }

@@ -15,7 +15,6 @@ import {
   wikiSlugFrom,
   wikiSlugInputMaxLength,
 } from "../../domain/wiki";
-import { storedValue } from "../../domain/values";
 import type { WikiUseCasePorts } from "../../ports/wiki";
 
 export async function listWikiPagesUseCase(projectId: string, ports: WikiUseCasePorts): Promise<WikiPage[]> {
@@ -51,9 +50,7 @@ export async function searchWikiPagesUseCase(
   return {
     items,
     hasMore,
-    nextCursor: hasMore
-      ? encodeCursor({ position: last.position ?? 0, updatedAt: last.updated_at, id: last.id })
-      : null,
+    nextCursor: hasMore ? encodeCursor({ position: last.position ?? 0, updatedAt: last.updatedAt, id: last.id }) : null,
   };
 }
 
@@ -85,25 +82,25 @@ export async function createWikiPageUseCase(
     : await freeSlugFor(input.projectId, wikiSlugFrom(title), ports);
   // A new page goes after the pages already under its parent.
   const position =
-    Math.max(0, ...pages.filter((item) => item.parent_page_id === parentPageId).map((item) => item.position ?? 0)) + 1;
+    Math.max(0, ...pages.filter((item) => item.parentPageId === parentPageId).map((item) => item.position ?? 0)) + 1;
   const now = ports.clock.now();
-  const page: WikiPage & { slug: WikiSlug } = {
+  const page: WikiPage = {
     id: ports.ids.create(),
-    project_id: input.projectId,
-    parent_page_id: parentPageId,
+    projectId: input.projectId,
+    parentPageId,
     title,
     slug,
-    body_markdown: input.bodyMarkdown || "",
-    created_by_user_id: input.authorUserId,
-    updated_by_user_id: input.authorUserId,
-    created_at: now,
-    updated_at: now,
+    bodyMarkdown: input.bodyMarkdown || "",
+    createdByUserId: input.authorUserId,
+    updatedByUserId: input.authorUserId,
+    createdAt: now,
+    updatedAt: now,
     revision: 1,
     position,
   };
   const revision = {
-    ...createRevision(page.id, page.body_markdown, input.authorUserId, ports, now),
-    revision_number: 1,
+    ...createRevision(page.id, page.bodyMarkdown, input.authorUserId, ports, now),
+    revisionNumber: 1,
     title,
   };
 
@@ -136,36 +133,36 @@ export async function updateWikiPageUseCase(
   if (expected !== null && expected !== existing.revision) throw conflict(existing);
 
   const title = input.title?.trim() || existing.title;
-  const bodyMarkdown = input.bodyMarkdown ?? existing.body_markdown;
-  const parentPageId = input.parentPageId === undefined ? existing.parent_page_id : input.parentPageId || null;
-  const moved = parentPageId !== existing.parent_page_id;
-  const pages = moved ? await ports.wiki.listPagePlaces(existing.project_id) : [];
+  const bodyMarkdown = input.bodyMarkdown ?? existing.bodyMarkdown;
+  const parentPageId = input.parentPageId === undefined ? existing.parentPageId : input.parentPageId || null;
+  const moved = parentPageId !== existing.parentPageId;
+  const pages = moved ? await ports.wiki.listPagePlaces(existing.projectId) : [];
   if (moved && parentPageId) checkParent(pages, { pageId, parentPageId });
   const now = ports.clock.now();
   const patch = {
     title,
     slug: await nextSlug(existing, input.slug, ports),
-    body_markdown: bodyMarkdown,
-    parent_page_id: parentPageId,
-    updated_by_user_id: input.authorUserId,
-    updated_at: now,
+    bodyMarkdown,
+    parentPageId,
+    updatedByUserId: input.authorUserId,
+    updatedAt: now,
   };
   // Saving without a change to the text (switching views, an autosave of the same text) makes no revision; a move
   // alone is saved without one.
   const sameText =
-    patch.title === existing.title && patch.slug === existing.slug && patch.body_markdown === existing.body_markdown;
+    patch.title === existing.title && patch.slug === existing.slug && patch.bodyMarkdown === existing.bodyMarkdown;
   if (sameText) {
     if (!moved) return existing;
     await ports.wiki.arrangePages(placeAmongSiblings(pages, pageId, parentPageId, null));
-    return { ...existing, parent_page_id: parentPageId };
+    return { ...existing, parentPageId };
   }
 
   const base = existing.revision;
   const revision = {
     ...createRevision(pageId, bodyMarkdown, input.authorUserId, ports, now),
-    revision_number: base + 1,
+    revisionNumber: base + 1,
     title,
-    restored_from_revision_id: input.restoredFromRevisionId ?? null,
+    restoredFromRevisionId: input.restoredFromRevisionId ?? null,
   };
   // The repository re-checks the revision while writing: a save that lands in between still conflicts.
   if (!(await ports.wiki.updatePage(pageId, patch, revision, base))) {
@@ -184,12 +181,12 @@ export async function updateWikiPageUseCase(
  * renamed, so links to it keep working). A slug another page of the project has is `409 wiki_slug_taken`.
  */
 async function nextSlug(existing: WikiPage, sent: string | null | undefined, ports: WikiUseCasePorts) {
-  const kept = storedValue<WikiSlug>(existing.slug);
+  const kept = existing.slug;
   // Left out, blank or sent back as it is (the form sends the page's slug): kept, even one older rules made.
   if (!sent?.trim() || sent.trim() === existing.slug) return kept;
   const slug = parseWikiSlug(sent, { field: "slug" });
   if (slug === existing.slug) return kept;
-  return requireFreeSlug(existing.project_id, slug, ports, existing.id);
+  return requireFreeSlug(existing.projectId, slug, ports, existing.id);
 }
 
 /** A slug the request chose: 409 `wiki_slug_taken` when another page of the project has it. */
@@ -225,7 +222,7 @@ export async function restoreWikiRevisionUseCase(
     {
       authorUserId: input.authorUserId,
       title: revision.title ?? undefined,
-      bodyMarkdown: revision.body_markdown,
+      bodyMarkdown: revision.bodyMarkdown,
       expectedRevision: input.expectedRevision,
       restoredFromRevisionId: revision.id,
     },
@@ -245,9 +242,9 @@ function conflict(current: WikiPage) {
     currentRevision: current.revision,
     current: {
       title: current.title,
-      bodyMarkdown: current.body_markdown,
-      updatedAt: current.updated_at,
-      updatedByUserId: current.updated_by_user_id,
+      bodyMarkdown: current.bodyMarkdown,
+      updatedAt: current.updatedAt,
+      updatedByUserId: current.updatedByUserId,
     },
   });
 }
@@ -269,10 +266,10 @@ function createRevision(
 ): WikiRevision {
   return {
     id: ports.ids.create(),
-    wiki_page_id: pageId,
-    body_markdown: bodyMarkdown,
-    author_user_id: authorUserId,
-    created_at: now,
+    pageId,
+    bodyMarkdown,
+    authorUserId,
+    createdAt: now,
   };
 }
 
@@ -288,18 +285,18 @@ export async function moveWikiPageUseCase(
   if (!page) throw new ApplicationError("wiki_page_not_found", 404);
   const parentPageId = input.parentPageId || null;
   const beforePageId = input.beforePageId || null;
-  const pages = await ports.wiki.listPagePlaces(page.project_id);
+  const pages = await ports.wiki.listPagePlaces(page.projectId);
   if (parentPageId) checkParent(pages, { pageId: page.id, parentPageId });
   if (beforePageId) {
     const before = pages.find((item) => item.id === beforePageId);
-    if (!before || before.id === page.id || (before.parent_page_id ?? null) !== parentPageId) {
+    if (!before || before.id === page.id || (before.parentPageId ?? null) !== parentPageId) {
       throw new ApplicationError("wiki_before_page_not_sibling", 400);
     }
   }
   const arranged = placeAmongSiblings(pages, page.id, parentPageId, beforePageId);
   await ports.wiki.arrangePages(arranged);
   const position = arranged.find((item) => item.id === page.id)?.position ?? page.position;
-  return { ...page, parent_page_id: parentPageId, position };
+  return { ...page, parentPageId, position };
 }
 
 /**
@@ -312,11 +309,11 @@ function placeAmongSiblings(
   parentPageId: string | null,
   beforePageId: string | null,
 ) {
-  const siblings = pages.filter((item) => (item.parent_page_id ?? null) === parentPageId && item.id !== pageId);
+  const siblings = pages.filter((item) => (item.parentPageId ?? null) === parentPageId && item.id !== pageId);
   const at = beforePageId ? siblings.findIndex((item) => item.id === beforePageId) : -1;
   const ids = siblings.map((item) => item.id);
   ids.splice(at < 0 ? ids.length : at, 0, pageId);
-  return ids.map((id, index) => ({ id, parent_page_id: parentPageId, position: index + 1 }));
+  return ids.map((id, index) => ({ id, parentPageId, position: index + 1 }));
 }
 
 /** A page's new parent must be a page of the same project, and neither the page itself nor one under it. */
@@ -326,7 +323,7 @@ function checkParent(pages: WikiPagePlace[], input: { pageId: string | null; par
   if (!input.pageId) return;
   // Up from the new parent: reaching the page itself would make a loop.
   const seen = new Set<string>();
-  for (let id: string | null = input.parentPageId; id && !seen.has(id); id = byId.get(id)?.parent_page_id ?? null) {
+  for (let id: string | null = input.parentPageId; id && !seen.has(id); id = byId.get(id)?.parentPageId ?? null) {
     if (id === input.pageId) throw new ApplicationError("wiki_parent_loop", 400);
     seen.add(id);
   }

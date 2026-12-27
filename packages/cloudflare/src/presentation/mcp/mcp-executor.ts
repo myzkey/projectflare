@@ -14,6 +14,7 @@ import { createTaskUseCasePorts, createWikiUseCasePorts } from "../../infrastruc
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessOperation } from "@projectflare/core/domain/access-policy";
 import { authorizeOperation, type RequestAccess } from "../http/access-control";
+import { presentWikiSearchResults } from "../wiki-presenter";
 import {
   createTask,
   createTaskComment,
@@ -97,7 +98,8 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
       case "projectflare.wiki.list": {
         const projectId = str(args, "projectId");
         await authorize("wiki.read", projectId);
-        return mcpPage(await searchWikiPagesUseCase(projectId, args, createWikiUseCasePorts(env)));
+        const page = await searchWikiPagesUseCase(projectId, args, createWikiUseCasePorts(env));
+        return mcpPage({ ...page, items: presentWikiSearchResults(page.items) });
       }
       case "projectflare.wiki.get": {
         const pageId = str(args, "pageId");
