@@ -135,8 +135,9 @@ make it run out of the Worker's memory:
   `projectflare.tasks.get`). The app reads it when a task is opened or edited. The search (MCP
   `projectflare.tasks.list`) still returns descriptions, a page of at most 200 tasks at a time.
 - **At most 10,000 tasks a project** (`maxTasksPerProject`). Every way of making a task (REST, MCP, generic
-  webhooks, GitHub, CSV import, recurrences) is checked in the repository that writes, in the same transaction as
-  the task: past it the answer is `409 { "error": "limit_reached", "limit": "tasksPerProject", "max": 10000 }`.
+  webhooks, GitHub, CSV import, recurrences) is checked by the use case before it writes, and again by the
+  repository's guard in the same transaction as the task (reported back to the use case as a refusal, not an
+  error): past it the answer is `409 { "error": "limit_reached", "limit": "tasksPerProject", "max": 10000 }`.
   An import request whose new tasks would pass it is refused as a whole, dry run included. Tasks are never
   deleted one by one, so moving tasks to an archived status does not make room; another project does. On
   PostgreSQL two tasks made at the same moment at the limit may both pass.
@@ -161,10 +162,12 @@ out, nothing is limited: existing installations behave as before.
 | `maxStorageBytes`    | the size of all attachments                     | an attachment is uploaded                                                            |
 | `maxAttachmentBytes` | one attachment (below the built-in limits only) | an attachment is uploaded                                                            |
 
-- Each is checked in the repository that writes, so every way in (REST, MCP, invitations at sign-in) gets the same
-  check. A write is refused before it starts when the limit is already used up, and counted again after it: if
-  concurrent writes passed together, the one over the limit is undone and refused. The count never stays above a
-  limit; at worst two concurrent writes are both refused.
+- Each is checked by the use case that writes (core `LimitPolicy`, `application/usecases/limit-policy.ts`, reading
+  the settings and counts through the `InstanceSettingsRepository` and `UsagePort` ports in `ports/instance.ts`), so
+  every way in (REST, MCP, invitations at sign-in) gets the same check whatever the database. A write is refused
+  before it starts when the limit is already used up, and counted again after it: if concurrent writes passed
+  together, the one over the limit is undone and refused. The count never stays above a limit; at worst two
+  concurrent writes are both refused. The settings themselves (limits, state, reason) are `domain/instance.ts`.
 - The answer is `409 { "error": "limit_reached", "limit": "maxProjects", "max": 10 }`.
 - An invitation that would pass `maxMembers` is not accepted: the person still signs in, and the invitation stays
   open until there is room. An upload refused by a limit removes the file it stored.
@@ -187,8 +190,8 @@ Any owner or admin of an organization can create another one (`POST /api/workspa
 that one person cannot fill the instance with them, a person may own at most 50 (`maxOwnedWorkspaces`); it is fixed,
 not a setting.
 
-- Counted in the repository that creates organizations: refused before when the person already owns 50, and counted
-  again after, so concurrent creations that passed together are undone and refused.
+- Counted by the use case that creates organizations (`LimitPolicy`): refused before when the person already owns 50,
+  and counted again after, so concurrent creations that passed together are undone and refused.
 - The answer is `409 { "error": "workspace_limit_reached", "limit": "ownedWorkspaces", "max": 50 }`.
 - Every organization the person is an owner of counts, however they became owner. Joining one, or being made owner
   of one, is never refused; a person who owns more (from before the limit) keeps them.

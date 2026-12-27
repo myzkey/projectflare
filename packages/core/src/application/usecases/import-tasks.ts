@@ -303,7 +303,8 @@ export async function importTasksUseCase(
     items.push({ task, events, result: item.result });
   }
   if (items.length) {
-    await ports.writer.createMany(items.map(({ task, events }) => ({ task, events })));
+    const written = await ports.writer.createMany(items.map(({ task, events }) => ({ task, events })));
+    if (!written.ok) throw taskLimitReached();
     for (const item of items) item.result.taskId = item.task.id;
     // Each task's follow-up work (automations, notifications), as for a task made in the app.
     for (const item of items) await ports.followUps.request(item.events);

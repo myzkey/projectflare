@@ -24,6 +24,7 @@ import {
 } from "../../domain/project";
 import { defaultTaskStatuses } from "../../domain/task";
 import type { ProjectMemberInput, ProjectUseCasePorts } from "../../ports/projects";
+import { limitPolicy } from "./limit-policy";
 
 /** The organizations the user belongs to, with their role in each (never the instance's other ones). */
 export async function listWorkspacesUseCase(
@@ -45,7 +46,10 @@ export async function createWorkspaceUseCase(
     updated_at: ports.clock.now(),
   };
 
-  await ports.projects.createWorkspace(workspace, input.ownerUserId);
+  await limitPolicy(ports.limits).withinOwnedWorkspaces(input.ownerUserId, {
+    write: () => ports.projects.createWorkspace(workspace, input.ownerUserId),
+    undo: () => ports.projects.deleteWorkspace(workspace.id),
+  });
   return workspace;
 }
 
@@ -135,7 +139,11 @@ export async function createProjectUseCase(
 
   // Whoever creates a project administers it; the others join with the roles they were given.
   const owner: ProjectMemberInput = { userId: input.ownerUserId, role: "admin" };
-  await ports.projects.createProject(project, [owner, ...members], defaultTaskStatuses());
+  // Within the instance's project limit (docs/limits.md); undone if concurrent creations passed together.
+  await limitPolicy(ports.limits).withinInstanceLimit("maxProjects", 1, {
+    write: () => ports.projects.createProject(project, [owner, ...members], defaultTaskStatuses()),
+    undo: () => ports.projects.deleteProject(project.id),
+  });
   return project;
 }
 

@@ -1,20 +1,16 @@
 import type { WorkspaceRole } from "@projectflare/core/domain/access";
-import {
-  maxOwnedWorkspaces,
-  type Project,
-  type Workspace,
-  workspaceLimitReached,
-} from "@projectflare/core/domain/project";
+import type { Project, Workspace } from "@projectflare/core/domain/project";
 import type { ProjectRepository, ProjectUpdatePatch, ProjectUseCasePorts } from "@projectflare/core/ports/projects";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { withinLimit } from "./instance-settings-repository";
+import { createLimitPorts } from "./instance-settings-repository";
 
 export function createProjectUseCasePorts(env: Env): ProjectUseCasePorts {
   return {
     ids: { create: () => crypto.randomUUID() },
     clock: { now: () => new Date().toISOString() },
     projects: createD1ProjectRepository(env),
+    limits: createLimitPorts(env),
   };
 }
 
@@ -43,31 +39,18 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
     createWorkspace: async (workspace, ownerUserId) => {
       if (!hasDatabase(env)) return;
       const { db, batch } = database(env);
-      const owned = async () =>
-        Number(
-          (
-            await db
-              .selectFrom("workspace_members")
-              .select((eb) => eb.fn.countAll<number>().as("n"))
-              .where("user_id", "=", ownerUserId)
-              .where("role", "=", "owner")
-              .executeTakeFirst()
-          )?.n ?? 0,
-        );
-      // Refused before when the person already owns the most allowed, and counted again after: if concurrent
-      // creations passed together, this one is undone, so the count never stays above the limit.
-      if ((await owned()) >= maxOwnedWorkspaces) throw workspaceLimitReached();
       await batch([
         db.insertInto("workspaces").values({ id: workspace.id, name: workspace.name }),
         db.insertInto("workspace_members").values({ workspace_id: workspace.id, user_id: ownerUserId, role: "owner" }),
       ]);
-      if ((await owned()) > maxOwnedWorkspaces) {
-        await batch([
-          db.deleteFrom("workspace_members").where("workspace_id", "=", workspace.id),
-          db.deleteFrom("workspaces").where("id", "=", workspace.id),
-        ]);
-        throw workspaceLimitReached();
-      }
+    },
+    deleteWorkspace: async (workspaceId) => {
+      if (!hasDatabase(env)) return;
+      const { db, batch } = database(env);
+      await batch([
+        db.deleteFrom("workspace_members").where("workspace_id", "=", workspaceId),
+        db.deleteFrom("workspaces").where("id", "=", workspaceId),
+      ]);
     },
     listProjects: async (workspaceId) => {
       if (!hasDatabase(env)) return [];
@@ -82,45 +65,40 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
     createProject: async (project, members, statuses) => {
       if (!hasDatabase(env)) return;
       const { db, batch } = database(env);
-      // Within the instance's project limit (docs/limits.md); undone if concurrent creations passed together.
-      const write = () =>
-        batch([
-          db.insertInto("projects").values({
-            id: project.id,
-            workspace_id: project.workspace_id,
-            name: project.name,
-            slug: project.slug,
-            key: project.key ?? null,
-            description: project.description,
-            status: project.status,
-            starts_on: project.starts_on,
-            due_on: project.due_on,
-            github_repository_url: project.github_repository_url,
+      await batch([
+        db.insertInto("projects").values({
+          id: project.id,
+          workspace_id: project.workspace_id,
+          name: project.name,
+          slug: project.slug,
+          key: project.key ?? null,
+          description: project.description,
+          status: project.status,
+          starts_on: project.starts_on,
+          due_on: project.due_on,
+          github_repository_url: project.github_repository_url,
+        }),
+        ...members.map((member) =>
+          db
+            .insertInto("project_members")
+            .values({ project_id: project.id, user_id: member.userId, role: member.role }),
+        ),
+        ...statuses.map((status) =>
+          db.insertInto("task_statuses").values({
+            id: status.id,
+            project_id: project.id,
+            name: status.name,
+            color: status.color,
+            position: status.position,
+            is_done: status.is_done,
+            is_archived: status.is_archived,
           }),
-          ...members.map((member) =>
-            db
-              .insertInto("project_members")
-              .values({ project_id: project.id, user_id: member.userId, role: member.role }),
-          ),
-          ...statuses.map((status) =>
-            db.insertInto("task_statuses").values({
-              id: status.id,
-              project_id: project.id,
-              name: status.name,
-              color: status.color,
-              position: status.position,
-              is_done: status.is_done,
-              is_archived: status.is_archived,
-            }),
-          ),
-        ]).then(() => undefined);
-      await withinLimit(env, "maxProjects", {
-        adds: 1,
-        write,
-        undo: async () => {
-          await db.deleteFrom("projects").where("id", "=", project.id).execute();
-        },
-      });
+        ),
+      ]);
+    },
+    deleteProject: async (projectId) => {
+      if (!hasDatabase(env)) return;
+      await db().deleteFrom("projects").where("id", "=", projectId).execute();
     },
     projectSlugTaken: async (workspaceId, slug, exceptProjectId) => {
       if (!hasDatabase(env)) return false;

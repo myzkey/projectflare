@@ -3,6 +3,7 @@ import { createProjectUseCase, updateProjectUseCase } from "../packages/core/src
 import type { Project } from "../packages/core/src/domain/project";
 import { defaultTaskStatuses } from "../packages/core/src/domain/task";
 import type { ProjectUseCasePorts } from "../packages/core/src/ports/projects";
+import { noLimits } from "./support/limits";
 
 const existing: Project = {
   id: "prj_site",
@@ -27,9 +28,11 @@ function createPorts(taken: string[] = ["site"]) {
     projects: {
       listUserWorkspaces: async () => [],
       createWorkspace: async () => undefined,
+      deleteWorkspace: async () => undefined,
       listProjects: async () => [existing],
       findProject: async (id) => (id === existing.id ? existing : null),
       createProject,
+      deleteProject: async () => undefined,
       updateProject,
       // "site" is the existing project's own slug; the others belong to other projects.
       projectSlugTaken: async (_workspaceId, slug, exceptId) =>
@@ -37,6 +40,7 @@ function createPorts(taken: string[] = ["site"]) {
       projectKeyTaken: async (_workspaceId, key) => key === "TAKEN",
       workspaceMemberIds: async () => ["usr_owner", "usr_dev", "usr_qa"],
     },
+    limits: noLimits,
   };
   return { ports, createProject, updateProject };
 }

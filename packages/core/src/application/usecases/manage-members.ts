@@ -22,6 +22,7 @@ import type {
   ProjectMember,
   WorkspaceMember,
 } from "../../ports/members";
+import { limitPolicy } from "./limit-policy";
 
 type Actor = { id: string; name?: string | null };
 
@@ -323,9 +324,22 @@ export async function admitSignedInUserUseCase(
   return joined;
 }
 
+/**
+ * Adds the person to the organization within the instance's member limit (docs/limits.md): a new person counts
+ * against it, joining another organization does not.
+ */
+async function addWorkspaceMember(workspaceId: string, userId: string, role: WorkspaceRole, ports: MemberUseCasePorts) {
+  const memberships = await ports.members.listUserWorkspaceRoles(userId);
+  if (memberships.some((membership) => membership.workspace_id === workspaceId)) return;
+  await limitPolicy(ports.limits).withinInstanceLimit("maxMembers", memberships.length ? 0 : 1, {
+    write: () => ports.members.addWorkspaceMember(workspaceId, userId, role),
+    undo: () => ports.members.deleteWorkspaceMembership(workspaceId, userId),
+  });
+}
+
 async function joinByInvitation(invitation: Invitation, userId: string, ports: MemberUseCasePorts) {
   if (!(await ports.members.findWorkspaceRole(invitation.workspace_id, userId))) {
-    await ports.members.addWorkspaceMember(invitation.workspace_id, userId, invitation.role);
+    await addWorkspaceMember(invitation.workspace_id, userId, invitation.role, ports);
   }
   if (invitation.project_id && invitation.project_role) {
     await ports.members.setProjectRole(invitation.project_id, userId, invitation.project_role);
