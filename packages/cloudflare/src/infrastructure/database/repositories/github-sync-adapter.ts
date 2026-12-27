@@ -7,11 +7,13 @@ import type {
   GitHubTaskRecord,
 } from "@projectflare/core/ports/github-sync";
 import type { Clock } from "@projectflare/core/ports/clock";
+import type { WebhookEventRepository } from "@projectflare/core/ports/webhook-events";
 import { database, hasDatabase, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 import { findProjectIdForGitHubRepository } from "./github-repository";
 import { createD1TaskRepository } from "./task-repository";
+import { createWebhookEventRepository } from "./webhook-event-repository";
 
 /**
  * `createTask` and `updateTask` make and change a task as the app does (history, completion, automations, hooks);
@@ -24,7 +26,7 @@ export function createGitHubSyncPorts(
   updateTask: (taskId: string, patch: GitHubTaskPatch) => Promise<void>,
   createTask: (input: GitHubTaskCreateInput) => Promise<string>,
   clock: Clock = systemClock,
-): GitHubSyncPorts {
+): GitHubSyncPorts & { webhookEvents: WebhookEventRepository } {
   return {
     ids: {
       create: () => crypto.randomUUID(),
@@ -33,10 +35,8 @@ export function createGitHubSyncPorts(
       findIdByRepositoryFullName: (repositoryFullName, workspaceId) =>
         findProjectIdForGitHubRepository(env, repositoryFullName, workspaceId),
     },
-    webhookEvents: {
-      markProcessed: (eventId, status, reason) =>
-        markWebhookEventProcessed(env, eventId, status, reason ?? null, clock.now()),
-    },
+    clock,
+    webhookEvents: createWebhookEventRepository(env),
     statuses: {
       list: (projectId) => createD1TaskRepository(env).listStatuses(projectId),
     },
@@ -89,22 +89,6 @@ export function createGitHubSyncPorts(
       notifyProject,
     },
   };
-}
-
-async function markWebhookEventProcessed(
-  env: Env,
-  eventId: string,
-  status: string,
-  reason: string | null,
-  now: string,
-): Promise<void> {
-  if (!hasDatabase(env)) return;
-
-  await database(env)
-    .db.updateTable("webhook_events")
-    .set({ status, error: reason, processed_at: sqlTimestamp(now) })
-    .where("id", "=", eventId)
-    .execute();
 }
 
 function createGitHubIssueLinks(env: Env): GitHubSyncPorts["issueLinks"] {

@@ -7,6 +7,7 @@ import type {
   GenericWebhookTaskInput,
   WebhookEndpointRecord,
 } from "../packages/core/src/ports/generic-webhook";
+import { storedWebhookEvent } from "./support/webhook-events";
 
 function createPorts(
   endpoint: WebhookEndpointRecord | null,
@@ -30,12 +31,12 @@ function createPorts(
       listByProjectId: vi.fn(async () => options.projectEndpoints ?? []),
     },
     webhookEvents: {
-      receive: vi.fn(async (input) => {
-        events.push(input);
-        return { eventId: input.eventId, repeat: false, status: "queued", taskId: null };
+      insertOnce: vi.fn(async (input) => {
+        events.push({ eventId: input.id });
+        return { event: storedWebhookEvent({ id: input.id, source: input.source }), repeat: false };
       }),
-      markProcessed: vi.fn(async () => {}),
-      markFailed: vi.fn(async () => {}),
+      transition: vi.fn(async () => true),
+      trimEndpoint: vi.fn(async () => {}),
     },
     tasks: {
       create: vi.fn(async (input) => {
@@ -48,6 +49,14 @@ function createPorts(
   };
 
   return { ports, tasks, events };
+}
+
+/** The events marked with the status, each with its task (processed) or error (failed). */
+function marked(ports: GenericWebhookPorts, status: "processed" | "failed") {
+  return vi
+    .mocked(ports.webhookEvents.transition)
+    .mock.calls.filter(([, transition]) => transition.set.status === status)
+    .map(([eventId, transition]) => [eventId, status === "processed" ? transition.set.taskId : transition.set.error]);
 }
 
 describe("handleGenericWebhookUseCase", () => {
@@ -319,11 +328,9 @@ describe("handleGenericWebhookUseCase", () => {
 
   it("answers a repeat with which task was made, never the task as it is now", async () => {
     const { ports } = createPorts(endpoint);
-    ports.webhookEvents.receive = vi.fn(async () => ({
-      eventId: "evt_1",
+    ports.webhookEvents.insertOnce = vi.fn(async () => ({
+      event: storedWebhookEvent({ id: "evt_1", status: "processed", task_id: "tsk_1" }),
       repeat: true,
-      status: "processed",
-      taskId: "tsk_1",
     }));
     ports.tasks.find = vi.fn(
       async () =>
@@ -355,31 +362,30 @@ describe("handleGenericWebhookUseCase", () => {
     const result = await send(ports, { title: "x" }, "order-2");
     expect(result).toMatchObject({ accepted: true, duplicate: false, task: { id: "tsk_written" } });
     expect(ports.tasks.createdBy).toHaveBeenCalledWith("id_1", "project_1");
-    expect(ports.webhookEvents.markProcessed).toHaveBeenCalledWith("id_1", "tsk_written");
-    expect(ports.webhookEvents.markFailed).not.toHaveBeenCalled();
+    expect(marked(ports, "processed")).toEqual([["id_1", "tsk_written"]]);
+    expect(marked(ports, "failed")).toEqual([]);
   });
 
   it("does not mark the event failed when only recording its task fails; a repeat finds the task", async () => {
     const { ports } = createPorts(endpoint);
-    ports.webhookEvents.markProcessed = vi.fn(async () => {
-      throw new Error("database busy");
+    ports.webhookEvents.transition = vi.fn(async (_eventId, transition) => {
+      if (transition.set.status === "processed") throw new Error("database busy");
+      return true;
     });
     await expect(send(ports, { title: "x" }, "order-3")).rejects.toThrow("database busy");
-    expect(ports.webhookEvents.markFailed).not.toHaveBeenCalled();
+    expect(marked(ports, "failed")).toEqual([]);
 
     // The event stayed queued; the repeat finds the task by the event's operation instead of answering 409.
-    ports.webhookEvents.markProcessed = vi.fn(async () => {});
-    ports.webhookEvents.receive = vi.fn(async () => ({
-      eventId: "id_1",
+    ports.webhookEvents.transition = vi.fn(async () => true);
+    ports.webhookEvents.insertOnce = vi.fn(async () => ({
+      event: storedWebhookEvent({ id: "id_1", status: "queued" }),
       repeat: true,
-      status: "queued",
-      taskId: null,
     }));
     ports.tasks.createdBy = vi.fn(async () => "tsk_new");
     const again = await send(ports, { title: "x" }, "order-3");
     expect(again).toEqual({ accepted: true, duplicate: true, task: { id: "tsk_new" } });
     expect(ports.tasks.create).toHaveBeenCalledTimes(1);
-    expect(ports.webhookEvents.markProcessed).toHaveBeenCalledWith("id_1", "tsk_new");
+    expect(marked(ports, "processed")).toEqual([["id_1", "tsk_new"]]);
   });
 
   it("marks the event failed when no task was written", async () => {
@@ -388,6 +394,6 @@ describe("handleGenericWebhookUseCase", () => {
       throw new ApplicationError("invalid_priority", 400, { field: "priority" });
     });
     await expect(send(ports, { title: "x", priority: "x" })).rejects.toMatchObject({ code: "invalid_priority" });
-    expect(ports.webhookEvents.markFailed).toHaveBeenCalledWith("id_1", "invalid_priority");
+    expect(marked(ports, "failed")).toEqual([["id_1", "invalid_priority"]]);
   });
 });

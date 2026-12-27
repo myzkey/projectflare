@@ -1,8 +1,18 @@
 import { ApplicationError } from "../../domain/errors";
 import { normalizePriority } from "../../domain/task";
 import { taskTextLimits } from "../../domain/task-input";
-import { genericWebhookLimits, parseWebhookMapping, stringFrom } from "../../domain/webhook";
+import {
+  failWebhookEvent,
+  finishWebhookEvent,
+  genericWebhookEventType,
+  genericWebhookLimits,
+  parseWebhookMapping,
+  receiveWebhookEvent,
+  storedGenericWebhookPayload,
+  stringFrom,
+} from "../../domain/webhook";
 import type { GenericWebhookPorts } from "../../ports/generic-webhook";
+import { keepWebhookEvent } from "./webhook-events";
 
 export type HandleGenericWebhookInput = {
   endpointOrProjectId: string;
@@ -37,26 +47,37 @@ export async function handleGenericWebhookUseCase(input: HandleGenericWebhookInp
   if (idempotencyKey && idempotencyKey.length > genericWebhookLimits.idempotencyKey) {
     throw new ApplicationError("value_too_long", 400, { field: "idempotencyKey" });
   }
-  const received = await ports.webhookEvents.receive({
-    eventId: ports.ids.create(),
-    projectId,
-    source,
-    endpointId: endpoint.id,
-    idempotencyKey,
-    payload,
-  });
-  const eventId = received.eventId;
+  const newEventId = ports.ids.create();
+  const received = await keepWebhookEvent(
+    receiveWebhookEvent(
+      {
+        id: newEventId,
+        source,
+        // Keys are the sender's own: unique within the endpoint.
+        scope: endpoint.id,
+        externalId: idempotencyKey,
+        projectId,
+        endpointId: endpoint.id,
+        eventType: genericWebhookEventType,
+        payload: storedGenericWebhookPayload(endpoint.id, payload),
+      },
+      ports.clock.now(),
+    ),
+    ports.webhookEvents,
+  );
+  const eventId = received.event?.id ?? newEventId;
   if (received.repeat) {
+    const taskId = received.event?.task_id ?? null;
     // Sent again (a timeout on the sender's side): the task made the first time, not a second one.
-    if (received.taskId) return { accepted: true, task: await madeEarlier(received.taskId, ports), duplicate: true };
+    if (taskId) return { accepted: true, task: await madeEarlier(taskId, ports), duplicate: true };
     // An attempt that failed (or stopped) after its task was written: that task, found by the event's operation.
     const made = await ports.tasks.createdBy(eventId, projectId);
     if (made) {
-      await ports.webhookEvents.markProcessed(eventId, made);
+      await processed(eventId, made, ports);
       return { accepted: true, task: await madeEarlier(made, ports), duplicate: true };
     }
     // Still being made by the first request; one that failed is made now.
-    if (received.status !== "failed") throw new ApplicationError("webhook_event_in_progress", 409);
+    if ((received.event?.status ?? "queued") !== "failed") throw new ApplicationError("webhook_event_in_progress", 409);
   }
   // The same path as a task made in the app: history, automations, hooks and one notification.
   const task = await createWebhookTask(eventId, ports, {
@@ -98,15 +119,22 @@ async function createWebhookTask(
   } catch (error) {
     const made = await ports.tasks.createdBy(eventId, input.projectId).catch(() => null);
     if (made) {
-      await ports.webhookEvents.markProcessed(eventId, made);
+      await processed(eventId, made, ports);
       return (await ports.tasks.find(made)) ?? { id: made };
     }
-    await ports.webhookEvents.markFailed(eventId, error instanceof Error ? error.message : String(error));
+    await ports.webhookEvents.transition(eventId, failWebhookEvent(error, now(ports)));
     throw error;
   }
   // Outside the try: if this write fails, the event stays queued and a repeat finds the task by its operation.
-  await ports.webhookEvents.markProcessed(eventId, task.id);
+  await processed(eventId, task.id, ports);
   return task;
+}
+
+const now = (ports: GenericWebhookPorts) => ports.clock.now();
+
+/** Processed, with the task it made. */
+async function processed(eventId: string, taskId: string, ports: GenericWebhookPorts) {
+  await ports.webhookEvents.transition(eventId, finishWebhookEvent({ status: "processed", taskId }, now(ports)));
 }
 
 /**

@@ -1,3 +1,5 @@
+import type { Clock } from "./clock";
+import type { WebhookEventRepository } from "./webhook-events";
 import type { Text } from "../domain/values";
 import type { GitHubWebhookPayload } from "../domain/github";
 import type { TaskStatus, TaskStatusDefinition } from "../domain/task";
@@ -48,10 +50,9 @@ export type GitHubSyncPorts = {
     /** The project the repository is linked to: in that organization only, when one is given. */
     findIdByRepositoryFullName(repositoryFullName: string, workspaceId?: string | null): Promise<string | null>;
   };
-  webhookEvents: {
-    /** processed, or skipped with the reason (no project, an older event). */
-    markProcessed(eventId: string, status: "processed" | "skipped", reason?: string | null): Promise<void>;
-  };
+  clock: Clock;
+  /** The event is finished there: processed, or skipped with the reason (no project, an older event). */
+  webhookEvents: Pick<WebhookEventRepository, "transition">;
   statuses: {
     /** The project's statuses, archived ones included. */
     list(projectId: string): Promise<TaskStatusDefinition[]>;

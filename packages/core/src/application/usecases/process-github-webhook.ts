@@ -6,6 +6,7 @@ import {
   type GitHubWebhookPayload,
 } from "../../domain/github";
 import type { Text } from "../../domain/values";
+import { finishWebhookEvent } from "../../domain/webhook";
 import type { TaskStatus, TaskStatusDefinition } from "../../domain/task";
 import type { GitHubSyncPorts, ProcessGitHubWebhookInput } from "../../ports/github-sync";
 
@@ -21,11 +22,11 @@ export async function processGitHubWebhookUseCase(
     : null;
 
   if (!projectId) {
-    await ports.webhookEvents.markProcessed(input.eventId, "skipped", "no_project_match");
+    await finish(ports, input.eventId, "skipped", "no_project_match");
     return;
   }
   if (input.projectId && input.projectId !== projectId) {
-    await ports.webhookEvents.markProcessed(input.eventId, "skipped", "repository_relinked");
+    await finish(ports, input.eventId, "skipped", "repository_relinked");
     return;
   }
 
@@ -38,12 +39,17 @@ export async function processGitHubWebhookUseCase(
     outcome = await syncGitHubPullRequest(projectId, input.repositoryFullName, input.payload, ports);
   }
 
-  if (outcome === "stale") await ports.webhookEvents.markProcessed(input.eventId, "skipped", "older_than_applied");
+  if (outcome === "stale") await finish(ports, input.eventId, "skipped", "older_than_applied");
   else if (outcome === "untrusted_author") {
-    await ports.webhookEvents.markProcessed(input.eventId, "skipped", "untrusted_pull_request_author");
+    await finish(ports, input.eventId, "skipped", "untrusted_pull_request_author");
   } else if (outcome === "invalid_comment") {
-    await ports.webhookEvents.markProcessed(input.eventId, "skipped", "invalid_comment");
-  } else await ports.webhookEvents.markProcessed(input.eventId, "processed");
+    await finish(ports, input.eventId, "skipped", "invalid_comment");
+  } else await finish(ports, input.eventId, "processed");
+}
+
+/** Finished: processed, or skipped with the reason. */
+async function finish(ports: GitHubSyncPorts, eventId: string, status: "processed" | "skipped", reason?: string) {
+  await ports.webhookEvents.transition(eventId, finishWebhookEvent({ status, reason }, ports.clock.now()));
 }
 
 type SyncOutcome = "processed" | "stale" | "untrusted_author" | "invalid_comment";

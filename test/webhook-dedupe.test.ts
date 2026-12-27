@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
+import { claimWebhookEvent, requeueWebhookEvent } from "../packages/core/src/domain/webhook";
 import { createWebhookEventRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/webhook-event-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
@@ -211,9 +212,9 @@ describe.each(testDialects)("webhook de-duplication and order on %s", (dialect) 
     env = { ...env, PROJECTFLARE_QUEUE: { send: async (body: unknown) => void sent.push(body) } as never };
     await deliver("issues", { action: "opened", issue: issue() }, "d-held");
     const events = createWebhookEventRepository(env);
-    expect(await events.claim(sent[0].eventId)).toBe(true);
+    expect(await events.transition(sent[0].eventId, claimWebhookEvent(new Date().toISOString()))).toBe(true);
     // Queued again (a redelivery) does not take the event from its consumer.
-    await events.markQueued(sent[0].eventId);
+    await events.transition(sent[0].eventId, requeueWebhookEvent());
     const held = { id: "m1", body: sent[0], attempts: 1, timestamp: new Date(), ack: vi.fn(), retry: vi.fn() };
     await worker.queue!(
       { queue: "projectflare-events", messages: [held], ackAll: vi.fn(), retryAll: vi.fn() } as never,
@@ -229,11 +230,15 @@ describe.each(testDialects)("webhook de-duplication and order on %s", (dialect) 
 
     // A consumer that died: past the lease another one takes the event.
     const later = new Date(Date.now() + 6 * 60 * 1000);
-    expect(await events.claim(sent[0].eventId, new Date(Date.now() + 60 * 1000))).toBe(false);
-    expect(await events.claim(sent[0].eventId, later)).toBe(true);
+    expect(
+      await events.transition(sent[0].eventId, claimWebhookEvent(new Date(Date.now() + 60 * 1000).toISOString())),
+    ).toBe(false);
+    expect(await events.transition(sent[0].eventId, claimWebhookEvent(later.toISOString()))).toBe(true);
     await db.exec("UPDATE webhook_events SET status = 'processed' WHERE external_id = 'd-held'");
     // Finished: nobody takes it again, however late.
-    expect(await events.claim(sent[0].eventId, new Date(Date.now() + 60 * 60 * 1000))).toBe(false);
+    expect(
+      await events.transition(sent[0].eventId, claimWebhookEvent(new Date(Date.now() + 60 * 60 * 1000).toISOString())),
+    ).toBe(false);
   });
 
   it("answers a generic webhook sent again with the same Idempotency-Key with the task it made", async () => {

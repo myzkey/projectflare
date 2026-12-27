@@ -50,9 +50,13 @@ function createPorts(
         Object.hasOwn(options, "projectId") ? options.projectId || null : "project_1",
       ),
     },
+    clock: { now: () => "2026-12-01T00:00:00.000Z" },
     webhookEvents: {
-      markProcessed: vi.fn(async (eventId, status, reason) => {
-        processedEvents.push(reason ? { eventId, status, reason } : { eventId, status });
+      transition: vi.fn(async (eventId, { set }) => {
+        processedEvents.push(
+          set.error ? { eventId, status: set.status, reason: set.error } : { eventId, status: set.status },
+        );
+        return true;
       }),
     },
     statuses: { list: vi.fn(async () => options.statuses ?? customStatuses) },

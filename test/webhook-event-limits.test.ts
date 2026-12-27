@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
+import { purgeWebhookEventsUseCase } from "../packages/core/src/application/usecases/webhook-events";
 import { genericWebhookLimits } from "../packages/core/src/domain/webhook";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createWebhookEventRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/webhook-event-repository";
@@ -150,9 +151,9 @@ describe.each(testDialects)("what a generic webhook can make the instance keep, 
       ('new_failed', 'prj_in', 'github', 'issues', '{}', 'failed', '2026-01-20 00:00:00'),
       ('orphan', NULL, 'generic_webhook', 'generic.task.create', '{}', 'failed', '2026-01-20 00:00:00');
   `);
-    await createWebhookEventRepository(env).purge({
-      finishedBefore: new Date("2025-12-01T00:00:00Z"),
-      unfinishedBefore: new Date("2026-01-10T00:00:00Z"),
+    // Failed or queued ones before 2026-01-10 go; finished ones before 2025-12-18.
+    await purgeWebhookEventsUseCase("2026-01-17T00:00:00.000Z", {
+      webhookEvents: createWebhookEventRepository(env),
     });
     const kept = await db.all<{ id: string }>("SELECT id FROM webhook_events ORDER BY id");
     expect(kept.map((row) => row.id)).toEqual(["new_failed", "old_processed"]);
