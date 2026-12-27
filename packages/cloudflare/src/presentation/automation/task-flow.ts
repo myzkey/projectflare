@@ -102,7 +102,7 @@ export async function dispatchOutbox(env: Env, id: string | null): Promise<void>
  * Sends the work of several saved changes on together (one queue batch per 100 rows, the rows marked sent with one
  * write). Without a queue each is done here, one after another, as `dispatchOutbox` does. Never throws.
  */
-export async function dispatchOutboxes(env: Env, ids: (string | null)[]): Promise<void> {
+async function dispatchOutboxes(env: Env, ids: (string | null)[]): Promise<void> {
   const due = ids.filter((id): id is string => Boolean(id));
   const queue = env.PROJECTFLARE_QUEUE;
   if (!queue) {
