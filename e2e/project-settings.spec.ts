@@ -21,7 +21,7 @@ async function boardColumns(page: Page, project: Project) {
 }
 
 test("adds, renames and reorders statuses, and the board follows", async ({ page, app, api, unique }) => {
-  const project = await api.createProject({ name: unique("E2E Statuses") });
+  const project = await api.createProject({ name: unique("E2E Workflow") });
   const added = unique("QA");
   const renamed = unique("Waiting");
   const statuses = () => api.get<Status[]>(`/api/projects/${project.id}/statuses`);
@@ -64,7 +64,7 @@ test("adds, renames and reorders statuses, and the board follows", async ({ page
 });
 
 test("refuses a status name another status has", async ({ page, app, api, unique }) => {
-  const project = await api.createProject({ name: unique("E2E Status names") });
+  const project = await api.createProject({ name: unique("E2E Workflow names") });
   await app.gotoProjectPage(project, "settings?tab=statuses");
   const reviewName = rowWith(page, "Move Review up").getByLabel("Status name");
   await reviewName.fill("todo");
@@ -98,7 +98,7 @@ for (const kind of [
     api,
     unique,
   }) => {
-    const project = await api.createProject({ name: unique(`E2E ${kind.name}`) });
+    const project = await api.createProject({ name: unique(`E2E Naming ${kind.name.length}`) });
     const first = unique("Design");
     const renamed = unique("Release");
     const other = unique("Docs");
@@ -148,7 +148,7 @@ for (const kind of [
     api,
     unique,
   }) => {
-    const project = await api.createProject({ name: unique(`E2E ${kind.name}`) });
+    const project = await api.createProject({ name: unique(`E2E Naming ${kind.name.length}`) });
     const taken = unique("Taken");
     const other = unique("Other");
     for (const name of [taken, other]) await api.post(`/api/projects/${project.id}/${kind.name}`, { name });
