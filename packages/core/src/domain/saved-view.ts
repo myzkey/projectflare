@@ -32,25 +32,25 @@ export const savedViewStateVersion = 1;
 export type SavedViewState = { version: number; params: Partial<Record<SavedViewParam, string>> };
 
 /**
- * A named view of a project's tasks. `owner_user_id` is the person it belongs to, or null for one shared with
+ * A named view of a project's tasks. `ownerUserId` is the person it belongs to, or null for one shared with
  * the project's members.
  */
 export type SavedView = {
   id: string;
-  project_id: string;
-  owner_user_id: string | null;
+  projectId: string;
+  ownerUserId: string | null;
   name: string;
   layout: SavedViewLayout;
   state: SavedViewState;
   position: number;
-  created_by_user_id: string | null;
-  created_at: string;
-  updated_at: string;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
 };
 
 /** Who sees a view: its owner, or every member of the project when it is shared (no owner). */
-export function isViewVisibleTo(view: Pick<SavedView, "owner_user_id">, userId: string): boolean {
-  return view.owner_user_id === null || view.owner_user_id === userId;
+export function isViewVisibleTo(view: Pick<SavedView, "ownerUserId">, userId: string): boolean {
+  return view.ownerUserId === null || view.ownerUserId === userId;
 }
 
 export function checkViewName(value: unknown): Name {

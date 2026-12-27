@@ -6,7 +6,7 @@ import type { TaskStatus, TaskStatusDefinition } from "../domain/task";
 
 export type GitHubTaskRecord = {
   id: string;
-  project_id: string;
+  projectId: string;
   title: string;
   description?: string | null;
   status: TaskStatus;

@@ -55,13 +55,13 @@ describe("notification use cases", () => {
 
     expect(channel).toEqual(
       expect.objectContaining({
-        project_id: "project_1",
+        projectId: "project_1",
         name: "Slack alerts",
-        channel_type: "slack",
-        target_url: "https://hooks.slack.test/…",
+        channelType: "slack",
+        targetUrl: "https://hooks.slack.test/…",
       }),
     );
-    expect(channels).toContainEqual({ ...channel, target_url: "https://hooks.slack.test/services/demo" });
+    expect(channels).toContainEqual({ ...channel, targetUrl: "https://hooks.slack.test/services/demo" });
   });
 
   it("rejects notification channels without a target URL", async () => {
@@ -80,8 +80,8 @@ describe("notification use cases", () => {
   });
 
   it("records notifications and delivers only enabled channels", async () => {
-    const enabled = channelFixture({ id: "channel_enabled", enabled: 1 });
-    const disabled = channelFixture({ id: "channel_disabled", enabled: 0 });
+    const enabled = channelFixture({ id: "channel_enabled", enabled: true });
+    const disabled = channelFixture({ id: "channel_disabled", enabled: false });
     const { notifications, ports, sent } = createPorts([enabled, disabled]);
 
     const notification = await notifyProjectUseCase(
@@ -102,13 +102,13 @@ describe("notification use cases", () => {
 function channelFixture(overrides: Partial<NotificationChannel> = {}): NotificationChannel {
   return {
     id: "channel_1",
-    project_id: "project_1",
+    projectId: "project_1",
     name: "Alerts",
-    channel_type: "slack",
-    target_url: "https://hooks.slack.test/services/demo",
-    enabled: 1,
-    created_at: "2026-06-12T00:00:00.000Z",
-    updated_at: "2026-06-12T00:00:00.000Z",
+    channelType: "slack",
+    targetUrl: "https://hooks.slack.test/services/demo",
+    enabled: true,
+    createdAt: "2026-06-12T00:00:00.000Z",
+    updatedAt: "2026-06-12T00:00:00.000Z",
     ...overrides,
   };
 }

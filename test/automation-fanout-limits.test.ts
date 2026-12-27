@@ -105,7 +105,7 @@ describe.each(testDialects)("automation fan-out limits on %s", (dialect) => {
       };
       const rule = (index: number, extra: Partial<AutomationRule> = {}): AutomationRule => ({
         id: `rule_direct_${index}`,
-        project_id: "prj_a",
+        projectId: "prj_a",
         name: `Direct ${index}`,
         enabled: true,
         trigger: { type: "task.field_changed", field: "due_on" },

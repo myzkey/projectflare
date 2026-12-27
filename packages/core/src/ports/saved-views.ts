@@ -11,7 +11,7 @@ export type SavedViewRepository = {
   create(view: SavedView): Promise<void>;
   update(
     viewId: string,
-    fields: Pick<SavedView, "name" | "layout" | "state" | "owner_user_id" | "position" | "updated_at">,
+    fields: Pick<SavedView, "name" | "layout" | "state" | "ownerUserId" | "position" | "updatedAt">,
   ): Promise<void>;
   delete(viewId: string): Promise<void>;
   /** Positions 1…n in the order given. */

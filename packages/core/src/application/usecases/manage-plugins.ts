@@ -27,7 +27,7 @@ export async function listInstalledPluginsUseCase(
 
   return installed.map((plugin) => ({
     ...plugin,
-    descriptor: catalog.find((descriptor) => descriptor.id === plugin.plugin_id) ?? null,
+    descriptor: catalog.find((descriptor) => descriptor.id === plugin.pluginId) ?? null,
   }));
 }
 
@@ -125,7 +125,7 @@ export async function dispatchPluginHookUseCase(event: PluginHookEvent, ports: P
   const enabled = installed.filter((plugin) => plugin.enabled);
 
   for (const plugin of enabled) {
-    const descriptor = await ports.catalog.findById(plugin.plugin_id);
+    const descriptor = await ports.catalog.findById(plugin.pluginId);
     if (!descriptor?.hooks?.includes(event.name)) continue;
     await ports.runtime.dispatchHook(descriptor, plugin, event);
   }

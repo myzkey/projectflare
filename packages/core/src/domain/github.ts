@@ -3,13 +3,13 @@ import { type Brand, type HttpUrl, invalid, parseHttpUrl, parseName, type Text }
 
 export type GitHubRepository = {
   id: string;
-  github_integration_id: string;
-  project_id: string | null;
+  githubIntegrationId: string;
+  projectId: string | null;
   owner: string;
   name: string;
-  repository_url: string;
-  created_at: string;
-  updated_at: string;
+  repositoryUrl: string;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type GitHubWebhookPayload = {

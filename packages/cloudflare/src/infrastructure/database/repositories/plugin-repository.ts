@@ -2,55 +2,54 @@ import type { InstalledPlugin } from "@projectflare/core/domain/plugin";
 import type { PluginRepository } from "@projectflare/core/ports/plugins";
 import { database, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
+import {
+  installedPluginColumns,
+  installedPluginFromRow,
+  type InstalledPluginRow,
+  installedPluginToRow,
+} from "./plugin-mapper";
 
 export function createPluginRepository(env: Env): PluginRepository {
   const db = () => database(env).db;
   const findInstalled = async (workspaceId: string, pluginId: string): Promise<InstalledPlugin | null> => {
-    return (
-      ((await db()
-        .selectFrom("installed_plugins")
-        .selectAll()
-        .where("workspace_id", "=", workspaceId)
-        .where("plugin_id", "=", pluginId)
-        .executeTakeFirst()) as InstalledPlugin | undefined) ?? null
-    );
+    const row = (await db()
+      .selectFrom("installed_plugins")
+      .select(installedPluginColumns)
+      .where("workspace_id", "=", workspaceId)
+      .where("plugin_id", "=", pluginId)
+      .executeTakeFirst()) as InstalledPluginRow | undefined;
+    return row ? installedPluginFromRow(row) : null;
   };
 
   return {
     async listInstalled(workspaceId) {
-      return (await db()
+      const rows = (await db()
         .selectFrom("installed_plugins")
-        .selectAll()
+        .select(installedPluginColumns)
         .where("workspace_id", "=", workspaceId)
         .orderBy("installed_at", "desc")
         .orderBy("plugin_id", "asc")
-        .execute()) as InstalledPlugin[];
+        .execute()) as InstalledPluginRow[];
+      return rows.map(installedPluginFromRow);
     },
 
     findInstalled,
 
     async install(input) {
       const plugin: InstalledPlugin = {
-        workspace_id: input.workspaceId,
-        plugin_id: input.pluginId,
+        workspaceId: input.workspaceId,
+        pluginId: input.pluginId,
         version: input.version,
-        enabled: input.enabled ? 1 : 0,
-        capabilities_json: JSON.stringify(input.approvedCapabilities),
-        settings_json: input.settings ? JSON.stringify(input.settings) : null,
-        installed_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        enabled: input.enabled,
+        capabilitiesJson: JSON.stringify(input.approvedCapabilities),
+        settingsJson: input.settings ? JSON.stringify(input.settings) : null,
+        installedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       };
 
       await db()
         .insertInto("installed_plugins")
-        .values({
-          workspace_id: plugin.workspace_id,
-          plugin_id: plugin.plugin_id,
-          version: plugin.version,
-          enabled: plugin.enabled,
-          capabilities_json: plugin.capabilities_json,
-          settings_json: plugin.settings_json,
-        })
+        .values(installedPluginToRow(plugin))
         .onConflict((oc) =>
           oc.columns(["workspace_id", "plugin_id"]).doUpdateSet((eb) => ({
             version: eb.ref("excluded.version"),

@@ -1,4 +1,5 @@
 import type { AuditLog, AuditLogReader, AuditScopes } from "@projectflare/core/ports/audit";
+import { auditLogRecordFromRow, type AuditLogRecordRow } from "./audit-log-mapper";
 import type { Clock } from "@projectflare/core/ports/clock";
 import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
@@ -94,7 +95,8 @@ export function createAuditLogReaderRepository(env: Env): AuditLogReader {
         .where("a.workspace_id", "=", input.workspaceId);
       if (input.source) query = query.where("a.source", "=", input.source);
       if (input.before) query = query.where("a.created_at", "<", input.before);
-      return query.orderBy("a.created_at", "desc").orderBy("a.id", "desc").limit(input.limit).execute();
+      const rows = await query.orderBy("a.created_at", "desc").orderBy("a.id", "desc").limit(input.limit).execute();
+      return (rows as AuditLogRecordRow[]).map(auditLogRecordFromRow);
     },
   };
 }

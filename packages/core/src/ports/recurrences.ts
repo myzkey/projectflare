@@ -7,17 +7,17 @@ import type { Clock } from "./clock";
 
 export type RecurrenceFields = Pick<
   Recurrence,
-  | "template_id"
-  | "assignee_user_id"
-  | "milestone_id"
+  | "templateId"
+  | "assigneeUserId"
+  | "milestoneId"
   | "rule"
   | "timezone"
-  | "starts_on"
-  | "ends_on"
-  | "due_offset_days"
-  | "start_on_occurrence"
-  | "skip_if_open"
-  | "next_run_at"
+  | "startsOn"
+  | "endsOn"
+  | "dueOffsetDays"
+  | "startOnOccurrence"
+  | "skipIfOpen"
+  | "nextRunAt"
 >;
 
 export type RecurrenceRepository = {
@@ -76,7 +76,7 @@ export type RecurrenceRepository = {
 };
 
 /** Where a task made by a recurrence came from, for its details ("From recurrence: <template>"). */
-export type TaskRecurrenceOrigin = { id: string; template_name: string | null; occurrence_date: string };
+export type TaskRecurrenceOrigin = { id: string; templateName: string | null; occurrenceDate: string };
 
 export type RecurrenceUseCasePorts = {
   recurrences: RecurrenceRepository;

@@ -46,7 +46,7 @@ export function describeRule(rule: RecurrenceRule, t: RuleStrings, locale: strin
  * the preview and the saved recurrence agree. Empty while the settings are not valid yet.
  */
 export function previewOccurrences(
-  schedule: { rule: RecurrenceRule; starts_on: string; ends_on: string | null; timezone: string },
+  schedule: { rule: RecurrenceRule; startsOn: string; endsOn: string | null; timezone: string },
   count = 5,
   now = new Date().toISOString(),
 ): string[] {

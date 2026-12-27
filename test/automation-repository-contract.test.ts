@@ -14,7 +14,7 @@ describe.each(testDialects)("automation repository on %s", (dialect) => {
 
   const rule = (id: string, extra: Partial<AutomationRule> = {}): AutomationRule => ({
     id,
-    project_id: "prj_a",
+    projectId: "prj_a",
     name: id,
     enabled: true,
     trigger: { type: "task.overdue" },
@@ -53,7 +53,7 @@ describe.each(testDialects)("automation repository on %s", (dialect) => {
     const later = "2026-03-01T00:00:00.000Z";
     expect(await repository.updateRule(rule("r1", { name: "After", enabled: false }), later)).toBe(true);
     expect((await db.get<{ updated_at: string }>(stamp))?.updated_at).not.toBe(inserted);
-    expect(await repository.updateRule(rule("r1", { project_id: "prj_b" }), later)).toBe(false);
+    expect(await repository.updateRule(rule("r1", { projectId: "prj_b" }), later)).toBe(false);
     await repository.restoreRule("r1", snapshot!);
     const row = await db.get<{ name: string; enabled: number; updated_at: string }>(
       "SELECT name, enabled, updated_at FROM automation_rules WHERE id = 'r1'",
@@ -116,9 +116,9 @@ describe.each(testDialects)("automation repository on %s", (dialect) => {
   it("lists the overdue tasks the core criteria take, in their order", async () => {
     const repository = createD1AutomationRepository(env);
     await repository.insertRule(rule("a_rule"), null, now);
-    await repository.insertRule(rule("b_rule", { project_id: "prj_b" }), null, now);
+    await repository.insertRule(rule("b_rule", { projectId: "prj_b" }), null, now);
     // prj_c has a rule that is off: none of its tasks are taken.
-    await repository.insertRule(rule("c_rule", { project_id: "prj_c", enabled: false }), null, now);
+    await repository.insertRule(rule("c_rule", { projectId: "prj_c", enabled: false }), null, now);
     const tasks: [string, string, string, string | null][] = [
       ["a1", "prj_a", "todo", "2026-01-01"],
       ["a2", "prj_a", "todo", "2026-01-01"],

@@ -29,25 +29,25 @@ export async function createApiTokenUseCase(
     const reachable = new Set(
       (await ports.access.projectRoles(input.workspaceId, userId))
         .filter((project) => canOpenProject(workspaceRole, project.role))
-        .map((project) => project.project_id),
+        .map((project) => project.projectId),
     );
     if (normalized.projectIds.some((id) => !reachable.has(id))) throw new ApplicationError("project_not_found", 404);
   }
   const secret = ports.secrets.create();
   const apiToken: ApiToken = {
     id: ports.ids.create(),
-    workspace_id: input.workspaceId,
-    user_id: userId,
+    workspaceId: input.workspaceId,
+    userId: userId,
     name: normalized.name,
-    token_prefix: secret.slice(0, 12),
-    access_level: normalized.accessLevel,
-    project_ids: normalized.projectIds,
-    expires_at: normalized.expiresAt,
-    revoked_at: null,
-    last_used_at: null,
-    created_at: ports.clock.now(),
+    tokenPrefix: secret.slice(0, 12),
+    accessLevel: normalized.accessLevel,
+    projectIds: normalized.projectIds,
+    expiresAt: normalized.expiresAt,
+    revokedAt: null,
+    lastUsedAt: null,
+    createdAt: ports.clock.now(),
   };
-  await ports.tokens.create({ ...apiToken, token_hash: await ports.secrets.hash(secret) });
+  await ports.tokens.create({ ...apiToken, tokenHash: await ports.secrets.hash(secret) });
   return { token: secret, apiToken };
 }
 
@@ -67,11 +67,11 @@ export async function revokeApiTokenUseCase(
 ): Promise<ApiToken> {
   const userId = tokenManager(input.actor);
   const token = await ports.tokens.findById(input.tokenId);
-  const allowed = token && (token.user_id === userId || (await isAdminOf(token.workspace_id, userId, ports)));
+  const allowed = token && (token.userId === userId || (await isAdminOf(token.workspaceId, userId, ports)));
   if (!token || !allowed) throw new ApplicationError("token_not_found", 404);
   // Revoked, not deleted: audit entries keep pointing at it.
-  if (!token.revoked_at) await ports.tokens.revoke(token.id, ports.clock.now());
-  return { ...token, revoked_at: token.revoked_at ?? ports.clock.now() };
+  if (!token.revokedAt) await ports.tokens.revoke(token.id, ports.clock.now());
+  return { ...token, revokedAt: token.revokedAt ?? ports.clock.now() };
 }
 
 /** The token a bearer secret stands for, if it can be used now and its user still belongs to the organization. */
@@ -81,7 +81,7 @@ export async function authenticateApiTokenUseCase(secret: string | null, ports: 
   if (!token) throw new ApplicationError("invalid_token", 401);
   const reason = unusableTokenReason(token, new Date(ports.clock.now()));
   if (reason) throw new ApplicationError(reason, 401);
-  if (!(await ports.access.workspaceRole(token.workspace_id, token.user_id))) {
+  if (!(await ports.access.workspaceRole(token.workspaceId, token.userId))) {
     throw new ApplicationError("invalid_token", 401);
   }
   await ports.tokens.touch(token.id, ports.clock.now());
@@ -97,7 +97,7 @@ export async function authenticateTokenCallerUseCase(
   ports: ApiTokenUseCasePorts & { users: Pick<UserRepository, "findById"> },
 ) {
   const token = await authenticateApiTokenUseCase(secret, ports);
-  const user = await ports.users.findById(token.user_id);
+  const user = await ports.users.findById(token.userId);
   if (!user) throw new ApplicationError("invalid_token", 401);
   return { token, user };
 }

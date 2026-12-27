@@ -11,11 +11,11 @@ export async function listGitHubRepositoriesUseCase(
   ports: GitHubRepositoryUseCasePorts,
 ): Promise<GitHubRepository[]> {
   const repositories = await ports.repositories.listRepositories(workspaceId);
-  const projectIds = [...new Set(repositories.flatMap((repository) => repository.project_id ?? []))];
+  const projectIds = [...new Set(repositories.flatMap((repository) => repository.projectId ?? []))];
   const visible = new Set(
     (await actor.visibleProjects(projectIds.map((id) => ({ id, workspaceId })))).map(({ id }) => id),
   );
-  return repositories.filter((repository) => !repository.project_id || visible.has(repository.project_id));
+  return repositories.filter((repository) => !repository.projectId || visible.has(repository.projectId));
 }
 
 /**
@@ -66,13 +66,13 @@ export async function createGitHubRepositoryUseCase(
   const now = ports.clock.now();
   const repository: GitHubRepository = {
     id: ports.ids.create(),
-    github_integration_id: integrationId,
-    project_id: projectId,
+    githubIntegrationId: integrationId,
+    projectId,
     owner,
     name,
-    repository_url: repositoryUrl,
-    created_at: now,
-    updated_at: now,
+    repositoryUrl,
+    createdAt: now,
+    updatedAt: now,
   };
 
   if (!(await ports.repositories.upsertRepository(repository, input.workspaceId))) {

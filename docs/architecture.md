@@ -220,6 +220,40 @@ packages/cloudflare/src/presentation/http/worker.ts, member-routes.ts (REST)
   lists the user's organizations as `{ id, role }` as before. The demo's sample organization is an entity.
 - `test/backend-imports.test.ts` checks the organization aggregate in core as it does the project's.
 
+The rest of core (automations, webhooks and notifications, API tokens, saved views, task templates, recurrences,
+GitHub repositories, plugins and the audit log's page):
+
+```txt
+packages/cloudflare/src/presentation/http/*.ts, presentation/actions.ts (REST)
+  -> packages/cloudflare/src/presentation/<aggregate>-presenter.ts   (entity -> today's JSON)
+  -> packages/core/src/application/usecases/*.ts
+    -> packages/core/src/domain/automation.ts, webhook.ts, notification.ts, api-token.ts, saved-view.ts,
+       task-template.ts, recurrence.ts, github.ts, plugin.ts   (the entities)
+    -> packages/core/src/ports/*.ts   (AutomationRunSummary, WebhookEndpointRecord, TaskRecurrenceOrigin, AuditLogRecord, ...)
+      <- .../repositories/*-repository.ts
+        -> .../repositories/automation-mapper.ts, webhook-mapper.ts, notification-mapper.ts, api-token-mapper.ts,
+           saved-view-mapper.ts, task-template-mapper.ts, recurrence-mapper.ts, github-repository-mapper.ts,
+           plugin-mapper.ts, audit-log-mapper.ts   (rows <-> entities)
+```
+
+- They follow the same pattern: camelCase entities with real booleans (`AutomationRule.enabled` / `cascade`,
+  `WebhookEndpoint.enabled`, `NotificationChannel.enabled`, `Recurrence.startOnOccurrence` / `skipIfOpen`,
+  `InstalledPlugin.enabled`) and numbers read as numbers on PostgreSQL too. JSON that core only stores and hands on
+  stays the text it was saved as (`WebhookEndpoint.mappingJson`, `WebhookEvent.payloadJson`,
+  `InstalledPlugin.capabilitiesJson` / `settingsJson`, `AuditLogRecord.metadataJson`); a rule's trigger, conditions
+  and actions, a view's state, a template's tags, a recurrence's rule and a token's projects are parsed by the mapper
+  and saved in the same JSON format as before.
+- The mappers are the only places that know these columns, for D1 and PostgreSQL alike. The presenters give the JSON
+  clients have always read, snake_case before `json()` camelCases it: `enabled` stays 0 or 1 where it always was
+  (webhook endpoints, notification channels, plugins) and `true` / `false` where it was (automation rules). Webhook,
+  queue and outbox bodies, MCP answers and the persisted rule JSON keep their shape; GitHub's webhook payload keeps
+  GitHub's names. The demo's webhook endpoints, GitHub repositories and plugins are entities. The project export and
+  backups still send the tables' rows as they are. `test/remaining-entities-rest.test.ts` pins the REST answers.
+- `test/backend-imports.test.ts` checks these aggregates in core as it does the task's, and checks every type in
+  `packages/core/src/domain` and `ports` for snake_case fields against an explicit list of what is still named after
+  columns or another format: GitHub's webhook payload (GitHub's names) and system updates and deployments (not
+  converted yet).
+
 Task flows (creating, changing and commenting on tasks, and running automations):
 
 ```txt

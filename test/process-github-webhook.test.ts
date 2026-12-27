@@ -64,7 +64,7 @@ function createPorts(
       listByGitHubIssueUrl: vi.fn(async () => options.tasks ?? (task ? [task] : [])),
       createFromIssue: vi.fn(async (input) => {
         createdTasks.push(input);
-        task = { id: "tsk_issue", project_id: input.projectId, title: input.title, status: input.status };
+        task = { id: "tsk_issue", projectId: input.projectId, title: input.title, status: input.status };
         return task.id;
       }),
       update: vi.fn(async (id, patch) => {
@@ -134,7 +134,7 @@ const pullRequestEvent = (pullRequest: Record<string, unknown>, action = "opened
 });
 const mergedEvent = (pullRequest: Record<string, unknown> = {}) =>
   pullRequestEvent({ state: "closed", merged: true, ...pullRequest }, "closed");
-const doingTask = { id: "task_1", project_id: "project_1", title: "Linked task", status: "st_doing" };
+const doingTask = { id: "task_1", projectId: "project_1", title: "Linked task", status: "st_doing" };
 
 describe("closingIssueUrls", () => {
   const url = (number: number) => `https://github.com/Owner/Repo/issues/${number}`;
@@ -226,7 +226,7 @@ describe("processGitHubWebhookUseCase", () => {
 
   it("syncs GitHub comments to an existing task", async () => {
     const { ports, comments, notifications } = createPorts({
-      task: { id: "task_1", project_id: "project_1", title: "Linked issue", status: "st_doing" },
+      task: { id: "task_1", projectId: "project_1", title: "Linked issue", status: "st_doing" },
     });
 
     await processGitHubWebhookUseCase(
@@ -248,7 +248,7 @@ describe("processGitHubWebhookUseCase", () => {
 
   it("moves a task to the project's done status when its issue closes", async () => {
     const { ports, updatedTasks, notifications } = createPorts({
-      task: { id: "task_1", project_id: "project_1", title: "Old title", status: "st_doing" },
+      task: { id: "task_1", projectId: "project_1", title: "Old title", status: "st_doing" },
     });
 
     await processGitHubWebhookUseCase(issueEvent({ title: "Closed issue", body: "Done now", state: "closed" }), ports);
@@ -261,7 +261,7 @@ describe("processGitHubWebhookUseCase", () => {
 
   it("keeps the status of work in progress when an open issue is edited", async () => {
     const { ports, updatedTasks } = createPorts({
-      task: { id: "task_1", project_id: "project_1", title: "Spec", status: "st_doing" },
+      task: { id: "task_1", projectId: "project_1", title: "Spec", status: "st_doing" },
     });
     await processGitHubWebhookUseCase(issueEvent({ title: "Spec, renamed", state: "open" }), ports);
     expect(updatedTasks).toContainEqual(expect.objectContaining({ title: "Spec, renamed", status: "st_doing" }));
@@ -269,7 +269,7 @@ describe("processGitHubWebhookUseCase", () => {
 
   it("moves linked tasks to review while a pull request is open, when the project has a review status", async () => {
     const { ports, updatedTasks, notifications } = createPorts({
-      task: { id: "task_1", project_id: "project_1", title: "Linked task", status: "st_doing" },
+      task: { id: "task_1", projectId: "project_1", title: "Linked task", status: "st_doing" },
       statuses: [...customStatuses, status("review", 4)],
     });
 
@@ -287,13 +287,13 @@ describe("processGitHubWebhookUseCase", () => {
 
   it("marks linked tasks done when the pull request is merged, and not when it is closed unmerged", async () => {
     const merged = createPorts({
-      task: { id: "task_1", project_id: "project_1", title: "Merged task", status: "st_doing" },
+      task: { id: "task_1", projectId: "project_1", title: "Merged task", status: "st_doing" },
     });
     await processGitHubWebhookUseCase(mergedEvent(), merged.ports);
     expect(merged.updatedTasks).toEqual([{ id: "task_1", status: "st_shipped" }]);
 
     const abandoned = createPorts({
-      task: { id: "task_1", project_id: "project_1", title: "Abandoned task", status: "st_doing" },
+      task: { id: "task_1", projectId: "project_1", title: "Abandoned task", status: "st_doing" },
     });
     await processGitHubWebhookUseCase(pullRequestEvent({ state: "closed", merged: false }, "closed"), abandoned.ports);
     expect(abandoned.updatedTasks).toEqual([]);
@@ -335,7 +335,7 @@ describe("processGitHubWebhookUseCase", () => {
 
   it("moves the linked project's task only, not another project's task linked to the same issue", async () => {
     const { ports, updatedTasks, notifications } = createPorts({
-      tasks: [{ ...doingTask, id: "task_other", project_id: "project_2" }, doingTask],
+      tasks: [{ ...doingTask, id: "task_other", projectId: "project_2" }, doingTask],
     });
     await processGitHubWebhookUseCase(mergedEvent(), ports);
     expect(updatedTasks).toEqual([{ id: "task_1", status: "st_shipped" }]);

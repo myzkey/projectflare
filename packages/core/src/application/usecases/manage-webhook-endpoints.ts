@@ -26,20 +26,20 @@ export async function createWebhookEndpointUseCase(
   const now = ports.clock.now();
   const endpoint: WebhookEndpoint = {
     id: ports.ids.create(),
-    project_id: input.projectId,
+    projectId: input.projectId,
     name,
-    secret_hash: tokenHash,
-    mapping_json: JSON.stringify({ source, defaultPriority }),
-    enabled: 1,
-    created_at: now,
-    updated_at: now,
+    secretHash: tokenHash,
+    mappingJson: JSON.stringify({ source, defaultPriority }),
+    enabled: true,
+    createdAt: now,
+    updatedAt: now,
   };
 
   await ports.webhookEndpoints.create(endpoint);
   return {
     ...toPublicEndpoint(endpoint),
     token,
-    endpoint_url: new URL(`/api/webhooks/generic/${endpoint.id}`, input.baseUrl).toString(),
+    endpointUrl: new URL(`/api/webhooks/generic/${endpoint.id}`, input.baseUrl).toString(),
   };
 }
 
@@ -62,5 +62,5 @@ export async function deleteWebhookEndpointUseCase(
 }
 
 function toPublicEndpoint(endpoint: WebhookEndpoint): PublicWebhookEndpoint {
-  return { ...endpoint, secret_hash: "stored" };
+  return { ...endpoint, secretHash: "stored" };
 }

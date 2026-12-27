@@ -22,40 +22,40 @@ export const templateDeletedPauseReason: RecurrencePauseReason = "template_delet
 
 export type Recurrence = {
   id: string;
-  project_id: string;
-  template_id: string | null;
+  projectId: string;
+  templateId: string | null;
   /** The template's name, read with the recurrence (null once the template is gone). */
-  template_name?: string | null;
-  assignee_user_id: string | null;
-  milestone_id: string | null;
+  templateName?: string | null;
+  assigneeUserId: string | null;
+  milestoneId: string | null;
   rule: RecurrenceRule;
   timezone: string;
-  starts_on: string;
-  ends_on: string | null;
-  due_offset_days: number;
-  start_on_occurrence: boolean;
-  skip_if_open: boolean;
+  startsOn: string;
+  endsOn: string | null;
+  dueOffsetDays: number;
+  startOnOccurrence: boolean;
+  skipIfOpen: boolean;
   /** When the next task is made (UTC, ISO 8601); null once the recurrence has ended. */
-  next_run_at: string | null;
-  paused_at: string | null;
-  paused_reason: RecurrencePauseReason | null;
-  created_by_user_id: string | null;
-  created_at: string;
-  updated_at: string;
+  nextRunAt: string | null;
+  pausedAt: string | null;
+  pausedReason: RecurrencePauseReason | null;
+  createdByUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
   /** The latest run, read with the list. */
-  last_run?: RecurrenceRun | null;
+  lastRun?: RecurrenceRun | null;
 };
 
 export type RecurrenceRun = {
   id: string;
-  recurrence_id: string;
-  occurrence_date: string;
+  recurrenceId: string;
+  occurrenceDate: string;
   status: RecurrenceRunStatus;
-  task_id: string | null;
+  taskId: string | null;
   attempts: number;
   error: string | null;
-  created_at: string;
-  updated_at: string;
+  createdAt: string;
+  updatedAt: string;
 };
 
 /** The hour of the local day a task is made: the working day's start, clear of daylight-saving gaps. */
@@ -270,18 +270,18 @@ export function occurrenceInstant(date: string, timezone: string): string {
  * already handled, if any; the dates are never before it.
  */
 export function dueOccurrences(
-  schedule: { rule: RecurrenceRule; starts_on: string; ends_on: string | null; timezone: string },
+  schedule: { rule: RecurrenceRule; startsOn: string; endsOn: string | null; timezone: string },
   now: string,
   after: string | null,
   missedLimit = 100,
 ): { due: string | null; missed: string[]; next: string | null; nextRunAt: string | null } {
   const today = localDate(now, schedule.timezone);
-  const from = after ?? addDays(schedule.starts_on, -1);
+  const from = after ?? addDays(schedule.startsOn, -1);
   const due: string[] = [];
-  let date = nextOccurrence(schedule.rule, schedule.starts_on, from, schedule.ends_on);
+  let date = nextOccurrence(schedule.rule, schedule.startsOn, from, schedule.endsOn);
   while (date && date <= today && occurrenceInstant(date, schedule.timezone) <= now) {
     due.push(date);
-    date = nextOccurrence(schedule.rule, schedule.starts_on, date, schedule.ends_on);
+    date = nextOccurrence(schedule.rule, schedule.startsOn, date, schedule.endsOn);
     // A long pause on a daily rule: only the latest dates matter.
     if (due.length > missedLimit + 1) due.shift();
   }
@@ -295,24 +295,24 @@ export function dueOccurrences(
 
 /** The next run from now: the first date whose 06:00 is still ahead (used on create, resume and rule changes). */
 export function nextRunFrom(
-  schedule: { rule: RecurrenceRule; starts_on: string; ends_on: string | null; timezone: string },
+  schedule: { rule: RecurrenceRule; startsOn: string; endsOn: string | null; timezone: string },
   now: string,
 ): string | null {
   let date = nextOccurrence(
     schedule.rule,
-    schedule.starts_on,
+    schedule.startsOn,
     addDays(localDate(now, schedule.timezone), -1),
-    schedule.ends_on,
+    schedule.endsOn,
   );
   while (date && occurrenceInstant(date, schedule.timezone) <= now) {
-    date = nextOccurrence(schedule.rule, schedule.starts_on, date, schedule.ends_on);
+    date = nextOccurrence(schedule.rule, schedule.startsOn, date, schedule.endsOn);
   }
   return date ? occurrenceInstant(date, schedule.timezone) : null;
 }
 
 /** The next `count` dates from now, for a preview (the same calculation as the next run). */
 export function upcomingOccurrences(
-  schedule: { rule: RecurrenceRule; starts_on: string; ends_on: string | null; timezone: string },
+  schedule: { rule: RecurrenceRule; startsOn: string; endsOn: string | null; timezone: string },
   now: string,
   count = 5,
 ): string[] {
@@ -320,7 +320,7 @@ export function upcomingOccurrences(
   if (!first) return [];
   const dates = [localDate(first, schedule.timezone)];
   while (dates.length < count) {
-    const next = nextOccurrence(schedule.rule, schedule.starts_on, dates.at(-1) as string, schedule.ends_on);
+    const next = nextOccurrence(schedule.rule, schedule.startsOn, dates.at(-1) as string, schedule.endsOn);
     if (!next) break;
     dates.push(next);
   }

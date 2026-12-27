@@ -2,23 +2,23 @@ import { invalid, type Name, parseEnum, parseName, parseText, type Text } from "
 
 export type NotificationChannel = {
   id: string;
-  project_id: string;
+  projectId: string;
   name: string;
-  channel_type: "webhook" | "slack" | "lark";
-  target_url: string;
-  enabled: number;
-  created_at: string;
-  updated_at: string;
+  channelType: "webhook" | "slack" | "lark";
+  targetUrl: string;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type Notification = {
   id: string;
-  project_id: string;
+  projectId: string;
   title: string;
   body: string;
   source: string;
-  read_at: string | null;
-  created_at: string;
+  readAt: string | null;
+  createdAt: string;
 };
 
 /** The longest notification title and body in characters (docs/limits.md), however it is sent. */

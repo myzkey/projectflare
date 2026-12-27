@@ -43,9 +43,9 @@ export async function handleGenericWebhookUseCase(
 ): Promise<{ accepted: true; task: Task | TaskReceipt; duplicate: boolean }> {
   const endpoint = await authenticatedEndpoint(input, ports);
   const payload = typeof input.payload === "function" ? await input.payload() : input.payload;
-  const projectId = endpoint.project_id;
+  const projectId = endpoint.projectId;
 
-  const mapping = parseWebhookMapping(endpoint.mapping_json || null);
+  const mapping = parseWebhookMapping(endpoint.mappingJson || null);
   const source = stringFrom(payload.source) ?? mapping.source;
   const idempotencyKey = input.idempotencyKey?.trim() || null;
   // What is kept with the event is checked before it is kept: a refused request stores nothing.
@@ -73,7 +73,7 @@ export async function handleGenericWebhookUseCase(
   );
   const eventId = received.event?.id ?? newEventId;
   if (received.repeat) {
-    const taskId = received.event?.task_id ?? null;
+    const taskId = received.event?.taskId ?? null;
     // Sent again (a timeout on the sender's side): the task made the first time, not a second one.
     if (taskId) return { accepted: true, task: await madeEarlier(taskId, ports), duplicate: true };
     // An attempt that failed (or stopped) after its task was written: that task, found by the event's operation.
@@ -152,7 +152,7 @@ async function authenticatedEndpoint(input: HandleGenericWebhookInput, ports: Ge
   const endpoint = await ports.webhookEndpoints.findById(input.endpointOrProjectId);
   if (endpoint) {
     if (!endpoint.enabled) throw new ApplicationError("webhook_endpoint_disabled", 403);
-    if (!input.token || !(await ports.tokens.verify(input.token, endpoint.secret_hash))) {
+    if (!input.token || !(await ports.tokens.verify(input.token, endpoint.secretHash))) {
       throw new ApplicationError("invalid_webhook_token", 401);
     }
     return endpoint;
@@ -162,7 +162,7 @@ async function authenticatedEndpoint(input: HandleGenericWebhookInput, ports: Ge
   if (!input.allowProjectUrls || !input.token) throw new ApplicationError("invalid_webhook_token", 401);
   const candidates = await ports.webhookEndpoints.listByProjectId(input.endpointOrProjectId);
   for (const candidate of candidates) {
-    if (candidate.enabled && (await ports.tokens.verify(input.token, candidate.secret_hash))) return candidate;
+    if (candidate.enabled && (await ports.tokens.verify(input.token, candidate.secretHash))) return candidate;
   }
   throw new ApplicationError("invalid_webhook_token", 401);
 }

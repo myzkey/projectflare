@@ -106,15 +106,15 @@ export type StoredAutomationRun = {
 /** A run as Recent runs lists it. */
 export type AutomationRunSummary = {
   id: string;
-  rule_id: string;
-  rule_name: string;
-  task_id: string | null;
-  trigger_key: string;
+  ruleId: string;
+  ruleName: string;
+  taskId: string | null;
+  triggerKey: string;
   status: string;
   attempts: number;
   error: string | null;
-  started_at: string;
-  finished_at: string | null;
+  startedAt: string;
+  finishedAt: string | null;
 };
 
 export type AutomationRunRecords = {

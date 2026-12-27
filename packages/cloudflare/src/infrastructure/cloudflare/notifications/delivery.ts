@@ -8,7 +8,7 @@ export function createNotificationDelivery(): NotificationDelivery {
       const payload = notificationPayloadFor(channel, input);
 
       try {
-        await postToUserUrl(channel.target_url, payload);
+        await postToUserUrl(channel.targetUrl, payload);
       } catch (error) {
         // The message only: the URL is a secret.
         console.warn(`notification channel ${channel.id} failed: ${error instanceof Error ? error.message : error}`);
@@ -18,13 +18,13 @@ export function createNotificationDelivery(): NotificationDelivery {
 }
 
 export function notificationPayloadFor(
-  channel: Pick<NotificationChannel, "channel_type">,
+  channel: Pick<NotificationChannel, "channelType">,
   // Any text: what it is given is escaped for the channel, checked or not.
   input: { [K in keyof ProjectNotificationInput]: string },
 ) {
   // Titles and bodies come from task titles, GitHub issue titles, webhooks and display names: other people's text,
   // which must not mention a whole channel or carry a disguised link.
-  if (channel.channel_type === "slack") {
+  if (channel.channelType === "slack") {
     return {
       // The fallback for push notifications and screen readers is parsed like the blocks.
       text: `${escapeSlackText(input.title)}: ${escapeSlackText(input.body)}`,

@@ -1,14 +1,24 @@
-import type { Notification, NotificationChannel } from "@projectflare/core/domain/notification";
+import type { NotificationChannel } from "@projectflare/core/domain/notification";
 import type {
   NotificationDelivery,
   NotificationRepository,
   NotificationUseCasePorts,
   ProjectNotificationInput,
 } from "@projectflare/core/ports/notifications";
-import { database, sqlTimestamp } from "../database";
+import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createNotificationDelivery } from "../../cloudflare/notifications/delivery";
 import { systemClock } from "../../clock";
+import {
+  notificationChannelColumns,
+  notificationChannelFromRow,
+  type NotificationChannelRow,
+  notificationChannelToRow,
+  notificationColumns,
+  notificationFromRow,
+  type NotificationRow,
+  notificationToRow,
+} from "./notification-mapper";
 
 export function createNotificationUseCasePorts(env: Env): NotificationUseCasePorts {
   return {
@@ -25,28 +35,17 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
   const db = () => database(env).db;
   return {
     listChannels: async (projectId) => {
-      return (await db()
+      const rows = (await db()
         .selectFrom("notification_channels")
-        .selectAll()
+        .select(notificationChannelColumns)
         .where("project_id", "=", projectId)
         .orderBy("created_at", "desc")
         .orderBy("id", "desc")
-        .execute()) as NotificationChannel[];
+        .execute()) as NotificationChannelRow[];
+      return rows.map(notificationChannelFromRow);
     },
     createChannel: async (channel) => {
-      await db()
-        .insertInto("notification_channels")
-        .values({
-          id: channel.id,
-          project_id: channel.project_id,
-          name: channel.name,
-          channel_type: channel.channel_type,
-          target_url: channel.target_url,
-          enabled: channel.enabled,
-          created_at: sqlTimestamp(channel.created_at),
-          updated_at: sqlTimestamp(channel.updated_at),
-        })
-        .execute();
+      await db().insertInto("notification_channels").values(notificationChannelToRow(channel)).execute();
     },
     deleteChannel: async (projectId, id) => {
       const deleted = await database(env)
@@ -58,7 +57,7 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
       return deleted.length > 0;
     },
     listNotifications: async (projectId, limit, before) => {
-      let query = db().selectFrom("notifications").selectAll().where("project_id", "=", projectId);
+      let query = db().selectFrom("notifications").select(notificationColumns).where("project_id", "=", projectId);
       // Keyset paging: only notifications older than the cursor (ties on created_at broken by id).
       if (before?.createdAt != null) {
         const { createdAt, id } = before;
@@ -66,19 +65,13 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
           eb.or([eb("created_at", "<", createdAt), eb.and([eb("created_at", "=", createdAt), eb("id", "<", id)])]),
         );
       }
-      return (await query.orderBy("created_at", "desc").orderBy("id", "desc").limit(limit).execute()) as Notification[];
+      const rows = await query.orderBy("created_at", "desc").orderBy("id", "desc").limit(limit).execute();
+      return (rows as NotificationRow[]).map(notificationFromRow);
     },
     createNotification: async (notification) => {
       await db()
         .insertInto("notifications")
-        .values({
-          id: notification.id,
-          project_id: notification.project_id,
-          title: notification.title,
-          body: notification.body,
-          source: notification.source,
-          created_at: sqlTimestamp(notification.created_at),
-        })
+        .values(notificationToRow(notification))
         // Made once: a notification with a fixed id that is sent again (an automation's retry) is not doubled.
         .onConflict((oc) => oc.column("id").doNothing())
         .execute();

@@ -51,15 +51,16 @@ export type PluginDescriptor = {
   settingsSchema?: Record<string, unknown>;
 };
 
+/** A plugin installed in an organization; its approved capabilities and settings are the JSON they were saved as. */
 export type InstalledPlugin = {
-  workspace_id: string;
-  plugin_id: string;
+  workspaceId: string;
+  pluginId: string;
   version: string;
-  enabled: number;
-  capabilities_json: string;
-  settings_json: string | null;
-  installed_at: string;
-  updated_at: string;
+  enabled: boolean;
+  capabilitiesJson: string;
+  settingsJson: string | null;
+  installedAt: string;
+  updatedAt: string;
 };
 
 /** An install as asked for: the values as sent, checked by the use case against the plugin's descriptor. */

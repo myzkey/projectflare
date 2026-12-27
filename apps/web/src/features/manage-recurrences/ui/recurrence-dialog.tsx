@@ -120,8 +120,8 @@ export function RecurrenceDialog(props: { projectId: string; recurrence: Recurre
   const zones = useMemo(() => timeZones(draft.timezone), [draft.timezone]);
   const preview = previewOccurrences({
     rule,
-    starts_on: draft.startsOn,
-    ends_on: draft.endsOn || null,
+    startsOn: draft.startsOn,
+    endsOn: draft.endsOn || null,
     timezone: draft.timezone,
   });
   const busy = create.isPending || update.isPending;
@@ -142,8 +142,8 @@ export function RecurrenceDialog(props: { projectId: string; recurrence: Recurre
             template_id: templateId,
             rule,
             timezone: draft.timezone,
-            starts_on: draft.startsOn,
-            ends_on: draft.endsOn || null,
+            startsOn: draft.startsOn,
+            endsOn: draft.endsOn || null,
             due_offset_days: draft.dueOffsetDays,
             start_on_occurrence: draft.startOnOccurrence,
             skip_if_open: draft.skipIfOpen,

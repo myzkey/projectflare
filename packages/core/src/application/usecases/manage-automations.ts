@@ -49,24 +49,24 @@ export async function saveAutomationRule(
   rules: AutomationRuleStore,
   now: string,
 ): Promise<boolean> {
-  const before = await rules.countRules(rule.project_id);
+  const before = await rules.countRules(rule.projectId);
   const refused = automationRuleLimitError(rule, before);
   if (refused) throw refused;
-  const previous = isNew ? null : await rules.snapshotRule(rule.project_id, rule.id);
+  const previous = isNew ? null : await rules.snapshotRule(rule.projectId, rule.id);
   if (!isNew && !previous) return false;
   if (isNew) await rules.insertRule(rule, userId, now);
   else if (!(await rules.updateRule(rule, now))) return false;
   // The rule as it was before this save: only concurrent saves are counted against it now.
   const was = before.find((other) => other.id === rule.id);
-  const after = (await rules.countRules(rule.project_id)).filter((other) => other.id !== rule.id);
+  const after = (await rules.countRules(rule.projectId)).filter((other) => other.id !== rule.id);
   const raced = automationRuleLimitError(rule, was ? [...after, was] : after);
   if (raced) {
-    if (isNew) await rules.deleteRule(rule.project_id, rule.id);
+    if (isNew) await rules.deleteRule(rule.projectId, rule.id);
     else if (previous) await rules.restoreRule(rule.id, previous);
     throw raced;
   }
   if (rule.enabled && rule.trigger.type === overdueTaskCriteria.trigger) {
-    await rules.resetOverdueChecks(rule.project_id);
+    await rules.resetOverdueChecks(rule.projectId);
   }
   return true;
 }

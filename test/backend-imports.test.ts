@@ -414,3 +414,188 @@ describe("the organization aggregate in core", () => {
     expect(fields.filter((field) => field.includes("_"))).toEqual([]);
   });
 });
+
+// The rest of core follows the same rule: automation rules and runs, webhook endpoints, webhook events and
+// notification channels, API tokens, saved views, task templates, recurrences, linked GitHub repositories, installed
+// plugins and the audit log's page. Their files import nothing from outside core, and their fields are named as the
+// domain names them (the *-mapper.ts files in infrastructure know the columns; the presenters in presentation give
+// today's JSON).
+const remainingAggregates = [
+  "packages/core/src/domain/automation.ts",
+  "packages/core/src/domain/webhook.ts",
+  "packages/core/src/domain/notification.ts",
+  "packages/core/src/domain/api-token.ts",
+  "packages/core/src/domain/saved-view.ts",
+  "packages/core/src/domain/task-template.ts",
+  "packages/core/src/domain/recurrence.ts",
+  "packages/core/src/domain/github.ts",
+  "packages/core/src/domain/plugin.ts",
+  "packages/core/src/ports/automation.ts",
+  "packages/core/src/ports/webhook-endpoints.ts",
+  "packages/core/src/ports/webhook-events.ts",
+  "packages/core/src/ports/generic-webhook.ts",
+  "packages/core/src/ports/github-sync.ts",
+  "packages/core/src/ports/github-repositories.ts",
+  "packages/core/src/ports/notifications.ts",
+  "packages/core/src/ports/api-tokens.ts",
+  "packages/core/src/ports/saved-views.ts",
+  "packages/core/src/ports/task-templates.ts",
+  "packages/core/src/ports/recurrences.ts",
+  "packages/core/src/ports/plugins.ts",
+  "packages/core/src/ports/audit.ts",
+  "packages/core/src/application/usecases/manage-automations.ts",
+  "packages/core/src/application/usecases/run-automations.ts",
+  "packages/core/src/application/usecases/manage-webhook-endpoints.ts",
+  "packages/core/src/application/usecases/webhook-events.ts",
+  "packages/core/src/application/usecases/handle-generic-webhook.ts",
+  "packages/core/src/application/usecases/process-github-webhook.ts",
+  "packages/core/src/application/usecases/manage-github-repositories.ts",
+  "packages/core/src/application/usecases/manage-notifications.ts",
+  "packages/core/src/application/usecases/manage-api-tokens.ts",
+  "packages/core/src/application/usecases/manage-saved-views.ts",
+  "packages/core/src/application/usecases/manage-task-templates.ts",
+  "packages/core/src/application/usecases/manage-recurrences.ts",
+  "packages/core/src/application/usecases/manage-plugins.ts",
+  "packages/core/src/application/usecases/audit-log.ts",
+].map((file) => join(repo, file));
+
+describe("the remaining aggregates in core", () => {
+  it("import nothing from outside core, not even a type", () => {
+    const outside = remainingAggregates.flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(/(?:^|\n)\s*(?:import|export)[^;]*?from\s+"([^"]+)"/g)]
+        .map((match) => match[1] as string)
+        .filter((target) => {
+          const resolved = resolveImport(file, target);
+          return resolved ? !resolved.includes("packages/core/src/") : !target.startsWith("node:");
+        })
+        .map((target) => `${name(file)} -> ${target}`),
+    );
+    expect(outside).toEqual([]);
+  });
+
+  it("name their fields as the domain does, with real booleans", () => {
+    const types: Record<string, string[]> = {
+      "packages/core/src/domain/automation.ts": ["AutomationRule"],
+      "packages/core/src/ports/automation.ts": ["AutomationRunSummary"],
+      "packages/core/src/domain/webhook.ts": ["WebhookEndpoint", "WebhookEvent"],
+      "packages/core/src/ports/generic-webhook.ts": ["WebhookEndpointRecord"],
+      "packages/core/src/ports/github-sync.ts": ["GitHubTaskRecord"],
+      "packages/core/src/domain/notification.ts": ["NotificationChannel", "Notification"],
+      "packages/core/src/domain/api-token.ts": ["ApiToken"],
+      "packages/core/src/domain/saved-view.ts": ["SavedView"],
+      "packages/core/src/domain/task-template.ts": ["TaskTemplate"],
+      "packages/core/src/domain/recurrence.ts": ["Recurrence", "RecurrenceRun"],
+      "packages/core/src/ports/recurrences.ts": ["TaskRecurrenceOrigin"],
+      "packages/core/src/domain/github.ts": ["GitHubRepository"],
+      "packages/core/src/domain/plugin.ts": ["InstalledPlugin"],
+      "packages/core/src/ports/audit.ts": ["AuditLogRecord"],
+    };
+    const fields = Object.entries(types).flatMap(([file, names]) => {
+      const text = readFileSync(join(repo, file), "utf8");
+      return names.flatMap((type) => fieldsOf(text, type).map((field) => `${type}.${field}`));
+    });
+    expect(fields).toContain("AutomationRule.projectId");
+    expect(fields).toContain("AutomationRunSummary.ruleName");
+    expect(fields).toContain("WebhookEndpoint.secretHash");
+    expect(fields).toContain("WebhookEvent.payloadJson");
+    expect(fields).toContain("NotificationChannel.channelType");
+    expect(fields).toContain("ApiToken.projectIds");
+    expect(fields).toContain("SavedView.ownerUserId");
+    expect(fields).toContain("TaskTemplate.categoryId");
+    expect(fields).toContain("Recurrence.skipIfOpen");
+    expect(fields).toContain("RecurrenceRun.occurrenceDate");
+    expect(fields).toContain("TaskRecurrenceOrigin.templateName");
+    expect(fields).toContain("GitHubRepository.githubIntegrationId");
+    expect(fields).toContain("InstalledPlugin.capabilitiesJson");
+    expect(fields).toContain("AuditLogRecord.actorName");
+    expect(fields.filter((field) => field.includes("_"))).toEqual([]);
+    // A flag is a boolean, not the 0/1 a column keeps it as.
+    const numberFlags = Object.keys(types).flatMap((file) =>
+      [
+        ...readFileSync(join(repo, file), "utf8").matchAll(
+          /^\s+(enabled|cascade|skipIfOpen|startOnOccurrence)\??: number/gm,
+        ),
+      ].map((match) => `${name(join(repo, file))}: ${match[1]}`),
+    );
+    expect(numberFlags).toEqual([]);
+  });
+});
+
+/** Removes comments and the text of string literals, so that only code is left to read. */
+function codeOnly(text: string): string {
+  return text
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\/\/[^\n]*/g, "")
+    .replace(/"(?:\\.|[^"\\\n])*"/g, '""')
+    .replace(/'(?:\\.|[^'\\\n])*'/g, "''")
+    .replace(/`(?:\\.|[^`\\])*`/g, "``");
+}
+
+/** Every field declared in a type (alias or interface) of the file, as `Type.field`, nested object types included. */
+function declaredFields(text: string): string[] {
+  const code = codeOnly(text);
+  const found: string[] = [];
+  for (const declaration of code.matchAll(/(?:^|\n)\s*(?:export\s+)?(?:type|interface)\s+(\w+)[^={]*[={]/g)) {
+    const start = (declaration.index ?? 0) + declaration[0].length;
+    let depth = code[start - 1] === "=" ? 0 : 1;
+    let end = start;
+    for (; end < code.length; end++) {
+      const char = code[end] as string;
+      if ("{(<[".includes(char)) depth++;
+      else if ("})>]".includes(char)) depth--;
+      else if (char === ";" && depth === 0) break;
+      if (depth < 0) break;
+    }
+    for (const field of code.slice(start, end).matchAll(/(?:^|[{;,(\n])\s*(?:readonly\s+)?([A-Za-z]\w*)\??\s*:/g)) {
+      found.push(`${declaration[1]}.${field[1]}`);
+    }
+  }
+  return found;
+}
+
+// What core still names after columns or another system's format: each with the reason it stays for now. A new
+// snake_case field in a core type fails this test; one listed here may go.
+const snakeCaseFieldsAllowed: Record<string, string[]> = {
+  // GitHub's own webhook payload: the format GitHub sends.
+  "packages/core/src/domain/github.ts": [
+    "GitHubWebhookPayload.full_name",
+    "GitHubWebhookPayload.html_url",
+    "GitHubWebhookPayload.updated_at",
+    "GitHubWebhookPayload.pull_request",
+    "GitHubWebhookPayload.author_association",
+  ],
+  // Updating the installation (system updates and deployments): not converted yet.
+  "packages/core/src/domain/system-update.ts": [
+    "SystemUpdate.commit_sha",
+    "SystemUpdate.from_build",
+    "SystemUpdate.requested_by_user_id",
+    "SystemUpdate.hook_build_uuid",
+    "SystemUpdate.build_uuid",
+    "SystemUpdate.requested_at",
+    "SystemUpdate.started_at",
+    "SystemUpdate.finished_at",
+    "SystemDeployment.commit_sha",
+    "SystemDeployment.version_id",
+    "SystemDeployment.update_id",
+    "SystemDeployment.build_uuid",
+    "SystemDeployment.deployed_at",
+  ],
+};
+
+describe("core's types", () => {
+  it("name no field after a column, but those listed with their reason", () => {
+    const coreTypes = ["packages/core/src/domain", "packages/core/src/ports"].flatMap((dir) => files(join(repo, dir)));
+    const unexpected = coreTypes.flatMap((file) => {
+      const allowed = new Set(snakeCaseFieldsAllowed[relative(repo, file)] ?? []);
+      return declaredFields(readFileSync(file, "utf8"))
+        .filter((field) => field.split(".")[1]?.includes("_") && !allowed.has(field))
+        .map((field) => `${relative(repo, file)}: ${field}`);
+    });
+    expect([...new Set(unexpected)]).toEqual([]);
+  });
+
+  it("finds the fields it is meant to find", () => {
+    const sample = `export type A = { id: string; created_at: string };\nexport type B = {\n  nested: { row_id: number };\n  list(): Promise<{ project_id: string }[]>;\n};`;
+    expect(declaredFields(sample)).toEqual(["A.id", "A.created_at", "B.nested", "B.row_id", "B.project_id"]);
+  });
+});

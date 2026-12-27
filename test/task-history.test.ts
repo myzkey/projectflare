@@ -271,7 +271,7 @@ describe.each(testDialects)("on %s", (dialect) => {
         conditions: [{ field: "priority", op: "in", value: ["high", "urgent"] }],
         actions: [{ type: "notify", title: "{{task.title}}", body: "assigned" }],
       });
-      const rule = { ...valid, id: "r", project_id: "p" };
+      const rule = { ...valid, id: "r", projectId: "p" };
       const event = {
         id: "e",
         taskId: "t",

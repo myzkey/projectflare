@@ -9,16 +9,16 @@ import type { WebhookEventRepository } from "../../packages/core/src/ports/webho
 export function storedWebhookEvent(fields: Partial<WebhookEvent> = {}): WebhookEvent {
   return {
     id: "evt_1",
-    project_id: "project_1",
+    projectId: "project_1",
     source: "github",
     scope: "",
-    event_type: "issues.opened",
-    payload_json: "{}",
+    eventType: "issues.opened",
+    payloadJson: "{}",
     status: "queued",
     error: null,
-    task_id: null,
-    created_at: "2026-12-01 00:00:00",
-    processed_at: null,
+    taskId: null,
+    createdAt: "2026-12-01 00:00:00",
+    processedAt: null,
     ...fields,
   };
 }
@@ -44,13 +44,13 @@ export function createInMemoryWebhookEventRepository(initial: WebhookEvent[] = [
       sequence += 1;
       const event = storedWebhookEvent({
         id: input.id,
-        project_id: input.projectId,
+        projectId: input.projectId,
         source: input.source,
         scope: input.scope,
-        event_type: input.eventType,
-        payload_json: input.payload,
+        eventType: input.eventType,
+        payloadJson: input.payload,
         status: input.status,
-        created_at: `2026-12-01 00:00:${String(sequence).padStart(2, "0")}`,
+        createdAt: `2026-12-01 00:00:${String(sequence).padStart(2, "0")}`,
       });
       events.set(event.id, event);
       endpoints.set(event.id, input.endpointId);
@@ -66,49 +66,49 @@ export function createInMemoryWebhookEventRepository(initial: WebhookEvent[] = [
     },
     listByProject: async (projectId, status, limit) =>
       [...events.values()]
-        .filter((event) => event.project_id === projectId && (!status || event.status === status))
+        .filter((event) => event.projectId === projectId && (!status || event.status === status))
         .sort((a, b) =>
-          a.created_at === b.created_at ? b.id.localeCompare(a.id) : b.created_at.localeCompare(a.created_at),
+          a.createdAt === b.createdAt ? b.id.localeCompare(a.id) : b.createdAt.localeCompare(a.createdAt),
         )
         .slice(0, limit),
     listBySource: async (projectId, source, limit) =>
       [...events.values()]
-        .filter((event) => event.project_id === projectId && event.source === source)
+        .filter((event) => event.projectId === projectId && event.source === source)
         .sort((a, b) =>
-          a.created_at === b.created_at ? b.id.localeCompare(a.id) : b.created_at.localeCompare(a.created_at),
+          a.createdAt === b.createdAt ? b.id.localeCompare(a.id) : b.createdAt.localeCompare(a.createdAt),
         )
         .slice(0, limit)
-        .map(({ id, project_id, source, event_type, status, created_at, processed_at }) => ({
+        .map(({ id, projectId, source, eventType, status, createdAt, processedAt }) => ({
           id,
-          project_id,
+          projectId,
           source,
-          event_type,
+          eventType,
           status,
-          created_at,
-          processed_at,
+          createdAt,
+          processedAt,
         })),
     listOldest: async (filter, limit) =>
       [...events.values()]
         .filter(
           (event) => event.source === filter.source && event.status === filter.status && event.error === filter.error,
         )
-        .sort((a, b) => a.created_at.localeCompare(b.created_at))
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
         .slice(0, limit),
     trimEndpoint: async (endpointId, keep) => {
       const ofEndpoint = [...events.values()]
         .filter((event) => endpoints.get(event.id) === endpointId)
-        .sort((a, b) => b.created_at.localeCompare(a.created_at));
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       for (const event of ofEndpoint.slice(keep)) events.delete(event.id);
     },
     deleteReceivedBefore: async (before, statuses) => {
       for (const event of events.values()) {
         const listed = "in" in statuses ? statuses.in.includes(event.status) : !statuses.notIn.includes(event.status);
-        if (listed && new Date(`${event.created_at.replace(" ", "T")}Z`) < new Date(before)) events.delete(event.id);
+        if (listed && new Date(`${event.createdAt.replace(" ", "T")}Z`) < new Date(before)) events.delete(event.id);
       }
     },
     deleteWithoutEndpoint: async (eventType) => {
       for (const event of events.values()) {
-        if (event.event_type === eventType && !endpoints.get(event.id)) events.delete(event.id);
+        if (event.eventType === eventType && !endpoints.get(event.id)) events.delete(event.id);
       }
     },
     deleteByEndpoint: async (endpointId) => {

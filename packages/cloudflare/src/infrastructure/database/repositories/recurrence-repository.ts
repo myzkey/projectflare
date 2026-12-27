@@ -1,4 +1,3 @@
-import { checkRecurrenceRule, type Recurrence, type RecurrenceRun } from "@projectflare/core/domain/recurrence";
 import type { RecurrenceRepository, RecurrenceUseCasePorts } from "@projectflare/core/ports/recurrences";
 import { sql } from "kysely";
 import { database, sqlList } from "../database";
@@ -6,6 +5,14 @@ import type { Env } from "../../cloudflare/env";
 import { createD1MemberRepository } from "./member-repository";
 import { createTaskTemplateRepository } from "./task-template-repository";
 import { systemClock } from "../../clock";
+import {
+  recurrenceFromRow,
+  recurrencePatchToRow,
+  type RecurrenceRow,
+  recurrenceRunFromRow,
+  recurrenceToRow,
+  taskRecurrenceOriginFromRow,
+} from "./recurrence-mapper";
 
 export function createRecurrenceUseCasePorts(env: Env): RecurrenceUseCasePorts {
   return {
@@ -39,29 +46,6 @@ const columns = [
   "r.updated_at",
 ] as const;
 
-type Row = {
-  rule_json: string;
-  due_offset_days: number | string;
-  start_on_occurrence: number | string | boolean;
-  skip_if_open: number | string | boolean;
-} & Omit<Recurrence, "rule" | "due_offset_days" | "start_on_occurrence" | "skip_if_open" | "last_run">;
-
-const flag = (value: number | string | boolean) => value === true || Number(value) === 1;
-
-function recurrenceFromRow({ rule_json, ...row }: Row): Recurrence {
-  return {
-    ...row,
-    rule: checkRecurrenceRule(rule_json),
-    due_offset_days: Number(row.due_offset_days),
-    start_on_occurrence: flag(row.start_on_occurrence),
-    skip_if_open: flag(row.skip_if_open),
-  };
-}
-
-function runFromRow(row: Record<string, unknown>): RecurrenceRun {
-  return { ...(row as RecurrenceRun), attempts: Number(row.attempts) };
-}
-
 export function createRecurrenceRepository(env: Env): RecurrenceRepository {
   const sqlDb = () => database(env);
   const select = () =>
@@ -77,7 +61,7 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
         .where("r.project_id", "=", projectId)
         .orderBy("r.created_at")
         .orderBy("r.id")
-        .execute()) as Row[];
+        .execute()) as RecurrenceRow[];
       if (!rows.length) return [];
       // The latest run of each, in one query.
       const runs = await db
@@ -101,49 +85,20 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
           ),
         )
         .execute();
-      const latest = new Map(runs.map((run) => [run.recurrence_id, runFromRow(run)]));
-      return rows.map((row) => ({ ...recurrenceFromRow(row), last_run: latest.get(row.id) ?? null }));
+      const latest = new Map(runs.map((run) => [run.recurrence_id, recurrenceRunFromRow(run)]));
+      return rows.map((row) => ({ ...recurrenceFromRow(row), lastRun: latest.get(row.id) ?? null }));
     },
     async findById(id) {
-      const row = (await select().where("r.id", "=", id).executeTakeFirst()) as Row | undefined;
+      const row = (await select().where("r.id", "=", id).executeTakeFirst()) as RecurrenceRow | undefined;
       return row ? recurrenceFromRow(row) : null;
     },
     async create(recurrence) {
-      await sqlDb()
-        .db.insertInto("task_recurrences")
-        .values({
-          id: recurrence.id,
-          project_id: recurrence.project_id,
-          template_id: recurrence.template_id,
-          assignee_user_id: recurrence.assignee_user_id,
-          milestone_id: recurrence.milestone_id,
-          rule_json: JSON.stringify(recurrence.rule),
-          timezone: recurrence.timezone,
-          starts_on: recurrence.starts_on,
-          ends_on: recurrence.ends_on,
-          due_offset_days: recurrence.due_offset_days,
-          start_on_occurrence: recurrence.start_on_occurrence ? 1 : 0,
-          skip_if_open: recurrence.skip_if_open ? 1 : 0,
-          next_run_at: recurrence.next_run_at,
-          paused_at: recurrence.paused_at,
-          paused_reason: recurrence.paused_reason,
-          created_by_user_id: recurrence.created_by_user_id,
-          created_at: recurrence.created_at,
-          updated_at: recurrence.updated_at,
-        })
-        .execute();
+      await sqlDb().db.insertInto("task_recurrences").values(recurrenceToRow(recurrence)).execute();
     },
     async update(id, fields, now) {
-      const { rule, start_on_occurrence, skip_if_open, ...rest } = fields;
       await sqlDb()
         .db.updateTable("task_recurrences")
-        .set({
-          ...rest,
-          ...(rule ? { rule_json: JSON.stringify(rule) } : {}),
-          ...(start_on_occurrence === undefined ? {} : { start_on_occurrence: start_on_occurrence ? 1 : 0 }),
-          ...(skip_if_open === undefined ? {} : { skip_if_open: skip_if_open ? 1 : 0 }),
-          updated_at: now,
-        })
+        .set(recurrencePatchToRow(fields, now))
         .where("id", "=", id)
         .execute();
     },
@@ -185,7 +140,7 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
         .orderBy("occurrence_date", "desc")
         .limit(limit)
         .execute();
-      return rows.map(runFromRow);
+      return rows.map(recurrenceRunFromRow);
     },
     async count(projectId) {
       const row = await sqlDb()
@@ -214,7 +169,7 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
         .orderBy("r.next_run_at")
         .orderBy("r.id")
         .limit(limit)
-        .execute()) as Row[];
+        .execute()) as RecurrenceRow[];
       return rows.map(recurrenceFromRow);
     },
     async milestoneExists(projectId, milestoneId) {
@@ -250,7 +205,7 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
         .where("recurrence_id", "=", input.recurrenceId)
         .where("occurrence_date", "=", input.occurrenceDate)
         .executeTakeFirstOrThrow();
-      return { started: Boolean(inserted), run: runFromRow(row) };
+      return { started: Boolean(inserted), run: recurrenceRunFromRow(row) };
     },
     async retakeRun(runId, now, staleBefore) {
       const row = await sqlDb()
@@ -328,7 +283,7 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
         .select(["r.id", "t.name as template_name", "run.occurrence_date"])
         .where("run.task_id", "=", taskId)
         .executeTakeFirst();
-      return row ?? null;
+      return row ? taskRecurrenceOriginFromRow(row) : null;
     },
   };
 }

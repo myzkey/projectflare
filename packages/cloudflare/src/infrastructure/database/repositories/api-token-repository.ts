@@ -1,63 +1,27 @@
-import type { ProjectRole, WorkspaceRole } from "@projectflare/core/domain/access";
+import type { WorkspaceRole } from "@projectflare/core/domain/access";
 import type { ApiToken } from "@projectflare/core/domain/api-token";
 import { createSecretToken, sha256Hex } from "@projectflare/core/domain/security";
 import type { ApiTokenRepository, ApiTokenUseCasePorts } from "@projectflare/core/ports/api-tokens";
 import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
-
-type ApiTokenRow = Omit<ApiToken, "project_ids"> & { project_ids_json: string | null };
-
-const columns = [
-  "id",
-  "workspace_id",
-  "user_id",
-  "name",
-  "token_prefix",
-  "access_level",
-  "project_ids_json",
-  "expires_at",
-  "revoked_at",
-  "last_used_at",
-  "created_at",
-] as const;
+import {
+  apiTokenColumns as columns,
+  apiTokenFromRow,
+  type ApiTokenRow,
+  apiTokenToRow,
+  tokenProjectRoleFromRow,
+} from "./api-token-mapper";
 
 function fromRow(row: ApiTokenRow | null | undefined): ApiToken | null {
-  if (!row) return null;
-  const { project_ids_json, ...rest } = row;
-  return { ...rest, project_ids: parseIds(project_ids_json) };
-}
-
-/** A broken list restricts to nothing rather than to everything. */
-function parseIds(json: string | null): string[] | null {
-  if (json === null) return null;
-  try {
-    const value: unknown = JSON.parse(json);
-    return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : [];
-  } catch {
-    return [];
-  }
+  return row ? apiTokenFromRow(row) : null;
 }
 
 export function createD1ApiTokenRepository(env: Env): ApiTokenRepository {
   const db = () => database(env).db;
   return {
     create: async (token) => {
-      await db()
-        .insertInto("api_tokens")
-        .values({
-          id: token.id,
-          workspace_id: token.workspace_id,
-          user_id: token.user_id,
-          name: token.name,
-          token_hash: token.token_hash,
-          token_prefix: token.token_prefix,
-          access_level: token.access_level,
-          project_ids_json: token.project_ids ? JSON.stringify(token.project_ids) : null,
-          expires_at: token.expires_at,
-          created_at: token.created_at,
-        })
-        .execute();
+      await db().insertInto("api_tokens").values(apiTokenToRow(token)).execute();
     },
     listByWorkspace: async (workspaceId, userId) => {
       let query = db().selectFrom("api_tokens").select(columns).where("workspace_id", "=", workspaceId);
@@ -119,14 +83,15 @@ export function createApiTokenUseCasePorts(env: Env): ApiTokenUseCasePorts {
     access: {
       workspaceRole,
       projectRoles: async (workspaceId, userId) => {
-        return (await database(env)
+        const rows = await database(env)
           .db.selectFrom("projects as p")
           .leftJoin("project_members as pm", (join) =>
             join.onRef("pm.project_id", "=", "p.id").on("pm.user_id", "=", userId),
           )
           .select(["p.id as project_id", "pm.role"])
           .where("p.workspace_id", "=", workspaceId)
-          .execute()) as { project_id: string; role: ProjectRole | null }[];
+          .execute();
+        return rows.map(tokenProjectRoleFromRow);
       },
     },
   };

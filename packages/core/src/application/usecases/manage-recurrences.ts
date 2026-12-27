@@ -68,14 +68,14 @@ export async function createRecurrenceUseCase(
   const now = ports.clock.now();
   const recurrence: Recurrence = {
     id: ports.ids.create(),
-    project_id: input.projectId,
+    projectId: input.projectId,
     ...fields,
-    next_run_at: nextRunFrom(fields, now),
-    paused_at: null,
-    paused_reason: null,
-    created_by_user_id: input.userId,
-    created_at: now,
-    updated_at: now,
+    nextRunAt: nextRunFrom(fields, now),
+    pausedAt: null,
+    pausedReason: null,
+    createdByUserId: input.userId,
+    createdAt: now,
+    updatedAt: now,
   };
   const limitReached = () =>
     new ApplicationError("recurrence_limit_reached", 409, { max: recurrenceLimits.perProject });
@@ -103,8 +103,8 @@ export async function updateRecurrenceUseCase(
     (key) => input[key as keyof RecurrenceInput] !== undefined,
   );
   const patch: Partial<RecurrenceFields> = { ...fields };
-  delete patch.next_run_at;
-  if (timing && !current.paused_at) patch.next_run_at = nextRunFrom(fields, ports.clock.now());
+  delete patch.nextRunAt;
+  if (timing && !current.pausedAt) patch.nextRunAt = nextRunFrom(fields, ports.clock.now());
   await ports.recurrences.update(current.id, patch, ports.clock.now());
   return (await ports.recurrences.findById(current.id)) ?? current;
 }
@@ -123,7 +123,7 @@ export async function pauseRecurrenceUseCase(
   ports: RecurrenceUseCasePorts,
 ): Promise<Recurrence> {
   const current = await find(input.projectId, input.recurrenceId, ports);
-  if (!current.paused_at) await ports.recurrences.pause(current.id, "user", ports.clock.now());
+  if (!current.pausedAt) await ports.recurrences.pause(current.id, "user", ports.clock.now());
   return (await ports.recurrences.findById(current.id)) ?? current;
 }
 
@@ -133,7 +133,7 @@ export async function resumeRecurrenceUseCase(
   ports: RecurrenceUseCasePorts,
 ): Promise<Recurrence> {
   const current = await find(input.projectId, input.recurrenceId, ports);
-  if (!current.template_id || !(await templateOf(current.project_id, current.template_id, ports))) {
+  if (!current.templateId || !(await templateOf(current.projectId, current.templateId, ports))) {
     throw new ApplicationError("recurrence_template_missing", 409);
   }
   const now = ports.clock.now();
@@ -157,7 +157,7 @@ export async function findDueRecurrencesUseCase(
     const { due, nextRunAt } = dueOccurrences(recurrence, now, handledBefore(recurrence));
     if (due) messages.push({ type: "recurrence.run", recurrenceId: recurrence.id, occurrenceDate: due });
     // Nothing due after all (its rule changed meanwhile): its next run is put right.
-    else await ports.recurrences.advance(recurrence.id, recurrence.next_run_at, nextRunAt, now);
+    else await ports.recurrences.advance(recurrence.id, recurrence.nextRunAt, nextRunAt, now);
   }
   return messages;
 }
@@ -169,21 +169,19 @@ export async function findDueRecurrencesUseCase(
  */
 export async function runRecurrenceUseCase(message: RecurrenceQueueMessage, ports: RecurrenceRunPorts): Promise<void> {
   const recurrence = await ports.recurrences.findById(message.recurrenceId);
-  if (!recurrence || recurrence.paused_at || !recurrence.next_run_at) return;
+  if (!recurrence || recurrence.pausedAt || !recurrence.nextRunAt) return;
   const now = ports.clock.now();
   const date = message.occurrenceDate;
-  const next = nextOccurrence(recurrence.rule, recurrence.starts_on, date, recurrence.ends_on);
+  const next = nextOccurrence(recurrence.rule, recurrence.startsOn, date, recurrence.endsOn);
   const advance = () =>
     ports.recurrences.advance(
       recurrence.id,
-      recurrence.next_run_at,
+      recurrence.nextRunAt,
       next ? occurrenceInstant(next, recurrence.timezone) : null,
       now,
     );
 
-  const template = recurrence.template_id
-    ? await templateOf(recurrence.project_id, recurrence.template_id, ports)
-    : null;
+  const template = recurrence.templateId ? await templateOf(recurrence.projectId, recurrence.templateId, ports) : null;
   if (!template) {
     await ports.recurrences.pause(recurrence.id, templateDeletedPauseReason, now);
     return;
@@ -218,7 +216,7 @@ export async function runRecurrenceUseCase(message: RecurrenceQueueMessage, port
   if (missed.length) await ports.recurrences.recordMissed(recurrence.id, missed, () => ports.ids.create(), now);
 
   try {
-    if (recurrence.skip_if_open && (await lastTaskIsOpen(recurrence.id, recurrence.project_id, ports))) {
+    if (recurrence.skipIfOpen && (await lastTaskIsOpen(recurrence.id, recurrence.projectId, ports))) {
       await ports.recurrences.finishRun(runId, "skipped", {}, now);
       return advance();
     }
@@ -232,17 +230,17 @@ export async function runRecurrenceUseCase(message: RecurrenceQueueMessage, port
     };
     const { events } = await createTaskWithHistoryUseCase(
       {
-        projectId: recurrence.project_id,
+        projectId: recurrence.projectId,
         title: template.title.trim() || template.name,
         description: template.description,
         priority: template.priority,
-        categoryId: template.category_id,
+        categoryId: template.categoryId,
         // A template saved before tags had a length limit may hold a longer one: it is left out, not a failed run.
         tags: template.tags.filter((tag) => tag.length <= taskTagLimits.length),
         assigneeUserId: assignee,
-        milestoneId: recurrence.milestone_id,
-        startsOn: recurrence.start_on_occurrence ? date : null,
-        dueOn: addDays(date, recurrence.due_offset_days),
+        milestoneId: recurrence.milestoneId,
+        startsOn: recurrence.startOnOccurrence ? date : null,
+        dueOn: addDays(date, recurrence.dueOffsetDays),
         source: "recurrence",
       },
       ports.tasks,
@@ -264,7 +262,7 @@ export async function runRecurrenceUseCase(message: RecurrenceQueueMessage, port
 
 /** The last date already handled: the day before the next run's. */
 function handledBefore(recurrence: Recurrence) {
-  return recurrence.next_run_at ? addDays(localDate(recurrence.next_run_at, recurrence.timezone), -1) : null;
+  return recurrence.nextRunAt ? addDays(localDate(recurrence.nextRunAt, recurrence.timezone), -1) : null;
 }
 
 /** Whether the task made last time is still open (`isOpenTask`); false when there is none or it was deleted. */
@@ -278,9 +276,9 @@ async function lastTaskIsOpen(recurrenceId: string, projectId: string, ports: Re
 
 /** The recurrence's assignee, while they still have access to the project; otherwise the task has none. */
 async function assigneeFor(recurrence: Recurrence, ports: RecurrenceRunPorts) {
-  if (!recurrence.assignee_user_id || !ports.members) return null;
+  if (!recurrence.assigneeUserId || !ports.members) return null;
   try {
-    return await assignableUserIdUseCase(recurrence.project_id, recurrence.assignee_user_id, {
+    return await assignableUserIdUseCase(recurrence.projectId, recurrence.assigneeUserId, {
       members: ports.members,
     });
   } catch {
@@ -290,7 +288,7 @@ async function assigneeFor(recurrence: Recurrence, ports: RecurrenceRunPorts) {
 
 async function find(projectId: string, recurrenceId: string, ports: RecurrenceUseCasePorts) {
   const recurrence = await ports.recurrences.findById(recurrenceId);
-  if (!recurrence || recurrence.project_id !== projectId) throw new ApplicationError("recurrence_not_found", 404);
+  if (!recurrence || recurrence.projectId !== projectId) throw new ApplicationError("recurrence_not_found", 404);
   return recurrence;
 }
 
@@ -308,9 +306,9 @@ async function checkFields(
   input: RecurrenceInput,
   current: Recurrence | null,
   ports: RecurrenceUseCasePorts,
-): Promise<Omit<RecurrenceFields, "next_run_at"> & { next_run_at: string | null }> {
+): Promise<Omit<RecurrenceFields, "nextRunAt"> & { nextRunAt: string | null }> {
   const given = (key: keyof RecurrenceInput) => input[key] !== undefined || !current;
-  let templateId = current?.template_id ?? null;
+  let templateId = current?.templateId ?? null;
   if (given("templateId")) {
     templateId = typeof input.templateId === "string" && input.templateId ? input.templateId : null;
     if (!templateId) throw new ApplicationError("recurrence_template_required", 400);
@@ -320,14 +318,14 @@ async function checkFields(
   const startsOn =
     input.startsOn !== undefined && input.startsOn !== null && input.startsOn !== ""
       ? checkLocalDate(input.startsOn, "recurrence_starts_on_invalid")
-      : (current?.starts_on ?? localDate(ports.clock.now(), timezone));
-  let endsOn = current?.ends_on ?? null;
+      : (current?.startsOn ?? localDate(ports.clock.now(), timezone));
+  let endsOn = current?.endsOn ?? null;
   if (input.endsOn !== undefined) {
     endsOn =
       input.endsOn === null || input.endsOn === "" ? null : checkLocalDate(input.endsOn, "recurrence_ends_on_invalid");
   }
   if (endsOn && endsOn < startsOn) throw new ApplicationError("recurrence_ends_before_start", 400);
-  let dueOffsetDays = current?.due_offset_days ?? 0;
+  let dueOffsetDays = current?.dueOffsetDays ?? 0;
   if (input.dueOffsetDays !== undefined) {
     const value = input.dueOffsetDays;
     if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 365) {
@@ -335,12 +333,12 @@ async function checkFields(
     }
     dueOffsetDays = value as number;
   }
-  let assigneeUserId = current?.assignee_user_id ?? null;
+  let assigneeUserId = current?.assigneeUserId ?? null;
   if (input.assigneeUserId !== undefined) {
     const id = typeof input.assigneeUserId === "string" && input.assigneeUserId ? input.assigneeUserId : null;
     assigneeUserId = ports.members ? await assignableUserIdUseCase(projectId, id, { members: ports.members }) : id;
   }
-  let milestoneId = current?.milestone_id ?? null;
+  let milestoneId = current?.milestoneId ?? null;
   if (input.milestoneId !== undefined) {
     milestoneId = typeof input.milestoneId === "string" && input.milestoneId ? input.milestoneId : null;
     if (milestoneId && !(await ports.recurrences.milestoneExists(projectId, milestoneId))) {
@@ -348,22 +346,22 @@ async function checkFields(
     }
   }
   return {
-    template_id: templateId,
-    assignee_user_id: assigneeUserId,
-    milestone_id: milestoneId,
+    templateId: templateId,
+    assigneeUserId: assigneeUserId,
+    milestoneId: milestoneId,
     rule: given("rule") ? checkRecurrenceRule(input.rule) : (current?.rule as Recurrence["rule"]),
     timezone,
-    starts_on: startsOn,
-    ends_on: endsOn,
-    due_offset_days: dueOffsetDays,
-    start_on_occurrence:
+    startsOn: startsOn,
+    endsOn: endsOn,
+    dueOffsetDays: dueOffsetDays,
+    startOnOccurrence:
       input.startOnOccurrence !== undefined
         ? checkBoolean(input.startOnOccurrence, "recurrence_start_on_occurrence_invalid")
-        : (current?.start_on_occurrence ?? true),
-    skip_if_open:
+        : (current?.startOnOccurrence ?? true),
+    skipIfOpen:
       input.skipIfOpen !== undefined
         ? checkBoolean(input.skipIfOpen, "recurrence_skip_if_open_invalid")
-        : (current?.skip_if_open ?? false),
-    next_run_at: current?.next_run_at ?? null,
+        : (current?.skipIfOpen ?? false),
+    nextRunAt: current?.nextRunAt ?? null,
   };
 }

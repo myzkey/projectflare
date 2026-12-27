@@ -16,39 +16,17 @@ import { sql as sqlQuery } from "kysely";
 import { database, sqlList, sqlRowChunks, sqlTimestamp } from "../database";
 import { openTaskCondition } from "../open-task";
 import type { Env } from "../../cloudflare/env";
+import {
+  automationRuleColumns as ruleColumns,
+  automationRuleFromRow,
+  type AutomationRuleRow,
+  automationRuleToRow as ruleValues,
+  automationRunSummaryFromRow,
+} from "./automation-mapper";
 import { overdueCheckToRow, overdueTaskFromRow } from "./overdue-task-mapper";
 
-type RuleRow = {
-  id: string;
-  project_id: string;
-  name: string;
-  enabled: number;
-  trigger_json: string;
-  conditions_json: string;
-  actions_json: string;
-  cascades: number;
-};
-
-function ruleFromRow(row: RuleRow): AutomationRule | null {
-  try {
-    return {
-      id: row.id,
-      project_id: row.project_id,
-      name: row.name,
-      enabled: Boolean(row.enabled),
-      trigger: JSON.parse(row.trigger_json),
-      conditions: JSON.parse(row.conditions_json),
-      actions: JSON.parse(row.actions_json),
-      cascade: Boolean(row.cascades),
-    };
-  } catch {
-    // A rule that cannot be read never runs.
-    return null;
-  }
-}
-
 /** The stored columns of a rule, put back as they were when a save is undone. */
-type RuleSnapshotRow = Omit<RuleRow, "id" | "project_id"> & { updated_at: string };
+type RuleSnapshotRow = ReturnType<typeof ruleValues> & { updated_at: string };
 
 /**
  * Automation rules, runs, budgets and overdue records (core `AutomationRepository`). The rules about them (limits,
@@ -58,24 +36,6 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
   const db = () => {
     return database(env).db;
   };
-  const ruleColumns = [
-    "id",
-    "project_id",
-    "name",
-    "enabled",
-    "trigger_json",
-    "conditions_json",
-    "actions_json",
-    "cascades",
-  ] as const;
-  const ruleValues = (rule: AutomationRule) => ({
-    name: rule.name,
-    enabled: rule.enabled ? 1 : 0,
-    trigger_json: JSON.stringify(rule.trigger),
-    conditions_json: JSON.stringify(rule.conditions),
-    actions_json: JSON.stringify(rule.actions),
-    cascades: rule.cascade ? 1 : 0,
-  });
   const stalled = (now: string) =>
     db()
       .updateTable("automation_runs")
@@ -97,8 +57,8 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
     async listRules(projectId: string, onlyEnabled = false) {
       let query = db().selectFrom("automation_rules").select(ruleColumns).where("project_id", "=", projectId);
       if (onlyEnabled) query = query.where("enabled", "=", 1);
-      const results: RuleRow[] = await query.orderBy("created_at").orderBy("id").execute();
-      return results.map(ruleFromRow).filter((rule): rule is AutomationRule => rule !== null);
+      const results: AutomationRuleRow[] = await query.orderBy("created_at").orderBy("id").execute();
+      return results.map(automationRuleFromRow).filter((rule): rule is AutomationRule => rule !== null);
     },
     async countRules(projectId: string) {
       const rows = await db()
@@ -123,7 +83,7 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
         .values({
           ...ruleValues(rule),
           id: rule.id,
-          project_id: rule.project_id,
+          project_id: rule.projectId,
           created_by_user_id: userId,
           created_at: sqlTimestamp(now),
           updated_at: sqlTimestamp(now),
@@ -135,7 +95,7 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
         .updateTable("automation_rules")
         .set({ ...ruleValues(rule), updated_at: sqlTimestamp(now) })
         .where("id", "=", rule.id)
-        .where("project_id", "=", rule.project_id)
+        .where("project_id", "=", rule.projectId)
         .executeTakeFirst();
       return Number(result.numUpdatedRows) === 1;
     },
@@ -383,7 +343,7 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
       return { id: row.id, ruleId: row.rule_id, status: row.status, message };
     },
     async listRuns(projectId: string, limit: number) {
-      return db()
+      const rows = await db()
         .selectFrom("automation_runs as r")
         .innerJoin("automation_rules as a", "a.id", "r.rule_id")
         .select([
@@ -403,6 +363,7 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
         .orderBy("r.id", "desc")
         .limit(limit)
         .execute();
+      return rows.map(automationRunSummaryFromRow);
     },
     /**
      * The tasks the scan takes, as core `overdueTaskCriteria` specifies (in SQL here: a window function ranks each

@@ -24,7 +24,7 @@ export type NotificationRepository = {
   /** False when the project has no such channel. */
   deleteChannel(projectId: string, channelId: string): Promise<boolean>;
   listNotifications(projectId: string, limit: number, before?: Cursor | null): Promise<Notification[]>;
-  /** Stores the notification as given, its `created_at` (the use case's clock) too. */
+  /** Stores the notification as given, its `createdAt` (the use case's clock) too. */
   createNotification(notification: Notification): Promise<void>;
 };
 

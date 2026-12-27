@@ -225,13 +225,13 @@ export function demoGitHubRepositories(workspaceId: string): GitHubRepository[] 
   return [
     {
       id: "github_repo_demo",
-      github_integration_id: "github_integration_demo",
-      project_id: "prj_launch",
+      githubIntegrationId: "github_integration_demo",
+      projectId: "prj_launch",
       owner: "example",
       name: "projectflare",
-      repository_url: "https://github.com/example/projectflare",
-      created_at: now,
-      updated_at: now,
+      repositoryUrl: "https://github.com/example/projectflare",
+      createdAt: now,
+      updatedAt: now,
     },
   ].filter(() => workspaceId === "ws_demo");
 }
@@ -243,13 +243,13 @@ export function demoWebhookEndpoints(projectId: string): WebhookEndpoint[] {
   return [
     {
       id: "webhook_endpoint_demo",
-      project_id: projectId,
+      projectId,
       name: "Demo intake",
-      secret_hash: "stored",
-      mapping_json: JSON.stringify({ source: "demo", defaultPriority: "medium" }),
-      enabled: 1,
-      created_at: now,
-      updated_at: now,
+      secretHash: "stored",
+      mappingJson: JSON.stringify({ source: "demo", defaultPriority: "medium" }),
+      enabled: true,
+      createdAt: now,
+      updatedAt: now,
     },
   ];
 }

@@ -24,27 +24,28 @@ export type AuditLog = {
 /** An entry of the organization's audit log as its page lists it, with the actor's name. */
 export type AuditLogRecord = {
   id: string;
-  project_id: string | null;
-  actor_user_id: string | null;
-  actor_name: string | null;
-  actor_type: string;
-  token_id: string | null;
+  projectId: string | null;
+  actorUserId: string | null;
+  actorName: string | null;
+  actorType: string;
+  tokenId: string | null;
   source: string;
-  operation_id: string | null;
+  operationId: string | null;
   action: string;
-  target_type: string;
-  target_id: string | null;
-  tool_name: string | null;
+  targetType: string;
+  targetId: string | null;
+  toolName: string | null;
   outcome: string;
-  metadata_json: string | null;
-  created_at: string;
+  /** What else was recorded, as the JSON text it was written as. */
+  metadataJson: string | null;
+  createdAt: string;
 };
 
 export type AuditLogQuery = {
   workspaceId: string;
   /** Only entries from this source; null: all. */
   source: string | null;
-  /** Only entries written before this time (the previous page's last `created_at`); null: the newest. */
+  /** Only entries written before this time (the previous page's last `createdAt`); null: the newest. */
   before: string | null;
   limit: number;
 };

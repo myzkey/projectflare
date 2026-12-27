@@ -277,7 +277,7 @@ describe.each(testDialects)("business times come from the use case's clock on %s
         clock.now(),
       ),
     );
-    expect(event?.created_at).toBe(stored(created));
+    expect(event?.createdAt).toBe(stored(created));
     clock.set(changed);
     await events.transition("evt_clock", finishWebhookEvent({ status: "processed" }, clock.now()));
     expect(await db.get("SELECT created_at, processed_at FROM webhook_events WHERE id = 'evt_clock'")).toEqual({

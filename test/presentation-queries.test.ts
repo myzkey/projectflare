@@ -92,10 +92,10 @@ describe("query use cases", () => {
 describe("token callers", () => {
   const token = {
     id: "tok",
-    workspace_id: "ws",
-    user_id: "usr",
-    revoked_at: null,
-    expires_at: null,
+    workspaceId: "ws",
+    userId: "usr",
+    revokedAt: null,
+    expiresAt: null,
   } as unknown as ApiToken;
   const ports = (user: { id: string; email: string; name: string } | null) => ({
     ids: { create: () => "id" },
@@ -161,8 +161,8 @@ describe.each(testDialects)("the query ports on %s", (dialect) => {
     const reader = createAuditLogReaderRepository(env);
     const all = await reader.list({ workspaceId: "ws_demo", source: null, before: null, limit: 50 });
     expect(all.map((row) => row.id)).toEqual(["a3", "a2", "a1"]);
-    expect(all[0]).toMatchObject({ actor_user_id: ownerId, actor_name: expect.any(String), source: "ui" });
-    expect(all[1]).toMatchObject({ actor_user_id: null, actor_name: null });
+    expect(all[0]).toMatchObject({ actorUserId: ownerId, actorName: expect.any(String), source: "ui" });
+    expect(all[1]).toMatchObject({ actorUserId: null, actorName: null });
     const ui = await reader.list({ workspaceId: "ws_demo", source: "ui", before: "2026-12-01 00:00:03", limit: 50 });
     expect(ui.map((row) => row.id)).toEqual(["a1"]);
     expect(
@@ -207,7 +207,7 @@ describe.each(testDialects)("the query ports on %s", (dialect) => {
     const listed = await events.listBySource("p1", "github", 20);
     expect(listed.map((row) => row.id)).toEqual(["g2", "g1"]);
     expect(Object.keys(listed[0]).sort()).toEqual(
-      ["created_at", "event_type", "id", "processed_at", "project_id", "source", "status"].sort(),
+      ["createdAt", "eventType", "id", "processedAt", "projectId", "source", "status"].sort(),
     );
     expect(await events.listBySource("p1", "github", 1)).toHaveLength(1);
   });
