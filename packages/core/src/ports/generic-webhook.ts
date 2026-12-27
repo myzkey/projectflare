@@ -1,5 +1,6 @@
 import type { Task } from "../domain/task";
 import type { Clock } from "./clock";
+import type { WebhookEventRepository } from "./webhook-events";
 
 export type WebhookEndpointRecord = {
   id: string;
@@ -36,22 +37,8 @@ export type GenericWebhookPorts = {
     /** The project's endpoints, for the legacy URL that names the project instead of an endpoint. */
     listByProjectId(projectId: string): Promise<WebhookEndpointRecord[]>;
   };
-  webhookEvents: {
-    /**
-     * Keeps the event, once per endpoint and Idempotency-Key (none: always a new one). A repeat gives the event
-     * received before under that key: its status and the task it made.
-     */
-    receive(input: {
-      eventId: string;
-      projectId: string;
-      source: string | null;
-      endpointId: string;
-      idempotencyKey: string | null;
-      payload: Record<string, unknown>;
-    }): Promise<{ eventId: string; repeat: boolean; status: string; taskId: string | null }>;
-    markProcessed(eventId: string, taskId: string): Promise<void>;
-    markFailed(eventId: string, error: string): Promise<void>;
-  };
+  /** Kept once per endpoint and Idempotency-Key (`keepWebhookEvent`), then finished or failed. */
+  webhookEvents: Pick<WebhookEventRepository, "insertOnce" | "transition" | "trimEndpoint">;
   tasks: {
     /**
      * Creates the task as the app does: in one of the project's statuses (the first, none being given), with a

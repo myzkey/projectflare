@@ -33,6 +33,7 @@ import {
 } from "../packages/core/src/application/usecases/manage-notifications";
 import { saveAutomationRuleUseCase } from "../packages/core/src/application/usecases/task-history";
 import type { Clock } from "../packages/core/src/ports/clock";
+import { finishWebhookEvent, receiveWebhookEvent } from "../packages/core/src/domain/webhook";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createProjectUseCasePorts } from "../packages/cloudflare/src/infrastructure/database/repositories/project-repository";
 import { createTaskUseCasePorts } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
@@ -260,19 +261,25 @@ describe.each(testDialects)("business times come from the use case's clock on %s
 
   it("webhook events and audit entries, from the clock their adapter is given", async () => {
     const { workspace, project } = await newProject();
-    const events = createWebhookEventRepository(env, clock);
-    const { event } = await events.receive({
-      id: "evt_clock",
-      source: "github",
-      scope: "",
-      externalId: "delivery-1",
-      projectId: project.id,
-      eventType: "issues",
-      payload: "{}",
-    });
+    const events = createWebhookEventRepository(env);
+    const { event } = await events.insertOnce(
+      receiveWebhookEvent(
+        {
+          id: "evt_clock",
+          source: "github",
+          scope: "",
+          externalId: "delivery-1",
+          projectId: project.id,
+          endpointId: null,
+          eventType: "issues",
+          payload: "{}",
+        },
+        clock.now(),
+      ),
+    );
     expect(event?.created_at).toBe(stored(created));
     clock.set(changed);
-    await events.markProcessed("evt_clock");
+    await events.transition("evt_clock", finishWebhookEvent({ status: "processed" }, clock.now()));
     expect(await db.get("SELECT created_at, processed_at FROM webhook_events WHERE id = 'evt_clock'")).toEqual({
       created_at: stored(created),
       processed_at: stored(changed),

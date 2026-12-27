@@ -1,5 +1,4 @@
 import { sha256Hex, timingSafeEqual } from "@projectflare/core/domain/security";
-import { genericWebhookEventType, storedGenericWebhookPayload } from "@projectflare/core/domain/webhook";
 import type {
   GenericWebhookPorts,
   GenericWebhookTaskInput,
@@ -51,30 +50,7 @@ export function createGenericWebhookPorts(
           .execute()) as WebhookEndpointRecord[];
       },
     },
-    webhookEvents: {
-      receive: async (input) => {
-        const events = createWebhookEventRepository(env, clock);
-        const { event, repeat } = await events.receive({
-          id: input.eventId,
-          source: input.source ?? "generic_webhook",
-          // Keys are the sender's own: unique within the endpoint.
-          scope: input.endpointId,
-          externalId: input.idempotencyKey,
-          projectId: input.projectId,
-          endpointId: input.endpointId,
-          eventType: genericWebhookEventType,
-          payload: storedGenericWebhookPayload(input.endpointId, input.payload),
-        });
-        return {
-          eventId: event?.id ?? input.eventId,
-          repeat,
-          status: event?.status ?? "queued",
-          taskId: event?.task_id ?? null,
-        };
-      },
-      markProcessed: (eventId, taskId) => createWebhookEventRepository(env, clock).markProcessed(eventId, taskId),
-      markFailed: (eventId, error) => createWebhookEventRepository(env, clock).markFailed(eventId, error),
-    },
+    webhookEvents: createWebhookEventRepository(env),
     tasks: {
       create: createTask,
       find: (taskId) => createD1TaskRepository(env).findById(taskId),

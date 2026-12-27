@@ -148,10 +148,34 @@ packages/cloudflare/src/presentation/http/worker.ts
 
 Attachment use cases validate image and lightweight video uploads and keep ownership rules in core. D1 stores metadata and R2 stores object content.
 
+Webhook event lifecycle (GitHub deliveries and generic webhook events):
+
+```txt
+packages/cloudflare/src/presentation/http/worker.ts          (signature check, transport parsing)
+  -> packages/core/src/application/usecases/webhook-events.ts
+    -> packages/core/src/domain/webhook.ts                  (WebhookEvent state machine, retention, limits)
+    -> packages/core/src/ports/webhook-events.ts
+      <- packages/cloudflare/src/infrastructure/database/repositories/webhook-event-repository.ts
+```
+
+- The domain defines the statuses (queued → processing → processed / skipped / failed) and each change as a
+  `WebhookEventTransition`: what it sets and from which statuses it may be made (a consumer takes an event that is
+  not finished and not held, or held past the lease; a redelivery of a finished event does nothing; a failed one is
+  queued again). `applyWebhookEventTransition` is the rule as a pure function; the repository applies the same
+  transition as one conditional UPDATE, so of two consumers only one takes an event.
+- The use cases own the flow: `receiveGitHubDeliveryUseCase` (kept once per delivery id, queued or processed at
+  once, kept for the cron when the queue refuses it), `processGitHubEventUseCase` (claim, busy, finished, failure),
+  `retryWebhookEventUseCase` (the project's own failed GitHub events only), `resendUnsentGitHubEventsUseCase`,
+  `listWebhookEventsUseCase` and `purgeWebhookEventsUseCase` (retention). A generic webhook keeps and finishes its
+  events through the same transitions (`keepWebhookEvent`, which also trims an endpoint to its newest events).
+- The repository only persists: insert once per sender's id, conditional transitions, lists and deletes. Every
+  time it writes (received, taken, finished) is one the use case read from its `Clock`.
+
 GitHub webhook processing:
 
 ```txt
 packages/cloudflare/src/presentation/http/worker.ts
+  -> packages/core/src/application/usecases/webhook-events.ts
   -> packages/core/src/application/usecases/process-github-webhook.ts
     -> packages/core/src/domain/github.ts
     -> packages/core/src/ports/github-sync.ts
