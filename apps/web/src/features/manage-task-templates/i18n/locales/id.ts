@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageTaskTemplatesJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "id">;
+export default {
+  title: "Templat",
+  description:
+    "Nilai awal untuk tugas yang sering Anda buat. Jika dipilih di bagian atas formulir tugas baru, templat mengisi judul, deskripsi, prioritas, kategori, dan tag.",
+  empty: "Belum ada templat.",
+  add: "Tambah templat",
+  edit: "Sunting {{name}}",
+  editTitle: "Sunting templat",
+  newTitle: "Templat baru",
+  fromTaskTitle: "Simpan sebagai templat",
+  name: "Nama templat",
+  namePlaceholder: "mis. Laporan bug",
+  taskTitle: "Judul tugas awal",
+  descriptionField: "Deskripsi",
+  priority: "Prioritas",
+  noPriority: "Tidak diatur",
+  category: "Kategori",
+  noCategory: "Tidak diatur",
+  tags: "Tag",
+  save: "Simpan",
+  saved: "Templat “{{name}}” disimpan",
+  moveUp: "Pindahkan {{name}} ke atas",
+  moveDown: "Pindahkan {{name}} ke bawah",
+  drag: "Seret {{name}} untuk mengurutkan ulang",
+  remove: "Hapus {{name}}",
+  removeConfirm: "Tekan lagi untuk menghapus. Tugas yang dibuat darinya tetap seperti semula.",
+  readOnly: "Hanya editor ke atas yang dapat mengubah templat.",
+  summary: {
+    priority: "Prioritas: {{value}}",
+    category: "Kategori: {{value}}",
+    tags: "Tag: {{value}}",
+  },
+  errors: {
+    template_name_required: "Masukkan nama templat.",
+    template_name_too_long: "Nama templat maksimal 60 karakter.",
+    template_title_too_long: "Judul tugas maksimal 200 karakter.",
+    template_too_many_tags: "Maksimal 20 tag.",
+    template_tag_too_long: "Setiap tag maksimal 50 karakter.",
+    category_not_found: "Kategori itu sudah tidak ada.",
+    failed: "Tidak dapat menyimpan.",
+  },
+} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "id">;

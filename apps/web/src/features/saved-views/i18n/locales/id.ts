@@ -1,4 +1,51 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { savedViewsJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof savedViewsJa, "id">;
+export default {
+  label: "Tampilan",
+  none: "Belum disimpan",
+  mine: "Tampilan saya",
+  shared: "Tampilan bersama",
+  save: "Simpan tampilan saat ini…",
+  manage: "Kelola tampilan…",
+  cannotOpen: "{{name}} (memerlukan versi lebih baru)",
+  layouts: {
+    list: "Daftar",
+    board: "Papan",
+    calendar: "Kalender",
+    gantt: "Gantt",
+  },
+  saveTitle: "Simpan tampilan",
+  editTitle: "Sunting tampilan",
+  name: "Nama",
+  namePlaceholder: "mis. Tugas saya minggu ini",
+  shareWithProject: "Bagikan dengan anggota proyek",
+  shareHint: "Semua anggota melihat tampilan bersama; editor ke atas dapat mengubahnya.",
+  saveButton: "Simpan",
+  saved: "Tampilan “{{name}}” disimpan",
+  manageTitle: "Kelola tampilan",
+  manageHint:
+    "“Timpa dengan saat ini” menyimpan saringan, urutan, dan tata letak yang Anda pilih sekarang ke dalam tampilan.",
+  layoutOf: "Ditampilkan sebagai {{layout}}",
+  overwriteButton: "Timpa dengan saat ini",
+  editButton: "Sunting",
+  removeButton: "Hapus",
+  removeConfirmButton: "Tekan lagi untuk menghapus",
+  empty: "Belum ada tampilan yang disimpan.",
+  updateToCurrent: "Timpa {{name}} dengan tampilan saat ini",
+  updated: "Tampilan “{{name}}” ditimpa dengan tampilan saat ini",
+  edit: "Sunting {{name}}",
+  moveUp: "Pindahkan {{name}} ke atas",
+  moveDown: "Pindahkan {{name}} ke bawah",
+  remove: "Hapus {{name}}",
+  removeConfirm: "Tekan lagi untuk menghapus",
+  removed: "Tampilan “{{name}}” dihapus",
+  errors: {
+    view_name_required: "Masukkan nama",
+    view_name_too_long: "Nama maksimal 60 karakter",
+    view_state_invalid: "Tampilan ini tidak dapat disimpan",
+    forbidden: "Hanya editor ke atas yang dapat mengubah tampilan bersama",
+    view_not_found: "Tampilan tidak ditemukan. Mungkin sudah dihapus",
+    failed: "Tidak dapat menyimpan tampilan",
+  },
+} satisfies LocaleTranslation<typeof savedViewsJa, "id">;

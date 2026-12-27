@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { myTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof myTasksJa, "id">;
+export default {
+  title: "Tugas saya",
+  view: "Kelompokkan menurut",
+  byDue: "Tenggat",
+  byProject: "Proyek",
+  assignee: "Penanggung jawab",
+  me: "Saya",
+  anyone: "Siapa saja",
+  status: "Status",
+  open: "Terbuka",
+  all: "Semua",
+  project: "Proyek",
+  allProjects: "Semua proyek",
+  count: "{{count}} tugas",
+  filters: "Saringan",
+  close: "Tutup",
+  showResults: "Tampilkan {{count}} tugas",
+  tasksUnit: "tugas",
+  summary: "Keadaan saat ini",
+  kpi: {
+    overdue: "Terlambat",
+    today: "Jatuh tempo hari ini",
+    week: "Jatuh tempo minggu ini",
+    noDate: "Tanpa tenggat",
+  },
+  weekTitle: "Minggu ini",
+  weekDay: "{{weekday}} {{date}}: {{count}} jatuh tempo",
+  complete: "Tandai selesai: {{title}}",
+  reopen: "Tandai belum selesai: {{title}}",
+  showMore: "Tampilkan {{count}} lagi",
+  empty: "Tidak ada tugas yang cocok.",
+  emptyMine: "Tidak ada tugas terbuka yang ditugaskan kepada Anda.",
+  truncated: "Terlalu banyak tugas untuk ditampilkan sekaligus. Persempit menurut penanggung jawab atau proyek.",
+  group: {
+    overdue: "Terlambat",
+    today: "Hari ini",
+    week: "Minggu ini",
+    later: "Nanti",
+    noDate: "Tanpa tenggat",
+    done: "Selesai",
+  },
+} satisfies LocaleTranslation<typeof myTasksJa, "id">;
