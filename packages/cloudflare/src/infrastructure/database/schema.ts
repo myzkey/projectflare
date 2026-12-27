@@ -87,6 +87,13 @@ export type AutomationBudgetsTable = {
   created_at: string;
 };
 
+export type AutomationOverdueChecksTable = {
+  task_id: string;
+  due_on: string;
+  task_updated_at: string;
+  checked_at: string;
+};
+
 export type AutomationRulesTable = {
   id: string;
   project_id: string;
@@ -611,6 +618,7 @@ export type Database = {
   audit_logs: AuditLogsTable;
   automation_action_runs: AutomationActionRunsTable;
   automation_budgets: AutomationBudgetsTable;
+  automation_overdue_checks: AutomationOverdueChecksTable;
   automation_rules: AutomationRulesTable;
   automation_runs: AutomationRunsTable;
   github_integrations: GithubIntegrationsTable;
@@ -709,6 +717,7 @@ export const tableColumns = {
   ],
   automation_action_runs: ["run_id", "action_index", "finished_at"],
   automation_budgets: ["budget_key", "project_id", "used", "stopped_at", "created_at"],
+  automation_overdue_checks: ["task_id", "due_on", "task_updated_at", "checked_at"],
   automation_rules: [
     "id",
     "project_id",
@@ -1040,6 +1049,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0034_github_webhook_secrets.sql",
-  postgres: "0026_github_webhook_secrets.sql",
+  sqlite: "0036_automation_overdue_checks.sql",
+  postgres: "0028_automation_overdue_checks.sql",
 } as const;

@@ -49,6 +49,21 @@ export async function evaluateAutomationsUseCase(message: AutomationQueueMessage
   const rules = (await automations.listRules(message.projectId, true)).filter(
     (rule) => !message.ruleId || rule.id === message.ruleId,
   );
+  // A run sent again for its rule (a stalled one, from the cron) that cannot go on is ended, not left running:
+  // otherwise the cron would send it again every hour.
+  const endStalled = async (error: string) => {
+    if (!message.ruleId) return;
+    await automations.finishStalledRun({
+      ruleId: message.ruleId,
+      triggerKey: triggerKey(message.trigger, message.taskId),
+      status: "skipped",
+      error,
+      now: clock.now(),
+    });
+  };
+  if (message.ruleId && !rules.length) {
+    return endStalled("automation_rule_disabled: the rule was turned off or deleted before the run finished");
+  }
   // The message's own trigger and task: a stalled run sent again by the cron carries its rule id, not saved here.
   const { ruleId: _ruleId, ...stored } = message;
   const rootOperationId = rootOperationOf(message.trigger, message.taskId);
@@ -56,7 +71,9 @@ export async function evaluateAutomationsUseCase(message: AutomationQueueMessage
   for (const rule of rules) {
     // Read again for each rule: it sees what the rules before it changed.
     const task = await tasks.findById(message.taskId);
-    if (!task || task.project_id !== message.projectId) return;
+    if (!task || task.project_id !== message.projectId) {
+      return endStalled("automation_task_gone: the task was deleted or moved before the run finished");
+    }
     const now = clock.now();
     const key = triggerKey(message.trigger, task.id);
     const lease = new Date(Date.parse(now) + automationLeaseMs).toISOString();

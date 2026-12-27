@@ -32,8 +32,13 @@ export type RecurrenceRepository = {
   pauseWithoutTemplate(projectId: string, now: string): Promise<void>;
   /** The latest runs, newest occurrence first. */
   listRuns(recurrenceId: string, limit: number): Promise<RecurrenceRun[]>;
-  /** Recurrences not paused whose next run is due, earliest first. */
-  listDue(now: string, limit: number): Promise<Recurrence[]>;
+  /** How many recurrences the project has, paused ones too. */
+  count(projectId: string): Promise<number>;
+  /**
+   * Recurrences not paused whose next run is due: at most `perProject` of each project and `limit` in all, taken in
+   * turn (every project's earliest, then every project's second, and so on).
+   */
+  listDue(now: string, limit: number, perProject: number): Promise<Recurrence[]>;
   milestoneExists(projectId: string, milestoneId: string): Promise<boolean>;
 
   /**

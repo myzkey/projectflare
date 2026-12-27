@@ -33,7 +33,7 @@ export type AutomationQueueMessage = {
   ruleId?: string;
 };
 
-/** The overdue scan of one day, going on after the last task (by due date, then id) the previous pass sent. */
+/** No longer sent (each cron pass is bounded and the next goes on): still accepted, and ignored, for one release. */
 export type AutomationOverdueScanMessage = {
   type: "automation.overdue_scan";
   today: string;

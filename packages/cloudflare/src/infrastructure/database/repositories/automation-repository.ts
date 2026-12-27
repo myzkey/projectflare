@@ -6,7 +6,7 @@ import {
 } from "@projectflare/core/domain/automation";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { sql as sqlQuery } from "kysely";
-import { database, hasDatabase, sqlList, sqlNow } from "../database";
+import { database, hasDatabase, sqlList, sqlNow, sqlRowChunks } from "../database";
 import type { Env } from "../../cloudflare/env";
 
 type RuleRow = {
@@ -135,6 +135,13 @@ export function createD1AutomationRepository(env: Env) {
           await db().updateTable("automation_rules").set(previous).where("id", "=", rule.id).execute();
         }
         throw raced;
+      }
+      // An overdue rule saved on (new, turned on, or changed): the project's overdue tasks are checked again.
+      if (rule.enabled && rule.trigger.type === "task.overdue") {
+        await db()
+          .deleteFrom("automation_overdue_checks")
+          .where("task_id", "in", (eb) => eb.selectFrom("tasks").select("id").where("project_id", "=", rule.project_id))
+          .execute();
       }
       return true;
     },
@@ -308,25 +315,84 @@ export function createD1AutomationRepository(env: Env) {
       if (!hasDatabase(env)) return;
       await db().deleteFrom("automation_budgets").where("created_at", "<", before.toISOString()).execute();
     },
-    /** Messages of runs that stalled (running, lease run out), oldest first: the cron sends them again. */
-    async listStalledRuns(now: string, limit: number) {
+    /**
+     * Ends the stalled runs (running, lease run out) that can never go on, so they do not hold up the others: those
+     * of rules turned off, those that stalled `maxAttempts` times, and those without a message that can be read.
+     */
+    async finishDeadStalledRuns(now: string, maxAttempts: number) {
+      const stalled = () =>
+        db()
+          .updateTable("automation_runs")
+          .set({ finished_at: now, lease_expires_at: null })
+          .where("status", "=", "running")
+          .where((eb) => eb.or([eb("lease_expires_at", "is", null), eb("lease_expires_at", "<", now)]));
+      await stalled()
+        .set({ status: "skipped", error: "automation_rule_disabled: the rule was turned off before the run finished" })
+        .where("rule_id", "in", (eb) => eb.selectFrom("automation_rules").select("id").where("enabled", "=", 0))
+        .execute();
+      await stalled()
+        .set({
+          status: "failed",
+          error: `automation_run_stalled: its worker stopped ${maxAttempts} times; retry it from Recent runs`,
+        })
+        .where("attempts", ">=", maxAttempts)
+        .execute();
+      // Unreadable messages (none are written so, but one must not block the rest forever).
       const rows = await db()
         .selectFrom("automation_runs")
-        .select(["rule_id", "message_json"])
+        .select(["id", "message_json"])
         .where("status", "=", "running")
         .where((eb) => eb.or([eb("lease_expires_at", "is", null), eb("lease_expires_at", "<", now)]))
         .where("message_json", "is not", null)
-        .orderBy("started_at")
-        .orderBy("id")
+        .execute();
+      const unreadable = rows.filter((row) => parseMessage(row.message_json) === null).map((row) => row.id);
+      if (unreadable.length) {
+        await stalled()
+          .set({ status: "failed", error: "automation_run_unreadable: its saved message cannot be read" })
+          .where("id", "in", sqlList(database(env).dialect, unreadable))
+          .execute();
+      }
+    },
+    /**
+     * Ends a stalled run (running, lease run out) for (rule, trigger) that cannot go on: its rule was turned off or
+     * deleted, or its task is gone or moved. A run under a lease is left to its worker.
+     */
+    async finishStalledRun(input: {
+      ruleId: string;
+      triggerKey: string;
+      status: "failed" | "skipped";
+      error: string;
+      now: string;
+    }) {
+      await db()
+        .updateTable("automation_runs")
+        .set({ status: input.status, error: input.error, finished_at: input.now, lease_expires_at: null })
+        .where("rule_id", "=", input.ruleId)
+        .where("trigger_key", "=", input.triggerKey)
+        .where("status", "=", "running")
+        .where((eb) => eb.or([eb("lease_expires_at", "is", null), eb("lease_expires_at", "<", input.now)]))
+        .execute();
+    },
+    /**
+     * Messages of runs that stalled (running, lease run out) whose rule is on, oldest first: the cron sends them
+     * again. Runs that can never go on are ended first (`finishDeadStalledRuns`), so they do not fill the page.
+     */
+    async listStalledRuns(now: string, limit: number) {
+      const rows = await db()
+        .selectFrom("automation_runs as r")
+        .innerJoin("automation_rules as a", "a.id", "r.rule_id")
+        .select(["r.rule_id", "r.message_json"])
+        .where("a.enabled", "=", 1)
+        .where("r.status", "=", "running")
+        .where((eb) => eb.or([eb("r.lease_expires_at", "is", null), eb("r.lease_expires_at", "<", now)]))
+        .where("r.message_json", "is not", null)
+        .orderBy("r.started_at")
+        .orderBy("r.id")
         .limit(limit)
         .execute();
       return rows.flatMap((row) => {
-        try {
-          const message = JSON.parse(row.message_json ?? "") as AutomationQueueMessage;
-          return [{ ...message, ruleId: row.rule_id }];
-        } catch {
-          return [];
-        }
+        const message = parseMessage(row.message_json);
+        return message ? [{ ...message, ruleId: row.rule_id }] : [];
       });
     },
     /** One run of the project's rules, with what a retry needs. */
@@ -369,10 +435,12 @@ export function createD1AutomationRepository(env: Env) {
         .execute();
     },
     /**
-     * Open tasks past their due date, in projects that have an overdue rule, by due date then id: a page of
-     * them, after the last one of the previous page.
+     * Open tasks past their due date, in projects that have an overdue rule, that were not sent yet for their due
+     * date as they are now (`automation_overdue_checks`). At most `perProject` of each project and `perPass` in
+     * all, taken in turn: every project's first (by due date, then id), then every project's second, and so on, so
+     * a project with many cannot hold up the others.
      */
-    async listOverdueTasks(today: string, limit: number, after: { dueOn: string; id: string } | null = null) {
+    async listOverdueTasks(today: string, limits: { perPass: number; perProject: number }) {
       // The trigger type lives in JSON: read it here rather than with a dialect-specific JSON function.
       const rules = await db()
         .selectFrom("automation_rules")
@@ -385,30 +453,77 @@ export function createD1AutomationRepository(env: Env) {
         ),
       ];
       if (!projectIds.length) return [];
-      let query = db()
+      const ranked = db()
         .selectFrom("tasks as t")
         .innerJoin("task_statuses as s", (join) =>
           join.onRef("s.project_id", "=", "t.project_id").onRef("s.id", "=", "t.status"),
         )
-        .select(["t.id", "t.project_id", "t.due_on"])
+        .select([
+          "t.id",
+          "t.project_id",
+          "t.due_on",
+          "t.updated_at",
+          sqlQuery<number>`row_number() over (partition by t.project_id order by t.due_on, t.id)`.as("turn"),
+        ])
         .where("t.due_on", "is not", null)
         .where("t.due_on", "<", today)
         .where("s.is_done", "=", 0)
         .where("s.is_archived", "=", 0)
-        .where("t.project_id", "in", sqlList(database(env).dialect, projectIds));
-      if (after) {
-        query = query.where((eb) =>
-          eb.or([
-            eb("t.due_on", ">", after.dueOn),
-            eb.and([eb("t.due_on", "=", after.dueOn), eb("t.id", ">", after.id)]),
-          ]),
+        .where("t.project_id", "in", sqlList(database(env).dialect, projectIds))
+        .where(({ not, exists, selectFrom }) =>
+          not(
+            exists(
+              selectFrom("automation_overdue_checks as c")
+                .select("c.task_id")
+                .whereRef("c.task_id", "=", "t.id")
+                .whereRef("c.due_on", "=", "t.due_on")
+                .whereRef("c.task_updated_at", "=", "t.updated_at"),
+            ),
+          ),
         );
+      const rows = await db()
+        .selectFrom(ranked.as("o"))
+        .select(["o.id", "o.project_id", "o.due_on", "o.updated_at"])
+        .where("o.turn", "<=", limits.perProject)
+        .orderBy("o.turn")
+        .orderBy("o.due_on")
+        .orderBy("o.id")
+        .limit(limits.perPass)
+        .execute();
+      return rows as { id: string; project_id: string; due_on: string; updated_at: string }[];
+    },
+    /** Records overdue tasks as sent for their due date as they are now: the scan leaves them out after. */
+    async markOverdueChecked(tasks: { id: string; due_on: string; updated_at: string }[], now: string) {
+      const values = tasks.map((task) => ({
+        task_id: task.id,
+        due_on: task.due_on,
+        task_updated_at: task.updated_at,
+        checked_at: now,
+      }));
+      for (const chunk of sqlRowChunks(values)) {
+        await db()
+          .insertInto("automation_overdue_checks")
+          .values(chunk)
+          .onConflict((oc) =>
+            oc.column("task_id").doUpdateSet((eb) => ({
+              due_on: eb.ref("excluded.due_on"),
+              task_updated_at: eb.ref("excluded.task_updated_at"),
+              checked_at: eb.ref("excluded.checked_at"),
+            })),
+          )
+          .execute();
       }
-      return query.orderBy("t.due_on").orderBy("t.id").limit(limit).execute() as Promise<
-        { id: string; project_id: string; due_on: string }[]
-      >;
     },
   };
+}
+
+function parseMessage(json: string | null): AutomationQueueMessage | null {
+  try {
+    const message = JSON.parse(json ?? "");
+    return message && typeof message === "object" ? (message as AutomationQueueMessage) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The actions stored with a run; null for a run from before they were stored (the rule's own then apply). */

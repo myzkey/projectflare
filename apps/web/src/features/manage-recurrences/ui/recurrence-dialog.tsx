@@ -40,6 +40,7 @@ const errorKeys = [
   "recurrence_due_offset_invalid",
   "recurrence_template_required",
   "recurrence_template_missing",
+  "recurrence_limit_reached",
   "template_not_found",
   "assignee_not_member",
   "milestone_not_found",

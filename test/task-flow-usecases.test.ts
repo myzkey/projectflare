@@ -209,6 +209,7 @@ describe("automation evaluation", () => {
         finishRun: async (_runId, _attempt, status, error) => {
           runs.push({ status, error });
         },
+        finishStalledRun: async () => {},
         budgetSpent: async () => false,
         reserveBudget: async () => null,
       },

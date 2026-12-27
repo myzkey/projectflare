@@ -3,6 +3,7 @@ import worker from "../packages/cloudflare/src";
 import {
   evaluateAutomations,
   resumeStalledAutomations,
+  stalledRunLimits,
 } from "../packages/cloudflare/src/presentation/automation/automation-runner";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
@@ -220,5 +221,101 @@ describe.each(testDialects)("automation runs on %s", (dialect) => {
     await statusMessage("doing");
     expect(await notifications()).toBe(0);
     expect((await runs()).map((run) => run.status)).toEqual(["succeeded"]);
+  });
+
+  describe("stalled runs that cannot go on", () => {
+    /** A run of tsk_a for `ruleId`, left running by a worker that stopped long ago. */
+    async function stalledRun(ruleId: string, id: string, startedAt = "2026-01-01T00:00:00.000Z", attempts = 1) {
+      const message = JSON.stringify({
+        type: "automation.evaluate",
+        projectId: "prj_a",
+        taskId: "tsk_a",
+        trigger: { kind: "overdue", dueOn: id },
+      });
+      await db.exec(`INSERT INTO automation_runs
+        (id, rule_id, project_id, task_id, trigger_key, status, attempts, started_at, lease_expires_at, actions_json, message_json)
+        VALUES ('${id}', '${ruleId}', 'prj_a', 'tsk_a', 'overdue:tsk_a:${id}', 'running', ${attempts}, '${startedAt}',
+          '2026-01-01T00:20:00.000Z', '[{"type":"webhook","url":"https://hooks.example.com/a"}]', '${message}')`);
+    }
+    const statusOf = async (id: string) =>
+      (await db.get<{ status: string; error: string | null }>(
+        `SELECT status, error FROM automation_runs WHERE id = '${id}'`,
+      ))!;
+    const hookRule = () =>
+      rule({
+        name: "Hook",
+        trigger: { type: "task.overdue" },
+        actions: [{ type: "webhook", url: "https://hooks.example.com/a" }],
+      });
+
+    it("ends the runs of a rule turned off, and they do not hold up the others", async () => {
+      const off = await hookRule();
+      const on = await hookRule();
+      // More dead runs than one pass takes, all older than the run that can go on.
+      for (let index = 0; index < stalledRunLimits.perPass + 5; index += 1) {
+        await stalledRun(off.id, `dead${String(index).padStart(3, "0")}`);
+      }
+      await stalledRun(on.id, "live", "2026-01-02T00:00:00.000Z");
+      const turnedOff = await api("PATCH", `/api/projects/prj_a/automations/${off.id}`, {
+        name: "Hook",
+        trigger: { type: "task.overdue" },
+        actions: [{ type: "webhook", url: "https://hooks.example.com/a" }],
+        enabled: false,
+      });
+      expect(turnedOff.status).toBe(200);
+
+      await resumeStalledAutomations(env);
+      expect(await statusOf("live")).toMatchObject({ status: "succeeded" });
+      expect(await statusOf("dead000")).toMatchObject({
+        status: "skipped",
+        error: expect.stringContaining("automation_rule_disabled"),
+      });
+      const stillRunning = await db.all("SELECT id FROM automation_runs WHERE status = 'running'");
+      expect(stillRunning).toEqual([]);
+      expect(hooks).toHaveLength(1);
+    });
+
+    it("ends a stalled run sent again for a rule that was turned off meanwhile, or whose task is gone", async () => {
+      const hook = await hookRule();
+      await stalledRun(hook.id, "a");
+      await stalledRun(hook.id, "b");
+      await db.exec(`UPDATE automation_rules SET enabled = 0 WHERE id = '${hook.id}'`);
+      // As if the cron had sent it before the rule was turned off.
+      const message = (dueOn: string) => ({
+        type: "automation.evaluate" as const,
+        projectId: "prj_a",
+        taskId: "tsk_a",
+        trigger: { kind: "overdue" as const, dueOn },
+        ruleId: hook.id,
+      });
+      await evaluateAutomations(env, message("a"));
+      expect(await statusOf("a")).toMatchObject({ status: "skipped" });
+
+      // Turned on again, but the task was moved to another project meanwhile.
+      await db.exec(`UPDATE automation_rules SET enabled = 1 WHERE id = '${hook.id}'`);
+      await db.exec(`
+        INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_other', 'ws_demo', 'Other', 'other');
+        INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+          ('todo', 'prj_other', 'Todo', '#64748b', 1, 0, 0);
+        UPDATE tasks SET project_id = 'prj_other' WHERE id = 'tsk_a';
+      `);
+      await evaluateAutomations(env, message("b"));
+      expect(await statusOf("b")).toMatchObject({
+        status: "skipped",
+        error: expect.stringContaining("automation_task_gone"),
+      });
+      expect(hooks).toHaveLength(0);
+    });
+
+    it("ends as failed a run whose worker stopped too many times", async () => {
+      const hook = await hookRule();
+      await stalledRun(hook.id, "tired", undefined, stalledRunLimits.attempts);
+      await resumeStalledAutomations(env);
+      expect(await statusOf("tired")).toMatchObject({
+        status: "failed",
+        error: expect.stringContaining("automation_run_stalled"),
+      });
+      expect(hooks).toHaveLength(0);
+    });
   });
 });

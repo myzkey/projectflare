@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   findDueRecurrencesUseCase,
+  recurrenceLimits,
   runRecurrenceUseCase,
 } from "../packages/core/src/application/usecases/manage-recurrences";
 import type { RecurrenceRunPorts } from "../packages/core/src/ports/recurrences";
@@ -317,5 +318,53 @@ describe.each(testDialects)("recurring tasks on %s", (dialect) => {
     const resumed = await api("POST", `/api/projects/prj_r/recurrences/${recurrence.id}/resume`);
     // From now: never a run in the past.
     expect(Date.parse(resumed.body.nextRunAt)).toBeGreaterThan(Date.now());
+  });
+
+  /** `count` recurrences of a project, written directly, all due at `nextRunAt`. */
+  async function insertRecurrences(projectId: string, count: number, nextRunAt: string, prefix = projectId) {
+    const rows = Array.from(
+      { length: count },
+      (_, index) =>
+        `('${prefix}_${String(index).padStart(4, "0")}', '${projectId}', '${templateId}', '{"version":1,"freq":"daily","interval":1}', 'UTC', '2026-01-01', '${nextRunAt}', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+    );
+    await db.exec(
+      `INSERT INTO task_recurrences (id, project_id, template_id, rule_json, timezone, starts_on, next_run_at, created_at, updated_at) VALUES ${rows.join(", ")};`,
+    );
+  }
+
+  it("refuses a recurrence past the project's limit, paused ones counted too", async () => {
+    await insertRecurrences("prj_r", recurrenceLimits.perProject - 1, "2099-01-01T00:00:00.000Z");
+    await db.exec("UPDATE task_recurrences SET paused_at = '2026-01-01T00:00:00.000Z', paused_reason = 'user'");
+    await createDaily({ startsOn: "2099-01-05" });
+    const over = await api("POST", "/api/projects/prj_r/recurrences", {
+      templateId,
+      rule: { freq: "daily" },
+      timezone: "UTC",
+    });
+    expect(over).toMatchObject({
+      status: 409,
+      body: { error: "recurrence_limit_reached", max: recurrenceLimits.perProject },
+    });
+    expect(Number((await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM task_recurrences"))?.n)).toBe(
+      recurrenceLimits.perProject,
+    );
+  });
+
+  it("lets projects take turns in a cron pass, so one project's many due recurrences cannot hold up others", async () => {
+    await db.exec(`
+      INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_s', 'ws_demo', 'S', 's');
+    `);
+    // Many in one project, due earlier than the other project's one.
+    await insertRecurrences("prj_r", 30, "2026-03-01T00:00:00.000Z");
+    await insertRecurrences("prj_s", 1, "2026-03-09T00:00:00.000Z");
+    const ports = { ...createRecurrenceUseCasePorts(env), clock: { now: () => "2026-03-10T01:00:00.000Z" } };
+    const messages = await findDueRecurrencesUseCase(ports, 10, 4);
+    expect(messages).toHaveLength(5);
+    expect(messages.filter((message) => message.recurrenceId.startsWith("prj_r_"))).toHaveLength(4);
+    // Every project's first comes before any project's second.
+    expect(messages.slice(0, 2).map((message) => message.recurrenceId)).toEqual(["prj_r_0000", "prj_s_0000"]);
+    // With the global limit only, the other project still gets its turn.
+    const turns = await findDueRecurrencesUseCase(ports, 2, 100);
+    expect(turns.map((message) => message.recurrenceId)).toEqual(["prj_r_0000", "prj_s_0000"]);
   });
 });

@@ -1,5 +1,6 @@
 import { checkRecurrenceRule, type Recurrence, type RecurrenceRun } from "@projectflare/core/domain/recurrence";
 import type { RecurrenceRepository, RecurrenceUseCasePorts } from "@projectflare/core/ports/recurrences";
+import { sql } from "kysely";
 import { database, hasDatabase, sqlList } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1MemberRepository } from "./member-repository";
@@ -205,13 +206,34 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
         .execute();
       return rows.map(runFromRow);
     },
-    async listDue(now, limit) {
+    async count(projectId) {
+      if (!hasDatabase(env)) return 0;
+      const row = await sqlDb()
+        .db.selectFrom("task_recurrences")
+        .select((eb) => eb.fn.countAll<number | string>().as("n"))
+        .where("project_id", "=", projectId)
+        .executeTakeFirst();
+      return Number(row?.n ?? 0);
+    },
+    async listDue(now, limit, perProject) {
       if (!hasDatabase(env)) return [];
+      const { db } = sqlDb();
+      const due = db
+        .selectFrom("task_recurrences")
+        .select([
+          "id",
+          "next_run_at",
+          sql<number>`row_number() over (partition by project_id order by next_run_at, id)`.as("turn"),
+        ])
+        .where("paused_at", "is", null)
+        .where("next_run_at", "is not", null)
+        .where("next_run_at", "<=", now);
       const rows = (await select()
-        .where("r.paused_at", "is", null)
-        .where("r.next_run_at", "is not", null)
-        .where("r.next_run_at", "<=", now)
+        .innerJoin(due.as("d"), "d.id", "r.id")
+        .where("d.turn", "<=", perProject)
+        .orderBy("d.turn")
         .orderBy("r.next_run_at")
+        .orderBy("r.id")
         .limit(limit)
         .execute()) as Row[];
       return rows.map(recurrenceFromRow);

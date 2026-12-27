@@ -93,6 +93,8 @@ export const manageRecurrencesJa = {
     recurrence_due_offset_invalid: "期限日のずらしは 0〜365 日です。",
     recurrence_template_required: "テンプレートを選んでください。",
     recurrence_template_missing: "テンプレートがないため再開できません。編集してテンプレートを選び直してください。",
+    recurrence_limit_reached:
+      "このプロジェクトの繰り返しタスクは上限の100件に達しています。不要なものを削除してください。",
     template_not_found: "そのテンプレートはもうありません。",
     assignee_not_member: "担当者はプロジェクトのメンバーから選んでください。",
     milestone_not_found: "そのマイルストーンはもうありません。",

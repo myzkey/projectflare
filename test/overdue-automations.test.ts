@@ -55,10 +55,8 @@ describe.each(testDialects)("overdue automations on %s", (dialect) => {
     await overdueRule("prj_b");
   });
 
-  it("sends every overdue task past the first page, going on in a scan message past a pass's limit", async () => {
-    // Many old ones in one project, and one newer in another: it is still reached.
-    await overdueTasks("prj_a", 1001, "2026-01-01");
-    await overdueTasks("prj_b", 1, "2026-01-02");
+  /** A queue that keeps what is sent. */
+  function withQueue() {
     const sent: any[] = [];
     env = {
       ...env,
@@ -70,33 +68,73 @@ describe.each(testDialects)("overdue automations on %s", (dialect) => {
         },
       } as never,
     };
-    const limits = { pageSize: 500, perPass: 1000 };
-    await runOverdueAutomations(env, new Date("2026-01-05T00:00:00Z"), null, limits);
-    const scans = sent.filter((message) => message.type === "automation.overdue_scan");
-    expect(scans).toEqual([{ type: "automation.overdue_scan", today: "2026-01-05", after: expect.any(Object) }]);
-    expect(sent).toHaveLength(1001);
+    return sent;
+  }
 
-    // The scan message goes on from there.
-    await runOverdueAutomations(env, new Date("2026-01-05T00:10:00Z"), scans[0], limits);
-    const evaluated = sent.filter((message) => message.type === "automation.evaluate");
-    const taskIds = new Set(evaluated.map((message) => message.taskId));
-    expect(evaluated).toHaveLength(1002);
-    expect(taskIds.size).toBe(1002);
-    expect(taskIds.has("prj_b_0000")).toBe(true);
-    expect(evaluated.find((message) => message.taskId === "prj_b_0000")).toMatchObject({
+  it("sends each overdue task once per due date, a bounded number a pass, projects taking turns", async () => {
+    // Many old ones in one project, and one newer in another: it is still reached in the first pass.
+    await overdueTasks("prj_a", 230, "2026-01-01");
+    await overdueTasks("prj_b", 1, "2026-01-02");
+    const sent = withQueue();
+    const limits = { perPass: 150, perProject: 100 };
+    await runOverdueAutomations(env, new Date("2026-01-05T00:00:00Z"), { limits });
+    expect(sent).toHaveLength(101);
+    expect(sent.every((message) => message.type === "automation.evaluate")).toBe(true);
+    // Every project's first comes before any project's second.
+    expect(sent.slice(0, 2).map((message) => message.taskId)).toEqual(["prj_a_0000", "prj_b_0000"]);
+    expect(sent.find((message) => message.taskId === "prj_b_0000")).toMatchObject({
       projectId: "prj_b",
       trigger: { kind: "overdue", dueOn: "2026-01-02" },
     });
+
+    // The next passes go on with those not sent yet, and then send nothing more.
+    await runOverdueAutomations(env, new Date("2026-01-05T01:00:00Z"), { limits });
+    await runOverdueAutomations(env, new Date("2026-01-05T02:00:00Z"), { limits });
+    expect(sent).toHaveLength(231);
+    expect(new Set(sent.map((message) => message.taskId)).size).toBe(231);
+    await runOverdueAutomations(env, new Date("2026-01-06T00:00:00Z"), { limits });
+    expect(sent).toHaveLength(231);
   });
 
-  it("evaluates every overdue task inline, page after page, and each once per due date", async () => {
+  it("sends a task again when its due date or the task changes, or an overdue rule of its project is saved", async () => {
+    await overdueTasks("prj_a", 2, "2026-01-01");
+    await overdueTasks("prj_b", 1, "2026-01-01");
+    const sent = withQueue();
+    await runOverdueAutomations(env, new Date("2026-01-05T00:00:00Z"));
+    expect(sent).toHaveLength(3);
+
+    await db.exec("UPDATE tasks SET due_on = '2026-01-02' WHERE id = 'prj_a_0000'");
+    await db.exec("UPDATE tasks SET title = 'Changed', updated_at = '2030-01-01 00:00:00' WHERE id = 'prj_a_0001'");
+    await runOverdueAutomations(env, new Date("2026-01-05T01:00:00Z"));
+    expect(sent.slice(3).map((message) => [message.taskId, message.trigger.dueOn])).toEqual([
+      ["prj_a_0001", "2026-01-01"],
+      ["prj_a_0000", "2026-01-02"],
+    ]);
+
+    await overdueRule("prj_b");
+    await runOverdueAutomations(env, new Date("2026-01-05T02:00:00Z"));
+    expect(sent.slice(5).map((message) => message.taskId)).toEqual(["prj_b_0000"]);
+  });
+
+  it("evaluates overdue tasks inline a bounded number a pass, and each once per due date", async () => {
     await overdueTasks("prj_a", 7, "2026-01-01");
     await overdueTasks("prj_b", 2, "2026-01-03");
-    const limits = { pageSize: 3, perPass: 3 };
-    await runOverdueAutomations(env, new Date("2026-01-05T00:00:00Z"), null, limits);
-    const urgent = (await db.all("SELECT id FROM tasks WHERE priority = 'urgent'")) as any[];
-    expect(urgent).toHaveLength(9);
-    await runOverdueAutomations(env, new Date("2026-01-05T01:00:00Z"), null, limits);
+    const limits = { perPass: 4, perProject: 3 };
+    await runOverdueAutomations(env, new Date("2026-01-05T00:00:00Z"), { limits });
+    const urgent = async () => ((await db.all("SELECT id FROM tasks WHERE priority = 'urgent'")) as any[]).length;
+    expect(await urgent()).toBe(4);
+    for (const hour of [1, 2, 3, 4]) {
+      await runOverdueAutomations(env, new Date(`2026-01-05T0${hour}:00:00Z`), { limits });
+    }
+    expect(await urgent()).toBe(9);
     expect((await db.all("SELECT id FROM automation_runs")) as any[]).toHaveLength(9);
+  });
+
+  it("stops evaluating inline once a pass's time budget is used, leaving the rest for the next", async () => {
+    await overdueTasks("prj_a", 3, "2026-01-01");
+    await runOverdueAutomations(env, new Date("2026-01-05T00:00:00Z"), { budgetMs: 0 });
+    expect((await db.all("SELECT id FROM automation_runs")) as any[]).toHaveLength(0);
+    await runOverdueAutomations(env, new Date("2026-01-05T01:00:00Z"));
+    expect((await db.all("SELECT id FROM automation_runs")) as any[]).toHaveLength(3);
   });
 });

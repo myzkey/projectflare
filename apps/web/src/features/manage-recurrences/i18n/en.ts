@@ -96,6 +96,7 @@ export const manageRecurrencesEn = {
     recurrence_due_offset_invalid: "The due date can be 0 to 365 days later.",
     recurrence_template_required: "Choose a template.",
     recurrence_template_missing: "It has no template, so it cannot resume. Edit it and choose a template.",
+    recurrence_limit_reached: "This project already has 100 recurring tasks, the most it can have. Delete one first.",
     template_not_found: "That template no longer exists.",
     assignee_not_member: "Choose an assignee from the project's members.",
     milestone_not_found: "That milestone no longer exists.",

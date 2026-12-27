@@ -19,6 +19,7 @@ offering (its control plane), outside this repository.
 | Wiki pages and their revisions           | see **Wiki** below                                                                     | ProjectFlare (`domain/wiki.ts`), always                                 |
 | CSV import                               | 5,000 rows a file, 100 a request                                                       | ProjectFlare (`domain/task-import.ts`), always                          |
 | Automation rules and their runs          | **automation limits** below (409 `automation_limit_reached`; runs skipped)             | ProjectFlare (`domain/automation.ts`), always                           |
+| Recurrences and the hourly cron          | **scheduled work** below (409 `recurrence_limit_reached`; per-pass caps)               | ProjectFlare (cron in `worker.ts`), always                              |
 | Organizations one person owns            | 50; see **Organizations** below (409 `workspace_limit_reached`)                        | ProjectFlare (`domain/project.ts`), always                              |
 | Requests per caller (API, MCP, webhooks) | the `RATE_LIMITER` binding's limit (429 `rate_limited`); none without the binding      | Cloudflare Rate Limiting, set in `wrangler.toml`                        |
 | Projects, people, storage, one file      | **instance limits** below (409 `limit_reached`); none unless set                       | ProjectFlare, set by the operator                                       |
@@ -173,6 +174,55 @@ its actions (task changes, notifications and webhooks alike) are counted against
 - The counts are kept in `automation_budgets` (migrations 0033 / PostgreSQL 0025), one row per change and per
   operation; the hourly cron deletes rows older than a week. They are not in backups.
 - The depth limit stays: an automation change made 3 steps after a person's is not evaluated.
+
+## Scheduled work
+
+The hourly cron (`scheduled()` in `worker.ts`) does background work for every project of the instance at once, so
+each of its steps is bounded and projects take turns: one project, however many recurrences or overdue tasks it has,
+cannot hold up the others. The numbers are fixed, not settings.
+
+**Order.** Undelivered outbox and GitHub work, cleanup, due recurrences, stalled automation runs, then overdue
+tasks. A step that fails is logged and the next one still runs; recurrences come before the two automation steps,
+which may wait on webhooks when there is no queue.
+
+**Recurrences** (`recurrenceLimits` in `manage-recurrences.ts`):
+
+| Limit               | Max | Counts                                             |
+| ------------------- | --- | -------------------------------------------------- |
+| `perProject`        | 100 | recurrences a project has, paused ones too         |
+| `perCronPass`       | 500 | due recurrences one cron pass sends                |
+| `perProjectPerPass` | 100 | due recurrences of one project one cron pass sends |
+
+- Creating one more answers `409 { "error": "recurrence_limit_reached", "max": 100 }`. Counted again after the write,
+  and undone if concurrent creates passed together. A project that already has more (a restored backup) keeps them.
+- In a pass, projects take turns: every project's earliest due recurrence, then every project's second, and so on.
+  What a pass does not reach is due in the next one, an hour later; occurrences in between are recorded as missed
+  (`docs/recurring-tasks.md`, 7).
+
+**Overdue tasks** (`overdueScanLimits` in `automation-runner.ts`), for projects with an enabled `task.overdue` rule:
+
+| Limit        | With a queue | Without (inline) |
+| ------------ | ------------ | ---------------- |
+| `perPass`    | 5,000        | 100              |
+| `perProject` | 1,000        | 20               |
+
+- Each open overdue task is sent once for its due date: `automation_overdue_checks` (migrations 0036 / PostgreSQL 0028) records the due date and the task's `updated_at` it was sent for. It is sent again only when its due date
+  or the task changes, or when an overdue rule of its project is saved (made, turned on or edited). Each rule's run
+  for (task, due date) still happens at most once.
+- In a pass, projects take turns as for recurrences; what a pass does not reach is sent in the next one.
+- A run that fails is retried by the queue (`max_retries`); after that, from Recent runs. The cron no longer evaluates
+  the same overdue task every hour.
+- Without a queue, each inline step (overdue tasks, stalled runs) also stops starting new evaluations after 3 minutes
+  (`inlineCronBudgetMs`) and leaves the rest for the next pass.
+- The records are not in backups: after a restore, overdue tasks are sent once more, and their runs keep each rule's
+  actions from happening twice.
+
+**Stalled automation runs** (`stalledRunLimits` in `automation-runner.ts`): a run left `running` by a worker that
+stopped is sent again once its lease runs out, at most 50 a pass, oldest first. Runs that can never go on are ended
+first, so they cannot fill that page: those of a rule that was turned off (or deleted) are recorded as **skipped**
+(`automation_rule_disabled`), those whose task was deleted or moved to another project as skipped
+(`automation_task_gone`), and those whose worker stopped 10 times as **failed** (`automation_run_stalled`; they can
+be retried from Recent runs).
 
 ## Read-only
 
