@@ -1,0 +1,45 @@
+import type { LocaleTranslation } from "@/shared/i18n";
+import type { manageTaskTemplatesJa } from "../ja";
+
+export default {
+  title: "Szablony",
+  description:
+    "Wartości początkowe zadań, które często tworzysz. Wybrany na górze formularza nowego zadania szablon wypełnia tytuł, opis, priorytet, kategorię i tagi.",
+  empty: "Brak szablonów.",
+  add: "Dodaj szablon",
+  edit: "Edytuj {{name}}",
+  editTitle: "Edytuj szablon",
+  newTitle: "Nowy szablon",
+  fromTaskTitle: "Zapisz jako szablon",
+  name: "Nazwa szablonu",
+  namePlaceholder: "np. Zgłoszenie błędu",
+  taskTitle: "Początkowy tytuł zadania",
+  descriptionField: "Opis",
+  priority: "Priorytet",
+  noPriority: "Nie ustawiono",
+  category: "Kategoria",
+  noCategory: "Nie ustawiono",
+  tags: "Tagi",
+  save: "Zapisz",
+  saved: "Zapisano szablon „{{name}}”",
+  moveUp: "Przesuń {{name}} w górę",
+  moveDown: "Przesuń {{name}} w dół",
+  drag: "Przeciągnij {{name}}, aby zmienić kolejność",
+  remove: "Usuń {{name}}",
+  removeConfirm: "Naciśnij ponownie, aby usunąć. Zadania utworzone z szablonu pozostaną bez zmian.",
+  readOnly: "Szablony mogą zmieniać tylko edytorzy i administratorzy.",
+  summary: {
+    priority: "Priorytet: {{value}}",
+    category: "Kategoria: {{value}}",
+    tags: "Tagi: {{value}}",
+  },
+  errors: {
+    template_name_required: "Wpisz nazwę szablonu.",
+    template_name_too_long: "Nazwa szablonu może mieć najwyżej 60 znaków.",
+    template_title_too_long: "Tytuł zadania może mieć najwyżej 200 znaków.",
+    template_too_many_tags: "Najwyżej 20 tagów.",
+    template_tag_too_long: "Każdy tag może mieć najwyżej 50 znaków.",
+    category_not_found: "Ta kategoria już nie istnieje.",
+    failed: "Nie udało się zapisać.",
+  },
+} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "pl">;

@@ -1,4 +1,33 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { pluginsJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof pluginsJa, "pl">;
+export default {
+  catalog: "Katalog wtyczek",
+  availableCount: "Dostępne: {{count}}",
+  installedPlugins: "Zainstalowane wtyczki",
+  enabledCount: "Włączone: {{count}}",
+  installed: "Zainstalowana",
+  notInstalled: "Niezainstalowana",
+  install: "Zainstaluj",
+  enable: "Włącz",
+  disable: "Wyłącz",
+  enabled: "Włączona",
+  disabled: "Wyłączona",
+  runStatus: "Stan działania",
+  routeResult: "Wynik trasy",
+  noRouteResult: "Uruchom trasę wtyczki, aby zobaczyć odpowiedź.",
+  capabilities: "Uprawnienia",
+  hookCount: "{{count}} hooka",
+  hookCount_one: "jeden hook",
+  hookCount_few: "{{count}} hooki",
+  hookCount_many: "{{count}} hooków",
+  routeCount: "{{count}} trasy",
+  routeCount_one: "{{count}} trasa",
+  routeCount_few: "{{count}} trasy",
+  routeCount_many: "{{count}} tras",
+  storageCount: "{{count}} magazynu",
+  storageCount_one: "{{count}} magazyn",
+  storageCount_few: "{{count}} magazyny",
+  storageCount_many: "{{count}} magazynów",
+  noneInstalled: "Tutaj pojawią się zainstalowane wtyczki.",
+} satisfies LocaleTranslation<typeof pluginsJa, "pl">;

@@ -1,4 +1,29 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { roadmapJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof roadmapJa, "pl">;
+export default {
+  title: "Harmonogram",
+  expandAll: "Rozwiń wszystkie",
+  collapseAll: "Zwiń wszystkie",
+  projectCount: "Projekty: {{count}}",
+  noProjects: "Brak projektów do wyświetlenia.",
+  truncated: "Niektóre zadania nie są wyświetlane, ponieważ jest ich zbyt wiele.",
+  unscheduled: "Bez dat",
+  columns: {
+    project: "Projekt",
+    state: "Stan",
+    progress: "Postęp",
+  },
+  state: {
+    done: "Gotowe",
+    late: "Opóźniony",
+    atRisk: "Zagrożony",
+    notStarted: "Nierozpoczęty",
+    onTrack: "Zgodnie z planem",
+  },
+  legend: {
+    label: "Legenda",
+    progress: "Postęp",
+    milestone: "Kamień milowy",
+  },
+} satisfies LocaleTranslation<typeof roadmapJa, "pl">;

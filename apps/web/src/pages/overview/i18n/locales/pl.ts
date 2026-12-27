@@ -1,4 +1,37 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { overviewJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof overviewJa, "pl">;
+export default {
+  overdue: "Po terminie",
+  daysLeft: "{{date}} · pozostało dni: {{count}}",
+  dueToday: "{{date}} · dziś",
+  milestones: "Kamienie milowe",
+  openMilestoneTasks: "Pokaż zadania",
+  toGantt: "Gantt",
+  byStatus: "Według statusu",
+  byMember: "Według członka",
+  member: "Członek",
+  openTasks: "Otwarte",
+  share: "Udział w otwartych",
+  unassigned: "Nieprzypisane",
+  noTasks: "Brak zadań.",
+  about: "O projekcie",
+  period: "Daty",
+  members: "Członkowie",
+  noDescription: "Brak opisu.",
+  dueSoon: "Bliski termin",
+  emptyDueSoon: "Brak zadań po terminie lub z bliskim terminem.",
+  flowMetrics: "Metryki przepływu",
+  noMilestones: "Brak kamieni milowych.",
+  noMilestonesHint: "Ustaw wydania i inne punkty jako kamienie milowe, aby widzieć tutaj ich postęp.",
+  setMilestones: "Ustaw kamienie milowe",
+  editLayout: "Edytuj układ",
+  arrangeHelp:
+    "Przeciągaj karty lub używaj strzałek, aby zmienić ich kolejność, a ikoną oka ukryj kartę. Układ jest tylko Twój i dotyczy wszystkich projektów.",
+  resetLayout: "Resetuj",
+  doneEditing: "Gotowe",
+  moveUp: "Przesuń w górę",
+  moveDown: "Przesuń w dół",
+  hide: "Ukryj",
+  show: "Pokaż",
+} satisfies LocaleTranslation<typeof overviewJa, "pl">;
