@@ -16,8 +16,9 @@ export default {
   runStatus: "실행 상태",
   routeResult: "라우트 결과",
   noRouteResult: "플러그인 라우트를 실행하면 응답을 확인할 수 있습니다.",
-  capabilities: "기능",
-  hookCount: "{{count}}개 훅",
-  routeCount: "{{count}}개 라우트",
-  storageCount: "{{count}}개 저장소",
+  capabilities: "권한",
+  hookCount: "훅 {{count}}개",
+  routeCount: "라우트 {{count}}개",
+  storageCount: "저장소 {{count}}개",
+  noneInstalled: "설치한 플러그인이 여기에 표시됩니다.",
 } satisfies LocaleTranslation<typeof pluginsJa, "ko">;

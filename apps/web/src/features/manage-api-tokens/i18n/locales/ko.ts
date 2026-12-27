@@ -1,4 +1,35 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageApiTokensJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageApiTokensJa, "ko">;
+export default {
+  title: "API 토큰(Remote MCP)",
+  help: "AI 에이전트가 MCP로 ProjectFlare를 조작하기 위한 토큰입니다. 토큰은 나로서 동작하며 내 권한을 넘지 않습니다.",
+  endpoint: "MCP 엔드포인트",
+  name: "이름",
+  namePlaceholder: "예: Claude(내 노트북)",
+  access: "권한",
+  accessRead: "읽기 전용",
+  accessWrite: "읽기 및 쓰기",
+  projects: "대상 프로젝트",
+  allProjects: "모든 프로젝트",
+  expiresIn: "유효 기간",
+  days: "{{count}}일",
+  create: "토큰 발급",
+  createdTitle: "새 토큰",
+  createdHelp: "이 토큰은 지금만 표시됩니다. 안전한 곳에 보관하세요.",
+  configLabel: "MCP 클라이언트 설정 예",
+  copy: "복사",
+  copied: "복사했습니다.",
+  done: "닫기",
+  empty: "발급한 토큰이 없습니다.",
+  expires: "{{date}}까지",
+  lastUsed: "마지막 사용 {{date}}",
+  neverUsed: "사용 안 함",
+  revoked: "폐기됨",
+  expired: "만료됨",
+  revoke: "폐기",
+  revokeConfirm: "“{{name}}”을(를) 폐기할까요? 이 토큰을 쓰는 에이전트는 더 이상 동작하지 않습니다.",
+  revokedMessage: "토큰을 폐기했습니다.",
+  invalidName: "이름을 입력하세요.",
+  selectProjects: "프로젝트를 하나 이상 선택하세요.",
+} satisfies LocaleTranslation<typeof manageApiTokensJa, "ko">;

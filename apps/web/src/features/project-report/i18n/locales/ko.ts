@@ -1,4 +1,40 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof projectReportJa, "ko">;
+export default {
+  title: "보고서",
+  description:
+    "기간별 진행 상황을 작업 이력에서 바로 집계합니다. Markdown으로 만들어 정기 회의나 보고에 붙여 넣을 수 있습니다.",
+  heading: "{{project}} 진행 보고서",
+  kind: "기간 종류",
+  kinds: { day: "일", week: "주", month: "월", custom: "기간 지정" },
+  previous: "이전 기간",
+  next: "다음 기간",
+  current: "현재 기간",
+  from: "시작일",
+  to: "종료일",
+  customLimit: "기간 지정은 최대 365일입니다.",
+  periodRange: "{{from}} ~ {{to}}",
+  summary: "개요",
+  created: "새 작업",
+  completed: "완료",
+  overdue: "기한 초과",
+  overdueHint: "기간 종료 시점 기준",
+  rework: "재작업",
+  leadTime: "리드 타임 중앙값",
+  cycleTime: "사이클 타임 중앙값",
+  completedTasks: "완료된 작업",
+  overdueTasks: "기한이 지난 미완료 작업",
+  upcomingTasks: "다음 기간에 마감되는 작업",
+  transitions: "상태 변화(이동한 상태별 횟수)",
+  none: "없음",
+  due: "마감 {{date}}",
+  completedOn: "{{date}} 완료",
+  copy: "Markdown 복사",
+  copied: "Markdown을 복사했습니다",
+  copyFailed: "복사하지 못했습니다. 다운로드를 이용하세요",
+  download: ".md 다운로드",
+  loading: "집계하는 중…",
+  failed: "보고서를 집계하지 못했습니다.",
+  historyNote: "상태 변화는 이력 기록을 시작한 이후의 것만 셉니다.",
+} satisfies LocaleTranslation<typeof projectReportJa, "ko">;

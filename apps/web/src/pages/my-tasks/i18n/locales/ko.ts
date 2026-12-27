@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { myTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof myTasksJa, "ko">;
+export default {
+  title: "내 작업",
+  view: "묶는 방법",
+  byDue: "마감일",
+  byProject: "프로젝트",
+  assignee: "담당자",
+  me: "나",
+  anyone: "모두",
+  status: "상태",
+  open: "미완료",
+  all: "전체",
+  project: "프로젝트",
+  allProjects: "모든 프로젝트",
+  count: "{{count}}개",
+  filters: "필터",
+  close: "닫기",
+  showResults: "{{count}}개 표시",
+  tasksUnit: "개",
+  summary: "마감 현황",
+  kpi: {
+    overdue: "기한 초과",
+    today: "오늘까지",
+    week: "이번 주까지",
+    noDate: "마감일 없음",
+  },
+  weekTitle: "이번 주 일정",
+  weekDay: "{{date}}({{weekday}}): {{count}}개",
+  complete: "완료로 표시: {{title}}",
+  reopen: "미완료로 되돌리기: {{title}}",
+  showMore: "나머지 {{count}}개 표시",
+  empty: "해당하는 작업이 없습니다.",
+  emptyMine: "담당하고 있는 미완료 작업이 없습니다.",
+  truncated: "표시할 수 있는 개수의 한도에 도달했습니다. 담당자나 프로젝트로 범위를 좁히세요.",
+  group: {
+    overdue: "기한 초과",
+    today: "오늘",
+    week: "이번 주",
+    later: "다음 주 이후",
+    noDate: "마감일 없음",
+    done: "완료",
+  },
+} satisfies LocaleTranslation<typeof myTasksJa, "ko">;

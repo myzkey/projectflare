@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { filterTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof filterTasksJa, "ko">;
+export default {
+  status: "상태",
+  assignee: "담당자",
+  assigneeAll: "모두",
+  assigneeMe: "나",
+  assigneeNone: "미할당",
+  milestone: "마일스톤",
+  milestoneAll: "전체",
+  milestoneNone: "마일스톤 없음",
+  category: "카테고리",
+  categoryAll: "전체",
+  categoryNone: "카테고리 없음",
+  sort: "정렬",
+  sortBy: "{{column}} 기준 정렬",
+  sorts: {
+    default: "기본",
+    due: "마감일",
+    priority: "우선순위",
+    title: "제목",
+    status: "상태",
+    assignee: "담당자",
+    key: "번호",
+    starts: "시작일",
+    created: "생성일",
+    updated: "수정일",
+  },
+  group: "그룹",
+  groupings: {
+    status: "상태",
+    milestone: "마일스톤",
+    category: "카테고리",
+    assignee: "담당자",
+    none: "없음",
+  },
+  withCount: "{{label}}({{count}})",
+  search: "검색",
+  filter: "필터",
+  reset: "초기화",
+  close: "닫기",
+  showResults: "{{count}}개 표시",
+  current: "{{label}}: {{value}}",
+} satisfies LocaleTranslation<typeof filterTasksJa, "ko">;

@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageTaskTemplatesJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "ko">;
+export default {
+  title: "템플릿",
+  description:
+    "자주 만드는 작업의 초깃값입니다. 새 작업 양식 맨 위에서 선택하면 제목, 설명, 우선순위, 카테고리, 태그가 채워집니다.",
+  empty: "아직 템플릿이 없습니다.",
+  add: "템플릿 추가",
+  edit: "{{name}} 편집",
+  editTitle: "템플릿 편집",
+  newTitle: "새 템플릿",
+  fromTaskTitle: "템플릿으로 저장",
+  name: "템플릿 이름",
+  namePlaceholder: "예: 버그 보고",
+  taskTitle: "제목 초깃값",
+  descriptionField: "설명",
+  priority: "우선순위",
+  noPriority: "지정 안 함",
+  category: "카테고리",
+  noCategory: "지정 안 함",
+  tags: "태그",
+  save: "저장",
+  saved: "템플릿 “{{name}}”을(를) 저장했습니다",
+  moveUp: "{{name}} 위로 이동",
+  moveDown: "{{name}} 아래로 이동",
+  drag: "끌어서 {{name}} 순서 변경",
+  remove: "{{name}} 삭제",
+  removeConfirm: "한 번 더 누르면 삭제합니다. 이미 만든 작업에는 영향이 없습니다.",
+  readOnly: "템플릿은 편집자 이상인 멤버만 변경할 수 있습니다.",
+  summary: {
+    priority: "우선순위: {{value}}",
+    category: "카테고리: {{value}}",
+    tags: "태그: {{value}}",
+  },
+  errors: {
+    template_name_required: "템플릿 이름을 입력하세요.",
+    template_name_too_long: "템플릿 이름은 60자 이내로 입력하세요.",
+    template_title_too_long: "제목은 200자 이내로 입력하세요.",
+    template_too_many_tags: "태그는 최대 20개까지입니다.",
+    template_tag_too_long: "태그는 하나당 50자 이내로 입력하세요.",
+    category_not_found: "해당 카테고리는 더 이상 없습니다.",
+    failed: "저장하지 못했습니다.",
+  },
+} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "ko">;
