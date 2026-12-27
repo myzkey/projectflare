@@ -6,8 +6,11 @@ export type TaskCategoryRepository = {
   list(projectId: string): Promise<TaskCategory[]>;
   create(category: TaskCategory): Promise<void>;
   update(categoryId: string, patch: { name: Name; color: string }): Promise<void>;
-  /** Removes the category; its tasks stay, in no category. */
-  delete(categoryId: string): Promise<void>;
+  /**
+   * Removes the category and, in the same step, takes its tasks and templates out of it: only their category is
+   * cleared (no history event, version or updated time is written for them).
+   */
+  deleteAndDetachTasksAndTemplates(categoryId: string): Promise<void>;
 };
 
 export type TaskCategoryUseCasePorts = {

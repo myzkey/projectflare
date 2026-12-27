@@ -40,7 +40,7 @@ export function createPluginRepository(env: Env): PluginRepository {
         workspace_id: input.workspaceId,
         plugin_id: input.pluginId,
         version: input.version,
-        enabled: 1,
+        enabled: input.enabled ? 1 : 0,
         capabilities_json: JSON.stringify(input.approvedCapabilities),
         settings_json: input.settings ? JSON.stringify(input.settings) : null,
         installed_at: new Date().toISOString(),
@@ -55,14 +55,14 @@ export function createPluginRepository(env: Env): PluginRepository {
           workspace_id: plugin.workspace_id,
           plugin_id: plugin.plugin_id,
           version: plugin.version,
-          enabled: 1,
+          enabled: plugin.enabled,
           capabilities_json: plugin.capabilities_json,
           settings_json: plugin.settings_json,
         })
         .onConflict((oc) =>
           oc.columns(["workspace_id", "plugin_id"]).doUpdateSet((eb) => ({
             version: eb.ref("excluded.version"),
-            enabled: 1,
+            enabled: eb.ref("excluded.enabled"),
             capabilities_json: eb.ref("excluded.capabilities_json"),
             settings_json: eb.ref("excluded.settings_json"),
             updated_at: sqlNow(),
@@ -77,7 +77,7 @@ export function createPluginRepository(env: Env): PluginRepository {
     async setEnabled(workspaceId, pluginId, enabled) {
       if (!hasDatabase(env)) {
         const existing = demoInstalledPlugins(workspaceId).find((plugin) => plugin.plugin_id === pluginId);
-        if (!existing) throw new Error("plugin_not_installed");
+        if (!existing) return null;
         return { ...existing, enabled: enabled ? 1 : 0, updated_at: new Date().toISOString() };
       }
 
@@ -88,9 +88,7 @@ export function createPluginRepository(env: Env): PluginRepository {
         .where("plugin_id", "=", pluginId)
         .execute();
 
-      const installed = await findInstalled(workspaceId, pluginId);
-      if (!installed) throw new Error("plugin_not_installed");
-      return installed;
+      return findInstalled(workspaceId, pluginId);
     },
   };
 }

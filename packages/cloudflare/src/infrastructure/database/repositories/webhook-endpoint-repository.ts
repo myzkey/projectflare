@@ -14,6 +14,7 @@ export function createWebhookEndpointUseCasePorts(env: Env): WebhookEndpointUseC
       hash: sha256Hex,
     },
     webhookEndpoints: createD1WebhookEndpointStore(env),
+    webhookEvents: createWebhookEventRepository(env),
   };
 }
 
@@ -31,15 +32,6 @@ export function createD1WebhookEndpointStore(env: Env): WebhookEndpointStore {
     },
     delete: async (projectId, id) => {
       if (!hasDatabase(env)) return false;
-      const endpoint = await database(env)
-        .db.selectFrom("webhook_endpoints")
-        .select("id")
-        .where("id", "=", id)
-        .where("project_id", "=", projectId)
-        .executeTakeFirst();
-      if (!endpoint) return false;
-      // Its events go with it (the schema would only unlink them); the cron removes any left over.
-      await createWebhookEventRepository(env).deleteByEndpoint(id);
       const deleted = await database(env)
         .db.deleteFrom("webhook_endpoints")
         .where("id", "=", id)

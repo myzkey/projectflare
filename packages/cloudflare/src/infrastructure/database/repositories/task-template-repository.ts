@@ -1,15 +1,7 @@
 import type { TaskTemplate } from "@projectflare/core/domain/task-template";
-import type { TaskTemplateRepository, TaskTemplateUseCasePorts } from "@projectflare/core/ports/task-templates";
+import type { TaskTemplateRepository } from "@projectflare/core/ports/task-templates";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
-
-export function createTaskTemplateUseCasePorts(env: Env): TaskTemplateUseCasePorts {
-  return {
-    templates: createTaskTemplateRepository(env),
-    ids: { create: () => crypto.randomUUID() },
-    clock: { now: () => new Date().toISOString() },
-  };
-}
 
 function parseTags(value: string | null): string[] {
   try {

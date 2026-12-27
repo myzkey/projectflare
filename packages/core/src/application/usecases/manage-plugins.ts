@@ -41,12 +41,14 @@ export async function installPluginUseCase(
   const approvedCapabilities = parseApprovedCapabilities(input.approvedCapabilities, descriptor);
   const settings = parsePluginSettings(input.settings, descriptor);
 
+  // Installing again replaces what was approved and set, and enables the plugin again.
   const installed = await ports.plugins.install({
     workspaceId: input.workspaceId,
     pluginId: descriptor.id,
     version: descriptor.version,
     approvedCapabilities,
     settings,
+    enabled: true,
   });
 
   await ports.runtime.dispatchHook(descriptor, installed, {
@@ -84,6 +86,8 @@ export async function setPluginEnabledUseCase(
   if (!existing) throw new ApplicationError("plugin_not_installed", 404);
 
   const installed = await ports.plugins.setEnabled(workspaceId, pluginId, enabled);
+  // Removed meanwhile (a restore, another request).
+  if (!installed) throw new ApplicationError("plugin_not_installed", 404);
   await ports.runtime.dispatchHook(descriptor, installed, {
     name: enabled ? "plugin:activate" : "plugin:deactivate",
     workspaceId,

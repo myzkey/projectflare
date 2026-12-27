@@ -22,8 +22,8 @@ export type GitHubTaskCreateInput = {
   title: string;
   description: string;
   status: TaskStatus;
-  /** Created in a done status: progress 100 and a completion time. */
-  done: boolean;
+  /** 100 for a task made finished (a closed issue), else 0; the done status also sets its completion time. */
+  progress: number;
   issueUrl: string;
 };
 

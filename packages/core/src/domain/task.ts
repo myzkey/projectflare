@@ -1,3 +1,5 @@
+import { type Integer, parseInteger } from "./values";
+
 export type TaskStatus = string;
 
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
@@ -80,6 +82,25 @@ export type Task = {
   /** The project's key and the task's number, e.g. "PF-142": how people refer to it. */
   task_key?: string | null;
 };
+
+/** The highest version a task reaches: a PostgreSQL integer column's limit. */
+export const maxTaskVersion = 2_147_483_647;
+
+/**
+ * The version an edit was made against (`expectedVersion`): a whole number from 1, or none (null: the change applies
+ * to the task as it is). Left out, null and "" are none; a number sent as text ("3", from a form) is read as one.
+ * Anything else is `400 invalid_expected_version`.
+ */
+export function parseTaskVersion(value: unknown): Integer | null {
+  if (value === undefined || value === null || value === "") return null;
+  const version = typeof value === "string" ? Number(value) : value;
+  return parseInteger(version, {
+    field: "expectedVersion",
+    min: 1,
+    max: maxTaskVersion,
+    code: "invalid_expected_version",
+  });
+}
 
 export function normalizePriority(value: unknown): TaskPriority {
   return value === "low" || value === "medium" || value === "high" || value === "urgent" ? value : "medium";

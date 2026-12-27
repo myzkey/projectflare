@@ -43,11 +43,19 @@ export async function createWebhookEndpointUseCase(
   };
 }
 
-/** Deletes an endpoint: its token stops working at once. To change a token, make a new endpoint and delete the old. */
+/**
+ * Deletes an endpoint: its token stops working at once. To change a token, make a new endpoint and delete the old.
+ * The events it received go with it (the schema would only unlink them); the cron removes any left over.
+ */
 export async function deleteWebhookEndpointUseCase(
   input: { projectId: string; endpointId: string },
   ports: WebhookEndpointUseCasePorts,
 ): Promise<void> {
+  const endpoints = await ports.webhookEndpoints.listByProject(input.projectId);
+  if (!endpoints.some((endpoint) => endpoint.id === input.endpointId)) {
+    throw new ApplicationError("webhook_endpoint_not_found", 404);
+  }
+  await ports.webhookEvents.deleteByEndpoint(input.endpointId);
   if (!(await ports.webhookEndpoints.delete(input.projectId, input.endpointId))) {
     throw new ApplicationError("webhook_endpoint_not_found", 404);
   }

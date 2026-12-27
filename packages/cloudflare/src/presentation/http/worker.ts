@@ -1149,8 +1149,7 @@ async function processGitHubQueueMessage(env: Env, message: GitHubQueueMessage) 
                 title: input.title,
                 description: input.description,
                 status: input.status,
-                // A closed issue makes a finished task (the done status also sets its completion time).
-                progress: input.done ? 100 : 0,
+                progress: input.progress,
                 source: "github",
                 external_url: input.issueUrl,
                 github_issue_url: input.issueUrl,

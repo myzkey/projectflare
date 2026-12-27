@@ -44,20 +44,24 @@ function createPorts() {
           workspace_id: input.workspaceId,
           plugin_id: input.pluginId,
           version: input.version,
-          enabled: 1,
+          enabled: input.enabled ? 1 : 0,
           capabilities_json: JSON.stringify(input.approvedCapabilities),
           settings_json: input.settings ? JSON.stringify(input.settings) : null,
           installed_at: "2026-06-12T00:00:00.000Z",
           updated_at: "2026-06-12T00:00:00.000Z",
         };
-        installed.push(plugin);
+        const index = installed.findIndex(
+          (candidate) => candidate.workspace_id === plugin.workspace_id && candidate.plugin_id === plugin.plugin_id,
+        );
+        if (index >= 0) installed[index] = plugin;
+        else installed.push(plugin);
         return plugin;
       },
       async setEnabled(workspaceId, pluginId, enabled) {
         const plugin = installed.find(
           (candidate) => candidate.workspace_id === workspaceId && candidate.plugin_id === pluginId,
         );
-        if (!plugin) throw new Error("missing");
+        if (!plugin) return null;
         plugin.enabled = enabled ? 1 : 0;
         return plugin;
       },
@@ -79,7 +83,7 @@ function createPorts() {
     },
   };
 
-  return { ports, hookEvents };
+  return { ports, hookEvents, installed };
 }
 
 describe("plugin management use cases", () => {
@@ -241,5 +245,43 @@ describe("plugin management use cases", () => {
     );
 
     expect(hookEvents).toEqual(["plugin:install", "plugin:activate", "task:created", "plugin:deactivate"]);
+  });
+
+  it("enables a disabled plugin again when it is installed again", async () => {
+    const { ports, hookEvents } = createPorts();
+    const input = { workspaceId: "ws_demo", pluginId: "sample-plugin", approvedCapabilities: ["routes:register"] };
+    await installPluginUseCase(input, ports);
+    await setPluginEnabledUseCase("ws_demo", "sample-plugin", false, ports);
+
+    const reinstalled = await installPluginUseCase(input, ports);
+
+    expect(reinstalled.enabled).toBe(1);
+    expect(await ports.plugins.listInstalled("ws_demo")).toHaveLength(1);
+    expect(hookEvents).toEqual([
+      "plugin:install",
+      "plugin:activate",
+      "plugin:deactivate",
+      "plugin:install",
+      "plugin:activate",
+    ]);
+  });
+
+  it("answers 404 plugin_not_installed when the plugin is removed while it is being changed", async () => {
+    const { ports, installed } = createPorts();
+    await installPluginUseCase(
+      { workspaceId: "ws_demo", pluginId: "sample-plugin", approvedCapabilities: ["routes:register"] },
+      ports,
+    );
+    const findInstalled = ports.plugins.findInstalled;
+    ports.plugins.findInstalled = async (workspaceId, pluginId) => {
+      const found = await findInstalled(workspaceId, pluginId);
+      installed.length = 0;
+      return found;
+    };
+
+    await expect(setPluginEnabledUseCase("ws_demo", "sample-plugin", false, ports)).rejects.toMatchObject({
+      code: "plugin_not_installed",
+      status: 404,
+    });
   });
 });

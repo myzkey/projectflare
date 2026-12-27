@@ -28,8 +28,8 @@ export type RecurrenceRepository = {
   delete(id: string): Promise<void>;
   pause(id: string, reason: RecurrencePauseReason, now: string): Promise<void>;
   resume(id: string, nextRunAt: string | null, now: string): Promise<void>;
-  /** Pauses the project's recurrences whose template is gone (deleted: the reference was cleared). */
-  pauseWithoutTemplate(projectId: string, now: string): Promise<void>;
+  /** Pauses the template's recurrences that are not paused yet, with the reason given; paused ones stay as they are. */
+  pauseForTemplate(templateId: string, reason: RecurrencePauseReason, now: string): Promise<void>;
   /** The latest runs, newest occurrence first. */
   listRuns(recurrenceId: string, limit: number): Promise<RecurrenceRun[]>;
   /** How many recurrences the project has, paused ones too. */

@@ -10,14 +10,20 @@ import type {
 export type PluginRepository = {
   listInstalled(workspaceId: string): Promise<InstalledPlugin[]>;
   findInstalled(workspaceId: string, pluginId: string): Promise<InstalledPlugin | null>;
+  /**
+   * Stores the plugin as installed in the workspace, with what is given: an installed one is replaced (version,
+   * capabilities, settings and whether it is enabled), keeping when it was first installed.
+   */
   install(input: {
     workspaceId: string;
     pluginId: string;
     version: string;
     approvedCapabilities: PluginCapability[];
     settings: Record<string, unknown> | null;
+    enabled: boolean;
   }): Promise<InstalledPlugin>;
-  setEnabled(workspaceId: string, pluginId: string, enabled: boolean): Promise<InstalledPlugin>;
+  /** The plugin as changed; null when the workspace does not have it installed. */
+  setEnabled(workspaceId: string, pluginId: string, enabled: boolean): Promise<InstalledPlugin | null>;
 };
 
 export type PluginRuntime = {

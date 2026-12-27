@@ -17,6 +17,8 @@ export type RecurrenceRule =
 
 export type RecurrenceRunStatus = "running" | "created" | "skipped" | "missed" | "failed";
 export type RecurrencePauseReason = "user" | "template_deleted";
+/** Why a recurrence stops by itself: its template was deleted, and it makes no task without one. */
+export const templateDeletedPauseReason: RecurrencePauseReason = "template_deleted";
 
 export type Recurrence = {
   id: string;

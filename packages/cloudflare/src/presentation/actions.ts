@@ -21,6 +21,7 @@ import {
   projectTaskFiguresUseCase,
 } from "@projectflare/core/application/usecases/manage-tasks";
 import {
+  bulkUpdateTasksUseCase,
   createTaskCommentFlowUseCase,
   createTaskFlowUseCase,
   updateTaskFlowUseCase,
@@ -38,7 +39,7 @@ import {
   moveWikiPageUseCase,
   updateWikiPageUseCase,
 } from "@projectflare/core/application/usecases/manage-wiki";
-import type { Task } from "@projectflare/core/domain/task";
+import { parseTaskVersion, type Task } from "@projectflare/core/domain/task";
 import { taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
 import type { ChangeContext } from "@projectflare/core/domain/task-history";
 import { mergeTaskTimeline } from "@projectflare/core/domain/task-timeline";
@@ -68,8 +69,7 @@ import {
   type TaskTemplateInput,
   updateTaskTemplateUseCase,
 } from "@projectflare/core/application/usecases/manage-task-templates";
-import { createTaskTemplateUseCasePorts } from "../infrastructure/database/repositories/task-template-repository";
-import { createRecurrenceRepository } from "../infrastructure/database/repositories/recurrence-repository";
+import { createTaskTemplateUseCasePorts } from "../infrastructure/database/repositories/task-template-ports";
 import {
   createSavedViewUseCase,
   deleteSavedViewUseCase,
@@ -247,29 +247,35 @@ export async function createTask(env: Env, projectId: string, input: unknown, co
   );
 }
 
+/** A task change as REST and MCP send it: camelCase or snake_case keys. */
+type TaskUpdateBody = Partial<Task> & {
+  assigneeUserId?: string | null;
+  startsOn?: string | null;
+  dueOn?: string | null;
+  categoryId?: string | null;
+  milestoneId?: string | null;
+  categoryName?: string | null;
+  milestoneName?: string | null;
+  parentTaskId?: string | null;
+  tags?: string | string[];
+  expectedVersion?: unknown;
+  expected_version?: unknown;
+};
+
 export async function updateTask(env: Env, taskId: string, input: unknown, context?: ChangeContext) {
-  const body = input as Partial<Task> & {
-    assigneeUserId?: string | null;
-    startsOn?: string | null;
-    dueOn?: string | null;
-    categoryId?: string | null;
-    milestoneId?: string | null;
-    categoryName?: string | null;
-    milestoneName?: string | null;
-    parentTaskId?: string | null;
-    tags?: string | string[];
-    expectedVersion?: unknown;
-    expected_version?: unknown;
-  };
-  const has = (...keys: string[]) => keys.some((key) => Object.hasOwn(body, key));
-
+  const body = input as TaskUpdateBody;
   // Sample data is not saved: the answer only echoes the change.
-  if (!hasDatabase(env)) {
-    const progress =
-      typeof body.progress === "number" ? Math.min(100, Math.max(0, Math.round(body.progress))) : undefined;
-    return { id: taskId, status: typeof body.status === "string" ? body.status : undefined, progress };
-  }
+  if (!hasDatabase(env)) return demoTaskUpdate(taskId, body);
+  const request: TaskUpdateRequest = {
+    ...taskUpdateRequestOf(body),
+    expectedVersion: parseTaskVersion(body.expectedVersion ?? body.expected_version),
+  };
+  return updateTaskFlowUseCase(taskId, request, taskFlowPorts(env), context);
+}
 
+/** The fields of a task change; the version it was made against is read by the caller. */
+function taskUpdateRequestOf(body: TaskUpdateBody): TaskUpdateRequest {
+  const has = (...keys: string[]) => keys.some((key) => Object.hasOwn(body, key));
   const request: TaskUpdateRequest = {
     title: body.title,
     description: body.description,
@@ -279,7 +285,6 @@ export async function updateTask(env: Env, taskId: string, input: unknown, conte
     startsOn: has("startsOn") ? body.startsOn : body.starts_on,
     dueOn: has("dueOn") ? body.dueOn : body.due_on,
     progress: body.progress,
-    expectedVersion: expectedVersionOf(body.expectedVersion ?? body.expected_version),
   };
   // A key left out keeps the field: only the keys sent are passed on.
   if (has("assigneeUserId")) request.assigneeUserId = body.assigneeUserId;
@@ -289,49 +294,35 @@ export async function updateTask(env: Env, taskId: string, input: unknown, conte
   else if (has("milestoneName")) request.milestoneName = body.milestoneName;
   if (has("tags")) request.tags = body.tags;
   if (has("parentTaskId", "parent_task_id")) request.parentTaskId = body.parentTaskId ?? body.parent_task_id;
-  return updateTaskFlowUseCase(taskId, request, taskFlowPorts(env), context);
+  return request;
 }
 
-/** The version an edit was made against: a positive whole number, or none (the change applies to the latest task). */
-function expectedVersionOf(value: unknown): number | null {
-  if (value === undefined || value === null || value === "") return null;
-  const version = Number(value);
-  if (!Number.isInteger(version) || version < 1) throw new ApplicationError("invalid_expected_version", 400);
-  return version;
+/** The demo's answer to a task change: the change echoed, nothing saved. */
+function demoTaskUpdate(taskId: string, change: { status?: unknown; progress?: unknown }) {
+  const progress =
+    typeof change.progress === "number" ? Math.min(100, Math.max(0, Math.round(change.progress))) : undefined;
+  return { id: taskId, status: typeof change.status === "string" ? change.status : undefined, progress };
 }
-
-/** The most tasks that one bulk change may touch. */
-export const bulkTaskLimit = 100;
 
 /**
- * Applies one change to several tasks of a project: `{ taskIds, patch }`, the patch as for one task. Every task
- * is checked to belong to the project before any is changed; each is then changed as on its own (history,
- * automations, notifications), with one operation id for all of them. Not atomic: a task that fails stops the rest.
+ * Applies one change to several tasks of a project: `{ taskIds, patch }`, the patch as for one task
+ * (`bulkUpdateTasksUseCase`), with one operation id for all of them.
  */
 export async function updateTasks(env: Env, projectId: string, input: unknown, context?: ChangeContext) {
   const body = (input ?? {}) as { taskIds?: unknown; patch?: unknown };
-  const taskIds = Array.isArray(body.taskIds)
-    ? [...new Set(body.taskIds.filter((id): id is string => typeof id === "string" && id !== ""))]
-    : [];
-  if (!taskIds.length) throw new ApplicationError("task_ids_required", 400);
-  if (taskIds.length > bulkTaskLimit) throw new ApplicationError("too_many_tasks", 400, { limit: bulkTaskLimit });
-  if (!body.patch || typeof body.patch !== "object" || Array.isArray(body.patch)) {
-    throw new ApplicationError("task_patch_required", 400);
-  }
-  if (hasDatabase(env)) {
-    // The route checked the caller's role in this project only: a task of another project is not found.
-    const owners = await taskProjectIds(env, taskIds);
-    if (taskIds.some((id) => owners.get(id) !== projectId)) throw new ApplicationError("task_not_found", 404);
-  }
-  const tasks = [];
-  // One version cannot be every task's: a bulk change applies to each task as it is.
-  const {
-    expectedVersion: _expected,
-    expected_version: _expectedSnake,
-    ...patch
-  } = (body.patch ?? {}) as Record<string, unknown>;
-  for (const taskId of taskIds) tasks.push(await updateTask(env, taskId, patch, context));
-  return tasks;
+  const patch =
+    body.patch && typeof body.patch === "object" && !Array.isArray(body.patch)
+      ? taskUpdateRequestOf(body.patch as TaskUpdateBody)
+      : null;
+  const stored = hasDatabase(env);
+  return bulkUpdateTasksUseCase(
+    { projectId, taskIds: body.taskIds, patch },
+    {
+      projectsOfTasks: stored ? (taskIds) => taskProjectIds(env, taskIds) : null,
+      updateTask: async (taskId, request) =>
+        stored ? updateTaskFlowUseCase(taskId, request, taskFlowPorts(env), context) : demoTaskUpdate(taskId, request),
+    },
+  );
 }
 
 export async function listTaskComments(
@@ -439,8 +430,6 @@ export async function updateTaskTemplate(env: Env, projectId: string, templateId
 
 export async function deleteTaskTemplate(env: Env, projectId: string, templateId: string) {
   await deleteTaskTemplateUseCase({ projectId, templateId }, createTaskTemplateUseCasePorts(env));
-  // Its recurrences stop, with the reason shown, instead of making tasks without a template.
-  await createRecurrenceRepository(env).pauseWithoutTemplate(projectId, new Date().toISOString());
 }
 
 export async function reorderTaskTemplates(env: Env, projectId: string, input: unknown) {

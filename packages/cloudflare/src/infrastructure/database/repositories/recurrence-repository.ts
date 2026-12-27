@@ -175,24 +175,13 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
         .where("id", "=", id)
         .execute();
     },
-    async pauseWithoutTemplate(projectId, now) {
+    async pauseForTemplate(templateId, reason, now) {
       if (!hasDatabase(env)) return;
       await sqlDb()
         .db.updateTable("task_recurrences")
-        .set({ paused_at: now, paused_reason: "template_deleted", updated_at: now })
-        .where("project_id", "=", projectId)
+        .set({ paused_at: now, paused_reason: reason, updated_at: now })
+        .where("template_id", "=", templateId)
         .where("paused_at", "is", null)
-        // Cleared by the foreign key, or left pointing at nothing where foreign keys are not enforced.
-        .where(({ eb, not, exists, selectFrom }) =>
-          eb.or([
-            eb("template_id", "is", null),
-            not(
-              exists(
-                selectFrom("task_templates as t").select("t.id").whereRef("t.id", "=", "task_recurrences.template_id"),
-              ),
-            ),
-          ]),
-        )
         .execute();
     },
     async listRuns(recurrenceId, limit) {

@@ -44,7 +44,10 @@ export async function updateMilestoneUseCase(
   return { ...milestone, name, due_on: due, updated_at: ports.clock.now() };
 }
 
-/** Removes a milestone of the project; its tasks are kept, in no milestone. */
+/**
+ * Removes a milestone of the project; its tasks are kept, in no milestone. Nobody changed those tasks, so their
+ * history records nothing: the milestone's deletion is the change.
+ */
 export async function deleteMilestoneUseCase(
   input: { projectId: string; milestoneId: string },
   ports: MilestoneUseCasePorts,
@@ -53,7 +56,7 @@ export async function deleteMilestoneUseCase(
   if (!milestones.some((item) => item.id === input.milestoneId)) {
     throw new ApplicationError("milestone_not_found", 404);
   }
-  await ports.milestones.delete(input.milestoneId);
+  await ports.milestones.deleteAndDetachTasks(input.milestoneId);
 }
 
 function checkName(value: unknown, milestones: Milestone[], selfId: string | null): Name {

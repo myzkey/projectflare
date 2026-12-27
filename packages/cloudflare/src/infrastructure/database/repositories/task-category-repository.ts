@@ -48,7 +48,7 @@ export function createD1TaskCategoryRepository(env: Env): TaskCategoryRepository
         .where("id", "=", categoryId)
         .execute();
     },
-    async delete(categoryId) {
+    async deleteAndDetachTasksAndTemplates(categoryId) {
       if (!hasDatabase(env)) return;
       const { db, batch } = database(env);
       await batch([

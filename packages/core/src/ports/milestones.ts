@@ -6,8 +6,11 @@ export type MilestoneRepository = {
   list(projectId: string): Promise<Milestone[]>;
   create(milestone: Milestone): Promise<void>;
   update(milestoneId: string, patch: { name: Name; due_on: CalendarDate | null }): Promise<void>;
-  /** Removes the milestone; its tasks stay, in no milestone. */
-  delete(milestoneId: string): Promise<void>;
+  /**
+   * Removes the milestone and, in the same step, takes its tasks out of it: only their milestone is cleared (no
+   * history event, version or updated time is written for them).
+   */
+  deleteAndDetachTasks(milestoneId: string): Promise<void>;
 };
 
 export type MilestoneUseCasePorts = {
