@@ -3,7 +3,8 @@
  * state of its own, so the tests never see or change the database of `pnpm dev`:
  *   1. builds the React app once,
  *   2. deletes .wrangler/e2e-<port>, applies the D1 migrations there and loads the demo data,
- *   3. runs `wrangler dev` on 127.0.0.1:<port> with AUTH_MODE=development (you are local@example.com), from a copy
+ *   3. runs `wrangler dev` on 127.0.0.1:<port> with AUTH_MODE=development (you are local@example.com; a request with
+ *      the header CF-Access-Authenticated-User-Email is that person, see e2e/support/people.ts), from a copy
  *      of wrangler.toml without the rate limit: every test is the same user, and parallel tests go past 600
  *      requests a minute.
  *
@@ -54,6 +55,10 @@ const worker = spawn(
     `--config=${config}`,
     "--var",
     "AUTH_MODE:development",
+    // A request may act as another person with the header Access would add (CF-Access-Authenticated-User-Email);
+    // without it, you are still local@example.com.
+    "--var",
+    "ACCESS_TRUST_HEADERS:true",
     "--ip",
     "127.0.0.1",
     "--port",

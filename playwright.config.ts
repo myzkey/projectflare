@@ -8,6 +8,8 @@ import { defineConfig, devices } from "@playwright/test";
 const port = process.env.E2E_PORT ?? "8788";
 const baseURL = `http://127.0.0.1:${port}`;
 const ci = Boolean(process.env.CI);
+/** Specs that change what every other test sees (e2e/admin.spec.ts turns the instance read-only for a moment). */
+const instanceWide = /admin\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -41,6 +43,16 @@ export default defineConfig({
   projects: [
     {
       name: "chromium",
+      testIgnore: instanceWide,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      // Specs that change the whole instance (read-only mode, announcements) run alone, after all the others, one
+      // test at a time (also with --repeat-each). `--no-deps` runs them without the others first.
+      name: "instance",
+      testMatch: instanceWide,
+      dependencies: ["chromium"],
+      workers: 1,
       use: { ...devices["Desktop Chrome"] },
     },
   ],
