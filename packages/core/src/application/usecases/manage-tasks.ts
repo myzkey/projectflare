@@ -34,8 +34,19 @@ import type {
 
 const MAX_TASK_DEPTH = 3;
 
+/**
+ * The project's tasks in the board's order, at most `maxTasksPerProject`, without their descriptions (null; the
+ * start of each in `description_excerpt`): getTaskUseCase gives one task whole.
+ */
 export async function listProjectTasksUseCase(projectId: string, ports: TaskUseCasePorts): Promise<Task[]> {
   return ports.tasks.listByProjectId(projectId);
+}
+
+/** One task, with its whole description. */
+export async function getTaskUseCase(taskId: string, ports: TaskUseCasePorts): Promise<Task> {
+  const task = await ports.tasks.findById(taskId);
+  if (!task) throw new ApplicationError("task_not_found", 404);
+  return task;
 }
 
 /**

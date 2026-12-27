@@ -15,6 +15,7 @@ import {
   listTaskDependenciesUseCase,
 } from "@projectflare/core/application/usecases/manage-task-collaboration";
 import {
+  getTaskUseCase,
   listProjectTasksUseCase,
   listWorkspaceTasksUseCase,
   projectTaskFiguresUseCase,
@@ -37,6 +38,7 @@ import {
   updateWikiPageUseCase,
 } from "@projectflare/core/application/usecases/manage-wiki";
 import type { Task } from "@projectflare/core/domain/task";
+import { taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
 import type { ChangeContext } from "@projectflare/core/domain/task-history";
 import { mergeTaskTimeline } from "@projectflare/core/domain/task-timeline";
 import {
@@ -132,9 +134,23 @@ export async function getProject(env: Env, access: RequestAccess, projectId: str
   return project && { ...project, my_role: hasDatabase(env) ? await access.projectRole(projectId) : "admin" };
 }
 
+/** The project's tasks without their descriptions (see listProjectTasksUseCase); getTask has one whole. */
 export async function listTasks(env: Env, projectId: string) {
-  const tasks = await listProjectTasksUseCase(projectId, createTaskUseCasePorts(env));
-  return hasDatabase(env) ? tasks : demoTasks().filter((task) => task.project_id === projectId);
+  if (hasDatabase(env)) return listProjectTasksUseCase(projectId, createTaskUseCasePorts(env));
+  return demoTasks()
+    .filter((task) => task.project_id === projectId)
+    .map((task) => ({
+      ...task,
+      description: null,
+      description_excerpt: task.description?.slice(0, taskDescriptionExcerptLength) ?? null,
+    }));
+}
+
+export async function getTask(env: Env, taskId: string) {
+  if (hasDatabase(env)) return getTaskUseCase(taskId, createTaskUseCasePorts(env));
+  const task = demoTasks().find((candidate) => candidate.id === taskId);
+  if (!task) throw new ApplicationError("task_not_found", 404);
+  return task;
 }
 
 /**

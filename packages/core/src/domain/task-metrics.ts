@@ -19,9 +19,24 @@ export type TaskFlow = {
 
 const hours = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 3_600_000;
 
+/**
+ * The most status changes one metrics or report request works on. Past it the newest are used (the report's look
+ * past its period, the oldest) and the result says `truncated`: what a project's flow costs to compute is bounded
+ * however many changes it has.
+ */
+export const maxStatusChanges = 50_000;
+
+const doneStatuses = (statuses: MetricsStatus[]) =>
+  new Set(statuses.filter((status) => Boolean(status.is_done)).map((status) => status.id));
+
 export function taskFlow(task: MetricsTask, changes: StatusChange[], statuses: MetricsStatus[], now: string): TaskFlow {
-  const done = new Set(statuses.filter((status) => Boolean(status.is_done)).map((status) => status.id));
-  const ordered = changes.filter((change) => change.task_id === task.id).sort((a, b) => a.at.localeCompare(b.at));
+  const own = changes.filter((change) => change.task_id === task.id);
+  return flowOf(task, own, doneStatuses(statuses), now);
+}
+
+/** A task's flow from its own status changes (in any order). */
+function flowOf(task: MetricsTask, changes: StatusChange[], done: Set<string>, now: string): TaskFlow {
+  const ordered = [...changes].sort((a, b) => a.at.localeCompare(b.at));
   const hoursInStatus: Record<string, number> = {};
   let status = ordered[0]?.from ?? task.status;
   let since = task.created_at;
@@ -69,8 +84,15 @@ export function projectFlowMetrics(
   statuses: MetricsStatus[],
   now: string,
 ): ProjectFlowMetrics {
-  const flows = tasks.map((task) => taskFlow(task, changes, statuses, now));
-  const done = new Set(statuses.filter((status) => Boolean(status.is_done)).map((status) => status.id));
+  const done = doneStatuses(statuses);
+  // Each task's changes, grouped in one pass: the work grows with tasks + changes, not their product.
+  const byTask = new Map<string, StatusChange[]>();
+  for (const change of changes) {
+    const own = byTask.get(change.task_id);
+    if (own) own.push(change);
+    else byTask.set(change.task_id, [change]);
+  }
+  const flows = tasks.map((task) => flowOf(task, byTask.get(task.id) ?? [], done, now));
   const hoursInStatus: Record<string, number> = {};
   for (const flow of flows) {
     for (const [status, value] of Object.entries(flow.hoursInStatus)) {

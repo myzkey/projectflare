@@ -74,6 +74,10 @@ export type TaskListFilter = {
 export type ProjectTaskFigures = { projectId: string; open: number; overdue: number };
 
 export type TaskRepository = {
+  /**
+   * The project's tasks in the board's order, at most `maxTasksPerProject`, without their descriptions (null): the
+   * first `taskDescriptionExcerptLength` characters of each are in `description_excerpt`.
+   */
   listByProjectId(projectId: string): Promise<Task[]>;
   /** The project's tasks that match, in the order of listByProjectId (the database does the filtering). */
   search(projectId: string, search: TaskSearch): Promise<Task[]>;

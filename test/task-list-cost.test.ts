@@ -1,0 +1,235 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { projectMetricsUseCase, projectReportUseCase } from "../packages/core/src/application/usecases/task-history";
+import { maxTasksPerProject } from "../packages/core/src/domain/task-input";
+import {
+  maxStatusChanges,
+  projectFlowMetrics,
+  type StatusChange,
+  taskFlow,
+} from "../packages/core/src/domain/task-metrics";
+import type { StatusChangeBound, TaskHistoryRepository } from "../packages/core/src/ports/task-history";
+import worker from "../packages/cloudflare/src";
+import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
+import { createD1TaskHistoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
+import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+
+describe.each(testDialects)("what a project's task list costs, on %s", (dialect) => {
+  let env: Env;
+  let db: TestDatabase;
+
+  async function api(method: string, path: string, body?: unknown, email = "owner@example.com") {
+    const response = await worker.fetch(
+      new Request(`http://pf.test${path}`, {
+        method,
+        headers: {
+          "CF-Access-Authenticated-User-Email": email,
+          ...(body ? { "content-type": "application/json" } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+      env,
+    );
+    return { status: response.status, body: (await response.json().catch(() => null)) as any };
+  }
+
+  /** `count` tasks of prj_c written straight to the database (numbered from `from`), and the counter left at `counter`. */
+  async function fill(count: number, counter: number, from = 1) {
+    await db.exec(`
+      WITH RECURSIVE n(i) AS (SELECT ${from} UNION ALL SELECT i + 1 FROM n WHERE i < ${from + count - 1})
+      INSERT INTO tasks (id, project_id, title, status, number) SELECT 'bulk_' || i, 'prj_c', 'Bulk', 'todo', i FROM n;
+      UPDATE projects SET last_task_number = ${counter} WHERE id = 'prj_c';
+    `);
+  }
+
+  beforeEach(async () => {
+    db = await createTestDatabase(dialect);
+    env = db.env;
+    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await db.exec(`
+      INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_c', 'ws_demo', 'C', 'c', 'CST');
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+        ('todo', 'prj_c', 'Todo', '#64748b', 1, 0, 0), ('done', 'prj_c', 'Done', '#16a34a', 2, 1, 0);
+    `);
+  });
+
+  it("lists tasks without their descriptions, only their start; the task itself has the whole", async () => {
+    const description = `${"é".repeat(250)} end`;
+    const created = await api("POST", "/api/projects/prj_c/tasks", { title: "Long", description });
+    expect(created.status).toBe(201);
+    await api("POST", "/api/projects/prj_c/tasks", { title: "Short" });
+
+    const list = await api("GET", "/api/projects/prj_c/tasks");
+    expect(list.status).toBe(200);
+    const long = list.body.find((task: any) => task.title === "Long");
+    expect(long.description).toBeNull();
+    expect(long.descriptionExcerpt).toBe("é".repeat(200));
+    expect(list.body.find((task: any) => task.title === "Short").descriptionExcerpt).toBeNull();
+
+    const own = await api("GET", `/api/tasks/${created.body.id}`);
+    expect(own.status).toBe(200);
+    expect(own.body).toMatchObject({ id: created.body.id, description, taskKey: created.body.taskKey });
+    // Only people who can see the project read it; an unknown task is not found.
+    expect((await api("GET", `/api/tasks/${created.body.id}`, undefined, "stranger@example.com")).status).not.toBe(200);
+    expect((await api("GET", "/api/tasks/tsk_missing")).status).toBe(404);
+  });
+
+  it("still checks parents and reports from the list without descriptions", async () => {
+    const parent = await api("POST", "/api/projects/prj_c/tasks", { title: "Parent", description: "x".repeat(5000) });
+    const child = await api("POST", "/api/projects/prj_c/tasks", { title: "Child", parentTaskId: parent.body.id });
+    expect(child.status).toBe(201);
+    expect(child.body.parentTaskId).toBe(parent.body.id);
+    // A task cannot go under its own subtask.
+    const loop = await api("PATCH", `/api/tasks/${parent.body.id}`, { parentTaskId: child.body.id });
+    expect(loop.status).toBe(400);
+    // Editing a task keeps its description.
+    await api("PATCH", `/api/tasks/${parent.body.id}`, { title: "Parent, renamed" });
+    expect((await api("GET", `/api/tasks/${parent.body.id}`)).body.description).toBe("x".repeat(5000));
+
+    const from = new Date(Date.now() - 86_400_000).toISOString();
+    const to = new Date(Date.now() + 86_400_000).toISOString();
+    const report = await api("GET", `/api/projects/prj_c/report?from=${from}&to=${to}`);
+    expect(report.status).toBe(200);
+    expect(report.body.created.map((task: any) => task.title).sort()).toEqual(["Child", "Parent, renamed"]);
+    expect(report.body.truncated).toBe(false);
+  });
+
+  it(`refuses a task past ${maxTasksPerProject} in a project, for every way of making one`, async () => {
+    await fill(maxTasksPerProject - 1, maxTasksPerProject - 1);
+    expect((await api("POST", "/api/projects/prj_c/tasks", { title: "Last one" })).status).toBe(201);
+
+    const refused = await api("POST", "/api/projects/prj_c/tasks", { title: "One too many" });
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ error: "limit_reached", limit: "tasksPerProject", max: maxTasksPerProject });
+    const imported = await api("POST", "/api/projects/prj_c/tasks/import", {
+      importId: "import_0001",
+      rows: [{ line: 2, title: "Imported" }],
+      dryRun: true,
+    });
+    expect(imported.status).toBe(409);
+    expect(imported.body).toMatchObject({ error: "limit_reached", limit: "tasksPerProject" });
+    const count = await db.get<{ count: number }>("SELECT COUNT(*) AS count FROM tasks WHERE project_id = 'prj_c'");
+    expect(Number(count?.count)).toBe(maxTasksPerProject);
+    // Other projects are not affected.
+    const projects = await api("POST", "/api/workspaces/ws_demo/projects", { name: "Other", slug: "other" });
+    expect((await api("POST", `/api/projects/${projects.body.id}/tasks`, { title: "Fine" })).status).toBe(201);
+  });
+
+  it("counts the tasks when the counter says nothing (a restored project), and lists at most the limit", async () => {
+    // More tasks than the limit (from before it), with a counter that was reset.
+    await fill(maxTasksPerProject + 1, 0);
+    const refused = await api("POST", "/api/projects/prj_c/tasks", { title: "One too many" });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toBe("limit_reached");
+
+    const list = await api("GET", "/api/projects/prj_c/tasks");
+    expect(list.status).toBe(200);
+    expect(list.body).toHaveLength(maxTasksPerProject);
+  });
+
+  it("reads the newest or the oldest status changes, at most as many as asked, oldest first", async () => {
+    await db.exec(`
+      INSERT INTO tasks (id, project_id, title, status) VALUES ('tsk_1', 'prj_c', 'One', 'todo');
+      INSERT INTO task_events (id, task_id, project_id, field, old_value_json, new_value_json, actor_type, source,
+        operation_id, automation_depth, occurred_at) VALUES
+        ('evt_1', 'tsk_1', 'prj_c', 'status', '"todo"', '"done"', 'user', 'ui', 'op_1', 0, '2026-01-01T00:00:00.000Z'),
+        ('evt_2', 'tsk_1', 'prj_c', 'status', '"done"', '"todo"', 'user', 'ui', 'op_2', 0, '2026-01-02T00:00:00.000Z'),
+        ('evt_3', 'tsk_1', 'prj_c', 'status', '"todo"', '"done"', 'user', 'ui', 'op_3', 0, '2026-01-03T00:00:00.000Z');
+    `);
+    const history = createD1TaskHistoryRepository(env);
+    const since = "2025-12-01T00:00:00.000Z";
+    const newest = await history.listStatusChanges("prj_c", { since }, { limit: 2, keep: "newest" });
+    expect(newest.map((change) => change.at)).toEqual(["2026-01-02T00:00:00.000Z", "2026-01-03T00:00:00.000Z"]);
+    const oldest = await history.listStatusChanges("prj_c", { since }, { limit: 2, keep: "oldest" });
+    expect(oldest.map((change) => change.at)).toEqual(["2026-01-01T00:00:00.000Z", "2026-01-02T00:00:00.000Z"]);
+    expect(oldest[0]).toMatchObject({ task_id: "tsk_1", from: "todo", to: "done" });
+  });
+});
+
+describe("flow metrics over many tasks and changes", () => {
+  const statuses = [
+    { id: "todo", position: 1, is_done: 0 },
+    { id: "doing", position: 2, is_done: 0 },
+    { id: "done", position: 3, is_done: 1 },
+  ];
+  const now = "2026-03-01T00:00:00.000Z";
+  const at = (minutes: number) => new Date(Date.parse("2026-01-01T00:00:00.000Z") + minutes * 60_000).toISOString();
+
+  function project(taskCount: number, changesPerTask: number) {
+    const tasks = Array.from({ length: taskCount }, (_, index) => ({
+      id: `tsk_${index}`,
+      status: "done",
+      created_at: at(0),
+    }));
+    const changes: StatusChange[] = [];
+    const cycle = ["doing", "done", "todo"];
+    for (let step = 0; step < changesPerTask; step++) {
+      for (const [index, task] of tasks.entries()) {
+        changes.push({
+          task_id: task.id,
+          from: step ? (cycle[(step - 1) % 3] as string) : "todo",
+          to: cycle[step % 3] as string,
+          at: at(step * 10 + 1 + (index % 7)),
+        });
+      }
+    }
+    return { tasks, changes };
+  }
+
+  it("gives each task the same flow as working it out alone", () => {
+    const { tasks, changes } = project(30, 8);
+    const metrics = projectFlowMetrics(tasks, changes, statuses, now);
+    const flows = tasks.map((task) => taskFlow(task, changes, statuses, now));
+    expect(metrics.reworkCount).toBe(flows.reduce((sum, flow) => sum + flow.reworkCount, 0));
+    expect(metrics.completedCount).toBe(flows.filter((flow) => flow.leadTimeHours !== null).length);
+  });
+
+  it("groups the changes by task once, so thousands of tasks and changes stay fast", () => {
+    // 5,000 tasks with 10 changes each: 50,000 changes, 250 million comparisons when each task scanned them all.
+    const { tasks, changes } = project(5_000, 10);
+    const started = performance.now();
+    const metrics = projectFlowMetrics(tasks, changes, statuses, now);
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(metrics.reworkCount).toBe(5_000 * 3);
+  });
+
+  it(`works on at most ${maxStatusChanges} changes, the newest, and says when it left some out`, async () => {
+    const asked: StatusChangeBound[] = [];
+    const changes: StatusChange[] = Array.from({ length: maxStatusChanges + 1 }, (_, index) => ({
+      task_id: "tsk_1",
+      from: index % 2 ? "done" : "todo",
+      to: index % 2 ? "todo" : "done",
+      at: at(index),
+    }));
+    const history: TaskHistoryRepository = {
+      listTaskEvents: async () => [],
+      listStatusChanges: async (_projectId, _range, bound) => {
+        asked.push(bound);
+        return bound.keep === "newest" ? changes.slice(-bound.limit) : changes.slice(0, bound.limit);
+      },
+      listMetricsTasks: async () => [{ id: "tsk_1", status: "done", created_at: at(0) }],
+      listStatuses: async () => statuses,
+    };
+    const metrics = await projectMetricsUseCase({ projectId: "prj_c", days: 365, now }, history);
+    expect(asked).toEqual([{ limit: maxStatusChanges + 1, keep: "newest" }]);
+    expect(metrics.truncated).toBe(true);
+    // The oldest change (the first completion) was left out: the newest ones are used.
+    expect(metrics.throughput.reduce((sum, day) => sum + day.completed, 0)).toBe(maxStatusChanges / 2);
+
+    asked.length = 0;
+    const report = await projectReportUseCase(
+      { projectId: "prj_c", from: at(-60), to: at(maxStatusChanges + 60), now },
+      {
+        history,
+        tasks: {
+          listByProjectId: async () => [],
+          listStatuses: async () => statuses.map((status) => ({ ...status, is_archived: 0 })) as never,
+        },
+      },
+    );
+    expect(asked).toEqual([
+      { limit: maxStatusChanges + 1, keep: "newest" },
+      { limit: maxStatusChanges + 1, keep: "oldest" },
+    ]);
+    expect(report.truncated).toBe(true);
+  });
+});

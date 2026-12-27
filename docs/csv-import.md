@@ -55,6 +55,8 @@ Each import has an id made by the page. It goes into the audit log entry and int
 ### 6. Size and chunks
 
 - At most 5,000 rows per file; a larger file is refused before the preview, with the count.
+- A project holds at most 10,000 tasks (`docs/limits.md`): a request whose new tasks would pass that is refused as a
+  whole, dry run included, with `409 { "error": "limit_reached", "limit": "tasksPerProject", "max": 10000 }`.
 - The page sends 100 rows per request. The server creates them in one D1 batch, one `INSERT` per task, so D1's limit on bound parameters per statement is never reached. Each chunk is a transaction of its own.
 - The page shows progress by chunk. If a request fails (network, 5xx), the page stops and offers "Resume". Chunks already written are not sent again, because the page keeps which chunks succeeded. If the page is closed during an import, opening the file again and importing re-runs the duplicate check of 5, which shows the rows already imported.
 - Rows keep the file's order: within a chunk, and chunk by chunk, so task numbers follow the file.

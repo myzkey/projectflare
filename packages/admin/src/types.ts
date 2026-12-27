@@ -127,7 +127,10 @@ export type Task = {
   id: string;
   project_id: string;
   title: string;
+  /** Null in a project's task list: the whole description comes with `api.task(id)`. */
   description: string | null;
+  /** In a project's task list: the start of the description (200 characters), or null. */
+  description_excerpt?: string | null;
   status: TaskStatus;
   status_name?: string | null;
   status_color?: string | null;
@@ -489,6 +492,8 @@ export type ProjectReport = {
     median_cycle_time_hours: number | null;
     rework_count: number;
   };
+  /** More than 50,000 status changes: the period's newest were used. */
+  truncated?: boolean;
 };
 
 export type SavedViewLayout = "list" | "board" | "calendar" | "gantt";
@@ -559,6 +564,8 @@ export type ProjectMetrics = {
   rework_count: number;
   hours_in_status: Record<string, number>;
   throughput: { date: string; completed: number }[];
+  /** More than 50,000 status changes in the window: the newest were used. */
+  truncated?: boolean;
 };
 
 export type AutomationTrigger =

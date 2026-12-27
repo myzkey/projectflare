@@ -7,6 +7,11 @@ import { type Database, database, hasDatabase, sqlList, sqlNow, type SqlDatabase
 import type { Env } from "../../cloudflare/env";
 import { insertTaskOutbox } from "./outbox-repository";
 import { containsPattern, taskSortDefaults } from "@projectflare/core/domain/task-query";
+import {
+  maxTasksPerProject,
+  taskDescriptionExcerptLength,
+  taskLimitReached,
+} from "@projectflare/core/domain/task-input";
 
 type TaskRow = Omit<Task, "tags"> & {
   tags_json?: string | null;
@@ -87,12 +92,21 @@ export function createD1TaskRepository(env: Env): TaskRepository {
     listByProjectId: async (projectId) => {
       if (!hasDatabase(env)) return [];
 
-      const results = (await tasks()
+      // Without descriptions (up to 100,000 characters each): their start only. A task's own read has the whole.
+      const results = (await joined()
+        .select(columnsButDescription)
+        .select(sqlQuery<null>`NULL`.as("description"))
+        .select(
+          sqlQuery<string | null>`substr(t.description, 1, ${sqlQuery.lit(taskDescriptionExcerptLength)})`.as(
+            "description_excerpt",
+          ),
+        )
         .where("t.project_id", "=", projectId)
         .orderBy(sqlQuery`COALESCE(s.position, 999)`, "asc")
         .orderBy(sqlQuery`COALESCE(t.due_on, '9999-12-31')`, "asc")
         .orderBy("t.created_at", "asc")
         .orderBy("t.id", "asc")
+        .limit(maxTasksPerProject)
         .execute()) as TaskRow[];
 
       return results.map(taskFromRow);
@@ -189,7 +203,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       if (!hasDatabase(env)) return true;
 
       const { db, batch, dialect } = sql();
-      const insert = numberedTaskInsert(db, {
+      const insert = numberedTaskInsert(db, dialect, {
         id: task.id,
         project_id: task.project_id,
         title: task.title,
@@ -220,6 +234,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         await batch([...tree, ...insert, ...insertTaskEvents(db, events), ...insertTaskOutbox(db, events), ...run]);
         return true;
       } catch (failure) {
+        if (await taskLimitHit(db, task.project_id)) throw taskLimitReached();
         if (guard.treeVersion === undefined) throw failure;
         const project = await db
           .selectFrom("projects")
@@ -368,18 +383,49 @@ function parseTags(value: string | null | undefined): string[] {
  * A new task with the next number of its project: the two queries to run, in this order, in one batch. The project's
  * counter is bumped and read in one transaction: a D1 batch runs alone, and on Postgres the UPDATE locks the
  * project's row until the commit, so two tasks created at once never get the same number.
+ *
+ * The bump also fails the batch when the project already holds `maxTasksPerProject` tasks. Tasks are only ever
+ * added with a number, so a counter below the limit proves there is room without counting (CASE is evaluated
+ * lazily); past it the tasks are counted. The caller turns that failure into `taskLimitReached` (taskLimitHit).
  */
-export function numberedTaskInsert(db: SqlDatabase["db"], values: Omit<Insertable<Database["tasks"]>, "number">) {
+export function numberedTaskInsert(
+  db: SqlDatabase["db"],
+  dialect: SqlDatabase["dialect"],
+  values: Omit<Insertable<Database["tasks"]>, "number">,
+) {
+  const count = db
+    .selectFrom("tasks")
+    .select((eb) => eb.fn.countAll<number>().as("count"))
+    .where("project_id", "=", values.project_id);
   return [
     db
       .updateTable("projects")
-      .set((eb) => ({ last_task_number: eb("last_task_number", "+", 1) }))
+      .set((eb) => ({
+        last_task_number: eb
+          .case()
+          .when("last_task_number", "<", maxTasksPerProject)
+          .then(eb("last_task_number", "+", 1))
+          .when(count, "<", maxTasksPerProject)
+          .then(eb("last_task_number", "+", 1))
+          .else(failingValue(dialect))
+          .end(),
+      }))
       .where("id", "=", values.project_id),
     db.insertInto("tasks").values((eb) => ({
       ...values,
       number: eb.selectFrom("projects").select("last_task_number").where("id", "=", values.project_id),
     })),
   ];
+}
+
+/** Whether the project holds `maxTasksPerProject` tasks or more: why a new task's batch failed, if it did. */
+async function taskLimitHit(db: SqlDatabase["db"], projectId: string) {
+  const row = await db
+    .selectFrom("tasks")
+    .select((eb) => eb.fn.countAll<number>().as("count"))
+    .where("project_id", "=", projectId)
+    .executeTakeFirst();
+  return Number(row?.count ?? 0) >= maxTasksPerProject;
 }
 
 /**
@@ -455,32 +501,37 @@ export function insertTaskEvents(db: SqlDatabase["db"], events: TaskEvent[]) {
  */
 export async function createTasksInOrder(env: Env, items: { task: Task; events: TaskEvent[] }[]) {
   if (!hasDatabase(env) || !items.length) return;
-  const { db, batch } = database(env);
-  await batch(
-    items.flatMap(({ task, events }) => [
-      ...numberedTaskInsert(db, {
-        id: task.id,
-        project_id: task.project_id,
-        title: task.title,
-        description: task.description,
-        status: task.status,
-        priority: task.priority,
-        assignee_user_id: task.assignee_user_id,
-        starts_on: task.starts_on,
-        due_on: task.due_on,
-        progress: task.progress,
-        parent_task_id: task.parent_task_id,
-        category_id: task.category_id,
-        milestone_id: task.milestone_id,
-        tags_json: JSON.stringify(task.tags),
-        source: task.source,
-        external_url: task.external_url,
-        github_issue_url: task.github_issue_url,
-        backlog_issue_url: task.backlog_issue_url,
-        completed_at: task.completed_at ?? null,
-      }),
-      ...insertTaskEvents(db, events),
-      ...insertTaskOutbox(db, events),
-    ]),
-  );
+  const { db, batch, dialect } = database(env);
+  const statements = items.flatMap(({ task, events }) => [
+    ...numberedTaskInsert(db, dialect, {
+      id: task.id,
+      project_id: task.project_id,
+      title: task.title,
+      description: task.description,
+      status: task.status,
+      priority: task.priority,
+      assignee_user_id: task.assignee_user_id,
+      starts_on: task.starts_on,
+      due_on: task.due_on,
+      progress: task.progress,
+      parent_task_id: task.parent_task_id,
+      category_id: task.category_id,
+      milestone_id: task.milestone_id,
+      tags_json: JSON.stringify(task.tags),
+      source: task.source,
+      external_url: task.external_url,
+      github_issue_url: task.github_issue_url,
+      backlog_issue_url: task.backlog_issue_url,
+      completed_at: task.completed_at ?? null,
+    }),
+    ...insertTaskEvents(db, events),
+    ...insertTaskOutbox(db, events),
+  ]);
+  try {
+    await batch(statements);
+  } catch (failure) {
+    const projectId = items[0]?.task.project_id;
+    if (projectId && (await taskLimitHit(db, projectId))) throw taskLimitReached();
+    throw failure;
+  }
 }

@@ -288,6 +288,7 @@ const rules = {
   "POST /api/projects/:projectId/automation-runs/:runId/retry": project("admin"),
   "GET /api/projects/:projectId/wiki": project("viewer"),
   "POST /api/projects/:projectId/wiki": project("editor"),
+  "GET /api/tasks/:taskId": via("task", "viewer"),
   "PATCH /api/tasks/:taskId": via("task", "editor"),
   "GET /api/tasks/:taskId/history": via("task", "viewer"),
   "GET /api/tasks/:taskId/timeline": via("task", "viewer"),

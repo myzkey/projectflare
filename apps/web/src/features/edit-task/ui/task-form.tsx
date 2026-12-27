@@ -30,6 +30,7 @@ import {
   useTaskStatuses,
   useTaskTemplates,
   useTasks,
+  useTaskWithDescription,
 } from "@/entities/task";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatTime } from "@/shared/lib";
@@ -63,8 +64,13 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const template = templates.find((item) => item.id === templateParam) ?? null;
   // The quick add's "Open the full form" brings the title typed there.
   const [titleParam] = useQueryState("title");
-  const task = props.taskId ? (tasks.find((candidate) => candidate.id === props.taskId) ?? null) : null;
-  const source = !task && fromParam ? (tasks.find((candidate) => candidate.id === fromParam) ?? null) : null;
+  // The list has no descriptions: the task edited (or copied) is read on its own too, and the form starts again
+  // with its description when that comes.
+  const editing = useTaskWithDescription(props.projectId, props.taskId);
+  const copying = useTaskWithDescription(props.projectId, props.taskId ? null : fromParam);
+  const task = props.taskId ? editing.task : null;
+  const source = !task && fromParam ? copying.task : null;
+  const descriptionPending = task ? editing.descriptionPending : source ? copying.descriptionPending : false;
   const initial = initialTaskValues({
     task,
     source,
@@ -78,7 +84,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   // Unsaved input is kept as a draft and offered back on the next visit; restoring it starts the form again.
   const [restored, setRestored] = useState<{ values: TaskFormValues; version: number } | null>(null);
   const values = restored?.values ?? initial;
-  const formKey = `${task?.id ?? source?.id ?? "new"}-${template?.id ?? ""}-${statuses.length}-${restored?.version ?? 0}`;
+  const formKey = `${task?.id ?? source?.id ?? "new"}-${descriptionPending ? "partial" : "whole"}-${template?.id ?? ""}-${statuses.length}-${restored?.version ?? 0}`;
   // What this form opened with: an edit sends only what differs from it (the task may refresh meanwhile).
   const [opened, setOpened] = useState({ key: formKey, values });
   if (opened.key !== formKey) setOpened({ key: formKey, values });
@@ -88,7 +94,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
     key: task ? `task:${task.id}` : `task:new:${props.projectId ?? ""}`,
     initial,
     updatedAt: task?.updated_at ?? null,
-    ready: statuses.length > 0 && (!props.taskId || Boolean(task)),
+    ready: statuses.length > 0 && (!props.taskId || Boolean(task)) && !descriptionPending,
     read: () =>
       formRef.current ? readTaskFormValues(formRef.current, description.current ?? values.description) : null,
   });

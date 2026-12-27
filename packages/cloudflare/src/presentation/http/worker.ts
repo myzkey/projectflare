@@ -143,6 +143,7 @@ import {
   updateTaskComment,
   listTaskDependencies,
   listTasks,
+  getTask,
   listWorkspaceTasks,
   projectTaskFigures,
   listWikiPages,
@@ -457,6 +458,7 @@ export const coreRoutes = {
     ),
   "POST /api/projects/:projectId/wiki": async ({ request, env, access, params }) =>
     json(await createWikiPage(env, access.user, params.projectId, await readJsonObject(request)), 201),
+  "GET /api/tasks/:taskId": async ({ env, params }) => json(await getTask(env, params.taskId)),
   "PATCH /api/tasks/:taskId": async ({ request, env, access, params }) =>
     json(await updateTask(env, params.taskId, await readJsonObject(request), restContext(access))),
   "GET /api/tasks/:taskId/dependencies": async ({ env, params }) =>

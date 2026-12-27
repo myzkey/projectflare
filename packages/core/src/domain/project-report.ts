@@ -36,6 +36,8 @@ export type ProjectReport = {
     median_cycle_time_hours: number | null;
     rework_count: number;
   };
+  /** More status changes than `maxStatusChanges`: the period's newest ones were used. */
+  truncated: boolean;
 };
 
 /** Checks a period: two times, the first before the second, at most `maxReportDays` apart. */
@@ -66,6 +68,8 @@ export function buildProjectReport(input: {
   /** Status changes from the end of the period on. */
   laterChanges: StatusChange[];
   statuses: Pick<TaskStatusDefinition, "id" | "position" | "is_done" | "is_archived">[];
+  /** Whether the changes given were cut at `maxStatusChanges`. */
+  truncated?: boolean;
 }): ProjectReport {
   const from = Date.parse(input.from);
   const to = Date.parse(input.to);
@@ -103,8 +107,9 @@ export function buildProjectReport(input: {
     .filter((task) => done.has(task.status))
     .sort((a, b) => b.completed_at.localeCompare(a.completed_at));
 
+  const changed = new Set(input.changes.map((change) => change.task_id));
   const metricsTasks: MetricsTask[] = existing
-    .filter((task) => instant(task.created_at) >= from || input.changes.some((change) => change.task_id === task.id))
+    .filter((task) => instant(task.created_at) >= from || changed.has(task.id))
     .map((task) => ({
       id: task.id,
       status: statusAtEnd.get(task.id) ?? task.status,
@@ -138,5 +143,6 @@ export function buildProjectReport(input: {
       median_cycle_time_hours: flow.medianCycleTimeHours,
       rework_count: flow.reworkCount,
     },
+    truncated: input.truncated ?? false,
   };
 }

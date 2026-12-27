@@ -5,6 +5,7 @@ export {
   useTaskClassifier,
   useTaskStatuses,
   useTasks,
+  useTaskWithDescription,
   useUpdateTask,
   useUpdateTasks,
 } from "./api/task-queries";
