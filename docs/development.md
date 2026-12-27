@@ -132,6 +132,53 @@ test("shows a new task on the board", async ({ page, app, api, project, unique }
 - For a flow between two people, or one that changes something of your own that other tests read (your display name), import `test` from `./support/people` instead: `await people.create()` invites a new member of the demo organization and signs them in. `person.request` is the REST API as them, and `await person.actAs(page)` makes the page theirs. The e2e server trusts the header Access would add (`ACCESS_TRUST_HEADERS`), which is how they sign in.
 - A spec that changes the whole instance (`e2e/admin.spec.ts`: read-only mode, announcements) runs in the `instance` project, after every other spec and one test at a time, and puts back what it changed. `pnpm test:e2e e2e/admin.spec.ts` runs the other specs first; add `--no-deps` to run it alone.
 
+## Component catalogue
+
+Storybook shows the components of `packages/ui` and `apps/web` one by one, in their states:
+
+```bash
+pnpm storybook         # http://127.0.0.1:6006
+pnpm storybook:build   # a static copy in storybook-static/ (ignored by git)
+```
+
+The setup is in `.storybook/`: `main.ts` (where stories are, Tailwind, the `@` alias to `apps/web/src`; the root `vite.config.ts` is not loaded, as it builds the app) and `preview.tsx` (what wraps every story). The Language menu in the toolbar switches the app's components to another locale.
+
+A story sits next to its component, as `<name>.stories.tsx` (for example `packages/ui/src/button/button.stories.tsx`, `apps/web/src/features/change-task-status/ui/status-select.stories.tsx`). Write a few variants with realistic args: states, disabled, long text. A component that one uses gets a `play` function that does what a person does and checks the result, with `storybook/test` (`expect`, `userEvent`, `fn`, `screen`, `waitFor`): a click calls its `onClick` (`fn()` in `args`), a toggle changes, a dialog opens, takes the focus and closes on Escape. Find elements by role and accessible name. A dialog is rendered on the page's body, outside the story's canvas: query it with `screen`. Stories may use plain English; they are not translated and the translation checks skip them.
+
+Play functions are tests: `test/stories.test.tsx` runs every story of both folders in Vitest (jsdom) with `composeStories` and `Story.run()`, with the same decorators as the catalogue. `pnpm test` includes it, and the Static analysis workflow builds the catalogue and runs this file, so a story that breaks or a play function that fails fails CI. Run it alone with `pnpm vitest run test/stories.test.tsx`.
+
+### Stories of apps/web
+
+The decorator in `preview.tsx` gives every story what `app/app.tsx` gives the app (`StoryProviders` in `apps/web/src/shared/storybook`): a new TanStack Query client per story, translations (English unless the toolbar says otherwise) and nuqs's URL state. There is no router to provide: the app's routes are plain URLs (`shared/routing`).
+
+Prefer a component that takes its data as props. For one that loads or saves through the API, mock the API with [MSW](https://mswjs.io) in the story's `parameters.msw.handlers`. `apiHandlers` answers the reads most screens make (the session, the projects, a project's statuses and members, tasks) from the sample data in `fixtures`; add handlers for what the story changes and record what they receive with an `fn()`:
+
+```tsx
+import { http, HttpResponse } from "msw";
+import { apiHandlers, fixtures } from "@/shared/storybook";
+
+const taskPatched = fn();
+
+const meta = {
+  component: StatusSelect,
+  args: { task: fixtures.task() },
+  parameters: {
+    msw: {
+      handlers: [
+        ...apiHandlers,
+        http.patch("/api/tasks/:taskId", async ({ request }) => {
+          const patch = (await request.json()) as Record<string, unknown>;
+          taskPatched(patch);
+          return HttpResponse.json({ ...fixtures.task(), ...patch });
+        }),
+      ],
+    },
+  },
+} satisfies Meta<typeof StatusSelect>;
+```
+
+In the catalogue the handlers run in MSW's service worker (`.storybook/public/mockServiceWorker.js`, served by Storybook only; regenerate it with `pnpm exec msw init` after updating msw). In Vitest, `test/stories.test.tsx` serves the same handlers with `msw/node` and resets them after each story. A request to `/api` that no handler answers is an error in both, and fails the story's test. Data loads asynchronously: wait for it with `findBy…` or `waitFor` before you act. Fixtures and handlers are imported only by stories, so they never reach the app's build.
+
 ## Unused code and dependencies
 
 `pnpm knip` runs the pinned Knip version across every pnpm workspace, tests and tooling. It is included in the normal local gate and the Static analysis workflow. Findings, stale suppressions and configuration hints fail the command. `pnpm knip:report` shows the complete report without suppressions and exits 1 when candidates exist. Use `pnpm knip:report --reporter json` for machine-readable output.

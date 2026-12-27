@@ -112,9 +112,17 @@ function analyzeProject(root: string, project: Project): UsageReport {
     slash(resolve(root, "packages/ui/src")) + "/",
     slash(resolve(root, "packages/admin/src")) + "/",
   ];
+  // The component catalogue (stories and its providers in shared/storybook) does not ship: plain English is fine there.
+  const catalogueOnly = (file: string) =>
+    file.endsWith(".stories.tsx") || file.startsWith(appRoot + "shared/storybook/");
   const files = project.program
     .getSourceFileNames()
-    .filter((file) => consumerRoots.some((directory) => slash(file).startsWith(directory)) && !file.endsWith(".d.ts"));
+    .filter(
+      (file) =>
+        consumerRoots.some((directory) => slash(file).startsWith(directory)) &&
+        !file.endsWith(".d.ts") &&
+        !catalogueOnly(slash(file)),
+    );
   const sources = files
     .map((file) => project.program.getSourceFile(file))
     .filter((file): file is SourceFile => file !== undefined);

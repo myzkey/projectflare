@@ -66,13 +66,16 @@ function walk(node: Node, visit: (node: Node) => void) {
     } else if (child && typeof child === "object" && "type" in child) walk(child as Node, visit);
   }
 }
+/** UI source; not the component catalogue (stories, and apps/web's shared/storybook), which does not ship. */
 function filesIn(directory: string): string[] {
   if (!existsSync(directory)) return [];
   return readdirSync(directory, { withFileTypes: true })
     .flatMap((entry) =>
       entry.isDirectory()
-        ? filesIn(join(directory, entry.name))
-        : /\.tsx?$/.test(entry.name)
+        ? entry.name === "storybook"
+          ? []
+          : filesIn(join(directory, entry.name))
+        : /\.tsx?$/.test(entry.name) && !entry.name.endsWith(".stories.tsx")
           ? [join(directory, entry.name)]
           : [],
     )

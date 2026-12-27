@@ -11,5 +11,14 @@
   "arrowParens": "always",
   "bracketSameLine": false,
   "bracketSpacing": true,
-  "ignorePatterns": ["node_modules", ".wrangler", ".pnpm-store", "coverage", "dist", "pnpm-lock.yaml"]
+  "ignorePatterns": [
+    "node_modules",
+    ".wrangler",
+    ".pnpm-store",
+    "coverage",
+    "dist",
+    "storybook-static",
+    ".storybook/public",
+    "pnpm-lock.yaml"
+  ]
 }
