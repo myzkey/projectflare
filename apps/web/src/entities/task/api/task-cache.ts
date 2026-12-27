@@ -1,0 +1,168 @@
+/**
+ * What a task change does to the cache. The answer to a change carries the saved task (with its description), so the
+ * project's task list, the task's own read and the lists across projects take it in place: the project's whole list
+ * (up to 10,000 tasks) is not read again after every change. Only what the saved task cannot tell is invalidated:
+ * the task's timeline, the dependency list when a title changes, the counts in the sidebar when a change can move a
+ * task in or out of them. Totals shown elsewhere (metrics, the report, milestone and category counts) are marked
+ * stale and read again when next shown.
+ */
+import { taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
+import { taskSortDefaults } from "@projectflare/core/domain/task-query";
+import type { QueryClient } from "@tanstack/react-query";
+import type { Task } from "@/shared/api";
+import { registerTaskKeys } from "@/shared/routing";
+import { workspaceTasksKey } from "./workspace-task-queries";
+
+/** Everything loaded for a project starts with this key. */
+export const projectKey = (projectId: string | null) => ["projects", projectId] as const;
+
+export const taskKeys = {
+  list: (projectId: string | null) => [...projectKey(projectId), "tasks"] as const,
+  statuses: (projectId: string | null) => [...projectKey(projectId), "statuses"] as const,
+  /** One task read on its own (with its description). */
+  detail: (projectId: string | null, taskId: string | null) => [...projectKey(projectId), "task", taskId] as const,
+  timeline: (projectId: string | null, taskId: string) => [...projectKey(projectId), "task-timeline", taskId] as const,
+  dependencies: (projectId: string | null) => [...projectKey(projectId), "dependencies"] as const,
+};
+
+/** A task as the answer to a change gives it: the whole task, or (the demo saves nothing) only what changed. */
+export type SavedTask = Partial<Task> & { id: string };
+
+/** Totals over the project's tasks: stale after a change, read again when next shown. */
+const projectTotals = new Set(["metrics", "report", "milestones", "categories", "notifications", "automation-runs"]);
+
+/** Fields (as the board and the form send them) that can move a task in or out of "my open tasks" or the counts. */
+const listedFields = ["status", "assignee_user_id", "assigneeUserId", "due_on", "dueOn"];
+
+/** Fields that name a category or milestone, which the server makes when the project has none by that name. */
+const namingFields = ["categoryName", "milestoneName"];
+
+/**
+ * The saved task as the project's list holds it: without its description, which the list leaves out (null), and
+ * with the start of it as `description_excerpt`. What the answer leaves out is kept from the listed task.
+ */
+export function listedTask(saved: SavedTask, listed?: Task): Task {
+  // An answer that comes after a later one's (two quick changes) does not put the older task back.
+  if (listed && isOlder(saved, listed)) return listed;
+  const merged = { ...listed, ...saved } as Task;
+  const excerpt =
+    "description" in saved
+      ? (saved.description?.slice(0, taskDescriptionExcerptLength) ?? null)
+      : (listed?.description_excerpt ?? null);
+  return { ...merged, description: null, description_excerpt: excerpt };
+}
+
+/** Whether `saved` is an older version of the task than `held`. */
+const isOlder = (saved: SavedTask, held: Partial<Task>) =>
+  typeof saved.version === "number" && typeof held.version === "number" && saved.version < held.version;
+
+/** The order of a project's list, as the server gives it: status place, due date, when made, id. */
+export function compareListedTasks(a: Task, b: Task): number {
+  const position = (task: Task) => task.status_position ?? taskSortDefaults.statusPosition;
+  const due = (task: Task) => task.due_on ?? taskSortDefaults.dueOn;
+  const text = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
+  return (
+    position(a) - position(b) ||
+    text(due(a), due(b)) ||
+    text(a.created_at ?? "", b.created_at ?? "") ||
+    text(a.id, b.id)
+  );
+}
+
+/**
+ * The project's list with the saved tasks in it: each listed one replaced and moved to where the list's order puts
+ * it now (a new status, a new due date), the others left as they are. A task the list does not have is added only
+ * when `added` (a new task); undefined (not loaded) stays undefined.
+ */
+export function withSavedTasks(list: Task[] | undefined, saved: SavedTask[], added = false): Task[] | undefined {
+  if (!list) return list;
+  let next = list;
+  for (const task of saved) {
+    const index = next.findIndex((candidate) => candidate.id === task.id);
+    if (index < 0 && !added) continue;
+    const entry = listedTask(task, index < 0 ? undefined : next[index]);
+    const rest = index < 0 ? next : next.filter((_, at) => at !== index);
+    const at = rest.findIndex((candidate) => compareListedTasks(entry, candidate) < 0);
+    next = at < 0 ? [...rest, entry] : [...rest.slice(0, at), entry, ...rest.slice(at)];
+  }
+  return next;
+}
+
+/** A list across projects (`{ tasks, truncated }`) with the saved tasks it has replaced, in place; any other data as is. */
+export function withSavedWorkspaceTasks<T>(data: T, saved: SavedTask[]): T {
+  if (!data || typeof data !== "object" || !Array.isArray((data as { tasks?: unknown }).tasks)) return data;
+  const byId = new Map(saved.map((task) => [task.id, task]));
+  const list = data as unknown as { tasks: Task[] };
+  if (!list.tasks.some((task) => byId.has(task.id))) return data;
+  return {
+    ...data,
+    tasks: list.tasks.map((task) => {
+      const found = byId.get(task.id);
+      return found ? listedTask(found, task) : task;
+    }),
+  };
+}
+
+/** What a change sent, for which keys to refresh: the fields, and whether it made the tasks. */
+export type TaskChange = { fields: Record<string, unknown>; created?: boolean };
+
+const sends = (change: TaskChange, keys: string[]) =>
+  Boolean(change.created) || keys.some((key) => Object.hasOwn(change.fields, key));
+
+/**
+ * Takes the saved tasks of one project into the cache and refreshes only what they cannot tell.
+ */
+export function applySavedTasks(
+  queryClient: QueryClient,
+  projectId: string | null,
+  saved: SavedTask[],
+  change: TaskChange,
+) {
+  if (!saved.length) return;
+  const created = Boolean(change.created);
+  // Task URLs carry their keys: routing learns the new ones here, as the list's read does.
+  registerTaskKeys(saved);
+  const listKey = taskKeys.list(projectId);
+  queryClient.setQueryData<Task[]>(listKey, (list) => withSavedTasks(list, saved, created));
+  for (const task of saved) {
+    // The task's own read keeps its description; the answer has the whole one.
+    queryClient.setQueryData<Task | null>(taskKeys.detail(projectId, task.id), (read) =>
+      (read || created) && !(read && isOlder(task, read)) ? ({ ...read, ...task } as Task) : read,
+    );
+  }
+  queryClient.setQueriesData({ queryKey: workspaceTasksKey }, (data: unknown) => withSavedWorkspaceTasks(data, saved));
+
+  // A list that never loaded (its read was cancelled when the change started) is read now, as before.
+  if (queryClient.getQueryState(listKey) && queryClient.getQueryData(listKey) === undefined) {
+    void queryClient.invalidateQueries({ queryKey: listKey, exact: true });
+  }
+  if (!created) {
+    // Each change is in the task's history.
+    for (const task of saved) void queryClient.invalidateQueries({ queryKey: taskKeys.timeline(projectId, task.id) });
+  }
+  // Dependencies are listed with their tasks' titles.
+  if (!created && sends(change, ["title"])) {
+    void queryClient.invalidateQueries({ queryKey: taskKeys.dependencies(projectId) });
+  }
+  const totals = (name: unknown) => typeof name === "string" && projectTotals.has(name);
+  // A category or milestone named by the change may have been made: the form's choices show it now.
+  const named = namingFields.filter((key) => {
+    const value = change.fields[key];
+    return typeof value === "string" && value.trim() !== "";
+  });
+  for (const key of named) {
+    const name = key === "categoryName" ? "categories" : "milestones";
+    void queryClient.invalidateQueries({ queryKey: [...projectKey(projectId), name] });
+  }
+  void queryClient.invalidateQueries({
+    queryKey: projectKey(projectId),
+    predicate: (query) => totals(query.queryKey[2]),
+    refetchType: "none",
+  });
+  // The sidebar's counts and "my open tasks" are on every page: read again when a task may move in or out of them;
+  // otherwise the lists across projects took the task in above and are read again when next shown.
+  void queryClient.invalidateQueries({
+    queryKey: workspaceTasksKey,
+    refetchType: sends(change, listedFields) ? "active" : "none",
+  });
+}
