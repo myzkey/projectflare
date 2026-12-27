@@ -12,8 +12,12 @@ export type TaskCollaborationRepository = {
   createComment(comment: TaskComment): Promise<void>;
   findComment(commentId: string): Promise<TaskComment | null>;
   updateComment(commentId: string, body: string, updatedAt: string): Promise<void>;
-  findTaskNotificationTarget(taskId: string): Promise<{ project_id: string; title: string } | null>;
+  /** The task's project and title, for the project's notification of a new comment; null when there is no such task. */
+  findTaskNotificationTarget(taskId: string): Promise<TaskNotificationTarget | null>;
 };
+
+/** What the project's notification of a new comment names: the task's project and title. */
+export type TaskNotificationTarget = { projectId: string; title: string };
 
 export type TaskCollaborationUseCasePorts = {
   ids: {

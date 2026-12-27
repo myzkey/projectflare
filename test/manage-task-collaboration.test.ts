@@ -10,12 +10,12 @@ import type { TaskCollaborationUseCasePorts } from "../packages/core/src/ports/t
 function createPorts() {
   const comments: TaskComment[] = Array.from({ length: 75 }, (_, index) => ({
     id: `comment_${index}`,
-    task_id: "task_1",
-    author_user_id: "user_1",
-    author_name: "Local",
+    taskId: "task_1",
+    authorUserId: "user_1",
+    authorName: "Local",
     body: `Comment ${index}`,
-    created_at: `2026-06-11T00:${String(index).padStart(2, "0")}:00.000Z`,
-    updated_at: `2026-06-11T00:${String(index).padStart(2, "0")}:00.000Z`,
+    createdAt: `2026-06-11T00:${String(index).padStart(2, "0")}:00.000Z`,
+    updatedAt: `2026-06-11T00:${String(index).padStart(2, "0")}:00.000Z`,
   }));
 
   const ports: TaskCollaborationUseCasePorts = {

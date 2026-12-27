@@ -147,25 +147,25 @@ describe.each(testDialects)("automation repository on %s", (dialect) => {
       ('a_sent', '2026-01-01', '2026-01-01 00:00:00', 'x'), ('a_changed', '2026-01-01', '2025-12-31 00:00:00', 'x')`);
 
     const today = "2026-01-05";
-    const statuses: Record<string, { is_done: boolean; is_archived: boolean } | undefined> = {
-      todo: { is_done: false, is_archived: false },
-      done: { is_done: true, is_archived: false },
-      gone: { is_done: false, is_archived: true },
+    const statuses: Record<string, { isDone: boolean; isArchived: boolean } | undefined> = {
+      todo: { isDone: false, isArchived: false },
+      done: { isDone: true, isArchived: false },
+      gone: { isDone: false, isArchived: true },
     };
-    const checks: Record<string, { due_on: string; task_updated_at: string }> = {
-      a_sent: { due_on: "2026-01-01", task_updated_at: "2026-01-01 00:00:00" },
-      a_changed: { due_on: "2026-01-01", task_updated_at: "2025-12-31 00:00:00" },
+    const checks: Record<string, { dueOn: string; taskUpdatedAt: string }> = {
+      a_sent: { dueOn: "2026-01-01", taskUpdatedAt: "2026-01-01 00:00:00" },
+      a_changed: { dueOn: "2026-01-01", taskUpdatedAt: "2025-12-31 00:00:00" },
     };
     const candidates = tasks
       .filter(([, project]) => project !== "prj_c")
       .filter(([id, , status, due]) =>
         isOverdueCandidate(
-          { due_on: due, updated_at: "2026-01-01 00:00:00", status: statuses[status] ?? null },
+          { dueOn: due, updatedAt: "2026-01-01 00:00:00", status: statuses[status] ?? null },
           checks[id] ?? null,
           today,
         ),
       )
-      .map(([id, project_id, , due]) => ({ id, project_id, due_on: due!, updated_at: "2026-01-01 00:00:00" }));
+      .map(([id, projectId, , due]) => ({ id, projectId, dueOn: due!, updatedAt: "2026-01-01 00:00:00" }));
 
     for (const limits of [
       { perPass: 100, perProject: 20 },

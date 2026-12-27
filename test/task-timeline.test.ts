@@ -6,8 +6,8 @@ import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
-const comment = (id: string, created_at: string) =>
-  ({ id, task_id: "tsk_a", author_user_id: null, body: id, created_at, updated_at: created_at }) as TaskComment;
+const comment = (id: string, createdAt: string) =>
+  ({ id, taskId: "tsk_a", authorUserId: null, body: id, createdAt, updatedAt: createdAt }) as TaskComment;
 const event = (id: string, occurred_at: string) =>
   ({ id, task_id: "tsk_a", field: "status", operation_id: `op_${id}`, occurred_at }) as TaskEvent;
 

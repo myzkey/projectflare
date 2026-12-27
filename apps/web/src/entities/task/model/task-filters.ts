@@ -1,5 +1,6 @@
 import { isOpenTaskIn } from "@projectflare/core/domain/task";
 import type { Task, TaskStatusDefinition } from "@/shared/api";
+import { statusFlagsOf } from "./open-task";
 
 export const taskFilters = ["all", "open", "review", "dueSoon", "overdue", "done"] as const;
 export type TaskFilter = (typeof taskFilters)[number];
@@ -26,7 +27,8 @@ export function createTaskClassifier(statuses: TaskStatusDefinition[], now = new
 
   const isDone = (task: Task) => doneStatuses.has(task.status);
   // Core's one definition: neither done nor archived; a status the project deleted is open.
-  const isOpen = (task: Task) => isOpenTaskIn(task, statuses);
+  const flags = statuses.map((status) => ({ id: status.id, ...statusFlagsOf(status) }));
+  const isOpen = (task: Task) => isOpenTaskIn(task, flags);
 
   const dueState = (task: Task): DueState => {
     if (!task.due_on) return "none";

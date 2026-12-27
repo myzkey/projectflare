@@ -15,16 +15,16 @@ import type { AutomationPorts, CommentFlowPorts, TaskFlowPorts } from "../packag
 import type { TaskUpdatePatch } from "../packages/core/src/ports/tasks";
 
 const now = "2026-12-26T00:00:00.000Z";
-const status = (id: string, position: number, isDone = 0) => ({
+const status = (id: string, position: number, isDone = false) => ({
   id,
-  project_id: "prj",
+  projectId: "prj",
   name: id,
   color: "#64748b",
   position,
-  is_done: isDone,
-  is_archived: 0,
-  created_at: now,
-  updated_at: now,
+  isDone,
+  isArchived: false,
+  createdAt: now,
+  updatedAt: now,
 });
 
 /** Task flow ports in memory: every follow-up request is kept, and "member" is the project's only member. */
@@ -54,7 +54,7 @@ function flowPorts(existing: { categories?: { id: string; name: string }[] } = {
         return true;
       },
       treeVersion: async () => 0,
-      listStatuses: async () => [status("todo", 1), status("done", 2, 1)],
+      listStatuses: async () => [status("todo", 1), status("done", 2, true)],
       taxonomyBelongsToProject: async () => true,
       createStatus: async () => undefined,
       updateStatus: async () => undefined,
@@ -189,7 +189,7 @@ describe("task flows", () => {
         createComment: async () => undefined,
         findComment: async () => null,
         updateComment: async () => undefined,
-        findTaskNotificationTarget: async () => ({ project_id: "prj", title: "Write docs" }),
+        findTaskNotificationTarget: async () => ({ projectId: "prj", title: "Write docs" }),
       },
       notify: {
         inbox: {

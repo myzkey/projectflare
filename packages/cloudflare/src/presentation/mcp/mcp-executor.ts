@@ -29,7 +29,7 @@ import {
   updateWikiPage,
 } from "../actions";
 import { asCallerError } from "../../infrastructure/database/constraint-errors";
-import { presentTask, presentTasks } from "../task-presenter";
+import { presentTask, presentTasks, presentTaskStatuses } from "../task-presenter";
 
 type Args = Record<string, unknown>;
 
@@ -54,7 +54,7 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
           getProject(env, access, projectId),
           listTaskStatusesUseCase(projectId, createTaskUseCasePorts(env)),
         ]);
-        return { ...project, statuses };
+        return { ...project, statuses: presentTaskStatuses(statuses) };
       }
       case "projectflare.tasks.list": {
         const projectId = str(args, "projectId");

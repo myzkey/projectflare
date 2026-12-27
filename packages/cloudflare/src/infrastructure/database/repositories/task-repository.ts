@@ -1,8 +1,8 @@
 import type { TaskEvent } from "@projectflare/core/domain/task-history";
-import type { Task, TaskStatusDefinition } from "@projectflare/core/domain/task";
+import type { Task } from "@projectflare/core/domain/task";
 import type { TaskRepository, TaskUseCasePorts } from "@projectflare/core/ports/tasks";
 import { type Insertable, sql as sqlQuery } from "kysely";
-import { type Database, database, sqlList, sqlTimestamp, type SqlDatabase } from "../database";
+import { type Database, database, sqlList, type SqlDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { insertTaskOutbox } from "./outbox-repository";
 import { taskSortDefaults } from "@projectflare/core/domain/task-query";
@@ -11,6 +11,7 @@ import { openTaskCondition } from "../open-task";
 import { maxTasksPerProject, taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
 import { systemClock } from "../../clock";
 import { taskFromRow, taskPatchToRow, type TaskRow, taskToRow } from "./task-mapper";
+import { taskStatusColumns, taskStatusFromRow, taskStatusPatchToRow, taskStatusToRow } from "./task-status-mapper";
 
 export function createTaskUseCasePorts(env: Env): TaskUseCasePorts {
   return {
@@ -281,42 +282,23 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       return Boolean(row);
     },
     listStatuses: async (projectId) => {
-      return (await sql()
+      const rows = await sql()
         .db.selectFrom("task_statuses")
-        .select(["id", "project_id", "name", "color", "position", "is_done", "is_archived", "created_at", "updated_at"])
+        .select(taskStatusColumns)
         .where("project_id", "=", projectId)
         .orderBy("position", "asc")
         .orderBy("created_at", "asc")
         .orderBy("id", "asc")
-        .execute()) as TaskStatusDefinition[];
+        .execute();
+      return rows.map(taskStatusFromRow);
     },
     createStatus: async (status) => {
-      await sql()
-        .db.insertInto("task_statuses")
-        .values({
-          id: status.id,
-          project_id: status.project_id,
-          name: status.name,
-          color: status.color,
-          position: status.position,
-          is_done: status.is_done,
-          is_archived: status.is_archived,
-          created_at: sqlTimestamp(status.created_at),
-          updated_at: sqlTimestamp(status.updated_at),
-        })
-        .execute();
+      await sql().db.insertInto("task_statuses").values(taskStatusToRow(status)).execute();
     },
     updateStatus: async (projectId, statusId, patch) => {
       await sql()
         .db.updateTable("task_statuses")
-        .set({
-          name: patch.name,
-          color: patch.color,
-          position: patch.position,
-          is_done: patch.is_done,
-          is_archived: patch.is_archived,
-          updated_at: sqlTimestamp(patch.updated_at),
-        })
+        .set(taskStatusPatchToRow(patch))
         .where("project_id", "=", projectId)
         .where("id", "=", statusId)
         .execute();

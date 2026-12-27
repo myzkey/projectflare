@@ -242,30 +242,30 @@ describe("stalled runs", () => {
 });
 
 describe("overdue scan", () => {
-  const task = (id: string, project_id: string, due_on: string): OverdueTask => ({
+  const task = (id: string, projectId: string, dueOn: string): OverdueTask => ({
     id,
-    project_id,
-    due_on,
-    updated_at: "2026-01-01 00:00:00",
+    projectId,
+    dueOn,
+    updatedAt: "2026-01-01 00:00:00",
   });
 
   it("takes candidates by the criteria", () => {
-    const open = { due_on: "2026-01-04", updated_at: "u1", status: { is_done: false, is_archived: false } };
+    const open = { dueOn: "2026-01-04", updatedAt: "u1", status: { isDone: false, isArchived: false } };
     expect(isOverdueCandidate(open, null, "2026-01-05")).toBe(true);
-    expect(isOverdueCandidate({ ...open, due_on: "2026-01-05" }, null, "2026-01-05")).toBe(false);
-    expect(isOverdueCandidate({ ...open, due_on: null }, null, "2026-01-05")).toBe(false);
-    expect(isOverdueCandidate({ ...open, status: { is_done: true, is_archived: false } }, null, "2026-01-05")).toBe(
+    expect(isOverdueCandidate({ ...open, dueOn: "2026-01-05" }, null, "2026-01-05")).toBe(false);
+    expect(isOverdueCandidate({ ...open, dueOn: null }, null, "2026-01-05")).toBe(false);
+    expect(isOverdueCandidate({ ...open, status: { isDone: true, isArchived: false } }, null, "2026-01-05")).toBe(
       false,
     );
-    expect(isOverdueCandidate({ ...open, status: { is_done: false, is_archived: true } }, null, "2026-01-05")).toBe(
+    expect(isOverdueCandidate({ ...open, status: { isDone: false, isArchived: true } }, null, "2026-01-05")).toBe(
       false,
     );
     // A status that is no longer defined: the task is open.
     expect(isOverdueCandidate({ ...open, status: null }, null, "2026-01-05")).toBe(true);
-    const sent = { due_on: "2026-01-04", task_updated_at: "u1" };
+    const sent = { dueOn: "2026-01-04", taskUpdatedAt: "u1" };
     expect(isOverdueCandidate(open, sent, "2026-01-05")).toBe(false);
-    expect(isOverdueCandidate({ ...open, updated_at: "u2" }, sent, "2026-01-05")).toBe(true);
-    expect(isOverdueCandidate({ ...open, due_on: "2026-01-03" }, sent, "2026-01-05")).toBe(true);
+    expect(isOverdueCandidate({ ...open, updatedAt: "u2" }, sent, "2026-01-05")).toBe(true);
+    expect(isOverdueCandidate({ ...open, dueOn: "2026-01-03" }, sent, "2026-01-05")).toBe(true);
   });
 
   it("lets projects take turns within the limits", () => {

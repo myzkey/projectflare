@@ -15,6 +15,7 @@ import { sql as sqlQuery } from "kysely";
 import { database, sqlList, sqlRowChunks, sqlTimestamp } from "../database";
 import { openTaskCondition } from "../open-task";
 import type { Env } from "../../cloudflare/env";
+import { overdueCheckToRow, overdueTaskFromRow } from "./overdue-task-mapper";
 
 type RuleRow = {
   id: string;
@@ -459,16 +460,11 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
         .orderBy("o.id")
         .limit(scan.perPass)
         .execute();
-      return rows as OverdueTask[];
+      return rows.map(overdueTaskFromRow);
     },
     /** Records overdue tasks as sent for their due date as they are now: the scan leaves them out after. */
     async markOverdueChecked(tasks: OverdueTask[], now: string) {
-      const values = tasks.map((task) => ({
-        task_id: task.id,
-        due_on: task.due_on,
-        task_updated_at: task.updated_at,
-        checked_at: now,
-      }));
+      const values = tasks.map((task) => overdueCheckToRow(task, now));
       for (const chunk of sqlRowChunks(values)) {
         await db()
           .insertInto("automation_overdue_checks")

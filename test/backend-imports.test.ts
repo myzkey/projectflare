@@ -153,24 +153,43 @@ describe("the demo's adapters", () => {
   });
 });
 
-// The task aggregate in core is the domain's, not the database's: its entity and the ports that carry it import
-// nothing from outside core (not even a type: no schema, row type or Kysely), and its fields are named as the domain
-// names them, not after columns (snake_case, which the repositories' mapper and the presenter translate).
+// The task aggregate in core is the domain's, not the database's: its entities (the task, its project's statuses,
+// its comments and dependencies) and the ports that carry them import nothing from outside core (not even a type: no
+// schema, row type or Kysely), and their fields are named as the domain names them, not after columns (snake_case,
+// which the repositories' mappers and the presenters translate).
 const taskAggregate = [
   "packages/core/src/domain/task.ts",
   "packages/core/src/domain/task-history.ts",
+  "packages/core/src/domain/task-collaboration.ts",
+  "packages/core/src/domain/task-timeline.ts",
+  "packages/core/src/domain/task-metrics.ts",
+  "packages/core/src/domain/project-report.ts",
+  "packages/core/src/domain/automation.ts",
   "packages/core/src/ports/tasks.ts",
   "packages/core/src/ports/task-flow.ts",
   "packages/core/src/ports/task-import.ts",
+  "packages/core/src/ports/task-collaboration.ts",
+  "packages/core/src/ports/projects.ts",
+  "packages/core/src/ports/inbox.ts",
+  "packages/core/src/ports/automation.ts",
   "packages/core/src/ports/generic-webhook.ts",
   "packages/core/src/application/usecases/manage-tasks.ts",
+  "packages/core/src/application/usecases/manage-task-collaboration.ts",
   "packages/core/src/application/usecases/task-flow.ts",
 ].map((file) => join(repo, file));
 
-/** The field names of an object type declared as `export type <name> = { ... };` in the text. */
+/**
+ * The field names of an object type declared as `export type <name> = { ... };` in the text, over several lines or
+ * on one (`export type <name> = { a: string; b: number };`).
+ */
 function fieldsOf(text: string, type: string): string[] {
   const start = text.indexOf(`export type ${type} = {`);
   if (start < 0) throw new Error(`${type} not found`);
+  const line = text.slice(start, text.indexOf("\n", start));
+  if (line.trimEnd().endsWith("};")) {
+    const body = line.slice(line.indexOf("{") + 1, line.lastIndexOf("}"));
+    return [...body.matchAll(/(?:^|;)\s*(\w+)\??:/g)].map((match) => match[1] as string);
+  }
   const body = text.slice(start, text.indexOf("\n};", start));
   return [...body.matchAll(/^ {2}(\w+)\??:/gm)].map((match) => match[1] as string);
 }
@@ -190,13 +209,24 @@ describe("the task aggregate in core", () => {
   });
 
   it("names the task's fields as the domain does, not after columns", () => {
-    const task = readFileSync(join(repo, "packages/core/src/domain/task.ts"), "utf8");
-    const ports = readFileSync(join(repo, "packages/core/src/ports/tasks.ts"), "utf8");
-    const fields = [
-      ...fieldsOf(task, "Task").map((field) => `Task.${field}`),
-      ...fieldsOf(ports, "TaskUpdatePatch").map((field) => `TaskUpdatePatch.${field}`),
-    ];
+    const types: Record<string, string[]> = {
+      "packages/core/src/domain/task.ts": ["Task", "TaskStatusDefinition", "TaskStatusFlags"],
+      "packages/core/src/ports/tasks.ts": ["TaskUpdatePatch", "TaskStatusUpdatePatch"],
+      "packages/core/src/domain/task-collaboration.ts": ["TaskComment", "TaskDependency"],
+      "packages/core/src/ports/task-collaboration.ts": ["TaskNotificationTarget"],
+      "packages/core/src/domain/task-metrics.ts": ["MetricsStatus"],
+      "packages/core/src/domain/automation.ts": ["OverdueTask"],
+      "packages/core/src/ports/inbox.ts": ["InboxTaskContext"],
+    };
+    const fields = Object.entries(types).flatMap(([file, names]) => {
+      const text = readFileSync(join(repo, file), "utf8");
+      return names.flatMap((type) => fieldsOf(text, type).map((field) => `${type}.${field}`));
+    });
     expect(fields).toContain("Task.projectId");
+    expect(fields).toContain("TaskStatusDefinition.isDone");
+    expect(fields).toContain("TaskStatusFlags.isArchived");
+    expect(fields).toContain("TaskComment.authorUserId");
+    expect(fields).toContain("OverdueTask.dueOn");
     expect(fields.filter((field) => field.includes("_"))).toEqual([]);
   });
 });

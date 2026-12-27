@@ -183,8 +183,8 @@ export const taskStatusNameMaxLength = 60;
 
 const statusName = (value: unknown) => parseName(value, { field: "name", max: taskStatusNameMaxLength });
 /** A flag sent as true or false; left out (or null) keeps `fallback`. */
-const statusFlag = (value: unknown, field: string, fallback: boolean) =>
-  (value === undefined || value === null ? fallback : parseBoolean(value, { field })) ? 1 : 0;
+const statusFlag = (value: unknown, field: string, fallback: boolean): boolean =>
+  value === undefined || value === null ? fallback : parseBoolean(value, { field });
 
 export async function createTaskStatusUseCase(
   input: {
@@ -212,14 +212,14 @@ export async function createTaskStatusUseCase(
   const now = ports.clock.now();
   const status: TaskStatusDefinition = {
     id: ports.ids.create(),
-    project_id: input.projectId,
+    projectId: input.projectId,
     name,
     color: normalizeColor(input.color),
     position: Math.min(statuses.length ? Math.max(...statuses.map((item) => item.position)) + 1 : 1, maxPosition),
-    is_done: isDone,
-    is_archived: isArchived,
-    created_at: now,
-    updated_at: now,
+    isDone,
+    isArchived,
+    createdAt: now,
+    updatedAt: now,
   };
 
   checkStatusName(statuses, status.name, null);
@@ -258,9 +258,9 @@ export async function updateTaskStatusUseCase(
     name,
     color: normalizeColor(input.color ?? existing.color),
     position: sentPosition ?? storedValue<Position>(Math.max(1, Math.round(existing.position))),
-    is_done: statusFlag(input.isDone, "isDone", Boolean(existing.is_done)),
-    is_archived: statusFlag(input.isArchived, "isArchived", Boolean(existing.is_archived)),
-    updated_at: ports.clock.now(),
+    isDone: statusFlag(input.isDone, "isDone", existing.isDone),
+    isArchived: statusFlag(input.isArchived, "isArchived", existing.isArchived),
+    updatedAt: ports.clock.now(),
   });
 
   const updated = (await listTaskStatusesUseCase(input.projectId, ports)).find(
@@ -337,7 +337,7 @@ export async function createTaskWithHistoryUseCase(
     backlogIssueUrl: input.backlogIssueUrl,
     now: ports.clock.now(),
   });
-  const done = statuses.find((status) => status.id === task.status)?.is_done;
+  const done = statuses.find((status) => status.id === task.status)?.isDone;
   if (done) task.completedAt = task.createdAt;
 
   const events = taskEventsFor(
@@ -453,7 +453,7 @@ async function tryUpdateTask(
   const status = input.status ? (normalizeStatus(input.status, statuses) ?? existing.status) : existing.status;
   // Moving a task into a done status completes it (progress 100), and moving it out of one reopens it (progress
   // back to 0 if it was 100), unless the update sets the progress itself.
-  const isDoneStatus = (id: string) => Boolean(statuses.find((candidate) => candidate.id === id)?.is_done);
+  const isDoneStatus = (id: string) => Boolean(statuses.find((candidate) => candidate.id === id)?.isDone);
   const becameDone = status !== existing.status && isDoneStatus(status);
   const reopened = status !== existing.status && isDoneStatus(existing.status) && !isDoneStatus(status);
   const progress = input.progress ?? (becameDone ? 100 : reopened && existing.progress === 100 ? 0 : existing.progress);
@@ -517,9 +517,9 @@ function normalizeStatus(value: string | null | undefined, statuses: TaskStatusD
 function startingStatuses(projectId: string, now: string): TaskStatusDefinition[] {
   return defaultTaskStatuses().map((status) => ({
     ...status,
-    project_id: projectId,
-    created_at: now,
-    updated_at: now,
+    projectId,
+    createdAt: now,
+    updatedAt: now,
   }));
 }
 

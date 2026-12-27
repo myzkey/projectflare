@@ -67,13 +67,13 @@ export function buildProjectReport(input: {
   changes: StatusChange[];
   /** Status changes from the end of the period on. */
   laterChanges: StatusChange[];
-  statuses: Pick<TaskStatusDefinition, "id" | "position" | "is_done" | "is_archived">[];
+  statuses: Pick<TaskStatusDefinition, "id" | "position" | "isDone" | "isArchived">[];
   /** Whether the changes given were cut at `maxStatusChanges`. */
   truncated?: boolean;
 }): ProjectReport {
   const from = Date.parse(input.from);
   const to = Date.parse(input.to);
-  const done = new Set(input.statuses.filter((status) => Boolean(status.is_done)).map((status) => status.id));
+  const done = new Set(input.statuses.filter((status) => status.isDone).map((status) => status.id));
   // The first change after the period says what a task's status was at its end; otherwise it is the current one.
   const statusAtEnd = new Map<string, string>();
   for (const change of [...input.laterChanges].sort((a, b) => b.at.localeCompare(a.at))) {

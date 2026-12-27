@@ -94,9 +94,9 @@ describe.each(testDialects)("on %s", (dialect) => {
 
   describe("flow metrics", () => {
     const statuses = [
-      { id: "todo", position: 1, is_done: 0 },
-      { id: "doing", position: 2, is_done: 0 },
-      { id: "done", position: 3, is_done: 1 },
+      { id: "todo", position: 1, isDone: false },
+      { id: "doing", position: 2, isDone: false },
+      { id: "done", position: 3, isDone: true },
     ];
     it("computes lead time, cycle time, time per status and rework", () => {
       const flow = taskFlow(

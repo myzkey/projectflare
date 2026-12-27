@@ -77,7 +77,7 @@ export function deadStalledRunEnd(
 }
 
 /** A task the overdue scan sends, with what its record (`markOverdueChecked`) keeps. */
-export type OverdueTask = { id: string; project_id: string; due_on: string; updated_at: string };
+export type OverdueTask = { id: string; projectId: string; dueOn: string; updatedAt: string };
 
 /** One pass of the overdue scan: the day it is (UTC, YYYY-MM-DD) and how many tasks it takes. */
 export type OverdueScan = { today: string; perPass: number; perProject: number };
@@ -94,8 +94,8 @@ export type OverdueScan = { today: string; perPass: number; perProject: number }
  */
 export const overdueTaskCriteria = {
   trigger: "task.overdue",
-  order: ["due_on", "id"],
-  sentOncePer: ["due_on", "updated_at"],
+  order: ["dueOn", "id"],
+  sentOncePer: ["dueOn", "updatedAt"],
 } as const satisfies { trigger: AutomationTrigger["type"]; order: string[]; sentOncePer: string[] };
 
 /** The scan for a pass at `now`: with a queue it takes more than when it evaluates inline. */
@@ -113,26 +113,26 @@ export function overdueScanFor(
  * record, if any.
  */
 export function isOverdueCandidate(
-  task: { due_on: string | null; updated_at: string; status: TaskStatusFlags | null },
-  checked: { due_on: string; task_updated_at: string } | null,
+  task: { dueOn: string | null; updatedAt: string; status: TaskStatusFlags | null },
+  checked: { dueOn: string; taskUpdatedAt: string } | null,
   today: string,
 ): boolean {
-  if (task.due_on === null || task.due_on >= today || !isOpenTask(task.status)) return false;
-  return !(checked && checked.due_on === task.due_on && checked.task_updated_at === task.updated_at);
+  if (task.dueOn === null || task.dueOn >= today || !isOpenTask(task.status)) return false;
+  return !(checked && checked.dueOn === task.dueOn && checked.taskUpdatedAt === task.updatedAt);
 }
 
 /** The candidates of a scan in the order it takes them, within its limits (`overdueTaskCriteria`). */
-export function overdueInTurns<T extends { id: string; project_id: string; due_on: string }>(
+export function overdueInTurns<T extends { id: string; projectId: string; dueOn: string }>(
   candidates: T[],
   limits: { perPass: number; perProject: number },
 ): T[] {
-  const byDue = (a: T, b: T) => compare(a.due_on, b.due_on) || compare(a.id, b.id);
+  const byDue = (a: T, b: T) => compare(a.dueOn, b.dueOn) || compare(a.id, b.id);
   const turns = new Map<string, number>();
-  const ranked = [...candidates].sort((a, b) => compare(a.project_id, b.project_id) || byDue(a, b));
+  const ranked = [...candidates].sort((a, b) => compare(a.projectId, b.projectId) || byDue(a, b));
   return ranked
     .map((task) => {
-      const turn = (turns.get(task.project_id) ?? 0) + 1;
-      turns.set(task.project_id, turn);
+      const turn = (turns.get(task.projectId) ?? 0) + 1;
+      turns.set(task.projectId, turn);
       return { task, turn };
     })
     .filter((entry) => entry.turn <= limits.perProject)

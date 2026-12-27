@@ -80,7 +80,6 @@ import type { Env } from "../infrastructure/cloudflare/env";
 import type { AccessUser } from "../infrastructure/cloudflare/identity/access-user";
 import { commentFlowPorts, taskFlowPorts } from "./automation/task-flow";
 import type { RequestAccess } from "./http/access-control";
-import type { TaskComment } from "./http/types";
 import { createSchemaStatus } from "../infrastructure/database/schema-status";
 import { createPluginCatalog } from "../infrastructure/cloudflare/plugins/builtin";
 import {
@@ -104,6 +103,14 @@ import {
   createWikiUseCasePorts,
 } from "../infrastructure/adapters";
 import { presentTask, presentTasks, type TaskJson, withPresentedTask } from "./task-presenter";
+import {
+  presentTaskComment,
+  presentTaskComments,
+  presentTaskDependencies,
+  presentTaskDependency,
+  presentTaskTimeline,
+  type TaskCommentJson,
+} from "./task-collaboration-presenter";
 
 /** The projects the user can open, each with the user's role there (my_role). */
 export async function listProjects(env: Env, access: RequestAccess, workspaceId?: string) {
@@ -293,7 +300,9 @@ export async function listTaskComments(
   options: { limit: number; before: { createdAt: string; id: string } | null },
 ) {
   const { limit, before } = options;
-  return listTaskCommentsUseCase({ taskId, limit, before }, createTaskCollaborationReadPorts(env));
+  return presentTaskComments(
+    await listTaskCommentsUseCase({ taskId, limit, before }, createTaskCollaborationReadPorts(env)),
+  );
 }
 
 /** The project's milestones, by due date, with how many of their tasks are done. */
@@ -463,21 +472,25 @@ export async function projectExportRows(env: Env, projectId: string, url: URL) {
 
 /** A task's comments and changes in one list, newest first (the demo records no changes: its comments only). */
 export async function listTaskTimeline(env: Env, taskId: string, limit: number) {
-  return taskTimelineUseCase({ taskId, limit }, createTaskTimelinePorts(env));
+  return presentTaskTimeline(await taskTimelineUseCase({ taskId, limit }, createTaskTimelinePorts(env)));
 }
 
 /** Changes the text of a comment the user wrote. */
 export async function updateTaskComment(env: Env, user: AccessUser, taskId: string, commentId: string, input: unknown) {
-  const body = (input as Partial<TaskComment> | null)?.body;
-  return updateTaskCommentUseCase(
-    { taskId, commentId, userId: user.id, body },
-    createTaskCollaborationUseCasePorts(env),
+  const body = (input as Partial<TaskCommentJson> | null)?.body;
+  return presentTaskComment(
+    await updateTaskCommentUseCase(
+      { taskId, commentId, userId: user.id, body },
+      createTaskCollaborationUseCasePorts(env),
+    ),
   );
 }
 
 export async function createTaskComment(env: Env, user: AccessUser, taskId: string, input: unknown) {
-  const body = input as Partial<TaskComment>;
-  return createTaskCommentFlowUseCase({ taskId, author: user, body: body.body }, commentFlowPorts(env));
+  const body = input as Partial<TaskCommentJson>;
+  return presentTaskComment(
+    await createTaskCommentFlowUseCase({ taskId, author: user, body: body.body }, commentFlowPorts(env)),
+  );
 }
 
 export async function listWikiPages(env: Env, projectId: string) {
@@ -543,22 +556,25 @@ export async function listWikiRevisions(env: Env, pageId: string) {
 }
 
 export async function listTaskDependencies(env: Env, taskId: string) {
-  return listTaskDependenciesUseCase(taskId, createTaskCollaborationReadPorts(env));
+  return presentTaskDependencies(await listTaskDependenciesUseCase(taskId, createTaskCollaborationReadPorts(env)));
 }
 
 export async function listProjectDependencies(env: Env, projectId: string) {
-  return listProjectDependenciesUseCase(projectId, createTaskCollaborationReadPorts(env));
+  return presentTaskDependencies(
+    await listProjectDependenciesUseCase(projectId, createTaskCollaborationReadPorts(env)),
+  );
 }
 
 export async function createTaskDependency(env: Env, taskId: string, input: unknown) {
   const body = input as { dependsOnTaskId?: string; depends_on_task_id?: string };
-  return createTaskDependencyUseCase(
+  const dependency = await createTaskDependencyUseCase(
     {
       taskId,
       dependsOnTaskId: body.dependsOnTaskId ?? body.depends_on_task_id,
     },
     createTaskCollaborationUseCasePorts(env),
   );
+  return presentTaskDependency(dependency);
 }
 
 export async function notifyProject(

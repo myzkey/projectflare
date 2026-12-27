@@ -1,6 +1,6 @@
 import { ApplicationError } from "../../domain/errors";
 import { commentExcerpt, commentRecipients, type InboxNotification } from "../../domain/inbox";
-import type { InboxUseCasePorts } from "../../ports/inbox";
+import type { InboxTaskContext, InboxUseCasePorts } from "../../ports/inbox";
 import type { Cursor } from "../../ports/pagination";
 import type { ProjectRepository } from "../../ports/projects";
 import type { Actor } from "./access-policy";
@@ -17,7 +17,7 @@ export async function notifyTaskAssignedUseCase(
   if (!input.assigneeUserId || input.assigneeUserId === input.actorUserId) return [];
   const task = await ports.inbox.findTask(input.taskId);
   if (!task) return [];
-  const audience = await ports.inbox.listAudience(task.project_id);
+  const audience = await ports.inbox.listAudience(task.projectId);
   if (!audience.some((person) => person.user_id === input.assigneeUserId)) return [];
   const notifications = [
     notification(ports, task, { userId: input.assigneeUserId, kind: "assigned" }, input.actorUserId, null, null),
@@ -36,8 +36,8 @@ export async function notifyCommentUseCase(
   const recipients = commentRecipients({
     body: input.body,
     authorUserId: input.authorUserId,
-    assigneeUserId: task.assignee_user_id,
-    audience: await ports.inbox.listAudience(task.project_id),
+    assigneeUserId: task.assigneeUserId,
+    audience: await ports.inbox.listAudience(task.projectId),
   });
   const excerpt = commentExcerpt(input.body);
   const notifications = recipients.map((recipient) =>
@@ -118,7 +118,7 @@ export async function markAllInboxReadUseCase(
 
 function notification(
   ports: InboxUseCasePorts,
-  task: { task_id: string; project_id: string; workspace_id: string },
+  task: InboxTaskContext,
   recipient: { userId: string; kind: InboxNotification["kind"] },
   actorUserId: string | null,
   commentId: string | null,
@@ -126,11 +126,11 @@ function notification(
 ): InboxNotification {
   return {
     id: ports.ids.create(),
-    workspace_id: task.workspace_id,
+    workspace_id: task.workspaceId,
     user_id: recipient.userId,
     kind: recipient.kind,
-    project_id: task.project_id,
-    task_id: task.task_id,
+    project_id: task.projectId,
+    task_id: task.taskId,
     comment_id: commentId,
     actor_user_id: actorUserId,
     excerpt,

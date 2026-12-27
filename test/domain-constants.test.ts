@@ -20,13 +20,13 @@ import { createTestDatabase, type TestDatabase, testDialects } from "./support/d
 describe("domain constants and value objects in core", () => {
   it("starts a project with Todo, In Progress, Review, Done and Archived", () => {
     expect(
-      defaultTaskStatuses().map((status) => [status.id, status.position, status.is_done, status.is_archived]),
+      defaultTaskStatuses().map((status) => [status.id, status.position, status.isDone, status.isArchived]),
     ).toEqual([
-      ["todo", 1, 0, 0],
-      ["in_progress", 2, 0, 0],
-      ["review", 3, 0, 0],
-      ["done", 4, 1, 0],
-      ["archived", 5, 0, 1],
+      ["todo", 1, false, false],
+      ["in_progress", 2, false, false],
+      ["review", 3, false, false],
+      ["done", 4, true, false],
+      ["archived", 5, false, true],
     ]);
     // A fresh list each time: a caller changing one does not change the next project's.
     expect(defaultTaskStatuses()).not.toBe(defaultTaskStatuses());
@@ -113,7 +113,12 @@ describe.each(testDialects)("new projects and the task order on %s", (dialect) =
       projectId,
     );
     expect(statuses.map((status) => ({ ...status, position: Number(status.position) }))).toEqual(
-      defaultTaskStatuses().map((status) => ({ ...status })),
+      // Stored with their flags as 0/1.
+      defaultTaskStatuses().map(({ isDone, isArchived, ...status }) => ({
+        ...status,
+        is_done: isDone ? 1 : 0,
+        is_archived: isArchived ? 1 : 0,
+      })),
     );
     const members = await db.all(
       "SELECT u.email, m.role FROM project_members m JOIN users u ON u.id = m.user_id WHERE m.project_id = ?",

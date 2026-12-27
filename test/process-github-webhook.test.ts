@@ -11,12 +11,12 @@ import type { GitHubIssueLink, GitHubSyncPorts, GitHubTaskRecord } from "../pack
 const status = (id: string, position: number, flags: { done?: boolean; archived?: boolean } = {}) =>
   ({
     id,
-    project_id: "project_1",
+    projectId: "project_1",
     name: id.toUpperCase(),
     color: "#64748b",
     position,
-    is_done: flags.done ? 1 : 0,
-    is_archived: flags.archived ? 1 : 0,
+    isDone: Boolean(flags.done),
+    isArchived: Boolean(flags.archived),
   }) as TaskStatusDefinition;
 const customStatuses = [
   status("st_old_done", 0, { done: true, archived: true }),

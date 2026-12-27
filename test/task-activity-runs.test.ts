@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { TaskEvent } from "../packages/core/src/domain/task-history";
-import type { TaskTimelineItem } from "../packages/core/src/domain/task-timeline";
+import type { TaskEvent, TaskTimelineItem } from "../packages/admin/src/types";
 import { entriesOf, netChanges } from "../apps/web/src/widgets/task-detail/ui/task-timeline";
 
 let serial = 0;

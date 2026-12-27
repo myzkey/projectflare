@@ -56,7 +56,7 @@ import {
 import { attachmentEtag, attachmentHeaders, type AttachmentOwnerType } from "@projectflare/core/domain/attachment";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import type { Task } from "@projectflare/core/domain/task";
-import { presentTask } from "../task-presenter";
+import { presentTask, presentTaskStatus, presentTaskStatuses } from "../task-presenter";
 import { constraintError } from "../../infrastructure/database/constraint-errors";
 import {
   type GitHubWebhookPayload,
@@ -930,7 +930,7 @@ async function listNotifications(request: Request, env: Env, projectId: string) 
 }
 
 async function listTaskStatuses(env: Env, projectId: string) {
-  return listTaskStatusesUseCase(projectId, createTaskUseCasePorts(env));
+  return presentTaskStatuses(await listTaskStatusesUseCase(projectId, createTaskUseCasePorts(env)));
 }
 
 /**
@@ -943,7 +943,7 @@ function statusFlag(value: unknown): unknown {
 
 async function createTaskStatus(request: Request, env: Env, projectId: string) {
   const body = await readJsonObject<Record<string, unknown>>(request);
-  return createTaskStatusUseCase(
+  const status = await createTaskStatusUseCase(
     {
       projectId,
       name: body.name,
@@ -953,11 +953,12 @@ async function createTaskStatus(request: Request, env: Env, projectId: string) {
     },
     createTaskUseCasePorts(env),
   );
+  return presentTaskStatus(status);
 }
 
 async function updateTaskStatus(request: Request, env: Env, projectId: string, statusId: string) {
   const body = await readJsonObject<Record<string, unknown>>(request);
-  return updateTaskStatusUseCase(
+  const status = await updateTaskStatusUseCase(
     {
       projectId,
       statusId,
@@ -969,6 +970,7 @@ async function updateTaskStatus(request: Request, env: Env, projectId: string, s
     },
     createTaskUseCasePorts(env),
   );
+  return presentTaskStatus(status);
 }
 
 async function listAttachments(env: Env, ownerType: AttachmentOwnerType, ownerId: string) {

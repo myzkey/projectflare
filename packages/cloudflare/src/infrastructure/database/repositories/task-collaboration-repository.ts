@@ -1,11 +1,16 @@
-import type { TaskComment, TaskDependency } from "@projectflare/core/domain/task-collaboration";
 import type {
   TaskCollaborationRepository,
   TaskCollaborationUseCasePorts,
 } from "@projectflare/core/ports/task-collaboration";
-import { database, sqlTimestamp } from "../database";
+import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
+import {
+  taskCommentFromRow,
+  taskCommentToRow,
+  taskDependencyFromRow,
+  taskDependencyToRow,
+} from "./task-collaboration-mapper";
 
 export function createTaskCollaborationUseCasePorts(env: Env): TaskCollaborationUseCasePorts {
   return {
@@ -35,19 +40,15 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
 
   return {
     listProjectDependencies: async (projectId) => {
-      return (await dependencies().where("t.project_id", "=", projectId).execute()) as TaskDependency[];
+      return (await dependencies().where("t.project_id", "=", projectId).execute()).map(taskDependencyFromRow);
     },
     listTaskDependencies: async (taskId) => {
-      return (await dependencies().where("d.task_id", "=", taskId).execute()) as TaskDependency[];
+      return (await dependencies().where("d.task_id", "=", taskId).execute()).map(taskDependencyFromRow);
     },
     createDependency: async (dependency) => {
       await sql()
         .db.insertInto("task_dependencies")
-        .values({
-          task_id: dependency.task_id,
-          depends_on_task_id: dependency.depends_on_task_id,
-          created_at: sqlTimestamp(dependency.created_at),
-        })
+        .values(taskDependencyToRow(dependency))
         .onConflict((oc) => oc.doNothing())
         .execute();
     },
@@ -71,33 +72,21 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
           ]),
         );
       }
-      return (await query
-        .orderBy("c.created_at", "desc")
-        .orderBy("c.id", "desc")
-        .limit(options.limit)
-        .execute()) as TaskComment[];
+      const rows = await query.orderBy("c.created_at", "desc").orderBy("c.id", "desc").limit(options.limit).execute();
+      return rows.map((row) => taskCommentFromRow(row));
     },
     createComment: async (comment) => {
-      await sql()
-        .db.insertInto("task_comments")
-        .values({
-          id: comment.id,
-          task_id: comment.task_id,
-          author_user_id: comment.author_user_id,
-          body: comment.body,
-          created_at: sqlTimestamp(comment.created_at),
-          updated_at: sqlTimestamp(comment.updated_at),
-        })
-        .execute();
+      await sql().db.insertInto("task_comments").values(taskCommentToRow(comment)).execute();
     },
     findComment: async (commentId) => {
-      return ((await sql()
+      const row = await sql()
         .db.selectFrom("task_comments as c")
         .leftJoin("users as u", "u.id", "c.author_user_id")
         .selectAll("c")
         .select("u.name as author_name")
         .where("c.id", "=", commentId)
-        .executeTakeFirst()) ?? null) as TaskComment | null;
+        .executeTakeFirst();
+      return row ? taskCommentFromRow(row) : null;
     },
     updateComment: async (commentId, body, updatedAt) => {
       await sql()
@@ -107,13 +96,12 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
         .execute();
     },
     findTaskNotificationTarget: async (taskId) => {
-      return (
-        (await sql()
-          .db.selectFrom("tasks")
-          .select(["project_id", "title"])
-          .where("id", "=", taskId)
-          .executeTakeFirst()) ?? null
-      );
+      const row = await sql()
+        .db.selectFrom("tasks")
+        .select(["project_id", "title"])
+        .where("id", "=", taskId)
+        .executeTakeFirst();
+      return row ? { projectId: row.project_id, title: row.title } : null;
     },
   };
 }

@@ -163,7 +163,7 @@ export async function createTaskCommentFlowUseCase(
   ).catch((error: unknown) => ports.log.error(error));
   if (notificationTarget) {
     await notifyProjectUseCase(
-      notificationTarget.project_id,
+      notificationTarget.projectId,
       {
         title: "Task comment added",
         body: `${input.author.name} commented on ${notificationTarget.title}.`,
