@@ -1,1 +1,1 @@
-export { dependencyKey, useCreateDependency, useDependencies } from "./api/dependency-queries";
+export { useCreateDependency, useDependencies } from "./api/dependency-queries";

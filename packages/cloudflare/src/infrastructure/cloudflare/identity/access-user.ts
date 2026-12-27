@@ -42,7 +42,7 @@ const resolved = new WeakMap<Request, Promise<AccessUser>>();
 type Identity = { email: string; name: string | null; group: string | null };
 
 /** Who Cloudflare Access says made the request, or null. */
-export async function accessIdentity(request: Request, env: Env): Promise<Identity | null> {
+async function accessIdentity(request: Request, env: Env): Promise<Identity | null> {
   const token = request.headers.get("Cf-Access-Jwt-Assertion");
   const config = accessJwtConfig(env);
   if (config) return identityOf(await verifyAccessJwt(token, config));

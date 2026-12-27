@@ -1,5 +1,5 @@
 /** The six project colours of the design (see packages/ui styles.css), of like lightness. */
-export const projectColors = [
+const projectColors = [
   "var(--color-project-blue)",
   "var(--color-project-teal)",
   "var(--color-project-violet)",

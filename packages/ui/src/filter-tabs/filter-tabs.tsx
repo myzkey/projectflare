@@ -10,7 +10,7 @@ export type FilterTabItem<T extends string> = {
   description?: string;
 };
 
-export type FilterTabsProps<T extends string> = {
+type FilterTabsProps<T extends string> = {
   label: string;
   value: T;
   items: FilterTabItem<T>[];

@@ -4,7 +4,7 @@
  */
 import { isCommitSha } from "./release.ts";
 
-export const manifestVersion = 1;
+const manifestVersion = 1;
 
 export type InstanceManifest = {
   version: 1;
@@ -485,7 +485,7 @@ export function unsupportedBindings(releaseToml: string): string[] {
   return [...new Set(tables.filter((name) => !knownTables.has(name)))];
 }
 
-export const lockMinutes = 90;
+const lockMinutes = 90;
 
 /**
  * Takes the instance's operation lock for this run, in one call: free, expired or already this operation's. The

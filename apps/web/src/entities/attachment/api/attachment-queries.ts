@@ -5,7 +5,7 @@ import { type Attachment, api } from "@/shared/api";
 export type AttachmentOwner = { kind: "task" | "wiki"; id: string | null };
 
 const none: Attachment[] = [];
-export const attachmentKey = (owner: AttachmentOwner) => [owner.kind, owner.id, "attachments"] as const;
+const attachmentKey = (owner: AttachmentOwner) => [owner.kind, owner.id, "attachments"] as const;
 
 const list = (owner: AttachmentOwner) =>
   owner.kind === "task" ? api.taskAttachments(owner.id ?? "") : api.wikiAttachments(owner.id ?? "");

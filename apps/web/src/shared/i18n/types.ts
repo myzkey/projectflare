@@ -33,7 +33,7 @@ export type TranslationKey<T> = {
 }[keyof T & string];
 
 /** The (Japanese) text at a dotted key. */
-export type TranslationAt<T, Key extends string> = Key extends `${infer Head}.${infer Rest}`
+type TranslationAt<T, Key extends string> = Key extends `${infer Head}.${infer Rest}`
   ? Head extends keyof T
     ? TranslationAt<T[Head], Rest>
     : never

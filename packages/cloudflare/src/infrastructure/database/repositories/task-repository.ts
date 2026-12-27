@@ -323,7 +323,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
  * lazily); past it the tasks are counted. The caller tells that failure apart by counting (taskCount) and answers
  * `{ ok: false, reason: "limit" }`, so the domain error is raised by the use case.
  */
-export function numberedTaskInsert(
+function numberedTaskInsert(
   db: SqlDatabase["db"],
   dialect: SqlDatabase["dialect"],
   values: Omit<Insertable<Database["tasks"]>, "number">,

@@ -9,7 +9,7 @@ export function NavList({ children, label }: { children: ReactNode; label?: stri
   );
 }
 
-export type NavListItemProps = {
+type NavListItemProps = {
   title: string;
   description?: string;
   active?: boolean;

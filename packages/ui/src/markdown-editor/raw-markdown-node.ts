@@ -33,7 +33,7 @@ export function $createRawMarkdownNode(markdown: string) {
   return $applyNodeReplacement(new RawMarkdownNode(markdown));
 }
 
-export function $isRawMarkdownNode(node: LexicalNode | null | undefined): node is RawMarkdownNode {
+function $isRawMarkdownNode(node: LexicalNode | null | undefined): node is RawMarkdownNode {
   return node instanceof RawMarkdownNode;
 }
 

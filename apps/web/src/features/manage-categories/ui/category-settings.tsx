@@ -16,7 +16,7 @@ const errorKeys = [
 ] as const;
 
 /** The key of a failed category change's message (a known error code, or "failed"). */
-export function categoryErrorMessage(failure: unknown): `errors.${(typeof errorKeys)[number] | "failed"}` {
+function categoryErrorMessage(failure: unknown): `errors.${(typeof errorKeys)[number] | "failed"}` {
   const code = failure instanceof ApiError ? failure.code : "";
   return `errors.${(errorKeys as readonly string[]).includes(code) ? (code as (typeof errorKeys)[number]) : "failed"}`;
 }

@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve } from "node:path";
 import { parseSync, visitorKeys, type Node, type Expression, type Program } from "oxc-parser";
 import { pluralCategories, selectableLocales } from "../../apps/web/src/shared/i18n/locales.ts";
 
-export type Finding = {
+type Finding = {
   severity: "error" | "warning";
   code: string;
   file: string;

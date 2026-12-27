@@ -1,10 +1,4 @@
-import type { NotificationChannel } from "@projectflare/core/domain/notification";
-import type {
-  NotificationDelivery,
-  NotificationRepository,
-  NotificationUseCasePorts,
-  ProjectNotificationInput,
-} from "@projectflare/core/ports/notifications";
+import type { NotificationRepository, NotificationUseCasePorts } from "@projectflare/core/ports/notifications";
 import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createNotificationDelivery } from "../../cloudflare/notifications/delivery";
@@ -76,11 +70,5 @@ export function createD1NotificationRepository(env: Env): NotificationRepository
         .onConflict((oc) => oc.column("id").doNothing())
         .execute();
     },
-  };
-}
-
-export function createNoopNotificationDelivery(): NotificationDelivery {
-  return {
-    send: async (_channel: NotificationChannel, _input: ProjectNotificationInput) => {},
   };
 }

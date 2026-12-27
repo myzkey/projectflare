@@ -6,10 +6,10 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const backupFormat = "projectflare-backup";
-export const backupFormatVersion = 1;
+const backupFormat = "projectflare-backup";
+const backupFormatVersion = 1;
 
-export type BackupTableEntry = { name: string; count: number; columns: string[]; file: string; sha256: string };
+type BackupTableEntry = { name: string; count: number; columns: string[]; file: string; sha256: string };
 export type BackupFileEntry = { key: string; size: number; contentType: string | null; sha256: string; path: string };
 export type BackupManifest = {
   format: typeof backupFormat;

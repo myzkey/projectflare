@@ -182,7 +182,7 @@ export function createGitHubLinkedProjectRepository(env: Env): GitHubDeliveryPor
  * The organization of an integration's own webhook URL and the secret its deliveries are signed with; null when the
  * integration does not exist or has no secret, or the installation has no GITHUB_WEBHOOK_SECRET to derive it from.
  */
-export async function findGitHubWebhookTarget(
+async function findGitHubWebhookTarget(
   env: Env,
   integrationId: string,
 ): Promise<{ workspaceId: string; secret: string } | null> {

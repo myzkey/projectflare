@@ -27,7 +27,7 @@ export type MarkdownToolbarLabels = {
   linkPrompt: string;
 };
 
-export const defaultToolbarLabels: MarkdownToolbarLabels = {
+const defaultToolbarLabels: MarkdownToolbarLabels = {
   toolbar: "Markdown tools",
   heading: "Heading",
   bold: "Bold",

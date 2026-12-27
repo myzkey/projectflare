@@ -4,10 +4,7 @@ export { type ReportMarkdownText, reportMarkdown } from "./model/report-markdown
 export {
   dayKey,
   lastDay,
-  maxCustomDays,
   nextPeriod,
-  type ReportKind,
-  type ReportPeriod,
   reportKinds,
   reportPeriod,
   shiftedQuery,

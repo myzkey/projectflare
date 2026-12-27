@@ -13,7 +13,7 @@ export type OutboxRow = {
 };
 
 /** One row per change: named after its first event, so the change's code can find it after the batch. */
-export const taskOutboxId = (events: TaskEvent[]) => (events.length ? `obx_${events[0].id}` : null);
+const taskOutboxId = (events: TaskEvent[]) => (events.length ? `obx_${events[0].id}` : null);
 
 /** The outbox row of a task change, for the same batch as the change and its history: none without events. */
 export function insertTaskOutbox(db: SqlDatabase["db"], events: TaskEvent[]) {
@@ -34,10 +34,10 @@ export function insertTaskOutbox(db: SqlDatabase["db"], events: TaskEvent[]) {
 }
 
 /** How long a worker holds a row it is working on before another may take it. */
-export const outboxLeaseMs = 15 * 60 * 1000;
+const outboxLeaseMs = 15 * 60 * 1000;
 
 /** The wait before a row that could not be sent or handled is tried again: longer with each attempt, at most a day. */
-export const outboxBackoffMs = (attempts: number) => Math.min(60_000 * 2 ** Math.max(attempts - 1, 0), 86_400_000);
+const outboxBackoffMs = (attempts: number) => Math.min(60_000 * 2 ** Math.max(attempts - 1, 0), 86_400_000);
 
 export function createOutboxRepository(env: Env) {
   const db = () => database(env).db;

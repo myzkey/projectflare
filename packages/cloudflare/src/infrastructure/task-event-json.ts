@@ -7,7 +7,7 @@ import type { TaskEvent } from "@projectflare/core/domain/task-history";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 
 /** An event as JSON where it is kept with a change's follow-up work: the names it has always been sent with. */
-export type TaskEventJson = {
+type TaskEventJson = {
   id: string;
   task_id: string;
   project_id: string;
@@ -23,7 +23,7 @@ export type TaskEventJson = {
   root_operation_id?: string;
 };
 
-export function taskEventToJson(event: TaskEvent): TaskEventJson {
+function taskEventToJson(event: TaskEvent): TaskEventJson {
   return {
     id: event.id,
     task_id: event.taskId,
@@ -41,7 +41,7 @@ export function taskEventToJson(event: TaskEvent): TaskEventJson {
   };
 }
 
-export function taskEventFromJson(json: TaskEventJson): TaskEvent {
+function taskEventFromJson(json: TaskEventJson): TaskEvent {
   return {
     id: json.id,
     taskId: json.task_id,

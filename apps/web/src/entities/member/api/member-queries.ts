@@ -10,7 +10,7 @@ function useReportError() {
 }
 
 const workspaceKey = (workspaceId: string | null) => ["workspaces", workspaceId] as const;
-export const memberKeys = {
+const memberKeys = {
   workspace: (workspaceId: string | null) => [...workspaceKey(workspaceId), "members"] as const,
   invitations: (workspaceId: string | null) => [...workspaceKey(workspaceId), "invitations"] as const,
   project: (projectId: string | null) => ["projects", projectId, "members"] as const,

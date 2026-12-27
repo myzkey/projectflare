@@ -5,7 +5,7 @@ import { createD1AuditLog } from "./audit-log-repository";
 import { systemClock } from "../../clock";
 
 /** The first-run columns of workspaces and workspace_members (migrations/0014_onboarding.sql). */
-export function createOnboardingRepository(env: Env): OnboardingRepository {
+function createOnboardingRepository(env: Env): OnboardingRepository {
   const db = () => database(env).db;
   const count = (row: { count: number | string | bigint } | undefined) => Number(row?.count ?? 0);
 

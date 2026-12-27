@@ -118,7 +118,7 @@ export function importRows(records: { line: number; cells: string[] }[], mapping
  * The cell without the ' that the export (`csvCell`) puts before a value a spreadsheet would read as a formula, so a
  * project's own tasks.csv imports back as it was. Only a ' followed by =, +, -, @, a tab or a carriage return.
  */
-export function withoutFormulaGuard(cell: string) {
+function withoutFormulaGuard(cell: string) {
   return /^'[=+\-@\t\r]/.test(cell) ? cell.slice(1) : cell;
 }
 
@@ -133,7 +133,8 @@ export function localIssues(row: TaskImportRow, cellCount: number, headerCount: 
   return issues;
 }
 
-export const { fileRows: maxFileRows, requestRows: chunkSize } = taskImportLimits;
+export const maxFileRows = taskImportLimits.fileRows;
+const chunkSize = taskImportLimits.requestRows;
 
 /** The rows in chunks of the size one request takes, in order. */
 export function chunks<T>(items: T[], size = chunkSize): T[][] {

@@ -1,5 +1,4 @@
 export {
-  inboxKey,
   useInbox,
   useMarkAllNotificationsRead,
   useMarkNotificationRead,

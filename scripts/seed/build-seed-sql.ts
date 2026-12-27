@@ -14,7 +14,7 @@ import { defaultTaskStatuses } from "../../packages/core/src/domain/task.ts";
  * The ids earlier versions of the Worker gave users. Seeded people keep them; signing in finds a user by email, so a
  * signed-in Access email maps to the seeded user whatever its id.
  */
-export function stableId(prefix: string, value: string): string {
+function stableId(prefix: string, value: string): string {
   let hash = 0;
   for (let index = 0; index < value.length; index += 1) {
     hash = Math.imul(31, hash) + value.charCodeAt(index);
@@ -445,7 +445,7 @@ const flow = ["todo", "in_progress", "review", "done"] as const;
  * The status changes that brought a seed task from "todo" to its status, oldest first, in days before today:
  * spread over the 20 days since it was created, finishing on its due date when that has passed.
  */
-export function statusPath(task: Pick<SeedTask, "status" | "start" | "due">): { status: string; daysAgo: number }[] {
+function statusPath(task: Pick<SeedTask, "status" | "start" | "due">): { status: string; daysAgo: number }[] {
   const steps = flow.slice(1, flow.indexOf(task.status) + 1);
   if (!steps.length) return [];
   const first = Math.min(19, Math.max(2, -(task.start ?? -12)));

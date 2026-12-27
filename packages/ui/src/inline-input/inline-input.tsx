@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 
-export type InlineInputProps = Omit<ComponentProps<"input">, "className" | "style" | "aria-label" | "size"> & {
+type InlineInputProps = Omit<ComponentProps<"input">, "className" | "style" | "aria-label" | "size"> & {
   label: string;
 };
 

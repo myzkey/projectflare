@@ -1,5 +1,5 @@
 /** Some browsers accept a locale but silently format it in the OS language instead. */
-export function needsIntlSupport(locale: string): boolean {
+function needsIntlSupport(locale: string): boolean {
   const language = locale === "pseudo" ? "en" : locale;
   return (
     Intl.DateTimeFormat.supportedLocalesOf(language).length === 0 ||

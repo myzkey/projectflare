@@ -25,7 +25,7 @@ export function isCommitSha(value: unknown): value is string {
   return typeof value === "string" && /^[0-9a-f]{40}$/.test(value);
 }
 
-export function isReleaseTag(value: unknown): value is string {
+function isReleaseTag(value: unknown): value is string {
   return typeof value === "string" && /^v?\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(value) && value.length <= 64;
 }
 

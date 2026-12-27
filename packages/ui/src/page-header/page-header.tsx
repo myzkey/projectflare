@@ -3,7 +3,7 @@ import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useId, useR
 import { cn } from "../lib/cn";
 import { Sheet } from "../sheet/sheet";
 
-export type PageHeaderProps = {
+type PageHeaderProps = {
   title: string;
   /** Shown before the title, e.g. an <Avatar>. */
   leading?: ReactNode;

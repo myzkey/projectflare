@@ -4,7 +4,7 @@ import { api, type Milestone } from "@/shared/api";
 
 const none: Milestone[] = [];
 
-export const milestonesKey = (projectId: string | null) => [...projectKey(projectId), "milestones"] as const;
+const milestonesKey = (projectId: string | null) => [...projectKey(projectId), "milestones"] as const;
 
 /** The project's milestones, by due date (undated last), with how many of their tasks are done. */
 export function useMilestones(projectId: string | null) {

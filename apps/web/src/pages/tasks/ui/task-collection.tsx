@@ -63,10 +63,10 @@ import { TaskList } from "@/widgets/task-list";
 import { taskListNs } from "../i18n";
 import { TaskCalendar } from "./task-calendar";
 
-export const taskPageSize = 50;
+const taskPageSize = 50;
 
 /** The task open in the panel beside the list or board, kept in the URL (?task=). */
-export function useOpenTask() {
+function useOpenTask() {
   return useQueryState("task", parseAsString.withOptions({ history: "push" }));
 }
 

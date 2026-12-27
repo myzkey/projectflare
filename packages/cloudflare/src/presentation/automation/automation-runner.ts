@@ -11,7 +11,7 @@ import {
   retryAutomationRunUseCase,
   runOverdueAutomationsUseCase,
 } from "@projectflare/core/application/usecases/manage-automations";
-import { overdueScanLimits, stalledRunLimits } from "@projectflare/core/domain/automation";
+import { stalledRunLimits } from "@projectflare/core/domain/automation";
 import type { AutomationDispatch } from "@projectflare/core/ports/automation";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { createD1AutomationRepository } from "../../infrastructure/adapters";
@@ -24,7 +24,7 @@ import type { Env } from "../../infrastructure/cloudflare/env";
 import { automationPorts } from "./task-flow";
 
 /** Evaluates the rules for one trigger. Throws if an action failed, so the queue retries the message. */
-export async function evaluateAutomations(env: Env, message: AutomationQueueMessage) {
+async function evaluateAutomations(env: Env, message: AutomationQueueMessage) {
   await evaluateAutomationsUseCase(message, automationPorts(env));
 }
 
@@ -81,7 +81,7 @@ export { stalledRunLimits };
  * How long, without a queue, one cron step that evaluates rules inline (stalled runs, overdue tasks) keeps starting
  * new evaluations: past it, the rest waits for the next pass and the cron goes on.
  */
-export const inlineCronBudgetMs = 3 * 60 * 1000;
+const inlineCronBudgetMs = 3 * 60 * 1000;
 
 /**
  * Cron: sends again the messages of runs whose worker stopped (running, lease run out), for their rule only. Runs
@@ -98,9 +98,6 @@ export async function resumeStalledAutomations(env: Env, now = new Date(), budge
 export async function deleteOldAutomationBudgets(env: Env, now = new Date()) {
   await deleteOldAutomationBudgetsUseCase({ now }, createD1AutomationRepository(env));
 }
-
-/** The overdue scan's limits per pass (core). */
-export { overdueScanLimits };
 
 /**
  * Cron: evaluates overdue rules for open tasks past their due date (core `overdueTaskCriteria`), each once per due

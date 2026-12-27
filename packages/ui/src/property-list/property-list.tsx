@@ -51,7 +51,7 @@ export function PropertyList({ label, items, moreLabel }: PropertyListProps) {
   );
 }
 
-export type PropertyInputProps = Omit<ComponentProps<"input">, "className" | "style" | "aria-label" | "size"> & {
+type PropertyInputProps = Omit<ComponentProps<"input">, "className" | "style" | "aria-label" | "size"> & {
   label: string;
 };
 

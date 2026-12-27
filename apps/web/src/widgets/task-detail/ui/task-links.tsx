@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { Task } from "@/shared/api";
 
 /** "owner/repo#12" for a GitHub issue or pull request URL; the URL itself for anything else. */
-export function githubLinkLabel(url: string) {
+function githubLinkLabel(url: string) {
   const match = /^https?:\/\/github\.com\/([^/]+\/[^/]+)\/(issues|pull)\/(\d+)/.exec(url);
   if (!match) return { label: url, pull: false };
   return { label: `${match[1]}#${match[3]}`, pull: match[2] === "pull" };

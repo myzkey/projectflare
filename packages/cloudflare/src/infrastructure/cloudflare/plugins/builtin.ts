@@ -11,9 +11,9 @@ import { demoPlugin, taskAuditPlugin } from "@projectflare/plugins";
 import { database, sqlNow } from "../../database/database";
 import type { Env } from "../env";
 
-export const builtInPlugins: ProjectFlarePlugin[] = [demoPlugin, taskAuditPlugin];
+const builtInPlugins: ProjectFlarePlugin[] = [demoPlugin, taskAuditPlugin];
 
-export const builtInPluginCatalog: PluginDescriptor[] = builtInPlugins.map((plugin) => {
+const builtInPluginCatalog: PluginDescriptor[] = builtInPlugins.map((plugin) => {
   validatePluginDescriptor(plugin);
   return plugin;
 });

@@ -6,7 +6,7 @@ import type { Env } from "../../cloudflare/env";
 type ReceivedMessage = { id: string; body: unknown; attempts: number };
 
 /** What a message is about, to find it again: its type and the id it acts on. */
-export function queueMessageTarget(body: unknown): { type: string | null; targetId: string | null } {
+function queueMessageTarget(body: unknown): { type: string | null; targetId: string | null } {
   const message = (body ?? {}) as Partial<ProjectFlareQueueMessage> & Record<string, unknown>;
   const type = typeof message.type === "string" ? message.type : null;
   const pick = (...keys: string[]) => {

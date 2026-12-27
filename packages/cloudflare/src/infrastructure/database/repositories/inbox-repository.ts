@@ -25,7 +25,7 @@ export function createInboxFollowUpPorts(env: Env) {
 }
 
 /** Whether a notification with this id was made (one made under a fixed id is made once). */
-export async function inboxNotificationExists(env: Env, id: string): Promise<boolean> {
+async function inboxNotificationExists(env: Env, id: string): Promise<boolean> {
   const row = await database(env)
     .db.selectFrom("inbox_notifications")
     .select("id")

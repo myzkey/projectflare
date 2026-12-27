@@ -18,7 +18,7 @@ export function dateOf(day: number) {
 
 export const dayWidth: Record<GanttScale, number> = { day: 36, week: 14, month: 4 };
 
-export function startOfUnit(day: number, scale: GanttScale) {
+function startOfUnit(day: number, scale: GanttScale) {
   const date = dateOf(day);
   if (scale === "week") return day - ((date.getUTCDay() + 6) % 7); // Monday
   if (scale === "month") return Math.floor(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1) / msPerDay);
@@ -58,7 +58,7 @@ export function fitScale(days: number[], today: number, width: number): GanttSca
   );
 }
 
-export type HeaderSegment = {
+type HeaderSegment = {
   key: string;
   label: string;
   /** A shorter label for a segment too narrow for `label`. */

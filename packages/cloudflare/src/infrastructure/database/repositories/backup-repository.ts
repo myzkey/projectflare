@@ -9,8 +9,8 @@ import { database, type Database } from "../database";
 import { tableColumns } from "../schema";
 import { latestMigration } from "../schema-status";
 
-export const backupFormat = "projectflare-backup";
-export const backupFormatVersion = 1;
+const backupFormat = "projectflare-backup";
+const backupFormatVersion = 1;
 
 type TableName = keyof Database;
 type BackupTable = {
@@ -146,7 +146,7 @@ export function createBackupRepository(env: Env) {
 }
 
 /** What the instance holds now: the counts a backup is checked against. */
-export async function backupManifest(env: Env) {
+async function backupManifest(env: Env) {
   const tables = [];
   for (const table of backupTables) {
     tables.push({ name: table.name, count: await countRows(env, table.name), columns: [...tableColumns[table.name]] });
@@ -168,10 +168,10 @@ export async function backupManifest(env: Env) {
   };
 }
 
-export const backupPageSize = 500;
+const backupPageSize = 500;
 
 /** One page of a table, in key order, with credentials cleared. */
-export async function backupRows(env: Env, name: string, offset: number) {
+async function backupRows(env: Env, name: string, offset: number) {
   const table = tableOf(name);
   const { db } = database(env);
   let query = db.selectFrom(table.name).selectAll();
@@ -189,7 +189,7 @@ export async function backupRows(env: Env, name: string, offset: number) {
 }
 
 /** One page of the bucket's objects (keys and sizes). */
-export async function backupFiles(env: Env, cursor: string | undefined) {
+async function backupFiles(env: Env, cursor: string | undefined) {
   if (!env.FILES) return { files: [], next: null };
   const page = await env.FILES.list({ cursor, limit: 500, include: ["httpMetadata"] } as R2ListOptions);
   return {
@@ -271,7 +271,7 @@ const restoreIdPattern = /^[A-Za-z0-9_-]{8,64}$/;
  * Starts a restore into an empty (unused) instance, or resumes the one with this id. Anything else (an instance
  * someone used, another restore) is refused before a row is written.
  */
-export async function beginRestore(env: Env, id: unknown, manifestValue: unknown) {
+async function beginRestore(env: Env, id: unknown, manifestValue: unknown) {
   if (typeof id !== "string" || !restoreIdPattern.test(id)) throw new ApplicationError("invalid_restore_id", 400);
   const manifest = checkManifest(manifestValue);
   const existing = await restoreRun(env, id);
@@ -325,7 +325,7 @@ function checkRows(table: BackupTable, rows: unknown) {
 }
 
 /** Adds a page of rows; a row already there is left as it is, so sending a page again changes nothing. */
-export async function restoreRows(env: Env, id: unknown, name: string, rows: unknown) {
+async function restoreRows(env: Env, id: unknown, name: string, rows: unknown) {
   await requireRestore(env, id);
   const table = tableOf(name);
   const { db, batch } = database(env);
@@ -347,7 +347,7 @@ export async function restoreRows(env: Env, id: unknown, name: string, rows: unk
 }
 
 /** Sets the columns that point into the same table, once all of its rows are in. */
-export async function restoreLinks(env: Env, id: unknown, name: string, rows: unknown) {
+async function restoreLinks(env: Env, id: unknown, name: string, rows: unknown) {
   await requireRestore(env, id);
   const table = tableOf(name);
   if (!table.links?.length) return { table: name, linked: 0 };
@@ -364,7 +364,7 @@ export async function restoreLinks(env: Env, id: unknown, name: string, rows: un
 }
 
 /** Stores one file of the backup (again, if it was stored before). */
-export async function restoreFile(env: Env, id: unknown, key: string | null, request: Request) {
+async function restoreFile(env: Env, id: unknown, key: string | null, request: Request) {
   await requireRestore(env, id);
   if (!env.FILES) throw new ApplicationError("files_not_configured", 503);
   if (!key || key.length > 1024 || ownObject(key)) throw new ApplicationError("invalid_backup_file", 400);
@@ -374,7 +374,7 @@ export async function restoreFile(env: Env, id: unknown, key: string | null, req
 }
 
 /** Compares what was restored with the backup's manifest, and closes the restore when everything is there. */
-export async function finishRestore(env: Env, id: unknown) {
+async function finishRestore(env: Env, id: unknown) {
   const run = await requireRestore(env, id);
   const manifest = JSON.parse(run.manifest_json) as BackupManifest;
   const differences: { name: string; expected: number; restored: number }[] = [];

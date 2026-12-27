@@ -68,7 +68,7 @@ const toneClass = {
   info: "bg-doing-bg text-doing",
 } as const;
 
-export type ActivityChangeProps = {
+type ActivityChangeProps = {
   icon: ReactNode;
   tone?: keyof typeof toneClass;
   /** Who made the change. */

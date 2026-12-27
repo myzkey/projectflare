@@ -32,7 +32,7 @@ import { overviewNs } from "../i18n";
 import { daysUntil, type MemberLoad, type MilestoneProgress } from "../model/overview-figures";
 
 /** A due date as "Dec 24 (3 days left)", "Dec 24 (today)" or just the date once it has passed. */
-export function useDueLabel(today: string) {
+function useDueLabel(today: string) {
   const { t, locale } = useAppTranslation(overviewNs);
   return (date: string) => {
     const days = daysUntil(date, today);

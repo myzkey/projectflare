@@ -10,7 +10,7 @@ export function CommentThread({ label, children }: { label: string; children: Re
   );
 }
 
-export type CommentItemProps = {
+type CommentItemProps = {
   author: string;
   /** When, already formatted. */
   time?: string;

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type NavLayoutProps = {
+type NavLayoutProps = {
   nav: ReactNode;
   children: ReactNode;
 };

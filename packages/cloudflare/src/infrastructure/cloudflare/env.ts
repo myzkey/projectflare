@@ -89,7 +89,7 @@ export type Env = {
 
 type EmailAddress = string | { email: string; name?: string };
 
-export type EmailSendMessage = {
+type EmailSendMessage = {
   to: EmailAddress | EmailAddress[];
   from: EmailAddress;
   subject: string;

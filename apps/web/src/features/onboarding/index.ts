@@ -2,7 +2,6 @@ export {
   onboardingKey,
   useCompleteOnboarding,
   useDismissChecklist,
-  useMarkWelcomed,
   useOnboarding,
   useRemoveSampleProject,
 } from "./api/onboarding-queries";
