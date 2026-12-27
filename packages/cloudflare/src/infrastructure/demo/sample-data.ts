@@ -52,8 +52,8 @@ export function demoTasks(): Task[] {
     const status = statuses.find((candidate) => candidate.id === task.status);
     return {
       ...task,
-      statusIsDone: status ? Boolean(status.is_done) : null,
-      statusIsArchived: status ? Boolean(status.is_archived) : null,
+      statusIsDone: status ? status.isDone : null,
+      statusIsArchived: status ? status.isArchived : null,
       number: index + 1,
       taskKey: `CNM-${index + 1}`,
     };
@@ -157,12 +157,12 @@ export function demoComments(taskId: string): TaskComment[] {
   return [
     {
       id: "comment_demo",
-      task_id: taskId,
-      author_user_id: "usr_demo",
-      author_name: "ProjectFlare",
+      taskId,
+      authorUserId: "usr_demo",
+      authorName: "ProjectFlare",
       body: "Phase 1 should make task updates and comments usable from the first screen.",
-      created_at: now,
-      updated_at: now,
+      createdAt: now,
+      updatedAt: now,
     },
   ];
 }
@@ -171,18 +171,18 @@ export function demoDependencies(): TaskDependency[] {
   const now = new Date().toISOString();
   return [
     {
-      task_id: "tsk_ui",
-      depends_on_task_id: "tsk_schema",
-      task_title: "Build project command center",
-      depends_on_title: "Design D1 schema",
-      created_at: now,
+      taskId: "tsk_ui",
+      dependsOnTaskId: "tsk_schema",
+      taskTitle: "Build project command center",
+      dependsOnTitle: "Design D1 schema",
+      createdAt: now,
     },
     {
-      task_id: "tsk_webhooks",
-      depends_on_task_id: "tsk_schema",
-      task_title: "Accept generic webhook tasks",
-      depends_on_title: "Design D1 schema",
-      created_at: now,
+      taskId: "tsk_webhooks",
+      dependsOnTaskId: "tsk_schema",
+      taskTitle: "Accept generic webhook tasks",
+      dependsOnTitle: "Design D1 schema",
+      createdAt: now,
     },
   ];
 }

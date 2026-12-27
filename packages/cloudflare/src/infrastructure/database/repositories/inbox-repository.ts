@@ -43,14 +43,20 @@ export function createD1InboxRepository(env: Env): InboxRepository {
 
   return {
     findTask: async (taskId) => {
-      return (
-        (await db()
-          .selectFrom("tasks as t")
-          .innerJoin("projects as p", "p.id", "t.project_id")
-          .select(["t.id as task_id", "t.project_id", "p.workspace_id", "t.assignee_user_id"])
-          .where("t.id", "=", taskId)
-          .executeTakeFirst()) ?? null
-      );
+      const row = await db()
+        .selectFrom("tasks as t")
+        .innerJoin("projects as p", "p.id", "t.project_id")
+        .select(["t.id", "t.project_id", "p.workspace_id", "t.assignee_user_id"])
+        .where("t.id", "=", taskId)
+        .executeTakeFirst();
+      return row
+        ? {
+            taskId: row.id,
+            projectId: row.project_id,
+            workspaceId: row.workspace_id,
+            assigneeUserId: row.assignee_user_id,
+          }
+        : null;
     },
     listAudience: async (projectId) => {
       // Who can see the project is the domain's rule: organization admins, and members with a project role.

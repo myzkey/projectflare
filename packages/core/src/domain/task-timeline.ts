@@ -20,7 +20,7 @@ export function timelineTime(value: string) {
  */
 export function mergeTaskTimeline(comments: TaskComment[], events: TaskEvent[], limit: number): TaskTimelineItem[] {
   const items: TaskTimelineItem[] = [
-    ...comments.map((comment) => ({ kind: "comment" as const, at: timelineTime(comment.created_at), comment })),
+    ...comments.map((comment) => ({ kind: "comment" as const, at: timelineTime(comment.createdAt), comment })),
     ...events.map((event) => ({ kind: "event" as const, at: timelineTime(event.occurred_at), event })),
   ];
   // To the second: comments are stored to the second, so one written just after a change may read as earlier.

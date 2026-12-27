@@ -7,23 +7,25 @@ export type TaskPriority = "low" | "medium" | "high" | "urgent";
 /** Every priority, lowest first. */
 export const taskPriorities = ["low", "medium", "high", "urgent"] as const satisfies readonly TaskPriority[];
 
+/**
+ * A status as the project defines it (a column of its board): plain values and real booleans, independent of how a
+ * database stores it (the repositories map their rows to it) or how HTTP and MCP show it (a presenter gives today's
+ * JSON). `isDone`: a task in it is finished; `isArchived`: a task in it is put away.
+ */
 export type TaskStatusDefinition = {
   id: string;
-  project_id: string;
+  projectId: string;
   name: string;
   color: string;
   position: number;
-  is_done: number;
-  is_archived: number;
-  created_at: string;
-  updated_at: string;
+  isDone: boolean;
+  isArchived: boolean;
+  createdAt: string;
+  updatedAt: string;
 };
 
 /** A status a new project starts with: its id within the project, how it shows, its place and what it means. */
-export type NewTaskStatus = Pick<
-  TaskStatusDefinition,
-  "id" | "name" | "color" | "position" | "is_done" | "is_archived"
->;
+export type NewTaskStatus = Pick<TaskStatusDefinition, "id" | "name" | "color" | "position" | "isDone" | "isArchived">;
 
 /**
  * The statuses every new project starts with, in board order: three open ones, Done (finishes a task) and Archived
@@ -31,16 +33,16 @@ export type NewTaskStatus = Pick<
  */
 export function defaultTaskStatuses(): NewTaskStatus[] {
   return [
-    { id: "todo", name: "Todo", color: "#64748b", position: 1, is_done: 0, is_archived: 0 },
-    { id: "in_progress", name: "In Progress", color: "#2563eb", position: 2, is_done: 0, is_archived: 0 },
-    { id: "review", name: "Review", color: "#d97706", position: 3, is_done: 0, is_archived: 0 },
-    { id: "done", name: "Done", color: "#16a34a", position: 4, is_done: 1, is_archived: 0 },
-    { id: "archived", name: "Archived", color: "#6b7280", position: 5, is_done: 0, is_archived: 1 },
+    { id: "todo", name: "Todo", color: "#64748b", position: 1, isDone: false, isArchived: false },
+    { id: "in_progress", name: "In Progress", color: "#2563eb", position: 2, isDone: false, isArchived: false },
+    { id: "review", name: "Review", color: "#d97706", position: 3, isDone: false, isArchived: false },
+    { id: "done", name: "Done", color: "#16a34a", position: 4, isDone: true, isArchived: false },
+    { id: "archived", name: "Archived", color: "#6b7280", position: 5, isDone: false, isArchived: true },
   ];
 }
 
-/** What makes a status finish or put away a task: 0/1 as stored, or booleans. */
-export type TaskStatusFlags = { is_done: number | boolean; is_archived: number | boolean };
+/** What makes a status finish or put away a task. */
+export type TaskStatusFlags = { isDone: boolean; isArchived: boolean };
 
 /**
  * Whether a task is open: the one definition of "open task" every list, count and scan uses (my tasks, the
@@ -52,7 +54,7 @@ export type TaskStatusFlags = { is_done: number | boolean; is_archived: number |
  * (project, id) with a LEFT JOIN, and `status IS NULL OR (is_done = 0 AND is_archived = 0)`.
  */
 export function isOpenTask(status: TaskStatusFlags | null | undefined): boolean {
-  return !status || (!Number(status.is_done) && !Number(status.is_archived));
+  return !status || (!status.isDone && !status.isArchived);
 }
 
 /** `isOpenTask` for a task given the project's statuses (a status not among them is no longer defined). */

@@ -280,7 +280,7 @@ export async function importTasksUseCase(
     automationDepth: 0,
   };
   const now = ports.clock.now();
-  const doneStatuses = new Set(statuses.filter((status) => status.is_done).map((status) => status.id));
+  const doneStatuses = new Set(statuses.filter((status) => status.isDone).map((status) => status.id));
   const items: { task: Task; events: TaskEvent[]; result: TaskImportRowResult }[] = [];
   for (const item of checked) {
     if (!item.values) continue;

@@ -94,12 +94,13 @@ Task management:
 
 ```txt
 packages/cloudflare/src/presentation/http/worker.ts
-  -> packages/cloudflare/src/presentation/task-presenter.ts   (Task -> the JSON clients read)
+  -> packages/cloudflare/src/presentation/task-presenter.ts   (Task, its statuses -> the JSON clients read)
   -> packages/core/src/application/usecases/manage-tasks.ts
     -> packages/core/src/domain/task.ts                       (the Task entity)
     -> packages/core/src/ports/tasks.ts
       <- packages/cloudflare/src/infrastructure/database/repositories/task-repository.ts
         -> .../repositories/task-mapper.ts                      (rows <-> Task, D1 and PostgreSQL)
+        -> .../repositories/task-status-mapper.ts               (rows <-> TaskStatusDefinition)
 ```
 
 - The `Task` entity is the domain's: camelCase fields, real booleans for its status's flags, dates as
@@ -109,7 +110,18 @@ packages/cloudflare/src/presentation/http/worker.ts
   every key, as for every answer). History events, automation conditions and notification templates keep their
   stored field names (`due_on`, `assignee_user_id`, ...): `taskFieldKeys` maps them to the entity's properties.
   `test/backend-imports.test.ts` checks that the task aggregate in core imports nothing from outside core and names
-  no field after a column. The task's statuses, comments, dependencies and history events are still row-shaped.
+  no field after a column.
+- The rest of the aggregate follows the same pattern. A project's statuses (`TaskStatusDefinition`: `isDone` and
+  `isArchived` as booleans; `NewTaskStatus`, `TaskStatusFlags`, `TaskStatusUpdatePatch`, the metrics' `MetricsStatus`)
+  are mapped by `task-status-mapper.ts` (flags as 0/1 columns) and shown by `presentTaskStatus` in
+  `task-presenter.ts` (`GET/POST/PATCH /api/projects/:projectId/statuses` and MCP `projectflare.projects.get` send
+  `is_done` / `is_archived` as 0/1, as before). A task's comments and dependencies (`TaskComment`, `TaskDependency`)
+  are mapped by `task-collaboration-mapper.ts` and shown by `presentation/task-collaboration-presenter.ts` (comments,
+  dependencies and the timeline's comments, for REST and MCP). The overdue scan's `OverdueTask` is mapped by
+  `overdue-task-mapper.ts`, and the inbox's `InboxTaskContext` is read with the domain's names. The demo's sample
+  comments and dependencies are entities too.
+- Still row-shaped: the task's history events (`TaskEvent`, `StatusChange`) and the history read models built from
+  them (`MetricsTask`, `ReportTask` / `ProjectReport`), and the inbox's notifications.
 
 Task flows (creating, changing and commenting on tasks, and running automations):
 
@@ -477,7 +489,8 @@ shows it.
   "overdue" and "due soon" filters, the due-date colours, the overview's member load and its overdue list, the board,
   list and Gantt) calls core's `isOpenTaskIn` with the project's statuses. Lists of tasks from several projects
   (`entities/task/model/open-task.ts`, `isOpenTask`) read the status flags joined onto each task (`status_is_done`,
-  `status_is_archived`, both null when the status was deleted) and call core's `isOpenTask`: "my tasks" by due date
+  `status_is_archived`, both null when the status was deleted) and call core's `isOpenTask` (the API's 0/1 flags
+  given to core as booleans by `statusFlagsOf`): "my tasks" by due date
   (an archived task is in the "done" group, never overdue), the week's open tasks, the order by project, and the
   roadmap (a project's work left, "late", "at risk", its alert and its tasks' overdue flag). A roadmap project is
   "done" when it has a done task and no open one. Done counts and progress (done tasks out of all) still count done

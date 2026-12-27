@@ -2,7 +2,7 @@ import { ApplicationError } from "../../domain/errors";
 import { parseId } from "../../domain/values";
 import { parseCommentBody, type TaskComment, type TaskDependency } from "../../domain/task-collaboration";
 import type { Cursor } from "../../ports/pagination";
-import type { TaskCollaborationUseCasePorts } from "../../ports/task-collaboration";
+import type { TaskCollaborationUseCasePorts, TaskNotificationTarget } from "../../ports/task-collaboration";
 
 export async function listProjectDependenciesUseCase(
   projectId: string,
@@ -45,7 +45,7 @@ export async function createTaskDependencyUseCase(
   if (projectId) {
     const dependencies = await ports.collaboration.listProjectDependencies(projectId);
     const exists = dependencies.some(
-      (item) => item.task_id === input.taskId && item.depends_on_task_id === dependsOnTaskId,
+      (item) => item.taskId === input.taskId && item.dependsOnTaskId === dependsOnTaskId,
     );
     if (!exists && dependencies.length >= maxDependenciesPerProject) {
       throw new ApplicationError("dependency_limit_reached", 409, {
@@ -59,9 +59,9 @@ export async function createTaskDependencyUseCase(
   }
 
   const dependency: TaskDependency = {
-    task_id: input.taskId,
-    depends_on_task_id: dependsOnTaskId,
-    created_at: ports.clock.now(),
+    taskId: input.taskId,
+    dependsOnTaskId,
+    createdAt: ports.clock.now(),
   };
 
   await ports.collaboration.createDependency(dependency);
@@ -71,8 +71,8 @@ export async function createTaskDependencyUseCase(
 /** Whether `from` already depends on `target`, directly or through other tasks: a link back would close a loop. */
 function dependsOnTask(dependencies: TaskDependency[], from: string, target: string): boolean {
   const next = new Map<string, string[]>();
-  for (const { task_id, depends_on_task_id } of dependencies) {
-    next.set(task_id, [...(next.get(task_id) ?? []), depends_on_task_id]);
+  for (const { taskId, dependsOnTaskId } of dependencies) {
+    next.set(taskId, [...(next.get(taskId) ?? []), dependsOnTaskId]);
   }
   const seen = new Set<string>([from]);
   const queue = [from];
@@ -104,18 +104,18 @@ function normalizeCommentLimit(limit?: number | null) {
 export async function createTaskCommentUseCase(
   input: { taskId: string; authorUserId: string; authorName: string; body?: unknown },
   ports: TaskCollaborationUseCasePorts,
-): Promise<{ comment: TaskComment; notificationTarget: { project_id: string; title: string } | null }> {
+): Promise<{ comment: TaskComment; notificationTarget: TaskNotificationTarget | null }> {
   const body = parseCommentBody(input.body);
 
   const now = ports.clock.now();
   const comment: TaskComment = {
     id: ports.ids.create(),
-    task_id: input.taskId,
-    author_user_id: input.authorUserId,
-    author_name: input.authorName,
+    taskId: input.taskId,
+    authorUserId: input.authorUserId,
+    authorName: input.authorName,
     body,
-    created_at: now,
-    updated_at: now,
+    createdAt: now,
+    updatedAt: now,
   };
 
   await ports.collaboration.createComment(comment);
@@ -125,18 +125,18 @@ export async function createTaskCommentUseCase(
 
 /**
  * Changes a comment's text. Only its author may, and only on the task it was written on; it is marked edited by
- * `updated_at`. Mentions added by the edit are not notified again.
+ * `updatedAt`. Mentions added by the edit are not notified again.
  */
 export async function updateTaskCommentUseCase(
   input: { taskId: string; commentId: string; userId: string; body?: unknown },
   ports: TaskCollaborationUseCasePorts,
 ): Promise<TaskComment> {
   const comment = await ports.collaboration.findComment(input.commentId);
-  if (!comment || comment.task_id !== input.taskId) throw new ApplicationError("comment_not_found", 404);
-  if (comment.author_user_id !== input.userId) throw new ApplicationError("comment_not_yours", 403);
+  if (!comment || comment.taskId !== input.taskId) throw new ApplicationError("comment_not_found", 404);
+  if (comment.authorUserId !== input.userId) throw new ApplicationError("comment_not_yours", 403);
   const body = parseCommentBody(input.body);
   if (body === comment.body) return comment;
   const updatedAt = ports.clock.now();
   await ports.collaboration.updateComment(comment.id, body, updatedAt);
-  return { ...comment, body, updated_at: updatedAt };
+  return { ...comment, body, updatedAt };
 }

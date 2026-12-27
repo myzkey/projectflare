@@ -455,8 +455,8 @@ export const sampleTaskRepository = unstored<TaskRepository>({
 export const sampleTaskCollaborationRepository = unstored<TaskCollaborationRepository>({
   ...demoTaskCollaborationRepository,
   // Every sample dependency, whichever project is asked for.
-  listProjectDependencies: async () => demoDependencies().filter((dependency) => dependency.task_id.startsWith("tsk_")),
-  listTaskDependencies: async (taskId) => demoDependencies().filter((dependency) => dependency.task_id === taskId),
+  listProjectDependencies: async () => demoDependencies().filter((dependency) => dependency.taskId.startsWith("tsk_")),
+  listTaskDependencies: async (taskId) => demoDependencies().filter((dependency) => dependency.taskId === taskId),
   // The first page only: the samples have no older comments.
   listComments: async (taskId, { limit, before }) => (before ? [] : demoComments(taskId).slice(0, limit)),
 });

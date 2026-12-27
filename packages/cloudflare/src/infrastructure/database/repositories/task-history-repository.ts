@@ -7,6 +7,7 @@ import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1AutomationRepository } from "./automation-repository";
 import { createD1MemberRepository } from "./member-repository";
+import { metricsStatusFromRow } from "./task-status-mapper";
 
 type EventRow = Omit<TaskEvent, "old_value" | "new_value"> & {
   old_value_json: string | null;
@@ -112,11 +113,12 @@ export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
       return results.map((task) => ({ ...task, created_at: utc(task.created_at) }));
     },
     async listStatuses(projectId) {
-      return db()
+      const rows = await db()
         .selectFrom("task_statuses")
         .select(["id", "position", "is_done"])
         .where("project_id", "=", projectId)
         .execute();
+      return rows.map(metricsStatusFromRow);
     },
   };
 }

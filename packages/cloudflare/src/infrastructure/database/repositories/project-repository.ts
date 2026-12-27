@@ -5,6 +5,7 @@ import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createLimitPorts } from "./instance-settings-repository";
 import { systemClock } from "../../clock";
+import { newTaskStatusToRow } from "./task-status-mapper";
 
 /** The organization a project belongs to, or null when it does not exist (or nothing is stored). */
 export async function projectWorkspaceId(env: Env, projectId: string) {
@@ -109,17 +110,7 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
           }),
         ),
         ...statuses.map((status) =>
-          db.insertInto("task_statuses").values({
-            id: status.id,
-            project_id: project.id,
-            name: status.name,
-            color: status.color,
-            position: status.position,
-            is_done: status.is_done,
-            is_archived: status.is_archived,
-            created_at: sqlTimestamp(project.created_at),
-            updated_at: sqlTimestamp(project.created_at),
-          }),
+          db.insertInto("task_statuses").values(newTaskStatusToRow(status, project.id, project.created_at)),
         ),
       ]);
     },

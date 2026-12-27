@@ -87,9 +87,9 @@ export function statusForGitHub(
   state: GitHubState,
   current: TaskStatus | null,
 ): TaskStatus | undefined {
-  const active = statuses.filter((status) => !status.is_archived).sort((a, b) => a.position - b.position);
-  const open = active.filter((status) => !status.is_done);
-  if (state === "done") return active.find((status) => status.is_done)?.id;
+  const active = statuses.filter((status) => !status.isArchived).sort((a, b) => a.position - b.position);
+  const open = active.filter((status) => !status.isDone);
+  if (state === "done") return active.find((status) => status.isDone)?.id;
   if (state === "review" && open.some((status) => status.id === "review")) return "review";
   if (current && open.some((status) => status.id === current)) return current;
   return open[0]?.id;
@@ -146,7 +146,7 @@ async function syncGitHubIssue(
   let taskId: string;
   try {
     // Notified as any new task ("Task created"), once. A closed issue makes a finished task.
-    const done = Boolean(statuses.find((candidate) => candidate.id === status)?.is_done);
+    const done = Boolean(statuses.find((candidate) => candidate.id === status)?.isDone);
     taskId = await ports.tasks.createFromIssue({
       projectId,
       title,
@@ -268,7 +268,7 @@ async function syncGitHubPullRequest(
       if (link && isOlder(pullRequest.updated_at, link.pullRequestUpdatedAt)) continue;
       const statuses = await ports.statuses.list(projectId);
       // Review is for open work: a finished task stays finished.
-      if (state === "review" && statuses.find((candidate) => candidate.id === task.status)?.is_done) continue;
+      if (state === "review" && statuses.find((candidate) => candidate.id === task.status)?.isDone) continue;
       if (link && pullRequest.updated_at) {
         await ports.issueLinks.markApplied(projectId, issueUrl, "pull_request", pullRequest.updated_at);
       }

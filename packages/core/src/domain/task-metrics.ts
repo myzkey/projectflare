@@ -4,7 +4,8 @@
  */
 export type StatusChange = { task_id: string; from: string | null; to: string; at: string };
 export type MetricsTask = { id: string; status: string; created_at: string };
-export type MetricsStatus = { id: string; position: number; is_done: number | boolean };
+/** A status as the metrics need it: whether a task in it is finished. */
+export type MetricsStatus = { id: string; position: number; isDone: boolean };
 
 export type TaskFlow = {
   taskId: string;
@@ -27,7 +28,7 @@ const hours = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) 
 export const maxStatusChanges = 50_000;
 
 const doneStatuses = (statuses: MetricsStatus[]) =>
-  new Set(statuses.filter((status) => Boolean(status.is_done)).map((status) => status.id));
+  new Set(statuses.filter((status) => status.isDone).map((status) => status.id));
 
 export function taskFlow(task: MetricsTask, changes: StatusChange[], statuses: MetricsStatus[], now: string): TaskFlow {
   const own = changes.filter((change) => change.task_id === task.id);

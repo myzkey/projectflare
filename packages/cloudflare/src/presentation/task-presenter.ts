@@ -1,10 +1,11 @@
 /**
- * How HTTP and MCP show a task: core's Task entity as the JSON clients have always read (snake_case keys, a status's
- * flags as 0/1). The one place that knows this shape; the automation webhook body uses it too. MCP and webhooks send
+ * How HTTP and MCP show a task and its project's statuses: core's Task and TaskStatusDefinition entities as the JSON
+ * clients have always read (snake_case keys, a status's flags as 0/1). The one place that knows this shape; the
+ * automation webhook body uses it too. MCP and webhooks send
  * these keys as they are; HTTP's `json()` turns every key into camelCase on the way out, as it does for every answer.
  */
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import type { Task } from "@projectflare/core/domain/task";
+import type { Task, TaskStatusDefinition } from "@projectflare/core/domain/task";
 
 /** A task as JSON. A field the task does not carry (undefined: not read with it) is left out, as before. */
 export type TaskJson = {
@@ -108,4 +109,35 @@ export function withPresentedTask(error: unknown): unknown {
   const task = error.details?.task as Task | undefined;
   if (!task || typeof task !== "object" || !("projectId" in task)) return error;
   return new ApplicationError(error.code, error.status, { ...error.details, task: presentTask(task) });
+}
+
+/** A project's status as JSON: snake_case keys, its flags as 0/1, as clients have always read it. */
+export type TaskStatusJson = {
+  id: string;
+  project_id: string;
+  name: string;
+  color: string;
+  position: number;
+  is_done: 0 | 1;
+  is_archived: 0 | 1;
+  created_at: string;
+  updated_at: string;
+};
+
+export function presentTaskStatus(status: TaskStatusDefinition): TaskStatusJson {
+  return {
+    id: status.id,
+    project_id: status.projectId,
+    name: status.name,
+    color: status.color,
+    position: status.position,
+    is_done: status.isDone ? 1 : 0,
+    is_archived: status.isArchived ? 1 : 0,
+    created_at: status.createdAt,
+    updated_at: status.updatedAt,
+  };
+}
+
+export function presentTaskStatuses(statuses: TaskStatusDefinition[]): TaskStatusJson[] {
+  return statuses.map(presentTaskStatus);
 }

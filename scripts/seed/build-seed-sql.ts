@@ -494,7 +494,15 @@ export function buildSeedSql(today = new Date()): string {
       `UPDATE OR IGNORE projects SET key = ${sql(project.key)} WHERE id = ${sql(project.id)} AND key IN ('PRJL', upper(substr(replace(slug, '-', ''), 1, 4)));`,
     );
     for (const status of statuses) {
-      lines.push(insert("task_statuses", { ...status, project_id: project.id }));
+      const { isDone, isArchived, ...shown } = status;
+      lines.push(
+        insert("task_statuses", {
+          ...shown,
+          is_done: isDone ? 1 : 0,
+          is_archived: isArchived ? 1 : 0,
+          project_id: project.id,
+        }),
+      );
     }
     for (const [email, role] of Object.entries(project.members)) {
       lines.push(insert("project_members", { project_id: project.id, user_id: userId(email as Email), role }));

@@ -147,9 +147,9 @@ describe.each(testDialects)("what a project's task list costs, on %s", (dialect)
 
 describe("flow metrics over many tasks and changes", () => {
   const statuses = [
-    { id: "todo", position: 1, is_done: 0 },
-    { id: "doing", position: 2, is_done: 0 },
-    { id: "done", position: 3, is_done: 1 },
+    { id: "todo", position: 1, isDone: false },
+    { id: "doing", position: 2, isDone: false },
+    { id: "done", position: 3, isDone: true },
   ];
   const now = "2026-03-01T00:00:00.000Z";
   const at = (minutes: number) => new Date(Date.parse("2026-01-01T00:00:00.000Z") + minutes * 60_000).toISOString();
@@ -222,7 +222,7 @@ describe("flow metrics over many tasks and changes", () => {
         history,
         tasks: {
           listByProjectId: async () => [],
-          listStatuses: async () => statuses.map((status) => ({ ...status, is_archived: 0 })) as never,
+          listStatuses: async () => statuses.map((status) => ({ ...status, isArchived: false })) as never,
         },
       },
     );

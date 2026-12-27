@@ -132,14 +132,15 @@ export type TaskRepository = {
 /** What a task write did: written, or not, and why (nothing is written then). */
 export type TaskCreateResult = { ok: true } | { ok: false; reason: "limit" | "tree_moved" };
 
+/** The status fields an update writes (the use case's names: the repository maps them to its columns). */
 export type TaskStatusUpdatePatch = {
   name: Name;
   color: string;
   position: Position;
-  is_done: 0 | 1;
-  is_archived: 0 | 1;
+  isDone: boolean;
+  isArchived: boolean;
   /** The use case's clock time of the change. */
-  updated_at: string;
+  updatedAt: string;
 };
 
 export type TaskUseCasePorts = {

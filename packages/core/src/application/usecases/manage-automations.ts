@@ -110,9 +110,9 @@ export async function resumeStalledAutomationsUseCase(
 export function overdueMessage(task: OverdueTask): AutomationQueueMessage {
   return {
     type: "automation.evaluate",
-    projectId: task.project_id,
+    projectId: task.projectId,
     taskId: task.id,
-    trigger: { kind: "overdue", dueOn: task.due_on } satisfies AutomationTriggerInput,
+    trigger: { kind: "overdue", dueOn: task.dueOn } satisfies AutomationTriggerInput,
   };
 }
 

@@ -9,15 +9,15 @@ import { createTestDatabase, type TestDatabase, testDialects } from "./support/d
 /** One definition of an open task (core `isOpenTask`), kept by every query that lists or counts open tasks. */
 describe("isOpenTask", () => {
   it("is open unless the status is done or archived; a status no longer defined is open", () => {
-    expect(isOpenTask({ is_done: 0, is_archived: 0 })).toBe(true);
-    expect(isOpenTask({ is_done: 1, is_archived: 0 })).toBe(false);
-    expect(isOpenTask({ is_done: 0, is_archived: 1 })).toBe(false);
-    expect(isOpenTask({ is_done: false, is_archived: true })).toBe(false);
+    expect(isOpenTask({ isDone: false, isArchived: false })).toBe(true);
+    expect(isOpenTask({ isDone: true, isArchived: false })).toBe(false);
+    expect(isOpenTask({ isDone: false, isArchived: true })).toBe(false);
+    expect(isOpenTask({ isDone: true, isArchived: true })).toBe(false);
     expect(isOpenTask(null)).toBe(true);
     const statuses = [
-      { id: "todo", is_done: 0, is_archived: 0 },
-      { id: "done", is_done: 1, is_archived: 0 },
-      { id: "archived", is_done: 0, is_archived: 1 },
+      { id: "todo", isDone: false, isArchived: false },
+      { id: "done", isDone: true, isArchived: false },
+      { id: "archived", isDone: false, isArchived: true },
     ];
     expect(["todo", "done", "archived", "deleted"].map((status) => isOpenTaskIn({ status }, statuses))).toEqual([
       true,

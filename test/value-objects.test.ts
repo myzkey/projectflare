@@ -301,7 +301,7 @@ describe("the older checks delegate to the value objects", () => {
 });
 
 describe("task dependencies", () => {
-  const ports = (dependencies: { task_id: string; depends_on_task_id: string }[]) => {
+  const ports = (dependencies: { taskId: string; dependsOnTaskId: string }[]) => {
     const created: unknown[] = [];
     return {
       created,
@@ -311,7 +311,7 @@ describe("task dependencies", () => {
         collaboration: {
           findTaskProjectId: async () => "prj_a",
           listProjectDependencies: async () =>
-            dependencies.map((item) => ({ ...item, created_at: "2026-12-27T00:00:00.000Z" })),
+            dependencies.map((item) => ({ ...item, createdAt: "2026-12-27T00:00:00.000Z" })),
           createDependency: async (dependency: unknown) => void created.push(dependency),
         },
       } as unknown as Parameters<typeof createTaskDependencyUseCase>[1],
@@ -320,8 +320,8 @@ describe("task dependencies", () => {
 
   it("refuses a link that closes a loop, directly or through other tasks", async () => {
     const chain = ports([
-      { task_id: "a", depends_on_task_id: "b" },
-      { task_id: "b", depends_on_task_id: "c" },
+      { taskId: "a", dependsOnTaskId: "b" },
+      { taskId: "b", dependsOnTaskId: "c" },
     ]);
     await expect(createTaskDependencyUseCase({ taskId: "b", dependsOnTaskId: "a" }, chain.ports)).rejects.toMatchObject(
       { code: "dependency_cycle", status: 400 },
@@ -343,7 +343,7 @@ describe("task dependencies", () => {
     await expect(createTaskDependencyUseCase({ taskId: "a", dependsOnTaskId: " " }, empty.ports)).rejects.toMatchObject(
       { code: "depends_on_task_id_required" },
     );
-    const full = ports(Array.from({ length: 5_000 }, (_, i) => ({ task_id: `t${i}`, depends_on_task_id: `u${i}` })));
+    const full = ports(Array.from({ length: 5_000 }, (_, i) => ({ taskId: `t${i}`, dependsOnTaskId: `u${i}` })));
     await expect(createTaskDependencyUseCase({ taskId: "a", dependsOnTaskId: "b" }, full.ports)).rejects.toMatchObject({
       code: "dependency_limit_reached",
       status: 409,

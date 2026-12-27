@@ -104,7 +104,7 @@ describe("the sample tasks", () => {
     const statuses = defaultTaskStatuses();
     for (const task of demoTasks()) {
       expect(task.statusIsDone).not.toBeNull();
-      expect(isOpenTask({ is_done: task.statusIsDone ?? 0, is_archived: task.statusIsArchived ?? 0 })).toBe(
+      expect(isOpenTask({ isDone: task.statusIsDone ?? false, isArchived: task.statusIsArchived ?? false })).toBe(
         isOpenTaskIn(task, statuses),
       );
     }

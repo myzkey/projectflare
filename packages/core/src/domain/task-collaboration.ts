@@ -1,21 +1,32 @@
 import { invalid, parseText, type Text } from "./values";
 
+/**
+ * A comment on a task, as the domain sees it: plain values, independent of how a database stores it (the
+ * repositories map their rows to it) or how HTTP and MCP show it (a presenter gives today's JSON). It is marked edited
+ * by `updatedAt`.
+ */
 export type TaskComment = {
   id: string;
-  task_id: string;
-  author_user_id: string | null;
-  author_name?: string | null;
+  taskId: string;
+  /** Null when its author's account is gone (or for a comment synced from GitHub). */
+  authorUserId: string | null;
+  /** Read with the comment: its author's name (null when the account is gone). */
+  authorName?: string | null;
   body: string;
-  created_at: string;
-  updated_at: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Read with the comment: the GitHub comment it mirrors (null: written here). A comment just made leaves it out. */
+  externalId?: string | null;
 };
 
+/** A task that waits for another task of the same project (`dependsOnTaskId`). */
 export type TaskDependency = {
-  task_id: string;
-  depends_on_task_id: string;
-  task_title?: string;
-  depends_on_title?: string;
-  created_at: string;
+  taskId: string;
+  dependsOnTaskId: string;
+  /** Read with the dependency: the two tasks' titles. */
+  taskTitle?: string;
+  dependsOnTitle?: string;
+  createdAt: string;
 };
 
 /** The longest comment, in characters, however it is written (the app, the API, MCP, GitHub). */

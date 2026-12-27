@@ -4,10 +4,10 @@ import type { Clock } from "./clock";
 
 /** A task as the inbox needs it to decide who to notify. */
 export type InboxTaskContext = {
-  task_id: string;
-  project_id: string;
-  workspace_id: string;
-  assignee_user_id: string | null;
+  taskId: string;
+  projectId: string;
+  workspaceId: string;
+  assigneeUserId: string | null;
 };
 
 export type InboxRepository = {
