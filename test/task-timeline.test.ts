@@ -8,8 +8,8 @@ import { createTestDatabase, type TestDatabase, testDialects } from "./support/d
 
 const comment = (id: string, createdAt: string) =>
   ({ id, taskId: "tsk_a", authorUserId: null, body: id, createdAt, updatedAt: createdAt }) as TaskComment;
-const event = (id: string, occurred_at: string) =>
-  ({ id, task_id: "tsk_a", field: "status", operation_id: `op_${id}`, occurred_at }) as TaskEvent;
+const event = (id: string, occurredAt: string) =>
+  ({ id, taskId: "tsk_a", field: "status", operationId: `op_${id}`, occurredAt }) as TaskEvent;
 
 describe("task timeline", () => {
   it("reads SQL's CURRENT_TIMESTAMP as UTC, and leaves ISO times as they are", () => {

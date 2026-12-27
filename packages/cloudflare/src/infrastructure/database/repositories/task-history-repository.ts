@@ -1,4 +1,3 @@
-import type { TaskEvent } from "@projectflare/core/domain/task-history";
 import type { AutomationRuleRepository } from "@projectflare/core/ports/automation";
 import type { TaskHistoryRepository } from "@projectflare/core/ports/task-history";
 import { maxTasksPerProject } from "@projectflare/core/domain/task-input";
@@ -7,27 +6,14 @@ import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1AutomationRepository } from "./automation-repository";
 import { createD1MemberRepository } from "./member-repository";
+import {
+  metricsTaskFromRow,
+  statusChangeFromRow,
+  taskEventColumns,
+  taskEventFromRow,
+  type TaskEventRow,
+} from "./task-event-mapper";
 import { metricsStatusFromRow } from "./task-status-mapper";
-
-type EventRow = Omit<TaskEvent, "old_value" | "new_value"> & {
-  old_value_json: string | null;
-  new_value_json: string | null;
-  actor_name?: string | null;
-};
-
-const parse = (value: string | null) => {
-  try {
-    return value === null ? null : JSON.parse(value);
-  } catch {
-    return value;
-  }
-};
-
-/** A JSON value as SQLite's json_extract(value, '$') gives it: scalars unwrapped, objects and arrays as JSON text. */
-const jsonScalar = (value: string | null) => {
-  const parsed = parse(value);
-  return parsed !== null && typeof parsed === "object" ? JSON.stringify(parsed) : parsed;
-};
 
 export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
   const db = () => {
@@ -38,33 +24,15 @@ export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
       let query = db()
         .selectFrom("task_events as e")
         .leftJoin("users as u", "u.id", "e.actor_user_id")
-        .select([
-          "e.id",
-          "e.task_id",
-          "e.project_id",
-          "e.field",
-          "e.old_value_json",
-          "e.new_value_json",
-          "e.actor_user_id",
-          "e.actor_type",
-          "e.source",
-          "e.operation_id",
-          "e.automation_depth",
-          "e.occurred_at",
-          "u.name as actor_name",
-        ])
+        .select([...taskEventColumns.map((column) => `e.${column}` as const), "u.name as actor_name"])
         .where("e.task_id", "=", taskId);
       if (page.before !== null) query = query.where("e.occurred_at", "<", page.before);
       const results = (await query
         .orderBy("e.occurred_at", "desc")
         .orderBy("e.id", "desc")
         .limit(page.limit)
-        .execute()) as EventRow[];
-      return results.map(({ old_value_json, new_value_json, ...row }) => ({
-        ...row,
-        old_value: parse(old_value_json),
-        new_value: parse(new_value_json),
-      }));
+        .execute()) as TaskEventRow[];
+      return results.map(taskEventFromRow);
     },
     async listStatusChanges(projectId, { since, until }, bound) {
       let query = db()
@@ -77,12 +45,7 @@ export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
       const direction = bound.keep === "newest" ? "desc" : "asc";
       const read = await query.orderBy("occurred_at", direction).orderBy("id", direction).limit(bound.limit).execute();
       const results = bound.keep === "newest" ? read.reverse() : read;
-      return results.map((row) => ({
-        task_id: row.task_id,
-        from: jsonScalar(row.old_value_json) as string | null,
-        to: jsonScalar(row.new_value_json) as string,
-        at: row.at,
-      }));
+      return results.map(statusChangeFromRow);
     },
     async listMetricsTasks(projectId, since, until) {
       const results = await db()
@@ -110,7 +73,7 @@ export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
         .limit(maxTasksPerProject)
         .execute();
       // Rows written by CURRENT_TIMESTAMP have no zone: they are UTC.
-      return results.map((task) => ({ ...task, created_at: utc(task.created_at) }));
+      return results.map(metricsTaskFromRow);
     },
     async listStatuses(projectId) {
       const rows = await db()
@@ -121,10 +84,6 @@ export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
       return rows.map(metricsStatusFromRow);
     },
   };
-}
-
-function utc(value: string) {
-  return /[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value.replace(" ", "T")}Z`;
 }
 
 export function createD1AutomationRuleRepository(env: Env): AutomationRuleRepository {

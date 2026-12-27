@@ -11,6 +11,7 @@ import type { RouteHandlers } from "./api-route";
 import { json } from "./responses";
 import { readOptionalJsonObject } from "./request-body";
 import { presentTask } from "../task-presenter";
+import { presentInboxNotification, presentInboxPage } from "../inbox-presenter";
 
 /**
  * The signed-in person's inbox, and tasks found by key. Authorization is done by the route table before this;
@@ -27,15 +28,17 @@ export const inboxRoutes = {
     const before = url.searchParams.get("before");
     const beforeId = url.searchParams.get("beforeId");
     return json(
-      await listInboxUseCase(
-        {
-          workspaceId: params.workspaceId,
-          limit: url.searchParams.get("limit"),
-          before: before && beforeId ? { createdAt: before, id: beforeId } : null,
-          unreadOnly: url.searchParams.get("unread") === "1",
-        },
-        access,
-        inboxReadPorts(env),
+      presentInboxPage(
+        await listInboxUseCase(
+          {
+            workspaceId: params.workspaceId,
+            limit: url.searchParams.get("limit"),
+            before: before && beforeId ? { createdAt: before, id: beforeId } : null,
+            unreadOnly: url.searchParams.get("unread") === "1",
+          },
+          access,
+          inboxReadPorts(env),
+        ),
       ),
     );
   },
@@ -50,7 +53,9 @@ export const inboxRoutes = {
   "PATCH /api/inbox/:notificationId": async ({ request, env, access, params }) => {
     const body = await readOptionalJsonObject<{ read?: unknown }>(request);
     const input = { notificationId: params.notificationId, read: body.read !== false };
-    return json(await markInboxNotificationUseCase(input, access, createInboxUseCasePorts(env)));
+    return json(
+      presentInboxNotification(await markInboxNotificationUseCase(input, access, createInboxUseCasePorts(env))),
+    );
   },
   "GET /api/workspaces/:workspaceId/tasks/:key": async ({ env, access, params }) => {
     const input = { workspaceId: params.workspaceId, key: params.key };

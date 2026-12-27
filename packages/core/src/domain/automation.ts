@@ -421,7 +421,7 @@ export type AutomationTriggerInput = { kind: "events"; events: TaskEvent[] } | {
 /** The key that makes a rule run at most once for this trigger. */
 export function triggerKey(input: AutomationTriggerInput, taskId: string): string {
   if (input.kind === "overdue") return `overdue:${taskId}:${input.dueOn}`;
-  return `op:${input.events[0]?.operation_id ?? ""}:${taskId}`;
+  return `op:${input.events[0]?.operationId ?? ""}:${taskId}`;
 }
 
 /**
@@ -431,7 +431,7 @@ export function triggerKey(input: AutomationTriggerInput, taskId: string): strin
 export function rootOperationOf(input: AutomationTriggerInput, taskId: string): string {
   if (input.kind === "overdue") return `overdue:${taskId}:${input.dueOn}`;
   const first = input.events[0];
-  return first?.root_operation_id ?? first?.operation_id ?? "";
+  return first?.rootOperationId ?? first?.operationId ?? "";
 }
 
 /** The budgets (`automationBudget`) a run for this trigger counts against: the change's, then its operation's. */
@@ -445,7 +445,7 @@ export function automationBudgetsFor(input: AutomationTriggerInput, taskId: stri
 
 /** The depth the events were made at (0 for people). */
 export function triggerDepth(input: AutomationTriggerInput) {
-  return input.kind === "events" ? Math.max(0, ...input.events.map((event) => event.automation_depth)) : 0;
+  return input.kind === "events" ? Math.max(0, ...input.events.map((event) => event.automationDepth)) : 0;
 }
 
 export function ruleMatches(rule: AutomationRule, input: AutomationTriggerInput, task: Task): boolean {
@@ -468,8 +468,8 @@ function triggerFires(trigger: AutomationTrigger, input: AutomationTriggerInput)
       return input.events.some(
         (event) =>
           event.field === "status" &&
-          (!trigger.from || event.old_value === trigger.from) &&
-          (!trigger.to || event.new_value === trigger.to),
+          (!trigger.from || event.oldValue === trigger.from) &&
+          (!trigger.to || event.newValue === trigger.to),
       );
     case "task.field_changed":
       return input.events.some((event) => event.field === trigger.field);

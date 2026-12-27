@@ -5,6 +5,7 @@
  */
 import type { TaskComment, TaskDependency } from "@projectflare/core/domain/task-collaboration";
 import type { TaskTimelineItem } from "@projectflare/core/domain/task-timeline";
+import { presentTaskEvent } from "./task-history-presenter";
 
 /** A comment as JSON. A field the comment does not carry (undefined: not read with it) is left out, as before. */
 export type TaskCommentJson = {
@@ -63,7 +64,11 @@ export function presentTaskDependencies(dependencies: TaskDependency[]): TaskDep
   return dependencies.map(presentTaskDependency);
 }
 
-/** A task's timeline: its comments as JSON; its recorded changes as they are. */
+/** A task's timeline: its comments and its recorded changes as JSON. */
 export function presentTaskTimeline(items: TaskTimelineItem[]) {
-  return items.map((item) => (item.kind === "comment" ? { ...item, comment: presentTaskComment(item.comment) } : item));
+  return items.map((item) =>
+    item.kind === "comment"
+      ? { ...item, comment: presentTaskComment(item.comment) }
+      : { ...item, event: presentTaskEvent(item.event) },
+  );
 }

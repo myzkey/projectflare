@@ -101,6 +101,7 @@ packages/cloudflare/src/presentation/http/worker.ts
       <- packages/cloudflare/src/infrastructure/database/repositories/task-repository.ts
         -> .../repositories/task-mapper.ts                      (rows <-> Task, D1 and PostgreSQL)
         -> .../repositories/task-status-mapper.ts               (rows <-> TaskStatusDefinition)
+        -> .../repositories/task-event-mapper.ts                (rows <-> TaskEvent, StatusChange, MetricsTask)
 ```
 
 - The `Task` entity is the domain's: camelCase fields, real booleans for its status's flags, dates as
@@ -120,8 +121,16 @@ packages/cloudflare/src/presentation/http/worker.ts
   dependencies and the timeline's comments, for REST and MCP). The overdue scan's `OverdueTask` is mapped by
   `overdue-task-mapper.ts`, and the inbox's `InboxTaskContext` is read with the domain's names. The demo's sample
   comments and dependencies are entities too.
-- Still row-shaped: the task's history events (`TaskEvent`, `StatusChange`) and the history read models built from
-  them (`MetricsTask`, `ReportTask` / `ProjectReport`), and the inbox's notifications.
+- A task's recorded changes (`TaskEvent`: `oldValue`, `newValue`, `operationId`, ...; `field` keeps its stored history
+  name) and the read models built from them (`StatusChange`, `MetricsTask`, `ReportTask` / `ProjectReport`) are camelCase
+  too. `task-event-mapper.ts` is the only place that knows `task_events`' columns (the values as JSON text) and reads
+  the read models; `infrastructure/task-event-json.ts` is the only place that knows the JSON an event travels in with
+  a change's follow-up work (the outbox's payload, an automation's queue message, and the message a run keeps to be
+  sent again), which keeps its snake_case names so that rows and messages written before and after a deploy read the
+  same. `presentation/task-history-presenter.ts` shows the history (`GET /api/tasks/:taskId/history`, the timeline's
+  changes) and the report (`GET /api/projects/:projectId/report`) as before. The inbox's notifications
+  (`InboxNotification`) are mapped by `inbox-mapper.ts` and shown by `presentation/inbox-presenter.ts`.
+- Still row-shaped: the inbox's mention candidates (`MentionCandidate`).
 
 Task flows (creating, changing and commenting on tasks, and running automations):
 

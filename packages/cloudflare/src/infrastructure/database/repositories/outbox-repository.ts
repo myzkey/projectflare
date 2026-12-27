@@ -1,9 +1,7 @@
 import type { TaskEvent } from "@projectflare/core/domain/task-history";
 import { database, type SqlDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
-
-/** The work that follows a saved task change: its events, in the order they were recorded. */
-export type TaskChangedPayload = { projectId: string; taskId: string; events: TaskEvent[] };
+import { taskChangedPayloadToJson } from "../../task-event-json";
 
 export type OutboxRow = {
   id: string;
@@ -22,7 +20,7 @@ export function insertTaskOutbox(db: SqlDatabase["db"], events: TaskEvent[]) {
   const id = taskOutboxId(events);
   if (!id) return [];
   const now = new Date().toISOString();
-  const payload: TaskChangedPayload = { projectId: events[0].project_id, taskId: events[0].task_id, events };
+  const payload = taskChangedPayloadToJson({ projectId: events[0].projectId, taskId: events[0].taskId, events });
   return [
     db.insertInto("outbox_messages").values({
       id,

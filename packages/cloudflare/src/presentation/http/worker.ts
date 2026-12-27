@@ -68,11 +68,11 @@ import { instanceWritableUseCase, runInstanceCommand } from "@projectflare/core/
 import type { Project, Workspace } from "@projectflare/core/domain/project";
 import { verifyGitHubSignature } from "@projectflare/core/domain/security";
 import { WebhookEventBusyError } from "@projectflare/core/domain/webhook";
-import type { GitHubQueueMessage, ProjectFlareQueueMessage } from "@projectflare/core/ports/queue";
+import type { GitHubQueueMessage } from "@projectflare/core/ports/queue";
 import type { GitHubDeliveryPorts } from "@projectflare/core/ports/webhook-events";
 import {
   deleteOldAutomationBudgets,
-  evaluateAutomations,
+  evaluateQueuedAutomations,
   resumeStalledAutomations,
   runOverdueAutomations,
 } from "../automation/automation-runner";
@@ -106,7 +106,7 @@ import {
 } from "../../infrastructure/adapters";
 import { processOutbox, redeliverOutbox } from "../automation/task-flow";
 import { systemClock } from "../../infrastructure/clock";
-import { type Env, isDevelopmentMode, isManagedMode } from "../../infrastructure/cloudflare/env";
+import { type Env, isDevelopmentMode, isManagedMode, type QueuedMessage } from "../../infrastructure/cloudflare/env";
 import { type AccessUser, getOrCreateAccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import {
   hasProvisioningSecret,
@@ -194,7 +194,7 @@ export default {
     return withDatabase(env, (scoped) => handleFetch(request, scoped));
   },
 
-  queue(batch: MessageBatch<ProjectFlareQueueMessage>, env: Env): Promise<void> {
+  queue(batch: MessageBatch<QueuedMessage>, env: Env): Promise<void> {
     return withDatabase(env, (scoped) => handleQueue(batch, scoped));
   },
 
@@ -615,7 +615,7 @@ export const apiHandlers = {
  * rollback) is not dropped: it waits longer between tries, so the newer version can take it once it runs everywhere,
  * and once its retries are used up it goes to the dead-letter queue, whose consumer records it (docs/updates.md).
  */
-async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: Env): Promise<void> {
+async function handleQueue(batch: MessageBatch<QueuedMessage>, env: Env): Promise<void> {
   const failures = createQueueFailureRepository(env);
   if (isDeadLetterQueue(batch.queue)) {
     for (const message of batch.messages) {
@@ -667,7 +667,7 @@ export function isDeadLetterQueue(queue: string) {
 }
 
 /** The fields each type needs, checked before it is handled: a message without them fails (and ends in the DLQ). */
-const requiredQueueFields: Record<ProjectFlareQueueMessage["type"], string[]> = {
+const requiredQueueFields: Record<QueuedMessage["type"], string[]> = {
   "github.webhook": ["eventId", "eventName"],
   "generic.task.created": ["projectId"],
   "automation.overdue_scan": ["today"],
@@ -676,7 +676,7 @@ const requiredQueueFields: Record<ProjectFlareQueueMessage["type"], string[]> = 
   "recurrence.run": ["recurrenceId", "occurrenceDate"],
 };
 
-function checkQueueMessage(body: ProjectFlareQueueMessage) {
+function checkQueueMessage(body: QueuedMessage) {
   const message = body as unknown as Record<string, unknown>;
   const fields = requiredQueueFields[body?.type];
   if (!fields) return;
@@ -693,7 +693,7 @@ class UnknownQueueMessage extends Error {
   }
 }
 
-async function handleQueueMessage(env: Env, body: ProjectFlareQueueMessage): Promise<void> {
+async function handleQueueMessage(env: Env, body: QueuedMessage): Promise<void> {
   checkQueueMessage(body);
   switch (body?.type) {
     case "github.webhook":
@@ -714,7 +714,7 @@ async function handleQueueMessage(env: Env, body: ProjectFlareQueueMessage): Pro
       return;
     case "automation.evaluate":
       // Finished runs and actions are recorded, so a retry only runs what is left.
-      return evaluateAutomations(env, body);
+      return evaluateQueuedAutomations(env, body);
     case "recurrence.run":
       // The occurrence's run is recorded first: a message handled twice makes one task.
       return runRecurrence(env, body);

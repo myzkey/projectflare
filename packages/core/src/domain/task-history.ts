@@ -12,21 +12,27 @@ export type ChangeContext = {
   rootOperationId?: string;
 };
 
+/**
+ * One recorded change of a task. `field` is the change's history name (`trackedTaskFields`, or "created"), kept as
+ * it is stored: automation triggers and the history's readers match on it.
+ */
 export type TaskEvent = {
   id: string;
-  task_id: string;
-  project_id: string;
+  taskId: string;
+  projectId: string;
   field: string;
-  old_value: unknown;
-  new_value: unknown;
-  actor_user_id: string | null;
-  actor_type: ChangeContext["actorType"];
+  oldValue: unknown;
+  newValue: unknown;
+  actorUserId: string | null;
+  actorType: ChangeContext["actorType"];
   source: ChangeContext["source"];
-  operation_id: string;
-  automation_depth: number;
-  occurred_at: string;
+  operationId: string;
+  automationDepth: number;
+  occurredAt: string;
   /** Set on an automation's changes (`ChangeContext.rootOperationId`); carried with the change's follow-up work. */
-  root_operation_id?: string;
+  rootOperationId?: string;
+  /** The actor's name: filled in when the history is listed. */
+  actorName?: string | null;
 };
 
 /** The task fields whose changes are recorded. */
@@ -68,18 +74,18 @@ export function taskEventsFor(
 ): TaskEvent[] {
   return changes.map((change) => ({
     id: createId(),
-    task_id: task.id,
-    project_id: task.projectId,
+    taskId: task.id,
+    projectId: task.projectId,
     field: change.field,
-    old_value: change.oldValue,
-    new_value: change.newValue,
-    actor_user_id: context.actorUserId,
-    actor_type: context.actorType,
+    oldValue: change.oldValue,
+    newValue: change.newValue,
+    actorUserId: context.actorUserId,
+    actorType: context.actorType,
     source: context.source,
-    operation_id: context.operationId,
-    automation_depth: context.automationDepth,
-    occurred_at: now,
-    ...(context.rootOperationId ? { root_operation_id: context.rootOperationId } : {}),
+    operationId: context.operationId,
+    automationDepth: context.automationDepth,
+    occurredAt: now,
+    ...(context.rootOperationId ? { rootOperationId: context.rootOperationId } : {}),
   }));
 }
 

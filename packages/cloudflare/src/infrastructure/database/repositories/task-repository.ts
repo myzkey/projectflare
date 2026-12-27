@@ -10,6 +10,7 @@ import { containsPattern } from "../text-match";
 import { openTaskCondition } from "../open-task";
 import { maxTasksPerProject, taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
 import { systemClock } from "../../clock";
+import { taskEventToRow } from "./task-event-mapper";
 import { taskFromRow, taskPatchToRow, type TaskRow, taskToRow } from "./task-mapper";
 import { taskStatusColumns, taskStatusFromRow, taskStatusPatchToRow, taskStatusToRow } from "./task-status-mapper";
 
@@ -405,22 +406,7 @@ function recurrenceRunCreated(
 
 /** History rows, written in the same batch (transaction) as the change they describe. */
 export function insertTaskEvents(db: SqlDatabase["db"], events: TaskEvent[]) {
-  return events.map((event) =>
-    db.insertInto("task_events").values({
-      id: event.id,
-      task_id: event.task_id,
-      project_id: event.project_id,
-      field: event.field,
-      old_value_json: JSON.stringify(event.old_value ?? null),
-      new_value_json: JSON.stringify(event.new_value ?? null),
-      actor_user_id: event.actor_user_id,
-      actor_type: event.actor_type,
-      source: event.source,
-      operation_id: event.operation_id,
-      automation_depth: event.automation_depth,
-      occurred_at: event.occurred_at,
-    }),
-  );
+  return events.map((event) => db.insertInto("task_events").values(taskEventToRow(event)));
 }
 
 /**

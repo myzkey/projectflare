@@ -13,25 +13,25 @@ export type InboxNotificationKind = (typeof inboxNotificationKinds)[number];
 
 export type InboxNotification = {
   id: string;
-  workspace_id: string;
+  workspaceId: string;
   /** The person notified. */
-  user_id: string;
+  userId: string;
   kind: InboxNotificationKind;
-  project_id: string;
-  task_id: string;
-  comment_id: string | null;
+  projectId: string;
+  taskId: string;
+  commentId: string | null;
   /** Who did it; null for an automation. */
-  actor_user_id: string | null;
+  actorUserId: string | null;
   /** The start of the comment, for "commented" and "mentioned". */
   excerpt: string | null;
-  read_at: string | null;
-  created_at: string;
+  readAt: string | null;
+  createdAt: string;
   // Filled in when listed.
-  actor_name?: string | null;
-  task_title?: string | null;
-  task_key?: string | null;
-  project_name?: string | null;
-  project_slug?: string | null;
+  actorName?: string | null;
+  taskTitle?: string | null;
+  taskKey?: string | null;
+  projectName?: string | null;
+  projectSlug?: string | null;
 };
 
 /** Someone who can be mentioned: a person who can see the project. */
