@@ -8,6 +8,7 @@ import { insertTaskOutbox } from "./outbox-repository";
 import { taskSortDefaults } from "@projectflare/core/domain/task-query";
 import { containsPattern } from "../text-match";
 import { openTaskCondition } from "../open-task";
+import { insertWithinProjectLimit } from "../within-limit";
 import { maxTasksPerProject, taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
 import { systemClock } from "../../clock";
 import { taskEventToRow } from "./task-event-mapper";
@@ -299,8 +300,13 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         .execute();
       return rows.map(taskStatusFromRow);
     },
-    createStatus: async (status) => {
-      await sql().db.insertInto("task_statuses").values(taskStatusToRow(status)).execute();
+    createStatus: async (status, maxStatuses) => {
+      return insertWithinProjectLimit(sql(), {
+        table: "task_statuses",
+        row: taskStatusToRow(status),
+        projectId: status.projectId,
+        max: maxStatuses,
+      });
     },
     updateStatus: async (projectId, statusId, patch) => {
       await sql()

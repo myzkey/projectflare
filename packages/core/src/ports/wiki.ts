@@ -24,10 +24,17 @@ export type WikiRepository = {
   /** Which of these slugs pages of the project already have (but the page `exceptPageId`). */
   takenSlugs(projectId: string, slugs: WikiSlug[], exceptPageId?: string): Promise<string[]>;
   /**
-   * Stores the page as given (its times too): its slug was chosen by the use case (manage-wiki.ts). Returns false,
-   * storing nothing, when another page of the project has that slug: one made since the use case asked `takenSlugs`.
+   * Stores the page as given (its times too): its slug was chosen by the use case (manage-wiki.ts). Storing nothing,
+   * returns "slug_taken" when another page of the project has that slug (one made since the use case asked
+   * `takenSlugs`), and "limit_reached" when the project already holds `maxPages` pages. The count and the insert are
+   * one atomic step, so pages made at the same time never take a project past `maxPages`; the limit itself is the
+   * use case's (`maxWikiPagesPerProject`).
    */
-  createPage(page: WikiPage, revision: WikiRevision): Promise<boolean>;
+  createPage(
+    page: WikiPage,
+    revision: WikiRevision,
+    maxPages: number,
+  ): Promise<"created" | "slug_taken" | "limit_reached">;
   /**
    * Saves the change only if the page is still at `baseRevision` (and records `revision` as baseRevision + 1).
    * Changing nothing, returns "stale" when someone saved first, "slug_taken" when another page of the project has

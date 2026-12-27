@@ -62,19 +62,26 @@ export function createTestD1(): { db: D1Database; sqlite: DatabaseSync } {
     return stmt;
   };
 
+  // D1 runs one batch at a time (a transaction no other statement interleaves with): batches made at once wait.
+  let running: Promise<unknown> = Promise.resolve();
+  const runBatch = async (statements: { run(): Promise<unknown> }[]) => {
+    sqlite.exec("BEGIN;");
+    try {
+      const results = [];
+      for (const stmt of statements) results.push(await stmt.run());
+      sqlite.exec("COMMIT;");
+      return results;
+    } catch (error) {
+      sqlite.exec("ROLLBACK;");
+      throw error;
+    }
+  };
   const db = {
     prepare: (sql: string) => statement(sql),
-    batch: async (statements: { run(): Promise<unknown> }[]) => {
-      sqlite.exec("BEGIN;");
-      try {
-        const results = [];
-        for (const stmt of statements) results.push(await stmt.run());
-        sqlite.exec("COMMIT;");
-        return results;
-      } catch (error) {
-        sqlite.exec("ROLLBACK;");
-        throw error;
-      }
+    batch: (statements: { run(): Promise<unknown> }[]) => {
+      const result = running.then(() => runBatch(statements));
+      running = result.catch(() => {});
+      return result;
     },
     exec: async (sql: string) => {
       sqlite.exec(sql);

@@ -90,6 +90,10 @@ chart heavy for everyone:
 A project that holds more from before these limits keeps them; only new ones are refused. A dependency that would
 close a loop (A waits for B, B for C, C for A) is refused with `400 dependency_cycle`.
 
+Statuses and templates are counted again by the write itself, atomically (as wiki pages are, below), so several made
+at the same moment never take a project past its limit. Saved views and dependencies are only checked before the
+write: several made at the same moment at the limit may still pass it by a few.
+
 ## Generic webhooks
 
 A generic webhook endpoint's token only lets an outside system make tasks in one project. What its requests make
@@ -134,8 +138,9 @@ only its newest revisions:
   create use case checks it before it writes (REST and MCP alike; no other way in makes pages): past it the answer
   is `409 { "error": "wiki_page_limit_reached", "limit": "wikiPagesPerProject", "max": 10000 }`. Pages are never
   deleted, so another project makes room. A project that holds more from before (or from a restored backup) keeps
-  them; only new pages are refused, and saving an existing page never is. Two pages created at the same moment at
-  the limit may both pass (pages cannot be deleted, so there is no undo as for the instance limits).
+  them; only new pages are refused, and saving an existing page never is. The write counts again as it inserts, in
+  one atomic step (`infrastructure/database/within-limit.ts`, the limit passed in from the use case), so pages
+  created at the same moment at the limit never take a project past it: the ones that do not fit get the same 409.
 - **No list of pages carries their bodies.** `GET /api/projects/:projectId/wiki` gives each page without
   `bodyMarkdown`, with or without `?fields=summary` (which the web app and older clients send; it is now the only
   shape). A page's body comes with `GET /api/wiki/:pageId` (MCP `projectflare.wiki.get`); the MCP search

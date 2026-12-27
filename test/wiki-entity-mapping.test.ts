@@ -80,7 +80,7 @@ describe.each(testDialects)("the wiki aggregate's mappers on %s", (dialect) => {
 
   it("writes a page and its first revision to their columns and reads the same page back", async () => {
     const wiki = createD1WikiRepository(db.env);
-    await wiki.createPage(page(), revision());
+    await wiki.createPage(page(), revision(), 10_000);
     expect(await db.get("SELECT * FROM wiki_pages WHERE id = 'pg1'")).toEqual({
       id: "pg1",
       project_id: "p1",
@@ -117,10 +117,35 @@ describe.each(testDialects)("the wiki aggregate's mappers on %s", (dialect) => {
     ]);
   });
 
+  it("creates a page only while the project holds fewer than the limit it is given, counting in the write", async () => {
+    const wiki = createD1WikiRepository(db.env);
+    const nth = (n: number) =>
+      [page({ id: `pg${n}`, slug: `page-${n}` as WikiSlug }), revision({ id: `r${n}`, pageId: `pg${n}` })] as const;
+    await expect(wiki.createPage(...nth(1), 2)).resolves.toBe("created");
+    // Pages made at once: the count and the insert are one step, so exactly one more fits.
+    const results = await Promise.all([3, 4, 5].map((n) => wiki.createPage(...nth(n), 2)));
+    expect(results.filter((result) => result === "created")).toHaveLength(1);
+    expect(results.filter((result) => result === "limit_reached")).toHaveLength(2);
+    expect(await db.get("SELECT COUNT(*) AS count FROM wiki_pages WHERE project_id = 'p1'")).toEqual({ count: 2 });
+    // A refused page leaves no revision behind.
+    expect(await db.get("SELECT COUNT(*) AS count FROM wiki_revisions WHERE wiki_page_id LIKE 'pg%'")).toEqual({
+      count: 2,
+    });
+    // The limit is per project, and a taken slug is told apart from a full project.
+    await db.exec("INSERT INTO projects (id, workspace_id, name, slug) VALUES ('p2', 'w1', 'Q', 'q')");
+    const [other, otherRevision] = nth(6);
+    await expect(wiki.createPage({ ...other, projectId: "p2" }, otherRevision, 2)).resolves.toBe("created");
+    const [taken, takenRevision] = nth(7);
+    await expect(
+      wiki.createPage({ ...taken, projectId: "p2", slug: "page-6" as WikiSlug }, takenRevision, 2),
+    ).resolves.toBe("slug_taken");
+    expect(await db.get("SELECT COUNT(*) AS count FROM wiki_pages WHERE project_id = 'p2'")).toEqual({ count: 1 });
+  });
+
   it("writes an update's patch and its revision, numbered after the revision it started from", async () => {
     const wiki = createD1WikiRepository(db.env);
-    await wiki.createPage(page(), revision());
-    await wiki.createPage(page({ id: "pg0", slug: "top" as WikiSlug }), revision({ id: "r0", pageId: "pg0" }));
+    await wiki.createPage(page(), revision(), 10_000);
+    await wiki.createPage(page({ id: "pg0", slug: "top" as WikiSlug }), revision({ id: "r0", pageId: "pg0" }), 10_000);
     const saved = await wiki.updatePage(
       "pg1",
       {

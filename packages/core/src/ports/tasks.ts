@@ -128,7 +128,11 @@ export type TaskRepository = {
   listStatuses(projectId: string): Promise<TaskStatusDefinition[]>;
   /** Whether the category or milestone belongs to the project (ids from a request may name another project's). */
   taxonomyBelongsToProject(kind: "category" | "milestone", id: string, projectId: string): Promise<boolean>;
-  createStatus(status: TaskStatusDefinition): Promise<void>;
+  /**
+   * Stores the status unless the project already has `maxStatuses` (the use case's limit): false, storing nothing.
+   * The count and the insert are one atomic step, so statuses made at once never pass the limit.
+   */
+  createStatus(status: TaskStatusDefinition, maxStatuses: number): Promise<boolean>;
   updateStatus(projectId: string, statusId: string, patch: TaskStatusUpdatePatch): Promise<void>;
 };
 

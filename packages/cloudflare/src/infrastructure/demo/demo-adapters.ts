@@ -71,7 +71,7 @@ export const demoTaskRepository = unstored<TaskRepository>({
   treeVersion: async () => 0,
   taxonomyBelongsToProject: async () => true,
   listStatuses: async () => [],
-  createStatus: async () => {},
+  createStatus: async () => true,
   updateStatus: async () => {},
 });
 
@@ -276,7 +276,7 @@ export const demoTaskCategoryRepository = unstored<TaskCategoryRepository>({
 
 export const demoTaskTemplateRepository = unstored<TaskTemplateRepository>({
   list: async () => [],
-  create: async () => {},
+  create: async () => true,
   update: async () => {},
   delete: async () => {},
   reorder: async () => {},
@@ -314,7 +314,7 @@ export const demoWikiRepository = unstored<WikiRepository>({
   searchPages: async () => [],
   findPage: async () => null,
   takenSlugs: async () => [],
-  createPage: async () => true,
+  createPage: async () => "created" as const,
   arrangePages: async () => {},
   updatePage: async () => "saved",
   findRevision: async () => null,

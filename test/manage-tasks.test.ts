@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createProjectTaskUseCase,
   createTaskStatusUseCase,
+  maxTaskStatusesPerProject,
   updateTaskStatusUseCase,
   updateTaskUseCase,
 } from "../packages/core/src/application/usecases/manage-tasks";
@@ -80,7 +81,7 @@ function createPorts(seedTasks: Task[] = []) {
           updatedAt: "2026-06-11T00:00:00.000Z",
         },
       ]),
-      createStatus: vi.fn(async () => undefined),
+      createStatus: vi.fn(async () => true),
       updateStatus: vi.fn(async () => undefined),
     },
   };
@@ -273,7 +274,21 @@ describe("task use cases", () => {
       expect.objectContaining({ name: "TODO" }),
     );
     await createTaskStatusUseCase({ projectId: "project_1", name: "Blocked" }, ports);
-    expect(ports.tasks.createStatus).toHaveBeenCalledWith(expect.objectContaining({ name: "Blocked", position: 4 }));
+    expect(ports.tasks.createStatus).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Blocked", position: 4 }),
+      maxTaskStatusesPerProject,
+    );
+  });
+
+  it("refuses a status the write finds over the limit (statuses made at the same time)", async () => {
+    const { ports } = createPorts();
+    ports.tasks.createStatus = vi.fn(async () => false);
+    await expect(createTaskStatusUseCase({ projectId: "project_1", name: "Late" }, ports)).rejects.toEqual(
+      new ApplicationError("task_status_limit_reached", 409, {
+        limit: "taskStatusesPerProject",
+        max: maxTaskStatusesPerProject,
+      }),
+    );
   });
 
   it("rejects missing tasks", async () => {
