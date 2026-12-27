@@ -14,7 +14,7 @@ import {
   workspaceRoleChangeError,
 } from "../../domain/access";
 import { ApplicationError } from "../../domain/errors";
-import type { Workspace } from "../../domain/project";
+import { type Workspace, workspaceNameOf } from "../../domain/project";
 import type {
   Invitation,
   MemberProfile,
@@ -35,16 +35,17 @@ async function requireWorkspaceAdmin(workspaceId: string, actor: Actor, ports: M
 
 export async function updateWorkspaceUseCase(
   workspaceId: string,
-  input: { name?: string | null },
+  input: { name?: unknown },
   actor: Actor,
   ports: MemberUseCasePorts,
 ): Promise<Workspace> {
   await requireWorkspaceAdmin(workspaceId, actor, ports);
+  // The same rule as when it was made: blank keeps the name.
+  const name = workspaceNameOf(input.name);
   const existing = await ports.members.findWorkspace(workspaceId);
   if (!existing) throw new ApplicationError("workspace_not_found", 404);
-  await ports.members.updateWorkspace(workspaceId, {
-    name: input.name?.trim() || existing.name,
-  });
+  if (!name) return existing;
+  await ports.members.updateWorkspace(workspaceId, { name });
   const updated = await ports.members.findWorkspace(workspaceId);
   if (!updated) throw new ApplicationError("workspace_not_found", 404);
   return updated;

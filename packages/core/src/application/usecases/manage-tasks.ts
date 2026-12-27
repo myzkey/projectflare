@@ -1,5 +1,16 @@
 import { ApplicationError } from "../../domain/errors";
 import { checkTaskValues } from "../../domain/task-input";
+import {
+  type CalendarDate,
+  maxPosition,
+  type Name,
+  parseBoolean,
+  parseDateRange,
+  parseName,
+  parsePosition,
+  type Position,
+  storedValue,
+} from "../../domain/values";
 import { parseTaskKey } from "../../domain/project";
 import {
   encodeCursor,
@@ -161,25 +172,47 @@ function checkStatusName(statuses: TaskStatusDefinition[], name: string, statusI
   if (taken) throw new ApplicationError("task_status_name_taken", 409);
 }
 
+/** The most statuses a project has (its board's columns). */
+export const maxTaskStatusesPerProject = 50;
+/** The longest status name, in characters. */
+export const taskStatusNameMaxLength = 60;
+
+const statusName = (value: unknown) => parseName(value, { field: "name", max: taskStatusNameMaxLength });
+/** A flag sent as true or false; left out (or null) keeps `fallback`. */
+const statusFlag = (value: unknown, field: string, fallback: boolean) =>
+  (value === undefined || value === null ? fallback : parseBoolean(value, { field })) ? 1 : 0;
+
 export async function createTaskStatusUseCase(
   input: {
     projectId: string;
-    name?: string | null;
+    name?: unknown;
     color?: string | null;
-    isDone?: boolean | null;
-    isArchived?: boolean | null;
+    isDone?: unknown;
+    isArchived?: unknown;
   },
   ports: TaskUseCasePorts,
 ): Promise<TaskStatusDefinition> {
+  const name =
+    input.name === undefined || input.name === null || (typeof input.name === "string" && !input.name.trim())
+      ? ("New status" as Name)
+      : statusName(input.name);
+  const isDone = statusFlag(input.isDone, "isDone", false);
+  const isArchived = statusFlag(input.isArchived, "isArchived", false);
   const statuses = await listTaskStatusesUseCase(input.projectId, ports);
+  if (statuses.length >= maxTaskStatusesPerProject) {
+    throw new ApplicationError("task_status_limit_reached", 409, {
+      limit: "taskStatusesPerProject",
+      max: maxTaskStatusesPerProject,
+    });
+  }
   const status: TaskStatusDefinition = {
     id: ports.ids.create(),
     project_id: input.projectId,
-    name: input.name?.trim() || "New status",
+    name,
     color: normalizeColor(input.color),
-    position: statuses.length ? Math.max(...statuses.map((item) => item.position)) + 1 : 1,
-    is_done: input.isDone ? 1 : 0,
-    is_archived: input.isArchived ? 1 : 0,
+    position: Math.min(statuses.length ? Math.max(...statuses.map((item) => item.position)) + 1 : 1, maxPosition),
+    is_done: isDone,
+    is_archived: isArchived,
     created_at: ports.clock.now(),
     updated_at: ports.clock.now(),
   };
@@ -193,26 +226,35 @@ export async function updateTaskStatusUseCase(
   input: {
     projectId: string;
     statusId: string;
-    name?: string | null;
+    name?: unknown;
     color?: string | null;
-    position?: number | null;
-    isDone?: boolean | null;
-    isArchived?: boolean | null;
+    position?: unknown;
+    isDone?: unknown;
+    isArchived?: unknown;
   },
   ports: TaskUseCasePorts,
 ): Promise<TaskStatusDefinition> {
+  // What was sent is checked before anything is read: a wrong type is 400 with its field.
+  const sentName =
+    input.name === undefined || input.name === null || (typeof input.name === "string" && !input.name.trim())
+      ? null
+      : statusName(input.name);
+  const sentPosition =
+    input.position === undefined || input.position === null
+      ? null
+      : parsePosition(input.position, { field: "position" });
   const statuses = await listTaskStatusesUseCase(input.projectId, ports);
   const existing = statuses.find((status) => status.id === input.statusId);
   if (!existing) throw new ApplicationError("task_status_not_found", 404);
-  const name = input.name?.trim() || existing.name;
+  const name = sentName ?? storedValue<Name>(existing.name);
   checkStatusName(statuses, name, existing.id);
 
   await ports.tasks.updateStatus(input.projectId, input.statusId, {
     name,
     color: normalizeColor(input.color ?? existing.color),
-    position: Math.max(1, Math.round(input.position ?? existing.position)),
-    is_done: (input.isDone ?? Boolean(existing.is_done)) ? 1 : 0,
-    is_archived: (input.isArchived ?? Boolean(existing.is_archived)) ? 1 : 0,
+    position: sentPosition ?? storedValue<Position>(Math.max(1, Math.round(existing.position))),
+    is_done: statusFlag(input.isDone, "isDone", Boolean(existing.is_done)),
+    is_archived: statusFlag(input.isArchived, "isArchived", Boolean(existing.is_archived)),
   });
 
   const updated = (await listTaskStatusesUseCase(input.projectId, ports)).find(
@@ -392,6 +434,10 @@ async function tryUpdateTask(
       : existing.milestone_id,
     tags: hasTagsUpdate ? normalizeTags(input.tags) : existing.tags,
   };
+  // A date this update moves must keep the start on or before the due date, the other one as the task has it.
+  if (input.startsOn !== undefined || input.dueOn !== undefined) {
+    parseDateRange(storedValue<CalendarDate>(next.starts_on), storedValue<CalendarDate>(next.due_on));
+  }
   const changes = taskChanges(existing, next);
   // Nothing changes: nothing is written (no new version, no event).
   if (!changes.length) return { task: existing, events: [] };

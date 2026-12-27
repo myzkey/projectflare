@@ -1,4 +1,5 @@
 import type { AutomationAction, AutomationRule } from "../domain/automation";
+import type { CalendarDate } from "../domain/values";
 import type { TaskEvent } from "../domain/task-history";
 import type { InboxUseCasePorts } from "./inbox";
 import type { MemberRepository } from "./members";
@@ -27,13 +28,16 @@ export type TaskUpdateRequest = TaskUpdateInput & {
 /** Categories, milestones and owners, looked up for a request that names them. */
 export type TaskReferences = {
   projectOfTask(taskId: string): Promise<string | null>;
-  /** The project's category with this name, made if missing; null for no name. */
+  /**
+   * The project's category with this name, made if missing; null for no name. The name is checked by the caller
+   * (`parseCategoryName`; the CSV import checks its rows): this only looks up and stores.
+   */
   categoryIdByName(projectId: string, name: string | null | undefined): Promise<string | null>;
-  /** The project's milestone with this name, made if missing (with the due date); null for no name. */
+  /** The project's milestone with this name, made if missing (with the due date); null for no name. As above. */
   milestoneIdByName(
     projectId: string,
     name: string | null | undefined,
-    dueOn: string | null | undefined,
+    dueOn: CalendarDate | null | undefined,
   ): Promise<string | null>;
 };
 

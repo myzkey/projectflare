@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./mcp-api": "./src/mcp-api/index.ts",
+    "./domain/values": "./src/domain/values/index.ts",
     "./*": "./src/*.ts"
   }
 }

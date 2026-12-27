@@ -1,0 +1,64 @@
+import { type Brand, type FieldOptions, invalid } from "./brand";
+import { parseText, type TextCodes } from "./text";
+
+/** A whole number within the range it was parsed for. */
+export type Integer = Brand<number, "Integer">;
+/** A place in an ordered list: 1, 2, 3 … up to `maxPosition`. */
+export type Position = Brand<number, "Integer" | "Position">;
+/** The id of a row, as a request names it: checked to be a short string, not yet found. */
+export type Id = Brand<string, "Text" | "Id">;
+
+/**
+ * A finite whole number from `min` to `max`, sent as a JSON number: "3", 1.5, NaN and 1e20 are refused. Code
+ * `invalid_field` (`code` for another). Keep `max` within 2,147,483,647 for a PostgreSQL integer column.
+ */
+export function parseInteger(
+  value: unknown,
+  options: FieldOptions & { min: number; max: number; code?: string },
+): Integer {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < options.min || value > options.max) {
+    invalid(options.code ?? "invalid_field", options.field);
+  }
+  return value as Integer;
+}
+
+/** The highest position any ordered list takes (statuses, templates, saved views): far below an int4's limit. */
+export const maxPosition = 100_000;
+
+/** A position from 1 to `maxPosition`. */
+export function parsePosition(value: unknown, options: FieldOptions & { code?: string }): Position {
+  return parseInteger(value, { ...options, min: 1, max: maxPosition }) as Position;
+}
+
+/** true or false, and nothing else: the string "false" or the number 0 is refused rather than read as truthy. */
+export function parseBoolean(value: unknown, options: FieldOptions & { code?: string }): boolean {
+  if (typeof value !== "boolean") invalid(options.code ?? "invalid_field", options.field);
+  return value;
+}
+
+/** One of the allowed values, exactly (case counts). Code `invalid_field` (`code` for another). */
+export function parseEnum<const T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  options: FieldOptions & { code?: string },
+): T {
+  if (typeof value !== "string" || !(allowed as readonly string[]).includes(value)) {
+    invalid(options.code ?? "invalid_field", options.field);
+  }
+  return value as T;
+}
+
+/** The longest id a request may name (ids here are UUIDs or short prefixed names). */
+export const maxIdLength = 200;
+
+/**
+ * An id as a request names it: a string, trimmed, not empty, at most 200 characters, no control characters. Empty
+ * is `codes.required` (default `value_required`); not a string `codes.type` (default `invalid_field`).
+ */
+export function parseId(value: unknown, options: FieldOptions & { codes?: TextCodes }): Id {
+  const { field, codes = {} } = options;
+  if (typeof value !== "string") invalid(codes.type ?? "invalid_field", field);
+  const id = parseText(value.trim(), { field, max: maxIdLength, codes });
+  if (!id) invalid(codes.required ?? "value_required", field);
+  return id as string as Id;
+}

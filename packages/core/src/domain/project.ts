@@ -1,3 +1,4 @@
+import { type Name, parseName } from "./values";
 import { ApplicationError } from "./errors";
 
 export type Workspace = {
@@ -113,4 +114,13 @@ export function taskKeyOf(projectKey: string | null | undefined, number: number 
 export function parseTaskKey(value: string): { key: string; number: number } | null {
   const match = /^([A-Za-z][A-Za-z0-9]{1,5})-([1-9][0-9]{0,8})$/.exec(value.trim());
   return match ? { key: (match[1] as string).toUpperCase(), number: Number(match[2]) } : null;
+}
+
+/** The longest organization name, in characters: the same when it is made and when it is renamed. */
+export const workspaceNameMaxLength = 200;
+
+/** An organization's name as sent: a Name of at most 200 characters; blank (or left out) is null. */
+export function workspaceNameOf(value: unknown): Name | null {
+  if (value === undefined || value === null || (typeof value === "string" && !value.trim())) return null;
+  return parseName(value, { field: "name", max: workspaceNameMaxLength });
 }

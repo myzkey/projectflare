@@ -1,6 +1,7 @@
 import type { Task, TaskStatusDefinition } from "../domain/task";
 import type { TaskEvent } from "../domain/task-history";
 import type { TaskSearch } from "../domain/task-query";
+import type { Name, Position } from "../domain/values";
 
 export type TaskCreateInput = {
   projectId: string;
@@ -119,11 +120,11 @@ export type TaskRepository = {
 };
 
 export type TaskStatusUpdatePatch = {
-  name: string;
+  name: Name;
   color: string;
-  position: number;
-  is_done: number;
-  is_archived: number;
+  position: Position;
+  is_done: 0 | 1;
+  is_archived: 0 | 1;
 };
 
 export type TaskUseCasePorts = {

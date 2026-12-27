@@ -1,3 +1,4 @@
+import { type Name, parseName, parseText } from "./values";
 import { ApplicationError } from "./errors";
 
 /** Where a saved view opens: the task list, the board, the calendar or the Gantt chart. */
@@ -47,11 +48,12 @@ export type SavedView = {
   updated_at: string;
 };
 
-export function checkViewName(value: unknown) {
-  const name = typeof value === "string" ? value.trim() : "";
-  if (!name) throw new ApplicationError("view_name_required", 400);
-  if (name.length > 60) throw new ApplicationError("view_name_too_long", 400);
-  return name;
+export function checkViewName(value: unknown): Name {
+  return parseName(value, {
+    field: "name",
+    max: 60,
+    codes: { type: "view_name_required", required: "view_name_required", tooLong: "view_name_too_long" },
+  });
 }
 
 export function checkViewLayout(value: unknown): SavedViewLayout {
@@ -72,8 +74,11 @@ export function checkViewState(value: unknown): SavedViewState {
   for (const name of savedViewParams) {
     const param = (input.params as Record<string, unknown>)[name];
     if (param === undefined || param === null || param === "") continue;
-    if (typeof param !== "string" || param.length > 200) throw new ApplicationError("view_state_invalid", 400);
-    params[name] = param;
+    params[name] = parseText(param, {
+      field: name,
+      max: 200,
+      codes: { type: "view_state_invalid", tooLong: "view_state_invalid", invalid: "view_state_invalid" },
+    });
   }
   return { version: savedViewStateVersion, params };
 }

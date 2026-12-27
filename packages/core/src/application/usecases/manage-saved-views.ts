@@ -8,6 +8,9 @@ import type { SavedViewUseCasePorts } from "../../ports/saved-views";
  */
 export type ViewActor = { userId: string; canEditShared: boolean };
 
+/** The most views one person keeps in a project, and the most the project shares. */
+export const maxSavedViewsPerGroup = 50;
+
 export type SavedViewInput = { name?: unknown; layout?: unknown; state?: unknown; shared?: unknown };
 
 export function listSavedViewsUseCase(input: { projectId: string; actor: ViewActor }, ports: SavedViewUseCasePorts) {
@@ -25,6 +28,12 @@ export async function createSavedViewUseCase(
   const group = (await ports.views.list(input.projectId, input.actor.userId)).filter(
     (view) => view.owner_user_id === owner,
   );
+  if (group.length >= maxSavedViewsPerGroup) {
+    throw new ApplicationError("saved_view_limit_reached", 409, {
+      limit: shared ? "sharedViewsPerProject" : "ownViewsPerProject",
+      max: maxSavedViewsPerGroup,
+    });
+  }
   const now = ports.clock.now();
   const view: SavedView = {
     id: ports.ids.create(),
@@ -56,9 +65,16 @@ export async function updateSavedViewUseCase(
   if (input.shared !== undefined && (input.shared === true) !== (view.owner_user_id === null)) {
     if (!input.actor.canEditShared) throw new ApplicationError("forbidden", 403);
     owner = input.shared === true ? null : input.actor.userId;
-    position =
-      (await ports.views.list(input.projectId, input.actor.userId)).filter((item) => item.owner_user_id === owner)
-        .length + 1;
+    const group = (await ports.views.list(input.projectId, input.actor.userId)).filter(
+      (item) => item.owner_user_id === owner,
+    );
+    if (group.length >= maxSavedViewsPerGroup) {
+      throw new ApplicationError("saved_view_limit_reached", 409, {
+        limit: owner === null ? "sharedViewsPerProject" : "ownViewsPerProject",
+        max: maxSavedViewsPerGroup,
+      });
+    }
+    position = group.length + 1;
   }
   const next: SavedView = {
     ...view,

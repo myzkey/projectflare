@@ -6,27 +6,31 @@ offering (its control plane), outside this repository.
 
 ## What exists, and who limits what
 
-| What                                     | Limit                                                                                  | Where                                                                   |
-| ---------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Request body                             | 4 MiB; 33 MiB for attachment uploads; 2 MiB for webhooks                               | ProjectFlare (`request-limits.ts`), always                              |
-| One attachment                           | 8 MiB for images, 32 MiB for videos; only checked types                                | ProjectFlare (`domain/attachment.ts`), always                           |
-| Task text                                | title 500, description 100,000 characters                                              | ProjectFlare (`domain/task-input.ts`), always                           |
-| Tasks in a project, task lists           | **task lists** below (409 `limit_reached`, `tasksPerProject`)                          | ProjectFlare (`domain/task-input.ts`), always                           |
-| Flow metrics and reports                 | 50,000 status changes a request (**task lists** below)                                 | ProjectFlare (`domain/task-metrics.ts`), always                         |
-| Task fields another system sends         | `source` 100, `externalUrl` / GitHub / Backlog issue URL 2,000 characters              | ProjectFlare (`domain/task-input.ts`), always                           |
-| Task tags                                | 50 characters a tag (400 `value_too_long`, `field`: `tags`); a task keeps the first 12 | ProjectFlare (`domain/task.ts`), always                                 |
-| Category / milestone names               | 60 / 120 characters, also when a task or an import makes one by name                   | ProjectFlare (`domain/task-category.ts`, `domain/milestone.ts`), always |
-| Attachment filename                      | 255 characters; a longer one is cut, keeping its extension                             | ProjectFlare (`domain/attachment.ts`), always                           |
-| Generic webhook events                   | see **Generic webhooks** below                                                         | ProjectFlare (`domain/webhook.ts`), always                              |
-| Wiki pages and their revisions           | see **Wiki** below                                                                     | ProjectFlare (`domain/wiki.ts`), always                                 |
-| CSV import                               | 5,000 rows a file, 100 a request                                                       | ProjectFlare (`domain/task-import.ts`), always                          |
-| Automation rules and their runs          | **automation limits** below (409 `automation_limit_reached`; runs skipped)             | ProjectFlare (`domain/automation.ts`), always                           |
-| Recurrences and the hourly cron          | **scheduled work** below (409 `recurrence_limit_reached`; per-pass caps)               | ProjectFlare (cron in `worker.ts`), always                              |
-| Organizations one person owns            | 50; see **Organizations** below (409 `workspace_limit_reached`)                        | ProjectFlare (`domain/project.ts`), always                              |
-| Requests per caller (API, MCP, webhooks) | the `RATE_LIMITER` binding's limit (429 `rate_limited`); none without the binding      | Cloudflare Rate Limiting, set in `wrangler.toml`                        |
-| Projects, people, storage, one file      | **instance limits** below (409 `limit_reached`); none unless set                       | ProjectFlare, set by the operator                                       |
-| Queue retries                            | `max_retries` and the dead-letter queue                                                | Cloudflare Queues, set in `wrangler.toml`                               |
-| CPU, requests, D1 / R2 / Queue usage     | the account's plan                                                                     | Cloudflare; read from its analytics, never counted here                 |
+| What                                     | Limit                                                                                                                 | Where                                                                   |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Request body                             | 4 MiB; 33 MiB for attachment uploads; 2 MiB for webhooks                                                              | ProjectFlare (`request-limits.ts`), always                              |
+| One attachment                           | 8 MiB for images, 32 MiB for videos; only checked types                                                               | ProjectFlare (`domain/attachment.ts`), always                           |
+| Task text                                | title 500, description 100,000 characters                                                                             | ProjectFlare (`domain/task-input.ts`), always                           |
+| Tasks in a project, task lists           | **task lists** below (409 `limit_reached`, `tasksPerProject`)                                                         | ProjectFlare (`domain/task-input.ts`), always                           |
+| Flow metrics and reports                 | 50,000 status changes a request (**task lists** below)                                                                | ProjectFlare (`domain/task-metrics.ts`), always                         |
+| Task fields another system sends         | `source` 100, `externalUrl` / GitHub / Backlog issue URL 2,000 characters                                             | ProjectFlare (`domain/task-input.ts`), always                           |
+| Task tags                                | 50 characters a tag (400 `value_too_long`, `field`: `tags`); a task keeps the first 12                                | ProjectFlare (`domain/task.ts`), always                                 |
+| Category / milestone names               | 60 / 120 characters, also when a task or an import makes one by name                                                  | ProjectFlare (`domain/task-category.ts`, `domain/milestone.ts`), always |
+| Status names, organization names         | 60 / 200 characters (400 `value_too_long`, `field`: `name`), trimmed, one line                                        | ProjectFlare (`manage-tasks.ts`, `domain/project.ts`), always           |
+| Any text value                           | well formed, no control characters but tab and line breaks (400 `invalid_text`); at most 1,500,000 UTF-8 bytes        | ProjectFlare (`domain/values/text.ts`), always                          |
+| Statuses, templates, saved views         | 50 statuses and 100 templates a project; 50 saved views per person and 50 shared, per project (409 `*_limit_reached`) | ProjectFlare (use cases), always                                        |
+| Task dependencies                        | 5,000 a project (409 `dependency_limit_reached`); none that closes a loop (400 `dependency_cycle`)                    | ProjectFlare (`manage-task-collaboration.ts`), always                   |
+| Attachment filename                      | 255 characters; a longer one is cut, keeping its extension                                                            | ProjectFlare (`domain/attachment.ts`), always                           |
+| Generic webhook events                   | see **Generic webhooks** below                                                                                        | ProjectFlare (`domain/webhook.ts`), always                              |
+| Wiki pages and their revisions           | see **Wiki** below                                                                                                    | ProjectFlare (`domain/wiki.ts`), always                                 |
+| CSV import                               | 5,000 rows a file, 100 a request                                                                                      | ProjectFlare (`domain/task-import.ts`), always                          |
+| Automation rules and their runs          | **automation limits** below (409 `automation_limit_reached`; runs skipped)                                            | ProjectFlare (`domain/automation.ts`), always                           |
+| Recurrences and the hourly cron          | **scheduled work** below (409 `recurrence_limit_reached`; per-pass caps)                                              | ProjectFlare (cron in `worker.ts`), always                              |
+| Organizations one person owns            | 50; see **Organizations** below (409 `workspace_limit_reached`)                                                       | ProjectFlare (`domain/project.ts`), always                              |
+| Requests per caller (API, MCP, webhooks) | the `RATE_LIMITER` binding's limit (429 `rate_limited`); none without the binding                                     | Cloudflare Rate Limiting, set in `wrangler.toml`                        |
+| Projects, people, storage, one file      | **instance limits** below (409 `limit_reached`); none unless set                                                      | ProjectFlare, set by the operator                                       |
+| Queue retries                            | `max_retries` and the dead-letter queue                                                                               | Cloudflare Queues, set in `wrangler.toml`                               |
+| CPU, requests, D1 / R2 / Queue usage     | the account's plan                                                                                                    | Cloudflare; read from its analytics, never counted here                 |
 
 ProjectFlare does not count every request or compute usage for billing: what the platform measures (requests, CPU,
 storage, queue operations) is read from Cloudflare by the operator.
@@ -48,6 +52,22 @@ Text that every task list repeats is bounded on every way in, so one editor cann
 - **Attachment filenames.** At most 255 characters, with control characters removed. A longer name is not refused:
   it is cut at the end of its name, keeping an extension of up to 15 characters (`a…a.png`).
 - The web forms hold their inputs to the same lengths (the tags field to room for the tags a task or template keeps).
+
+## Statuses, templates, saved views and dependencies
+
+What a project keeps of these is bounded, like its tasks, so one editor cannot make its board, settings or Gantt
+chart heavy for everyone:
+
+| Limit                    | Max   | Answer past it                                                                               |
+| ------------------------ | ----- | -------------------------------------------------------------------------------------------- |
+| `taskStatusesPerProject` | 50    | `409 { "error": "task_status_limit_reached", "limit": "taskStatusesPerProject", "max": 50 }` |
+| `templatesPerProject`    | 100   | `409 template_limit_reached`                                                                 |
+| `ownViewsPerProject`     | 50    | `409 saved_view_limit_reached`: one person's own views in a project                          |
+| `sharedViewsPerProject`  | 50    | `409 saved_view_limit_reached`: the views a project shares (also when sharing one's own)     |
+| `dependenciesPerProject` | 5,000 | `409 dependency_limit_reached`; adding a link that exists already is not refused             |
+
+A project that holds more from before these limits keeps them; only new ones are refused. A dependency that would
+close a loop (A waits for B, B for C, C for A) is refused with `400 dependency_cycle`.
 
 ## Generic webhooks
 

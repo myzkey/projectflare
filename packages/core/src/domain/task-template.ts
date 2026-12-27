@@ -1,4 +1,5 @@
 import { ApplicationError } from "./errors";
+import { parseName, parseText } from "./values";
 import { normalizePriority, splitTags, type TaskPriority, taskTagLimits } from "./task";
 
 /**
@@ -29,24 +30,30 @@ export type TaskTemplateFields = Pick<
 
 const maxTags = 20;
 
+/** The most templates a project has. */
+export const maxTemplatesPerProject = 100;
+
 export function checkTemplateName(value: unknown) {
-  const name = typeof value === "string" ? value.trim() : "";
-  if (!name) throw new ApplicationError("template_name_required", 400);
-  if (name.length > 60) throw new ApplicationError("template_name_too_long", 400);
-  return name;
+  return parseName(value, {
+    field: "name",
+    max: 60,
+    codes: { type: "template_name_required", required: "template_name_required", tooLong: "template_name_too_long" },
+  });
 }
 
 /** Kept as typed, so a prefix such as "Bug: " leaves its space for what follows; only blank becomes empty. */
 export function checkTemplateTitle(value: unknown) {
   const title = typeof value === "string" && value.trim() ? value.trimStart() : "";
-  if (title.length > 200) throw new ApplicationError("template_title_too_long", 400);
-  return title;
+  return parseText(title, { field: "title", max: 200, codes: { tooLong: "template_title_too_long" } });
 }
 
 export function checkTemplateDescription(value: unknown) {
   const description = typeof value === "string" ? value : "";
-  if (description.length > 50_000) throw new ApplicationError("template_description_too_long", 400);
-  return description;
+  return parseText(description, {
+    field: "description",
+    max: 50_000,
+    codes: { tooLong: "template_description_too_long" },
+  });
 }
 
 export function checkTemplatePriority(value: unknown): TaskPriority | null {
@@ -63,5 +70,6 @@ export function checkTemplateTags(value: unknown): string[] {
   const tags = [...new Set(splitTags(value))];
   if (tags.length > maxTags) throw new ApplicationError("template_too_many_tags", 400);
   if (tags.some((tag) => tag.length > taskTagLimits.length)) throw new ApplicationError("template_tag_too_long", 400);
+  for (const tag of tags) parseText(tag, { field: "tags", max: taskTagLimits.length });
   return tags;
 }

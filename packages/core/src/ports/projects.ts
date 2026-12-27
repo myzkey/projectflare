@@ -1,5 +1,6 @@
 import type { ProjectRole, WorkspaceRole } from "../domain/access";
 import type { Project, Workspace } from "../domain/project";
+import type { CalendarDate, HttpUrl, Name } from "../domain/values";
 
 export type ProjectRepository = {
   /** The organizations the user belongs to, newest first, each with their role there: one query. */
@@ -21,17 +22,18 @@ export type ProjectRepository = {
 
 export type ProjectMemberInput = { userId: string; role: ProjectRole };
 
+/** What an update writes: the values a request may send are value objects, parsed by the use case. */
 export type ProjectUpdatePatch = {
-  name: string;
+  name: Name;
   slug: string;
   key: string;
   icon: string | null;
   color: string | null;
   description: string | null;
   status: string;
-  starts_on: string | null;
-  due_on: string | null;
-  github_repository_url: string | null;
+  starts_on: CalendarDate | null;
+  due_on: CalendarDate | null;
+  github_repository_url: HttpUrl | null;
 };
 
 export type ProjectUseCasePorts = {
