@@ -1,4 +1,32 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { editProjectJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof editProjectJa, "th">;
+export default {
+  edit: "การตั้งค่าโปรเจกต์",
+  general: "รายละเอียด",
+  help: 'คำอธิบายและช่วงเวลาจะแสดงใน "เกี่ยวกับโปรเจกต์นี้" ในหน้าภาพรวม',
+  icon: "ไอคอน",
+  color: "สี",
+  none: "ไม่มี",
+  colors: {
+    blue: "น้ำเงิน",
+    teal: "เขียวอมฟ้า",
+    violet: "ม่วง",
+    amber: "เหลืองอำพัน",
+    rose: "ชมพู",
+    green: "เขียว",
+  },
+  otherIcon: "อีโมจิอื่น",
+  otherIconHelp: "พิมพ์หรือวางอีโมจิหนึ่งตัวที่ไม่มีในรายการ",
+  iconRule: "เลือกอีโมจิเพียงตัวเดียวสำหรับไอคอน",
+  key: "คีย์",
+  keyHelp: "ส่วนขึ้นต้นของ ID งาน ({{example}}): ตัวอักษรอังกฤษหรือตัวเลข 2–6 ตัว ขึ้นต้นด้วยตัวอักษร และไม่ซ้ำในองค์กร",
+  keyChangeWarning:
+    "คีย์ใหม่จะเปลี่ยน ID ของทุกงานในโปรเจกต์นี้เป็น {{key}}-1 และต่อ ๆ ไป ลิงก์และบันทึกที่ใช้ ID เดิมจะหางานเหล่านั้นไม่พบอีก",
+  keyRule: "ใช้ตัวอักษรอังกฤษหรือตัวเลข 2–6 ตัว ขึ้นต้นด้วยตัวอักษร",
+  keyTaken: "มีโปรเจกต์อื่นใช้คีย์นี้แล้ว",
+  failed: "บันทึกไม่ได้: {{message}}",
+  periodRule: "วันที่สิ้นสุดต้องเป็นวันเดียวกับหรือหลังวันที่เริ่ม",
+  saved: "อัปเดตโปรเจกต์แล้ว",
+  adminsOnly: "เฉพาะผู้ดูแลของโปรเจกต์เท่านั้นที่แก้ไขได้",
+} satisfies LocaleTranslation<typeof editProjectJa, "th">;

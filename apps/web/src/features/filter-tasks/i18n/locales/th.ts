@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { filterTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof filterTasksJa, "th">;
+export default {
+  status: "สถานะ",
+  assignee: "ผู้รับผิดชอบ",
+  assigneeAll: "ทุกคน",
+  assigneeMe: "ฉัน",
+  assigneeNone: "ยังไม่ได้มอบหมาย",
+  milestone: "ไมล์สโตน",
+  milestoneAll: "ทั้งหมด",
+  milestoneNone: "ไม่มีไมล์สโตน",
+  category: "หมวดหมู่",
+  categoryAll: "ทั้งหมด",
+  categoryNone: "ไม่มีหมวดหมู่",
+  sort: "เรียงลำดับ",
+  sortBy: "เรียงตาม{{column}}",
+  sorts: {
+    default: "ค่าเริ่มต้น",
+    due: "วันครบกำหนด",
+    priority: "ความสำคัญ",
+    title: "ชื่อเรื่อง",
+    status: "สถานะ",
+    assignee: "ผู้รับผิดชอบ",
+    key: "หมายเลข",
+    starts: "วันที่เริ่ม",
+    created: "วันที่สร้าง",
+    updated: "วันที่อัปเดต",
+  },
+  group: "จัดกลุ่ม",
+  groupings: {
+    status: "สถานะ",
+    milestone: "ไมล์สโตน",
+    category: "หมวดหมู่",
+    assignee: "ผู้รับผิดชอบ",
+    none: "ไม่มี",
+  },
+  withCount: "{{label}} ({{count}})",
+  search: "ค้นหา",
+  filter: "ตัวกรอง",
+  reset: "รีเซ็ต",
+  close: "ปิด",
+  showResults: "แสดง {{count}} งาน",
+  current: "{{label}}: {{value}}",
+} satisfies LocaleTranslation<typeof filterTasksJa, "th">;

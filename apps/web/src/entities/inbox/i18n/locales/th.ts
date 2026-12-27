@@ -1,4 +1,20 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { inboxJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof inboxJa, "th">;
+export default {
+  title: "กล่องข้อความ",
+  unread: "ยังไม่ได้อ่าน",
+  action: {
+    assigned: "มอบหมาย {{task}} ให้คุณ",
+    commented: "แสดงความคิดเห็นใน {{task}}",
+    mentioned: "กล่าวถึงคุณใน {{task}}",
+  },
+  someone: "ระบบอัตโนมัติ",
+  aTask: "งาน",
+  time: {
+    justNow: "เมื่อสักครู่",
+  },
+  markRead: "ทำเครื่องหมายว่าอ่านแล้ว",
+  markUnread: "ทำเครื่องหมายว่ายังไม่ได้อ่าน",
+  markAllRead: "ทำเครื่องหมายว่าอ่านแล้วทั้งหมด",
+} satisfies LocaleTranslation<typeof inboxJa, "th">;

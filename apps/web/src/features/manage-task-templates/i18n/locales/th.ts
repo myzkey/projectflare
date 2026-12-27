@@ -1,4 +1,44 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageTaskTemplatesJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "th">;
+export default {
+  title: "เทมเพลต",
+  description: "ค่าเริ่มต้นสำหรับงานที่คุณสร้างบ่อย เมื่อเลือกที่ด้านบนของฟอร์มงานใหม่ จะเติมชื่อเรื่อง คำอธิบาย ความสำคัญ หมวดหมู่ และแท็กให้",
+  empty: "ยังไม่มีเทมเพลต",
+  add: "เพิ่มเทมเพลต",
+  edit: "แก้ไข {{name}}",
+  editTitle: "แก้ไขเทมเพลต",
+  newTitle: "เทมเพลตใหม่",
+  fromTaskTitle: "บันทึกเป็นเทมเพลต",
+  name: "ชื่อเทมเพลต",
+  namePlaceholder: "เช่น รายงานบั๊ก",
+  taskTitle: "ชื่องานเริ่มต้น",
+  descriptionField: "คำอธิบาย",
+  priority: "ความสำคัญ",
+  noPriority: "ไม่ระบุ",
+  category: "หมวดหมู่",
+  noCategory: "ไม่ระบุ",
+  tags: "แท็ก",
+  save: "บันทึก",
+  saved: 'บันทึกเทมเพลต "{{name}}" แล้ว',
+  moveUp: "ย้าย {{name}} ขึ้น",
+  moveDown: "ย้าย {{name}} ลง",
+  drag: "ลาก {{name}} เพื่อจัดลำดับ",
+  remove: "ลบ {{name}}",
+  removeConfirm: "กดอีกครั้งเพื่อลบ งานที่สร้างจากเทมเพลตนี้จะไม่เปลี่ยนแปลง",
+  readOnly: "เฉพาะผู้แก้ไขขึ้นไปเท่านั้นที่เปลี่ยนเทมเพลตได้",
+  summary: {
+    priority: "ความสำคัญ: {{value}}",
+    category: "หมวดหมู่: {{value}}",
+    tags: "แท็ก: {{value}}",
+  },
+  errors: {
+    template_name_required: "กรอกชื่อเทมเพลต",
+    template_name_too_long: "ชื่อเทมเพลตต้องไม่เกิน 60 ตัวอักษร",
+    template_title_too_long: "ชื่องานต้องไม่เกิน 200 ตัวอักษร",
+    template_too_many_tags: "ได้สูงสุด 20 แท็ก",
+    template_tag_too_long: "แต่ละแท็กต้องไม่เกิน 50 ตัวอักษร",
+    category_not_found: "หมวดหมู่นั้นไม่มีอยู่แล้ว",
+    failed: "บันทึกไม่ได้",
+  },
+} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "th">;
