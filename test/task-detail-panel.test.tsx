@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
+import { preloadPages } from "@/app/lazy-page";
 import { doneToggle } from "@/features/change-task-status";
 import { groupRows, matchesAssignee, matchesQuery, sortTasks } from "@/features/filter-tasks";
 import type { Task, TaskStatusDefinition } from "@/shared/api";
+
+// Pages load on demand (lazyPage); compile them once before the tests, so a loaded run does not time out on a
+// page that is still being compiled (see automation-ui-render.test.tsx).
+beforeAll(() => preloadPages(), 60_000);
 
 const status = (id: string, name: string, position: number, isDone = 0) => ({
   id,
