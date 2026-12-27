@@ -3,8 +3,13 @@
 // Right after the deploy button, the Worker has no Cloudflare Access settings: nobody can sign in, and the app says
 // how to finish the setup instead of showing an error.
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
+import { preloadPages } from "@/app/lazy-page";
+
+// Pages load on demand (lazyPage); compile them once before the tests, so a loaded run does not time out on a
+// page that is still being compiled (see automation-ui-render.test.tsx).
+beforeAll(() => preloadPages(), 60_000);
 
 describe("Access setup page", () => {
   beforeEach(() => {
