@@ -19,7 +19,7 @@ export const ganttJa = {
   columns: {
     task: "タスク",
     start: "開始",
-    due: "期日",
+    due: "期限",
   },
   legend: "凡例",
   weekend: "週末",

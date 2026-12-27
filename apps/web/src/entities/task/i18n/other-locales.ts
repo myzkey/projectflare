@@ -32,7 +32,7 @@ export const taskOtherLocales = {
   },
   de: {
     status: {
-      todo: "Offen",
+      todo: "Zu erledigen",
       in_progress: "In Arbeit",
       done: "Erledigt",
       archived: "Archiviert",
@@ -299,7 +299,7 @@ export const taskOtherLocales = {
     status: {
       todo: "Do zrobienia",
       in_progress: "W toku",
-      review: "Przegląd",
+      review: "Weryfikacja",
       done: "Gotowe",
       archived: "Zarchiwizowane",
     },
@@ -311,7 +311,7 @@ export const taskOtherLocales = {
     },
     filter: {
       open: "Otwarte",
-      review: "Przegląd",
+      review: "Weryfikacja",
       done: "Gotowe",
       overdue: "Po terminie",
     },
@@ -321,33 +321,6 @@ export const taskOtherLocales = {
       description: "Opis",
     },
     noDescription: "Brak opisu",
-  },
-  pseudo: {
-    status: {
-      todo: "[!! Todo !!]",
-      in_progress: "[!! In Progress !!]",
-      review: "[!! Review !!]",
-      done: "[!! Done !!]",
-      archived: "[!! Archived !!]",
-    },
-    priority: {
-      low: "[!! low !!]",
-      medium: "[!! medium !!]",
-      high: "[!! high !!]",
-      urgent: "[!! urgent !!]",
-    },
-    filter: {
-      open: "[!! Open !!]",
-      review: "[!! Review !!]",
-      done: "[!! Done !!]",
-      overdue: "[!! Overdue !!]",
-    },
-    tasks: "[!! Tasks !!]",
-    count: "[!! {{count}} tasks !!]",
-    field: {
-      description: "[!! Description !!]",
-    },
-    noDescription: "[!! No description !!]",
   },
   "pt-BR": {
     status: {

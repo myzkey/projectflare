@@ -33,7 +33,7 @@ export const savedViewsJa = {
   removed: "ビュー「{{name}}」を削除しました",
   errors: {
     view_name_required: "名前を入力してください",
-    view_name_too_long: "名前は60文字以内にしてください",
+    view_name_too_long: "名前は 60 文字以内にしてください",
     view_state_invalid: "この条件は保存できません",
     forbidden: "共有ビューを変更できるのは編集者以上です",
     view_not_found: "ビューが見つかりません。削除された可能性があります",

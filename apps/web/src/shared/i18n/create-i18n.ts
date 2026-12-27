@@ -2,6 +2,7 @@ import i18next, { type i18n, type Resource, type ResourceLanguage } from "i18nex
 import { initReactI18next } from "react-i18next";
 import { onNamespaceDefined, registeredNamespaces } from "./define-namespace";
 import { detectInitialLocale, type Locale, localeDirections, saveLocale } from "./locales";
+import { pseudoOf } from "./pseudo";
 import type { Namespace } from "./types";
 
 /** Languages bundled with every namespace; the others load on demand. */
@@ -9,8 +10,13 @@ const bundled = new Set<string>(["ja", "en"]);
 
 /** Adds a namespace's translations in `language`, loading them first for a language that is not bundled. */
 async function addLanguage(instance: i18n, namespace: Namespace<unknown>, language: string) {
-  if (bundled.has(language) || !namespace.others) return;
+  if (bundled.has(language)) return;
   if (instance.hasResourceBundle(language, namespace.name)) return;
+  if (language === "pseudo") {
+    instance.addResourceBundle(language, namespace.name, pseudoOf(namespace.resources.en), true, true);
+    return;
+  }
+  if (!namespace.others) return;
   const others = await namespace.others();
   const resource = others[language as Locale];
   if (resource) instance.addResourceBundle(language, namespace.name, resource as ResourceLanguage, true, true);

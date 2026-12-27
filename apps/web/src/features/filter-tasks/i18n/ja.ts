@@ -1,6 +1,6 @@
 export const filterTasksJa = {
   status: "ステータス",
-  assignee: "担当",
+  assignee: "担当者",
   assigneeAll: "全員",
   assigneeMe: "自分",
   assigneeNone: "未割り当て",

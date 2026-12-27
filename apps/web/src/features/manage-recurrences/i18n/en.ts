@@ -92,7 +92,7 @@ export const manageRecurrencesEn = {
     recurrence_timezone_invalid: "That time zone is not valid.",
     recurrence_starts_on_invalid: "The start date is not valid.",
     recurrence_ends_on_invalid: "The end date is not valid.",
-    recurrence_ends_before_start: "The end date must be after the start date.",
+    recurrence_ends_before_start: "The end date must be on or after the start date.",
     recurrence_due_offset_invalid: "The due date can be 0 to 365 days later.",
     recurrence_template_required: "Choose a template.",
     recurrence_template_missing: "It has no template, so it cannot resume. Edit it and choose a template.",

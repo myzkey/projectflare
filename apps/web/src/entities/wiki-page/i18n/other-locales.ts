@@ -33,7 +33,7 @@ export const wikiOtherLocales = {
     markdownBody: "Contenido Markdown",
     savePage: "Guardar página",
     revisions: "Revisiones",
-    history: "historial",
+    history: "Historial",
   },
   "es-ES": {
     pages: "Páginas",
@@ -43,7 +43,7 @@ export const wikiOtherLocales = {
     markdownBody: "Contenido Markdown",
     savePage: "Guardar página",
     revisions: "Revisiones",
-    history: "historial",
+    history: "Historial",
   },
   eu: {
     pages: "Orriak",
@@ -53,7 +53,7 @@ export const wikiOtherLocales = {
     markdownBody: "Markdown edukia",
     savePage: "Gorde orria",
     revisions: "Berrikuspenak",
-    history: "historia",
+    history: "Historia",
   },
   fa: {
     pages: "صفحه‌ها",
@@ -72,7 +72,7 @@ export const wikiOtherLocales = {
     markdownBody: "Contenu Markdown",
     savePage: "Enregistrer la page",
     revisions: "Révisions",
-    history: "historique",
+    history: "Historique",
   },
   id: {
     pages: "Halaman",
@@ -82,12 +82,12 @@ export const wikiOtherLocales = {
     markdownBody: "Isi Markdown",
     savePage: "Simpan halaman",
     revisions: "Revisi",
-    history: "riwayat",
+    history: "Riwayat",
   },
   ko: {
     pages: "페이지",
     pageCount: "{{count}}개 페이지",
-    revisionCount: "{{count}}개 수정",
+    revisionCount: "{{count}}개 버전",
     pageTitle: "페이지 제목",
     slug: "슬러그",
     markdownBody: "Markdown 본문",
@@ -103,7 +103,7 @@ export const wikiOtherLocales = {
     markdownBody: "Markdown-innhold",
     savePage: "Lagre side",
     revisions: "Revisjoner",
-    history: "historikk",
+    history: "Historikk",
   },
   pl: {
     pages: "Strony",
@@ -113,7 +113,7 @@ export const wikiOtherLocales = {
     markdownBody: "Treść Markdown",
     savePage: "Zapisz stronę",
     revisions: "Rewizje",
-    history: "historia",
+    history: "Historia",
   },
   "pt-BR": {
     pages: "Páginas",
@@ -123,7 +123,7 @@ export const wikiOtherLocales = {
     markdownBody: "Conteúdo Markdown",
     savePage: "Salvar página",
     revisions: "Revisões",
-    history: "histórico",
+    history: "Histórico",
   },
   th: {
     pages: "หน้า",

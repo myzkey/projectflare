@@ -11,7 +11,7 @@ export const projectJa = {
   dueOn: "終了日",
   members: "メンバー",
   membersHelp: "あなたはこのプロジェクトの管理者になります。一緒に参加する人と役割を選んでください。",
-  noOneElse: "組織にはまだ他のメンバーがいません。あとから招待できます。",
+  noOneElse: "組織にはまだほかのメンバーがいません。あとから招待できます。",
   workspaceRole: "組織の{{role}}",
   adminEverywhere: "すべてのプロジェクトの管理者",
   notAdded: "追加しない",

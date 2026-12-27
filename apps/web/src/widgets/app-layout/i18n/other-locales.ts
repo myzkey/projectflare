@@ -5,32 +5,32 @@ import type { layoutJa } from "./ja";
 export const layoutOtherLocales = {
   ar: {
     signedIn: "تم تسجيل الدخول",
-    noWorkspace: "لا توجد مساحة عمل",
+    noWorkspace: "لا توجد مؤسسة",
     noProject: "إنشاء مشروع",
     nav: {
       overview: "نظرة عامة",
-      plan: "الخطة",
+      plan: "مخطط جانت",
       wiki: "ويكي",
       integrations: "التكاملات",
     },
   },
   de: {
     signedIn: "Angemeldet",
-    noWorkspace: "Kein Workspace",
+    noWorkspace: "Keine Organisation",
     noProject: "Projekt erstellen",
     nav: {
       overview: "Übersicht",
-      plan: "Plan",
+      plan: "Gantt-Diagramm",
       integrations: "Integrationen",
     },
   },
   "es-419": {
     signedIn: "Sesión iniciada",
-    noWorkspace: "Sin espacio de trabajo",
+    noWorkspace: "Sin organización",
     noProject: "Crear un proyecto",
     nav: {
       overview: "Resumen",
-      plan: "Plan",
+      plan: "Diagrama de Gantt",
       integrations: "Integraciones",
     },
     pwa: {
@@ -41,11 +41,11 @@ export const layoutOtherLocales = {
   },
   "es-ES": {
     signedIn: "Sesión iniciada",
-    noWorkspace: "Sin espacio de trabajo",
+    noWorkspace: "Sin organización",
     noProject: "Crear un proyecto",
     nav: {
       overview: "Resumen",
-      plan: "Plan",
+      plan: "Diagrama de Gantt",
       integrations: "Integraciones",
     },
     pwa: {
@@ -56,32 +56,32 @@ export const layoutOtherLocales = {
   },
   eu: {
     signedIn: "Saioa hasita",
-    noWorkspace: "Lan-eremurik ez",
+    noWorkspace: "Erakunderik ez",
     noProject: "Sortu proiektua",
     nav: {
       overview: "Laburpena",
-      plan: "Plana",
+      plan: "Gantt diagrama",
       integrations: "Integrazioak",
     },
   },
   fa: {
     signedIn: "وارد شده",
-    noWorkspace: "فضای کاری وجود ندارد",
+    noWorkspace: "سازمانی وجود ندارد",
     noProject: "ایجاد پروژه",
     nav: {
       overview: "نمای کلی",
-      plan: "برنامه",
+      plan: "نمودار گانت",
       wiki: "ویکی",
       integrations: "یکپارچه‌سازی‌ها",
     },
   },
   fr: {
     signedIn: "Connecté",
-    noWorkspace: "Aucun espace de travail",
+    noWorkspace: "Aucune organisation",
     noProject: "Créer un projet",
     nav: {
       overview: "Vue d’ensemble",
-      plan: "Plan",
+      plan: "Diagramme de Gantt",
       integrations: "Intégrations",
     },
     pwa: {
@@ -92,21 +92,21 @@ export const layoutOtherLocales = {
   },
   id: {
     signedIn: "Masuk",
-    noWorkspace: "Tidak ada workspace",
+    noWorkspace: "Tidak ada organisasi",
     noProject: "Buat proyek",
     nav: {
       overview: "Ringkasan",
-      plan: "Rencana",
+      plan: "Diagram Gantt",
       integrations: "Integrasi",
     },
   },
   ko: {
     signedIn: "로그인됨",
-    noWorkspace: "워크스페이스 없음",
+    noWorkspace: "조직 없음",
     noProject: "프로젝트 만들기",
     nav: {
       overview: "개요",
-      plan: "계획",
+      plan: "간트 차트",
       wiki: "위키",
       integrations: "연동",
       plugins: "플러그인",
@@ -119,63 +119,52 @@ export const layoutOtherLocales = {
   },
   nb: {
     signedIn: "Logget inn",
-    noWorkspace: "Ingen arbeidsflate",
+    noWorkspace: "Ingen organisasjon",
     noProject: "Opprett prosjekt",
     nav: {
       overview: "Oversikt",
-      plan: "Plan",
+      plan: "Gantt-diagram",
       integrations: "Integrasjoner",
     },
   },
   pl: {
     signedIn: "Zalogowano",
-    noWorkspace: "Brak obszaru roboczego",
+    noWorkspace: "Brak organizacji",
     noProject: "Utwórz projekt",
     nav: {
       overview: "Przegląd",
-      plan: "Plan",
+      plan: "Wykres Gantta",
       integrations: "Integracje",
-    },
-  },
-  pseudo: {
-    signedIn: "[!! Signed in !!]",
-    noWorkspace: "[!! No workspace !!]",
-    noProject: "[!! Create a project !!]",
-    nav: {
-      overview: "[!! Overview !!]",
-      plan: "[!! Plan !!]",
-      wiki: "[!! Wiki !!]",
-      integrations: "[!! Integrations !!]",
     },
   },
   "pt-BR": {
     signedIn: "Conectado",
-    noWorkspace: "Sem workspace",
+    noWorkspace: "Sem organização",
     noProject: "Criar projeto",
     nav: {
       overview: "Visão geral",
-      plan: "Plano",
+      plan: "Gráfico de Gantt",
       integrations: "Integrações",
     },
   },
   th: {
     signedIn: "ลงชื่อเข้าใช้แล้ว",
-    noWorkspace: "ไม่มีเวิร์กสเปซ",
+    noWorkspace: "ไม่มีองค์กร",
     noProject: "สร้างโปรเจกต์",
     nav: {
       overview: "ภาพรวม",
-      plan: "แผน",
+      plan: "แกนต์ชาร์ต",
       wiki: "วิกิ",
       integrations: "การเชื่อมต่อ",
     },
   },
   "zh-CN": {
     signedIn: "已登录",
-    noWorkspace: "没有工作区",
+    noWorkspace: "没有组织",
     noProject: "创建项目",
     nav: {
       overview: "概览",
-      plan: "计划",
+      plan: "甘特图",
       integrations: "集成",
       plugins: "插件",
     },
@@ -187,11 +176,11 @@ export const layoutOtherLocales = {
   },
   "zh-TW": {
     signedIn: "已登入",
-    noWorkspace: "沒有工作區",
+    noWorkspace: "沒有組織",
     noProject: "建立專案",
     nav: {
       overview: "總覽",
-      plan: "計畫",
+      plan: "甘特圖",
       integrations: "整合",
       plugins: "外掛",
     },

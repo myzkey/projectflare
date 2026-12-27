@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 
-export type Notice = { tone: "error" | "success"; text: string; id: number };
+/** `code`: the API error code of a failed request, shown as its translated message when the app has one. */
+export type Notice = { tone: "error" | "success"; text: string; id: number; code?: string };
 
 let current: Notice | null = null;
 let nextId = 1;
@@ -25,7 +26,8 @@ function publish(notice: Notice | null) {
 export const notify = {
   error(error: unknown) {
     const text = error instanceof Error ? error.message : typeof error === "string" ? error : "";
-    publish({ tone: "error", text, id: nextId++ });
+    const code = error instanceof Error && "code" in error && typeof error.code === "string" ? error.code : undefined;
+    publish({ tone: "error", text, code, id: nextId++ });
   },
   success(text: string) {
     publish({ tone: "success", text, id: nextId++ });

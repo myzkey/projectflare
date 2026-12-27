@@ -1,7 +1,7 @@
 export const myTasksJa = {
   title: "マイタスク",
   view: "まとめ方",
-  byDue: "期日",
+  byDue: "期限日",
   byProject: "プロジェクト",
   assignee: "担当者",
   me: "自分",
@@ -16,7 +16,7 @@ export const myTasksJa = {
   close: "閉じる",
   showResults: "{{count}} 件を表示",
   tasksUnit: "件",
-  summary: "期日の状況",
+  summary: "期限の状況",
   kpi: {
     overdue: "期限切れ",
     today: "今日まで",

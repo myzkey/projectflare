@@ -27,7 +27,7 @@ export const editProjectEn = {
   keyRule: "Use 2–6 letters or digits, starting with a letter.",
   keyTaken: "Another project uses this key.",
   failed: "Could not save: {{message}}",
-  periodRule: "The end date must be after the start date.",
+  periodRule: "The end date must be on or after the start date.",
   saved: "Project updated.",
   adminsOnly: "Only the project's admins can edit it.",
 } as const satisfies TranslationOf<typeof editProjectJa>;

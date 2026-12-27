@@ -1,7 +1,7 @@
 export const manageTaskTemplatesJa = {
   title: "テンプレート",
   description:
-    "よく作るタスクの初期値です。新規作成フォームの先頭で選ぶと、タイトル・説明・優先度・カテゴリ・タグが入ります。",
+    "よく作るタスクの初期値です。新規作成フォームの先頭で選ぶと、件名・説明・優先度・カテゴリ・タグが入ります。",
   empty: "テンプレートはまだありません。",
   add: "テンプレートを追加",
   edit: "{{name}} を編集",
@@ -10,7 +10,7 @@ export const manageTaskTemplatesJa = {
   fromTaskTitle: "テンプレートとして保存",
   name: "テンプレート名",
   namePlaceholder: "例: バグ報告",
-  taskTitle: "タスク名の初期値",
+  taskTitle: "件名の初期値",
   descriptionField: "説明",
   priority: "優先度",
   noPriority: "指定しない",
@@ -33,7 +33,7 @@ export const manageTaskTemplatesJa = {
   errors: {
     template_name_required: "テンプレート名を入力してください。",
     template_name_too_long: "テンプレート名は 60 文字以内にしてください。",
-    template_title_too_long: "タスク名は 200 文字以内にしてください。",
+    template_title_too_long: "件名は 200 文字以内にしてください。",
     template_too_many_tags: "タグは 20 個までです。",
     template_tag_too_long: "タグは 1 つ 50 文字以内にしてください。",
     category_not_found: "そのカテゴリはもうありません。",

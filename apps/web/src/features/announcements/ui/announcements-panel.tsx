@@ -20,8 +20,8 @@ import { Check, CheckCheck, ExternalLink, Megaphone, PenLine, Rocket, Trash2 } f
 import { useState } from "react";
 import { relativeTime } from "@/entities/inbox";
 import { isWorkspaceAdmin, useSession } from "@/entities/project";
-import { type AnnouncementItem, ApiError } from "@/shared/api";
-import { commonNs, useAppTranslation } from "@/shared/i18n";
+import type { AnnouncementItem } from "@/shared/api";
+import { commonNs, useAppTranslation, useErrorText } from "@/shared/i18n";
 import { formatDate } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import {
@@ -173,6 +173,7 @@ function Entry({ item, workspaceId, admin }: { item: AnnouncementItem; workspace
 function ComposeDialog(props: { open: boolean; workspaceId: string | null; onClose(): void }) {
   const { t } = useAppTranslation(announcementsNs);
   const { t: commonT } = useAppTranslation(commonNs);
+  const errorText = useErrorText();
   const create = useCreateAnnouncement(props.workspaceId);
   const [error, setError] = useState<string | null>(null);
   const close = () => {
@@ -192,8 +193,7 @@ function ComposeDialog(props: { open: boolean; workspaceId: string | null; onClo
             { title, body: String(data.get("body") ?? "") },
             {
               onSuccess: close,
-              onError: (failure) =>
-                setError(t("failed", { message: failure instanceof ApiError ? failure.code : String(failure) })),
+              onError: (failure) => setError(t("failed", { message: errorText(failure) })),
             },
           );
         }}

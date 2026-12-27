@@ -16,7 +16,7 @@ export const taskJa = {
     open: "未完了",
     review: "レビュー",
     done: "完了",
-    overdue: "期限超過",
+    overdue: "期限切れ",
     all: "すべて",
     dueSoon: "期限間近",
   },

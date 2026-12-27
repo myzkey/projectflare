@@ -1,7 +1,7 @@
 export const layoutJa = {
   account: "個人設定",
-  signedIn: "サインイン中",
-  noWorkspace: "ワークスペースなし",
+  signedIn: "ログイン中",
+  noWorkspace: "組織なし",
   noProject: "プロジェクトを作成",
   selectProject: "プロジェクトを選択",
   searchProjects: "プロジェクトを検索",

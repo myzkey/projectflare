@@ -1,7 +1,7 @@
 export const importTasksJa = {
   title: "CSV インポート",
   description:
-    "CSV ファイルからタスクを作ります。ファイルはブラウザで読み、確認してから 100 行ずつ送ります。UTF-8 の CSV（Excel では「CSV UTF-8」）に対応しています。",
+    "CSV ファイルからタスクを作ります。ファイルはブラウザーで読み、確認してから 100 行ずつ送ります。UTF-8 の CSV（Excel では「CSV UTF-8」）に対応しています。",
   choose: "CSV ファイルを選ぶ",
   notUtf8: "UTF-8 として読めません。Excel なら「CSV UTF-8（コンマ区切り）」で保存し直してください。",
   empty: "ヘッダー行のあとに行がありません。",
@@ -14,7 +14,7 @@ export const importTasksJa = {
   counts: "取り込める {{ok}} 件・重複かもしれない {{warning}} 件・既存 {{skipped}} 件・エラー {{error}} 件",
   newCategories: "新しく作るカテゴリ: {{names}}",
   newMilestones: "新しく作るマイルストーン: {{names}}",
-  automations: "タスク作成時の自動化ルールは、取り込んだタスクにも動きます。",
+  automations: "タスク作成時のオートメーションのルールは、取り込んだタスクにも動きます。",
   includeDuplicates: "重複かもしれない行も取り込む",
   previewNote: "最初の 10 行と、エラー・警告のある行を表示しています。",
   line: "行",
@@ -27,7 +27,7 @@ export const importTasksJa = {
   again: "別のファイルを取り込む",
   results: { ok: "OK", warning: "重複?", skipped: "既存", error: "エラー" },
   fields: {
-    title: "タイトル",
+    title: "件名",
     description: "説明",
     status: "ステータス",
     priority: "優先度",
@@ -40,8 +40,8 @@ export const importTasksJa = {
     key: "キー（重複の確認用）",
   },
   issues: {
-    title_required: "タイトルがありません",
-    title_too_long: "タイトルが長すぎます",
+    title_required: "件名がありません",
+    title_too_long: "件名が長すぎます",
     description_too_long: "説明が長すぎます",
     tag_too_long: "50 文字を超えるタグがあります",
     category_name_too_long: "新しいカテゴリ名が 60 文字を超えています",
@@ -53,7 +53,7 @@ export const importTasksJa = {
     due_before_start: "期限日が開始日より前です",
     too_many_cells: "ヘッダーより列が多い行です",
     task_exists: "このプロジェクトにすでにあります",
-    possible_duplicate: "同じタイトルと期限日のタスクがあります",
+    possible_duplicate: "同じ件名と期限日のタスクがあります",
     unknown: "取り込めません（{{code}}）",
   },
 } as const;

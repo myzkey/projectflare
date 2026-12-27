@@ -11,7 +11,7 @@ export const settingsJa = {
   members: "組織のメンバー",
   membersHelp:
     "オーナーと管理者はすべてのプロジェクトを管理できます。メンバーは、プロジェクトの「メンバー」で追加されたプロジェクトだけを見られます。",
-  removeConfirm: "{{name}} を組織から外しますか？ すべてのプロジェクトからも外れます。",
+  removeConfirm: "{{name}} を組織から外しますか？すべてのプロジェクトからも外れます。",
   removed: "{{name}} を組織から外しました。",
   invitations: "招待中の人",
   noInvitations: "招待中の人はいません。",

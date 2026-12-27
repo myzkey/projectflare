@@ -1,5 +1,5 @@
 import { ApiError } from "@/shared/api";
-import { useAppTranslation } from "@/shared/i18n";
+import { useAppTranslation, useErrorText } from "@/shared/i18n";
 import { manageAutomationsNs } from "../i18n";
 
 const known = [
@@ -19,6 +19,7 @@ const limits = ["enabledRules", "cascadingRules", "actionsPerRule"] as const;
 /** A readable message for a failed automation request. */
 export function useAutomationErrorMessage() {
   const { t } = useAppTranslation(manageAutomationsNs);
+  const errorText = useErrorText();
   return (error: unknown) => {
     const code = error instanceof ApiError ? error.code : null;
     if (error instanceof ApiError && code === "automation_limit_reached") {
@@ -26,6 +27,6 @@ export function useAutomationErrorMessage() {
       return t(`limit.${limit}`, { max: Number(error.details.max) || 0 });
     }
     const match = known.find((candidate) => candidate === code);
-    return match ? t(`error.${match}`) : error instanceof Error ? error.message : String(error);
+    return match ? t(`error.${match}`) : errorText(error);
   };
 }

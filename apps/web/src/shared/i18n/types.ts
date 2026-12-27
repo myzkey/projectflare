@@ -16,8 +16,13 @@ export type TranslationOf<T> = {
 
 type DeepPartial<T> = { [K in keyof T]?: T[K] extends string ? string : DeepPartial<T[K]> };
 
-/** Locales other than ja and en: each translates what it can, and falls back to English for the rest. */
-export type OtherLocaleTranslations<T> = Partial<Record<Exclude<Locale, "ja" | "en">, DeepPartial<TranslationOf<T>>>>;
+/**
+ * Locales other than ja and en: each translates what it can, and falls back to English for the rest. The pseudo
+ * locale is made from English (pseudo.ts).
+ */
+export type OtherLocaleTranslations<T> = Partial<
+  Record<Exclude<Locale, "ja" | "en" | "pseudo">, DeepPartial<TranslationOf<T>>>
+>;
 
 /** Every dotted key of a resource that leads to a string, such as "field.title". */
 export type TranslationKey<T> = {

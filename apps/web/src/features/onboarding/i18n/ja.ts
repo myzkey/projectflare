@@ -21,7 +21,7 @@ export const onboardingJa = {
   openUpdates: "設定を開く",
   welcomeTitle: "{{workspace}} へようこそ",
   welcomeHelp: "ProjectFlare でのチームの仕事は、次の3か所から始めるのがおすすめです。",
-  welcomeMyTasks: "マイタスク：あなたが担当するタスクを、期日の近い順に見られます。",
+  welcomeMyTasks: "マイタスク：あなたが担当するタスクを、期限の近い順に見られます。",
   welcomeMentions: "通知：@メンションや担当の変更が届きます。コメントで「@名前」と書くと相手に知らせられます。",
   welcomeProfile: "個人設定：表示名と言語を変えられます。",
   openProfile: "個人設定を開く",
