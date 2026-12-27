@@ -24,7 +24,6 @@ export default {
   includeDuplicates: "Importer aussi les doublons possibles",
   previewNote: "Affichage des 10 premières lignes et de toutes les lignes avec une erreur ou un avertissement.",
   line: "Ligne",
-  result: "Résultat",
   import: "Importer {{count}} tâches",
   import_one: "Importer {{count}} tâche",
   import_many: "Importer {{count}} tâches",

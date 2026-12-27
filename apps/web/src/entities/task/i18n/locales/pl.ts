@@ -25,10 +25,6 @@ export default {
   },
   dueSoonHint: "Zadania z terminem w ciągu {{days}} dni",
   tasks: "Zadania",
-  count: "{{count}} zadania",
-  count_one: "{{count}} zadanie",
-  count_few: "{{count}} zadania",
-  count_many: "{{count}} zadań",
   field: {
     title: "Tytuł",
     status: "Status",

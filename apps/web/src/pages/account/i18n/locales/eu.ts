@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { accountJa } from "../ja";
 
 export default {
-  title: "Ezarpen pertsonalak",
   display: "Bistaratzea",
   language: "Hizkuntza",
   languageHint: "Aplikazioaren hizkuntza nabigatzaile honetan.",

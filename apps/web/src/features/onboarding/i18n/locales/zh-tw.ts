@@ -18,7 +18,6 @@ export default {
   createProject: "建立",
   inviteTitle: "邀請成員",
   inviteHelp: "透過電子郵件地址邀請。郵件無法送達時，也可以分享邀請連結。",
-  invite: "邀請",
   updatesTitle: "為更新做準備",
   updatesHelp: "只要註冊一次 Deploy Hook，新版本發布後即可在管理畫面中更新。",
   openUpdates: "開啟設定",

@@ -2,10 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { commentJa } from "../ja";
 
 export default {
-  title: "ความคิดเห็น",
-  count: "{{count}} ความคิดเห็น",
-  empty: "ยังไม่มีความคิดเห็น",
-  showMore: "ดูความคิดเห็นเพิ่มเติม",
   expand: "อ่านเพิ่มเติม",
   collapse: "แสดงน้อยลง",
   write: "เขียนความคิดเห็น",

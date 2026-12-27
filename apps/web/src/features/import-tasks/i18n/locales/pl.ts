@@ -24,7 +24,6 @@ export default {
   includeDuplicates: "Importuj również możliwe duplikaty",
   previewNote: "Pokazano pierwsze 10 wierszy oraz każdy wiersz z błędem lub ostrzeżeniem.",
   line: "Wiersz",
-  result: "Wynik",
   import: "Importuj zadania: {{count}}",
   import_one: "Importuj zadania: {{count}}",
   import_few: "Importuj zadania: {{count}}",

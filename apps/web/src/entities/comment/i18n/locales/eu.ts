@@ -2,11 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { commentJa } from "../ja";
 
 export default {
-  title: "Iruzkinak",
-  count: "{{count}} iruzkin",
-  count_one: "Iruzkin bat",
-  empty: "Ez dago iruzkinik oraindik.",
-  showMore: "Erakutsi iruzkin gehiago",
   expand: "Irakurri gehiago",
   collapse: "Erakutsi gutxiago",
   write: "Idatzi iruzkina",

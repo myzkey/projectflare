@@ -18,7 +18,6 @@ export const onboardingEn = {
   createProject: "Create",
   inviteTitle: "Invite your team",
   inviteHelp: "Invite people by email. When an email cannot be sent, you can share the invitation link instead.",
-  invite: "Invite",
   updatesTitle: "Get ready for updates",
   updatesHelp: "Register a deploy hook once, and new releases can be installed from the admin screen.",
   openUpdates: "Open settings",

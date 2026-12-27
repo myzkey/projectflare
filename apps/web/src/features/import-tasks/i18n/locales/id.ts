@@ -21,7 +21,6 @@ export default {
   includeDuplicates: "Impor juga yang mungkin duplikat",
   previewNote: "Menampilkan 10 baris pertama dan setiap baris dengan galat atau peringatan.",
   line: "Baris",
-  result: "Hasil",
   import: "Impor {{count}} tugas",
   importing: "Mengimpor… ({{done}}/{{total}})",
   failed: "Impor terhenti ({{done}} dari {{total}} selesai). Anda dapat melanjutkannya.",

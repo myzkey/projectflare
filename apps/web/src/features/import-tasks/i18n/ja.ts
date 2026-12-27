@@ -18,7 +18,6 @@ export const importTasksJa = {
   includeDuplicates: "重複かもしれない行も取り込む",
   previewNote: "最初の 10 行と、エラー・警告のある行を表示しています。",
   line: "行",
-  result: "結果",
   import: "{{count}} 件を取り込む",
   importing: "取り込んでいます…（{{done}} / {{total}}）",
   failed: "途中で止まりました（{{done}} / {{total}} 件目まで完了）。続きから再開できます。",

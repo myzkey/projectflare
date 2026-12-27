@@ -11,8 +11,6 @@ export default {
   imageCopyFailed: "کپی تصویر ممکن نشد",
   loadExternalImage: "بارگذاری تصویر خارجی",
   externalImageNotLoaded: "تصویر خارجی بارگذاری نشده است",
-  menu: "منو",
-  closeMenu: "بستن منو",
   loading: "در حال بارگذاری ProjectFlare",
   loadingContent: "در حال بارگذاری",
   unknown: "نامشخص",
@@ -22,14 +20,12 @@ export default {
   loadMore: "بارگذاری بیشتر",
   today: "امروز",
   yesterday: "دیروز",
-  viewAll: "مشاهدهٔ همه",
   pagination: {
     label: "صفحه‌های وظیفه‌ها",
     previous: "صفحهٔ قبل",
     next: "صفحهٔ بعد",
     summary: "{{from}}–{{to}} از {{total}}",
   },
-  language: "زبان",
   apiErrors: {
     forbidden: "شما اجازهٔ انجام این کار را ندارید.",
     unauthenticated: "ورود شما منقضی شده است. صفحه را دوباره بارگذاری کنید تا دوباره وارد شوید.",

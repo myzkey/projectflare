@@ -28,5 +28,4 @@ export default {
   failed: "บันทึกไม่ได้: {{message}}",
   periodRule: "วันที่สิ้นสุดต้องเป็นวันเดียวกับหรือหลังวันที่เริ่ม",
   saved: "อัปเดตโปรเจกต์แล้ว",
-  adminsOnly: "เฉพาะผู้ดูแลของโปรเจกต์เท่านั้นที่แก้ไขได้",
 } satisfies LocaleTranslation<typeof editProjectJa, "th">;

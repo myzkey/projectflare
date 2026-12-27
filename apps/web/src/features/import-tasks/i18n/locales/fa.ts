@@ -22,7 +22,6 @@ export default {
   includeDuplicates: "تکراری‌های احتمالی هم درون‌ریزی شوند",
   previewNote: "10 ردیف نخست و همهٔ ردیف‌های دارای خطا یا هشدار نشان داده می‌شوند.",
   line: "سطر",
-  result: "نتیجه",
   import: "درون‌ریزی {{count}} وظیفه",
   import_one: "درون‌ریزی {{count}} وظیفه",
   importing: "در حال درون‌ریزی… ({{done}} / {{total}})",

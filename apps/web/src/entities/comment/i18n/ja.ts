@@ -1,8 +1,4 @@
 export const commentJa = {
-  title: "コメント",
-  count: "{{count}} 件",
-  empty: "まだコメントはありません。",
-  showMore: "コメントをもっと表示",
   expand: "続きを読む",
   collapse: "閉じる",
   write: "コメントを書く",

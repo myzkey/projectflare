@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
 export default {
-  title: "گزارش",
   description:
     "پیشرفت بر اساس بازهٔ زمانی، که هنگام باز کردن از تاریخچهٔ وظیفه‌ها محاسبه می‌شود. آن را به‌صورت Markdown برای جلسه یا گزارش کپی کنید.",
   heading: "گزارش پیشرفت {{project}}",

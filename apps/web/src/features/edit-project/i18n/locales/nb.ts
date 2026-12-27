@@ -29,5 +29,4 @@ export default {
   failed: "Kunne ikke lagre: {{message}}",
   periodRule: "Sluttdatoen må være samme dag som eller etter startdatoen.",
   saved: "Prosjektet er oppdatert.",
-  adminsOnly: "Bare prosjektets administratorer kan redigere det.",
 } satisfies LocaleTranslation<typeof editProjectJa, "nb">;

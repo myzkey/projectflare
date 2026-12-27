@@ -11,8 +11,6 @@ export default {
   imageCopyFailed: "Não foi possível copiar a imagem",
   loadExternalImage: "Carregar imagem externa",
   externalImageNotLoaded: "Imagem externa não carregada",
-  menu: "Menu",
-  closeMenu: "Fechar menu",
   loading: "Carregando ProjectFlare",
   loadingContent: "Carregando",
   unknown: "Desconhecido",
@@ -22,14 +20,12 @@ export default {
   loadMore: "Carregar mais",
   today: "Hoje",
   yesterday: "Ontem",
-  viewAll: "Ver tudo",
   pagination: {
     label: "Páginas de tarefas",
     previous: "Página anterior",
     next: "Próxima página",
     summary: "{{from}}–{{to}} de {{total}}",
   },
-  language: "Idioma",
   apiErrors: {
     forbidden: "Você não tem permissão para fazer isso.",
     unauthenticated: "Sua sessão expirou. Recarregue a página para entrar de novo.",

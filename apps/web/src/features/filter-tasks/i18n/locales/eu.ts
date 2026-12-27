@@ -36,7 +36,6 @@ export default {
     none: "Bat ere ez",
   },
   withCount: "{{label}} – {{count}}",
-  search: "Bilatu",
   filter: "Iragazi",
   reset: "Berrezarri",
   close: "Itxi",

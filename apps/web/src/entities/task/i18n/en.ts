@@ -25,7 +25,6 @@ export const taskEn = {
   },
   dueSoonHint: "Tasks due within {{days}} days",
   tasks: "Tasks",
-  count: "{{count}} tasks",
   field: {
     title: "Title",
     status: "Status",
@@ -53,5 +52,4 @@ export const taskEn = {
   showSubtasks_one: "Show {{count}} subtask",
   resizeTitle: "Resize the title column (double-click to reset)",
   hideSubtasks: "Hide subtasks",
-  count_one: "{{count}} task",
 } as const satisfies TranslationOf<typeof taskJa>;

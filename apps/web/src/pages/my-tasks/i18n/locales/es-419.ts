@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { myTasksJa } from "../ja";
 
 export default {
-  title: "Mis tareas",
   view: "Agrupar por",
   byDue: "Fecha límite",
   byProject: "Proyecto",

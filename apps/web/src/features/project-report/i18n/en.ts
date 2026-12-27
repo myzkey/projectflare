@@ -2,7 +2,6 @@ import type { TranslationOf } from "@/shared/i18n";
 import type { projectReportJa } from "./ja";
 
 export const projectReportEn = {
-  title: "Report",
   description:
     "View progress for a selected period, calculated from task history. Copy the report as Markdown for meetings or updates.",
   heading: "{{project}} progress report",

@@ -4,7 +4,6 @@ import type { attachmentJa } from "../ja";
 export default {
   title: "الوسائط",
   mediaFile: "ملف صورة أو فيديو",
-  upload: "رفع وسائط",
   empty: "لا توجد وسائط بعد.",
   insert: "إدراج",
   attach: "إرفاق صورة أو فيديو",

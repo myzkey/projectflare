@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { accountJa } from "../ja";
 
 export default {
-  title: "개인 설정",
   display: "표시",
   language: "언어",
   languageHint: "이 브라우저에서 표시할 언어입니다.",

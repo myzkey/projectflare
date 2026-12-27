@@ -25,10 +25,6 @@ export default {
   },
   dueSoonHint: "Tarefas com prazo nos próximos {{days}} dias",
   tasks: "Tarefas",
-  count: "{{count}} tarefas",
-  count_zero: "{{count}} tarefas",
-  count_one: "{{count}} tarefa",
-  count_many: "{{count}} tarefas",
   field: {
     title: "Título",
     status: "Status",

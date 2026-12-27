@@ -8,11 +8,6 @@ export default {
     admin: "Admin",
     member: "Anggota",
   },
-  workspaceRoleHelp: {
-    owner: "Mengelola semua hal di organisasi, termasuk para pemiliknya.",
-    admin: "Mengelola pengaturan organisasi, undangan, dan semua proyek.",
-    member: "Hanya melihat proyek yang diikutinya.",
-  },
   projectRole: {
     admin: "Admin",
     editor: "Editor",
@@ -27,8 +22,6 @@ export default {
   role: "Peran",
   projectRoleLabel: "Peran di proyek",
   remove: "Keluarkan",
-  email: "Email",
-  noName: "Tanpa nama",
   error: {
     forbidden: "Anda tidak memiliki izin untuk melakukan ini.",
     owner_required: "Hanya pemilik yang dapat menambah atau mengubah pemilik.",

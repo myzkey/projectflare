@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { inboxJa } from "../ja";
 
 export default {
-  title: "صندوق ورودی",
   unread: "خوانده‌نشده",
   action: {
     assigned: "{{actor}} {{task}} را به شما سپرد",

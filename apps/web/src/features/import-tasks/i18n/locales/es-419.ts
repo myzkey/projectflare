@@ -23,7 +23,6 @@ export default {
   includeDuplicates: "Importar también los posibles duplicados",
   previewNote: "Se muestran las primeras 10 filas y todas las filas con un error o una advertencia.",
   line: "Línea",
-  result: "Resultado",
   import: "Importar {{count}} tareas",
   import_one: "Importar {{count}} tarea",
   import_many: "Importar {{count}} tareas",

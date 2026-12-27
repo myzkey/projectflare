@@ -1,5 +1,4 @@
 export const myTasksJa = {
-  title: "マイタスク",
   view: "まとめ方",
   byDue: "期限日",
   byProject: "プロジェクト",

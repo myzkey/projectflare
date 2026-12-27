@@ -29,5 +29,4 @@ export default {
   failed: "Não foi possível salvar: {{message}}",
   periodRule: "A data de término deve ser igual ou posterior à data de início.",
   saved: "Projeto atualizado.",
-  adminsOnly: "Somente os administradores do projeto podem editá-lo.",
 } satisfies LocaleTranslation<typeof editProjectJa, "pt-BR">;

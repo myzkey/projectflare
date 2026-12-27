@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
 export default {
-  title: "รายงาน",
   description: "ความคืบหน้าตามช่วงเวลา คำนวณจากประวัติของงานเมื่อคุณเปิด คัดลอกเป็น Markdown เพื่อใช้ในการประชุมหรือรายงานได้",
   heading: "รายงานความคืบหน้า {{project}}",
   kind: "ช่วงเวลา",

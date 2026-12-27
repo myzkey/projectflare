@@ -8,11 +8,6 @@ export default {
     admin: "Administratzailea",
     member: "Kidea",
   },
-  workspaceRoleHelp: {
-    owner: "Erakundeko guztia kudeatzen du, jabeak barne.",
-    admin: "Erakundearen ezarpenak, gonbidapenak eta proiektu guztiak kudeatzen ditu.",
-    member: "Parte hartzen duen proiektuak bakarrik ikusten ditu.",
-  },
   projectRole: {
     admin: "Administratzailea",
     editor: "Editorea",
@@ -27,8 +22,6 @@ export default {
   role: "Rola",
   projectRoleLabel: "Rola proiektuan",
   remove: "Kendu",
-  email: "Helbide elektronikoa",
-  noName: "Izenik gabe",
   error: {
     forbidden: "Ez duzu horretarako baimenik.",
     owner_required: "Jabeek bakarrik gehitu edo alda ditzakete jabeak.",

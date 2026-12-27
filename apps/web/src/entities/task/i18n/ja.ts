@@ -22,7 +22,6 @@ export const taskJa = {
   },
   dueSoonHint: "{{days}} 日以内に期限が来るタスク",
   tasks: "タスク",
-  count: "{{count}} 件",
   field: {
     title: "件名",
     status: "ステータス",

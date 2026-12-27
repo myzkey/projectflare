@@ -8,11 +8,6 @@ export default {
     admin: "مدیر",
     member: "عضو",
   },
-  workspaceRoleHelp: {
-    owner: "همه‌چیز سازمان، از جمله مالکان آن را مدیریت می‌کند.",
-    admin: "تنظیمات سازمان، دعوت‌ها و همهٔ پروژه‌ها را مدیریت می‌کند.",
-    member: "فقط پروژه‌هایی را می‌بیند که عضو آن‌هاست.",
-  },
   projectRole: {
     admin: "مدیر",
     editor: "ویرایشگر",
@@ -27,8 +22,6 @@ export default {
   role: "نقش",
   projectRoleLabel: "نقش در پروژه",
   remove: "حذف",
-  email: "ایمیل",
-  noName: "بدون نام",
   error: {
     forbidden: "شما اجازهٔ انجام این کار را ندارید.",
     owner_required: "فقط مالکان می‌توانند مالک اضافه یا تغییر دهند.",

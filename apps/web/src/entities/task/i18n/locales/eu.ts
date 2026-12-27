@@ -25,8 +25,6 @@ export default {
   },
   dueSoonHint: "{{days}} egun barru epemuga duten zereginak",
   tasks: "Zereginak",
-  count: "{{count}} zeregin",
-  count_one: "Zeregin bat",
   field: {
     title: "Izenburua",
     status: "Egoera",

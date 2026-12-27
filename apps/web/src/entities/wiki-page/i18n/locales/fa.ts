@@ -3,10 +3,6 @@ import type { wikiJa } from "../ja";
 
 export default {
   pages: "صفحه‌ها",
-  pageCount: "{{count}} صفحه",
-  pageCount_one: "{{count}} صفحه",
-  revisionCount: "{{count}} بازبینی",
-  revisionCount_one: "{{count}} بازبینی",
   pageTitle: "عنوان صفحه",
   slug: "شناسه",
   advanced: "تنظیمات پیشرفته",

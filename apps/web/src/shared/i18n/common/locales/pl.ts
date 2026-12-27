@@ -11,8 +11,6 @@ export default {
   imageCopyFailed: "Nie udało się skopiować obrazu",
   loadExternalImage: "Wczytaj obraz zewnętrzny",
   externalImageNotLoaded: "Obraz zewnętrzny nie został wczytany",
-  menu: "Menu",
-  closeMenu: "Zamknij menu",
   loading: "Ładowanie ProjectFlare",
   loadingContent: "Ładowanie",
   unknown: "Nieznane",
@@ -22,14 +20,12 @@ export default {
   loadMore: "Wczytaj więcej",
   today: "Dziś",
   yesterday: "Wczoraj",
-  viewAll: "Pokaż wszystkie",
   pagination: {
     label: "Strony zadań",
     previous: "Poprzednia strona",
     next: "Następna strona",
     summary: "{{from}}–{{to}} z {{total}}",
   },
-  language: "Język",
   apiErrors: {
     forbidden: "Nie masz uprawnień, aby to zrobić.",
     unauthenticated: "Twoja sesja wygasła. Odśwież stronę, aby zalogować się ponownie.",

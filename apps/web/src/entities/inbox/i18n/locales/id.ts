@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { inboxJa } from "../ja";
 
 export default {
-  title: "Kotak masuk",
   unread: "Belum dibaca",
   action: {
     assigned: "{{actor}} menugaskan {{task}} kepada Anda",

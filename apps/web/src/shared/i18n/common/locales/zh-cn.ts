@@ -11,8 +11,6 @@ export default {
   imageCopyFailed: "无法复制图片",
   loadExternalImage: "加载外部图片",
   externalImageNotLoaded: "未加载外部图片",
-  menu: "菜单",
-  closeMenu: "关闭菜单",
   loading: "正在加载 ProjectFlare",
   loadingContent: "加载中",
   unknown: "未知",
@@ -22,14 +20,12 @@ export default {
   loadMore: "加载更多",
   today: "今天",
   yesterday: "昨天",
-  viewAll: "查看全部",
   pagination: {
     label: "任务分页",
     previous: "上一页",
     next: "下一页",
     summary: "第 {{from}}–{{to}} 个，共 {{total}} 个",
   },
-  language: "语言",
   apiErrors: {
     forbidden: "你没有执行此操作的权限。",
     unauthenticated: "登录已过期。请刷新页面重新登录。",

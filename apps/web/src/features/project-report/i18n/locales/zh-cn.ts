@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
 export default {
-  title: "报告",
   description: "根据任务历史即时统计各周期的进度。可生成 Markdown，粘贴到例会或汇报中。",
   heading: "{{project}} 进度报告",
   kind: "周期类型",

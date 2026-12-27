@@ -21,7 +21,6 @@ export default {
   includeDuplicates: "중복 가능성이 있는 행도 가져오기",
   previewNote: "처음 10행과 오류·경고가 있는 행을 표시합니다.",
   line: "행",
-  result: "결과",
   import: "{{count}}개 가져오기",
   importing: "가져오는 중…({{done}} / {{total}})",
   failed: "도중에 멈췄습니다({{done}} / {{total}}번째까지 완료). 이어서 재개할 수 있습니다.",

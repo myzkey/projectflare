@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
 export default {
-  title: "Bericht",
   description:
     "Fortschritt nach Zeitraum, beim Öffnen aus dem Verlauf der Aufgaben berechnet. Kopieren Sie ihn als Markdown für eine Besprechung oder einen Bericht.",
   heading: "Fortschrittsbericht {{project}}",

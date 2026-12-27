@@ -28,5 +28,4 @@ export default {
   failed: "Tidak dapat menyimpan: {{message}}",
   periodRule: "Tanggal selesai harus sama dengan atau setelah tanggal mulai.",
   saved: "Proyek diperbarui.",
-  adminsOnly: "Hanya admin proyek yang dapat menyuntingnya.",
 } satisfies LocaleTranslation<typeof editProjectJa, "id">;

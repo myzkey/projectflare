@@ -11,8 +11,6 @@ export default {
   imageCopyFailed: "Das Bild konnte nicht kopiert werden",
   loadExternalImage: "Externes Bild laden",
   externalImageNotLoaded: "Externes Bild nicht geladen",
-  menu: "Menü",
-  closeMenu: "Menü schließen",
   loading: "ProjectFlare wird geladen",
   loadingContent: "Wird geladen",
   unknown: "Unbekannt",
@@ -22,14 +20,12 @@ export default {
   loadMore: "Mehr laden",
   today: "Heute",
   yesterday: "Gestern",
-  viewAll: "Alle anzeigen",
   pagination: {
     label: "Aufgabenseiten",
     previous: "Vorherige Seite",
     next: "Nächste Seite",
     summary: "{{from}}–{{to}} von {{total}}",
   },
-  language: "Sprache",
   apiErrors: {
     forbidden: "Sie haben keine Berechtigung dafür.",
     unauthenticated: "Ihre Anmeldung ist abgelaufen. Laden Sie die Seite neu, um sich wieder anzumelden.",

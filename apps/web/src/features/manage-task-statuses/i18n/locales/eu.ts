@@ -3,11 +3,8 @@ import type { taskStatusesJa } from "../ja";
 
 export default {
   title: "Egoerak",
-  count: "{{count}} egoera",
-  count_one: "Egoera bat",
   name: "Egoeraren izena",
   color: "Egoeraren kolorea",
-  position: "Kokapena",
   new: "Egoera berria",
   done: "Eginda",
   help: "Taularen zutabeak eta zereginen egoerak, ezkerretik eskuinera ordena honetan. Eginda gisa markatutako egoera bateko zereginak eginda bezala zenbatzen dira aurrerapenean, eta irekien iragazkitik eta atzeratuetatik kanpo geratzen dira.",

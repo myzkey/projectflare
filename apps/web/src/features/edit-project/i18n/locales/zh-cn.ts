@@ -28,5 +28,4 @@ export default {
   failed: "无法保存：{{message}}",
   periodRule: "结束日期不能早于开始日期。",
   saved: "已更新项目。",
-  adminsOnly: "只有该项目的管理员才能编辑项目。",
 } satisfies LocaleTranslation<typeof editProjectJa, "zh-CN">;

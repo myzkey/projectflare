@@ -8,11 +8,6 @@ export const memberEn = {
     admin: "Admin",
     member: "Member",
   },
-  workspaceRoleHelp: {
-    owner: "Manages everything in the organization, including its owners.",
-    admin: "Manages the organization's settings, invitations and every project.",
-    member: "Sees only the projects they belong to.",
-  },
   projectRole: {
     admin: "Admin",
     editor: "Editor",
@@ -27,8 +22,6 @@ export const memberEn = {
   role: "Role",
   projectRoleLabel: "Project role",
   remove: "Remove",
-  email: "Email",
-  noName: "No name",
   error: {
     forbidden: "You don't have permission to do this.",
     owner_required: "Only owners can add or change owners.",

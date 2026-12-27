@@ -36,7 +36,6 @@ export default {
     none: "Tidak ada",
   },
   withCount: "{{label}} – {{count}}",
-  search: "Cari",
   filter: "Saring",
   reset: "Atur ulang",
   close: "Tutup",

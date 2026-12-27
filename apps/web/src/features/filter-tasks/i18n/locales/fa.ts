@@ -36,7 +36,6 @@ export default {
     none: "هیچ",
   },
   withCount: "{{label}} ({{count}})",
-  search: "جست‌وجو",
   filter: "پالایش",
   reset: "بازنشانی",
   close: "بستن",

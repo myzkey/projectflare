@@ -25,7 +25,6 @@ export default {
   },
   dueSoonHint: "{{days}} 天內到期的任務",
   tasks: "任務",
-  count: "{{count}} 個任務",
   field: {
     title: "標題",
     status: "狀態",

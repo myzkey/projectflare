@@ -25,7 +25,6 @@ export default {
   },
   dueSoonHint: "งานที่ครบกำหนดภายใน {{days}} วัน",
   tasks: "งาน",
-  count: "{{count}} งาน",
   field: {
     title: "ชื่อเรื่อง",
     status: "สถานะ",

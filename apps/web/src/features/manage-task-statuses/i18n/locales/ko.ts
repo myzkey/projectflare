@@ -3,10 +3,8 @@ import type { taskStatusesJa } from "../ja";
 
 export default {
   title: "상태",
-  count: "상태 {{count}}개",
   name: "상태 이름",
   color: "상태 색상",
-  position: "위치",
   new: "새 상태",
   done: "완료",
   help: "보드의 열로, 작업의 진행 상황을 나타냅니다. 위에서부터 차례로 보드의 왼쪽부터 놓입니다. “완료”로 표시한 상태에 있는 작업은 진행률에서 완료로 계산되며, “미완료” 필터와 기한 초과 대상에서 빠집니다.",

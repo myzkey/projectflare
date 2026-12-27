@@ -2,7 +2,6 @@ import type { TranslationOf } from "@/shared/i18n";
 import type { myTasksJa } from "./ja";
 
 export const myTasksEn = {
-  title: "My tasks",
   view: "Group by",
   byDue: "Due date",
   byProject: "Project",

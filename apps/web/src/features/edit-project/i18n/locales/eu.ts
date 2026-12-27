@@ -28,5 +28,4 @@ export default {
   failed: "Ezin izan da gorde: {{message}}",
   periodRule: "Amaiera-data hasiera-data bera edo geroagokoa izan behar da.",
   saved: "Proiektua eguneratu da.",
-  adminsOnly: "Proiektuaren administratzaileek bakarrik edita dezakete.",
 } satisfies LocaleTranslation<typeof editProjectJa, "eu">;

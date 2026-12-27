@@ -29,5 +29,4 @@ export default {
   failed: "Enregistrement impossible : {{message}}",
   periodRule: "La date de fin doit être identique ou postérieure à la date de début.",
   saved: "Projet mis à jour.",
-  adminsOnly: "Seuls les administrateurs du projet peuvent le modifier.",
 } satisfies LocaleTranslation<typeof editProjectJa, "fr">;

@@ -134,7 +134,7 @@ pnpm i18n:usage --strict
 
 Usage analysis uses TypeScript's namespace and key types to resolve static calls, finite dynamic unions and translator helpers. It reports referenced, unreferenced and unknown basic keys with source locations. It also rejects direct translation-engine access outside the adapter (the app's provider import is allowed).
 
-The known legacy keys in `scripts/i18n/usage-baseline.json` remain visible. Strict mode fails for new unreferenced keys, unknown uses, obsolete baseline entries or adapter bypasses; the normal `pnpm check` gate and the Translation validation workflow include it. Removing an old key requires removing its baseline entry too. There is no automatic deletion or baseline update command.
+The 46 legacy unreferenced keys have been removed from every locale, including their plural variants. `scripts/i18n/usage-baseline.json` now has an empty allowance list. Strict mode fails for unreferenced keys, unknown uses, obsolete allowances or adapter bypasses; the normal `pnpm check` gate and the Translation validation workflow include it. Resolve findings rather than adding allowances. There is no automatic deletion or baseline update command. See the [cleanup decisions](./reviews/i18n-key-cleanup-2026-12-27.md).
 
 See [Translation usage analysis](./i18n-usage-analysis.md) for the design, supported cases and limits. Static references are not proof that code executes in production.
 

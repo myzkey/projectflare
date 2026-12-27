@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { myTasksJa } from "../ja";
 
 export default {
-  title: "مهامي",
   view: "التجميع حسب",
   byDue: "تاريخ الاستحقاق",
   byProject: "المشروع",

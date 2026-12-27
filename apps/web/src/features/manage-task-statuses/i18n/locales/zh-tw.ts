@@ -3,10 +3,8 @@ import type { taskStatusesJa } from "../ja";
 
 export default {
   title: "狀態",
-  count: "{{count}} 個狀態",
   name: "狀態名稱",
   color: "狀態顏色",
-  position: "位置",
   new: "新狀態",
   done: "完成",
   help: "即看板的各欄，表示任務的進展。依由上到下的順序在看板上由左到右排列。位於標示為「完成」之狀態的任務，在進度中計為已完成，且不會出現在「未完成」篩選和逾期任務中。",

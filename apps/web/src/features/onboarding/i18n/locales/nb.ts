@@ -18,7 +18,6 @@ export default {
   createProject: "Opprett",
   inviteTitle: "Inviter teamet ditt",
   inviteHelp: "Inviter folk via e-post. Når en e-post ikke kan sendes, kan du dele invitasjonslenken i stedet.",
-  invite: "Inviter",
   updatesTitle: "Gjør klart for oppdateringer",
   updatesHelp: "Registrer en deploy hook én gang, så kan nye versjoner installeres fra administrasjonssiden.",
   openUpdates: "Åpne innstillinger",

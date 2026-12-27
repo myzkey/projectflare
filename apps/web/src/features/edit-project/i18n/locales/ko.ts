@@ -28,5 +28,4 @@ export default {
   failed: "저장하지 못했습니다: {{message}}",
   periodRule: "종료일은 시작일과 같거나 이후여야 합니다.",
   saved: "프로젝트를 업데이트했습니다.",
-  adminsOnly: "프로젝트는 해당 프로젝트의 관리자만 편집할 수 있습니다.",
 } satisfies LocaleTranslation<typeof editProjectJa, "ko">;

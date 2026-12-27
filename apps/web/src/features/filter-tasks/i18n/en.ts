@@ -36,7 +36,6 @@ export const filterTasksEn = {
     none: "None",
   },
   withCount: "{{label}} ({{count}})",
-  search: "Search",
   filter: "Filter",
   reset: "Reset",
   close: "Close",

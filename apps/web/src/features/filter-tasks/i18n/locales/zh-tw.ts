@@ -36,7 +36,6 @@ export default {
     none: "無",
   },
   withCount: "{{label}}（{{count}}）",
-  search: "搜尋",
   filter: "篩選",
   reset: "重設",
   close: "關閉",

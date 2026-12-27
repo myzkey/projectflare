@@ -29,5 +29,4 @@ export default {
   failed: "Speichern nicht möglich: {{message}}",
   periodRule: "Das Enddatum muss am oder nach dem Startdatum liegen.",
   saved: "Projekt aktualisiert.",
-  adminsOnly: "Nur die Admins des Projekts können es bearbeiten.",
 } satisfies LocaleTranslation<typeof editProjectJa, "de">;

@@ -22,7 +22,6 @@ export const importTasksEn = {
   includeDuplicates: "Also import possible duplicates",
   previewNote: "Showing the first 10 rows and every row with an error or a warning.",
   line: "Line",
-  result: "Result",
   import: "Import {{count}} tasks",
   import_one: "Import {{count}} task",
   importing: "Importing… ({{done}} / {{total}})",

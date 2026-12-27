@@ -29,5 +29,4 @@ export default {
   failed: "No se ha podido guardar: {{message}}",
   periodRule: "La fecha de fin debe ser igual o posterior a la fecha de inicio.",
   saved: "Proyecto actualizado.",
-  adminsOnly: "Solo los administradores del proyecto pueden editarlo.",
 } satisfies LocaleTranslation<typeof editProjectJa, "es-ES">;

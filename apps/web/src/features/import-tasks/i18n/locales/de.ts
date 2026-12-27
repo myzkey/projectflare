@@ -23,7 +23,6 @@ export default {
   includeDuplicates: "Mögliche Duplikate ebenfalls importieren",
   previewNote: "Angezeigt werden die ersten 10 Zeilen und jede Zeile mit Fehler oder Warnung.",
   line: "Zeile",
-  result: "Ergebnis",
   import: "{{count}} Aufgaben importieren",
   import_one: "{{count}} Aufgabe importieren",
   importing: "Wird importiert… ({{done}} / {{total}})",

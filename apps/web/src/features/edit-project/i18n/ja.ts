@@ -25,5 +25,4 @@ export const editProjectJa = {
   failed: "保存できませんでした: {{message}}",
   periodRule: "終了日は開始日以降にしてください。",
   saved: "プロジェクトを更新しました。",
-  adminsOnly: "プロジェクトを編集できるのは、そのプロジェクトの管理者です。",
 } as const;

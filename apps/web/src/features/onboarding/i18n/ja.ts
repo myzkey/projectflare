@@ -15,7 +15,6 @@ export const onboardingJa = {
   createProject: "作成する",
   inviteTitle: "メンバーを招待する",
   inviteHelp: "メールアドレスで招待します。届かないときは、招待リンクを渡すこともできます。",
-  invite: "招待する",
   updatesTitle: "アップデートの準備をする",
   updatesHelp: "一度だけ Deploy Hook を登録しておくと、新しいリリースが出たときに管理画面から更新できます。",
   openUpdates: "設定を開く",

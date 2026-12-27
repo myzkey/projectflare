@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
 export default {
-  title: "Rapport",
   description:
     "Fremdrift per periode, beregnet fra oppgavenes historikk når du åpner den. Kopier den som Markdown til et møte eller en rapport.",
   heading: "Fremdriftsrapport for {{project}}",

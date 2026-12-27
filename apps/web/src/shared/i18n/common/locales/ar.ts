@@ -11,8 +11,6 @@ export default {
   imageCopyFailed: "تعذّر نسخ الصورة",
   loadExternalImage: "تحميل الصورة الخارجية",
   externalImageNotLoaded: "لم يتم تحميل الصورة الخارجية",
-  menu: "القائمة",
-  closeMenu: "إغلاق القائمة",
   loading: "جار تحميل ProjectFlare",
   loadingContent: "جار التحميل",
   unknown: "غير معروف",
@@ -22,14 +20,12 @@ export default {
   loadMore: "تحميل المزيد",
   today: "اليوم",
   yesterday: "أمس",
-  viewAll: "عرض الكل",
   pagination: {
     label: "صفحات المهام",
     previous: "الصفحة السابقة",
     next: "الصفحة التالية",
     summary: "{{from}}–{{to}} من {{total}}",
   },
-  language: "اللغة",
   apiErrors: {
     forbidden: "ليست لديك صلاحية للقيام بذلك.",
     unauthenticated: "انتهت صلاحية تسجيل دخولك. أعد تحميل الصفحة لتسجيل الدخول مجددًا.",

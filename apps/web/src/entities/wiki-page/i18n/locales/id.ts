@@ -3,8 +3,6 @@ import type { wikiJa } from "../ja";
 
 export default {
   pages: "Halaman",
-  pageCount: "{{count}} halaman",
-  revisionCount: "{{count}} revisi",
   pageTitle: "Judul halaman",
   slug: "slug",
   advanced: "Pengaturan lanjutan",

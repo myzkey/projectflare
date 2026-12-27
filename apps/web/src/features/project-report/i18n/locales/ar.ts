@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
 export default {
-  title: "التقرير",
   description: "التقدم حسب الفترة، محسوبًا من سجل المهام عند فتحه. انسخه بصيغة Markdown لاجتماع أو تقرير.",
   heading: "تقرير تقدم {{project}}",
   kind: "الفترة",

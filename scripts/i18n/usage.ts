@@ -15,7 +15,7 @@ Reports referenced, unreferenced and unknown translation keys using TypeScript's
 This is static source analysis, not runtime coverage. It never deletes translations.
 --json    Include every key and its reference locations as JSON.
 --strict  Fail on new unreferenced keys, unknown uses, obsolete baseline entries or adapter bypasses.
-Known legacy keys remain visible in usage-baseline.json until their cleanup.
+usage-baseline.json currently has no allowances; resolve new findings instead of accepting them.
 Exit: 0 success, 1 findings, 2 invocation/type-analysis failure.`);
 } else {
   try {

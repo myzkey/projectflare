@@ -2,7 +2,6 @@ import type { LocaleTranslation } from "@/shared/i18n";
 import type { accountJa } from "../ja";
 
 export default {
-  title: "Personlige innstillinger",
   display: "Visning",
   language: "Språk",
   languageHint: "Appens språk i denne nettleseren.",

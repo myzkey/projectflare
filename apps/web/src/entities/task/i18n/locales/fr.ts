@@ -25,9 +25,6 @@ export default {
   },
   dueSoonHint: "Tâches dont l’échéance tombe dans les {{days}} jours",
   tasks: "Tâches",
-  count: "{{count}} tâches",
-  count_one: "{{count}} tâche",
-  count_many: "{{count}} tâches",
   field: {
     title: "Titre",
     status: "Statut",

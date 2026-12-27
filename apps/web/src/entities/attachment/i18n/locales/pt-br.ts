@@ -4,7 +4,6 @@ import type { attachmentJa } from "../ja";
 export default {
   title: "Mídia",
   mediaFile: "Arquivo de imagem ou vídeo",
-  upload: "Enviar mídia",
   empty: "Nenhuma mídia ainda.",
   insert: "Inserir",
   attach: "Anexar imagem ou vídeo",
