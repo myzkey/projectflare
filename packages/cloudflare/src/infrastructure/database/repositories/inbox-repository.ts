@@ -63,7 +63,7 @@ export function createD1InboxRepository(env: Env): InboxRepository {
     listAudience: async (projectId) => {
       // Who can see the project is the domain's rule: organization admins, and members with a project role.
       const members = projectMembersOf(await createD1MemberRepository(env).listProjectMemberships(projectId));
-      return members.map((member) => ({ user_id: member.userId, name: member.name, email: member.email }));
+      return members.map((member) => ({ userId: member.userId, name: member.name, email: member.email }));
     },
     create: async (notifications) => {
       if (!notifications.length) return;

@@ -1,11 +1,21 @@
 import { type CalendarDate, type HttpUrl, type Name, parseName } from "./values";
 import { ApplicationError } from "./errors";
 
+/**
+ * An organization as the domain sees it: camelCase fields, independent of how a database stores it (the
+ * repositories' workspace-mapper) or how HTTP shows it (presentation/workspace-presenter.ts gives today's JSON).
+ * The fields marked "read with the organization" are filled when a repository reads it; one made by
+ * `createWorkspaceUseCase` and not yet read back leaves them out (undefined).
+ */
 export type Workspace = {
   id: string;
   name: string;
-  created_at: string;
-  updated_at: string;
+  createdAt: string;
+  updatedAt: string;
+  /** Read with the organization: when its first-run setup was finished (null: not yet). */
+  onboardedAt?: string | null;
+  /** Read with the organization: when its getting-started checklist was dismissed (null: not yet). */
+  checklistDismissedAt?: string | null;
 };
 
 /**

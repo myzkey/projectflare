@@ -16,8 +16,8 @@ export function demoWorkspaces(): Workspace[] {
     {
       id: "ws_demo",
       name: "ProjectFlare Demo",
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     },
   ];
 }

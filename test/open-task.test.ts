@@ -71,6 +71,6 @@ describe.each(testDialects)("open tasks in the database on %s", (dialect) => {
 
   it("counts a member's open tasks the same way", async () => {
     const projects = await createD1MemberRepository(env).listMemberProjects("ws_demo", "usr_t_dev");
-    expect(projects.find((project) => project.project_id === "prj_o")?.open_task_count).toBe(2);
+    expect(projects.find((project) => project.projectId === "prj_o")?.openTaskCount).toBe(2);
   });
 });

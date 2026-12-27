@@ -1,16 +1,30 @@
 import type { InvitableWorkspaceRole, ProjectResourceKind, ProjectRole, WorkspaceRole } from "../domain/access";
 import type { Workspace } from "../domain/project";
-import type { Name } from "../domain/values";
+import type { Email, Name } from "../domain/values";
 import type { LimitPorts } from "./instance";
 import type { Clock } from "./clock";
 
+/**
+ * One person of the organization with their role there. camelCase, whatever the database's columns (the
+ * repository's workspace-mapper) or the JSON clients read (presentation/workspace-presenter.ts).
+ */
 export type WorkspaceMember = {
-  user_id: string;
+  userId: string;
   email: string;
   name: string | null;
   role: WorkspaceRole;
-  created_at: string;
+  /** When they joined the organization. */
+  createdAt: string;
 };
+
+/** One organization the user belongs to, with their role there. */
+export type UserWorkspaceRole = { workspaceId: string; role: WorkspaceRole };
+
+/** One project the user has a role in (as a fact: what it lets them do is the domain's). */
+export type UserProjectRole = { projectId: string; role: ProjectRole };
+
+/** A person found by their email (any user of the instance, in an organization or not). */
+export type KnownUser = { id: string; email: string; name: string | null };
 
 /**
  * One person of the project as its member list shows them: `role` is the one they act with (projectMembersOf).
@@ -39,38 +53,58 @@ export type ProjectMembership = {
   createdAt: string;
 };
 
+/**
+ * An invitation to an organization (and, optionally, one of its projects). The fields marked "read with the
+ * invitation" are filled when a repository reads it; one made by `inviteMemberUseCase` and not yet read back leaves
+ * them out (undefined). Its secret token is never part of it: only the token's hash is stored.
+ */
 export type Invitation = {
   id: string;
-  workspace_id: string;
-  workspace_name?: string;
-  email: string;
+  workspaceId: string;
+  /** Read with the invitation: its organization's name. */
+  workspaceName?: string;
+  /** The invited email, normalized (trimmed, lowercase). */
+  email: Email;
   role: InvitableWorkspaceRole;
-  project_id: string | null;
-  project_name?: string | null;
-  project_role: ProjectRole | null;
-  invited_by_user_id: string | null;
-  invited_by_name?: string | null;
-  expires_at: string;
-  accepted_at: string | null;
-  revoked_at: string | null;
-  created_at: string;
+  projectId: string | null;
+  /** Read with the invitation: the project's name (null: no project, or the project is gone). */
+  projectName?: string | null;
+  projectRole: ProjectRole | null;
+  invitedByUserId: string | null;
+  /** Read with the invitation: who invited, by name (null: no name, or the user is gone). */
+  invitedByName?: string | null;
+  expiresAt: string;
+  acceptedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
 };
 
 /** A project of the organization, with one person's project role in it (null: not a member) and their open tasks. */
-export type MemberProjectRow = {
-  project_id: string;
+export type MemberProject = {
+  projectId: string;
   name: string;
   slug: string;
   role: ProjectRole | null;
   /** Open tasks (`isOpenTask` in domain/task) assigned to them in the project. */
-  open_task_count: number;
+  openTaskCount: number;
+};
+
+/** One project of a member's detail page: they are in it, directly or as an organization admin (viaWorkspace). */
+export type MemberProfileProject = {
+  projectId: string;
+  name: string;
+  slug: string;
+  role: ProjectRole;
+  /** An organization admin, so an admin of every project whatever their project role says. */
+  viaWorkspace: boolean;
+  openTaskCount: number;
 };
 
 /** One person of the organization as their detail page shows them. */
 export type MemberProfile = {
   member: WorkspaceMember;
   /** The projects they are in, among those the viewer can see; organization admins are in all of them. */
-  projects: (Omit<MemberProjectRow, "role"> & { role: ProjectRole; via_workspace: boolean })[];
+  projects: MemberProfileProject[];
 };
 
 /** Where a user stands in a project, or null when the project does not exist. */
@@ -89,17 +123,17 @@ export type MemberRepository = {
   addFirstOwner(workspaceId: string, userId: string): Promise<void>;
   countWorkspaceMembers(): Promise<number>;
   findWorkspaceRole(workspaceId: string, userId: string): Promise<WorkspaceRole | null>;
-  listUserWorkspaceRoles(userId: string): Promise<{ workspace_id: string; role: WorkspaceRole }[]>;
+  listUserWorkspaceRoles(userId: string): Promise<UserWorkspaceRole[]>;
   findProjectAccess(projectId: string, userId: string): Promise<ProjectAccess | null>;
   /** The project a task, wiki page, attachment or notification belongs to, or null when it does not exist. */
   findProjectIdOf(kind: ProjectResourceKind, id: string): Promise<string | null>;
   /** The user's project roles, wherever they have one (as a fact: what it lets them do is the domain's). */
-  listUserProjectRoles(userId: string): Promise<{ project_id: string; role: ProjectRole }[]>;
+  listUserProjectRoles(userId: string): Promise<UserProjectRole[]>;
   listWorkspaceMembers(workspaceId: string): Promise<WorkspaceMember[]>;
   /** Every project of the organization, with the user's role in it and their open tasks there, by name. */
-  listMemberProjects(workspaceId: string, userId: string): Promise<MemberProjectRow[]>;
+  listMemberProjects(workspaceId: string, userId: string): Promise<MemberProject[]>;
   findWorkspaceMember(workspaceId: string, userId: string): Promise<WorkspaceMember | null>;
-  findUserByEmail(email: string): Promise<{ id: string; email: string; name: string | null } | null>;
+  findUserByEmail(email: string): Promise<KnownUser | null>;
   countOwners(workspaceId: string): Promise<number>;
   /** Adds the membership; one that exists already is kept as it is (the use case keeps it within the member limit). */
   addWorkspaceMember(workspaceId: string, userId: string, role: WorkspaceRole): Promise<void>;

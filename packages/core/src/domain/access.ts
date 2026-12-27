@@ -99,10 +99,10 @@ export function invitationExpiry(now: string): string {
 
 /** An invitation can be used until it is accepted, revoked or expired. */
 export function isInvitationOpen(
-  invitation: { accepted_at: string | null; revoked_at: string | null; expires_at: string },
+  invitation: { acceptedAt: string | null; revokedAt: string | null; expiresAt: string },
   now: string,
 ): boolean {
-  return !invitation.accepted_at && !invitation.revoked_at && Date.parse(invitation.expires_at) > Date.parse(now);
+  return !invitation.acceptedAt && !invitation.revokedAt && Date.parse(invitation.expiresAt) > Date.parse(now);
 }
 
 /** The longest name a person goes by here, in characters. */

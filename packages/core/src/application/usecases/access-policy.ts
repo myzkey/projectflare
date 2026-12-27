@@ -106,9 +106,9 @@ export function createRequestAccess<User extends { id: string }>(
       return role;
     },
     visibleProjects: async (projects) => {
-      const roles = new Map((await members.listUserWorkspaceRoles(user.id)).map((row) => [row.workspace_id, row.role]));
+      const roles = new Map((await members.listUserWorkspaceRoles(user.id)).map((row) => [row.workspaceId, row.role]));
       const projectRoles = new Map(
-        (await members.listUserProjectRoles(user.id)).map((row) => [row.project_id, row.role]),
+        (await members.listUserProjectRoles(user.id)).map((row) => [row.projectId, row.role]),
       );
       return projects.filter((project) => {
         if (token && tokenProjectAccessError(token, project, "viewer")) return false;

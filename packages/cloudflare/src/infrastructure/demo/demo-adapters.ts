@@ -146,7 +146,7 @@ export const demoMemberRepository = unstored<MemberRepository>({
  */
 export const demoAccessFacts: AccessFacts = {
   findWorkspaceRole: async () => "owner",
-  listUserWorkspaceRoles: async () => [{ workspace_id: "ws_demo", role: "owner" }],
+  listUserWorkspaceRoles: async () => [{ workspaceId: "ws_demo", role: "owner" }],
   findProjectAccess: async () => ({ workspaceId: "ws_demo", workspaceRole: "owner", projectRole: "admin" }),
   findProjectIdOf: async () => "prj_launch",
   listUserProjectRoles: async () => [],
@@ -415,7 +415,7 @@ export const demoQueueFailures = { recordFailure: async () => {}, recordDeadLett
 /** The sample organization, its project and their tasks, as the pages that list them read them. */
 export const sampleProjectRepository = unstored<ProjectRepository>({
   ...demoProjectRepository,
-  listUserWorkspaces: async () => demoWorkspaces().map((workspace) => ({ ...workspace, my_role: "owner" as const })),
+  listUserWorkspaces: async () => demoWorkspaces().map((workspace) => ({ ...workspace, myRole: "owner" as const })),
   listProjects: async (workspaceId) =>
     workspaceId ? demoProjects().filter((project) => project.workspaceId === workspaceId) : demoProjects(),
   findProject: async (projectId) => demoProjects().find((project) => project.id === projectId) ?? null,

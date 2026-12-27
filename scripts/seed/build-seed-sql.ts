@@ -590,7 +590,7 @@ export function buildSeedSql(today = new Date()): string {
     // Who can see the project (its members and the organization's admins): who can be mentioned and notified.
     const audience = seedPeople
       .filter((person) => person.workspaceRole !== "member" || person.email in project.members)
-      .map((person) => ({ user_id: userId(person.email), name: person.name, email: person.email }));
+      .map((person) => ({ userId: userId(person.email), name: person.name, email: person.email }));
     for (const task of project.tasks) {
       for (const dependency of task.dependsOn ?? []) {
         lines.push(
