@@ -1,11 +1,10 @@
 import { ApplicationError } from "../../domain/errors";
 import { nameKey } from "../../domain/names";
-import { parseCategoryName, type TaskCategory } from "../../domain/task-category";
+import { defaultCategoryColor, parseCategoryName, type TaskCategory } from "../../domain/task-category";
 import type { TaskCategoryUseCasePorts } from "../../ports/task-categories";
 import { type Name, storedValue } from "../../domain/values";
 
-/** A new category's colour when none is given. */
-export const defaultCategoryColor = "#2563eb";
+export { defaultCategoryColor };
 
 export function listTaskCategoriesUseCase(projectId: string, ports: TaskCategoryUseCasePorts): Promise<TaskCategory[]> {
   return ports.categories.list(projectId);
@@ -27,7 +26,8 @@ export async function createTaskCategoryUseCase(
     createdAt: now,
     updatedAt: now,
   };
-  await ports.categories.create(category);
+  // The list read above may be stale: one made at the same time under the same name (case aside) is refused alike.
+  if (!(await ports.categories.create(category))) throw new ApplicationError("category_name_taken", 409);
   return { ...category, taskCount: 0 };
 }
 
@@ -43,7 +43,9 @@ export async function updateTaskCategoryUseCase(
     input.name === undefined ? storedValue<Name>(category.name) : checkName(input.name, categories, category.id);
   const color = input.color === undefined ? category.color : checkColor(input.color);
   const now = ports.clock.now();
-  await ports.categories.update(category.id, { name, color, updatedAt: now });
+  if (!(await ports.categories.update(category.id, { name, color, updatedAt: now }))) {
+    throw new ApplicationError("category_name_taken", 409);
+  }
   return { ...category, name, color, updatedAt: now };
 }
 

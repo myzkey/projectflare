@@ -80,14 +80,15 @@ export async function createWikiPageUseCase(
   // A project that holds `maxWikiPagesPerProject` pages takes no more; one that holds more from before keeps them.
   if (pages.length >= maxWikiPagesPerProject) throw wikiPageLimitReached();
   if (parentPageId) checkParent(pages, { pageId: null, parentPageId });
-  const slug = input.slug?.trim()
-    ? await requireFreeSlug(input.projectId, parseWikiSlug(input.slug, { field: "slug" }), ports)
+  const chosenSlug = input.slug?.trim() ? parseWikiSlug(input.slug, { field: "slug" }) : null;
+  const slug = chosenSlug
+    ? await requireFreeSlug(input.projectId, chosenSlug, ports)
     : await freeSlugFor(input.projectId, wikiSlugFrom(title), ports);
   // A new page goes after the pages already under its parent.
   const position =
     Math.max(0, ...pages.filter((item) => item.parentPageId === parentPageId).map((item) => item.position ?? 0)) + 1;
   const now = ports.clock.now();
-  const page: WikiPage = {
+  let page: WikiPage = {
     id: ports.ids.create(),
     projectId: input.projectId,
     parentPageId,
@@ -107,9 +108,19 @@ export async function createWikiPageUseCase(
     title,
   };
 
-  await ports.wiki.createPage(page, revision);
+  // Another page took the slug since it was checked (two pages made at once). One the request chose is
+  // `409 wiki_slug_taken`, as the check above; one made from the title moves on to the next free number.
+  for (let attempt = 1; !(await ports.wiki.createPage(page, revision)); attempt++) {
+    if (chosenSlug || attempt >= slugAttempts) throw slugTaken();
+    page = { ...page, slug: await freeSlugFor(input.projectId, wikiSlugFrom(title), ports) };
+  }
   return page;
 }
+
+/** How many times a page made at the same time as others tries a free slug made from its title. */
+const slugAttempts = 5;
+
+const slugTaken = () => new ApplicationError("wiki_slug_taken", 409, { field: "slug" });
 
 export async function updateWikiPageUseCase(
   pageId: string,
@@ -167,8 +178,11 @@ export async function updateWikiPageUseCase(
     title,
     restoredFromRevisionId: input.restoredFromRevisionId ?? null,
   };
-  // The repository re-checks the revision while writing: a save that lands in between still conflicts.
-  if (!(await ports.wiki.updatePage(pageId, patch, revision, base))) {
+  // The repository re-checks the revision while writing: a save that lands in between still conflicts; a slug another
+  // page took in between is refused as the check in nextSlug refuses it.
+  const saved = await ports.wiki.updatePage(pageId, patch, revision, base);
+  if (saved === "slug_taken") throw slugTaken();
+  if (saved === "stale") {
     const current = await ports.wiki.findPage(pageId);
     throw conflict(current ?? existing);
   }
@@ -194,9 +208,7 @@ async function nextSlug(existing: WikiPage, sent: string | null | undefined, por
 
 /** A slug the request chose: 409 `wiki_slug_taken` when another page of the project has it. */
 async function requireFreeSlug(projectId: string, slug: WikiSlug, ports: WikiUseCasePorts, exceptPageId?: string) {
-  if ((await ports.wiki.takenSlugs(projectId, [slug], exceptPageId)).length) {
-    throw new ApplicationError("wiki_slug_taken", 409, { field: "slug" });
-  }
+  if ((await ports.wiki.takenSlugs(projectId, [slug], exceptPageId)).length) throw slugTaken();
   return slug;
 }
 

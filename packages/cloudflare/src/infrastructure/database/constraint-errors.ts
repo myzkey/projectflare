@@ -61,6 +61,31 @@ export function constraintError(error: unknown): ApplicationError | null {
   return null;
 }
 
+/**
+ * Whether the database refused a write for a unique key (or primary key). With `about`, only one whose message or
+ * constraint name mentions it (a column or index name, e.g. "slug": SQLite names the columns, PostgreSQL the
+ * constraint or index). A repository uses it to answer a write that lost a race for a key, e.g. a name made twice
+ * at the same time, as its port says, instead of a generic 409.
+ */
+export function isUniqueViolation(error: unknown, about?: string): boolean {
+  if (!error || typeof error !== "object" || error instanceof ApplicationError) return false;
+  const { message, codes, constraint } = partsOf(error);
+  const unique =
+    codes.includes("23505") || /UNIQUE constraint failed|SQLITE_CONSTRAINT_(UNIQUE|PRIMARYKEY)/.test(message);
+  return unique && (!about || message.includes(about) || Boolean(constraint?.includes(about)));
+}
+
+/** True once the write is done; false when it broke a unique key about `about` (`isUniqueViolation`). */
+export async function writtenUnlessTaken(write: Promise<unknown>, about: string): Promise<boolean> {
+  try {
+    await write;
+    return true;
+  } catch (error) {
+    if (isUniqueViolation(error, about)) return false;
+    throw error;
+  }
+}
+
 /** The error as the caller should see it: a refused constraint as its ApplicationError, anything else as it is. */
 export function asCallerError(error: unknown): unknown {
   return constraintError(error) ?? error;

@@ -23,11 +23,15 @@ export type WikiRepository = {
   findPage(pageId: string): Promise<WikiPage | null>;
   /** Which of these slugs pages of the project already have (but the page `exceptPageId`). */
   takenSlugs(projectId: string, slugs: WikiSlug[], exceptPageId?: string): Promise<string[]>;
-  /** Stores the page as given (its times too): its slug was chosen by the use case (manage-wiki.ts). */
-  createPage(page: WikiPage, revision: WikiRevision): Promise<void>;
+  /**
+   * Stores the page as given (its times too): its slug was chosen by the use case (manage-wiki.ts). Returns false,
+   * storing nothing, when another page of the project has that slug: one made since the use case asked `takenSlugs`.
+   */
+  createPage(page: WikiPage, revision: WikiRevision): Promise<boolean>;
   /**
    * Saves the change only if the page is still at `baseRevision` (and records `revision` as baseRevision + 1).
-   * Returns false, changing nothing, when someone saved first. Then deletes the page's oldest revisions past
+   * Changing nothing, returns "stale" when someone saved first, "slug_taken" when another page of the project has
+   * taken the patch's slug since the use case asked `takenSlugs`. Then deletes the page's oldest revisions past
    * `wikiRevisionsKept` or `wikiRevisionCharactersKept` (the newest is always kept).
    */
   updatePage(
@@ -35,7 +39,7 @@ export type WikiRepository = {
     patch: WikiPageUpdatePatch,
     revision: WikiRevision,
     baseRevision: number,
-  ): Promise<boolean>;
+  ): Promise<"saved" | "stale" | "slug_taken">;
   /**
    * Sets pages' parents and places (e.g. a moved page and its new siblings, numbered in order). Their text and
    * revisions are not changed.

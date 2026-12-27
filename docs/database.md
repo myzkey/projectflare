@@ -62,6 +62,30 @@ were created with. No migration adds a business rule as a `CHECK` or a trigger.
   their rows, one of them (the one already in lowercase, else the oldest) keeps the email, and the others' email gets
   `#duplicate-<user id>` appended (`SELECT id, email FROM users WHERE email LIKE '%#duplicate-%'` lists them, to merge
   by hand). Every other email is made lowercase. A sign-in with that email reaches the user who kept it.
+- **One category and one milestone per name in a project, whatever its case.** Which names are the same is core's
+  `nameKey` (`packages/core/src/domain/names.ts`: trimmed, lower case); the use cases refuse a second one
+  (`category_name_taken`, `milestone_name_taken`) from the project's list. So that two requests that make "design"
+  and "Design" at the same time cannot both get through, the repositories' mappers write that key to `name_key` with
+  every insert and rename, and the unique index `task_categories_name_key` / `task_milestones_name_key` on
+  `(project_id, name_key)` keeps it once per project (`migrations/0038_name_keys.sql`,
+  `migrations-postgres/0030_name_keys.sql`). The database never works the key out: it only keeps it unique. The
+  write that loses is answered as the use case's own check answers it (409 `category_name_taken` /
+  `milestone_name_taken`); a task or an import that names a new category or milestone gets the one that won
+  (insert-or-get, then a read by `name_key`). The migration deletes nothing and re-points no task:
+  - It fills `name_key` with `lower(trim(name))` only for names of printable ASCII, where that is exactly `nameKey`
+    (PostgreSQL with `COLLATE "C"`, so the server's locale cannot change it). Other names (accents, other scripts)
+    keep `name_key` NULL: SQL's `lower()` does not fold case as JavaScript's `toLowerCase()` does, and a wrong key
+    could refuse a name core allows. Such a row gets its key the next time it is saved (any change through its
+    route). Until then nothing is lost: a NULL key conflicts with nothing, the use cases' check still sees the row
+    (it exists before any request that could race it), and a task naming it finds it by its exact name.
+  - Names that already differed only by case keep their rows: the oldest (`created_at`, then id) keeps its name,
+    each later one gets ` (2)`, ` (3)`, ... in that order, or ` (<id>)` when that numbered name is taken too, and
+    their tasks, templates and recurrences stay with them. A suffixed name may be longer than the 60 characters a
+    name may have; it is shown as it is, and renaming it asks for one within the limit.
+  - A backup restored from before 0038 writes its rows with `name_key` NULL, as above.
+- **A wiki slug once per project.** The use case picks a free slug (`takenSlugs`), and the `(project_id, slug)` key
+  settles two pages created or renamed at the same time: a slug the request chose is 409 `wiki_slug_taken`, as the
+  use case's check answers it; one made from the title moves on to the next number (`notes-2`), up to five tries.
 - **A refused write is a 400 or a 409, never a 500.** Should a write still break one of those constraints (two
   requests racing for the same unique name, say), `infrastructure/database/constraint-errors.ts` turns it into an
   `ApplicationError` for the REST routes (`worker.ts`, `route-audit.ts`) and MCP tools (`mcp-executor.ts`):

@@ -1,5 +1,6 @@
 import type { MilestoneRepository, MilestoneUseCasePorts } from "@projectflare/core/ports/milestones";
 import { sql } from "kysely";
+import { writtenUnlessTaken } from "../constraint-errors";
 import { database } from "../database";
 import { milestoneFromRow, milestonePatchToRow, milestoneToRow } from "./milestone-mapper";
 import type { Env } from "../../cloudflare/env";
@@ -45,15 +46,22 @@ export function createD1MilestoneRepository(env: Env): MilestoneRepository {
         .execute();
       return rows.map(milestoneFromRow);
     },
-    async create(milestone) {
-      await database(env).db.insertInto("task_milestones").values(milestoneToRow(milestone)).execute();
+    // A name whose key (name_key) another of the project's has, made at the same time: false, nothing written.
+    create(milestone) {
+      return writtenUnlessTaken(
+        database(env).db.insertInto("task_milestones").values(milestoneToRow(milestone)).execute(),
+        "name",
+      );
     },
-    async update(milestoneId, patch) {
-      await database(env)
-        .db.updateTable("task_milestones")
-        .set(milestonePatchToRow(patch))
-        .where("id", "=", milestoneId)
-        .execute();
+    update(milestoneId, patch) {
+      return writtenUnlessTaken(
+        database(env)
+          .db.updateTable("task_milestones")
+          .set(milestonePatchToRow(patch))
+          .where("id", "=", milestoneId)
+          .execute(),
+        "name",
+      );
     },
     async deleteAndDetachTasks(milestoneId) {
       const { db, batch } = database(env);

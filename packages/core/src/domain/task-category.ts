@@ -16,6 +16,9 @@ export type TaskCategory = {
   taskCount?: number;
 };
 
+/** A new category's colour when none is given (also one a task or an import makes by name). */
+export const defaultCategoryColor = "#2563eb";
+
 /** The longest category name in characters, however the category is made (its own route, a task, an import). */
 export const categoryNameMaxLength = 60;
 

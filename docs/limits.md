@@ -59,8 +59,10 @@ Text that every task list repeats is bounded on every way in, so one editor cann
   or a CSV import row that names `design` gets the project's `Design` (the exact spelling first, if both exist), and
   the category and milestone pages refuse a second name that differs only by case (`409 category_name_taken` /
   `milestone_name_taken`). A category or milestone named on a task is made only once the rest of the task has passed
-  its checks, so a refused task (400) leaves none behind. Two requests that make the same new name at once both get
-  the one row (an insert-or-get on the project's unique name), never a database error.
+  its checks, so a refused task (400) leaves none behind. Two requests that make the same new name at once, even
+  under different cases (`design` and `Design`), both get the one row (an insert-or-get on the project's unique
+  `name_key`), never a database error; on the category and milestone pages the second gets the same 409 as above
+  (docs/database.md, "Identity and integrity").
 - **Attachment filenames.** At most 255 characters, with control characters removed. A longer name is not refused:
   it is cut at the end of its name, keeping an extension of up to 15 characters (`a…a.png`).
 - The web forms hold their inputs to the same lengths (the tags field to room for the tags a task or template keeps).

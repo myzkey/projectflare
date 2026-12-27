@@ -1,4 +1,5 @@
 import type { TaskCategoryRepository, TaskCategoryUseCasePorts } from "@projectflare/core/ports/task-categories";
+import { writtenUnlessTaken } from "../constraint-errors";
 import { database } from "../database";
 import { taskCategoryFromRow, taskCategoryPatchToRow, taskCategoryToRow } from "./task-category-mapper";
 import type { Env } from "../../cloudflare/env";
@@ -33,15 +34,22 @@ export function createD1TaskCategoryRepository(env: Env): TaskCategoryRepository
         .execute();
       return rows.map(taskCategoryFromRow);
     },
-    async create(category) {
-      await database(env).db.insertInto("task_categories").values(taskCategoryToRow(category)).execute();
+    // A name whose key (name_key) another of the project's has, made at the same time: false, nothing written.
+    create(category) {
+      return writtenUnlessTaken(
+        database(env).db.insertInto("task_categories").values(taskCategoryToRow(category)).execute(),
+        "name",
+      );
     },
-    async update(categoryId, patch) {
-      await database(env)
-        .db.updateTable("task_categories")
-        .set(taskCategoryPatchToRow(patch))
-        .where("id", "=", categoryId)
-        .execute();
+    update(categoryId, patch) {
+      return writtenUnlessTaken(
+        database(env)
+          .db.updateTable("task_categories")
+          .set(taskCategoryPatchToRow(patch))
+          .where("id", "=", categoryId)
+          .execute(),
+        "name",
+      );
     },
     async deleteAndDetachTasksAndTemplates(categoryId) {
       const { db, batch } = database(env);

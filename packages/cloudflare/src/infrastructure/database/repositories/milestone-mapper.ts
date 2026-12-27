@@ -1,8 +1,11 @@
 /**
  * A milestone's rows and core's Milestone entity, both ways, for D1 and PostgreSQL alike (the same columns): the one
  * place that knows `task_milestones`' columns (snake_case; the list's counts as numbers PostgreSQL may give as text).
+ * Every write of a name writes its `name_key` too: core's `nameKey`, which the database only keeps unique per project
+ * (it never works it out itself).
  */
 import type { Milestone } from "@projectflare/core/domain/milestone";
+import { nameKey } from "@projectflare/core/domain/names";
 import { type CalendarDate, storedValue } from "@projectflare/core/domain/values";
 import type { MilestoneUpdatePatch } from "@projectflare/core/ports/milestones";
 import type { Insertable, Updateable } from "kysely";
@@ -42,6 +45,7 @@ export function milestoneToRow(milestone: Milestone): Insertable<MilestoneColumn
     id: milestone.id,
     project_id: milestone.projectId,
     name: milestone.name,
+    name_key: nameKey(milestone.name),
     due_on: milestone.dueOn,
     created_at: sqlTimestamp(milestone.createdAt),
     updated_at: sqlTimestamp(milestone.updatedAt),
@@ -50,5 +54,10 @@ export function milestoneToRow(milestone: Milestone): Insertable<MilestoneColumn
 
 /** The columns an update writes. */
 export function milestonePatchToRow(patch: MilestoneUpdatePatch): Updateable<MilestoneColumns> {
-  return { name: patch.name, due_on: patch.dueOn, updated_at: sqlTimestamp(patch.updatedAt) };
+  return {
+    name: patch.name,
+    name_key: nameKey(patch.name),
+    due_on: patch.dueOn,
+    updated_at: sqlTimestamp(patch.updatedAt),
+  };
 }

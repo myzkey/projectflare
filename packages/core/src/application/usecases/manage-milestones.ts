@@ -25,7 +25,8 @@ export async function createMilestoneUseCase(
     createdAt: now,
     updatedAt: now,
   };
-  await ports.milestones.create(milestone);
+  // The list read above may be stale: one made at the same time under the same name (case aside) is refused alike.
+  if (!(await ports.milestones.create(milestone))) throw new ApplicationError("milestone_name_taken", 409);
   return { ...milestone, taskCount: 0, doneCount: 0 };
 }
 
@@ -41,7 +42,9 @@ export async function updateMilestoneUseCase(
     input.name === undefined ? storedValue<Name>(milestone.name) : checkName(input.name, milestones, milestone.id);
   const due = input.dueOn === undefined ? milestone.dueOn : checkDate(input.dueOn);
   const now = ports.clock.now();
-  await ports.milestones.update(milestone.id, { name, dueOn: due, updatedAt: now });
+  if (!(await ports.milestones.update(milestone.id, { name, dueOn: due, updatedAt: now }))) {
+    throw new ApplicationError("milestone_name_taken", 409);
+  }
   return { ...milestone, name, dueOn: due, updatedAt: now };
 }
 

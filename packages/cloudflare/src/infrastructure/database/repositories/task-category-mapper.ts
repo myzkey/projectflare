@@ -1,8 +1,10 @@
 /**
  * A task category's rows and core's TaskCategory entity, both ways, for D1 and PostgreSQL alike (the same columns):
  * the one place that knows `task_categories`' columns (snake_case; the list's count as a number PostgreSQL may give
- * as text).
+ * as text). Every write of a name writes its `name_key` too: core's `nameKey`, which the database only keeps unique
+ * per project (it never works it out itself).
  */
+import { nameKey } from "@projectflare/core/domain/names";
 import type { TaskCategory } from "@projectflare/core/domain/task-category";
 import type { TaskCategoryUpdatePatch } from "@projectflare/core/ports/task-categories";
 import type { Insertable, Updateable } from "kysely";
@@ -39,6 +41,7 @@ export function taskCategoryToRow(category: TaskCategory): Insertable<TaskCatego
     id: category.id,
     project_id: category.projectId,
     name: category.name,
+    name_key: nameKey(category.name),
     color: category.color,
     created_at: sqlTimestamp(category.createdAt),
     updated_at: sqlTimestamp(category.updatedAt),
@@ -47,5 +50,10 @@ export function taskCategoryToRow(category: TaskCategory): Insertable<TaskCatego
 
 /** The columns an update writes. */
 export function taskCategoryPatchToRow(patch: TaskCategoryUpdatePatch): Updateable<TaskCategoryColumns> {
-  return { name: patch.name, color: patch.color, updated_at: sqlTimestamp(patch.updatedAt) };
+  return {
+    name: patch.name,
+    name_key: nameKey(patch.name),
+    color: patch.color,
+    updated_at: sqlTimestamp(patch.updatedAt),
+  };
 }

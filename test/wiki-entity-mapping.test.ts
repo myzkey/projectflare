@@ -142,7 +142,7 @@ describe.each(testDialects)("the wiki aggregate's mappers on %s", (dialect) => {
       }),
       1,
     );
-    expect(saved).toBe(true);
+    expect(saved).toBe("saved");
     expect(await db.get("SELECT * FROM wiki_pages WHERE id = 'pg1'")).toMatchObject({
       title: "Runbook v2",
       slug: "runbook-v2",
@@ -167,7 +167,7 @@ describe.each(testDialects)("the wiki aggregate's mappers on %s", (dialect) => {
         revision({ id: "r3" }),
         1,
       ),
-    ).toBe(false);
+    ).toBe("stale");
 
     const revisions = await wiki.listRevisions("pg1", 10);
     expect(revisions).toEqual([

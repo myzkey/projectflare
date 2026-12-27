@@ -120,4 +120,97 @@ describe("migrations", () => {
       /users_email_lower/,
     );
   });
+
+  // Categories and milestones made before name_key: names that differ only by case are kept apart by suffixing the
+  // later ones, never deleted or re-pointed; names SQL cannot fold as core's nameKey does keep name_key NULL.
+  const nameDuplicates = `
+    INSERT INTO workspaces (id, name) VALUES ('ws_m', 'M');
+    INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_m', 'ws_m', 'M', 'm'), ('prj_n', 'ws_m', 'N', 'n');
+    INSERT INTO task_categories (id, project_id, name, created_at) VALUES
+      ('c1', 'prj_m', 'Design', '2026-01-01 00:00:00'),
+      ('c2', 'prj_m', 'design', '2026-02-01 00:00:00'),
+      ('c3', 'prj_m', 'DESIGN', '2026-03-01 00:00:00'),
+      ('c4', 'prj_m', 'Ops', '2026-01-01 00:00:00'),
+      ('c5', 'prj_m', 'ops', '2026-02-01 00:00:00'),
+      ('c6', 'prj_m', 'OPS (2)', '2026-01-15 00:00:00'),
+      ('c7', 'prj_m', 'Été', '2026-01-01 00:00:00'),
+      ('c8', 'prj_m', 'été', '2026-02-01 00:00:00'),
+      ('c9', 'prj_n', 'design', '2026-02-01 00:00:00');
+    INSERT INTO task_milestones (id, project_id, name) VALUES ('m1', 'prj_m', 'Beta'), ('m2', 'prj_m', 'BETA');
+    INSERT INTO tasks (id, project_id, title, status, category_id, milestone_id) VALUES
+      ('t1', 'prj_m', 'One', 'todo', 'c2', 'm2');
+  `;
+  const afterNameKeys = {
+    categories: [
+      { id: "c1", name: "Design", name_key: "design" },
+      { id: "c2", name: "design (2)", name_key: "design (2)" },
+      { id: "c3", name: "DESIGN (3)", name_key: "design (3)" },
+      { id: "c4", name: "Ops", name_key: "ops" },
+      // "ops (2)" is another category's name already.
+      { id: "c5", name: "ops (c5)", name_key: "ops (c5)" },
+      { id: "c6", name: "OPS (2)", name_key: "ops (2)" },
+      { id: "c7", name: "Été", name_key: null },
+      { id: "c8", name: "été", name_key: null },
+      { id: "c9", name: "design", name_key: "design" },
+    ],
+    milestones: [
+      { id: "m1", name: "Beta", name_key: "beta" },
+      { id: "m2", name: "BETA (2)", name_key: "beta (2)" },
+    ],
+    tasks: [{ id: "t1", category_id: "c2", milestone_id: "m2" }],
+  };
+  const nameKeyQueries = {
+    categories: "SELECT id, name, name_key FROM task_categories WHERE project_id IN ('prj_m', 'prj_n') ORDER BY id",
+    milestones: "SELECT id, name, name_key FROM task_milestones WHERE project_id = 'prj_m' ORDER BY id",
+    tasks: "SELECT id, category_id, milestone_id FROM tasks WHERE id = 't1'",
+  };
+
+  it("gives D1 categories and milestones their name_key, keeping case-only duplicates apart, and indexes it", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON;");
+    const index = files.indexOf("0038_name_keys.sql");
+    for (const file of files.slice(0, index)) {
+      db.exec("BEGIN;");
+      run(db, file);
+      db.exec("COMMIT;");
+    }
+    db.exec(nameDuplicates);
+    db.exec("BEGIN;");
+    run(db, files[index] ?? "");
+    db.exec("COMMIT;");
+    for (const [key, query] of Object.entries(nameKeyQueries)) {
+      expect(
+        db
+          .prepare(query)
+          .all()
+          .map((row) => ({ ...row })),
+      ).toEqual(afterNameKeys[key as keyof typeof afterNameKeys]);
+    }
+    expect(() =>
+      db.exec(
+        "INSERT INTO task_categories (id, project_id, name, name_key) VALUES ('cx', 'prj_m', 'DeSign', 'design')",
+      ),
+    ).toThrow(/UNIQUE/);
+  });
+
+  it("gives PostgreSQL categories and milestones their name_key the same way", { timeout: 30_000 }, async () => {
+    const dir = new URL("../migrations-postgres/", import.meta.url);
+    const postgresFiles = readdirSync(dir)
+      .filter((name) => name.endsWith(".sql"))
+      .sort();
+    const index = postgresFiles.indexOf("0030_name_keys.sql");
+    const pg = new PGlite();
+    closeWhenDone(pg);
+    for (const file of postgresFiles.slice(0, index)) await pg.exec(readFileSync(new URL(file, dir), "utf8"));
+    await pg.exec(nameDuplicates);
+    await pg.exec(readFileSync(new URL(postgresFiles[index] ?? "", dir), "utf8"));
+    for (const [key, query] of Object.entries(nameKeyQueries)) {
+      expect((await pg.query(query)).rows).toEqual(afterNameKeys[key as keyof typeof afterNameKeys]);
+    }
+    await expect(
+      pg.exec(
+        "INSERT INTO task_categories (id, project_id, name, name_key) VALUES ('cx', 'prj_m', 'DeSign', 'design')",
+      ),
+    ).rejects.toThrow(/task_categories_name_key/);
+  });
 });
