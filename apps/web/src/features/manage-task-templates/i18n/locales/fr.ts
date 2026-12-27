@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageTaskTemplatesJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "fr">;
+export default {
+  title: "Modèles",
+  description:
+    "Valeurs de départ pour les tâches que vous créez souvent. Choisi en haut du formulaire de nouvelle tâche, un modèle remplit le titre, la description, la priorité, la catégorie et les étiquettes.",
+  empty: "Aucun modèle pour le moment.",
+  add: "Ajouter un modèle",
+  edit: "Modifier {{name}}",
+  editTitle: "Modifier le modèle",
+  newTitle: "Nouveau modèle",
+  fromTaskTitle: "Enregistrer comme modèle",
+  name: "Nom du modèle",
+  namePlaceholder: "p. ex. Rapport de bug",
+  taskTitle: "Titre de tâche initial",
+  descriptionField: "Description",
+  priority: "Priorité",
+  noPriority: "Non définie",
+  category: "Catégorie",
+  noCategory: "Non définie",
+  tags: "Étiquettes",
+  save: "Enregistrer",
+  saved: "Modèle « {{name}} » enregistré",
+  moveUp: "Monter {{name}}",
+  moveDown: "Descendre {{name}}",
+  drag: "Faire glisser {{name}} pour réordonner",
+  remove: "Supprimer {{name}}",
+  removeConfirm: "Appuyez de nouveau pour supprimer. Les tâches créées à partir de ce modèle restent inchangées.",
+  readOnly: "Seuls les éditeurs et au-delà peuvent modifier les modèles.",
+  summary: {
+    priority: "Priorité : {{value}}",
+    category: "Catégorie : {{value}}",
+    tags: "Étiquettes : {{value}}",
+  },
+  errors: {
+    template_name_required: "Saisissez un nom de modèle.",
+    template_name_too_long: "Le nom du modèle ne doit pas dépasser 60 caractères.",
+    template_title_too_long: "Le titre de la tâche ne doit pas dépasser 200 caractères.",
+    template_too_many_tags: "20 étiquettes au maximum.",
+    template_tag_too_long: "Chaque étiquette ne doit pas dépasser 50 caractères.",
+    category_not_found: "Cette catégorie n’existe plus.",
+    failed: "Enregistrement impossible.",
+  },
+} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "fr">;

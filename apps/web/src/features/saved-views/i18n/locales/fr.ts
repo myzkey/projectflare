@@ -1,4 +1,46 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { savedViewsJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof savedViewsJa, "fr">;
+export default {
+  label: "Vue",
+  none: "Non enregistrée",
+  mine: "Mes vues",
+  shared: "Vues partagées",
+  save: "Enregistrer la vue actuelle…",
+  manage: "Gérer les vues…",
+  cannotOpen: "{{name}} (nécessite une version plus récente)",
+  layouts: { list: "Liste", board: "Tableau", calendar: "Calendrier", gantt: "Gantt" },
+  saveTitle: "Enregistrer la vue",
+  editTitle: "Modifier la vue",
+  name: "Nom",
+  namePlaceholder: "p. ex. Mes tâches de la semaine",
+  shareWithProject: "Partager avec les membres du projet",
+  shareHint: "Tous les membres voient les vues partagées ; les éditeurs et au-delà peuvent les modifier.",
+  saveButton: "Enregistrer",
+  saved: "Vue « {{name}} » enregistrée",
+  manageTitle: "Gérer les vues",
+  manageHint:
+    "« Écraser avec la vue actuelle » enregistre dans la vue les filtres, le tri et la disposition que vous avez choisis maintenant.",
+  layoutOf: "Affichée en {{layout}}",
+  overwriteButton: "Écraser avec la vue actuelle",
+  editButton: "Modifier",
+  removeButton: "Supprimer",
+  removeConfirmButton: "Appuyez de nouveau pour supprimer",
+  empty: "Aucune vue enregistrée pour le moment.",
+  updateToCurrent: "Écraser {{name}} avec la vue actuelle",
+  updated: "Vue « {{name}} » écrasée avec la vue actuelle",
+  edit: "Modifier {{name}}",
+  moveUp: "Monter {{name}}",
+  moveDown: "Descendre {{name}}",
+  remove: "Supprimer {{name}}",
+  removeConfirm: "Appuyez de nouveau pour supprimer",
+  removed: "Vue « {{name}} » supprimée",
+  errors: {
+    view_name_required: "Saisissez un nom",
+    view_name_too_long: "Le nom ne doit pas dépasser 60 caractères",
+    view_state_invalid: "Cette vue ne peut pas être enregistrée",
+    forbidden: "Seuls les éditeurs et au-delà peuvent modifier les vues partagées",
+    view_not_found: "La vue est introuvable. Elle a peut-être été supprimée",
+    failed: "Impossible d’enregistrer la vue",
+  },
+} satisfies LocaleTranslation<typeof savedViewsJa, "fr">;

@@ -1,4 +1,40 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof projectReportJa, "fr">;
+export default {
+  title: "Rapport",
+  description:
+    "L’avancement par période, calculé à partir de l’historique des tâches à l’ouverture. Copiez-le en Markdown pour une réunion ou un compte rendu.",
+  heading: "Rapport d’avancement de {{project}}",
+  kind: "Période",
+  kinds: { day: "Jour", week: "Semaine", month: "Mois", custom: "Personnalisée" },
+  previous: "Période précédente",
+  next: "Période suivante",
+  current: "Période en cours",
+  from: "Du",
+  to: "Au",
+  customLimit: "Une période personnalisée dure au plus 365 jours.",
+  periodRange: "{{from}} – {{to}}",
+  summary: "Résumé",
+  created: "Nouvelles tâches",
+  completed: "Terminées",
+  overdue: "En retard",
+  overdueHint: "À la fin de la période",
+  rework: "Retouches",
+  leadTime: "Délai de livraison médian",
+  cycleTime: "Temps de cycle médian",
+  completedTasks: "Tâches terminées",
+  overdueTasks: "Tâches ouvertes dont l’échéance est dépassée",
+  upcomingTasks: "Échéance dans la période suivante",
+  transitions: "Changements de statut (nombre d’entrées dans chacun)",
+  none: "Aucune",
+  due: "échéance le {{date}}",
+  completedOn: "terminée le {{date}}",
+  copy: "Copier le Markdown",
+  copied: "Markdown copié",
+  copyFailed: "Copie impossible. Utilisez plutôt le téléchargement",
+  download: "Télécharger le .md",
+  loading: "Calcul en cours…",
+  failed: "Impossible de calculer le rapport.",
+  historyNote: "Les changements de statut ne sont comptés qu’à partir du début de l’enregistrement de l’historique.",
+} satisfies LocaleTranslation<typeof projectReportJa, "fr">;

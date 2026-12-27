@@ -1,4 +1,61 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageSystemUpdateJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageSystemUpdateJa, "fr">;
+export default {
+  title: "Mise à jour du système",
+  help: "Met à jour ProjectFlare vers une version officielle. Cloudflare récupère la version, la compile, met à jour la base de données et la déploie.",
+  notAvailable:
+    "Seuls les propriétaires et les administrateurs de la première organisation configurée peuvent mettre à jour.",
+  current: "Version actuelle",
+  latest: "Dernière version",
+  noRelease: "Il n’y a pas encore de version officielle.",
+  notChecked: "Pas encore vérifié",
+  lastChecked: "Dernière vérification",
+  checkFailed: "Impossible de vérifier les versions : {{message}}",
+  check: "Rechercher des mises à jour",
+  checking: "Vérification…",
+  upToDate: "Vous utilisez la dernière version.",
+  available: "{{tag}} est disponible.",
+  updateNow: "Mettre à jour maintenant",
+  confirm:
+    "Mettre à jour vers {{tag}} ? Cela prend quelques minutes ; la version actuelle continue de fonctionner entre-temps.",
+  confirmUpdate: "Mettre à jour",
+  cancel: "Annuler",
+  requested: "Mise à jour vers {{tag}} demandée.",
+  releaseNotes: "Notes de version",
+  openRelease: "Voir sur GitHub",
+  managedByProvider: "Cette instance est gérée par son fournisseur, qui se charge aussi des mises à jour.",
+  hookMissingTitle: "Les mises à jour nécessitent d’abord un réglage",
+  hookMissing:
+    "Dans le tableau de bord Cloudflare, ouvrez Workers & Pages → ce Worker → Settings → Build → Deploy Hooks, créez un deploy hook (branche main), puis ajoutez son URL dans Settings → Variables and Secrets comme secret DEPLOY_HOOK_URL.",
+  progressTitle: "Mise à jour vers {{tag}}",
+  status: {
+    requested: "En attente du démarrage de la compilation",
+    building: "Compilation et déploiement",
+    deployed: "Terminé",
+    failed: "Échec",
+  },
+  progressHelp:
+    "Cette page s’actualise d’elle-même. Si la compilation ne démarre pas dans les 20 minutes ou ne se termine pas dans les 60, la mise à jour est considérée comme échouée et vous pouvez réessayer.",
+  history: "Mises à jour",
+  noHistory: "Aucune mise à jour pour le moment.",
+  deployments: "Déploiements",
+  noDeployments: "Aucun déploiement enregistré pour le moment.",
+  fromRepository: "fichiers du dépôt",
+  sourceUpdate: "mise à jour",
+  sourcePush: "compilation normale",
+  requestedAt: "demandée le {{date}}",
+  finishedAt: "terminée le {{date}}",
+  errors: {
+    update_in_progress: "Une autre mise à jour est en cours.",
+    release_not_latest: "La dernière version a changé. Vérifiez de nouveau.",
+    already_up_to_date: "Déjà à jour.",
+    no_release: "Il n’y a pas de version officielle.",
+    deploy_hook_not_configured: "Aucun deploy hook n’est configuré.",
+    deploy_hook_failed: "L’appel du deploy hook a échoué. Vérifiez le secret DEPLOY_HOOK_URL.",
+    release_check_failed: "Impossible de récupérer les versions depuis GitHub.",
+    build_not_started: "La compilation n’a pas démarré",
+    managed_by_control_plane: "Cette instance est mise à jour par son fournisseur.",
+    build_timed_out: "La compilation ne s’est pas terminée à temps",
+  },
+} satisfies LocaleTranslation<typeof manageSystemUpdateJa, "fr">;

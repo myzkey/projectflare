@@ -1,4 +1,39 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { overviewJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof overviewJa, "fr">;
+export default {
+  overdue: "En retard",
+  daysLeft: "{{date}} · encore {{count}} jours",
+  daysLeft_one: "{{date}} · encore {{count}} jour",
+  daysLeft_many: "{{date}} · encore {{count}} jours",
+  dueToday: "{{date}} · aujourd’hui",
+  milestones: "Jalons",
+  openMilestoneTasks: "Afficher ses tâches",
+  toGantt: "Gantt",
+  byStatus: "Par statut",
+  byMember: "Par membre",
+  member: "Membre",
+  openTasks: "Ouvertes",
+  share: "Part des ouvertes",
+  unassigned: "Non assignées",
+  noTasks: "Aucune tâche pour le moment.",
+  about: "À propos de ce projet",
+  period: "Dates",
+  members: "Membres",
+  noDescription: "Aucune description pour le moment.",
+  dueSoon: "Échéance proche",
+  emptyDueSoon: "Rien en retard ni à échéance proche.",
+  flowMetrics: "Indicateurs de flux",
+  noMilestones: "Aucun jalon pour le moment.",
+  noMilestonesHint: "Transformez les versions et autres étapes en jalons pour suivre leur avancement ici.",
+  setMilestones: "Définir les jalons",
+  editLayout: "Modifier la disposition",
+  arrangeHelp:
+    "Faites glisser les cartes ou utilisez les flèches pour les réordonner, et l’œil pour en masquer une. La disposition n’appartient qu’à vous et s’applique à tous les projets.",
+  resetLayout: "Réinitialiser",
+  doneEditing: "Terminé",
+  moveUp: "Monter",
+  moveDown: "Descendre",
+  hide: "Masquer",
+  show: "Afficher",
+} satisfies LocaleTranslation<typeof overviewJa, "fr">;

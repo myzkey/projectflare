@@ -1,12 +1,34 @@
-import type { LocaleTranslation } from "../../types";
+import type { LocaleTranslation } from "@/shared/i18n";
 import type { commonJa } from "../ja";
 
 export default {
+  dismiss: "Fermer",
+  enlargeImage: "Agrandir l’image",
+  openOriginal: "Ouvrir l’original dans un nouvel onglet",
+  downloadImage: "Télécharger l’image",
+  copyImage: "Copier l’image",
+  imageCopied: "Image copiée",
+  imageCopyFailed: "L’image n’a pas pu être copiée",
   loadExternalImage: "Charger l’image externe",
   externalImageNotLoaded: "Image externe non chargée",
-  dismiss: "Fermer",
+  menu: "Menu",
+  closeMenu: "Fermer le menu",
   loading: "Chargement de ProjectFlare",
+  loadingContent: "Chargement",
   unknown: "Inconnu",
+  edit: "Modifier",
+  save: "Enregistrer",
+  cancel: "Annuler",
+  loadMore: "Charger plus",
+  today: "Aujourd’hui",
+  yesterday: "Hier",
+  viewAll: "Tout afficher",
+  pagination: {
+    label: "Pages de tâches",
+    previous: "Page précédente",
+    next: "Page suivante",
+    summary: "{{from}}–{{to}} sur {{total}}",
+  },
   language: "Langue",
   apiErrors: {
     forbidden: "Vous n’avez pas l’autorisation de faire cela.",
@@ -35,8 +57,8 @@ export default {
     milestone_name_taken: "Un autre jalon porte ce nom.",
     wiki_slug_taken: "Une autre page de ce wiki utilise ce slug.",
     task_version_conflict: "Quelqu’un d’autre a modifié cette tâche. Rechargez-la et réessayez.",
-    import_not_owned: "Quelqu’un d’autre a lancé cet import. Lancez-en un nouveau.",
-    import_finished: "Cet import est déjà terminé.",
+    import_not_owned: "Quelqu’un d’autre a lancé cette importation. Lancez-en une nouvelle.",
+    import_finished: "Cette importation est déjà terminée.",
     assignee_not_member: "Choisissez le responsable parmi les membres du projet.",
     assignee_not_project_member: "Choisissez le responsable parmi les membres du projet.",
     attachment_too_large: "Le fichier est trop volumineux.",

@@ -1,4 +1,37 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageApiTokensJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageApiTokensJa, "fr">;
+export default {
+  title: "Jetons d’API (Remote MCP)",
+  help: "Les jetons permettent à des agents d’IA de travailler dans ProjectFlare via MCP. Un jeton agit en votre nom et n’a jamais plus d’autorisations que vous.",
+  endpoint: "Endpoint MCP",
+  name: "Nom",
+  namePlaceholder: "p. ex. Claude sur mon ordinateur portable",
+  access: "Accès",
+  accessRead: "Lecture seule",
+  accessWrite: "Lecture et écriture",
+  projects: "Projets",
+  allProjects: "Tous les projets",
+  expiresIn: "Expire dans",
+  days: "{{count}} jours",
+  days_one: "{{count}} jour",
+  days_many: "{{count}} jours",
+  create: "Créer un jeton",
+  createdTitle: "Nouveau jeton",
+  createdHelp: "Le jeton n’est affiché qu’une seule fois. Conservez-le en lieu sûr.",
+  configLabel: "Configuration du client MCP",
+  copy: "Copier",
+  copied: "Copié.",
+  done: "Terminé",
+  empty: "Vous n’avez aucun jeton.",
+  expires: "Jusqu’au {{date}}",
+  lastUsed: "Dernière utilisation : {{date}}",
+  neverUsed: "Jamais utilisé",
+  revoked: "Révoqué",
+  expired: "Expiré",
+  revoke: "Révoquer",
+  revokeConfirm: "Révoquer « {{name}} » ? Les agents qui l’utilisent cesseront de fonctionner.",
+  revokedMessage: "Jeton révoqué.",
+  invalidName: "Saisissez un nom.",
+  selectProjects: "Choisissez au moins un projet.",
+} satisfies LocaleTranslation<typeof manageApiTokensJa, "fr">;

@@ -1,4 +1,47 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { filterTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof filterTasksJa, "fr">;
+export default {
+  status: "Statut",
+  assignee: "Responsable",
+  assigneeAll: "Tout le monde",
+  assigneeMe: "Moi",
+  assigneeNone: "Non assignée",
+  milestone: "Jalon",
+  milestoneAll: "Tous",
+  milestoneNone: "Aucun jalon",
+  category: "Catégorie",
+  categoryAll: "Toutes",
+  categoryNone: "Aucune catégorie",
+  sort: "Tri",
+  sortBy: "Trier par {{column}}",
+  sorts: {
+    default: "Par défaut",
+    due: "Date d’échéance",
+    priority: "Priorité",
+    title: "Titre",
+    status: "Statut",
+    assignee: "Responsable",
+    key: "Numéro",
+    starts: "Date de début",
+    created: "Création",
+    updated: "Mise à jour",
+  },
+  group: "Regrouper",
+  groupings: {
+    status: "Statut",
+    milestone: "Jalon",
+    category: "Catégorie",
+    assignee: "Responsable",
+    none: "Aucun",
+  },
+  withCount: "{{label}} ({{count}})",
+  search: "Rechercher",
+  filter: "Filtrer",
+  reset: "Réinitialiser",
+  close: "Fermer",
+  showResults: "Afficher {{count}} tâches",
+  showResults_one: "Afficher {{count}} tâche",
+  showResults_many: "Afficher {{count}} tâches",
+  current: "{{label}} : {{value}}",
+} satisfies LocaleTranslation<typeof filterTasksJa, "fr">;
