@@ -44,6 +44,8 @@ A setting per recurrence, `skip_if_open`, off by default:
 
 - **Off (default)**: a task is made for every occurrence. Missing work stays visible as overdue tasks.
 - **On**: an occurrence is skipped (recorded as `skipped`) while the task made last time is open. This suits "check the backups": one open check is enough.
+  Open is core's `isOpenTask` (docs/architecture.md, "Open Tasks"): a status neither done nor archived, or one the
+  project has deleted. A last task that was archived or deleted does not hold the next one back.
 
 ### 6. Never twice: record first, then make
 

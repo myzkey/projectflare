@@ -66,13 +66,13 @@ export type TaskUpdatePatch = {
 export type TaskListFilter = {
   /** Only tasks assigned to this person; null: anyone's (assigned or not). */
   assigneeUserId: string | null;
-  /** Leave out tasks in a done status. */
+  /** Only open tasks, as `isOpenTask` (domain/task) defines them: archived and done ones left out. */
   openOnly: boolean;
   /** At most this many (the caller asks for one more, to tell whether more exist). */
   limit: number;
 };
 
-/** A project's open tasks, counted (the sidebar and the projects screen). */
+/** A project's open tasks (`isOpenTask`), counted (the sidebar and the projects screen). */
 export type ProjectTaskFigures = { projectId: string; open: number; overdue: number };
 
 export type TaskRepository = {
@@ -85,7 +85,10 @@ export type TaskRepository = {
   search(projectId: string, search: TaskSearch): Promise<Task[]>;
   /** Tasks of these projects, soonest due first (no due date last), without their descriptions (null). */
   listByProjectIds(projectIds: string[], filter: TaskListFilter): Promise<Task[]>;
-  /** For each of these projects with open tasks: how many, and how many were due before `today` (YYYY-MM-DD). */
+  /**
+   * For each of these projects with open tasks (`isOpenTask`): how many, and how many were due before `today`
+   * (YYYY-MM-DD).
+   */
   figuresByProject(projectIds: string[], today: string): Promise<ProjectTaskFigures[]>;
   findById(id: string): Promise<Task | null>;
   /** The task of the organization with this key (PF-142), given as the project's key and the number. */

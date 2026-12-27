@@ -417,6 +417,32 @@ Each rule and trigger has one row in `automation_runs`, taken under a 20-minute 
 - Where the decisions live: limits on saving a rule, how a stalled run that can never go on ends (rule turned off: `skipped`; stopped 10 times or an unreadable message: `failed`), which tasks the overdue scan takes (`overdueTaskCriteria`) and which run may be retried are in core (`domain/automation.ts`, `usecases/manage-automations.ts`), against the ports in `ports/automation.ts`. The database adapter only reads and writes (the overdue query implements the criteria in SQL); `presentation/automation/automation-runner.ts` only chooses the queue or inline delivery and its time budget.
 - External steps are at least once. A webhook's `Idempotency-Key` is `runId:actionIndex`: the same on every retry, and different for each webhook of a rule. The body also carries `runId` and `actionIndex`. An in-app notification is made once, whatever the retries; its channel deliveries (Slack, webhooks) may repeat.
 
+## Open Tasks
+
+One definition, in core: `isOpenTask` (`packages/core/src/domain/task.ts`). A task is open when its status is neither
+done nor archived. A task whose status is no longer defined (the project deleted the status) is open, as the board
+shows it.
+
+- Every place that lists or counts open tasks uses it: "my tasks" across projects (`status=open`, `TaskListFilter.openOnly`),
+  the projects' open and overdue counts (`figuresByProject`), a member's open tasks per project (`open_task_count`),
+  the overdue automation scan (`overdueTaskCriteria` / `isOverdueCandidate`), the period report's open tasks with a
+  due date, and a recurrence's `skip_if_open`.
+- Queries that filter or count in the database implement exactly this, on D1 and PostgreSQL alike:
+  `openTaskCondition` (`infrastructure/database/open-task.ts`), with the status LEFT JOINed on (project, id):
+
+  ```sql
+  LEFT JOIN task_statuses s ON s.project_id = t.project_id AND s.id = t.status
+  WHERE s.id IS NULL OR (s.is_done = 0 AND s.is_archived = 0)
+  ```
+
+- Behaviour change (one definition instead of three): tasks in an archived status no longer count as open in "my
+  tasks", the projects' open and overdue counts or a member's open tasks, and no longer keep a recurrence with
+  `skip_if_open` from making its next task. Tasks whose status was deleted now count in a member's open tasks and are
+  taken by the overdue scan (they were left out of both before).
+- Not changed: the web app's own counters. Its task filter ("open", `entities/task/model/task-filters.ts`) already
+  follows this definition; the due groups, the roadmap and the overview count "done" from `status_is_done` only, so
+  an archived task shows there as not done.
+
 ## Creating Tasks
 
 Every path makes a task with `createTaskWithHistoryUseCase`, through `createTaskFlowUseCase` (the `createTask` action): the REST API, MCP, a generic webhook and a GitHub issue. The task is always in one of the project's statuses; with none given, it gets the first. It has one `created` event, and afterwards it runs `task.created` automations and the `task:created` plugin hook and sends one "Task created" notification. Webhooks pass `createTask` to their adapters, as GitHub already did with `updateTask`. Their changes carry `source: "webhook"`, `actorType: "system"` and the webhook event's id as the operation. Only the task repository numbers and inserts tasks (`numberedTaskInsert`).

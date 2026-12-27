@@ -8,6 +8,7 @@ import type { Env } from "../../cloudflare/env";
 import { insertTaskOutbox } from "./outbox-repository";
 import { taskSortDefaults } from "@projectflare/core/domain/task-query";
 import { containsPattern } from "../text-match";
+import { openTaskCondition } from "../open-task";
 import { maxTasksPerProject, taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
 import { systemClock } from "../../clock";
 
@@ -146,8 +147,8 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         .select(sqlQuery<null>`NULL`.as("description"))
         .where("t.project_id", "in", sqlList(sql().dialect, projectIds));
       if (filter.assigneeUserId) query = query.where("t.assignee_user_id", "=", filter.assigneeUserId);
-      // A status that is no longer defined counts as open, as on the board.
-      if (filter.openOnly) query = query.where((eb) => eb.or([eb("s.is_done", "is", null), eb("s.is_done", "=", 0)]));
+      // Open as core `isOpenTask` says: a status that is no longer defined counts as open, as on the board.
+      if (filter.openOnly) query = query.where(openTaskCondition);
       const results = (await query
         .orderBy(dueOnOrder, "asc")
         .orderBy("t.project_id", "asc")
@@ -176,8 +177,8 @@ export function createD1TaskRepository(env: Env): TaskRepository {
             .as("overdue"),
         ])
         .where("t.project_id", "in", sqlList(sql().dialect, projectIds))
-        // A status that is no longer defined counts as open, as on the board.
-        .where((eb) => eb.or([eb("s.is_done", "is", null), eb("s.is_done", "=", 0)]))
+        // Open as core `isOpenTask` says: a status that is no longer defined counts as open, as on the board.
+        .where(openTaskCondition)
         .groupBy("t.project_id")
         .execute();
       return rows.map((row) => ({

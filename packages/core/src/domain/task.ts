@@ -39,6 +39,27 @@ export function defaultTaskStatuses(): NewTaskStatus[] {
   ];
 }
 
+/** What makes a status finish or put away a task: 0/1 as stored, or booleans. */
+export type TaskStatusFlags = { is_done: number | boolean; is_archived: number | boolean };
+
+/**
+ * Whether a task is open: the one definition of "open task" every list, count and scan uses (my tasks, the
+ * projects' open and overdue counts, a member's open tasks, the overdue automation scan, the period report,
+ * `skip_if_open` of a recurrence). A task is open when its status is neither done nor archived. A task whose
+ * status is no longer defined (`status` null: the project deleted it) is open, as the board shows it.
+ *
+ * A repository that filters or counts open tasks in its query implements exactly this: the task's status joined by
+ * (project, id) with a LEFT JOIN, and `status IS NULL OR (is_done = 0 AND is_archived = 0)`.
+ */
+export function isOpenTask(status: TaskStatusFlags | null | undefined): boolean {
+  return !status || (!Number(status.is_done) && !Number(status.is_archived));
+}
+
+/** `isOpenTask` for a task given the project's statuses (a status not among them is no longer defined). */
+export function isOpenTaskIn(task: { status: TaskStatus }, statuses: readonly (TaskStatusFlags & { id: string })[]) {
+  return isOpenTask(statuses.find((status) => status.id === task.status) ?? null);
+}
+
 export type Task = {
   id: string;
   project_id: string;

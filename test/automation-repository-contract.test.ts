@@ -126,6 +126,8 @@ describe.each(testDialects)("automation repository on %s", (dialect) => {
       ["a4", "prj_a", "todo", "2026-01-02"],
       ["a_done", "prj_a", "done", "2026-01-01"],
       ["a_archived", "prj_a", "gone", "2026-01-01"],
+      // Its status was deleted: open, as on the board.
+      ["a_deleted", "prj_a", "deleted_status", "2026-01-02"],
       ["a_today", "prj_a", "todo", "2026-01-05"],
       ["a_none", "prj_a", "todo", null],
       ["a_sent", "prj_a", "todo", "2026-01-01"],
@@ -145,7 +147,7 @@ describe.each(testDialects)("automation repository on %s", (dialect) => {
       ('a_sent', '2026-01-01', '2026-01-01 00:00:00', 'x'), ('a_changed', '2026-01-01', '2025-12-31 00:00:00', 'x')`);
 
     const today = "2026-01-05";
-    const statuses: Record<string, { is_done: boolean; is_archived: boolean }> = {
+    const statuses: Record<string, { is_done: boolean; is_archived: boolean } | undefined> = {
       todo: { is_done: false, is_archived: false },
       done: { is_done: true, is_archived: false },
       gone: { is_done: false, is_archived: true },
@@ -158,7 +160,7 @@ describe.each(testDialects)("automation repository on %s", (dialect) => {
       .filter(([, project]) => project !== "prj_c")
       .filter(([id, , status, due]) =>
         isOverdueCandidate(
-          { due_on: due, updated_at: "2026-01-01 00:00:00", ...statuses[status] },
+          { due_on: due, updated_at: "2026-01-01 00:00:00", status: statuses[status] ?? null },
           checks[id] ?? null,
           today,
         ),
@@ -179,6 +181,7 @@ describe.each(testDialects)("automation repository on %s", (dialect) => {
       "a2",
       "a_changed",
       "a4",
+      "a_deleted",
       "a3",
     ]);
   });

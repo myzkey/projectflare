@@ -91,7 +91,8 @@ describe.each(testDialects)("recurring tasks on %s", (dialect) => {
     await db.exec(`
       INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_r', 'ws_demo', 'R', 'r');
       INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
-        ('todo', 'prj_r', 'Todo', '#64748b', 1, 0, 0), ('done', 'prj_r', 'Done', '#16a34a', 2, 1, 0);
+        ('todo', 'prj_r', 'Todo', '#64748b', 1, 0, 0), ('done', 'prj_r', 'Done', '#16a34a', 2, 1, 0),
+        ('archived', 'prj_r', 'Archived', '#6b7280', 3, 0, 1);
     `);
     const template = await api("POST", "/api/projects/prj_r/task-templates", {
       name: "Backup check",
@@ -290,6 +291,21 @@ describe.each(testDialects)("recurring tasks on %s", (dialect) => {
       runPorts("2026-03-12T01:00:00.000Z"),
     );
     expect(await recurrenceTasks()).toHaveLength(2);
+    // An archived task is not open (core `isOpenTask`): the next one is made.
+    await db.exec("UPDATE tasks SET status = 'archived' WHERE source = 'recurrence'");
+    await runRecurrenceUseCase(
+      { type: "recurrence.run", recurrenceId: recurrence.id, occurrenceDate: "2026-03-13" },
+      runPorts("2026-03-13T01:00:00.000Z"),
+    );
+    expect(await recurrenceTasks()).toHaveLength(3);
+    // A task whose status was deleted is open: the next occurrence is skipped.
+    await db.exec("UPDATE tasks SET status = 'deleted_status' WHERE source = 'recurrence' AND status = 'todo'");
+    await runRecurrenceUseCase(
+      { type: "recurrence.run", recurrenceId: recurrence.id, occurrenceDate: "2026-03-14" },
+      runPorts("2026-03-14T01:00:00.000Z"),
+    );
+    expect(await recurrenceTasks()).toHaveLength(3);
+    expect((await runs(recurrence.id)).at(-1)).toEqual({ occurrence_date: "2026-03-14", status: "skipped" });
   });
 
   it("pauses a recurrence whose template is deleted, and makes nothing while paused", async () => {

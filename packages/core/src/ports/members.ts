@@ -44,7 +44,7 @@ export type MemberProjectRow = {
   name: string;
   slug: string;
   role: ProjectRole | null;
-  /** Tasks assigned to them in the project whose status is not a done one. */
+  /** Open tasks (`isOpenTask` in domain/task) assigned to them in the project. */
   open_task_count: number;
 };
 

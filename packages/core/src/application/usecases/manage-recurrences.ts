@@ -13,7 +13,7 @@ import {
   type RecurrenceRun,
   templateDeletedPauseReason,
 } from "../../domain/recurrence";
-import { taskTagLimits } from "../../domain/task";
+import { isOpenTaskIn, taskTagLimits } from "../../domain/task";
 import type { ChangeContext } from "../../domain/task-history";
 import type { RecurrenceFields, RecurrenceRunPorts, RecurrenceUseCasePorts } from "../../ports/recurrences";
 import type { RecurrenceQueueMessage } from "../../ports/queue";
@@ -267,12 +267,13 @@ function handledBefore(recurrence: Recurrence) {
   return recurrence.next_run_at ? addDays(localDate(recurrence.next_run_at, recurrence.timezone), -1) : null;
 }
 
+/** Whether the task made last time is still open (`isOpenTask`); false when there is none or it was deleted. */
 async function lastTaskIsOpen(recurrenceId: string, projectId: string, ports: RecurrenceRunPorts) {
   const taskId = await ports.recurrences.lastCreatedTaskId(recurrenceId);
   const task = taskId ? await ports.tasks.tasks.findById(taskId) : null;
   if (!task) return false;
   const statuses = await listTaskStatusesUseCase(projectId, ports.tasks);
-  return !statuses.find((status) => status.id === task.status)?.is_done;
+  return isOpenTaskIn(task, statuses);
 }
 
 /** The recurrence's assignee, while they still have access to the project; otherwise the task has none. */
