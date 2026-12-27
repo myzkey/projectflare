@@ -1,5 +1,6 @@
 import type { SavedViewRepository, SavedViewUseCasePorts } from "@projectflare/core/ports/saved-views";
 import { database } from "../database";
+import { insertWithinProjectLimit, updateViewWithinGroupLimit } from "../within-limit";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 import {
@@ -39,15 +40,34 @@ export function createSavedViewRepository(env: Env): SavedViewRepository {
         .executeTakeFirst();
       return row ? savedViewFromRow(row as SavedViewRow) : null;
     },
-    async create(view) {
-      await database(env).db.insertInto("saved_views").values(savedViewToRow(view)).execute();
+    async create(view, maxPerGroup) {
+      return insertWithinProjectLimit(database(env), {
+        table: "saved_views",
+        row: savedViewToRow(view),
+        projectId: view.projectId,
+        max: maxPerGroup,
+        group: { column: "owner_user_id", value: view.ownerUserId },
+      });
     },
-    async update(viewId, fields) {
-      await database(env)
-        .db.updateTable("saved_views")
-        .set(savedViewPatchToRow(fields))
+    async update(viewId, fields, maxPerGroup) {
+      const sql = database(env);
+      if (maxPerGroup === undefined) {
+        await sql.db.updateTable("saved_views").set(savedViewPatchToRow(fields)).where("id", "=", viewId).execute();
+        return true;
+      }
+      const view = await sql.db
+        .selectFrom("saved_views")
+        .select("project_id")
         .where("id", "=", viewId)
-        .execute();
+        .executeTakeFirst();
+      if (!view) return true;
+      return updateViewWithinGroupLimit(sql, {
+        id: viewId,
+        set: savedViewPatchToRow(fields),
+        projectId: view.project_id,
+        max: maxPerGroup,
+        group: { column: "owner_user_id", value: fields.ownerUserId },
+      });
     },
     async delete(viewId) {
       await database(env).db.deleteFrom("saved_views").where("id", "=", viewId).execute();

@@ -5,7 +5,17 @@ import type { Clock } from "./clock";
 export type TaskCollaborationRepository = {
   listProjectDependencies(projectId: string): Promise<TaskDependency[]>;
   listTaskDependencies(taskId: string): Promise<TaskDependency[]>;
-  createDependency(dependency: TaskDependency): Promise<void>;
+  /**
+   * The version of the project's dependencies: raised by every dependency written with `guard`. Read it before the
+   * list the use case checks a new dependency against.
+   */
+  dependencyVersion(projectId: string): Promise<number>;
+  /**
+   * Stores the dependency (nothing when it exists already). With `guard`, only if the project's dependencies are still
+   * at `guard.version` (raising it in the same atomic step): false, storing nothing, when another dependency was
+   * written since, so the use case's checks (no loop, `maxDependenciesPerProject`) were made against a stale list.
+   */
+  createDependency(dependency: TaskDependency, guard?: { projectId: string; version: number }): Promise<boolean>;
   /** The project a task belongs to, or null when there is no such task. */
   findTaskProjectId(taskId: string): Promise<string | null>;
   listComments(taskId: string, options: { limit: number; before?: Cursor | null }): Promise<TaskComment[]>;

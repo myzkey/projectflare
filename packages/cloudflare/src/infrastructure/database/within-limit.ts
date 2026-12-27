@@ -12,12 +12,32 @@
  * that one committed. FOR NO KEY UPDATE is the weakest lock that excludes itself: it does not hold up writes that
  * only reference the project (the foreign key checks of its tasks, pages, ...).
  */
-import { type RawBuilder, sql } from "kysely";
+import { type RawBuilder, sql, type Updateable } from "kysely";
 import type { SqlDatabase } from "./database";
 import type { Database } from "./schema";
 
-type LimitedTable = "wiki_pages" | "task_templates" | "task_statuses";
+type LimitedTable = "wiki_pages" | "task_templates" | "task_statuses" | "saved_views";
 type Row = Record<string, unknown>;
+/** Counts only the project's rows in one group: a saved view's owner (null: the shared ones). */
+type Group = { column: "owner_user_id"; value: string | null };
+
+/** The project's rows in `table` (in `group` when given). */
+function counter(table: LimitedTable, projectId: string, group?: Group) {
+  return (trx: SqlDatabase["db"]) => {
+    const query = trx
+      .selectFrom(table)
+      .select((eb) => eb.fn.countAll<number>().as("count"))
+      .where("project_id", "=", projectId);
+    if (!group) return query;
+    // The group column belongs to the one table that has it; Kysely cannot see that through the union of tables.
+    const column = sql.ref<string | null>(group.column);
+    return group.value === null ? query.where(column, "is", null) : query.where(column, "=", group.value);
+  };
+}
+
+/** Locks the project's row until the commit (PostgreSQL): the limited writes of a project run one after another. */
+const lockProject = (trx: SqlDatabase["db"], projectId: string) =>
+  trx.selectFrom("projects").select("id").where("id", "=", projectId).forNoKeyUpdate().execute();
 
 /**
  * Inserts `row` into `table` unless the project already holds `max` rows there, and then `after` (a row of another
@@ -26,17 +46,20 @@ type Row = Record<string, unknown>;
  */
 export async function insertWithinProjectLimit(
   { db, batch, dialect }: SqlDatabase,
-  write: { table: LimitedTable; row: Row; projectId: string; max: number; after?: { table: keyof Database; row: Row } },
+  write: {
+    table: LimitedTable;
+    row: Row;
+    projectId: string;
+    max: number;
+    group?: Group;
+    after?: { table: keyof Database; row: Row };
+  },
 ): Promise<boolean> {
-  const { table, row, projectId, max, after } = write;
-  const count = (trx: SqlDatabase["db"]) =>
-    trx
-      .selectFrom(table)
-      .select((eb) => eb.fn.countAll<number>().as("count"))
-      .where("project_id", "=", projectId);
+  const { table, row, projectId, max, group, after } = write;
+  const count = counter(table, projectId, group);
   if (dialect === "postgres") {
     return db.transaction().execute(async (trx) => {
-      await trx.selectFrom("projects").select("id").where("id", "=", projectId).forNoKeyUpdate().execute();
+      await lockProject(trx, projectId);
       const counted = await count(trx).executeTakeFirst();
       if (Number(counted?.count ?? 0) >= max) return false;
       // The rows come from the tables' mappers; Kysely cannot check a row against a table chosen at run time.
@@ -58,6 +81,34 @@ export async function insertWithinProjectLimit(
     ...(after ? [insertSelect(after.table, after.row, sql`changes() = 1`).compile(db)] : []),
   ]);
   return Number(inserted?.numAffectedRows ?? 0) === 1;
+}
+
+/**
+ * Changes the saved view `id` with `set` (which moves it to `group`) unless the project already holds `max` views in
+ * that group, counted in the same atomic step. False, changing nothing, when the group is full; true otherwise (also
+ * when the view is gone, as a plain update would change nothing).
+ */
+export async function updateViewWithinGroupLimit(
+  { db, dialect }: SqlDatabase,
+  write: { id: string; set: Updateable<Database["saved_views"]>; projectId: string; max: number; group: Group },
+): Promise<boolean> {
+  const { id, set, projectId, max, group } = write;
+  const count = counter("saved_views", projectId, group);
+  const full = async (trx: SqlDatabase["db"]) => Number((await count(trx).executeTakeFirst())?.count ?? 0) >= max;
+  const update = (trx: SqlDatabase["db"]) => trx.updateTable("saved_views").set(set).where("id", "=", id);
+  if (dialect === "postgres") {
+    return db.transaction().execute(async (trx) => {
+      await lockProject(trx, projectId);
+      if (await full(trx)) return false;
+      await update(trx).execute();
+      return true;
+    });
+  }
+  // D1: one statement counts and updates.
+  const updated = await update(db)
+    .where(sql<boolean>`(${count(db)}) < ${max}`)
+    .executeTakeFirst();
+  return Number(updated.numUpdatedRows) === 1 || !(await full(db));
 }
 
 /** `INSERT INTO table (columns) SELECT values WHERE condition`: the row is inserted only when the condition holds. */

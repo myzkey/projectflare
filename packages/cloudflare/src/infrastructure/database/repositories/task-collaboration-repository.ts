@@ -2,6 +2,7 @@ import type {
   TaskCollaborationRepository,
   TaskCollaborationUseCasePorts,
 } from "@projectflare/core/ports/task-collaboration";
+import { sql as sqlQuery } from "kysely";
 import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
@@ -45,12 +46,51 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
     listTaskDependencies: async (taskId) => {
       return (await dependencies().where("d.task_id", "=", taskId).execute()).map(taskDependencyFromRow);
     },
-    createDependency: async (dependency) => {
-      await sql()
-        .db.insertInto("task_dependencies")
-        .values(taskDependencyToRow(dependency))
-        .onConflict((oc) => oc.doNothing())
-        .execute();
+    dependencyVersion: async (projectId) => {
+      const row = await sql()
+        .db.selectFrom("projects")
+        .select("dependency_version")
+        .where("id", "=", projectId)
+        .executeTakeFirst();
+      return Number(row?.dependency_version ?? 0);
+    },
+    createDependency: async (dependency, guard) => {
+      const { db, batch, dialect } = sql();
+      const row = taskDependencyToRow(dependency);
+      const insert = (trx: typeof db) =>
+        trx
+          .insertInto("task_dependencies")
+          .values(row)
+          .onConflict((oc) => oc.doNothing());
+      if (!guard) {
+        await insert(db).execute();
+        return true;
+      }
+      // Raises the version only if it is still the one the use case read the dependencies at.
+      const bump = (trx: typeof db) =>
+        trx
+          .updateTable("projects")
+          .set((eb) => ({ dependency_version: eb("dependency_version", "+", 1) }))
+          .where("id", "=", guard.projectId)
+          .where("dependency_version", "=", guard.version);
+      if (dialect === "postgres") {
+        // The UPDATE locks the project's row until the commit; one that waited for another re-reads the row it
+        // updates (READ COMMITTED), sees the raised version and changes nothing.
+        return db.transaction().execute(async (trx) => {
+          const bumped = await bump(trx).executeTakeFirst();
+          if (Number(bumped.numUpdatedRows) !== 1) return false;
+          await insert(trx).execute();
+          return true;
+        });
+      }
+      // D1: one batch (run alone); the insert is skipped unless the version was raised.
+      const [bumped] = await batch([
+        bump(db),
+        sqlQuery`INSERT INTO task_dependencies (task_id, depends_on_task_id, created_at)
+                 SELECT ${row.task_id}, ${row.depends_on_task_id}, ${row.created_at}
+                 WHERE changes() = 1 ON CONFLICT DO NOTHING`.compile(db),
+      ]);
+      return Number(bumped?.numAffectedRows ?? 0) === 1;
     },
     findTaskProjectId: async (taskId) => {
       const row = await sql().db.selectFrom("tasks").select("project_id").where("id", "=", taskId).executeTakeFirst();

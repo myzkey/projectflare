@@ -86,13 +86,24 @@ were created with. No migration adds a business rule as a `CHECK` or a trigger.
 - **A wiki slug once per project.** The use case picks a free slug (`takenSlugs`), and the `(project_id, slug)` key
   settles two pages created or renamed at the same time: a slug the request chose is 409 `wiki_slug_taken`, as the
   use case's check answers it; one made from the title moves on to the next number (`notes-2`), up to five tries.
-- **Counted limits checked in the write (wiki pages, statuses, templates).** The limit and the refusal are core's
+- **Counted limits checked in the write (wiki pages, statuses, templates, saved views).** The limit and the refusal are core's
   (`maxWikiPagesPerProject`, ...); no CHECK or trigger knows them. The repository takes the limit as an argument and
   counts and inserts in one atomic step (`infrastructure/database/within-limit.ts`): on D1 one
   `INSERT ... SELECT ... WHERE (SELECT COUNT(*) ...) < :max` statement (SQLite runs it alone); on PostgreSQL a
   transaction that first locks the project's row (`SELECT ... FOR NO KEY UPDATE`), so those inserts of a project run
   one after another and each counts what the one before committed (a count subquery alone is not safe under READ
-  COMMITTED). "Not inserted" goes back to the use case, which answers its own 409.
+  COMMITTED). "Not inserted" goes back to the use case, which answers its own 409. A saved view is counted within its
+  group (its owner's own views, or the shared ones), also when an update moves it to the other group (a single
+  `UPDATE ... WHERE (SELECT COUNT(*) ...) < :max` on D1).
+- **Dependencies are written at the version they were checked at.** No loop and at most `maxDependenciesPerProject`
+  are core's rules, checked against the project's whole list, which a count cannot re-check. So the use case reads
+  `projects.dependency_version` before the list, and the repository raises it and inserts the link only if it is still
+  that version (`migrations/0039_dependency_versions.sql`, `migrations-postgres/0031_dependency_versions.sql`): on D1
+  one batch, `UPDATE projects ... WHERE dependency_version = :seen` then `INSERT ... SELECT ... WHERE changes() = 1`;
+  on PostgreSQL the UPDATE locks the project's row, and one that waited re-reads the row under READ COMMITTED, sees
+  the raised version and changes nothing. A link refused this way is checked again (up to three tries, then 409
+  `conflict`). Removing a link (a deleted task) does not raise the version: it can neither close a loop nor pass
+  the limit. As `task_tree_version` does for parents.
 - **A refused write is a 400 or a 409, never a 500.** Should a write still break one of those constraints (two
   requests racing for the same unique name, say), `infrastructure/database/constraint-errors.ts` turns it into an
   `ApplicationError` for the REST routes (`worker.ts`, `route-audit.ts`) and MCP tools (`mcp-executor.ts`):
