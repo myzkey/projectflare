@@ -1,6 +1,7 @@
 import type { APIRequestContext } from "@playwright/test";
 import { demoWorkspaceId } from "./support/api";
 import { expect, test } from "./support/people";
+import { savesFinished } from "./support/app";
 
 /** Turns the instance read-only, or active again (PUT /api/system/state, for the installation's admins). */
 async function setInstanceState(request: APIRequestContext, state: "read_only" | "active") {
@@ -44,6 +45,7 @@ test("a read-only instance refuses changes with a message and still shows everyt
     await page.getByRole("link", { name: task.title }).click();
     await status.selectOption("done");
     await app.expectToast("ProjectFlare is read-only for now, so nothing can be changed. Try again later.");
+    await savesFinished(page);
     await page.reload();
     await expect(status).toHaveValue("todo");
   } finally {
@@ -57,6 +59,7 @@ test("a read-only instance refuses changes with a message and still shows everyt
   );
   await status.selectOption("done");
   expect((await saved).ok()).toBe(true);
+  await savesFinished(page);
   await page.reload();
   await expect(status).toHaveValue("done");
 });
@@ -83,6 +86,7 @@ test("an announcement reaches the organization's members, who read it", async ({
 
   try {
     await member.actAs(page);
+    await savesFinished(page);
     await page.reload();
     await expect(entry).toBeVisible();
     await expect(entry.getByRole("button", { name: "Mark as read" })).toBeVisible();
@@ -90,6 +94,7 @@ test("an announcement reaches the organization's members, who read it", async ({
     await expect(entry.getByRole("button", { name: "Delete" })).toHaveCount(0);
     await entry.getByRole("button", { name: "Mark as read" }).click();
     await expect(entry.getByRole("button", { name: "Mark as read" })).toHaveCount(0);
+    await savesFinished(page);
     await page.reload();
     await expect(entry).toBeVisible();
     await expect(entry.getByRole("button", { name: "Mark as read" })).toHaveCount(0);
@@ -102,6 +107,7 @@ test("an announcement reaches the organization's members, who read it", async ({
     // The confirmation's button comes before the entry's own actions.
     await entry.getByRole("button", { name: "Delete" }).first().click();
     await expect(entry).toBeHidden();
+    await savesFinished(page);
     await page.reload();
     await expect(announcements.or(page.getByText("No announcements yet."))).toBeVisible();
     await expect(entry).toBeHidden();

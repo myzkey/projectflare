@@ -1,5 +1,6 @@
 import { expect, test } from "./support/fixtures";
 import { dayFromToday } from "./support/projects";
+import { savesFinished } from "./support/app";
 
 test("the Gantt chart puts each scheduled task's bar in its own row", async ({ page, app, api, unique }) => {
   const project = await api.createProject({ name: unique("E2E Gantt") });
@@ -65,6 +66,7 @@ test("a due date changed in the task moves its bar in the Gantt chart", async ({
 
   await app.nav("Gantt").click();
   await expect(chart.getByRole("button", { name: `${task.title}: ${start} – ${newDue}` })).toBeVisible();
+  await savesFinished(page);
   await page.reload();
   await expect(chart.getByRole("button", { name: `${task.title}: ${start} – ${newDue}` })).toBeVisible();
 });

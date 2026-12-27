@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/fixtures";
 import { pasteMedia, pngFile } from "./support/media";
+import { savesFinished } from "./support/app";
 
 /** Opens the new task form once the project's statuses are in it. */
 async function openNewTaskForm(page: Page) {
@@ -73,6 +74,7 @@ test("creates a task and adds a comment", async ({ page, app, projectPage: _proj
   // Dragging a card to another column changes its status.
   await todo.getByRole("article").filter({ hasText: taskTitle }).dragTo(inProgress);
   await expect(inProgress.getByRole("article").filter({ hasText: taskTitle })).toBeVisible();
+  await savesFinished(page);
   await page.reload();
   await expect(inProgress.getByRole("article").filter({ hasText: taskTitle })).toBeVisible();
   await app.nav("Tasks").click();
@@ -105,13 +107,6 @@ test("creates a task and adds a comment", async ({ page, app, projectPage: _proj
   await expect(comments.getByRole("article").getByRole("img", { name: "pasted-task.png" }).first()).toBeVisible();
 });
 
-/** In the page: whether leaving it now would be asked about (a change is still being saved). Shows no dialog. */
-function leavingAsks() {
-  const event = new Event("beforeunload", { cancelable: true });
-  window.dispatchEvent(event);
-  return event.defaultPrevented;
-}
-
 test("changes a task's status in the task and shows it in the list", async ({ page, app, api, unique }) => {
   // A project of its own: the list shows 50 tasks a page, by status, and the demo project fills up with other tests'
   // tasks, which would push this one to a later page.
@@ -134,7 +129,7 @@ test("changes a task's status in the task and shows it in the list", async ({ pa
   // The change is saved, not only shown. While it is on its way the page asks before it is left (a reload then would
   // lose it), so the reload waits until the page has the answer too.
   expect((await saved).ok()).toBe(true);
-  await expect.poll(() => page.evaluate(leavingAsks)).toBe(false);
+  await savesFinished(page);
   await page.reload();
   await expect(taskRow.getByRole("cell", { name: "Review", exact: true })).toBeVisible();
 });

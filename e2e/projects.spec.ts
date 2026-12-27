@@ -1,5 +1,6 @@
 import { expect, test } from "./support/fixtures";
 import { dayFromToday } from "./support/projects";
+import { savesFinished } from "./support/app";
 
 test("the projects screen counts open and overdue tasks, leaving out done and archived ones", async ({
   page,
@@ -55,6 +56,7 @@ test("creates a project from the projects screen", async ({ page, app, unique })
   await expect(page).toHaveURL(new RegExp(`/projects/${slug}$`));
   await expect(page.getByRole("heading", { name })).toBeVisible();
   // It is in the sidebar and on the projects screen, after a reload too.
+  await savesFinished(page);
   await page.reload();
   await expect(
     page.getByRole("navigation", { name: "Projects" }).getByRole("button", { name, exact: true }),

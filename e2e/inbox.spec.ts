@@ -1,4 +1,5 @@
 import { expect, test } from "./support/people";
+import { savesFinished } from "./support/app";
 
 test("a mention in a comment reaches the inbox, is read there and opens the task", async ({
   page,
@@ -32,6 +33,7 @@ test("a mention in a comment reaches the inbox, is read there and opens the task
   await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
   await expect(unreadTab).toBeHidden();
   // Saved, not only shown.
+  await savesFinished(page);
   await page.reload();
   await expect(item.getByRole("button", { name: "Mark as unread" })).toBeVisible();
   await page.getByRole("button", { name: "Unread", exact: true }).click();
