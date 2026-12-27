@@ -1,6 +1,6 @@
 /**
- * Runs MCP tools as the token's user. Each tool is authorized by the rule of its REST route (authorizeApiRoute),
- * then calls the same action as that route: MCP adds no business logic or permission rules of its own.
+ * Runs MCP tools as the token's user. Each tool is authorized as the operation of its REST route (core's access
+ * policy), then calls the same action as that route: MCP adds no business logic or permission rules of its own.
  */
 import {
   listTaskStatusesUseCase,
@@ -13,7 +13,8 @@ import type { AuditLog } from "@projectflare/core/ports/audit";
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
 import { createWikiUseCasePorts } from "../../infrastructure/database/repositories/wiki-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
-import { authorizeApiRoute, type RequestAccess } from "../http/access-control";
+import type { AccessOperation } from "@projectflare/core/domain/access-policy";
+import { authorizeOperation, type RequestAccess } from "../http/access-control";
 import {
   createTask,
   createTaskComment,
@@ -34,7 +35,6 @@ import { asCallerError } from "../../infrastructure/database/constraint-errors";
 type Args = Record<string, unknown>;
 
 const str = (args: Args, key: string) => (typeof args[key] === "string" ? (args[key] as string) : "");
-const enc = encodeURIComponent;
 const short = (value: string | null) => (value ? value.slice(0, 200) : null);
 
 export type ToolCall = { env: Env; access: RequestAccess; audit: AuditLog; operationId: string };
@@ -42,16 +42,16 @@ export type ToolCall = { env: Env; access: RequestAccess; audit: AuditLog; opera
 export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: ToolCall): Promise<unknown> {
   const { env, access } = call;
   if (!hasDatabase(env)) throw new ApplicationError("database_required", 503);
-  const authorize = (method: string, path: string) => authorizeApiRoute(method, path, access);
+  const authorize = (operation: AccessOperation, target?: string) => authorizeOperation(access, operation, target);
   const run = async () => {
     switch (tool.name) {
       case "projectflare.projects.list": {
-        await authorize("GET", "/api/projects");
+        await authorize("projects.list");
         return listProjects(env, access, str(args, "workspaceId") || undefined);
       }
       case "projectflare.projects.get": {
         const projectId = str(args, "projectId");
-        await authorize("GET", `/api/projects/${enc(projectId)}`);
+        await authorize("project.read", projectId);
         const [project, statuses] = await Promise.all([
           getProject(env, access, projectId),
           listTaskStatusesUseCase(projectId, createTaskUseCasePorts(env)),
@@ -60,19 +60,19 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
       }
       case "projectflare.tasks.list": {
         const projectId = str(args, "projectId");
-        await authorize("GET", `/api/projects/${enc(projectId)}/tasks`);
+        await authorize("tasks.read", projectId);
         return mcpPage(await searchProjectTasksUseCase(projectId, args, createTaskUseCasePorts(env)));
       }
       case "projectflare.tasks.get": {
         const taskId = str(args, "taskId");
-        await access.requireResource("task", taskId, "viewer");
+        await authorize("task.read", taskId);
         const task = await createTaskUseCasePorts(env).tasks.findById(taskId);
         if (!task) throw new ApplicationError("task_not_found", 404);
         return task;
       }
       case "projectflare.tasks.create": {
         const projectId = str(args, "projectId");
-        await authorize("POST", `/api/projects/${enc(projectId)}/tasks`);
+        await authorize("tasks.edit", projectId);
         const { projectId: _projectId, ...body } = args;
         return createTask(env, projectId, { ...body, source: "mcp" }, mcpContext(call));
       }
@@ -81,56 +81,56 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
       case "projectflare.tasks.assign":
       case "projectflare.tasks.set_due": {
         const taskId = str(args, "taskId");
-        await authorize("PATCH", `/api/tasks/${enc(taskId)}`);
+        await authorize("task.edit", taskId);
         const { taskId: _taskId, ...patch } = args;
         return updateTask(env, taskId, patch, mcpContext(call));
       }
       case "projectflare.comments.list": {
         const taskId = str(args, "taskId");
-        await authorize("GET", `/api/tasks/${enc(taskId)}/comments`);
+        await authorize("task.read", taskId);
         return listTaskComments(env, taskId, { limit: Number(args.limit ?? 20), before: null });
       }
       case "projectflare.comments.create": {
         const taskId = str(args, "taskId");
-        await authorize("POST", `/api/tasks/${enc(taskId)}/comments`);
+        await authorize("task.edit", taskId);
         return createTaskComment(env, access.user, taskId, { body: args.body });
       }
       case "projectflare.wiki.list": {
         const projectId = str(args, "projectId");
-        await authorize("GET", `/api/projects/${enc(projectId)}/wiki`);
+        await authorize("wiki.read", projectId);
         return mcpPage(await searchWikiPagesUseCase(projectId, args, createWikiUseCasePorts(env)));
       }
       case "projectflare.wiki.get": {
         const pageId = str(args, "pageId");
-        await authorize("GET", `/api/wiki/${enc(pageId)}`);
+        await authorize("wikiPage.read", pageId);
         const page = await getWikiPage(env, pageId);
         if (!page) throw new ApplicationError("wiki_page_not_found", 404);
         return page;
       }
       case "projectflare.wiki.create": {
         const projectId = str(args, "projectId");
-        await authorize("POST", `/api/projects/${enc(projectId)}/wiki`);
+        await authorize("wiki.create", projectId);
         return createWikiPage(env, access.user, projectId, args);
       }
       case "projectflare.wiki.update": {
         const pageId = str(args, "pageId");
-        await authorize("PATCH", `/api/wiki/${enc(pageId)}`);
+        await authorize("wikiPage.edit", pageId);
         return updateWikiPage(env, access.user, pageId, args);
       }
       case "projectflare.dependencies.list": {
         const taskId = str(args, "taskId");
         const projectId = str(args, "projectId");
         if (taskId) {
-          await authorize("GET", `/api/tasks/${enc(taskId)}/dependencies`);
+          await authorize("task.read", taskId);
           return listTaskDependencies(env, taskId);
         }
         if (!projectId) throw new ApplicationError("task_id_or_project_id_required", 400);
-        await authorize("GET", `/api/projects/${enc(projectId)}/dependencies`);
+        await authorize("dependencies.read", projectId);
         return listProjectDependencies(env, projectId);
       }
       case "projectflare.notifications.send": {
         const projectId = str(args, "projectId");
-        await authorize("POST", `/api/projects/${enc(projectId)}/notifications`);
+        await authorize("notifications.send", projectId);
         await notifyProject(env, projectId, { title: args.title, body: args.body, source: "mcp" });
         return { sent: true };
       }

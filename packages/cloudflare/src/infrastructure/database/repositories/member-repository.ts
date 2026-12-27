@@ -5,7 +5,7 @@ import type {
   Invitation,
   MemberRepository,
   MemberUseCasePorts,
-  ProjectMember,
+  ProjectMembership,
   ProjectResourceKind,
   WorkspaceMember,
 } from "@projectflare/core/ports/members";
@@ -161,14 +161,13 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .executeTakeFirst();
       return row?.project_id ?? null;
     },
-    listUserProjectIds: async (userId) => {
+    listUserProjectRoles: async (userId) => {
       if (!enabled) return [];
-      const rows = await db()
+      return (await db()
         .selectFrom("project_members")
-        .select("project_id")
+        .select(["project_id", "role"])
         .where("user_id", "=", userId)
-        .execute();
-      return rows.map((row) => row.project_id);
+        .execute()) as { project_id: string; role: ProjectRole }[];
     },
     listWorkspaceMembers: async (workspaceId) => {
       if (!enabled) return [];
@@ -280,9 +279,8 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         db.deleteFrom("workspace_members").where("workspace_id", "=", workspaceId).where("user_id", "=", userId),
       ]);
     },
-    listProjectMembers: async (projectId) => {
+    listProjectMemberships: async (projectId) => {
       if (!enabled) return [];
-      // Organization admins act as project admins everywhere, so they are listed too.
       return (await db()
         .selectFrom("projects as p")
         .innerJoin("workspace_members as wm", "wm.workspace_id", "p.workspace_id")
@@ -294,17 +292,16 @@ export function createD1MemberRepository(env: Env): MemberRepository {
           "u.id as user_id",
           "u.email",
           "u.name",
-          eb.case().when("wm.role", "in", ["owner", "admin"]).then("admin").else(eb.ref("pm.role")).end().as("role"),
           "wm.role as workspace_role",
+          "pm.role as project_role",
           eb.fn.coalesce("pm.created_at", "wm.created_at").as("created_at"),
         ])
         .where("p.id", "=", projectId)
-        .where((eb) => eb.or([eb("pm.role", "is not", null), eb("wm.role", "in", ["owner", "admin"])]))
         .orderBy((eb) => eb.case("wm.role").when("owner").then(0).when("admin").then(1).else(2).end())
         .orderBy((eb) => eb.case("pm.role").when("admin").then(0).when("editor").then(1).else(2).end())
         .orderBy((eb) => eb.fn.coalesce("u.name", "u.email"))
         .orderBy("u.id")
-        .execute()) as ProjectMember[];
+        .execute()) as ProjectMembership[];
     },
     setProjectRole: async (projectId, userId, role) => {
       if (!enabled) return;

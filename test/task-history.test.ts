@@ -211,6 +211,46 @@ describe.each(testDialects)("on %s", (dialect) => {
       ).toBe(400);
     });
 
+    it("assigns only people who can open the project, as assigning by hand does", async () => {
+      // usr_left keeps a project role after leaving the organization; usr_admin is an organization admin.
+      await db.exec(`
+      INSERT INTO users (id, email, name) VALUES
+        ('usr_member', 'member@example.com', 'Member'),
+        ('usr_left', 'left@example.com', 'Left'),
+        ('usr_admin', 'admin@example.com', 'Admin');
+      INSERT INTO workspace_members (workspace_id, user_id, role) VALUES
+        ('ws_demo', 'usr_member', 'member'), ('ws_demo', 'usr_admin', 'admin');
+      INSERT INTO project_members (project_id, user_id, role) VALUES
+        ('prj_a', 'usr_member', 'editor'), ('prj_a', 'usr_left', 'editor');
+    `);
+      const assignTo = (userId: string) =>
+        rule({ name: `to ${userId}`, trigger: { type: "task.created" }, actions: [{ type: "assign", userId }] });
+      expect((await assignTo("usr_member")).status).toBe(201);
+      expect((await assignTo("usr_admin")).status).toBe(201);
+      expect(await assignTo("usr_left")).toMatchObject({ status: 400, body: { error: "assignee_not_project_member" } });
+      expect((await assignTo("usr_nobody")).status).toBe(400);
+    });
+
+    it("does not assign someone who left the organization after the rule was saved", async () => {
+      await db.exec(`
+      INSERT INTO users (id, email, name) VALUES ('usr_member', 'member@example.com', 'Member');
+      INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_member', 'member');
+      INSERT INTO project_members (project_id, user_id, role) VALUES ('prj_a', 'usr_member', 'editor');
+    `);
+      const saved = await rule({
+        name: "Doing goes to the member",
+        trigger: { type: "task.status_changed", to: "doing" },
+        actions: [{ type: "assign", userId: "usr_member" }],
+      });
+      expect(saved.status).toBe(201);
+      // They leave the organization; their project role is left behind.
+      await db.exec("DELETE FROM workspace_members WHERE user_id = 'usr_member'");
+
+      await api("PATCH", "/api/tasks/tsk_a", { status: "doing" });
+      expect((await task()).assignee_user_id).toBeNull();
+      expect(await runs()).toMatchObject([{ status: "failed" }]);
+    });
+
     it("runs overdue rules once per task and due date from the cron", async () => {
       await rule({
         name: "Escalate overdue",

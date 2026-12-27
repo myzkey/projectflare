@@ -19,6 +19,11 @@ import { readJsonObject } from "./request-body";
 /** Only with Cloudflare Access, never with a token: a token caller is told the route does not exist. */
 function signedInWithDatabase({ env, access }: RouteContext) {
   if (access.token) throw new ApplicationError("not_found", 404);
+  requireDatabase({ env });
+}
+
+/** The token use cases refuse token callers themselves. */
+function requireDatabase({ env }: Pick<RouteContext, "env">) {
   if (!hasDatabase(env)) throw new ApplicationError("database_required", 503);
 }
 
@@ -44,16 +49,16 @@ function auditTokenChange(
 /** API tokens (for Remote MCP) and the audit log. */
 export const tokenRoutes = {
   "GET /api/workspaces/:workspaceId/api-tokens": async (context) => {
-    signedInWithDatabase(context);
-    const input = { workspaceId: context.params.workspaceId, userId: context.access.user.id };
+    requireDatabase(context);
+    const input = { workspaceId: context.params.workspaceId, actor: context.access };
     return json(await listApiTokensUseCase(input, createApiTokenUseCasePorts(context.env)));
   },
   "POST /api/workspaces/:workspaceId/api-tokens": async (context) => {
-    signedInWithDatabase(context);
+    requireDatabase(context);
     const { env, access, params } = context;
     const body = await readJsonObject<Record<string, unknown>>(context.request);
     const created = await createApiTokenUseCase(
-      { ...body, workspaceId: params.workspaceId, userId: access.user.id },
+      { ...body, workspaceId: params.workspaceId, actor: access },
       createApiTokenUseCasePorts(env),
     );
     await auditTokenChange(env, {
@@ -66,9 +71,9 @@ export const tokenRoutes = {
     return json(created, 201);
   },
   "DELETE /api/api-tokens/:tokenId": async (context) => {
-    signedInWithDatabase(context);
+    requireDatabase(context);
     const { env, access, params } = context;
-    const input = { tokenId: params.tokenId, userId: access.user.id };
+    const input = { tokenId: params.tokenId, actor: access };
     const revoked = await revokeApiTokenUseCase(input, createApiTokenUseCasePorts(env));
     await auditTokenChange(env, {
       workspaceId: revoked.workspace_id,

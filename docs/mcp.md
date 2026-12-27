@@ -44,7 +44,7 @@ A token acts as the person who created it and never has more than that person's 
 | `projectflare.dependencies.list`                                  | read   | `GET /api/{tasks,projects}/:id/dependencies` |
 | `projectflare.notifications.send`                                 | write  | `POST /api/projects/:id/notifications`       |
 
-Each tool is authorized with the rule of its REST route (`authorizeApiRoute`) and calls the same action as that route (`presentation/actions.ts`), so MCP has no business logic or permission rules of its own.
+Each tool is authorized as the operation of its REST route, by the same access policy in core (`authorizeOperation`), and calls the same action as that route (`presentation/actions.ts`), so MCP has no business logic or permission rules of its own.
 
 `projectflare.tasks.list` and `projectflare.wiki.list` search in the database and return at most `limit` results (default 50, at most 200). Their text is the list, as before; `structuredContent` adds `hasMore` and `nextCursor`, which goes back as `cursor` for the next page. A cursor the server did not make is refused as `invalid_cursor`. `query` matches text anywhere in the title or the description (the Markdown body for wiki pages): A–Z ignore case, other letters match as written (the same on D1 and PostgreSQL), and `%`, `_` and `\` match themselves. A wiki result carries the first 200 characters of its body as `excerpt` instead of the body.
 

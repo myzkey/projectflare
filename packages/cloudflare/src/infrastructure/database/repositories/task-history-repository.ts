@@ -6,6 +6,7 @@ import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1AutomationRepository } from "./automation-repository";
+import { createD1MemberRepository } from "./member-repository";
 
 type EventRow = Omit<TaskEvent, "old_value" | "new_value"> & {
   old_value_json: string | null;
@@ -127,6 +128,7 @@ function utc(value: string) {
 
 export function createD1AutomationRuleRepository(env: Env): AutomationRuleRepository {
   const automations = createD1AutomationRepository(env);
+  const members = createD1MemberRepository(env);
   return {
     listRules: automations.listRules,
     countRules: automations.countRules,
@@ -136,28 +138,9 @@ export function createD1AutomationRuleRepository(env: Env): AutomationRuleReposi
     restoreRule: automations.restoreRule,
     deleteRule: automations.deleteRule,
     resetOverdueChecks: automations.resetOverdueChecks,
-    async isAssignable(projectId, userId) {
-      if (!hasDatabase(env)) return false;
-      const { db } = database(env);
-      return Boolean(
-        await db
-          .selectFrom("project_members")
-          .select(sqlQuery<number>`1`.as("found"))
-          .where("project_id", "=", projectId)
-          .where("user_id", "=", userId)
-          .union(
-            db
-              .selectFrom("workspace_members as wm")
-              .innerJoin("projects as p", "p.workspace_id", "wm.workspace_id")
-              .select(sqlQuery<number>`1`.as("found"))
-              .where("p.id", "=", projectId)
-              .where("wm.user_id", "=", userId)
-              .where("wm.role", "in", ["owner", "admin"]),
-          )
-          .limit(1)
-          .executeTakeFirst(),
-      );
-    },
+    // Without a database (demo mode) nobody can be assigned by a rule.
+    findProjectAccess: (projectId, userId) =>
+      hasDatabase(env) ? members.findProjectAccess(projectId, userId) : Promise.resolve(null),
     async statusExists(projectId, statusId) {
       if (!hasDatabase(env)) return false;
       return Boolean(

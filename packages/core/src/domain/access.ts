@@ -43,6 +43,30 @@ export function effectiveProjectRole(
   return projectRole ?? null;
 }
 
+/** Whether someone with these roles can open the project (and so be assigned its tasks): see effectiveProjectRole. */
+export function canOpenProject(
+  workspaceRole: WorkspaceRole | null | undefined,
+  projectRole: ProjectRole | null | undefined,
+): boolean {
+  return effectiveProjectRole(workspaceRole, projectRole) !== null;
+}
+
+/** Things that belong to one project: who may reach them is decided by the role in that project. */
+export type ProjectResourceKind = "task" | "wiki_page" | "attachment";
+
+/**
+ * The people of a project as its member list shows them, from the organization's members and their project roles
+ * (the order given is kept): organization admins are listed as project admins, members only with a project role.
+ */
+export function projectMembersOf<T extends { workspace_role: WorkspaceRole; project_role: ProjectRole | null }>(
+  memberships: T[],
+): (Omit<T, "project_role"> & { role: ProjectRole })[] {
+  return memberships.flatMap(({ project_role, ...membership }) => {
+    const role = effectiveProjectRole(membership.workspace_role, project_role);
+    return role ? [{ ...membership, role }] : [];
+  });
+}
+
 export function hasProjectRole(role: ProjectRole | null | undefined, required: ProjectRole): boolean {
   return Boolean(role) && projectRank[role as ProjectRole] >= projectRank[required];
 }

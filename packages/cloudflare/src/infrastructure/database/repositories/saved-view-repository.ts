@@ -38,7 +38,7 @@ const columns = [
 
 export function createSavedViewRepository(env: Env): SavedViewRepository {
   return {
-    async list(projectId, userId) {
+    async listOwnAndShared(projectId, userId) {
       if (!hasDatabase(env)) return [];
       const rows = await database(env)
         .db.selectFrom("saved_views")

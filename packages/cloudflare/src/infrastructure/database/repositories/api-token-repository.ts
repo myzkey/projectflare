@@ -1,4 +1,4 @@
-import { isWorkspaceAdmin, type WorkspaceRole } from "@projectflare/core/domain/access";
+import type { ProjectRole, WorkspaceRole } from "@projectflare/core/domain/access";
 import type { ApiToken } from "@projectflare/core/domain/api-token";
 import { createSecretToken, sha256Hex } from "@projectflare/core/domain/security";
 import type { ApiTokenRepository, ApiTokenUseCasePorts } from "@projectflare/core/ports/api-tokens";
@@ -126,21 +126,16 @@ export function createApiTokenUseCasePorts(env: Env): ApiTokenUseCasePorts {
     tokens: createD1ApiTokenRepository(env),
     access: {
       workspaceRole,
-      isWorkspaceAdmin: async (workspaceId, userId) => isWorkspaceAdmin(await workspaceRole(workspaceId, userId)),
-      accessibleProjectIds: async (workspaceId, userId) => {
+      projectRoles: async (workspaceId, userId) => {
         if (!hasDatabase(env)) return [];
-        const admin = isWorkspaceAdmin(await workspaceRole(workspaceId, userId));
-        const { db } = database(env);
-        const rows = admin
-          ? await db.selectFrom("projects").select("id").where("workspace_id", "=", workspaceId).execute()
-          : await db
-              .selectFrom("projects as p")
-              .innerJoin("project_members as pm", "pm.project_id", "p.id")
-              .select("p.id")
-              .where("p.workspace_id", "=", workspaceId)
-              .where("pm.user_id", "=", userId)
-              .execute();
-        return rows.map((row) => row.id);
+        return (await database(env)
+          .db.selectFrom("projects as p")
+          .leftJoin("project_members as pm", (join) =>
+            join.onRef("pm.project_id", "=", "p.id").on("pm.user_id", "=", userId),
+          )
+          .select(["p.id as project_id", "pm.role"])
+          .where("p.workspace_id", "=", workspaceId)
+          .execute()) as { project_id: string; role: ProjectRole | null }[];
       },
     },
   };

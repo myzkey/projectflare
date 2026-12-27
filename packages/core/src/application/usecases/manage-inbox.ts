@@ -2,6 +2,12 @@ import { ApplicationError } from "../../domain/errors";
 import { commentExcerpt, commentRecipients, type InboxNotification } from "../../domain/inbox";
 import type { InboxUseCasePorts } from "../../ports/inbox";
 import type { Cursor } from "../../ports/pagination";
+import type { ProjectRepository } from "../../ports/projects";
+import type { Actor } from "./access-policy";
+import { visibleProjectIdsUseCase } from "./manage-projects";
+
+/** The inbox, with the organization's projects to leave out notifications from those the person cannot see now. */
+export type InboxReadPorts = InboxUseCasePorts & { projects: Pick<ProjectRepository, "listProjects"> };
 
 /** Notifies the assignee that someone else assigned the task to them. `actorUserId` null: an automation did. */
 export async function notifyTaskAssignedUseCase(
@@ -44,42 +50,62 @@ export async function notifyCommentUseCase(
 const defaultPageSize = 30;
 const maxPageSize = 100;
 
-/** A page of the person's notifications in the organization, newest first, with how many are unread. */
+/**
+ * A page of the actor's notifications in the organization, newest first, with how many are unread. Notifications
+ * from projects the actor cannot see now are left out.
+ */
 export async function listInboxUseCase(
   input: {
-    userId: string;
     workspaceId: string;
-    /** The projects the person can see now: notifications from others are left out. */
-    projectIds: string[];
     limit?: unknown;
     before?: Cursor | null;
     unreadOnly?: boolean;
   },
-  ports: InboxUseCasePorts,
+  actor: Actor<"user" | "visibleProjects">,
+  ports: InboxReadPorts,
 ): Promise<{ items: InboxNotification[]; unread_count: number; has_more: boolean }> {
   const limit = Math.min(Math.max(Math.trunc(Number(input.limit) || defaultPageSize), 1), maxPageSize);
-  if (!input.projectIds.length) return { items: [], unread_count: 0, has_more: false };
+  const projectIds = await visibleProjectIdsUseCase(input.workspaceId, actor, ports);
+  if (!projectIds.length) return { items: [], unread_count: 0, has_more: false };
+  const userId = actor.user.id;
   const [items, unread] = await Promise.all([
-    ports.inbox.list(input.userId, input.workspaceId, {
-      projectIds: input.projectIds,
+    ports.inbox.list(userId, input.workspaceId, {
+      projectIds,
       limit: limit + 1,
       before: input.before ?? null,
       unreadOnly: Boolean(input.unreadOnly),
     }),
-    ports.inbox.countUnread(input.userId, input.workspaceId, input.projectIds),
+    ports.inbox.countUnread(userId, input.workspaceId, projectIds),
   ]);
   return { items: items.slice(0, limit), unread_count: unread, has_more: items.length > limit };
 }
 
-/** Marks one of the person's own notifications read (or unread again); someone else's is not found. */
+/** How many of the actor's notifications in the organization are unread, from projects they can see now. */
+export async function countUnreadInboxUseCase(
+  input: { workspaceId: string },
+  actor: Actor<"user" | "visibleProjects">,
+  ports: InboxReadPorts,
+): Promise<number> {
+  const projectIds = await visibleProjectIdsUseCase(input.workspaceId, actor, ports);
+  return ports.inbox.countUnread(actor.user.id, input.workspaceId, projectIds);
+}
+
+/**
+ * Marks one of the actor's own notifications read (or unread again); someone else's is not found, nor one of
+ * another organization than the API token's.
+ */
 export async function markInboxNotificationUseCase(
-  input: { userId: string; notificationId: string; read?: boolean },
+  input: { notificationId: string; read?: boolean },
+  actor: Actor<"user" | "token">,
   ports: InboxUseCasePorts,
 ): Promise<InboxNotification> {
-  const existing = await ports.inbox.find(input.userId, input.notificationId);
-  if (!existing) throw new ApplicationError("notification_not_found", 404);
+  const userId = actor.user.id;
+  const existing = await ports.inbox.find(userId, input.notificationId);
+  if (!existing || (actor.token && actor.token.workspaceId !== existing.workspace_id)) {
+    throw new ApplicationError("notification_not_found", 404);
+  }
   const readAt = input.read === false ? null : (existing.read_at ?? ports.clock.now());
-  if (readAt !== existing.read_at) await ports.inbox.setRead(input.userId, input.notificationId, readAt);
+  if (readAt !== existing.read_at) await ports.inbox.setRead(userId, input.notificationId, readAt);
   return { ...existing, read_at: readAt };
 }
 

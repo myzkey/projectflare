@@ -1,31 +1,44 @@
 import { ApplicationError } from "../../domain/errors";
-import { checkViewLayout, checkViewName, checkViewState, type SavedView } from "../../domain/saved-view";
+import { hasProjectRole } from "../../domain/access";
+import {
+  checkViewLayout,
+  checkViewName,
+  checkViewState,
+  isViewVisibleTo,
+  type SavedView,
+} from "../../domain/saved-view";
 import type { SavedViewUseCasePorts } from "../../ports/saved-views";
+import type { Actor } from "./access-policy";
 
-/**
- * Who is asking: a member of the project (the route checked that), and whether they may change what the whole
- * project shares (editors and above).
- */
-export type ViewActor = { userId: string; canEditShared: boolean };
+/** Who is asking: a member of the project (the access policy checked that). */
+export type ViewAccess = Actor<"user" | "projectRole">;
+
+/** The asker, and whether they may change what the whole project shares (editors and above). */
+type ViewActor = { userId: string; canEditShared: boolean };
+
+async function viewActorOf(access: ViewAccess, projectId: string): Promise<ViewActor> {
+  return { userId: access.user.id, canEditShared: hasProjectRole(await access.projectRole(projectId), "editor") };
+}
 
 /** The most views one person keeps in a project, and the most the project shares. */
 export const maxSavedViewsPerGroup = 50;
 
 export type SavedViewInput = { name?: unknown; layout?: unknown; state?: unknown; shared?: unknown };
 
-export function listSavedViewsUseCase(input: { projectId: string; actor: ViewActor }, ports: SavedViewUseCasePorts) {
-  return ports.views.list(input.projectId, input.actor.userId);
+export function listSavedViewsUseCase(input: { projectId: string; actor: ViewAccess }, ports: SavedViewUseCasePorts) {
+  return ports.views.listOwnAndShared(input.projectId, input.actor.user.id);
 }
 
 /** A view of one's own, or one shared with the project (editors), last in its group. */
 export async function createSavedViewUseCase(
-  input: { projectId: string; actor: ViewActor } & SavedViewInput,
+  input: { projectId: string; actor: ViewAccess } & SavedViewInput,
   ports: SavedViewUseCasePorts,
 ): Promise<SavedView> {
+  const actor = await viewActorOf(input.actor, input.projectId);
   const shared = input.shared === true;
-  if (shared && !input.actor.canEditShared) throw new ApplicationError("forbidden", 403);
-  const owner = shared ? null : input.actor.userId;
-  const group = (await ports.views.list(input.projectId, input.actor.userId)).filter(
+  if (shared && !actor.canEditShared) throw new ApplicationError("forbidden", 403);
+  const owner = shared ? null : actor.userId;
+  const group = (await ports.views.listOwnAndShared(input.projectId, actor.userId)).filter(
     (view) => view.owner_user_id === owner,
   );
   if (group.length >= maxSavedViewsPerGroup) {
@@ -43,7 +56,7 @@ export async function createSavedViewUseCase(
     layout: checkViewLayout(input.layout),
     state: checkViewState(input.state),
     position: group.length + 1,
-    created_by_user_id: input.actor.userId,
+    created_by_user_id: actor.userId,
     created_at: now,
     updated_at: now,
   };
@@ -56,16 +69,17 @@ export async function createSavedViewUseCase(
  * owner only. Shared: editors. Sharing one's own needs an editor; a shared one made private becomes the caller's.
  */
 export async function updateSavedViewUseCase(
-  input: { projectId: string; viewId: string; actor: ViewActor } & SavedViewInput,
+  input: { projectId: string; viewId: string; actor: ViewAccess } & SavedViewInput,
   ports: SavedViewUseCasePorts,
 ): Promise<SavedView> {
-  const view = await findChangeable(input.projectId, input.viewId, input.actor, ports);
+  const actor = await viewActorOf(input.actor, input.projectId);
+  const view = await findChangeable(input.projectId, input.viewId, actor, ports);
   let owner = view.owner_user_id;
   let position = view.position;
   if (input.shared !== undefined && (input.shared === true) !== (view.owner_user_id === null)) {
-    if (!input.actor.canEditShared) throw new ApplicationError("forbidden", 403);
-    owner = input.shared === true ? null : input.actor.userId;
-    const group = (await ports.views.list(input.projectId, input.actor.userId)).filter(
+    if (!actor.canEditShared) throw new ApplicationError("forbidden", 403);
+    owner = input.shared === true ? null : actor.userId;
+    const group = (await ports.views.listOwnAndShared(input.projectId, actor.userId)).filter(
       (item) => item.owner_user_id === owner,
     );
     if (group.length >= maxSavedViewsPerGroup) {
@@ -90,35 +104,36 @@ export async function updateSavedViewUseCase(
 }
 
 export async function deleteSavedViewUseCase(
-  input: { projectId: string; viewId: string; actor: ViewActor },
+  input: { projectId: string; viewId: string; actor: ViewAccess },
   ports: SavedViewUseCasePorts,
 ): Promise<void> {
-  await findChangeable(input.projectId, input.viewId, input.actor, ports);
+  await findChangeable(input.projectId, input.viewId, await viewActorOf(input.actor, input.projectId), ports);
   await ports.views.delete(input.viewId);
 }
 
 /** Orders one's own views, or the shared ones (editors); `ids` must name every view of that group once. */
 export async function reorderSavedViewsUseCase(
-  input: { projectId: string; actor: ViewActor; shared?: unknown; ids?: unknown },
+  input: { projectId: string; actor: ViewAccess; shared?: unknown; ids?: unknown },
   ports: SavedViewUseCasePorts,
 ): Promise<SavedView[]> {
+  const actor = await viewActorOf(input.actor, input.projectId);
   const shared = input.shared === true;
-  if (shared && !input.actor.canEditShared) throw new ApplicationError("forbidden", 403);
-  const owner = shared ? null : input.actor.userId;
-  const views = await ports.views.list(input.projectId, input.actor.userId);
+  if (shared && !actor.canEditShared) throw new ApplicationError("forbidden", 403);
+  const owner = shared ? null : actor.userId;
+  const views = await ports.views.listOwnAndShared(input.projectId, actor.userId);
   const group = new Set(views.filter((view) => view.owner_user_id === owner).map((view) => view.id));
   const ids = Array.isArray(input.ids) ? input.ids.map(String) : [];
   if (ids.length !== group.size || new Set(ids).size !== ids.length || ids.some((id) => !group.has(id))) {
     throw new ApplicationError("view_order_invalid", 400);
   }
   await ports.views.reorder(ids);
-  return ports.views.list(input.projectId, input.actor.userId);
+  return ports.views.listOwnAndShared(input.projectId, actor.userId);
 }
 
 /** Someone else's own view is not found at all; a shared one is found, but changed by editors only. */
 async function findChangeable(projectId: string, viewId: string, actor: ViewActor, ports: SavedViewUseCasePorts) {
   const view = await ports.views.find(viewId);
-  if (!view || view.project_id !== projectId || (view.owner_user_id !== null && view.owner_user_id !== actor.userId)) {
+  if (!view || view.project_id !== projectId || !isViewVisibleTo(view, actor.userId)) {
     throw new ApplicationError("view_not_found", 404);
   }
   if (view.owner_user_id === null && !actor.canEditShared) throw new ApplicationError("forbidden", 403);

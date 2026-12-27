@@ -2,12 +2,20 @@ import { ApplicationError } from "../../domain/errors";
 import { type GitHubRepository, parseGitHubRepositoryRef } from "../../domain/github";
 import { parseId, parseOptional } from "../../domain/values";
 import type { GitHubRepositoryUseCasePorts } from "../../ports/github-repositories";
+import type { Actor } from "./access-policy";
 
+/** The organization's repositories, but those linked to a project only to people who can open the project. */
 export async function listGitHubRepositoriesUseCase(
   workspaceId: string,
+  actor: Actor<"visibleProjects">,
   ports: GitHubRepositoryUseCasePorts,
 ): Promise<GitHubRepository[]> {
-  return ports.repositories.listRepositories(workspaceId);
+  const repositories = await ports.repositories.listRepositories(workspaceId);
+  const projectIds = [...new Set(repositories.flatMap((repository) => repository.project_id ?? []))];
+  const visible = new Set(
+    (await actor.visibleProjects(projectIds.map((id) => ({ id, workspace_id: workspaceId })))).map(({ id }) => id),
+  );
+  return repositories.filter((repository) => !repository.project_id || visible.has(repository.project_id));
 }
 
 /**

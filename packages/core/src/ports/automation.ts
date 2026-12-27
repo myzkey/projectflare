@@ -5,6 +5,7 @@
  */
 import type { AutomationAction, AutomationRule, CountedRule, OverdueScan, OverdueTask } from "../domain/automation";
 import type { AutomationQueueMessage } from "./queue";
+import type { ProjectAccess } from "./members";
 
 /** A rule's run for one trigger, as stored: its attempt number and the actions it runs (null: the rule's). */
 export type AutomationRun = { id: string; attempts: number; actions: AutomationAction[] | null };
@@ -89,8 +90,8 @@ export type AutomationRuleStore = {
 };
 
 export type AutomationRuleRepository = AutomationRuleStore & {
-  /** Whether the user may be the target of an "assign" action (a project member). */
-  isAssignable(projectId: string, userId: string): Promise<boolean>;
+  /** Where the user stands in the project (null: no such project); who may be assigned is the use case's rule. */
+  findProjectAccess(projectId: string, userId: string): Promise<ProjectAccess | null>;
   statusExists(projectId: string, statusId: string): Promise<boolean>;
 };
 

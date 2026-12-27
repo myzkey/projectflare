@@ -1,4 +1,5 @@
-import { type AutomationRule, validateAutomationRule } from "../../domain/automation";
+import { canOpenProject } from "../../domain/access";
+import { type AutomationRule, maskedActions, validateAutomationRule } from "../../domain/automation";
 import { ApplicationError } from "../../domain/errors";
 import { buildProjectReport, checkReportPeriod, type ProjectReport } from "../../domain/project-report";
 import type { Task, TaskStatusDefinition } from "../../domain/task";
@@ -8,6 +9,7 @@ import type { TaskCollaborationRepository } from "../../ports/task-collaboration
 import type { AutomationRuleRepository } from "../../ports/automation";
 import type { StatusChangeBound, TaskHistoryRepository } from "../../ports/task-history";
 import type { Clock } from "../../ports/clock";
+import type { Actor } from "./access-policy";
 import { saveAutomationRule } from "./manage-automations";
 
 const maxMetricsDays = 365;
@@ -90,8 +92,12 @@ async function checkRuleTargets(rule: AutomationRule, rules: AutomationRuleRepos
     if (action.type === "set_status" && !(await rules.statusExists(rule.project_id, action.status))) {
       throw new ApplicationError("task_status_not_found", 400);
     }
-    if (action.type === "assign" && action.userId && !(await rules.isAssignable(rule.project_id, action.userId))) {
-      throw new ApplicationError("assignee_not_project_member", 400);
+    // The same rule as assigning a task by hand: someone who can open the project (assignableUserIdUseCase).
+    if (action.type === "assign" && action.userId) {
+      const access = await rules.findProjectAccess(rule.project_id, action.userId);
+      if (!access || !canOpenProject(access.workspaceRole, access.projectRole)) {
+        throw new ApplicationError("assignee_not_project_member", 400);
+      }
     }
   }
 }
@@ -109,6 +115,17 @@ export async function saveAutomationRuleUseCase(
   const saved = await saveAutomationRule(rule, input.userId, input.ruleId === null, ports.rules, ports.clock.now());
   if (!saved) throw new ApplicationError("automation_rule_not_found", 404);
   return rule;
+}
+
+/** The project's rules; what their actions send (addresses, texts) is shown to the project's admins only. */
+export async function listAutomationRulesUseCase(
+  input: { projectId: string },
+  actor: Actor<"projectRole">,
+  rules: Pick<AutomationRuleRepository, "listRules">,
+): Promise<AutomationRule[]> {
+  const list = await rules.listRules(input.projectId);
+  if ((await actor.projectRole(input.projectId)) === "admin") return list;
+  return list.map((rule) => ({ ...rule, actions: maskedActions(rule.actions) }));
 }
 
 export async function deleteAutomationRuleUseCase(

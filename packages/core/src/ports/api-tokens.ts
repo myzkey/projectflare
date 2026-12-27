@@ -1,3 +1,4 @@
+import type { ProjectRole, WorkspaceRole } from "../domain/access";
 import type { ApiToken } from "../domain/api-token";
 import type { Clock } from "./clock";
 
@@ -18,10 +19,10 @@ export type ApiTokenUseCasePorts = {
   clock: Clock;
   secrets: { create(): string; hash(value: string): Promise<string> };
   tokens: ApiTokenRepository;
+  /** Where the user stands (roles as facts): what they may reach is the use cases' to decide. */
   access: {
-    workspaceRole(workspaceId: string, userId: string): Promise<string | null>;
-    isWorkspaceAdmin(workspaceId: string, userId: string): Promise<boolean>;
-    /** The projects of the organization the user can open. */
-    accessibleProjectIds(workspaceId: string, userId: string): Promise<string[]>;
+    workspaceRole(workspaceId: string, userId: string): Promise<WorkspaceRole | null>;
+    /** Every project of the organization with the user's role in it (null: none). */
+    projectRoles(workspaceId: string, userId: string): Promise<{ project_id: string; role: ProjectRole | null }[]>;
   };
 };

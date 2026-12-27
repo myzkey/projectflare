@@ -731,9 +731,7 @@ function restContext(access: RequestAccess) {
 /** The organizations the user belongs to, each with the user's role there (my_role). */
 async function listWorkspaces(env: Env, access: RequestAccess) {
   if (!hasDatabase(env)) return demoWorkspaces().map((workspace) => ({ ...workspace, my_role: "owner" as const }));
-  const workspaces = await listWorkspacesUseCase(access.user.id, createProjectUseCasePorts(env));
-  // An API token sees only its own organization.
-  return access.token ? workspaces.filter((workspace) => workspace.id === access.token?.workspaceId) : workspaces;
+  return listWorkspacesUseCase(access, createProjectUseCasePorts(env));
 }
 
 async function createWorkspace(request: Request, env: Env, user: AccessUser) {
@@ -865,13 +863,13 @@ function withWebhookUrl<T extends { path: string | null }>(webhook: T, url: URL)
 
 /** The organization's repositories, but those linked to a project only to people who can open the project. */
 async function listGitHubRepositories(env: Env, access: RequestAccess, workspaceId: string) {
-  const repositories = await listGitHubRepositoriesUseCase(workspaceId, createGitHubRepositoryUseCasePorts(env));
-  if (!hasDatabase(env)) return demoGitHubRepositories(workspaceId);
-  const projectIds = [...new Set(repositories.flatMap((repository) => repository.project_id ?? []))];
-  const visible = new Set(
-    (await access.visibleProjects(projectIds.map((id) => ({ id, workspace_id: workspaceId })))).map(({ id }) => id),
+  const repositories = await listGitHubRepositoriesUseCase(
+    workspaceId,
+    access,
+    createGitHubRepositoryUseCasePorts(env),
   );
-  return repositories.filter((repository) => !repository.project_id || visible.has(repository.project_id));
+  if (!hasDatabase(env)) return demoGitHubRepositories(workspaceId);
+  return repositories;
 }
 
 async function createGitHubRepository(request: Request, env: Env, workspaceId: string) {
