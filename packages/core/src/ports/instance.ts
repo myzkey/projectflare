@@ -30,3 +30,8 @@ export type LimitPorts = {
 export type InstanceUseCasePorts = {
   settings: InstanceSettingsRepository;
 };
+
+/** What a read-only check reads: the instance's state (domain/instance.ts instanceAllows). */
+export type InstanceStatePorts = {
+  settings: Pick<InstanceSettingsRepository, "read">;
+};

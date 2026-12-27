@@ -9,7 +9,12 @@ import {
   storedLimits,
   storedState,
 } from "@projectflare/core/domain/instance";
-import type { InstanceSettingsRepository, LimitPorts, UsagePort } from "@projectflare/core/ports/instance";
+import type {
+  InstanceSettingsRepository,
+  InstanceStatePorts,
+  LimitPorts,
+  UsagePort,
+} from "@projectflare/core/ports/instance";
 import type { Env } from "../../cloudflare/env";
 import { database, hasDatabase, sqlNow } from "../database";
 
@@ -73,10 +78,9 @@ export function createInstanceSettingsRepository(env: Env): InstanceSettingsRepo
   };
 }
 
-/** Refuses a change while the instance is read-only (503, so a caller retries later). */
-export async function requireWritable(env: Env) {
-  const { state } = await instanceSettings(env);
-  if (state === "read_only") throw new ApplicationError("instance_read_only", 503);
+/** What a read-only check reads (manage-instance.ts runInstanceCommand, instanceWritableUseCase). */
+export function instanceStatePorts(env: Env): InstanceStatePorts {
+  return { settings: createInstanceSettingsRepository(env) };
 }
 
 export function createUsageRepository(env: Env): UsagePort {

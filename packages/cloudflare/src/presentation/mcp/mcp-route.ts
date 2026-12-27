@@ -12,7 +12,8 @@ import { bodyCutOff } from "../http/request-limits";
 import { auditRefusedWrite, executeMcpTool } from "./mcp-executor";
 import { findUserById } from "../../infrastructure/database/repositories/lookups";
 import { hasDatabase } from "../../infrastructure/database/database";
-import { instanceSettings } from "../../infrastructure/database/repositories/instance-settings-repository";
+import { instanceStatePorts } from "../../infrastructure/database/repositories/instance-settings-repository";
+import { instanceWritableUseCase } from "@projectflare/core/application/usecases/manage-instance";
 
 const jsonHeaders = {
   "content-type": "application/json",
@@ -86,7 +87,7 @@ export async function handleMcpRequest(request: Request, env: Env): Promise<Resp
   const access = createRequestAccess(env, user, restriction);
   const audit = createD1AuditLog(env);
   // Read-only (docs/limits.md): only the reading tools, whatever the token may do.
-  const writable = restriction.accessLevel === "write" && (await instanceSettings(env)).state !== "read_only";
+  const writable = restriction.accessLevel === "write" && (await instanceWritableUseCase(instanceStatePorts(env)));
   const tools = projectFlareMcpTools.filter((tool) => tool.access === "read" || writable);
   const toolCall = () => ({ env, access, audit, operationId: crypto.randomUUID() });
   const result = await handleMcpMessage(message, {

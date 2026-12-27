@@ -1,16 +1,16 @@
-import { admitSignedInUserUseCase } from "@projectflare/core/application/usecases/manage-members";
+import { signInByEmailUseCase } from "@projectflare/core/application/usecases/sign-in";
 import { createMemberUseCasePorts } from "../../database/repositories/member-repository";
-import { createD1UserRepository } from "../../database/repositories/user-repository";
+import { createEmailUserRepository } from "../../database/repositories/user-repository";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { createD1AuditLog } from "../../database/repositories/audit-log-repository";
-import { database, hasDatabase } from "../../database/database";
+import { hasDatabase } from "../../database/database";
 import { accessHalfConfigured, accessMode, type Env, isDevelopmentMode, isManagedMode } from "../env";
 import { findLearnedAccessConfig } from "../../database/repositories/access-settings-repository";
 import { type AccessIdentity, accessJwtConfig, verifyAccessJwt } from "./access-jwt";
 import { emailUserId, newUserId } from "../ids";
 import { signInManaged } from "./managed-user";
-import { keepInvitationsAtLimit } from "./invitation-limit";
-import { instanceSettings } from "../../database/repositories/instance-settings-repository";
+import { warnInvitationsWaiting } from "./invitation-limit";
+import { createInstanceSettingsRepository } from "../../database/repositories/instance-settings-repository";
 import { restoreInProgress } from "../../database/repositories/backup-repository";
 
 export type AccessUser = {
@@ -31,8 +31,8 @@ export const bootstrapWorkspaceId = "ws_demo";
  * learnedIdentity). A request without an identity is refused (401; "access_not_configured" while nothing is set or
  * recorded), unless AUTH_MODE is
  * "development": then it is a local user who owns the demo organization. Signing in also accepts the open invitations
- * for the user's email. While the instance is read-only, signing in writes nothing (see signInWithoutWrites); while a
- * restore runs, nobody signs in.
+ * for the user's email. While the instance is read-only, signing in writes nothing; while a restore runs, nobody
+ * signs in (both decided by signInByEmailUseCase).
  */
 export function getOrCreateAccessUser(request: Request, env: Env): Promise<AccessUser> {
   // Handlers ask again for the user the router already resolved: sign in once per request.
@@ -106,60 +106,21 @@ async function signIn(request: Request, env: Env): Promise<AccessUser> {
   const fallbackName = identity?.name ?? email.split("@")[0] ?? email;
   const group = identity?.group ?? null;
   if (!hasDatabase(env)) return { id: await emailUserId(email), email, name: fallbackName, group };
-  // The restored rows must be the only ones, and its organization must not get a first owner (docs/backup.md).
-  if (await restoreInProgress(env)) throw new ApplicationError("restore_in_progress", 503);
-  if ((await instanceSettings(env)).state === "read_only") return signInWithoutWrites(env, email, group);
-
-  // The id is used only if this is a new user: one signed in before is found by email and keeps its id.
-  const stored = await createD1UserRepository(env).recordSignIn({
-    id: newUserId(),
-    email,
-    name: fallbackName,
-    group,
-  });
-  const user = { ...stored, group };
-
-  if (!accessEmail) {
-    await database(env)
-      .db.insertInto("workspace_members")
-      .values({ workspace_id: bootstrapWorkspaceId, user_id: user.id, role: "owner" })
-      .onConflict((oc) => oc.columns(["workspace_id", "user_id"]).doNothing())
-      .execute();
-    return user;
-  }
-
-  const joined = await admitSignedInUserUseCase(
-    user,
-    { workspaceId: bootstrapWorkspaceId, onlyEmail: env.INITIAL_OWNER_EMAIL?.trim() || null },
-    createMemberUseCasePorts(env),
-  ).catch(keepInvitationsAtLimit);
-  for (const { workspaceId, invitationId, role } of joined) {
-    await createD1AuditLog(env).record({
-      workspaceId,
-      actorUserId: user.id,
-      actorType: "user",
-      source: "ui",
-      operationId: crypto.randomUUID(),
-      action: invitationId ? "invitation.accept" : "workspace.first_owner",
-      targetType: invitationId ? "invitation" : "user",
-      targetId: invitationId ?? user.id,
-      outcome: "success",
-      metadata: { role },
-    });
-  }
-  return user;
-}
-
-/**
- * Read-only (docs/limits.md): a user who exists signs in as they are, to read; nothing is recorded and invitations
- * wait. Someone new is refused until the instance is active again, since their user cannot be written.
- */
-async function signInWithoutWrites(env: Env, email: string, group: string | null): Promise<AccessUser> {
-  const stored = await database(env)
-    .db.selectFrom("users")
-    .select(["id", "email", "name"])
-    .where((eb) => eb(eb.fn("lower", ["email"]), "=", email.toLowerCase()))
-    .executeTakeFirst();
-  if (!stored) throw new ApplicationError("instance_read_only", 503);
-  return { id: stored.id, email: stored.email, name: stored.name || (email.split("@")[0] ?? email), group };
+  // Whether this may write anything (a restore, read-only) is core's decision (sign-in.ts).
+  const { user, invitationsWaiting } = await signInByEmailUseCase(
+    { email, name: fallbackName, group },
+    accessEmail
+      ? { kind: "access", workspaceId: bootstrapWorkspaceId, onlyEmail: env.INITIAL_OWNER_EMAIL?.trim() || null }
+      : { kind: "development", workspaceId: bootstrapWorkspaceId },
+    {
+      settings: createInstanceSettingsRepository(env),
+      restores: { inProgress: () => restoreInProgress(env) },
+      users: createEmailUserRepository(env),
+      userIds: { create: newUserId },
+      members: createMemberUseCasePorts(env),
+      audit: createD1AuditLog(env),
+    },
+  );
+  if (invitationsWaiting) warnInvitationsWaiting();
+  return { ...user, group };
 }

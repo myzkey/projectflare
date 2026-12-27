@@ -315,6 +315,7 @@ Comment and wiki editors also listen for pasted or dropped image/video files, up
 packages/core/src/domain/access.ts                       # roles and the rules between them (pure)
 packages/core/src/ports/members.ts                       # MemberRepository and InvitationMailer ports
 packages/core/src/application/usecases/manage-members.ts # members, project members, invitations, sign-in admission
+packages/core/src/application/usecases/sign-in.ts        # what signing in may write (restore, read-only, invitations)
 packages/cloudflare/src/infrastructure/database/repositories/member-repository.ts  # D1 adapter
 packages/cloudflare/src/infrastructure/cloudflare/mail/invitation-mailer.ts # Email Service adapter
 packages/core/src/ports/users.ts                          # UserRepository: sign-in records, own profile
@@ -329,6 +330,7 @@ packages/cloudflare/src/presentation/http/member-routes.ts  # HTTP for members a
 - The router signs the user in, then matches the route and checks its rule before any handler runs (MCP tools do the same through `authorizeApiRoute`). Routes are deny-by-default: a route without a rule answers 404. The health check and the GitHub and generic webhooks are answered before sign-in: they check a signature or token of their own.
 - A project is invisible (404) to people outside it; a role that is too low gets 403.
 - A user's name is set from Cloudflare Access when they first sign in; after that it is theirs to change on `/account` (`PATCH /api/me`), and later sign-ins keep it.
+- Read-only (docs/limits.md) is decided in core: `domain/instance.ts` says which operations a read-only instance takes (`instanceAllows`; reads, switching the state back, starting an export) and `runInstanceCommand` refuses the rest before they run. The router only names a route's operation (GET and HEAD read; the exceptions by route); webhooks, the queue, the cron, audit entries, MCP's write tools and backups ask the same use cases, and both sign-in paths go through `sign-in.ts`.
 - Finer rules (only owners touch owners, keep one owner, only organization admins invite people into the organization) live in the use cases, so they hold for any caller.
 - Project and workspace responses carry `my_role`, which the web app uses (`usePermissions` in `entities/project`) to hide what the server would refuse.
 

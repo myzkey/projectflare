@@ -57,7 +57,8 @@ import {
   parseGitHubDelivery,
   repositoryFullNameFromPayload,
 } from "@projectflare/core/domain/github";
-import { readOnlyQueueAction } from "@projectflare/core/domain/instance";
+import { type InstanceOperation, readOnlyQueueAction } from "@projectflare/core/domain/instance";
+import { instanceWritableUseCase, runInstanceCommand } from "@projectflare/core/application/usecases/manage-instance";
 import type { Project, Workspace } from "@projectflare/core/domain/project";
 import { verifyGitHubSignature } from "@projectflare/core/domain/security";
 import { WebhookEventBusyError } from "@projectflare/core/domain/webhook";
@@ -74,10 +75,7 @@ import { recurrenceRoutes } from "./recurrence-routes";
 import { importRoutes } from "./import-routes";
 import { backupRoute, isBackupPath } from "./backup-routes";
 import { controlPlaneInstanceRoute, instanceRoutes } from "./instance-routes";
-import {
-  instanceSettings,
-  requireWritable,
-} from "../../infrastructure/database/repositories/instance-settings-repository";
+import { instanceStatePorts } from "../../infrastructure/database/repositories/instance-settings-repository";
 import { historyRoutes } from "./history-routes";
 import { inboxRoutes } from "./inbox-routes";
 import { createAttachmentUseCasePorts } from "../../infrastructure/database/repositories/attachment-repository";
@@ -199,7 +197,7 @@ export default {
     ctx.waitUntil(
       withDatabase(env, async (scoped) => {
         // Read-only: no background work changes anything; it is all picked up again after (docs/limits.md).
-        if ((await instanceSettings(scoped)).state === "read_only") return;
+        if (!(await instanceWritableUseCase(instanceStatePorts(scoped)))) return;
         // The work of task changes that could not be sent (or done, without a queue) when they were saved.
         await redeliverOutbox(scoped).catch((error: unknown) => console.error(error));
         await resendUnsentGitHubEventsUseCase(gitHubDeliveryPorts(scoped)).catch((error: unknown) =>
@@ -285,8 +283,10 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
         return jsonError("github_webhook_secret_not_configured", 503);
       }
       // Read-only: refused with 503, so the sender delivers it again later (docs/limits.md).
-      await requireWritable(env);
-      return json(await handleGitHubWebhook(request, env), 202);
+      return json(
+        await runInstanceCommand("write", instanceStatePorts(env), () => handleGitHubWebhook(request, env)),
+        202,
+      );
     }
     // An organization's own URL: signed with its own secret, it reaches only its repositories.
     const githubOrganization = request.method === "POST" ? path.match(/^\/api\/webhooks\/github\/([^/]+)$/) : null;
@@ -295,14 +295,22 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
       if (!env.GITHUB_WEBHOOK_SECRET && !isDevelopmentMode(env)) {
         return jsonError("github_webhook_secret_not_configured", 503);
       }
-      await requireWritable(env);
-      return json(await handleGitHubWebhook(request, env, decodePathPart(githubOrganization[1] as string)), 202);
+      return json(
+        await runInstanceCommand("write", instanceStatePorts(env), () =>
+          handleGitHubWebhook(request, env, decodePathPart(githubOrganization[1] as string)),
+        ),
+        202,
+      );
     }
     const generic = request.method === "POST" ? path.match(/^\/api\/webhooks\/generic\/([^/]+)$/) : null;
     if (generic) {
       await limitRate(request, env, `webhook:${callerAddress(request)}`);
-      await requireWritable(env);
-      return json(await handleGenericWebhook(request, env, decodePathPart(generic[1] as string)), 202);
+      return json(
+        await runInstanceCommand("write", instanceStatePorts(env), () =>
+          handleGenericWebhook(request, env, decodePathPart(generic[1] as string)),
+        ),
+        202,
+      );
     }
 
     refuseCrossSite(request);
@@ -315,10 +323,11 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
     const { route, params } = matched;
     return await withAudit({ request, env, access, route, params }, async () => {
       await matched.check(access, matched.values);
-      // Read-only: reads (exports included) go on; changes wait, except switching the state back.
-      if (!["GET", "HEAD"].includes(request.method) && !readsOnly.has(route)) await requireWritable(env);
-      requireContentType(request, path);
-      return apiHandlers[route]({ request, env, access, params, url });
+      // Read-only: core decides which operations go on (reads, exports, switching the state back).
+      return runInstanceCommand(instanceOperationOf(request.method, route), instanceStatePorts(env), () => {
+        requireContentType(request, path);
+        return apiHandlers[route]({ request, env, access, params, url });
+      });
     });
   } catch (caught) {
     // A chunked body past its limit, whatever error its reader made of it.
@@ -349,8 +358,19 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
   }
 }
 
-/** Not GET, but allowed while read-only: switching the state back, and starting an export (a POST for its audit entry). */
-const readsOnly = new Set<ApiRoute>(["PUT /api/system/state", "POST /api/projects/:projectId/export"]);
+/**
+ * What a route asks of the instance, for its read-only state: GET and HEAD read; other routes change something,
+ * named here when core lets a read-only instance take them (domain/instance.ts changesAllowedWhileReadOnly).
+ */
+const namedOperations: Partial<Record<ApiRoute, InstanceOperation>> = {
+  "PUT /api/system/state": "instance.set_state",
+  "POST /api/projects/:projectId/export": "project.export",
+};
+
+function instanceOperationOf(method: string, route: ApiRoute): InstanceOperation {
+  if (method === "GET" || method === "HEAD") return "read";
+  return namedOperations[route] ?? "write";
+}
 
 /** A deployed Worker without its database (a lost binding) is broken, not a demo: it would drop what is saved. */
 function requireDatabaseWhenDeployed(env: Env) {
@@ -605,9 +625,9 @@ async function handleQueue(batch: MessageBatch<ProjectFlareQueueMessage>, env: E
     }
     return;
   }
-  const readOnly = (await instanceSettings(env)).state === "read_only";
+  const writable = await instanceWritableUseCase(instanceStatePorts(env));
   for (const message of batch.messages) {
-    if (readOnly) {
+    if (!writable) {
       // Work the database still holds is redone after read-only ends; the rest waits in the queue.
       const action = readOnlyQueueAction(message.body?.type);
       if (action.ack) message.ack();
