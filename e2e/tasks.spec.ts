@@ -2,10 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./support/fixtures";
 import { pasteMedia, pngFile } from "./support/media";
 
-/**
- * Opens the new task form once it is ready: the form starts again when the project's statuses arrive, which would
- * drop what was typed before.
- */
+/** Opens the new task form once the project's statuses are in it. */
 async function openNewTaskForm(page: Page) {
   await page.getByRole("button", { name: "New task" }).click();
   await expect(page).toHaveURL(/\/tasks\/new$/);
@@ -123,4 +120,34 @@ test("changes a task's status in the task and shows it in the list", async ({ pa
   // The change is saved, not only shown.
   await page.reload();
   await expect(taskRow.getByRole("cell", { name: "Review", exact: true })).toBeVisible();
+});
+
+test("keeps what was typed in the new task form before the statuses arrived", async ({
+  page,
+  app,
+  project,
+  unique,
+}) => {
+  const title = unique("E2E typed early");
+  // The project's statuses are held back until the title is typed.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`**/api/projects/${project.id}/statuses`, async (route) => {
+    await held;
+    await route.continue();
+  });
+
+  const status = page.getByRole("combobox", { name: "Status", exact: true });
+  await app.gotoProjectPage(project, "tasks/new");
+  await expect(status.getByRole("option")).toHaveCount(0);
+  await page.getByLabel("Task title").fill(title);
+  release();
+  await expect(status.getByRole("option", { name: "Todo" })).toBeAttached();
+
+  await expect(page.getByLabel("Task title")).toHaveValue(title);
+  await expect(status).toHaveValue("todo");
+  await page.getByRole("button", { name: "Add task" }).click();
+  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 });

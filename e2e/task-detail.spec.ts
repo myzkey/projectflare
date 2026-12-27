@@ -286,10 +286,7 @@ test("keeps another person's change to a field the form did not touch", async ({
   expect(saved).toMatchObject({ title: newTitle, priority: "urgent" });
 });
 
-// App bug: the edit form does not send the version it opened (`expectedVersion`), so a change someone else made to
-// the same field while the form was open is overwritten without a word (apps/web/src/features/edit-task/ui/task-form.tsx
-// onSubmit; packages/core/src/ports/tasks.ts says "the edit form sends the one it opened").
-test.fixme("tells of a conflict instead of overwriting a change made elsewhere to the same field", async ({
+test("tells of a conflict instead of overwriting a change made elsewhere to the same field", async ({
   page,
   app,
   api,
@@ -309,4 +306,36 @@ test.fixme("tells of a conflict instead of overwriting a change made elsewhere t
   await app.expectToast("Someone else changed this task. Reload it and try again.");
   const saved = await api.get<{ title: string }>(`/api/tasks/${task.id}`);
   expect(saved.title).toBe(theirs);
+});
+
+test("keeps what was typed in the edit form before the task's description arrived", async ({
+  page,
+  app,
+  api,
+  project,
+  unique,
+}) => {
+  const task = await api.createTask(project.id, { title: unique("E2E early edit"), description: "Kept as it was" });
+  const newTitle = unique("E2E typed early");
+  // The task read on its own (with its description) is held back until the title is typed.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(`**/api/tasks/${task.id}`, async (route) => {
+    if (route.request().method() === "GET") await held;
+    await route.continue();
+  });
+
+  await app.gotoProjectPage(project, `tasks/${task.taskKey}/edit`);
+  await expect(page.getByLabel("Task title")).toHaveValue(task.title);
+  await page.getByLabel("Task title").fill(newTitle);
+  release();
+  await expect(page.getByLabel("Description", { exact: true })).toContainText("Kept as it was");
+
+  await expect(page.getByLabel("Task title")).toHaveValue(newTitle);
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("heading", { name: newTitle, exact: true })).toBeVisible();
+  const saved = await api.get<{ title: string; description: string }>(`/api/tasks/${task.id}`);
+  expect(saved).toMatchObject({ title: newTitle, description: "Kept as it was" });
 });

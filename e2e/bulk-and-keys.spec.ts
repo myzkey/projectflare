@@ -78,11 +78,7 @@ test("finds a task in the command palette and opens it", async ({ page, app, api
   await expect(palette).toBeHidden();
 });
 
-// App bug: the task page looks the task up only in the project's task list as the app last loaded it
-// (useTaskWithDescription in apps/web/src/entities/task/api/task-queries.ts), so a task made elsewhere after that
-// (by a teammate, the API or an automation) and found in the palette, which loads tasks afresh, opens as "This task
-// was not found in the current project." until the page is reloaded.
-test.fixme("opens a task from the palette that was made after the page loaded", async ({
+test("opens a task from the palette that was made after the page loaded", async ({
   page,
   api,
   project,

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { workspaceTasksKey } from "./workspace-task-queries";
-import { api, type Task, type TaskStatusDefinition } from "@/shared/api";
+import { ApiError, api, type Task, type TaskStatusDefinition } from "@/shared/api";
 import { registerTaskKeys } from "@/shared/routing";
 import { createTaskClassifier } from "../model/task-filters";
 
@@ -32,20 +32,36 @@ export function useTasks(projectId: string | null) {
 }
 
 /**
- * A task of the project's list, with its description: the list leaves descriptions out, so the task is read on its
- * own as well. `descriptionPending` while that read has not come back (the description is null until then).
+ * A task of the project, with its description: the list leaves descriptions out, so the task is read on its own as
+ * well. `descriptionPending` while that read has not come back (the description is null until then). A task the list
+ * does not have (made after the list was loaded, e.g. by someone else) is taken from that read alone.
  */
 export function useTaskWithDescription(projectId: string | null, taskId: string | null) {
   const { tasks, isPending } = useTasks(projectId);
   const listed = taskId ? (tasks.find((candidate) => candidate.id === taskId) ?? null) : null;
+  const unlisted = Boolean(projectId && taskId) && !isPending && !listed;
   const detail = useQuery({
     queryKey: taskKeys.detail(projectId, taskId),
-    queryFn: () => api.task(taskId ?? ""),
-    enabled: Boolean(projectId && listed),
+    queryFn: async () => {
+      const task = await api.task(taskId ?? "").catch((error: unknown) => {
+        // Not in the list and not found by id (a key routing has not learned, or a deleted task): not found.
+        if (unlisted && error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      });
+      if (task) registerTaskKeys([task]);
+      return task;
+    },
+    enabled: Boolean(projectId && taskId) && (Boolean(listed) || unlisted),
   });
-  const description = detail.data?.id === listed?.id ? (detail.data?.description ?? null) : null;
-  const task = useMemo(() => (listed ? { ...listed, description } : null), [listed, description]);
-  return { task, isPending, descriptionPending: Boolean(listed) && detail.isPending };
+  const read = detail.data && detail.data.id === taskId && detail.data.project_id === projectId ? detail.data : null;
+  const base = listed ?? read;
+  const description = read && base?.id === read.id ? (read.description ?? null) : null;
+  const task = useMemo(() => (base ? { ...base, description } : null), [base, description]);
+  return {
+    task,
+    isPending: isPending || (unlisted && detail.isPending),
+    descriptionPending: Boolean(listed) && detail.isPending,
+  };
 }
 
 export function useTaskStatuses(projectId: string | null) {
@@ -115,12 +131,46 @@ export function useUpdateTasks(projectId: string | null) {
   });
 }
 
+/** What saving a task sends: a new task's fields, or an existing task's changed fields. */
+type SaveTaskVariables = {
+  taskId: string | null;
+  values: Record<string, unknown>;
+  /** The version the change was made against: a task changed since is not changed (409 task_version_conflict)… */
+  expectedVersion?: number;
+  /** …unless this says the change made since leaves this one's fields alone: it is then saved on the current task. */
+  mergeable?: (current: Task) => boolean;
+};
+
+/** Saves on the current version this many times at most before giving up on a task that keeps changing. */
+const saveAttempts = 3;
+
+/** The task as it is now, from a 409 task_version_conflict; null for any other error. */
+function conflictedTask(error: unknown): Task | null {
+  if (!(error instanceof ApiError) || error.code !== "task_version_conflict") return null;
+  const task = error.details.task as Task | undefined;
+  return task && typeof task.version === "number" ? task : null;
+}
+
+async function saveTask(projectId: string | null, variables: SaveTaskVariables): Promise<Task> {
+  const { taskId, values, mergeable } = variables;
+  if (!taskId) return api.createTask(projectId ?? "", values);
+  let version = variables.expectedVersion;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await api.updateTask(taskId, version === undefined ? values : { ...values, expectedVersion: version });
+    } catch (error) {
+      const current = conflictedTask(error);
+      if (!current || attempt >= saveAttempts || !mergeable?.(current)) throw error;
+      version = current.version;
+    }
+  }
+}
+
 /** Creates a task, or replaces the fields of an existing one; resolves to the saved task. */
 export function useSaveTask(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ taskId, values }: { taskId: string | null; values: Record<string, unknown> }) =>
-      taskId ? api.updateTask(taskId, values) : api.createTask(projectId ?? "", values),
+    mutationFn: (variables: SaveTaskVariables) => saveTask(projectId, variables),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: workspaceTasksKey });
       return queryClient.invalidateQueries({ queryKey: projectKey(projectId) });

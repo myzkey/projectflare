@@ -4,7 +4,7 @@ import type { App } from "./app";
 
 /**
  * Opens a task's own page by its key and waits for its title and for the task read on its own (the list has no
- * descriptions): the edit form opened before that starts again when it comes, dropping what was typed.
+ * descriptions), so the page holds the whole task.
  */
 export async function openTask(
   page: Page,
@@ -21,8 +21,7 @@ export async function openTask(
 }
 
 /**
- * Waits until the edit form holds the task: it starts again when the task's statuses and description arrive, which
- * would drop what was typed before.
+ * Waits until the edit form holds the task and its statuses.
  */
 export async function editTaskForm(page: Page, title: string) {
   await expect(page).toHaveURL(/\/tasks\/[^/]+\/edit$/);

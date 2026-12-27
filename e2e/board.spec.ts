@@ -67,7 +67,7 @@ test("adds a task from a column with that column's status", async ({ page, app, 
   await app.openProject(project, "board");
   await review.getByRole("button", { name: "Add task" }).click();
   await expect(page).toHaveURL(/\/tasks\/new\?status=review$/);
-  // The form starts again when the statuses arrive: wait for them before typing.
+  // The column's status is chosen once the statuses arrive.
   await expect(page.getByLabel("Status").getByRole("option", { name: "Review" })).toBeAttached();
   await expect(page.getByLabel("Status")).toHaveValue("review");
   await page.getByLabel("Task title").fill(title);
