@@ -1,13 +1,5 @@
 import { checkDate, checkTextFields } from "../../domain/input-checks";
-import {
-  type CalendarDate,
-  type HttpUrl,
-  type Name,
-  parseDateRange,
-  parseHttpUrl,
-  parseName,
-  storedValue,
-} from "../../domain/values";
+import { type HttpUrl, type Name, parseDateRange, parseHttpUrl, parseName, storedValue } from "../../domain/values";
 import { ApplicationError } from "../../domain/errors";
 import { isProjectRole, type ProjectRole, type WorkspaceRole } from "../../domain/access";
 import {
@@ -67,14 +59,14 @@ export async function listProjectsUseCase(
   return ports.projects.listProjects(input.workspaceId);
 }
 
-/** The projects the actor can open (of one organization, or of all), each with the actor's role there (my_role). */
+/** The projects the actor can open (of one organization, or of all), each with the actor's role there (myRole). */
 export async function listVisibleProjectsUseCase(
   input: { workspaceId?: string },
   actor: Actor<"visibleProjects" | "projectRole">,
   ports: { projects: Pick<ProjectRepository, "listProjects"> },
-): Promise<(Project & { my_role: ProjectRole | null })[]> {
+): Promise<(Project & { myRole: ProjectRole | null })[]> {
   const projects = await actor.visibleProjects(await ports.projects.listProjects(input.workspaceId));
-  return Promise.all(projects.map(async (project) => ({ ...project, my_role: await actor.projectRole(project.id) })));
+  return Promise.all(projects.map(async (project) => ({ ...project, myRole: await actor.projectRole(project.id) })));
 }
 
 /** The ids of the organization's projects the actor can open. */
@@ -151,17 +143,17 @@ export async function createProjectUseCase(
   const now = ports.clock.now();
   const project: Project = {
     id: ports.ids.create(),
-    workspace_id: input.workspaceId,
+    workspaceId: input.workspaceId,
     name,
     slug,
     key,
     description: input.description || null,
     status: input.status || "active",
-    starts_on: dates.start,
-    due_on: dates.end,
-    github_repository_url: githubRepositoryUrl ?? null,
-    created_at: now,
-    updated_at: now,
+    startsOn: dates.start,
+    dueOn: dates.end,
+    githubRepositoryUrl: githubRepositoryUrl ?? null,
+    createdAt: now,
+    updatedAt: now,
   };
 
   // Whoever creates a project administers it; the others join with the roles they were given.
@@ -276,8 +268,8 @@ export async function updateProjectUseCase(
   if (!existing) throw new ApplicationError("project_not_found", 404);
   // Left out: kept. Given as null or "": cleared. A date that moves keeps the start on or before the due date.
   const dates = {
-    start: startsOn === undefined ? storedValue<CalendarDate>(existing.starts_on) : startsOn || null,
-    end: dueOn === undefined ? storedValue<CalendarDate>(existing.due_on) : dueOn || null,
+    start: startsOn === undefined ? existing.startsOn : startsOn || null,
+    end: dueOn === undefined ? existing.dueOn : dueOn || null,
   };
   if (startsOn !== undefined || dueOn !== undefined) parseDateRange(dates.start, dates.end);
 
@@ -285,24 +277,24 @@ export async function updateProjectUseCase(
     name: name ?? storedValue<Name>(existing.name),
     slug:
       input.slug?.trim() && input.slug.trim() !== existing.slug
-        ? await requireFreeSlug(existing.workspace_id, input.slug.trim(), ports, projectId)
+        ? await requireFreeSlug(existing.workspaceId, input.slug.trim(), ports, projectId)
         : existing.slug,
     key:
       input.key?.trim() && normalizeProjectKey(input.key) !== existing.key
-        ? await requireFreeKey(existing.workspace_id, input.key, ports, projectId)
-        : (existing.key ?? (await freeKeyFor(existing.workspace_id, existing.slug, ports))),
+        ? await requireFreeKey(existing.workspaceId, input.key, ports, projectId)
+        : (existing.key ?? (await freeKeyFor(existing.workspaceId, existing.slug, ports))),
     icon: input.icon === undefined ? (existing.icon ?? null) : requireIcon(input.icon),
     color: input.color === undefined ? (existing.color ?? null) : requireColor(input.color),
     description: input.description === undefined ? existing.description : input.description?.trim() || null,
     status: input.status || existing.status,
-    starts_on: dates.start,
-    due_on: dates.end,
+    startsOn: dates.start,
+    dueOn: dates.end,
     // Left out (or null, as before) keeps the link; "" takes it away.
-    github_repository_url:
+    githubRepositoryUrl:
       githubRepositoryUrl === undefined || (githubRepositoryUrl === null && input.githubRepositoryUrl === null)
-        ? storedValue<HttpUrl>(existing.github_repository_url)
+        ? existing.githubRepositoryUrl
         : githubRepositoryUrl,
-    updated_at: ports.clock.now(),
+    updatedAt: ports.clock.now(),
   });
 
   const updated = await ports.projects.findProject(projectId);

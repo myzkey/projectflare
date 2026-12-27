@@ -1,6 +1,6 @@
-import type { TaskCategory } from "@projectflare/core/domain/task-category";
 import type { TaskCategoryRepository, TaskCategoryUseCasePorts } from "@projectflare/core/ports/task-categories";
-import { database, sqlTimestamp } from "../database";
+import { database } from "../database";
+import { taskCategoryFromRow, taskCategoryPatchToRow, taskCategoryToRow } from "./task-category-mapper";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 
@@ -31,25 +31,15 @@ export function createD1TaskCategoryRepository(env: Env): TaskCategoryRepository
         .groupBy(["c.id", "c.project_id", "c.name", "c.color", "c.created_at", "c.updated_at"])
         .orderBy("c.name")
         .execute();
-      return rows.map((row) => ({ ...row, task_count: Number(row.task_count ?? 0) })) as TaskCategory[];
+      return rows.map(taskCategoryFromRow);
     },
     async create(category) {
-      await database(env)
-        .db.insertInto("task_categories")
-        .values({
-          id: category.id,
-          project_id: category.project_id,
-          name: category.name,
-          color: category.color,
-          created_at: sqlTimestamp(category.created_at),
-          updated_at: sqlTimestamp(category.updated_at),
-        })
-        .execute();
+      await database(env).db.insertInto("task_categories").values(taskCategoryToRow(category)).execute();
     },
     async update(categoryId, patch) {
       await database(env)
         .db.updateTable("task_categories")
-        .set({ name: patch.name, color: patch.color, updated_at: sqlTimestamp(patch.updated_at) })
+        .set(taskCategoryPatchToRow(patch))
         .where("id", "=", categoryId)
         .execute();
     },

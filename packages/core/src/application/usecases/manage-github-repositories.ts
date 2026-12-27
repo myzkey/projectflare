@@ -13,7 +13,7 @@ export async function listGitHubRepositoriesUseCase(
   const repositories = await ports.repositories.listRepositories(workspaceId);
   const projectIds = [...new Set(repositories.flatMap((repository) => repository.project_id ?? []))];
   const visible = new Set(
-    (await actor.visibleProjects(projectIds.map((id) => ({ id, workspace_id: workspaceId })))).map(({ id }) => id),
+    (await actor.visibleProjects(projectIds.map((id) => ({ id, workspaceId })))).map(({ id }) => id),
   );
   return repositories.filter((repository) => !repository.project_id || visible.has(repository.project_id));
 }

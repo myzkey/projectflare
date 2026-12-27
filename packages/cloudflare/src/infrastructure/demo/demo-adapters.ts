@@ -104,7 +104,7 @@ export const demoProjectRepository = unstored<ProjectRepository>({
 
 /** The organization of a sample project. */
 export async function demoWorkspaceOfProject(projectId: string): Promise<string | null> {
-  return demoProjects().find((project) => project.id === projectId)?.workspace_id ?? null;
+  return demoProjects().find((project) => project.id === projectId)?.workspaceId ?? null;
 }
 
 /** Everybody is the owner of everything, as before members existed; nobody else is listed. */
@@ -418,7 +418,7 @@ export const sampleProjectRepository = unstored<ProjectRepository>({
   ...demoProjectRepository,
   listUserWorkspaces: async () => demoWorkspaces().map((workspace) => ({ ...workspace, my_role: "owner" as const })),
   listProjects: async (workspaceId) =>
-    workspaceId ? demoProjects().filter((project) => project.workspace_id === workspaceId) : demoProjects(),
+    workspaceId ? demoProjects().filter((project) => project.workspaceId === workspaceId) : demoProjects(),
   findProject: async (projectId) => demoProjects().find((project) => project.id === projectId) ?? null,
 });
 

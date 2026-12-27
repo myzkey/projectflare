@@ -1,11 +1,12 @@
 import type { WorkspaceRole } from "@projectflare/core/domain/access";
-import type { Project, Workspace } from "@projectflare/core/domain/project";
-import type { ProjectRepository, ProjectUpdatePatch, ProjectUseCasePorts } from "@projectflare/core/ports/projects";
+import type { Workspace } from "@projectflare/core/domain/project";
+import type { ProjectRepository, ProjectUseCasePorts } from "@projectflare/core/ports/projects";
 import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createLimitPorts } from "./instance-settings-repository";
 import { systemClock } from "../../clock";
 import { newTaskStatusToRow } from "./task-status-mapper";
+import { projectFromRow, projectPatchToRow, type ProjectRow, projectToRow } from "./project-mapper";
 
 /** The organization a project belongs to, or null when it does not exist (or nothing is stored). */
 export async function projectWorkspaceId(env: Env, projectId: string) {
@@ -79,38 +80,27 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
     listProjects: async (workspaceId) => {
       let query = projects();
       if (workspaceId) query = query.where("p.workspace_id", "=", workspaceId);
-      return (await query.orderBy("p.created_at", "desc").orderBy("p.id").execute()) as Project[];
+      const rows = await query.orderBy("p.created_at", "desc").orderBy("p.id").execute();
+      return rows.map((row) => projectFromRow(row as ProjectRow));
     },
     findProject: async (projectId) => {
-      return ((await projects().where("p.id", "=", projectId).executeTakeFirst()) ?? null) as Project | null;
+      const row = await projects().where("p.id", "=", projectId).executeTakeFirst();
+      return row ? projectFromRow(row as ProjectRow) : null;
     },
     createProject: async (project, members, statuses) => {
       const { db, batch } = database(env);
       await batch([
-        db.insertInto("projects").values({
-          id: project.id,
-          workspace_id: project.workspace_id,
-          name: project.name,
-          slug: project.slug,
-          key: project.key ?? null,
-          description: project.description,
-          status: project.status,
-          starts_on: project.starts_on,
-          due_on: project.due_on,
-          github_repository_url: project.github_repository_url,
-          created_at: sqlTimestamp(project.created_at),
-          updated_at: sqlTimestamp(project.updated_at),
-        }),
+        db.insertInto("projects").values(projectToRow(project)),
         ...members.map((member) =>
           db.insertInto("project_members").values({
             project_id: project.id,
             user_id: member.userId,
             role: member.role,
-            created_at: sqlTimestamp(project.created_at),
+            created_at: sqlTimestamp(project.createdAt),
           }),
         ),
         ...statuses.map((status) =>
-          db.insertInto("task_statuses").values(newTaskStatusToRow(status, project.id, project.created_at)),
+          db.insertInto("task_statuses").values(newTaskStatusToRow(status, project.id, project.createdAt)),
         ),
       ]);
     },
@@ -145,24 +135,8 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
         .execute();
       return rows.map((row) => row.user_id);
     },
-    updateProject: async (projectId, patch: ProjectUpdatePatch) => {
-      await db()
-        .updateTable("projects")
-        .set({
-          name: patch.name,
-          slug: patch.slug,
-          key: patch.key,
-          icon: patch.icon,
-          color: patch.color,
-          description: patch.description,
-          status: patch.status,
-          starts_on: patch.starts_on,
-          due_on: patch.due_on,
-          github_repository_url: patch.github_repository_url,
-          updated_at: sqlTimestamp(patch.updated_at),
-        })
-        .where("id", "=", projectId)
-        .execute();
+    updateProject: async (projectId, patch) => {
+      await db().updateTable("projects").set(projectPatchToRow(patch)).where("id", "=", projectId).execute();
     },
   };
 }

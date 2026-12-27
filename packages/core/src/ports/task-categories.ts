@@ -7,13 +7,16 @@ export type TaskCategoryRepository = {
   list(projectId: string): Promise<TaskCategory[]>;
   /** Stores the category as given, its times (the use case's clock) too. */
   create(category: TaskCategory): Promise<void>;
-  update(categoryId: string, patch: { name: Name; color: string; updated_at: string }): Promise<void>;
+  update(categoryId: string, patch: TaskCategoryUpdatePatch): Promise<void>;
   /**
    * Removes the category and, in the same step, takes its tasks and templates out of it: only their category is
    * cleared (no history event, version or updated time is written for them).
    */
   deleteAndDetachTasksAndTemplates(categoryId: string): Promise<void>;
 };
+
+/** What a category's update writes: its name, its colour and the use case's clock time. */
+export type TaskCategoryUpdatePatch = { name: Name; color: string; updatedAt: string };
 
 export type TaskCategoryUseCasePorts = {
   categories: TaskCategoryRepository;

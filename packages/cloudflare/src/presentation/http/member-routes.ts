@@ -18,6 +18,7 @@ import {
 import { createMemberUseCasePorts } from "../../infrastructure/adapters";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
+import { presentProjectMembers } from "../project-presenter";
 import { readJsonObject } from "./request-body";
 
 type Body = Record<string, unknown>;
@@ -121,19 +122,22 @@ export const memberRoutes = {
     return json({ workspace_id: invitation.workspace_id, project_id: invitation.project_id });
   },
   "GET /api/projects/:projectId/members": async (context) =>
-    json(await listProjectMembersUseCase(context.params.projectId, members(context).ports)),
+    json(presentProjectMembers(await listProjectMembersUseCase(context.params.projectId, members(context).ports))),
   "POST /api/projects/:projectId/members": async (context) => {
     const { ports, body } = members(context);
     const input = await body();
-    return json(await setProjectMemberUseCase(context.params.projectId, input.userId, input.role, ports), 201);
+    return json(
+      presentProjectMembers(await setProjectMemberUseCase(context.params.projectId, input.userId, input.role, ports)),
+      201,
+    );
   },
   "PATCH /api/projects/:projectId/members/:userId": async (context) => {
     const { ports, body } = members(context);
     const { projectId, userId } = context.params;
-    return json(await setProjectMemberUseCase(projectId, userId, (await body()).role, ports));
+    return json(presentProjectMembers(await setProjectMemberUseCase(projectId, userId, (await body()).role, ports)));
   },
   "DELETE /api/projects/:projectId/members/:userId": async (context) => {
     const { projectId, userId } = context.params;
-    return json(await removeProjectMemberUseCase(projectId, userId, members(context).ports));
+    return json(presentProjectMembers(await removeProjectMemberUseCase(projectId, userId, members(context).ports)));
   },
 } satisfies RouteHandlers;

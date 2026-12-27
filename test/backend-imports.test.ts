@@ -248,3 +248,60 @@ describe("the task aggregate in core", () => {
     expect(fields.filter((field) => field.includes("_"))).toEqual([]);
   });
 });
+
+// The project aggregate in core follows the same rule: the project, its milestones and task categories and its member
+// list (the project-member read model), the ports that carry them and their use cases import nothing from outside
+// core, and their fields are named as the domain names them (project-mapper.ts, milestone-mapper.ts and
+// task-category-mapper.ts know the columns; presentation/project-presenter.ts gives today's JSON).
+const projectAggregate = [
+  "packages/core/src/domain/project.ts",
+  "packages/core/src/domain/milestone.ts",
+  "packages/core/src/domain/task-category.ts",
+  "packages/core/src/domain/access.ts",
+  "packages/core/src/ports/projects.ts",
+  "packages/core/src/ports/milestones.ts",
+  "packages/core/src/ports/task-categories.ts",
+  "packages/core/src/ports/members.ts",
+  "packages/core/src/application/usecases/manage-projects.ts",
+  "packages/core/src/application/usecases/manage-milestones.ts",
+  "packages/core/src/application/usecases/manage-task-categories.ts",
+  "packages/core/src/application/usecases/manage-members.ts",
+].map((file) => join(repo, file));
+
+describe("the project aggregate in core", () => {
+  it("imports nothing from outside core, not even a type", () => {
+    const outside = projectAggregate.flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(/(?:^|\n)\s*(?:import|export)[^;]*?from\s+"([^"]+)"/g)]
+        .map((match) => match[1] as string)
+        .filter((target) => {
+          const resolved = resolveImport(file, target);
+          return resolved ? !resolved.includes("packages/core/src/") : !target.startsWith("node:");
+        })
+        .map((target) => `${name(file)} -> ${target}`),
+    );
+    expect(outside).toEqual([]);
+  });
+
+  it("names the project's fields as the domain does, not after columns", () => {
+    const types: Record<string, string[]> = {
+      "packages/core/src/domain/project.ts": ["Project"],
+      "packages/core/src/domain/milestone.ts": ["Milestone"],
+      "packages/core/src/domain/task-category.ts": ["TaskCategory"],
+      "packages/core/src/ports/projects.ts": ["ProjectUpdatePatch", "ProjectMemberInput"],
+      "packages/core/src/ports/milestones.ts": ["MilestoneUpdatePatch"],
+      "packages/core/src/ports/task-categories.ts": ["TaskCategoryUpdatePatch"],
+      "packages/core/src/ports/members.ts": ["ProjectMember", "ProjectMembership"],
+    };
+    const fields = Object.entries(types).flatMap(([file, names]) => {
+      const text = readFileSync(join(repo, file), "utf8");
+      return names.flatMap((type) => fieldsOf(text, type).map((field) => `${type}.${field}`));
+    });
+    expect(fields).toContain("Project.workspaceId");
+    expect(fields).toContain("Project.githubRepositoryUrl");
+    expect(fields).toContain("Milestone.dueOn");
+    expect(fields).toContain("TaskCategory.taskCount");
+    expect(fields).toContain("ProjectMembership.projectRole");
+    expect(fields).toContain("MilestoneUpdatePatch.updatedAt");
+    expect(fields.filter((field) => field.includes("_"))).toEqual([]);
+  });
+});

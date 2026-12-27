@@ -5,7 +5,6 @@ import type {
   Invitation,
   MemberRepository,
   MemberUseCasePorts,
-  ProjectMembership,
   ProjectResourceKind,
   WorkspaceMember,
 } from "@projectflare/core/ports/members";
@@ -13,6 +12,7 @@ import type { Kysely } from "kysely";
 import { type Database, database, sqlNow } from "../database";
 import { openTaskCondition } from "../open-task";
 import { createLimitPorts } from "./instance-settings-repository";
+import { projectMembershipFromRow, type ProjectMembershipRow } from "./project-mapper";
 import type { Env } from "../../cloudflare/env";
 import { createInvitationMailer } from "../../cloudflare/mail/invitation-mailer";
 import { systemClock } from "../../clock";
@@ -255,7 +255,7 @@ export function createD1MemberRepository(env: Env): MemberRepository {
       ]);
     },
     listProjectMemberships: async (projectId) => {
-      return (await db()
+      const rows = await db()
         .selectFrom("projects as p")
         .innerJoin("workspace_members as wm", "wm.workspace_id", "p.workspace_id")
         .innerJoin("users as u", "u.id", "wm.user_id")
@@ -275,7 +275,8 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .orderBy((eb) => eb.case("pm.role").when("admin").then(0).when("editor").then(1).else(2).end())
         .orderBy((eb) => eb.fn.coalesce("u.name", "u.email"))
         .orderBy("u.id")
-        .execute()) as ProjectMembership[];
+        .execute();
+      return rows.map((row) => projectMembershipFromRow(row as ProjectMembershipRow));
     },
     setProjectRole: async (projectId, userId, role) => {
       await db()

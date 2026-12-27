@@ -19,14 +19,14 @@ export async function createMilestoneUseCase(
   const now = ports.clock.now();
   const milestone: Milestone = {
     id: ports.ids.create(),
-    project_id: input.projectId,
+    projectId: input.projectId,
     name,
-    due_on: dueOn,
-    created_at: now,
-    updated_at: now,
+    dueOn,
+    createdAt: now,
+    updatedAt: now,
   };
   await ports.milestones.create(milestone);
-  return { ...milestone, task_count: 0, done_count: 0 };
+  return { ...milestone, taskCount: 0, doneCount: 0 };
 }
 
 /** Renames a milestone or changes its date; what is left out stays as it is (null clears the date). */
@@ -39,10 +39,10 @@ export async function updateMilestoneUseCase(
   if (!milestone) throw new ApplicationError("milestone_not_found", 404);
   const name =
     input.name === undefined ? storedValue<Name>(milestone.name) : checkName(input.name, milestones, milestone.id);
-  const due = input.dueOn === undefined ? storedValue<CalendarDate>(milestone.due_on) : checkDate(input.dueOn);
+  const due = input.dueOn === undefined ? milestone.dueOn : checkDate(input.dueOn);
   const now = ports.clock.now();
-  await ports.milestones.update(milestone.id, { name, due_on: due, updated_at: now });
-  return { ...milestone, name, due_on: due, updated_at: now };
+  await ports.milestones.update(milestone.id, { name, dueOn: due, updatedAt: now });
+  return { ...milestone, name, dueOn: due, updatedAt: now };
 }
 
 /**

@@ -1,17 +1,21 @@
-import { type Name, parseName } from "./values";
+import { type CalendarDate, type Name, parseName } from "./values";
 
-/** A point the project works toward (a release, a review), with the date it is due; tasks belong to one or none. */
+/**
+ * A point the project works toward (a release, a review), with the date it is due; tasks belong to one or none.
+ * The domain's entity: camelCase fields and its date as a CalendarDate, whatever the database's columns (the
+ * repositories' mapper) or the JSON clients read (a presenter).
+ */
 export type Milestone = {
   id: string;
-  project_id: string;
+  projectId: string;
   name: string;
-  /** YYYY-MM-DD, or null when it has no date yet. */
-  due_on: string | null;
-  created_at: string;
-  updated_at: string;
-  /** How many of the project's tasks are in it, and how many of those are done. */
-  task_count?: number;
-  done_count?: number;
+  /** Null when it has no date yet. */
+  dueOn: CalendarDate | null;
+  createdAt: string;
+  updatedAt: string;
+  /** Read with the list: how many of the project's tasks are in it, and how many of those are done. */
+  taskCount?: number;
+  doneCount?: number;
 };
 
 /** The longest milestone name in characters, however the milestone is made (its own route, a task, an import). */

@@ -2,7 +2,7 @@ import type { GitHubRepository } from "@projectflare/core/domain/github";
 import type { Project, Workspace } from "@projectflare/core/domain/project";
 import { defaultTaskStatuses, type Task } from "@projectflare/core/domain/task";
 import type { TaskComment, TaskDependency } from "@projectflare/core/domain/task-collaboration";
-import { parseCalendarDate } from "@projectflare/core/domain/values";
+import { parseCalendarDate, parseHttpUrl } from "@projectflare/core/domain/values";
 import type { WebhookEndpoint } from "@projectflare/core/domain/webhook";
 import type { WikiPage, WikiRevision } from "@projectflare/core/domain/wiki";
 
@@ -26,18 +26,18 @@ export function demoProjects(): Project[] {
   return [
     {
       id: "prj_launch",
-      workspace_id: "ws_demo",
-      workspace_name: "ProjectFlare Demo",
+      workspaceId: "ws_demo",
+      workspaceName: "ProjectFlare Demo",
       name: "Cloudflare Native MVP",
       slug: "cloudflare-mvp",
       key: "CNM",
       description: "Tasks, gantt, wiki, webhooks, and Access-backed users.",
       status: "active",
-      starts_on: "2026-06-01",
-      due_on: "2026-07-15",
-      github_repository_url: "https://github.com/example/projectflare",
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+      startsOn: day("2026-06-01"),
+      dueOn: day("2026-07-15"),
+      githubRepositoryUrl: parseHttpUrl("https://github.com/example/projectflare", { field: "sample" }),
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
     },
   ];
 }

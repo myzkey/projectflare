@@ -12,14 +12,18 @@ export type WorkspaceMember = {
   created_at: string;
 };
 
-/** One person of the project as its member list shows them: `role` is the one they act with (projectMembersOf). */
+/**
+ * One person of the project as its member list shows them: `role` is the one they act with (projectMembersOf).
+ * camelCase, whatever the database's columns (the repository's mapper) or the JSON clients read (a presenter).
+ */
 export type ProjectMember = {
-  user_id: string;
+  userId: string;
   email: string;
   name: string | null;
   role: ProjectRole;
-  workspace_role: WorkspaceRole;
-  created_at: string;
+  workspaceRole: WorkspaceRole;
+  /** When they joined the project (or the organization, for an admin who never did). */
+  createdAt: string;
 };
 
 /**
@@ -27,12 +31,12 @@ export type ProjectMember = {
  * project is the domain's to decide (projectMembersOf).
  */
 export type ProjectMembership = {
-  user_id: string;
+  userId: string;
   email: string;
   name: string | null;
-  workspace_role: WorkspaceRole;
-  project_role: ProjectRole | null;
-  created_at: string;
+  workspaceRole: WorkspaceRole;
+  projectRole: ProjectRole | null;
+  createdAt: string;
 };
 
 export type Invitation = {

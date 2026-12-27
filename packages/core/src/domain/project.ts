@@ -1,4 +1,4 @@
-import { type Name, parseName } from "./values";
+import { type CalendarDate, type HttpUrl, type Name, parseName } from "./values";
 import { ApplicationError } from "./errors";
 
 export type Workspace = {
@@ -17,26 +17,39 @@ export const maxOwnedWorkspaces = 50;
 export const workspaceLimitReached = () =>
   new ApplicationError("workspace_limit_reached", 409, { limit: "ownedWorkspaces", max: maxOwnedWorkspaces });
 
+/**
+ * A project as the domain sees it: camelCase fields, dates as CalendarDate and its repository link as an HttpUrl,
+ * independent of how a database stores it (the repositories' mapper turns rows into projects) or how HTTP and MCP
+ * show it (a presenter gives today's JSON).
+ *
+ * The fields marked "read with the project" are filled when a repository reads it; a project made by
+ * `createProjectUseCase` and not yet read back leaves them out (undefined).
+ */
 export type Project = {
   id: string;
-  workspace_id: string;
-  workspace_name?: string;
+  workspaceId: string;
+  /** Read with the project: its organization's name. */
+  workspaceName?: string;
   name: string;
   /** The project's name in URLs (/projects/:slug), unique in its organization. */
   slug: string;
   /** Short and uppercase (PF): the start of its tasks' keys (PF-142), unique in its organization. */
   key?: string | null;
-  /** One emoji that marks the project, or null: then its colour alone marks it. */
+  /** One emoji that marks the project, or null: then its colour alone marks it. Read with the project. */
   icon?: string | null;
-  /** One of projectColorNames, or null: then its colour follows from its id. */
+  /** One of projectColorNames, or null: then its colour follows from its id. Read with the project. */
   color?: string | null;
   description: string | null;
   status: string;
-  starts_on: string | null;
-  due_on: string | null;
-  github_repository_url: string | null;
-  created_at: string;
-  updated_at: string;
+  startsOn: CalendarDate | null;
+  dueOn: CalendarDate | null;
+  githubRepositoryUrl: HttpUrl | null;
+  createdAt: string;
+  updatedAt: string;
+  /** Read with the project: the highest number given to one of its tasks so far (the next task gets the one after). */
+  lastTaskNumber?: number;
+  /** Read with the project: raised by every change of its task tree (a parent given or taken), see the task ports. */
+  taskTreeVersion?: number;
 };
 
 /** Lowercase letters, digits and inner hyphens; "new" is the new-project page. */

@@ -1,7 +1,7 @@
-import type { Milestone } from "@projectflare/core/domain/milestone";
 import type { MilestoneRepository, MilestoneUseCasePorts } from "@projectflare/core/ports/milestones";
 import { sql } from "kysely";
-import { database, sqlTimestamp } from "../database";
+import { database } from "../database";
+import { milestoneFromRow, milestonePatchToRow, milestoneToRow } from "./milestone-mapper";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 
@@ -43,29 +43,15 @@ export function createD1MilestoneRepository(env: Env): MilestoneRepository {
         .orderBy("m.due_on")
         .orderBy("m.name")
         .execute();
-      return rows.map((row) => ({
-        ...row,
-        task_count: Number(row.task_count ?? 0),
-        done_count: Number(row.done_count ?? 0),
-      })) as Milestone[];
+      return rows.map(milestoneFromRow);
     },
     async create(milestone) {
-      await database(env)
-        .db.insertInto("task_milestones")
-        .values({
-          id: milestone.id,
-          project_id: milestone.project_id,
-          name: milestone.name,
-          due_on: milestone.due_on,
-          created_at: sqlTimestamp(milestone.created_at),
-          updated_at: sqlTimestamp(milestone.updated_at),
-        })
-        .execute();
+      await database(env).db.insertInto("task_milestones").values(milestoneToRow(milestone)).execute();
     },
     async update(milestoneId, patch) {
       await database(env)
         .db.updateTable("task_milestones")
-        .set({ name: patch.name, due_on: patch.due_on, updated_at: sqlTimestamp(patch.updated_at) })
+        .set(milestonePatchToRow(patch))
         .where("id", "=", milestoneId)
         .execute();
     },

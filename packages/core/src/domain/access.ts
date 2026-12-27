@@ -58,11 +58,11 @@ export type ProjectResourceKind = "task" | "wiki_page" | "attachment";
  * The people of a project as its member list shows them, from the organization's members and their project roles
  * (the order given is kept): organization admins are listed as project admins, members only with a project role.
  */
-export function projectMembersOf<T extends { workspace_role: WorkspaceRole; project_role: ProjectRole | null }>(
+export function projectMembersOf<T extends { workspaceRole: WorkspaceRole; projectRole: ProjectRole | null }>(
   memberships: T[],
-): (Omit<T, "project_role"> & { role: ProjectRole })[] {
-  return memberships.flatMap(({ project_role, ...membership }) => {
-    const role = effectiveProjectRole(membership.workspace_role, project_role);
+): (Omit<T, "projectRole"> & { role: ProjectRole })[] {
+  return memberships.flatMap(({ projectRole, ...membership }) => {
+    const role = effectiveProjectRole(membership.workspaceRole, projectRole);
     return role ? [{ ...membership, role }] : [];
   });
 }

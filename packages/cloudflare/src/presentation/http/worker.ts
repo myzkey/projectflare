@@ -65,7 +65,8 @@ import {
 } from "@projectflare/core/domain/github";
 import { type InstanceOperation, readOnlyQueueAction } from "@projectflare/core/domain/instance";
 import { instanceWritableUseCase, runInstanceCommand } from "@projectflare/core/application/usecases/manage-instance";
-import type { Project, Workspace } from "@projectflare/core/domain/project";
+import type { Workspace } from "@projectflare/core/domain/project";
+import { presentProject, type ProjectJson } from "../project-presenter";
 import { verifyGitHubSignature } from "@projectflare/core/domain/security";
 import { WebhookEventBusyError } from "@projectflare/core/domain/webhook";
 import type { GitHubQueueMessage } from "@projectflare/core/ports/queue";
@@ -806,14 +807,14 @@ async function updateMe(request: Request, env: Env, access: RequestAccess) {
 
 async function createProject(request: Request, env: Env, user: AccessUser, workspaceId: string) {
   const body = await readJsonObject<
-    Partial<Project> & {
+    Partial<ProjectJson> & {
       startsOn?: string | null;
       dueOn?: string | null;
       githubRepositoryUrl?: string | null;
       members?: { userId?: unknown; role?: unknown }[];
     }
   >(request);
-  return createProjectUseCase(
+  const project = await createProjectUseCase(
     {
       workspaceId,
       ownerUserId: user.id,
@@ -829,17 +830,18 @@ async function createProject(request: Request, env: Env, user: AccessUser, works
     },
     createProjectUseCasePorts(env),
   );
+  return presentProject(project);
 }
 
 async function updateProject(request: Request, env: Env, projectId: string) {
   const body = await readJsonObject<
-    Partial<Project> & {
+    Partial<ProjectJson> & {
       startsOn?: string | null;
       dueOn?: string | null;
       githubRepositoryUrl?: string | null;
     }
   >(request);
-  return updateProjectUseCase(
+  const project = await updateProjectUseCase(
     projectId,
     {
       name: body.name,
@@ -856,6 +858,7 @@ async function updateProject(request: Request, env: Env, projectId: string) {
     },
     createProjectUseCasePorts(env),
   );
+  return presentProject(project);
 }
 
 /** The full URL to enter in GitHub, on this Worker's own origin. */

@@ -33,7 +33,7 @@ export type RequestAccess<User extends { id: string } = { id: string }> = {
   requireResource(kind: ProjectResourceKind, id: string, required: ProjectRole): Promise<void>;
   requireWorkspace(workspaceId: string, admin?: boolean): Promise<WorkspaceRole>;
   /** Keeps the projects the user can open. */
-  visibleProjects<T extends { id: string; workspace_id: string }>(projects: T[]): Promise<T[]>;
+  visibleProjects<T extends { id: string; workspaceId: string }>(projects: T[]): Promise<T[]>;
   isAdminSomewhere(): Promise<boolean>;
 };
 
@@ -69,7 +69,7 @@ export function createRequestAccess<User extends { id: string }>(
           // A token limited to other projects or another organization does not see this one at all.
           const hidden =
             token &&
-            tokenProjectAccessError(token, { id: projectId, workspace_id: access.workspaceId }, "viewer") !== null;
+            tokenProjectAccessError(token, { id: projectId, workspaceId: access.workspaceId }, "viewer") !== null;
           return { role: hidden ? null : role };
         }),
       );
@@ -112,7 +112,7 @@ export function createRequestAccess<User extends { id: string }>(
       );
       return projects.filter((project) => {
         if (token && tokenProjectAccessError(token, project, "viewer")) return false;
-        return effectiveProjectRole(roles.get(project.workspace_id), projectRoles.get(project.id)) !== null;
+        return effectiveProjectRole(roles.get(project.workspaceId), projectRoles.get(project.id)) !== null;
       });
     },
     isAdminSomewhere: async () =>
