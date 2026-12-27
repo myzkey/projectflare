@@ -3,11 +3,12 @@
  * from the last result. Not a query language: the filters the MCP tools offer, which saved views (#35) also name.
  */
 import { ApplicationError } from "./errors";
+import type { Brand } from "./values/brand";
 
 /** A project's tasks that match all the given filters, at most `limit`, after `after` in the list's order. */
 export type TaskSearch = {
-  /** Text in the title or description (see `containsPattern`). */
-  query: string | null;
+  /** Text in the title or description (see `TextQuery`). */
+  query: TextQuery | null;
   status: string | null;
   assigneeUserId: string | null;
   /** Due on or before this day (YYYY-MM-DD); tasks without a due date are left out. */
@@ -20,7 +21,7 @@ export type TaskSearch = {
 export type TaskSearchKey = { statusPosition: number; dueOn: string; createdAt: string; id: string };
 
 /** A project's wiki pages whose title or body holds `query`, at most `limit`, after `after` in tree order. */
-export type WikiSearch = { query: string | null; limit: number; after: WikiSearchKey | null };
+export type WikiSearch = { query: TextQuery | null; limit: number; after: WikiSearchKey | null };
 
 /** Where a page stands among its project's pages: its place, its last edit (newest first), its id. */
 export type WikiSearchKey = { position: number; updatedAt: string; id: string };
@@ -42,13 +43,15 @@ export function searchText(value: unknown): string | null {
 }
 
 /**
- * A LIKE pattern for text that contains `query`, to compare with the column's text in lower case. `%`, `_` and `\`
- * match themselves (escaped with `\`). Only A–Z are folded, as both databases fold them alike (SQLite's lower() and
- * PostgreSQL's under the "C" collation): Japanese has no case, and other letters match as written.
+ * Text sought in an item's text: it matches where the item's text contains it as written, A–Z matching a–z (only
+ * those: Japanese has no case, and other letters match as written). Every character stands for itself, none is a
+ * wildcard. How a store finds it is the store's business.
  */
-export function containsPattern(query: string): string {
-  const folded = query.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
-  return `%${folded.replace(/[\\%_]/g, (special) => `\\${special}`)}%`;
+export type TextQuery = Brand<string, "TextQuery">;
+
+/** The text sought, or null for none (empty or only spaces). */
+export function textQueryOf(value: unknown): TextQuery | null {
+  return searchText(value) as TextQuery | null;
 }
 
 /** The cursor for the results after this key. */
@@ -97,5 +100,8 @@ export function wikiCursorKey(cursor: unknown): WikiSearchKey | null {
   return { position, updatedAt, id };
 }
 
-/** Values the list sorts by when a task has none: a status no longer defined goes last, as no due date does. */
+/**
+ * Values the list sorts by when a task has none: a status no longer defined goes last, as no due date does. The
+ * repositories sort with them, and cursors carry them, so both agree.
+ */
 export const taskSortDefaults = { statusPosition: 999, dueOn: "9999-12-31" } as const;

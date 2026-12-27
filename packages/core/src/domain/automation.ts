@@ -27,6 +27,24 @@ export const automationRuleLimits = { enabledRules: 50, cascadingRules: 10, acti
  */
 export const automationBudget = { perChange: 50, perOperation: 10_000 } as const;
 
+/** How long an automation budget is kept: only while its chain runs, with room for the queue's retries. */
+export const automationBudgetRetentionDays = 7;
+
+/**
+ * Stalled-run recovery: the most runs one cron pass sends again, and how many times a run's worker may stop before
+ * the run is ended as failed (it can still be retried from Recent runs).
+ */
+export const stalledRunLimits = { perPass: 50, attempts: 10 } as const;
+
+/**
+ * The most overdue tasks one cron pass sends (with a queue) or evaluates (without one, inline), in all and per
+ * project. The rest are left for the next pass: a task not sent yet stays unchecked.
+ */
+export const overdueScanLimits = {
+  queued: { perPass: 5000, perProject: 1000 },
+  inline: { perPass: 100, perProject: 20 },
+} as const;
+
 export type AutomationTrigger =
   | { type: "task.created" }
   | { type: "task.status_changed"; from?: string; to?: string }

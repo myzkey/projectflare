@@ -1,4 +1,12 @@
-import { genericWebhookLimits } from "@projectflare/core/domain/webhook";
+import {
+  claimableWebhookStatuses,
+  finishedWebhookStatuses,
+  genericWebhookEventType,
+  genericWebhookLimits,
+  queueSendFailed,
+  webhookEventErrorMaxChars,
+  webhookEventLeaseMs,
+} from "@projectflare/core/domain/webhook";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
 
@@ -32,28 +40,10 @@ const columns = [
   "processed_at",
 ] as const;
 
-/** The error of an event that could not be put on the queue when it came: the cron sends it again. */
-export const queueSendFailed = "queue_send_failed";
-
-/** The event type of a generic webhook's event. */
-export const genericWebhookEventType = "generic.task.create";
-
-/** Finished: a repeat of the same delivery does nothing. */
-export const finishedWebhookStatuses = ["processed", "skipped"];
-
-/** Not finished and not being handled: a consumer may take it (`received` is the status of rows before 0023). */
-export const claimableWebhookStatuses = ["queued", "failed", "received"];
-
-/**
- * How long a consumer holds an event it took (`processing`). Past it the event may be taken again, so one whose
- * consumer died is not stuck. Shorter than the queue's retries of a message that found the event taken
- * (30 s, doubling, at most 300 s, 5 times), so the last of them finds it free.
- */
-export const webhookEventLeaseMs = 5 * 60 * 1000;
-
 /**
  * Webhook events (GitHub, generic endpoints), each kept once per sender's id within its source and scope:
- * statuses queued → processing (a GitHub consumer took it) → processed / skipped / failed (with the error).
+ * statuses queued → processing (a GitHub consumer took it) → processed / skipped / failed (with the error), as
+ * `webhookEventStatuses` (core) defines them.
  */
 export function createWebhookEventRepository(env: Env) {
   const db = () => database(env).db;
@@ -145,7 +135,7 @@ export function createWebhookEventRepository(env: Env) {
       if (!hasDatabase(env)) return;
       await db()
         .updateTable("webhook_events")
-        .set({ status: "failed", error: error.slice(0, 1000), processed_at: sqlNow() })
+        .set({ status: "failed", error: error.slice(0, webhookEventErrorMaxChars), processed_at: sqlNow() })
         .where("id", "=", id)
         .execute();
     },

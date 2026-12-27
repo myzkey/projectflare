@@ -58,3 +58,64 @@ export const webhookEventRetentionDays = {
   /** Failed, or still queued (stale): long enough to look into, then deleted. */
   unfinished: 7,
 } as const;
+
+/**
+ * Where a webhook event (GitHub or generic) stands: queued → processing (a consumer took it) → processed / skipped /
+ * failed (with the error). `received` is the status of events kept before migration 0023.
+ */
+export const webhookEventStatuses = ["received", "queued", "processing", "processed", "skipped", "failed"] as const;
+export type WebhookEventStatus = (typeof webhookEventStatuses)[number];
+
+/** Finished: a repeat of the same delivery does nothing. */
+export const finishedWebhookStatuses: readonly string[] = ["processed", "skipped"] satisfies WebhookEventStatus[];
+
+/** Not finished and not being handled: a consumer may take it. */
+export const claimableWebhookStatuses: readonly string[] = [
+  "queued",
+  "failed",
+  "received",
+] satisfies WebhookEventStatus[];
+
+export function isFinishedWebhookStatus(status: string | null | undefined): boolean {
+  return finishedWebhookStatuses.includes(status ?? "");
+}
+
+export function isClaimableWebhookStatus(status: string | null | undefined): boolean {
+  return claimableWebhookStatuses.includes(status ?? "");
+}
+
+/**
+ * How long a consumer holds an event it took (`processing`). Past it the event may be taken again, so one whose
+ * consumer died is not stuck. Shorter than the queue's retries of a message that found the event taken
+ * (30 s, doubling, at most 300 s, 5 times), so the last of them finds it free.
+ */
+export const webhookEventLeaseMs = 5 * 60 * 1000;
+
+/** The error of an event that could not be put on the queue when it came: the cron sends it again. */
+export const queueSendFailed = "queue_send_failed";
+
+/** The longest error kept with a failed event. */
+export const webhookEventErrorMaxChars = 1000;
+
+/** The event type of a generic webhook's event. */
+export const genericWebhookEventType = "generic.task.create";
+
+/** The times before which events are purged (`webhookEventRetentionDays`): finished ones, and the others. */
+export function webhookEventPurgeCutoffs(now: Date): { finishedBefore: Date; unfinishedBefore: Date } {
+  const day = 24 * 60 * 60 * 1000;
+  return {
+    finishedBefore: new Date(now.getTime() - webhookEventRetentionDays.finished * day),
+    unfinishedBefore: new Date(now.getTime() - webhookEventRetentionDays.unfinished * day),
+  };
+}
+
+/**
+ * What is kept of a generic webhook's body: the body itself when it is short, else its first characters (marked
+ * truncated). The task holds the mapped fields; the event keeps only enough to see what was sent.
+ */
+export function storedGenericWebhookPayload(endpointId: string, payload: Record<string, unknown>): string {
+  const body = JSON.stringify(payload);
+  const max = genericWebhookLimits.storedPayloadChars;
+  if (body.length <= max) return JSON.stringify({ endpointId, payload });
+  return JSON.stringify({ endpointId, truncated: true, length: body.length, preview: body.slice(0, max) });
+}

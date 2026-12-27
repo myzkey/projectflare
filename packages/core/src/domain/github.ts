@@ -98,3 +98,11 @@ export function closingIssueUrls(text: string, repositoryFullName: string): stri
   }
   return [...urls];
 }
+
+/** A comment synced from GitHub, as kept here: its author's login before the text, so it reads as theirs. */
+export function gitHubCommentBody(author: string, body: string): string {
+  return `[GitHub:${author}] ${body}`;
+}
+
+/** How long a claim on an issue without a task holds before another worker may make the issue's task. */
+export const gitHubIssueClaimMs = 5 * 60 * 1000;

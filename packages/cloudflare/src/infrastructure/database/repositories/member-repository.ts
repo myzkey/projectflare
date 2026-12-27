@@ -1,6 +1,6 @@
 import type { ProjectRole, WorkspaceRole } from "@projectflare/core/domain/access";
 import type { Workspace } from "@projectflare/core/domain/project";
-import { createApiToken, sha256Hex } from "@projectflare/core/domain/security";
+import { createSecretToken, sha256Hex } from "@projectflare/core/domain/security";
 import type {
   Invitation,
   MemberRepository,
@@ -19,7 +19,7 @@ export function createMemberUseCasePorts(env: Env): MemberUseCasePorts {
   return {
     ids: { create: () => crypto.randomUUID() },
     clock: { now: () => new Date().toISOString() },
-    tokens: { create: () => createApiToken().replace(/^pfl_/, "pfi_"), hash: sha256Hex },
+    tokens: { create: () => createSecretToken("invitation"), hash: sha256Hex },
     members: createD1MemberRepository(env),
     mailer: createInvitationMailer(env),
   };

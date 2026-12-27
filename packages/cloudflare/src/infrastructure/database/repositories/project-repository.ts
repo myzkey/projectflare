@@ -6,8 +6,7 @@ import {
   workspaceLimitReached,
 } from "@projectflare/core/domain/project";
 import type { ProjectRepository, ProjectUpdatePatch, ProjectUseCasePorts } from "@projectflare/core/ports/projects";
-import type { Kysely } from "kysely";
-import { type Database, database, hasDatabase, sqlNow } from "../database";
+import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { withinLimit } from "./instance-settings-repository";
 
@@ -80,7 +79,7 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
       if (!hasDatabase(env)) return null;
       return ((await projects().where("p.id", "=", projectId).executeTakeFirst()) ?? null) as Project | null;
     },
-    createProject: async (project, ownerUserId, members) => {
+    createProject: async (project, members, statuses) => {
       if (!hasDatabase(env)) return;
       const { db, batch } = database(env);
       // Within the instance's project limit (docs/limits.md); undone if concurrent creations passed together.
@@ -98,13 +97,22 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
             due_on: project.due_on,
             github_repository_url: project.github_repository_url,
           }),
-          db.insertInto("project_members").values({ project_id: project.id, user_id: ownerUserId, role: "admin" }),
           ...members.map((member) =>
             db
               .insertInto("project_members")
               .values({ project_id: project.id, user_id: member.userId, role: member.role }),
           ),
-          ...defaultTaskStatusStatements(db, project.id),
+          ...statuses.map((status) =>
+            db.insertInto("task_statuses").values({
+              id: status.id,
+              project_id: project.id,
+              name: status.name,
+              color: status.color,
+              position: status.position,
+              is_done: status.is_done,
+              is_archived: status.is_archived,
+            }),
+          ),
         ]).then(() => undefined);
       await withinLimit(env, "maxProjects", {
         adds: 1,
@@ -166,26 +174,4 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
         .execute();
     },
   };
-}
-
-function defaultTaskStatusStatements(db: Kysely<Database>, projectId: string) {
-  return (
-    [
-      ["todo", "Todo", "#64748b", 1, 0, 0],
-      ["in_progress", "In Progress", "#2563eb", 2, 0, 0],
-      ["review", "Review", "#d97706", 3, 0, 0],
-      ["done", "Done", "#16a34a", 4, 1, 0],
-      ["archived", "Archived", "#6b7280", 5, 0, 1],
-    ] as const
-  ).map(([id, name, color, position, isDone, isArchived]) =>
-    db.insertInto("task_statuses").values({
-      id,
-      project_id: projectId,
-      name,
-      color,
-      position,
-      is_done: isDone,
-      is_archived: isArchived,
-    }),
-  );
 }

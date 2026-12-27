@@ -5,7 +5,12 @@
  * Delivery: a Queue message per change when the queue is bound (retried on failure), inline otherwise.
  */
 import { evaluateAutomationsUseCase } from "@projectflare/core/application/usecases/run-automations";
-import type { AutomationTriggerInput } from "@projectflare/core/domain/automation";
+import {
+  type AutomationTriggerInput,
+  automationBudgetRetentionDays,
+  overdueScanLimits,
+  stalledRunLimits,
+} from "@projectflare/core/domain/automation";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { createD1AutomationRepository } from "../../infrastructure/database/repositories/automation-repository";
@@ -41,11 +46,8 @@ export async function retryAutomationRun(env: Env, projectId: string, runId: str
   return { queued: false, status: (await automations.findRun(projectId, runId))?.status ?? run.status };
 }
 
-/**
- * Stalled-run recovery: the most runs one cron pass sends again, and how many times a run's worker may stop before
- * the run is ended as failed (it can still be retried from Recent runs).
- */
-export const stalledRunLimits = { perPass: 50, attempts: 10 };
+/** Stalled-run recovery's limits (core). */
+export { stalledRunLimits };
 
 /**
  * How long, without a queue, one cron step that evaluates rules inline (stalled runs, overdue tasks) keeps starting
@@ -71,25 +73,16 @@ export async function resumeStalledAutomations(env: Env, now = new Date(), budge
   }
 }
 
-/** How long an automation budget is kept: only while its chain runs, with room for the queue's retries. */
-const automationBudgetDays = 7;
-
 /** Cron: deletes the automation budgets of chains that ended long ago (docs/limits.md). */
 export async function deleteOldAutomationBudgets(env: Env, now = new Date()) {
   if (!hasDatabase(env)) return;
   await createD1AutomationRepository(env).deleteBudgetsBefore(
-    new Date(now.getTime() - automationBudgetDays * 24 * 60 * 60 * 1000),
+    new Date(now.getTime() - automationBudgetRetentionDays * 24 * 60 * 60 * 1000),
   );
 }
 
-/**
- * The most overdue tasks one cron pass sends (with a queue) or evaluates (without one, inline), in all and per
- * project. The rest are left for the next pass: a task not sent yet stays unchecked.
- */
-export const overdueScanLimits = {
-  queued: { perPass: 5000, perProject: 1000 },
-  inline: { perPass: 100, perProject: 20 },
-};
+/** The overdue scan's limits per pass (core). */
+export { overdueScanLimits };
 
 /**
  * Cron: evaluates overdue rules for open tasks past their due date. Each task is sent once per due date (and again

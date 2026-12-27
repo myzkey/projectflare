@@ -1,7 +1,20 @@
-export function createApiToken(): string {
+/**
+ * What a secret token is for, read from its start: a person can tell an API token (`pft_`) from an invitation link
+ * (`pfi_`) or a generic webhook's intake token (`pfl_`), and a secret scanner can recognize them.
+ */
+export const secretTokenPrefixes = { generic: "pfl_", apiToken: "pft_", invitation: "pfi_" } as const;
+export type SecretTokenKind = keyof typeof secretTokenPrefixes;
+
+/** A new secret of the kind: its prefix and 24 random bytes as hex. Only its hash is stored. */
+export function createSecretToken(kind: SecretTokenKind): string {
   const bytes = new Uint8Array(24);
   crypto.getRandomValues(bytes);
-  return `pfl_${arrayBufferToHex(bytes.buffer)}`;
+  return `${secretTokenPrefixes[kind]}${arrayBufferToHex(bytes.buffer)}`;
+}
+
+/** A generic webhook's intake token (`pfl_`). */
+export function createApiToken(): string {
+  return createSecretToken("generic");
 }
 
 export async function sha256Hex(value: string): Promise<string> {

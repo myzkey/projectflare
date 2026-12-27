@@ -7,6 +7,7 @@
  */
 import { createHash } from "node:crypto";
 import { commentExcerpt, commentRecipients } from "../../packages/core/src/domain/inbox.ts";
+import { defaultTaskStatuses } from "../../packages/core/src/domain/task.ts";
 
 /**
  * The ids earlier versions of the Worker gave users. Seeded people keep them; signing in finds a user by email, so a
@@ -423,13 +424,8 @@ const projects: SeedProject[] = [
   },
 ];
 
-const statuses = [
-  ["todo", "Todo", "#64748b", 1, 0, 0],
-  ["in_progress", "In Progress", "#2563eb", 2, 0, 0],
-  ["review", "Review", "#d97706", 3, 0, 0],
-  ["done", "Done", "#16a34a", 4, 1, 0],
-  ["archived", "Archived", "#6b7280", 5, 0, 1],
-] as const;
+/** A seed project starts with the statuses every new project does. */
+const statuses = defaultTaskStatuses();
 
 function sql(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return "NULL";
@@ -497,18 +493,8 @@ export function buildSeedSql(today = new Date()): string {
       // A project seeded before migration 0010 got a key from its slug there (PRJL, CLOU); give it the seed's.
       `UPDATE OR IGNORE projects SET key = ${sql(project.key)} WHERE id = ${sql(project.id)} AND key IN ('PRJL', upper(substr(replace(slug, '-', ''), 1, 4)));`,
     );
-    for (const [id, name, color, position, isDone, isArchived] of statuses) {
-      lines.push(
-        insert("task_statuses", {
-          id,
-          project_id: project.id,
-          name,
-          color,
-          position,
-          is_done: isDone,
-          is_archived: isArchived,
-        }),
-      );
+    for (const status of statuses) {
+      lines.push(insert("task_statuses", { ...status, project_id: project.id }));
     }
     for (const [email, role] of Object.entries(project.members)) {
       lines.push(insert("project_members", { project_id: project.id, user_id: userId(email as Email), role }));

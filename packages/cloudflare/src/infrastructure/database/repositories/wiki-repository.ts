@@ -1,4 +1,4 @@
-import { containsPattern } from "@projectflare/core/domain/task-query";
+import { containsPattern } from "../text-match";
 import {
   type WikiPage,
   type WikiPagePlace,
