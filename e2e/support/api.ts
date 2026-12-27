@@ -20,6 +20,10 @@ function uniqueProjectKey() {
  * Arranges data through the real REST API as the local development user (local@example.com, the organization
  * owner), so a UI spec only drives the part it tests. Every call fails the test on an unexpected status.
  */
+/** Words of form labels other tests find by label (case-insensitive substring match). */
+const fieldLabelWords =
+  /status|milestone|category|tags|priority|assignee|description|language|attachment|title|parent|due|start/i;
+
 export class Api {
   constructor(private readonly request: APIRequestContext) {}
 
@@ -43,6 +47,9 @@ export class Api {
 
   /** A new project in the demo organization; you are its admin. */
   createProject(body: { name: string; key?: string; description?: string }) {
+    // A project's name shows in the sidebar ("Show the pages of <name>"), so a field label inside it would make
+    // another test's getByLabel("Status") match the sidebar button as well: keep those words out of names.
+    if (fieldLabelWords.test(body.name)) throw new Error(`Project name "${body.name}" contains a form label word`);
     return this.post<Project>(`/api/workspaces/${demoWorkspaceId}/projects`, { key: uniqueProjectKey(), ...body });
   }
 

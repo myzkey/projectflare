@@ -32,7 +32,7 @@ test("creates a task and adds a comment", async ({ page, app, projectPage: _proj
   await page.getByLabel("Category").selectOption({ label: "+ New category…" });
   await page.getByLabel("New category name").fill(category);
   await page.getByLabel("Tags").fill("playwright, smoke");
-  await page.getByLabel("Milestone").fill(milestone);
+  await page.getByRole("combobox", { name: "Milestone", exact: true }).fill(milestone);
   await page.getByRole("button", { name: "Add task" }).click();
   // A new task opens on its own page, which shows its milestone (the list has no milestone column).
   await expect(page.getByRole("heading", { name: taskTitle, exact: true })).toBeVisible();

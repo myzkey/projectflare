@@ -123,7 +123,7 @@ test("sets the assignee, category, milestone and tags, and the activity shows th
 
   // The milestone and the tags are set in the form.
   await openEditForm(page, task.title);
-  await page.getByLabel("Milestone").fill(milestone);
+  await page.getByRole("combobox", { name: "Milestone", exact: true }).fill(milestone);
   await page.getByLabel("Tags").fill("e2e-alpha, e2e-beta");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { name: task.title, exact: true })).toBeVisible();
