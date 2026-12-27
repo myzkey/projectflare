@@ -25,6 +25,12 @@ function leaves(tree: Tree, prefix = ""): Array<[string, string]> {
   );
 }
 
+/** The words of a text besides its {{variables}}. */
+const words = (text: string) =>
+  text
+    .replace(/\{\{\w+\}\}/g, " ")
+    .split(/\s+/)
+    .filter((word) => /\p{L}/u.test(word)).length;
 const variables = (text: string) => [...new Set([...text.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]))].sort();
 const pluralSuffix = /_(zero|one|two|few|many|other)$/;
 /** "count_one" is a plural form of "count". */
@@ -109,15 +115,12 @@ describe("translations", () => {
           const en = new Map(leaves(namespace.resources.en as Tree));
           const english = (key: string) => en.get(key) ?? en.get(baseKey(key)) ?? "";
           const texts = leaves(resource as Tree);
-          // One word may well be the same (Description, Gantt); a phrase left in English is not translated.
-          // A text with no words besides its {{variables}} ("{{from}} – {{to}}", ", ") is the same in every language.
-          const hasWords = (text: string) => /\p{L}/u.test(text.replace(/\{\{\w+\}\}/g, ""));
+          // One word may well be the same (Description, Gantt, "{{count}} pages"), and a text with no words besides
+          // its {{variables}} ("{{from}} – {{to}}", ", ") is the same in every language; a phrase left in English is
+          // not translated.
           const copied = texts.filter(
             ([key, text]) =>
-              !keptInEnglish.has(`${namespace.name}.${key}`) &&
-              english(key).includes(" ") &&
-              hasWords(english(key)) &&
-              text === english(key),
+              !keptInEnglish.has(`${namespace.name}.${key}`) && words(english(key)) > 1 && text === english(key),
           );
           expect(copied, `${locale}: left in English`).toEqual([]);
           const lowercase = latinScript.includes(locale)
