@@ -88,7 +88,7 @@ describe.each(testDialects)("the remaining aggregates' mappers on %s", (dialect)
       createdAt: now,
       updatedAt: now,
     };
-    await views.create(view);
+    await views.create(view, 50);
     expect(await db.get("SELECT * FROM saved_views WHERE id = 'v1'")).toEqual({
       id: "v1",
       project_id: "p1",
@@ -113,6 +113,62 @@ describe.each(testDialects)("the remaining aggregates' mappers on %s", (dialect)
     expect(await views.listOwnAndShared("p1", "u2")).toEqual([
       { ...view, name: "Shared", layout: "list", ownerUserId: null, position: 1, updatedAt: later },
     ]);
+  });
+
+  it("creates or moves a saved view only while its group holds fewer than the limit, counting in the write", async () => {
+    await db.exec("INSERT INTO users (id, email, name) VALUES ('u2', 'u2@example.com', 'Ugo')");
+    const views = createSavedViewRepository(db.env);
+    const view = (id: string, ownerUserId: string | null): SavedView => ({
+      id,
+      projectId: "p1",
+      ownerUserId,
+      name: id,
+      layout: "board",
+      state: { version: 1, params: {} },
+      position: 1,
+      createdByUserId: "u1",
+      createdAt: now,
+      updatedAt: now,
+    });
+    const count = async (owner: string | null) =>
+      Number(
+        (
+          await db.get(
+            owner === null
+              ? "SELECT COUNT(*) AS n FROM saved_views WHERE project_id = 'p1' AND owner_user_id IS NULL"
+              : "SELECT COUNT(*) AS n FROM saved_views WHERE project_id = 'p1' AND owner_user_id = ?",
+            ...(owner === null ? [] : [owner]),
+          )
+        )?.n,
+      );
+    // Each group has its own limit: u1's views, u2's, and the shared ones.
+    await expect(views.create(view("a1", "u1"), 2)).resolves.toBe(true);
+    const made = await Promise.all(["a2", "a3", "a4"].map((id) => views.create(view(id, "u1"), 2)));
+    expect(made.filter(Boolean)).toHaveLength(1);
+    expect(await count("u1")).toBe(2);
+    await expect(views.create(view("b1", "u2"), 2)).resolves.toBe(true);
+    await expect(views.create(view("s1", null), 2)).resolves.toBe(true);
+
+    // Sharing views at once: only as many as the shared group has room for.
+    const moved = await Promise.all(
+      ["a1", "b1"].map(async (id) => {
+        const { name, layout, state } = view(id, null);
+        return views.update(id, { name, layout, state, ownerUserId: null, position: 2, updatedAt: later }, 2);
+      }),
+    );
+    expect(moved.filter(Boolean)).toHaveLength(1);
+    expect(await count(null)).toBe(2);
+    // A change that does not move a view is not counted.
+    await expect(
+      views.update("s1", {
+        name: "Renamed",
+        layout: "list",
+        state: view("s1", null).state,
+        ownerUserId: null,
+        position: 1,
+        updatedAt: later,
+      }),
+    ).resolves.toBe(true);
   });
 
   it("writes a task template to its columns and reads it back with its category's name", async () => {

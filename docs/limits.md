@@ -90,9 +90,13 @@ chart heavy for everyone:
 A project that holds more from before these limits keeps them; only new ones are refused. A dependency that would
 close a loop (A waits for B, B for C, C for A) is refused with `400 dependency_cycle`.
 
-Statuses and templates are counted again by the write itself, atomically (as wiki pages are, below), so several made
-at the same moment never take a project past its limit. Saved views and dependencies are only checked before the
-write: several made at the same moment at the limit may still pass it by a few.
+Each of these is checked again by the write itself, atomically, so several made at the same moment never take a
+project past its limit. Statuses, templates and saved views (made, or moved between one's own and the shared ones)
+are counted in the same step as the insert or move (as wiki pages are, below). A dependency is written only if the
+project's dependencies have not changed since the use case checked the limit and the loop against them (the
+project's `dependency_version`); one that lost the race is checked again against the list that now holds the other,
+so two links added at once can never close a loop either. A request whose list keeps changing gives up after three
+tries with `409 conflict`.
 
 ## Generic webhooks
 

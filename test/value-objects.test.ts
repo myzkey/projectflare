@@ -312,7 +312,11 @@ describe("task dependencies", () => {
           findTaskProjectId: async () => "prj_a",
           listProjectDependencies: async () =>
             dependencies.map((item) => ({ ...item, createdAt: "2026-12-27T00:00:00.000Z" })),
-          createDependency: async (dependency: unknown) => void created.push(dependency),
+          dependencyVersion: async () => 0,
+          createDependency: async (dependency: unknown) => {
+            created.push(dependency);
+            return true;
+          },
         },
       } as unknown as Parameters<typeof createTaskDependencyUseCase>[1],
     };
@@ -349,8 +353,10 @@ describe("task dependencies", () => {
       status: 409,
       details: { limit: "dependenciesPerProject", max: 5_000 },
     });
-    // The same link again is not a new one.
-    await createTaskDependencyUseCase({ taskId: "t1", dependsOnTaskId: "u1" }, full.ports);
-    expect(full.created).toHaveLength(1);
+    // The same link again is not a new one: answered as made, with nothing to write.
+    await expect(
+      createTaskDependencyUseCase({ taskId: "t1", dependsOnTaskId: "u1" }, full.ports),
+    ).resolves.toMatchObject({ taskId: "t1", dependsOnTaskId: "u1" });
+    expect(full.created).toHaveLength(0);
   });
 });

@@ -24,7 +24,8 @@ function createPorts() {
     collaboration: {
       listProjectDependencies: vi.fn(async () => []),
       listTaskDependencies: vi.fn(async () => []),
-      createDependency: vi.fn(async () => undefined),
+      dependencyVersion: vi.fn(async () => 0),
+      createDependency: vi.fn(async () => true),
       findTaskProjectId: vi.fn(async (taskId: string) => (taskId.startsWith("foreign") ? "project_2" : "project_1")),
       listComments: vi.fn(async (_taskId, options) => comments.slice(0, options.limit)),
       createComment: vi.fn(async () => undefined),
@@ -65,5 +66,40 @@ describe("task dependency isolation", () => {
       createTaskDependencyUseCase({ taskId: "task_1", dependsOnTaskId: "foreign_task" }, ports),
     ).rejects.toEqual(new ApplicationError("dependency_must_be_in_same_project", 400));
     expect(ports.collaboration.createDependency).not.toHaveBeenCalled();
+  });
+});
+
+describe("dependencies checked against a list that changed meanwhile", () => {
+  it("writes a dependency only at the version its checks read, and checks again when it moved", async () => {
+    const ports = createPorts();
+    // Another request linked task_2 on task_1 between this one's read and its write.
+    const lists = [[], [{ taskId: "task_2", dependsOnTaskId: "task_1", createdAt: "x" }]];
+    let version = 4;
+    ports.collaboration.dependencyVersion = vi.fn(async () => version);
+    ports.collaboration.listProjectDependencies = vi.fn(async () => lists.shift() ?? []);
+    // The other request's write raised the version first: this one's is refused.
+    const first = vi.fn(async (_dependency: unknown, _guard?: { projectId: string; version: number }) => {
+      version = 5;
+      return false;
+    });
+    ports.collaboration.createDependency = first;
+
+    await expect(createTaskDependencyUseCase({ taskId: "task_1", dependsOnTaskId: "task_2" }, ports)).rejects.toEqual(
+      new ApplicationError("dependency_cycle", 400),
+    );
+    expect(first).toHaveBeenCalledTimes(1);
+    expect(first).toHaveBeenCalledWith(expect.objectContaining({ taskId: "task_1" }), {
+      projectId: "project_1",
+      version: 4,
+    });
+  });
+
+  it("gives up with 409 conflict when the list keeps moving", async () => {
+    const ports = createPorts();
+    ports.collaboration.createDependency = vi.fn(async () => false);
+    await expect(createTaskDependencyUseCase({ taskId: "task_1", dependsOnTaskId: "task_2" }, ports)).rejects.toEqual(
+      new ApplicationError("conflict", 409),
+    );
+    expect(ports.collaboration.createDependency).toHaveBeenCalledTimes(3);
   });
 });

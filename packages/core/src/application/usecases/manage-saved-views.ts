@@ -23,6 +23,13 @@ async function viewActorOf(access: ViewAccess, projectId: string): Promise<ViewA
 /** The most views one person keeps in a project, and the most the project shares. */
 export const maxSavedViewsPerGroup = 50;
 
+/** The answer when the group a view would go to (one's own: `owner`; shared: null) already holds the most. */
+const viewLimitReached = (owner: string | null) =>
+  new ApplicationError("saved_view_limit_reached", 409, {
+    limit: owner === null ? "sharedViewsPerProject" : "ownViewsPerProject",
+    max: maxSavedViewsPerGroup,
+  });
+
 export type SavedViewInput = { name?: unknown; layout?: unknown; state?: unknown; shared?: unknown };
 
 export function listSavedViewsUseCase(input: { projectId: string; actor: ViewAccess }, ports: SavedViewUseCasePorts) {
@@ -41,12 +48,7 @@ export async function createSavedViewUseCase(
   const group = (await ports.views.listOwnAndShared(input.projectId, actor.userId)).filter(
     (view) => view.ownerUserId === owner,
   );
-  if (group.length >= maxSavedViewsPerGroup) {
-    throw new ApplicationError("saved_view_limit_reached", 409, {
-      limit: shared ? "sharedViewsPerProject" : "ownViewsPerProject",
-      max: maxSavedViewsPerGroup,
-    });
-  }
+  if (group.length >= maxSavedViewsPerGroup) throw viewLimitReached(owner);
   const now = ports.clock.now();
   const view: SavedView = {
     id: ports.ids.create(),
@@ -60,7 +62,8 @@ export async function createSavedViewUseCase(
     createdAt: now,
     updatedAt: now,
   };
-  await ports.views.create(view);
+  // Views made at once can fill the group since it was counted above: the write counts again, atomically.
+  if (!(await ports.views.create(view, maxSavedViewsPerGroup))) throw viewLimitReached(owner);
   return view;
 }
 
@@ -82,12 +85,7 @@ export async function updateSavedViewUseCase(
     const group = (await ports.views.listOwnAndShared(input.projectId, actor.userId)).filter(
       (item) => item.ownerUserId === owner,
     );
-    if (group.length >= maxSavedViewsPerGroup) {
-      throw new ApplicationError("saved_view_limit_reached", 409, {
-        limit: owner === null ? "sharedViewsPerProject" : "ownViewsPerProject",
-        max: maxSavedViewsPerGroup,
-      });
-    }
+    if (group.length >= maxSavedViewsPerGroup) throw viewLimitReached(owner);
     position = group.length + 1;
   }
   const next: SavedView = {
@@ -99,7 +97,11 @@ export async function updateSavedViewUseCase(
     position,
     updatedAt: ports.clock.now(),
   };
-  await ports.views.update(view.id, next);
+  // A view moved to another group is counted again with the write, as a new one is.
+  const moved = owner !== view.ownerUserId;
+  if (!(await ports.views.update(view.id, next, moved ? maxSavedViewsPerGroup : undefined))) {
+    throw viewLimitReached(owner);
+  }
   return next;
 }
 

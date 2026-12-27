@@ -183,7 +183,8 @@ describe("task flows", () => {
       collaboration: {
         listProjectDependencies: async () => [],
         listTaskDependencies: async () => [],
-        createDependency: async () => undefined,
+        dependencyVersion: async () => 0,
+        createDependency: async () => true,
         findTaskProjectId: async () => "prj",
         listComments: async () => [],
         createComment: async () => undefined,

@@ -42,12 +42,27 @@ export async function createTaskDependencyUseCase(
     if (!dependsOnProjectId) throw new ApplicationError("task_not_found", 404);
     if (projectId !== dependsOnProjectId) throw new ApplicationError("dependency_must_be_in_same_project", 400);
   }
-  if (projectId) {
+  const dependency: TaskDependency = {
+    taskId: input.taskId,
+    dependsOnTaskId,
+    createdAt: ports.clock.now(),
+  };
+  if (!projectId) {
+    await ports.collaboration.createDependency(dependency);
+    return dependency;
+  }
+
+  // The checks are made against the project's dependencies as of a version, and the dependency is written only if
+  // it is still that one: two links checked at once (A on B, B on A) cannot both be written. The one that loses
+  // checks again against the list that now holds the other.
+  for (let attempt = 1; ; attempt++) {
+    const version = await ports.collaboration.dependencyVersion(projectId);
     const dependencies = await ports.collaboration.listProjectDependencies(projectId);
     const exists = dependencies.some(
       (item) => item.taskId === input.taskId && item.dependsOnTaskId === dependsOnTaskId,
     );
-    if (!exists && dependencies.length >= maxDependenciesPerProject) {
+    if (exists) return dependency;
+    if (dependencies.length >= maxDependenciesPerProject) {
       throw new ApplicationError("dependency_limit_reached", 409, {
         limit: "dependenciesPerProject",
         max: maxDependenciesPerProject,
@@ -56,17 +71,13 @@ export async function createTaskDependencyUseCase(
     if (dependsOnTask(dependencies, dependsOnTaskId, input.taskId)) {
       throw new ApplicationError("dependency_cycle", 400);
     }
+    if (await ports.collaboration.createDependency(dependency, { projectId, version })) return dependency;
+    if (attempt >= dependencyWriteAttempts) throw new ApplicationError("conflict", 409);
   }
-
-  const dependency: TaskDependency = {
-    taskId: input.taskId,
-    dependsOnTaskId,
-    createdAt: ports.clock.now(),
-  };
-
-  await ports.collaboration.createDependency(dependency);
-  return dependency;
 }
+
+/** How many times a dependency whose project's list changed while it was checked is checked again. */
+const dependencyWriteAttempts = 3;
 
 /** Whether `from` already depends on `target`, directly or through other tasks: a link back would close a loop. */
 function dependsOnTask(dependencies: TaskDependency[], from: string, target: string): boolean {

@@ -286,6 +286,7 @@ export type ProjectsTable = {
   icon: string | null;
   color: string | null;
   task_tree_version: Generated<number>;
+  dependency_version: Generated<number>;
 };
 
 export type QueueFailuresTable = {
@@ -846,6 +847,7 @@ export const tableColumns = {
     "icon",
     "color",
     "task_tree_version",
+    "dependency_version",
   ],
   queue_failures: [
     "message_id",
@@ -1051,6 +1053,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0038_name_keys.sql",
-  postgres: "0030_name_keys.sql",
+  sqlite: "0039_dependency_versions.sql",
+  postgres: "0031_dependency_versions.sql",
 } as const;
