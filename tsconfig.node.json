@@ -8,6 +8,8 @@
     "test/**/*.ts",
     "test/**/*.tsx",
     "e2e/**/*.ts",
+    ".storybook/**/*.ts",
+    ".storybook/**/*.tsx",
     "scripts/**/*.ts",
     "vite.config.ts",
     "vitest.config.ts",

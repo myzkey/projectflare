@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "pnpm build && wrangler dev --var AUTH_MODE:development",
     "dev:ui": "vite --host 127.0.0.1",
+    "storybook": "storybook dev --port 6006 --host 127.0.0.1 --no-open",
+    "storybook:build": "storybook build --output-dir storybook-static",
     "build": "vite build",
     "deploy": "node scripts/cloudflare/deploy.ts deploy",
     "deploy:cloudflare": "node scripts/cloudflare/deploy.ts deploy",
@@ -56,6 +58,7 @@
     "@commitlint/config-conventional": "^21.3.0",
     "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.65.2",
+    "@storybook/react-vite": "11.1.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.11",
@@ -66,9 +69,11 @@
     "husky": "^9.1.7",
     "jsdom": "^31.0.1",
     "knip": "6.58.0",
+    "msw": "3.0.13",
     "oxc-parser": "^0.164.0",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
+    "storybook": "11.1.0",
     "tailwindcss": "^4.3.5",
     "typescript": "7.0.2",
     "vite": "^8.4.1",
@@ -91,5 +96,10 @@
         "description": "The Queue for incoming webhooks, notifications and automation rules."
       }
     }
+  },
+  "msw": {
+    "workerDirectory": [
+      ".storybook/public"
+    ]
   }
 }
