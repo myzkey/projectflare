@@ -1,5 +1,5 @@
 import { ApplicationError } from "./errors";
-import type { Task, TaskStatusDefinition } from "./task";
+import { isOpenTaskIn, type Task, type TaskStatusDefinition } from "./task";
 import { type MetricsTask, projectFlowMetrics, type StatusChange } from "./task-metrics";
 
 /** The longest period a report covers: a year, and a day more for a leap year or a clock change. */
@@ -74,7 +74,6 @@ export function buildProjectReport(input: {
   const from = Date.parse(input.from);
   const to = Date.parse(input.to);
   const done = new Set(input.statuses.filter((status) => Boolean(status.is_done)).map((status) => status.id));
-  const archived = new Set(input.statuses.filter((status) => Boolean(status.is_archived)).map((status) => status.id));
   // The first change after the period says what a task's status was at its end; otherwise it is the current one.
   const statusAtEnd = new Map<string, string>();
   for (const change of [...input.laterChanges].sort((a, b) => b.at.localeCompare(a.at))) {
@@ -135,7 +134,7 @@ export function buildProjectReport(input: {
       .sort((a, b) => b.count - a.count || a.status.localeCompare(b.status)),
     open_with_due_date: existing
       .map(report)
-      .filter((task) => task.due_on && !done.has(task.status) && !archived.has(task.status))
+      .filter((task) => task.due_on && isOpenTaskIn(task, input.statuses))
       .sort((a, b) => (a.due_on as string).localeCompare(b.due_on as string)),
     flow: {
       completed_count: flow.completedCount,

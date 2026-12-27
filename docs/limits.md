@@ -293,7 +293,7 @@ which may wait on webhooks when there is no queue.
 | `perPass`    | 5,000        | 100              |
 | `perProject` | 1,000        | 20               |
 
-- Each open overdue task is sent once for its due date: `automation_overdue_checks` (migrations 0036 / PostgreSQL 0028) records the due date and the task's `updated_at` it was sent for. It is sent again only when its due date
+- Each open overdue task (open: core `isOpenTask`, docs/architecture.md "Open Tasks") is sent once for its due date: `automation_overdue_checks` (migrations 0036 / PostgreSQL 0028) records the due date and the task's `updated_at` it was sent for. It is sent again only when its due date
   or the task changes, or when an overdue rule of its project is saved (made, turned on or edited). Each rule's run
   for (task, due date) still happens at most once.
 - In a pass, projects take turns as for recurrences; what a pass does not reach is sent in the next one.

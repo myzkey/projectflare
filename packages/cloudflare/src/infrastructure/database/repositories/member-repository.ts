@@ -11,6 +11,7 @@ import type {
 } from "@projectflare/core/ports/members";
 import type { Kysely } from "kysely";
 import { type Database, database, hasDatabase, sqlNow } from "../database";
+import { openTaskCondition } from "../open-task";
 import { createLimitPorts } from "./instance-settings-repository";
 import type { Env } from "../../cloudflare/env";
 import { createInvitationMailer } from "../../cloudflare/mail/invitation-mailer";
@@ -192,13 +193,14 @@ export function createD1MemberRepository(env: Env): MemberRepository {
           "pm.role",
           eb
             .selectFrom("tasks as t")
-            .innerJoin("task_statuses as s", (join) =>
+            .leftJoin("task_statuses as s", (join) =>
               join.onRef("s.project_id", "=", "t.project_id").onRef("s.id", "=", "t.status"),
             )
             .select((count) => count.fn.countAll().as("count"))
             .whereRef("t.project_id", "=", "p.id")
             .where("t.assignee_user_id", "=", userId)
-            .where("s.is_done", "=", 0)
+            // Open as core `isOpenTask` says.
+            .where(openTaskCondition)
             .as("open_task_count"),
         ])
         .where("p.workspace_id", "=", workspaceId)

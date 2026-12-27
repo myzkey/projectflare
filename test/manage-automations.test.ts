@@ -250,12 +250,18 @@ describe("overdue scan", () => {
   });
 
   it("takes candidates by the criteria", () => {
-    const open = { due_on: "2026-01-04", updated_at: "u1", is_done: false, is_archived: false };
+    const open = { due_on: "2026-01-04", updated_at: "u1", status: { is_done: false, is_archived: false } };
     expect(isOverdueCandidate(open, null, "2026-01-05")).toBe(true);
     expect(isOverdueCandidate({ ...open, due_on: "2026-01-05" }, null, "2026-01-05")).toBe(false);
     expect(isOverdueCandidate({ ...open, due_on: null }, null, "2026-01-05")).toBe(false);
-    expect(isOverdueCandidate({ ...open, is_done: true }, null, "2026-01-05")).toBe(false);
-    expect(isOverdueCandidate({ ...open, is_archived: true }, null, "2026-01-05")).toBe(false);
+    expect(isOverdueCandidate({ ...open, status: { is_done: true, is_archived: false } }, null, "2026-01-05")).toBe(
+      false,
+    );
+    expect(isOverdueCandidate({ ...open, status: { is_done: false, is_archived: true } }, null, "2026-01-05")).toBe(
+      false,
+    );
+    // A status that is no longer defined: the task is open.
+    expect(isOverdueCandidate({ ...open, status: null }, null, "2026-01-05")).toBe(true);
     const sent = { due_on: "2026-01-04", task_updated_at: "u1" };
     expect(isOverdueCandidate(open, sent, "2026-01-05")).toBe(false);
     expect(isOverdueCandidate({ ...open, updated_at: "u2" }, sent, "2026-01-05")).toBe(true);

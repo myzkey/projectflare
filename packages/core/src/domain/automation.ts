@@ -1,7 +1,7 @@
 import { ApplicationError } from "./errors";
 import { notificationLimits } from "./notification";
 import { checkOutboundUrl, maskedUrl } from "./outbound-url";
-import { type Task, taskPriorities } from "./task";
+import { isOpenTask, type Task, type TaskStatusFlags, taskPriorities } from "./task";
 import type { TaskEvent } from "./task-history";
 import { invalid, parseBoolean, parseEnum, parseId, parseInteger, parseName, parseText } from "./values";
 
@@ -86,7 +86,8 @@ export type OverdueScan = { today: string; perPass: number; perProject: number }
  * Which tasks the overdue scan takes, and in what order: the specification the repository's query implements
  * (`isOverdueCandidate` and `overdueInTurns` say the same for a list in memory).
  * - only projects with an enabled rule whose trigger is `trigger`;
- * - tasks with a due date before today, whose status is neither done nor archived;
+ * - open tasks (`isOpenTask` in domain/task: a status neither done nor archived, or no longer defined) with a due
+ *   date before today;
  * - not sent yet for their due date and last change (a record with the same `due_on` and `updated_at`);
  * - at most `perProject` of each project and `perPass` in all, taken in turns: every project's first (by due date,
  *   then id), then every project's second, and so on, so one project with many cannot hold up the others.
@@ -107,13 +108,16 @@ export function overdueScanFor(
   return { today: now.toISOString().slice(0, 10), perPass: taken.perPass, perProject: taken.perProject };
 }
 
-/** Whether a task is one the scan takes (`overdueTaskCriteria`), given its status and its record, if any. */
+/**
+ * Whether a task is one the scan takes (`overdueTaskCriteria`), given its status (null: no longer defined) and its
+ * record, if any.
+ */
 export function isOverdueCandidate(
-  task: { due_on: string | null; updated_at: string; is_done: boolean; is_archived: boolean },
+  task: { due_on: string | null; updated_at: string; status: TaskStatusFlags | null },
   checked: { due_on: string; task_updated_at: string } | null,
   today: string,
 ): boolean {
-  if (task.due_on === null || task.due_on >= today || task.is_done || task.is_archived) return false;
+  if (task.due_on === null || task.due_on >= today || !isOpenTask(task.status)) return false;
   return !(checked && checked.due_on === task.due_on && checked.task_updated_at === task.updated_at);
 }
 

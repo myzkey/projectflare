@@ -13,6 +13,7 @@ import type {
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase, sqlList, sqlRowChunks, sqlTimestamp } from "../database";
+import { openTaskCondition } from "../open-task";
 import type { Env } from "../../cloudflare/env";
 
 type RuleRow = {
@@ -426,7 +427,7 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
       if (!projectIds.length) return [];
       const ranked = db()
         .selectFrom("tasks as t")
-        .innerJoin("task_statuses as s", (join) =>
+        .leftJoin("task_statuses as s", (join) =>
           join.onRef("s.project_id", "=", "t.project_id").onRef("s.id", "=", "t.status"),
         )
         .select([
@@ -438,8 +439,8 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
         ])
         .where("t.due_on", "is not", null)
         .where("t.due_on", "<", today)
-        .where("s.is_done", "=", 0)
-        .where("s.is_archived", "=", 0)
+        // Open as core `isOpenTask` says: a status that is no longer defined counts as open.
+        .where(openTaskCondition)
         .where("t.project_id", "in", sqlList(database(env).dialect, projectIds))
         .where(({ not, exists, selectFrom }) =>
           not(
