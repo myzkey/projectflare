@@ -18,7 +18,10 @@ export type Task = {
   id: string;
   project_id: string;
   title: string;
+  /** Null in a project's task list (see description_excerpt): only a task read on its own carries it. */
   description: string | null;
+  /** In a project's task list: the start of the description (taskDescriptionExcerptLength characters), or null. */
+  description_excerpt?: string | null;
   status: TaskStatus;
   status_name?: string | null;
   status_color?: string | null;

@@ -17,6 +17,20 @@ export const taskTextLimits = {
   backlogIssueUrl: 2_000,
 } as const;
 
+/**
+ * The most tasks a project holds (every way of making one: REST, MCP, webhooks, GitHub, imports, recurrences). It
+ * bounds what one project's list, board and report load; a project's list returns at most this many.
+ */
+export const maxTasksPerProject = 10_000;
+
+/** How much of a description a list carries (`description_excerpt`); the whole one comes with the task itself. */
+export const taskDescriptionExcerptLength = 200;
+
+/** The answer when a project already holds `maxTasksPerProject` tasks: 409, the same for every way in. */
+export function taskLimitReached() {
+  return new ApplicationError("limit_reached", 409, { limit: "tasksPerProject", max: maxTasksPerProject });
+}
+
 const priorities = ["low", "medium", "high", "urgent"];
 
 /** The values of a task a caller sends (REST, MCP, a webhook), as they come: checked before they are used. */

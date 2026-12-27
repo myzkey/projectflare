@@ -6,8 +6,11 @@ import { useAppTranslation } from "@/shared/i18n";
 /** How much of the description the card shows, in characters. */
 const excerptLength = 160;
 
-/** The description as plain text (Markdown marks left out), cut to a short excerpt. */
-function excerptOf(markdown: string | null | undefined): string {
+/** The most of a description a task list carries (see `description_excerpt`): one this long was cut. */
+const listedExcerptLength = 200;
+
+/** The description as plain text (Markdown marks left out), cut to a short excerpt; `cut`: it already was. */
+function excerptOf(markdown: string | null | undefined, cut = false): string {
   const text = (markdown ?? "")
     .replace(/```[\s\S]*?```/g, " ")
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
@@ -15,7 +18,7 @@ function excerptOf(markdown: string | null | undefined): string {
     .replace(/^[\s>#*-]+|[*_`~]/gm, "")
     .replace(/\s+/g, " ")
     .trim();
-  return text.length > excerptLength ? `${text.slice(0, excerptLength)}…` : text;
+  return text.length > excerptLength ? `${text.slice(0, excerptLength)}…` : cut && text ? `${text}…` : text;
 }
 
 /** A task at a glance, for the card shown while the pointer rests on its title in the list. */
@@ -25,7 +28,12 @@ export function TaskHoverDetails(props: { projectId: string | null; task: Task }
   const { task } = props;
   const statusLabel = useStatusLabel();
   const status = useTaskStatuses(props.projectId).find((candidate) => candidate.id === task.status);
-  const description = excerptOf(task.description);
+  // The list carries the start of each description only.
+  const excerpt = task.description_excerpt ?? null;
+  const description =
+    task.description !== null
+      ? excerptOf(task.description)
+      : excerptOf(excerpt, (excerpt?.length ?? 0) >= listedExcerptLength);
   const items = [
     { label: t("field.status"), value: status ? statusLabel(status) : (task.status_name ?? task.status) },
     { label: t("field.assignee"), value: task.assignee_name || "—" },

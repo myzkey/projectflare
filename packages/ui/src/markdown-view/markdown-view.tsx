@@ -60,6 +60,19 @@ function textOf(node: HastNode | undefined): string {
 }
 
 /**
+ * Images open larger when clicked. Images from other sites (anyone's, e.g. in an issue synced from GitHub) load only
+ * when the viewer asks, so their site cannot see who viewed them; the app's own (attachments) load at once. Defined
+ * once, not per render: a new component on each render would mount the image again whenever the view re-renders,
+ * closing an image opened larger.
+ */
+const markdownImage: Components["img"] = ({ src, alt }) =>
+  typeof src !== "string" ? null : isSameOriginUrl(src) ? (
+    <ZoomableImage src={src} alt={alt ?? ""} />
+  ) : (
+    <ExternalImage src={src} alt={alt ?? ""} />
+  );
+
+/**
  * Renders Markdown (with GitHub tables, task lists and strikethrough) as read-only text.
  * Raw HTML in the source is not rendered.
  */
@@ -90,14 +103,7 @@ export function MarkdownView({ markdown, size = "sm", onHeadings }: MarkdownView
       );
     };
   const components: Components = {
-    // Images open larger when clicked. Images from other sites (anyone's, e.g. in an issue synced from GitHub) load
-    // only when the viewer asks, so their site cannot see who viewed them; the app's own (attachments) load at once.
-    img: ({ src, alt }) =>
-      typeof src !== "string" ? null : isSameOriginUrl(src) ? (
-        <ZoomableImage src={src} alt={alt ?? ""} />
-      ) : (
-        <ExternalImage src={src} alt={alt ?? ""} />
-      ),
+    img: markdownImage,
     ...(onHeadings ? { h1: heading(1), h2: heading(2), h3: heading(3) } : {}),
   };
 

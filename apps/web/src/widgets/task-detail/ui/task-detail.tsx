@@ -40,7 +40,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments, useUploadAttachments } from "@/entities/attachment";
 import { usePermissions } from "@/entities/project";
-import { flattenTasks, taskNs, useTasks } from "@/entities/task";
+import { flattenTasks, taskNs, useTasks, useTaskWithDescription } from "@/entities/task";
 import { CommentForm, useDropIntoComment } from "@/features/add-comment";
 import { manageTaskTemplatesNs, TaskTemplateDialog } from "@/features/manage-task-templates";
 import type { Task } from "@/shared/api";
@@ -131,7 +131,17 @@ function TaskTitle({ task, size, onOpenTask }: { task: Task; size?: "md" | "lg";
 }
 
 /** The body of a task in the panel: title, its properties, then its sections and activity, each between rules. */
-function TaskBody({ task, onOpenTask, onEdit }: { task: Task; onOpenTask(id: string): void; onEdit(): void }) {
+function TaskBody({
+  task,
+  onOpenTask,
+  onEdit,
+  descriptionPending,
+}: {
+  task: Task;
+  onOpenTask(id: string): void;
+  onEdit(): void;
+  descriptionPending: boolean;
+}) {
   return (
     <>
       <Stack gap="sm">
@@ -141,7 +151,7 @@ function TaskBody({ task, onOpenTask, onEdit }: { task: Task; onOpenTask(id: str
         </Stack>
       </Stack>
       <Stack gap="none">
-        <TaskSections task={task} onOpenTask={onOpenTask} onEdit={onEdit} />
+        <TaskSections task={task} onOpenTask={onOpenTask} onEdit={onEdit} descriptionPending={descriptionPending} />
         <TaskActivity task={task} />
       </Stack>
     </>
@@ -158,12 +168,15 @@ function TaskSections({
   onOpenTask,
   onEdit,
   descriptionLine = false,
+  descriptionPending = false,
 }: {
   task: Task;
   onOpenTask(id: string): void;
   onEdit(): void;
   /** The page asks for a description in a line of its own under the title; the "+" line leaves it out then. */
   descriptionLine?: boolean;
+  /** The task's description is still being read (the list has only its start). */
+  descriptionPending?: boolean;
 }) {
   const { t } = useAppTranslation(taskDetailNs);
   const { t: taskT } = useAppTranslation(taskNs);
@@ -175,12 +188,15 @@ function TaskSections({
   const [addingSubtask, setAddingSubtask] = useState(false);
   const [editingDependencies, setEditingDependencies] = useState(false);
   const description = task.description?.trim();
+  const loadingDescription = awaitsDescription(task, descriptionPending);
   const hasSubtasks = tasks.some((candidate) => candidate.parent_task_id === task.id);
   const hasLink = Boolean(task.github_issue_url);
 
   const empty = canEdit
     ? [
-        !description && !descriptionLine && { key: "description", label: t("addDescription"), onClick: onEdit },
+        !description &&
+          !loadingDescription &&
+          !descriptionLine && { key: "description", label: t("addDescription"), onClick: onEdit },
         !hasSubtasks &&
           !addingSubtask &&
           canHaveSubtasks(task, tasks) && {
@@ -200,10 +216,16 @@ function TaskSections({
 
   return (
     <>
-      {description && (
+      {description ? (
         <Section ruled={true} title={taskT("field.description")}>
           <MarkdownView markdown={description} />
         </Section>
+      ) : (
+        loadingDescription && (
+          <Section ruled={true} title={taskT("field.description")}>
+            <SkeletonLines count={3} />
+          </Section>
+        )
       )}
       {attachments.length > 0 && (
         <Section ruled={true} title={t("attachments")} note={String(attachments.length)}>
@@ -247,9 +269,9 @@ function TaskSections({
   );
 }
 
-function useTask(projectId: string | null, taskId: string | null) {
-  const { tasks, isPending } = useTasks(projectId);
-  return { task: tasks.find((candidate) => candidate.id === taskId) ?? null, isPending };
+/** Whether the task has a description that is still being read: the list's start of it says there is one. */
+function awaitsDescription(task: Task, descriptionPending: boolean) {
+  return descriptionPending && !task.description && Boolean(task.description_excerpt?.trim());
 }
 
 /**
@@ -260,7 +282,7 @@ function useTask(projectId: string | null, taskId: string | null) {
 export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
   const { t } = useAppTranslation(taskDetailNs);
   const { t: commonT } = useAppTranslation(commonNs);
-  const { task, isPending } = useTask(props.projectId, props.taskId);
+  const { task, isPending, descriptionPending } = useTaskWithDescription(props.projectId, props.taskId);
   const { tasks } = useTasks(props.projectId);
   const { canEdit } = usePermissions(props.projectId);
   // The order of the task list as it opens: each task followed by its subtasks.
@@ -303,14 +325,22 @@ export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
       lead={
         <Stack gap="xs">
           <TaskTitle task={task} size="lg" onOpenTask={props.onOpenTask} />
-          {canEdit && !description && <AddLineButton onClick={props.onEdit}>{t("addDescriptionLine")}</AddLineButton>}
+          {canEdit && !description && !awaitsDescription(task, descriptionPending) && (
+            <AddLineButton onClick={props.onEdit}>{t("addDescriptionLine")}</AddLineButton>
+          )}
         </Stack>
       }
       aside={<TaskProperties task={task} layout="page" />}
       // The comment box stays at the bottom of the screen, as in the panel.
       footer={canEdit ? <CommentForm task={task} /> : undefined}
     >
-      <TaskSections task={task} onOpenTask={props.onOpenTask} onEdit={props.onEdit} descriptionLine={true} />
+      <TaskSections
+        task={task}
+        onOpenTask={props.onOpenTask}
+        onEdit={props.onEdit}
+        descriptionLine={true}
+        descriptionPending={descriptionPending}
+      />
       <TaskActivity task={task} />
     </DetailSurface>
   );
@@ -471,7 +501,7 @@ export function TaskDetailPanel(
 ): ReactNode {
   const { t } = useAppTranslation(taskDetailNs);
   const { t: commonT } = useAppTranslation(commonNs);
-  const { task } = useTask(props.projectId, props.taskId);
+  const { task, descriptionPending } = useTaskWithDescription(props.projectId, props.taskId);
   const { tasks } = useTasks(props.projectId);
   const { canEdit } = usePermissions(props.projectId);
   // How the task now shown relates to the one before: one inside it (a subtask) comes in from the end, one it is
@@ -518,7 +548,12 @@ export function TaskDetailPanel(
       }
       footer={canEdit ? <CommentForm task={task} /> : undefined}
     >
-      <TaskBody task={task} onOpenTask={props.onOpenTask} onEdit={props.onEdit} />
+      <TaskBody
+        task={task}
+        onOpenTask={props.onOpenTask}
+        onEdit={props.onEdit}
+        descriptionPending={descriptionPending}
+      />
     </SidePanel>
   );
 }

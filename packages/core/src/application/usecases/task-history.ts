@@ -2,10 +2,10 @@ import { type AutomationRule, validateAutomationRule } from "../../domain/automa
 import { ApplicationError } from "../../domain/errors";
 import { buildProjectReport, checkReportPeriod, type ProjectReport } from "../../domain/project-report";
 import type { Task, TaskStatusDefinition } from "../../domain/task";
-import { projectFlowMetrics } from "../../domain/task-metrics";
+import { maxStatusChanges, projectFlowMetrics, type StatusChange } from "../../domain/task-metrics";
 import { mergeTaskTimeline, type TaskTimelineItem } from "../../domain/task-timeline";
 import type { TaskCollaborationRepository } from "../../ports/task-collaboration";
-import type { AutomationRuleRepository, TaskHistoryRepository } from "../../ports/task-history";
+import type { AutomationRuleRepository, StatusChangeBound, TaskHistoryRepository } from "../../ports/task-history";
 
 const maxMetricsDays = 365;
 
@@ -24,12 +24,26 @@ export async function projectMetricsUseCase(
 ) {
   const days = Math.min(Math.max(Math.trunc(Number(input.days) || 30), 1), maxMetricsDays);
   const since = new Date(Date.parse(input.now) - days * 86_400_000).toISOString();
-  const [tasks, changes, statuses] = await Promise.all([
+  const [tasks, read, statuses] = await Promise.all([
     history.listMetricsTasks(input.projectId, since),
-    history.listStatusChanges(input.projectId, since),
+    history.listStatusChanges(input.projectId, { since }, newest),
     history.listStatuses(input.projectId),
   ]);
-  return { days, since, ...projectFlowMetrics(tasks, changes, statuses, input.now) };
+  const { changes, truncated } = bounded(read, "newest");
+  return { days, since, truncated, ...projectFlowMetrics(tasks, changes, statuses, input.now) };
+}
+
+// One more than is used, to tell whether there were more.
+const newest: StatusChangeBound = { limit: maxStatusChanges + 1, keep: "newest" };
+const oldest: StatusChangeBound = { limit: maxStatusChanges + 1, keep: "oldest" };
+
+/** At most `maxStatusChanges` of what was read (oldest first), the newest or the oldest, and whether some were left. */
+function bounded(read: StatusChange[], keep: StatusChangeBound["keep"]) {
+  if (read.length <= maxStatusChanges) return { changes: read, truncated: false };
+  return {
+    changes: keep === "newest" ? read.slice(read.length - maxStatusChanges) : read.slice(0, maxStatusChanges),
+    truncated: true,
+  };
 }
 
 /**
@@ -47,13 +61,24 @@ export async function projectReportUseCase(
   },
 ): Promise<ProjectReport> {
   const period = checkReportPeriod(input.from, input.to);
-  const [tasks, changes, laterChanges, statuses] = await Promise.all([
+  const [tasks, inPeriod, later, statuses] = await Promise.all([
     ports.tasks.listByProjectId(input.projectId),
-    ports.history.listStatusChanges(input.projectId, period.from, period.to),
-    ports.history.listStatusChanges(input.projectId, period.to),
+    ports.history.listStatusChanges(input.projectId, { since: period.from, until: period.to }, newest),
+    // Only the first change of each task after the period matters: the oldest ones.
+    ports.history.listStatusChanges(input.projectId, { since: period.to }, oldest),
     ports.tasks.listStatuses(input.projectId),
   ]);
-  return buildProjectReport({ ...period, now: input.now, tasks, changes, laterChanges, statuses });
+  const changes = bounded(inPeriod, "newest");
+  const laterChanges = bounded(later, "oldest");
+  return buildProjectReport({
+    ...period,
+    now: input.now,
+    tasks,
+    changes: changes.changes,
+    laterChanges: laterChanges.changes,
+    statuses,
+    truncated: changes.truncated || laterChanges.truncated,
+  });
 }
 
 /** Rules may only point at this project's statuses and members. */

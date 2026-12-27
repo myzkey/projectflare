@@ -126,6 +126,7 @@ const responses: Record<string, unknown> = {
 };
 
 let overrides: Record<string, unknown> = {};
+let fullDescriptions: Record<string, { description: string }> = {};
 
 function requests(method: string, path: string) {
   return vi
@@ -157,7 +158,11 @@ describe("task list, board and detail panel", () => {
             headers: { "content-type": "application/json" },
           });
         }
-        const body = overrides[url] ?? responses[url];
+        // One task on its own: the list's, with its whole description (the list has only its start).
+        const own = /^\/api\/tasks\/([^/]+)$/.exec(url);
+        const listed = own && !overrides[url] && tasks.find((candidate) => candidate.id === own[1]);
+        const body =
+          overrides[url] ?? responses[url] ?? (listed ? { ...listed, ...fullDescriptions[listed.id] } : null);
         if (!body) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
         return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
       }),
@@ -166,6 +171,7 @@ describe("task list, board and detail panel", () => {
 
   afterEach(() => {
     overrides = {};
+    fullDescriptions = {};
     cleanup();
     window.history.replaceState(null, "", "/");
     vi.unstubAllGlobals();
@@ -661,6 +667,24 @@ describe("task list, board and detail panel", () => {
     fireEvent.click(within(panel).getByRole("button", { name: "Subtask" }));
     const subtasks = within(panel).getByRole("region", { name: "Subtasks" });
     expect(within(subtasks).getByRole("textbox", { name: "Subtask title" })).toBeTruthy();
+  });
+
+  it("reads a task's description on its own: the list carries only its start", async () => {
+    const long = `Spec **first**. ${"More words. ".repeat(40)}The end.`;
+    overrides = {
+      "/api/projects/prj_1/tasks": tasks.map((item) =>
+        item.id === "tsk_4" ? { ...item, description: null, description_excerpt: long.slice(0, 200) } : item,
+      ),
+    };
+    fullDescriptions = { tsk_4: { description: long } };
+    window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_4");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Write docs" });
+    expect(await within(panel).findByText(/The end\./)).toBeTruthy();
+    expect(requests("GET", "/api/tasks/tsk_4")).toHaveLength(1);
+    // The list's start of it says there is one: no button offers to add a description.
+    expect(within(panel).queryByRole("button", { name: "Description" })).toBeNull();
   });
 
   it("shows viewers the task without controls that change it", async () => {

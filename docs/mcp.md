@@ -35,7 +35,8 @@ A token acts as the person who created it and never has more than that person's 
 | Tool                                                              | Access | Same rule as REST route                      |
 | ----------------------------------------------------------------- | ------ | -------------------------------------------- |
 | `projectflare.projects.list`, `projectflare.projects.get`         | read   | `GET /api/projects[/:id]`                    |
-| `projectflare.tasks.list` (search), `projectflare.tasks.get`      | read   | `GET /api/projects/:id/tasks`                |
+| `projectflare.tasks.list` (search)                                | read   | `GET /api/projects/:id/tasks`                |
+| `projectflare.tasks.get`                                          | read   | `GET /api/tasks/:id`                         |
 | `projectflare.tasks.create`                                       | write  | `POST /api/projects/:id/tasks`               |
 | `projectflare.tasks.update`, `.set_status`, `.assign`, `.set_due` | write  | `PATCH /api/tasks/:id`                       |
 | `projectflare.comments.list`, `projectflare.comments.create`      | r / w  | `/api/tasks/:id/comments`                    |

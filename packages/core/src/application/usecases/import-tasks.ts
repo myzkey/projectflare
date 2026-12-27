@@ -14,7 +14,7 @@ import {
   type TaskImportRow,
   type TaskImportRowResult,
 } from "../../domain/task-import";
-import { taskTextLimits } from "../../domain/task-input";
+import { maxTasksPerProject, taskLimitReached, taskTextLimits } from "../../domain/task-input";
 import type { TaskImportPorts } from "../../ports/task-import";
 import { listTaskStatusesUseCase } from "./manage-tasks";
 
@@ -224,6 +224,9 @@ export async function importTasksUseCase(
       },
     };
   });
+
+  // Past the project's task limit the whole request is refused, dry run included, before anything is made.
+  if (existing.length + checked.filter((item) => item.values).length > maxTasksPerProject) throw taskLimitReached();
 
   const response: TaskImportResponse = {
     rows: checked.map((item) => item.result),

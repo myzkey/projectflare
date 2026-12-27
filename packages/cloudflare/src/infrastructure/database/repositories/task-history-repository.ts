@@ -1,5 +1,6 @@
 import type { TaskEvent } from "@projectflare/core/domain/task-history";
 import type { AutomationRuleRepository, TaskHistoryRepository } from "@projectflare/core/ports/task-history";
+import { maxTasksPerProject } from "@projectflare/core/domain/task-input";
 import { sql as sqlQuery } from "kysely";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
@@ -63,7 +64,7 @@ export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
         new_value: parse(new_value_json),
       }));
     },
-    async listStatusChanges(projectId, since, until) {
+    async listStatusChanges(projectId, { since, until }, bound) {
       let query = db()
         .selectFrom("task_events")
         .select(["task_id", "old_value_json", "new_value_json", "occurred_at as at"])
@@ -71,7 +72,9 @@ export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
         .where("field", "=", "status")
         .where("occurred_at", ">=", since);
       if (until) query = query.where("occurred_at", "<", until);
-      const results = await query.orderBy("occurred_at").orderBy("id").execute();
+      const direction = bound.keep === "newest" ? "desc" : "asc";
+      const read = await query.orderBy("occurred_at", direction).orderBy("id", direction).limit(bound.limit).execute();
+      const results = bound.keep === "newest" ? read.reverse() : read;
       return results.map((row) => ({
         task_id: row.task_id,
         from: jsonScalar(row.old_value_json) as string | null,
@@ -102,6 +105,7 @@ export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
             ),
           ]),
         )
+        .limit(maxTasksPerProject)
         .execute();
       // Rows written by CURRENT_TIMESTAMP have no zone: they are UTC.
       return results.map((task) => ({ ...task, created_at: utc(task.created_at) }));

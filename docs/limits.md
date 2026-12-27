@@ -11,6 +11,8 @@ offering (its control plane), outside this repository.
 | Request body                             | 4 MiB; 33 MiB for attachment uploads; 2 MiB for webhooks                               | ProjectFlare (`request-limits.ts`), always                              |
 | One attachment                           | 8 MiB for images, 32 MiB for videos; only checked types                                | ProjectFlare (`domain/attachment.ts`), always                           |
 | Task text                                | title 500, description 100,000 characters                                              | ProjectFlare (`domain/task-input.ts`), always                           |
+| Tasks in a project, task lists           | **task lists** below (409 `limit_reached`, `tasksPerProject`)                          | ProjectFlare (`domain/task-input.ts`), always                           |
+| Flow metrics and reports                 | 50,000 status changes a request (**task lists** below)                                 | ProjectFlare (`domain/task-metrics.ts`), always                         |
 | Task fields another system sends         | `source` 100, `externalUrl` / GitHub / Backlog issue URL 2,000 characters              | ProjectFlare (`domain/task-input.ts`), always                           |
 | Task tags                                | 50 characters a tag (400 `value_too_long`, `field`: `tags`); a task keeps the first 12 | ProjectFlare (`domain/task.ts`), always                                 |
 | Category / milestone names               | 60 / 120 characters, also when a task or an import makes one by name                   | ProjectFlare (`domain/task-category.ts`, `domain/milestone.ts`), always |
@@ -87,6 +89,32 @@ only its newest revisions:
   revision's body is read with `GET /api/wiki/:pageId/revisions/:revisionId`.
 - Creating, moving and re-parenting a page read only the project's page ids, parents and places, never the bodies.
 - The number of pages per project is not limited.
+
+## Task lists
+
+A project's board, list, calendar, report and CSV import, and every subtask write, read the project's task list.
+What that list costs is bounded, so one editor (or a webhook token, or issues of a linked GitHub repository) cannot
+make it run out of the Worker's memory:
+
+- **No descriptions in the list.** `GET /api/projects/:projectId/tasks` gives each task's `description` as null and
+  the first 200 characters of it as `descriptionExcerpt` (null when there is none). The whole description comes
+  with the task on its own: `GET /api/tasks/:taskId` (anyone who can see the project; MCP
+  `projectflare.tasks.get`). The app reads it when a task is opened or edited. The search (MCP
+  `projectflare.tasks.list`) still returns descriptions, a page of at most 200 tasks at a time.
+- **At most 10,000 tasks a project** (`maxTasksPerProject`). Every way of making a task (REST, MCP, generic
+  webhooks, GitHub, CSV import, recurrences) is checked in the repository that writes, in the same transaction as
+  the task: past it the answer is `409 { "error": "limit_reached", "limit": "tasksPerProject", "max": 10000 }`.
+  An import request whose new tasks would pass it is refused as a whole, dry run included. Tasks are never
+  deleted one by one, so moving tasks to an archived status does not make room; another project does. On
+  PostgreSQL two tasks made at the same moment at the limit may both pass.
+- **The list returns at most 10,000 tasks**, in the board's order. A project that holds more (from before the
+  limit, or a restored backup) lists the first 10,000, and its subtask checks see only those.
+
+**Flow metrics and reports.** `GET /api/projects/:projectId/metrics` and `GET /api/projects/:projectId/report` group
+the status changes by task in one pass, so their work grows with tasks plus changes, not their product. Each reads at
+most 50,000 status changes (`maxStatusChanges`): past that it uses the newest ones of the window (for the report's
+look past its period, the oldest) and answers `"truncated": true`; otherwise `false`. Metrics consider at most
+10,000 tasks.
 
 ## Instance limits
 

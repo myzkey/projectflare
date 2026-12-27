@@ -13,6 +13,8 @@ export const projectKey = (projectId: string | null) => ["projects", projectId] 
 export const taskKeys = {
   list: (projectId: string | null) => [...projectKey(projectId), "tasks"] as const,
   statuses: (projectId: string | null) => [...projectKey(projectId), "statuses"] as const,
+  /** One task read on its own (with its description): under the project, so saving refreshes it too. */
+  detail: (projectId: string | null, taskId: string | null) => [...projectKey(projectId), "task", taskId] as const,
 };
 
 export function useTasks(projectId: string | null) {
@@ -27,6 +29,23 @@ export function useTasks(projectId: string | null) {
     enabled: Boolean(projectId),
   });
   return { tasks: query.data ?? (none as Task[]), isPending: query.isPending };
+}
+
+/**
+ * A task of the project's list, with its description: the list leaves descriptions out, so the task is read on its
+ * own as well. `descriptionPending` while that read has not come back (the description is null until then).
+ */
+export function useTaskWithDescription(projectId: string | null, taskId: string | null) {
+  const { tasks, isPending } = useTasks(projectId);
+  const listed = taskId ? (tasks.find((candidate) => candidate.id === taskId) ?? null) : null;
+  const detail = useQuery({
+    queryKey: taskKeys.detail(projectId, taskId),
+    queryFn: () => api.task(taskId ?? ""),
+    enabled: Boolean(projectId && listed),
+  });
+  const description = detail.data?.id === listed?.id ? (detail.data?.description ?? null) : null;
+  const task = useMemo(() => (listed ? { ...listed, description } : null), [listed, description]);
+  return { task, isPending, descriptionPending: Boolean(listed) && detail.isPending };
 }
 
 export function useTaskStatuses(projectId: string | null) {

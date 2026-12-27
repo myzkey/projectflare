@@ -241,7 +241,10 @@ export const api = {
   projects: (workspaceId: string) => requestJson<Project[]>(`/api/workspaces/${workspaceId}/projects`),
   createProject: (workspaceId: string, body: unknown) =>
     postJson<Project>(`/api/workspaces/${workspaceId}/projects`, body),
+  /** The project's tasks without their descriptions (null; the start of each in `description_excerpt`). */
   tasks: (projectId: string) => requestJson<Task[]>(`/api/projects/${projectId}/tasks`),
+  /** One task, with its whole description. */
+  task: (taskId: string) => requestJson<Task>(`/api/tasks/${taskId}`),
   createTask: (projectId: string, body: unknown) => postJson<Task>(`/api/projects/${projectId}/tasks`, body),
   updateTask: (taskId: string, body: unknown) => patchJson<Task>(`/api/tasks/${taskId}`, body),
   /** One change to several tasks of a project (at most 100). */
