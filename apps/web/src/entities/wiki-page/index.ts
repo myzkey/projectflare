@@ -4,6 +4,7 @@ export {
   useSaveWikiPage,
   useWikiPage,
   useWikiPages,
+  useWikiRevision,
   useWikiRevisions,
   wikiKey,
 } from "./api/wiki-queries";

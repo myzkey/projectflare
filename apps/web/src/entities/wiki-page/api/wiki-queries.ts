@@ -34,6 +34,18 @@ export function useWikiRevisions(pageId: string | null) {
   return query.data ?? noRevisions;
 }
 
+/** One revision with its body, read when it is needed (the history list has no bodies). */
+export function useWikiRevision(pageId: string | null, revisionId: string | null) {
+  const query = useQuery({
+    queryKey: ["wiki", pageId, "revisions", revisionId],
+    queryFn: () => api.wikiRevision(pageId ?? "", revisionId ?? ""),
+    enabled: Boolean(pageId && revisionId),
+    // A revision never changes.
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  return { revision: query.data ?? null, isPending: query.isPending && Boolean(pageId && revisionId) };
+}
+
 /** Creates a page (no id) or saves a new revision of one; resolves to the saved page. */
 export function useSaveWikiPage(projectId: string | null) {
   const queryClient = useQueryClient();

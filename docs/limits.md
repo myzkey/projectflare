@@ -16,6 +16,7 @@ offering (its control plane), outside this repository.
 | Category / milestone names               | 60 / 120 characters, also when a task or an import makes one by name                   | ProjectFlare (`domain/task-category.ts`, `domain/milestone.ts`), always |
 | Attachment filename                      | 255 characters; a longer one is cut, keeping its extension                             | ProjectFlare (`domain/attachment.ts`), always                           |
 | Generic webhook events                   | see **Generic webhooks** below                                                         | ProjectFlare (`domain/webhook.ts`), always                              |
+| Wiki pages and their revisions           | see **Wiki** below                                                                     | ProjectFlare (`domain/wiki.ts`), always                                 |
 | CSV import                               | 5,000 rows a file, 100 a request                                                       | ProjectFlare (`domain/task-import.ts`), always                          |
 | Automation rules and their runs          | **automation limits** below (409 `automation_limit_reached`; runs skipped)             | ProjectFlare (`domain/automation.ts`), always                           |
 | Requests per caller (API, MCP, webhooks) | the `RATE_LIMITER` binding's limit (429 `rate_limited`); none without the binding      | Cloudflare Rate Limiting, set in `wrangler.toml`                        |
@@ -63,6 +64,27 @@ the instance keep is bounded, so a token in the wrong hands cannot fill the data
 - A request sent again with the same `Idempotency-Key` answers with which task the first one made (`id`, `taskKey`,
   `createdAt`), not the task as it is now. A first attempt that failed after its task was written is found by the
   event's operation, so sending again never makes a second task.
+
+## Wiki
+
+A wiki page's body is up to 1,000,000 characters, and every save that changes its title or text stores the whole
+body again as a revision. So that saving in a loop cannot fill the database every project shares, each page keeps
+only its newest revisions:
+
+| Limit                        | Max       | Counts                                                                      |
+| ---------------------------- | --------- | --------------------------------------------------------------------------- |
+| `wikiRevisionsKept`          | 50        | revisions of one page                                                       |
+| `wikiRevisionCharactersKept` | 5,000,000 | characters of one page's revision bodies, added up from the newest revision |
+
+- A save that passes either deletes that page's oldest revisions past it, in the same transaction. The newest
+  revision (the page's current text) is always kept, so a page always has at least one. Saves are never refused for
+  this.
+- Revisions deleted this way are gone: they can no longer be compared or restored. A page with more revisions from
+  before these limits keeps them until its next save.
+- `GET /api/wiki/:pageId/revisions` lists at most the newest 50 revisions, newest first, without their bodies; a
+  revision's body is read with `GET /api/wiki/:pageId/revisions/:revisionId`.
+- Creating, moving and re-parenting a page read only the project's page ids, parents and places, never the bodies.
+- The number of pages per project is not limited.
 
 ## Instance limits
 

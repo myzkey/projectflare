@@ -43,9 +43,58 @@ describe.each(testDialects)("wiki revisions on %s", (dialect) => {
       expect(saved.body).toMatchObject({ revision: 2, bodyMarkdown: "v2" });
       const revisions = await api("GET", `/api/wiki/${pageId}/revisions`);
       expect(revisions.body).toEqual([
-        expect.objectContaining({ revisionNumber: 2, bodyMarkdown: "v2" }),
-        expect.objectContaining({ revisionNumber: 1, bodyMarkdown: "v1" }),
+        expect.objectContaining({ revisionNumber: 2 }),
+        expect.objectContaining({ revisionNumber: 1 }),
       ]);
+      // The list leaves bodies out: one revision is read with its body.
+      for (const revision of revisions.body as Array<Record<string, unknown>>) {
+        expect(revision).not.toHaveProperty("bodyMarkdown");
+      }
+      const first = (revisions.body as Array<{ id: string }>)[1];
+      expect((await api("GET", `/api/wiki/${pageId}/revisions/${first.id}`)).body).toMatchObject({
+        revisionNumber: 1,
+        bodyMarkdown: "v1",
+      });
+    });
+
+    it("keeps a page's newest 50 revisions, deleting older ones when a save makes one too many", async () => {
+      const pageId = await createPage();
+      for (let n = 2; n <= 52; n += 1) {
+        expect((await api("PATCH", `/api/wiki/${pageId}`, { bodyMarkdown: `v${n}` })).status).toBe(200);
+      }
+      const kept = (await db.all(
+        "SELECT revision_number FROM wiki_revisions WHERE wiki_page_id = ? ORDER BY revision_number",
+        pageId,
+      )) as Array<{ revision_number: number }>;
+      expect(kept.map((row) => Number(row.revision_number))).toEqual(Array.from({ length: 50 }, (_, i) => i + 3));
+      const listed = (await api("GET", `/api/wiki/${pageId}/revisions`)).body as Array<{ revisionNumber: number }>;
+      expect(listed).toHaveLength(50);
+      expect(listed[0].revisionNumber).toBe(52);
+    });
+
+    it("keeps at most 5,000,000 characters of a page's revisions, always the newest", async () => {
+      const pageId = await createPage();
+      for (const letter of "abcdef") {
+        const saved = await api("PATCH", `/api/wiki/${pageId}`, { bodyMarkdown: letter.repeat(1_000_000) });
+        expect(saved.status).toBe(200);
+      }
+      // Newest first: 1, 2, … 5 million characters are kept; the sixth body and the first revision are not.
+      const kept = (await db.all(
+        "SELECT revision_number FROM wiki_revisions WHERE wiki_page_id = ? ORDER BY revision_number",
+        pageId,
+      )) as Array<{ revision_number: number }>;
+      expect(kept.map((row) => Number(row.revision_number))).toEqual([3, 4, 5, 6, 7]);
+    });
+
+    it("lists only the newest 50 revisions of a page that has more", async () => {
+      const pageId = await createPage();
+      for (let n = 2; n <= 60; n += 1) {
+        await db.exec(
+          `INSERT INTO wiki_revisions (id, wiki_page_id, body_markdown, revision_number) VALUES ('r${n}', '${pageId}', 'v${n}', ${n})`,
+        );
+      }
+      const listed = (await api("GET", `/api/wiki/${pageId}/revisions`)).body as Array<{ revisionNumber: number }>;
+      expect(listed.map((revision) => revision.revisionNumber)).toEqual(Array.from({ length: 50 }, (_, i) => 60 - i));
     });
 
     it("refuses an edit based on an older revision with 409 and the current text, changing nothing", async () => {

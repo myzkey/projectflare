@@ -1451,6 +1451,39 @@ describe("React app", () => {
     expect(screen.queryByRole("heading", { name: "Architecture" })).toBeNull();
   });
 
+  it("reads a wiki revision's body only when its changes are opened", async () => {
+    const revision = (id: string, number: number) => ({
+      id,
+      wiki_page_id: "wiki_1",
+      author_name: "Local User",
+      created_at: `2026-06-1${number}T00:00:00.000Z`,
+      revision_number: number,
+    });
+    overrides = {
+      "/api/wiki/wiki_1/revisions": [revision("rev_2", 2), revision("rev_1", 1)],
+      "/api/wiki/wiki_1/revisions/rev_2": { ...revision("rev_2", 2), body_markdown: "kept line\nnew line" },
+      "/api/wiki/wiki_1/revisions/rev_1": { ...revision("rev_1", 1), body_markdown: "kept line\nold line" },
+    };
+    window.history.replaceState(null, "", "/projects/mvp/wiki");
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: /History 2/ }));
+    const fetched = () =>
+      vi
+        .mocked(fetch)
+        .mock.calls.map(([input]) => String(input))
+        .filter((url) => url.includes("/revisions/"));
+    expect(fetched()).toEqual([]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Changes" })[0]);
+    const diff = await screen.findByLabelText("Changes from the previous version");
+    await waitFor(() => expect(diff.textContent).toContain("new line"));
+    expect(diff.textContent).toContain("old line");
+    expect(fetched().sort()).toEqual([
+      expect.stringContaining("/api/wiki/wiki_1/revisions/rev_1"),
+      expect.stringContaining("/api/wiki/wiki_1/revisions/rev_2"),
+    ]);
+  });
+
   it("starts a new wiki page from a built-in template, chosen or from ?template=", async () => {
     window.history.replaceState(null, "", "/projects/mvp/wiki?mode=new");
     render(<App />);
