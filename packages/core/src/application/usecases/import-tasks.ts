@@ -266,10 +266,10 @@ export async function importTasksUseCase(
   const categoryIdOf = new Map<string, string | null>();
   const milestoneIdOf = new Map<string, string | null>();
   for (const [key, name] of newCategories) {
-    categoryIdOf.set(key, await ports.references.categoryIdByName(projectId, name));
+    categoryIdOf.set(key, await ports.references.categoryIdByName(projectId, name, ports.clock.now()));
   }
   for (const [key, name] of newMilestones) {
-    milestoneIdOf.set(key, await ports.references.milestoneIdByName(projectId, name, null));
+    milestoneIdOf.set(key, await ports.references.milestoneIdByName(projectId, name, null, ports.clock.now()));
   }
 
   const context: ChangeContext = {

@@ -9,6 +9,7 @@ import type {
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createLimitPorts } from "./instance-settings-repository";
+import { systemClock } from "../../clock";
 
 const memoryFiles = new Map<string, AttachmentStorageObject>();
 const memoryAttachments = new Map<string, Attachment>();
@@ -16,7 +17,7 @@ const memoryAttachments = new Map<string, Attachment>();
 export function createAttachmentUseCasePorts(env: Env): AttachmentUseCasePorts {
   return {
     ids: { create: () => crypto.randomUUID() },
-    clock: { now: () => new Date().toISOString() },
+    clock: systemClock,
     attachments: createD1AttachmentRepository(env),
     storage: createR2AttachmentStorage(env),
     limits: createLimitPorts(env),

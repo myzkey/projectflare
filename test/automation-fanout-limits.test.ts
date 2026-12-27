@@ -112,14 +112,16 @@ describe.each(testDialects)("automation fan-out limits on %s", (dialect) => {
         type: "set_due" as const,
         inDays: 1,
       }));
-      await expect(repository.saveRule(rule(0, { actions: tooMany }), null, true)).rejects.toMatchObject({
+      await expect(
+        repository.saveRule(rule(0, { actions: tooMany }), null, true, "2026-01-01T00:00:00.000Z"),
+      ).rejects.toMatchObject({
         code: "automation_limit_reached",
         details: { limit: "actionsPerRule" },
       });
       for (let index = 0; index < automationRuleLimits.enabledRules; index += 1) {
-        await repository.saveRule(rule(index), null, true);
+        await repository.saveRule(rule(index), null, true, "2026-01-01T00:00:00.000Z");
       }
-      await expect(repository.saveRule(rule(999), null, true)).rejects.toMatchObject({
+      await expect(repository.saveRule(rule(999), null, true, "2026-01-01T00:00:00.000Z")).rejects.toMatchObject({
         code: "automation_limit_reached",
         details: { limit: "enabledRules" },
       });

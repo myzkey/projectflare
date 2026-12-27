@@ -1,4 +1,5 @@
 import type { AuditLog } from "./audit";
+import type { Clock } from "./clock";
 
 /** An announcement an organization's admin posted (migrations/0015_announcements.sql). */
 export type AnnouncementRecord = {
@@ -47,6 +48,6 @@ export type AnnouncementPorts = {
   /** The commit this installation runs, to tell a newer release apart. */
   runningCommit: string | null;
   audit: AuditLog;
-  clock: { now(): Date };
+  clock: Clock;
   ids: { next(): string };
 };

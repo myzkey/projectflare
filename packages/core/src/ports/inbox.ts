@@ -1,5 +1,6 @@
 import type { InboxNotification, MentionCandidate } from "../domain/inbox";
 import type { Cursor } from "./pagination";
+import type { Clock } from "./clock";
 
 /** A task as the inbox needs it to decide who to notify. */
 export type InboxTaskContext = {
@@ -31,6 +32,6 @@ export type InboxRepository = {
 
 export type InboxUseCasePorts = {
   ids: { create(): string };
-  clock: { now(): string };
+  clock: Clock;
   inbox: InboxRepository;
 };

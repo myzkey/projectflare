@@ -31,7 +31,7 @@ export type SystemUpdateOverview = {
 async function settleActive(ports: SystemUpdatePorts): Promise<SystemUpdate | null> {
   const active = await ports.updates.findActive();
   if (!active) return null;
-  const now = ports.clock.now();
+  const now = new Date(ports.clock.now());
   const { commitSha, build } = ports.running;
   if (commitSha === active.commit_sha || (build && active.commit_sha.startsWith(build))) {
     await ports.updates.finish(active.id, "deployed", null, now.toISOString());
@@ -63,7 +63,7 @@ export async function systemUpdateOverviewUseCase(ports: SystemUpdatePorts): Pro
 }
 
 async function fetchRelease(ports: SystemUpdatePorts): Promise<Release | null> {
-  const checkedAt = ports.clock.now().toISOString();
+  const checkedAt = ports.clock.now();
   try {
     const release = await ports.latestRelease();
     if (release && (!isReleaseTag(release.tag) || !isCommitSha(release.commitSha))) {
@@ -109,7 +109,7 @@ export async function requestSystemUpdateUseCase(
   if (!isNewerRelease(release, ports.running)) throw new ApplicationError("already_up_to_date", 409);
 
   const id = ports.ids.next();
-  const now = ports.clock.now().toISOString();
+  const now = ports.clock.now();
   const created = await ports.updates.createRequested({
     id,
     tag: release.tag,
@@ -126,7 +126,7 @@ export async function requestSystemUpdateUseCase(
     await ports.updates.setHookBuild(id, buildUuid);
   } catch (error) {
     const message = `deploy_hook_failed: ${error instanceof Error ? error.message : String(error)}`.slice(0, 500);
-    await ports.updates.finish(id, "failed", message, ports.clock.now().toISOString());
+    await ports.updates.finish(id, "failed", message, ports.clock.now());
     await audit(ports, input.userId, "system.update.request", id, "failure", { ...target, error: message });
     throw new ApplicationError("deploy_hook_failed", 502);
   }

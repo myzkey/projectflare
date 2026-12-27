@@ -64,7 +64,7 @@ export function createTaskTemplateRepository(env: Env): TaskTemplateRepository {
         })
         .execute();
     },
-    async update(templateId, fields) {
+    async update(templateId, fields, updatedAt) {
       if (!hasDatabase(env)) return;
       await database(env)
         .db.updateTable("task_templates")
@@ -75,7 +75,7 @@ export function createTaskTemplateRepository(env: Env): TaskTemplateRepository {
           priority: fields.priority,
           category_id: fields.category_id,
           tags_json: JSON.stringify(fields.tags),
-          updated_at: new Date().toISOString(),
+          updated_at: updatedAt,
         })
         .where("id", "=", templateId)
         .execute();

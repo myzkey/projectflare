@@ -26,7 +26,11 @@ packages/cloudflare/src/infrastructure/
 - Writes that must happen together use `database(env).batch([...])`: a D1 batch, or a Postgres transaction.
   `db.transaction()` is refused on D1, which has no interactive transactions.
 - Times are stored as UTC text (`YYYY-MM-DD HH:MM:SS`, as SQLite's `CURRENT_TIMESTAMP`) and flags as `0`/`1` on
-  both databases, so values read the same everywhere. Write times with `sqlNow()`.
+  both databases, so values read the same everywhere. Business times (created_at, updated_at, completed_at, run
+  and event times) come from the core `Clock` port (`packages/core/src/ports/clock.ts`): the use case reads it and
+  passes the time to the repository, which writes it with `sqlTimestamp(at)` (the format above). Repositories do not
+  rely on column defaults, `CURRENT_TIMESTAMP` or their own `new Date()` for them; the composition root wires
+  `systemClock`, tests a fixed clock.
 - Postgres connections live for one request, queue batch or cron run (`withDatabase` in the Worker's entry points);
   Hyperdrive keeps the real connections pooled.
 - Another host (or a test) can inject a database as `env.SQL` (a `SqlDatabase`).

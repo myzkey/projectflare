@@ -2,12 +2,13 @@ import { parseViewState, type SavedView } from "@projectflare/core/domain/saved-
 import type { SavedViewRepository, SavedViewUseCasePorts } from "@projectflare/core/ports/saved-views";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { systemClock } from "../../clock";
 
 export function createSavedViewUseCasePorts(env: Env): SavedViewUseCasePorts {
   return {
     views: createSavedViewRepository(env),
     ids: { create: () => crypto.randomUUID() },
-    clock: { now: () => new Date().toISOString() },
+    clock: systemClock,
   };
 }
 

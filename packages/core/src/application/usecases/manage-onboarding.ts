@@ -46,7 +46,7 @@ export async function onboardingStateUseCase(actor: Actor, ports: OnboardingPort
 
 /** Ends the walk-through; the owner has then also been welcomed. Doing it again changes nothing. */
 export async function completeOnboardingUseCase(actor: Actor, ports: OnboardingPorts): Promise<OnboardingState> {
-  const at = ports.clock.now().toISOString();
+  const at = ports.clock.now();
   const record = await ports.onboarding.find(actor.workspaceId, actor.userId);
   if (!record) throw new ApplicationError("not_found", 404);
   if (!record.onboardedAt) {
@@ -58,12 +58,12 @@ export async function completeOnboardingUseCase(actor: Actor, ports: OnboardingP
 }
 
 export async function dismissChecklistUseCase(actor: Actor, ports: OnboardingPorts): Promise<OnboardingState> {
-  await ports.onboarding.dismissChecklist(actor.workspaceId, ports.clock.now().toISOString());
+  await ports.onboarding.dismissChecklist(actor.workspaceId, ports.clock.now());
   return onboardingStateUseCase(actor, ports);
 }
 
 export async function markWelcomedUseCase(actor: Actor, ports: OnboardingPorts): Promise<OnboardingState> {
-  await ports.onboarding.markWelcomed(actor.workspaceId, actor.userId, ports.clock.now().toISOString());
+  await ports.onboarding.markWelcomed(actor.workspaceId, actor.userId, ports.clock.now());
   return onboardingStateUseCase(actor, ports);
 }
 

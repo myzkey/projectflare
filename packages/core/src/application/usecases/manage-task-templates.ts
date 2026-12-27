@@ -59,7 +59,7 @@ export async function updateTaskTemplateUseCase(
 ): Promise<TaskTemplate> {
   const template = await find(input.projectId, input.templateId, ports);
   const fields = await checkFields(input.projectId, input, template, ports);
-  await ports.templates.update(template.id, fields);
+  await ports.templates.update(template.id, fields, ports.clock.now());
   return (await ports.templates.list(input.projectId)).find((item) => item.id === template.id) ?? template;
 }
 

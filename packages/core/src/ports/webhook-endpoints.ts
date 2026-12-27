@@ -1,4 +1,5 @@
 import type { WebhookEndpoint } from "../domain/webhook";
+import type { Clock } from "./clock";
 
 export type WebhookEndpointStore = {
   listByProject(projectId: string): Promise<WebhookEndpoint[]>;
@@ -11,9 +12,7 @@ export type WebhookEndpointUseCasePorts = {
   ids: {
     create(): string;
   };
-  clock: {
-    now(): string;
-  };
+  clock: Clock;
   tokens: {
     create(): string;
     hash(token: string): Promise<string>;

@@ -1,4 +1,5 @@
 import type { AuditLog } from "./audit";
+import type { Clock } from "./clock";
 
 /** Where an organization and one of its members are in the first-run setup (migrations/0014_onboarding.sql). */
 export type OnboardingRecord = {
@@ -30,5 +31,5 @@ export type OnboardingPorts = {
   /** Whether updates can be started from the admin screen (a deploy hook is configured). */
   updatesConfigured: boolean;
   audit: AuditLog;
-  clock: { now(): Date };
+  clock: Clock;
 };

@@ -35,11 +35,12 @@ export type TaskReferences = {
   /**
    * The id of the project's category named exactly `name`, made if there is none, in one step: two requests that
    * make it at once both get the same one. Whether a new one is wanted, and its name, are decided by the use case;
-   * this only stores. Null where nothing is stored (the demo).
+   * this only stores. One that is made gets `now` (the use case's clock time) as its created_at / updated_at.
+   * Null where nothing is stored (the demo).
    */
-  categoryIdByName(projectId: string, name: Name): Promise<string | null>;
+  categoryIdByName(projectId: string, name: Name, now: string): Promise<string | null>;
   /** The same for a milestone; `dueOn` is only given to one that is made. */
-  milestoneIdByName(projectId: string, name: Name, dueOn: CalendarDate | null): Promise<string | null>;
+  milestoneIdByName(projectId: string, name: Name, dueOn: CalendarDate | null, now: string): Promise<string | null>;
 };
 
 /**

@@ -2,13 +2,14 @@ import type { GitHubRepository } from "@projectflare/core/domain/github";
 import { deriveGitHubWebhookSecret, randomHex } from "@projectflare/core/domain/security";
 import type { GitHubRepositoryStore, GitHubRepositoryUseCasePorts } from "@projectflare/core/ports/github-repositories";
 import { sql as sqlQuery } from "kysely";
-import { database, hasDatabase, sqlNow } from "../database";
+import { database, hasDatabase, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { systemClock } from "../../clock";
 
 export function createGitHubRepositoryUseCasePorts(env: Env): GitHubRepositoryUseCasePorts {
   return {
     ids: { create: () => crypto.randomUUID() },
-    clock: { now: () => new Date().toISOString() },
+    clock: systemClock,
     repositories: createD1GitHubRepositoryStore(env),
     webhookSecrets: {
       createNonce: () => randomHex(16),
@@ -65,15 +66,18 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
       const notLinkedElsewhere = repository.project_id
         ? sqlQuery`AND NOT EXISTS (${links} AND i.workspace_id <> ${workspaceId})`
         : sqlQuery``;
+      const createdAt = sqlTimestamp(repository.created_at);
+      const updatedAt = sqlTimestamp(repository.updated_at);
       const insert = sqlQuery`INSERT INTO github_repositories
-          (id, github_integration_id, project_id, owner, name, repository_url)
+          (id, github_integration_id, project_id, owner, name, repository_url, created_at, updated_at)
         SELECT CAST(${repository.id} AS TEXT), CAST(${repository.github_integration_id} AS TEXT),
           CAST(${repository.project_id} AS TEXT), CAST(${repository.owner} AS TEXT),
-          CAST(${repository.name} AS TEXT), CAST(${repository.repository_url} AS TEXT)
+          CAST(${repository.name} AS TEXT), CAST(${repository.repository_url} AS TEXT),
+          CAST(${createdAt} AS TEXT), CAST(${updatedAt} AS TEXT)
         WHERE NOT EXISTS (${records} AND i.workspace_id <> ${workspaceId})
           OR (EXISTS (${records} AND i.workspace_id = ${workspaceId}) ${notLinkedElsewhere})
         ON CONFLICT (github_integration_id, owner, name) DO UPDATE SET
-          project_id = excluded.project_id, repository_url = excluded.repository_url, updated_at = ${sqlNow()}`;
+          project_id = excluded.project_id, repository_url = excluded.repository_url, updated_at = ${updatedAt}`;
       // D1 runs one statement at a time. Postgres does not: two transactions could each miss the other's new row,
       // so they take turns on a lock for the repository's name first (released when the transaction ends).
       const results = await batch([
@@ -131,11 +135,11 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
       await db().deleteFrom("github_repositories").where("id", "=", row.id).execute();
       return true;
     },
-    linkProjectRepository: async (workspaceId, projectId, repositoryUrl) => {
+    linkProjectRepository: async (workspaceId, projectId, repositoryUrl, now) => {
       if (!hasDatabase(env)) return;
       await db()
         .updateTable("projects")
-        .set({ github_repository_url: repositoryUrl, updated_at: sqlNow() })
+        .set({ github_repository_url: repositoryUrl, updated_at: sqlTimestamp(now) })
         .where("id", "=", projectId)
         .where("workspace_id", "=", workspaceId)
         .execute();
@@ -157,7 +161,7 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
       if (!hasDatabase(env)) throw new Error("database_required");
       await db()
         .updateTable("github_integrations")
-        .set({ webhook_secret_nonce: nonce, webhook_secret_created_at: createdAt, updated_at: sqlNow() })
+        .set({ webhook_secret_nonce: nonce, webhook_secret_created_at: createdAt, updated_at: sqlTimestamp(createdAt) })
         .where("id", "=", integrationId)
         .execute();
     },

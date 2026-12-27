@@ -39,11 +39,12 @@ export async function createWorkspaceUseCase(
   ports: ProjectUseCasePorts,
 ): Promise<Workspace> {
   const name = workspaceNameOf(input.name) ?? "Untitled workspace";
+  const now = ports.clock.now();
   const workspace: Workspace = {
     id: ports.ids.create(),
     name,
-    created_at: ports.clock.now(),
-    updated_at: ports.clock.now(),
+    created_at: now,
+    updated_at: now,
   };
 
   await limitPolicy(ports.limits).withinOwnedWorkspaces(input.ownerUserId, {
@@ -122,6 +123,7 @@ export async function createProjectUseCase(
     ? await requireFreeKey(input.workspaceId, input.key, ports)
     : await freeKeyFor(input.workspaceId, slug, ports);
   const members = await readMembers(input.workspaceId, input.ownerUserId, input.members ?? [], ports);
+  const now = ports.clock.now();
   const project: Project = {
     id: ports.ids.create(),
     workspace_id: input.workspaceId,
@@ -133,8 +135,8 @@ export async function createProjectUseCase(
     starts_on: dates.start,
     due_on: dates.end,
     github_repository_url: githubRepositoryUrl ?? null,
-    created_at: ports.clock.now(),
-    updated_at: ports.clock.now(),
+    created_at: now,
+    updated_at: now,
   };
 
   // Whoever creates a project administers it; the others join with the roles they were given.
@@ -275,6 +277,7 @@ export async function updateProjectUseCase(
       githubRepositoryUrl === undefined || (githubRepositoryUrl === null && input.githubRepositoryUrl === null)
         ? storedValue<HttpUrl>(existing.github_repository_url)
         : githubRepositoryUrl,
+    updated_at: ports.clock.now(),
   });
 
   const updated = await ports.projects.findProject(projectId);

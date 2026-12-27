@@ -18,6 +18,7 @@ import type { Env } from "../../infrastructure/cloudflare/env";
 import type { RouteHandlers } from "./api-route";
 import { json } from "./responses";
 import { hasDatabase } from "../../infrastructure/database/database";
+import { systemClock } from "../../infrastructure/clock";
 import { readJsonObject } from "./request-body";
 
 function requireDatabase(env: Env) {
@@ -26,7 +27,7 @@ function requireDatabase(env: Env) {
 
 function automationPorts(env: Env) {
   const rules = createD1AutomationRuleRepository(env);
-  return { rules, ids: { create: () => crypto.randomUUID() } };
+  return { rules, ids: { create: () => crypto.randomUUID() }, clock: systemClock };
 }
 
 /** Task history, flow metrics and automation rules. Authorization is done by the route table before this. */
@@ -40,7 +41,7 @@ export const historyRoutes = {
     requireDatabase(env);
     return json(
       await projectMetricsUseCase(
-        { projectId: params.projectId, days: Number(url.searchParams.get("days")), now: new Date().toISOString() },
+        { projectId: params.projectId, days: Number(url.searchParams.get("days")), now: systemClock.now() },
         createD1TaskHistoryRepository(env),
       ),
     );
@@ -51,7 +52,7 @@ export const historyRoutes = {
       projectId: params.projectId,
       from: url.searchParams.get("from"),
       to: url.searchParams.get("to"),
-      now: new Date().toISOString(),
+      now: systemClock.now(),
     };
     return json(
       await projectReportUseCase(input, {

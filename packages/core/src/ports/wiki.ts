@@ -8,6 +8,7 @@ import type {
   WikiSearchResult,
   WikiSlug,
 } from "../domain/wiki";
+import type { Clock } from "./clock";
 
 export type WikiRepository = {
   listPages(projectId: string): Promise<WikiPage[]>;
@@ -20,7 +21,7 @@ export type WikiRepository = {
   findPage(pageId: string): Promise<WikiPage | null>;
   /** Which of these slugs pages of the project already have (but the page `exceptPageId`). */
   takenSlugs(projectId: string, slugs: WikiSlug[], exceptPageId?: string): Promise<string[]>;
-  /** Stores the page as given: its slug was chosen by the use case (manage-wiki.ts). */
+  /** Stores the page as given (its times too): its slug was chosen by the use case (manage-wiki.ts). */
   createPage(page: WikiPage & { slug: WikiSlug }, revision: WikiRevision): Promise<void>;
   /**
    * Saves the change only if the page is still at `baseRevision` (and records `revision` as baseRevision + 1).
@@ -49,14 +50,14 @@ export type WikiPageUpdatePatch = {
   body_markdown: string;
   parent_page_id: string | null;
   updated_by_user_id: string | null;
+  /** The use case's clock time of the change (the new revision's `created_at` too). */
+  updated_at: string;
 };
 
 export type WikiUseCasePorts = {
   ids: {
     create(): string;
   };
-  clock: {
-    now(): string;
-  };
+  clock: Clock;
   wiki: WikiRepository;
 };

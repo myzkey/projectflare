@@ -114,7 +114,7 @@ export async function markAnnouncementsReadUseCase(
     ? input.itemIds.filter((id): id is string => typeof id === "string" && known.has(id))
     : current.items.filter((item) => !item.read).map((item) => item.id);
   if (asked.length) {
-    await ports.announcements.markRead(actor.workspaceId, actor.userId, asked, ports.clock.now().toISOString());
+    await ports.announcements.markRead(actor.workspaceId, actor.userId, asked, ports.clock.now());
   }
   return listAnnouncementsUseCase(actor, ports);
 }
@@ -130,7 +130,7 @@ export async function createAnnouncementUseCase(
   if (!title || title.length > announcementTitleMax) throw new ApplicationError("invalid_title", 400);
   if (body.length > announcementBodyMax) throw new ApplicationError("invalid_body", 400);
   const id = ports.ids.next();
-  const createdAt = ports.clock.now().toISOString();
+  const createdAt = ports.clock.now();
   await ports.announcements.create({
     id,
     workspaceId: actor.workspaceId,

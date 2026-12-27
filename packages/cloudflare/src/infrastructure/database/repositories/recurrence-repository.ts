@@ -5,6 +5,7 @@ import { database, hasDatabase, sqlList } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1MemberRepository } from "./member-repository";
 import { createTaskTemplateRepository } from "./task-template-repository";
+import { systemClock } from "../../clock";
 
 export function createRecurrenceUseCasePorts(env: Env): RecurrenceUseCasePorts {
   return {
@@ -12,7 +13,7 @@ export function createRecurrenceUseCasePorts(env: Env): RecurrenceUseCasePorts {
     templates: createTaskTemplateRepository(env),
     members: hasDatabase(env) ? createD1MemberRepository(env) : null,
     ids: { create: () => crypto.randomUUID() },
-    clock: { now: () => new Date().toISOString() },
+    clock: systemClock,
   };
 }
 

@@ -23,7 +23,8 @@ export type TaskHistoryRepository = {
 
 export type AutomationRuleRepository = {
   listRules(projectId: string, onlyEnabled?: boolean): Promise<AutomationRule[]>;
-  saveRule(rule: AutomationRule, userId: string | null, isNew: boolean): Promise<boolean>;
+  /** `now` (the use case's clock time) is the rule's updated_at, and its created_at when it is new. */
+  saveRule(rule: AutomationRule, userId: string | null, isNew: boolean, now: string): Promise<boolean>;
   deleteRule(projectId: string, ruleId: string): Promise<boolean>;
   /** Whether the user may be the target of an "assign" action (a project member). */
   isAssignable(projectId: string, userId: string): Promise<boolean>;

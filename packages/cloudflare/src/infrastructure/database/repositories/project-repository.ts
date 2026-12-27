@@ -1,14 +1,15 @@
 import type { WorkspaceRole } from "@projectflare/core/domain/access";
 import type { Project, Workspace } from "@projectflare/core/domain/project";
 import type { ProjectRepository, ProjectUpdatePatch, ProjectUseCasePorts } from "@projectflare/core/ports/projects";
-import { database, hasDatabase, sqlNow } from "../database";
+import { database, hasDatabase, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createLimitPorts } from "./instance-settings-repository";
+import { systemClock } from "../../clock";
 
 export function createProjectUseCasePorts(env: Env): ProjectUseCasePorts {
   return {
     ids: { create: () => crypto.randomUUID() },
-    clock: { now: () => new Date().toISOString() },
+    clock: systemClock,
     projects: createD1ProjectRepository(env),
     limits: createLimitPorts(env),
   };
@@ -40,8 +41,18 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
       if (!hasDatabase(env)) return;
       const { db, batch } = database(env);
       await batch([
-        db.insertInto("workspaces").values({ id: workspace.id, name: workspace.name }),
-        db.insertInto("workspace_members").values({ workspace_id: workspace.id, user_id: ownerUserId, role: "owner" }),
+        db.insertInto("workspaces").values({
+          id: workspace.id,
+          name: workspace.name,
+          created_at: sqlTimestamp(workspace.created_at),
+          updated_at: sqlTimestamp(workspace.updated_at),
+        }),
+        db.insertInto("workspace_members").values({
+          workspace_id: workspace.id,
+          user_id: ownerUserId,
+          role: "owner",
+          created_at: sqlTimestamp(workspace.created_at),
+        }),
       ]);
     },
     deleteWorkspace: async (workspaceId) => {
@@ -77,11 +88,16 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
           starts_on: project.starts_on,
           due_on: project.due_on,
           github_repository_url: project.github_repository_url,
+          created_at: sqlTimestamp(project.created_at),
+          updated_at: sqlTimestamp(project.updated_at),
         }),
         ...members.map((member) =>
-          db
-            .insertInto("project_members")
-            .values({ project_id: project.id, user_id: member.userId, role: member.role }),
+          db.insertInto("project_members").values({
+            project_id: project.id,
+            user_id: member.userId,
+            role: member.role,
+            created_at: sqlTimestamp(project.created_at),
+          }),
         ),
         ...statuses.map((status) =>
           db.insertInto("task_statuses").values({
@@ -92,6 +108,8 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
             position: status.position,
             is_done: status.is_done,
             is_archived: status.is_archived,
+            created_at: sqlTimestamp(project.created_at),
+            updated_at: sqlTimestamp(project.created_at),
           }),
         ),
       ]);
@@ -146,7 +164,7 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
           starts_on: patch.starts_on,
           due_on: patch.due_on,
           github_repository_url: patch.github_repository_url,
-          updated_at: sqlNow(),
+          updated_at: sqlTimestamp(patch.updated_at),
         })
         .where("id", "=", projectId)
         .execute();

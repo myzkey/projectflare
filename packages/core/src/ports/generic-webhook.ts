@@ -1,4 +1,5 @@
 import type { Task } from "../domain/task";
+import type { Clock } from "./clock";
 
 export type WebhookEndpointRecord = {
   id: string;
@@ -26,9 +27,7 @@ export type GenericWebhookPorts = {
   ids: {
     create(): string;
   };
-  clock: {
-    now(): string;
-  };
+  clock: Clock;
   tokens: {
     verify(token: string, hash: string): Promise<boolean>;
   };

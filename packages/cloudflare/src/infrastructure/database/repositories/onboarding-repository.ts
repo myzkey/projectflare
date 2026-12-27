@@ -2,6 +2,7 @@ import type { OnboardingPorts, OnboardingRepository } from "@projectflare/core/p
 import type { Env } from "../../cloudflare/env";
 import { database } from "../database";
 import { createD1AuditLog } from "./audit-log-repository";
+import { systemClock } from "../../clock";
 
 /** The first-run columns of workspaces and workspace_members (migrations/0014_onboarding.sql). */
 export function createOnboardingRepository(env: Env): OnboardingRepository {
@@ -96,6 +97,6 @@ export function createOnboardingPorts(env: Env): OnboardingPorts {
     },
     updatesConfigured: Boolean(env.DEPLOY_HOOK_URL),
     audit: createD1AuditLog(env),
-    clock: { now: () => new Date() },
+    clock: systemClock,
   };
 }

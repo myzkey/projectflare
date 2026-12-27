@@ -1,14 +1,15 @@
 import type { Milestone } from "@projectflare/core/domain/milestone";
 import type { MilestoneRepository, MilestoneUseCasePorts } from "@projectflare/core/ports/milestones";
 import { sql } from "kysely";
-import { database, hasDatabase, sqlNow } from "../database";
+import { database, hasDatabase, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { systemClock } from "../../clock";
 
 export function createMilestoneUseCasePorts(env: Env): MilestoneUseCasePorts {
   return {
     milestones: createD1MilestoneRepository(env),
     ids: { create: () => crypto.randomUUID() },
-    clock: { now: () => new Date().toISOString() },
+    clock: systemClock,
   };
 }
 
@@ -53,14 +54,21 @@ export function createD1MilestoneRepository(env: Env): MilestoneRepository {
       if (!hasDatabase(env)) return;
       await database(env)
         .db.insertInto("task_milestones")
-        .values({ id: milestone.id, project_id: milestone.project_id, name: milestone.name, due_on: milestone.due_on })
+        .values({
+          id: milestone.id,
+          project_id: milestone.project_id,
+          name: milestone.name,
+          due_on: milestone.due_on,
+          created_at: sqlTimestamp(milestone.created_at),
+          updated_at: sqlTimestamp(milestone.updated_at),
+        })
         .execute();
     },
     async update(milestoneId, patch) {
       if (!hasDatabase(env)) return;
       await database(env)
         .db.updateTable("task_milestones")
-        .set({ name: patch.name, due_on: patch.due_on, updated_at: sqlNow() })
+        .set({ name: patch.name, due_on: patch.due_on, updated_at: sqlTimestamp(patch.updated_at) })
         .where("id", "=", milestoneId)
         .execute();
     },

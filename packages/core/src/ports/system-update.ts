@@ -1,5 +1,6 @@
 import type { AuditLog } from "./audit";
 import type { Release, ReleaseCheck, RunningVersion, SystemDeployment, SystemUpdate } from "../domain/system-update";
+import type { Clock } from "./clock";
 
 export type SystemUpdateRepository = {
   latestCheck(): Promise<ReleaseCheck | null>;
@@ -30,6 +31,6 @@ export type SystemUpdatePorts = {
   triggerBuild: ((reason: string) => Promise<{ buildUuid: string | null }>) | null;
   running: RunningVersion;
   audit: AuditLog;
-  clock: { now(): Date };
+  clock: Clock;
   ids: { next(): string };
 };

@@ -11,13 +11,14 @@ import {
 } from "@projectflare/core/domain/wiki";
 import type { WikiPageUpdatePatch, WikiRepository, WikiUseCasePorts } from "@projectflare/core/ports/wiki";
 import { sql as sqlQuery } from "kysely";
-import { database, hasDatabase, sqlNow } from "../database";
+import { database, hasDatabase, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { systemClock } from "../../clock";
 
 export function createWikiUseCasePorts(env: Env): WikiUseCasePorts {
   return {
     ids: { create: () => crypto.randomUUID() },
-    clock: { now: () => new Date().toISOString() },
+    clock: systemClock,
     wiki: createD1WikiRepository(env),
   };
 }
@@ -181,6 +182,8 @@ export function createD1WikiRepository(env: Env): WikiRepository {
           created_by_user_id: page.created_by_user_id,
           updated_by_user_id: page.updated_by_user_id,
           position: page.position ?? 0,
+          created_at: sqlTimestamp(page.created_at),
+          updated_at: sqlTimestamp(page.updated_at),
         }),
         db.insertInto("wiki_revisions").values({
           id: revision.id,
@@ -189,6 +192,7 @@ export function createD1WikiRepository(env: Env): WikiRepository {
           author_user_id: revision.author_user_id,
           revision_number: 1,
           title: page.title,
+          created_at: sqlTimestamp(revision.created_at),
         }),
       ]);
     },
@@ -217,7 +221,7 @@ export function createD1WikiRepository(env: Env): WikiRepository {
             body_markdown: patch.body_markdown,
             parent_page_id: patch.parent_page_id,
             updated_by_user_id: patch.updated_by_user_id,
-            updated_at: sqlNow(),
+            updated_at: sqlTimestamp(patch.updated_at),
             revision: eb("revision", "+", 1),
           }))
           .where("id", "=", pageId)
@@ -230,6 +234,7 @@ export function createD1WikiRepository(env: Env): WikiRepository {
         revision_number: baseRevision + 1,
         title: revision.title ?? patch.title,
         restored_from_revision_id: revision.restored_from_revision_id ?? null,
+        created_at: sqlTimestamp(revision.created_at),
       };
 
       if (dialect === "postgres") {
@@ -245,9 +250,9 @@ export function createD1WikiRepository(env: Env): WikiRepository {
       const [updated] = await batch([
         update(db),
         sqlQuery`INSERT INTO wiki_revisions (id, wiki_page_id, body_markdown, author_user_id, revision_number, title,
-                   restored_from_revision_id)
+                   restored_from_revision_id, created_at)
                  SELECT ${row.id}, ${row.wiki_page_id}, ${row.body_markdown}, ${row.author_user_id},
-                        ${row.revision_number}, ${row.title}, ${row.restored_from_revision_id}
+                        ${row.revision_number}, ${row.title}, ${row.restored_from_revision_id}, ${row.created_at}
                  WHERE changes() = 1`.compile(db),
         pruneRevisions(pageId).compile(db),
       ]);

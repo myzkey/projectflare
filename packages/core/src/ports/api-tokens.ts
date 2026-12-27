@@ -1,4 +1,5 @@
 import type { ApiToken } from "../domain/api-token";
+import type { Clock } from "./clock";
 
 export type StoredApiToken = ApiToken & { token_hash: string };
 
@@ -14,7 +15,7 @@ export type ApiTokenRepository = {
 
 export type ApiTokenUseCasePorts = {
   ids: { create(): string };
-  clock: { now(): string };
+  clock: Clock;
   secrets: { create(): string; hash(value: string): Promise<string> };
   tokens: ApiTokenRepository;
   access: {

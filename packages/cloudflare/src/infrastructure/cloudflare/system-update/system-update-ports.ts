@@ -3,6 +3,7 @@ import type { SystemUpdatePorts } from "@projectflare/core/ports/system-update";
 import type { Env } from "../env";
 import { createD1AuditLog } from "../../database/repositories/audit-log-repository";
 import { createSystemUpdateRepository } from "../../database/repositories/system-update-repository";
+import { systemClock } from "../../clock";
 
 const githubHeaders = { accept: "application/vnd.github+json", "user-agent": "projectflare" };
 
@@ -56,7 +57,7 @@ export function createSystemUpdatePorts(env: Env, fetcher: typeof fetch = fetch)
       commitSha: env.SOURCE_COMMIT?.trim() || null,
     },
     audit: createD1AuditLog(env),
-    clock: { now: () => new Date() },
+    clock: systemClock,
     ids: { next: () => `upd_${crypto.randomUUID()}` },
   };
 }

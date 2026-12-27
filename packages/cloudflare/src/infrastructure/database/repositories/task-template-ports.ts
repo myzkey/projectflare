@@ -1,5 +1,6 @@
 import type { TaskTemplateUseCasePorts } from "@projectflare/core/ports/task-templates";
 import type { Env } from "../../cloudflare/env";
+import { systemClock } from "../../clock";
 import { createRecurrenceRepository } from "./recurrence-repository";
 import { createTaskTemplateRepository } from "./task-template-repository";
 
@@ -9,6 +10,6 @@ export function createTaskTemplateUseCasePorts(env: Env): TaskTemplateUseCasePor
     templates: createTaskTemplateRepository(env),
     recurrences: createRecurrenceRepository(env),
     ids: { create: () => crypto.randomUUID() },
-    clock: { now: () => new Date().toISOString() },
+    clock: systemClock,
   };
 }

@@ -4,6 +4,7 @@ import { createSecretToken, sha256Hex } from "@projectflare/core/domain/security
 import type { ApiTokenRepository, ApiTokenUseCasePorts } from "@projectflare/core/ports/api-tokens";
 import { database, hasDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { systemClock } from "../../clock";
 
 type ApiTokenRow = Omit<ApiToken, "project_ids"> & { project_ids_json: string | null };
 
@@ -120,7 +121,7 @@ export function createApiTokenUseCasePorts(env: Env): ApiTokenUseCasePorts {
   };
   return {
     ids: { create: () => `tok_${crypto.randomUUID()}` },
-    clock: { now: () => new Date().toISOString() },
+    clock: systemClock,
     secrets: { create: () => createSecretToken("apiToken"), hash: sha256Hex },
     tokens: createD1ApiTokenRepository(env),
     access: {

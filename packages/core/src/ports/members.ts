@@ -2,6 +2,7 @@ import type { InvitableWorkspaceRole, ProjectRole, WorkspaceRole } from "../doma
 import type { Workspace } from "../domain/project";
 import type { Name } from "../domain/values";
 import type { LimitPorts } from "./instance";
+import type { Clock } from "./clock";
 
 export type WorkspaceMember = {
   user_id: string;
@@ -118,7 +119,7 @@ export type InvitationMailer = {
 
 export type MemberUseCasePorts = {
   ids: { create(): string };
-  clock: { now(): string };
+  clock: Clock;
   tokens: { create(): string; hash(token: string): Promise<string> };
   members: MemberRepository;
   mailer: InvitationMailer;

@@ -1,4 +1,5 @@
 import type { SavedView } from "../domain/saved-view";
+import type { Clock } from "./clock";
 
 export type SavedViewRepository = {
   /** The views of the project that `userId` may see: their own and the shared ones, each group in its order. */
@@ -17,5 +18,5 @@ export type SavedViewRepository = {
 export type SavedViewUseCasePorts = {
   views: SavedViewRepository;
   ids: { create(): string };
-  clock: { now(): string };
+  clock: Clock;
 };

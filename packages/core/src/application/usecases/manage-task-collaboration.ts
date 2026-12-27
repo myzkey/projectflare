@@ -107,14 +107,15 @@ export async function createTaskCommentUseCase(
 ): Promise<{ comment: TaskComment; notificationTarget: { project_id: string; title: string } | null }> {
   const body = parseCommentBody(input.body);
 
+  const now = ports.clock.now();
   const comment: TaskComment = {
     id: ports.ids.create(),
     task_id: input.taskId,
     author_user_id: input.authorUserId,
     author_name: input.authorName,
     body,
-    created_at: ports.clock.now(),
-    updated_at: ports.clock.now(),
+    created_at: now,
+    updated_at: now,
   };
 
   await ports.collaboration.createComment(comment);

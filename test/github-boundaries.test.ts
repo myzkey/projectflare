@@ -357,8 +357,8 @@ describe.each(testDialects)("GitHub links between organizations on %s", (dialect
       owner,
       name: "late",
       repository_url: "https://github.com/acme/late",
-      created_at: "",
-      updated_at: "",
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-01T00:00:00.000Z",
     });
     expect(await store.upsertRepository(record("pb"), "ws_b")).toBe(false);
     expect(await store.upsertRepository(record(null), "ws_b")).toBe(false);
