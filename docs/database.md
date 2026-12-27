@@ -62,6 +62,11 @@ were created with. No migration adds a business rule as a `CHECK` or a trigger.
   their rows, one of them (the one already in lowercase, else the oldest) keeps the email, and the others' email gets
   `#duplicate-<user id>` appended (`SELECT id, email FROM users WHERE email LIKE '%#duplicate-%'` lists them, to merge
   by hand). Every other email is made lowercase. A sign-in with that email reaches the user who kept it.
+- **Signing in writes only what changed.** A Cloudflare Access sign-in runs on every authenticated request. The first
+  one creates the user with their name and Access group. After that, the row is updated only when the Access group
+  differs from the stored one, so an ordinary request writes nothing to `users`. The name stays the person's own and
+  is never overwritten from Access, and `users.updated_at` changes only with a real write: it is not a "last seen"
+  time.
 - **One category and one milestone per name in a project, whatever its case.** Which names are the same is core's
   `nameKey` (`packages/core/src/domain/names.ts`: trimmed, lower case); the use cases refuse a second one
   (`category_name_taken`, `milestone_name_taken`) from the project's list. So that two requests that make "design"
