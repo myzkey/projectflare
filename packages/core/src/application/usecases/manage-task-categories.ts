@@ -21,14 +21,14 @@ export async function createTaskCategoryUseCase(
   const now = ports.clock.now();
   const category: TaskCategory = {
     id: ports.ids.create(),
-    project_id: input.projectId,
+    projectId: input.projectId,
     name,
     color: input.color === undefined || input.color === null ? defaultCategoryColor : checkColor(input.color),
-    created_at: now,
-    updated_at: now,
+    createdAt: now,
+    updatedAt: now,
   };
   await ports.categories.create(category);
-  return { ...category, task_count: 0 };
+  return { ...category, taskCount: 0 };
 }
 
 /** Renames a category or changes its colour; what is left out stays as it is. */
@@ -43,8 +43,8 @@ export async function updateTaskCategoryUseCase(
     input.name === undefined ? storedValue<Name>(category.name) : checkName(input.name, categories, category.id);
   const color = input.color === undefined ? category.color : checkColor(input.color);
   const now = ports.clock.now();
-  await ports.categories.update(category.id, { name, color, updated_at: now });
-  return { ...category, name, color, updated_at: now };
+  await ports.categories.update(category.id, { name, color, updatedAt: now });
+  return { ...category, name, color, updatedAt: now };
 }
 
 /**

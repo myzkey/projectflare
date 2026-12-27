@@ -134,15 +134,15 @@ export async function importTasksUseCase(
     statusByName.set(importName(status.id), status.id);
     statusByName.set(importName(status.name), status.id);
   }
-  const memberByEmail = new Map(members.map((member) => [importName(member.email), member.user_id]));
+  const memberByEmail = new Map(members.map((member) => [importName(member.email), member.userId]));
   const memberByName = new Map<string, string | null>();
   for (const member of members) {
     const name = importName(member.name ?? "");
     if (!name) continue;
     // Two members with the same name: neither is chosen by it.
-    memberByName.set(name, memberByName.has(name) ? null : member.user_id);
+    memberByName.set(name, memberByName.has(name) ? null : member.userId);
   }
-  const memberIds = new Set(members.map((member) => member.user_id));
+  const memberIds = new Set(members.map((member) => member.userId));
   const categoryIds = new Set(categories.map((category) => category.id));
   const milestoneIds = new Set(milestones.map((milestone) => milestone.id));
   const keys = new Set(existing.map((task) => importName(task.taskKey ?? "")).filter(Boolean));

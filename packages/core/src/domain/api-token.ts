@@ -88,10 +88,10 @@ export function tokenRestrictionOf(token: ApiToken): TokenRestriction {
  */
 export function tokenProjectAccessError(
   restriction: TokenRestriction,
-  project: { id: string; workspace_id: string | null },
+  project: { id: string; workspaceId: string | null },
   required: ProjectRole,
 ): "project_not_found" | "token_read_only" | null {
-  if (project.workspace_id && project.workspace_id !== restriction.workspaceId) return "project_not_found";
+  if (project.workspaceId && project.workspaceId !== restriction.workspaceId) return "project_not_found";
   if (restriction.projectIds && !restriction.projectIds.includes(project.id)) return "project_not_found";
   if (required !== "viewer" && restriction.accessLevel !== "write") return "token_read_only";
   return null;

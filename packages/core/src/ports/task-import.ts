@@ -6,7 +6,7 @@ import type { TaskEvent } from "../domain/task-history";
 /** What an import reads and writes besides the task flow's ports (docs/csv-import.md). */
 export type TaskImportPorts = TaskFlowPorts & {
   /** The people who can be assigned in the project: matched by e-mail, then by name. */
-  people: { listProjectMembers(projectId: string): Promise<{ user_id: string; email: string; name: string | null }[]> };
+  people: { listProjectMembers(projectId: string): Promise<{ userId: string; email: string; name: string | null }[]> };
   /**
    * Writes new tasks with their history and follow-up work, in order, in one transaction. Refused atomically
    * (`reason: "limit"`, nothing written) when they would take the project past `maxTasksPerProject`.

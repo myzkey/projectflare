@@ -1,16 +1,19 @@
 import { type Name, parseName } from "./values";
 
-/** A kind of work in a project (design, build, docs); a task is in one or none. */
+/**
+ * A kind of work in a project (design, build, docs); a task is in one or none. The domain's entity: camelCase fields,
+ * whatever the database's columns (the repositories' mapper) or the JSON clients read (a presenter).
+ */
 export type TaskCategory = {
   id: string;
-  project_id: string;
+  projectId: string;
   name: string;
   /** #rrggbb. */
   color: string;
-  created_at: string;
-  updated_at: string;
-  /** How many of the project's tasks are in it. */
-  task_count?: number;
+  createdAt: string;
+  updatedAt: string;
+  /** Read with the list: how many of the project's tasks are in it. */
+  taskCount?: number;
 };
 
 /** The longest category name in characters, however the category is made (its own route, a task, an import). */

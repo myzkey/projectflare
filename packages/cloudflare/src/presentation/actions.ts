@@ -104,6 +104,14 @@ import {
 } from "../infrastructure/adapters";
 import { presentTask, presentTasks, type TaskJson, withPresentedTask } from "./task-presenter";
 import {
+  presentMilestone,
+  presentMilestones,
+  presentProject,
+  presentProjects,
+  presentTaskCategories,
+  presentTaskCategory,
+} from "./project-presenter";
+import {
   presentTaskComment,
   presentTaskComments,
   presentTaskDependencies,
@@ -112,14 +120,14 @@ import {
   type TaskCommentJson,
 } from "./task-collaboration-presenter";
 
-/** The projects the user can open, each with the user's role there (my_role). */
+/** The projects the user can open as JSON, each with the user's role there (my_role). */
 export async function listProjects(env: Env, access: RequestAccess, workspaceId?: string) {
-  return listVisibleProjectsUseCase({ workspaceId }, access, createProjectReadPorts(env));
+  return presentProjects(await listVisibleProjectsUseCase({ workspaceId }, access, createProjectReadPorts(env)));
 }
 
 export async function getProject(env: Env, access: RequestAccess, projectId: string) {
   const project = await getProjectUseCase(projectId, createProjectReadPorts(env));
-  return project && { ...project, my_role: await access.projectRole(projectId) };
+  return project && presentProject({ ...project, myRole: await access.projectRole(projectId) });
 }
 
 /** The project's tasks without their descriptions (see listProjectTasksUseCase); getTask has one whole. */
@@ -307,7 +315,7 @@ export async function listTaskComments(
 
 /** The project's milestones, by due date, with how many of their tasks are done. */
 export async function listMilestones(env: Env, projectId: string) {
-  return listMilestonesUseCase(projectId, createMilestoneUseCasePorts(env));
+  return presentMilestones(await listMilestonesUseCase(projectId, createMilestoneUseCasePorts(env)));
 }
 
 type MilestoneBody = { name?: string | null; dueOn?: string | null; due_on?: string | null };
@@ -315,14 +323,18 @@ const dueOf = (body: MilestoneBody) => ("dueOn" in body ? body.dueOn : "due_on" 
 
 export async function createMilestone(env: Env, projectId: string, input: unknown) {
   const body = (input ?? {}) as MilestoneBody;
-  return createMilestoneUseCase({ projectId, name: body.name, dueOn: dueOf(body) }, createMilestoneUseCasePorts(env));
+  return presentMilestone(
+    await createMilestoneUseCase({ projectId, name: body.name, dueOn: dueOf(body) }, createMilestoneUseCasePorts(env)),
+  );
 }
 
 export async function updateMilestone(env: Env, projectId: string, milestoneId: string, input: unknown) {
   const body = (input ?? {}) as MilestoneBody;
-  return updateMilestoneUseCase(
-    { projectId, milestoneId, name: "name" in body ? body.name : undefined, dueOn: dueOf(body) },
-    createMilestoneUseCasePorts(env),
+  return presentMilestone(
+    await updateMilestoneUseCase(
+      { projectId, milestoneId, name: "name" in body ? body.name : undefined, dueOn: dueOf(body) },
+      createMilestoneUseCasePorts(env),
+    ),
   );
 }
 
@@ -332,29 +344,33 @@ export async function deleteMilestone(env: Env, projectId: string, milestoneId: 
 
 /** The project's task categories, by name, with how many tasks each has. */
 export async function listTaskCategories(env: Env, projectId: string) {
-  return listTaskCategoriesUseCase(projectId, createTaskCategoryUseCasePorts(env));
+  return presentTaskCategories(await listTaskCategoriesUseCase(projectId, createTaskCategoryUseCasePorts(env)));
 }
 
 type CategoryBody = { name?: string | null; color?: string | null };
 
 export async function createTaskCategory(env: Env, projectId: string, input: unknown) {
   const body = (input ?? {}) as CategoryBody;
-  return createTaskCategoryUseCase(
-    { projectId, name: body.name, color: body.color },
-    createTaskCategoryUseCasePorts(env),
+  return presentTaskCategory(
+    await createTaskCategoryUseCase(
+      { projectId, name: body.name, color: body.color },
+      createTaskCategoryUseCasePorts(env),
+    ),
   );
 }
 
 export async function updateTaskCategory(env: Env, projectId: string, categoryId: string, input: unknown) {
   const body = (input ?? {}) as CategoryBody;
-  return updateTaskCategoryUseCase(
-    {
-      projectId,
-      categoryId,
-      name: "name" in body ? body.name : undefined,
-      color: "color" in body ? body.color : undefined,
-    },
-    createTaskCategoryUseCasePorts(env),
+  return presentTaskCategory(
+    await updateTaskCategoryUseCase(
+      {
+        projectId,
+        categoryId,
+        name: "name" in body ? body.name : undefined,
+        color: "color" in body ? body.color : undefined,
+      },
+      createTaskCategoryUseCasePorts(env),
+    ),
   );
 }
 

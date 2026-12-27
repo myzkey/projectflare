@@ -19,7 +19,7 @@ export type ProjectRepository = {
   findProject(projectId: string): Promise<Project | null>;
   /**
    * Creates the project with its members (the use case puts its creator first, as admin) and the statuses it starts
-   * with, all together, all stamped with the project's `created_at` / `updated_at` (the use case's clock time).
+   * with, all together, all stamped with the project's `createdAt` / `updatedAt` (the use case's clock time).
    */
   createProject(project: Project, members: ProjectMemberInput[], statuses: NewTaskStatus[]): Promise<void>;
   /** Takes back a project just created: used when a limit was passed concurrently. */
@@ -44,11 +44,11 @@ export type ProjectUpdatePatch = {
   color: string | null;
   description: string | null;
   status: string;
-  starts_on: CalendarDate | null;
-  due_on: CalendarDate | null;
-  github_repository_url: HttpUrl | null;
+  startsOn: CalendarDate | null;
+  dueOn: CalendarDate | null;
+  githubRepositoryUrl: HttpUrl | null;
   /** The use case's clock time of the change. */
-  updated_at: string;
+  updatedAt: string;
 };
 
 export type ProjectUseCasePorts = {

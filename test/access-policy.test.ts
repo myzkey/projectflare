@@ -227,9 +227,9 @@ describe("access policy", () => {
 
   it("keeps the projects one can open, within the token's reach", async () => {
     const projects = [
-      { id: "prj_1", workspace_id: "ws_1" },
-      { id: "prj_2", workspace_id: "ws_1" },
-      { id: "prj_x", workspace_id: "ws_2" },
+      { id: "prj_1", workspaceId: "ws_1" },
+      { id: "prj_2", workspaceId: "ws_1" },
+      { id: "prj_x", workspaceId: "ws_2" },
     ];
     const visible = async (who: Who) =>
       (

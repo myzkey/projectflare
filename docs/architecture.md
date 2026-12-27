@@ -132,6 +132,37 @@ packages/cloudflare/src/presentation/http/worker.ts
   (`InboxNotification`) are mapped by `inbox-mapper.ts` and shown by `presentation/inbox-presenter.ts`.
 - Still row-shaped: the inbox's mention candidates (`MentionCandidate`).
 
+Projects, their milestones, categories and members:
+
+```txt
+packages/cloudflare/src/presentation/http/worker.ts, member-routes.ts, presentation/actions.ts (REST and MCP)
+  -> packages/cloudflare/src/presentation/project-presenter.ts   (Project, Milestone, TaskCategory, ProjectMember -> JSON)
+  -> packages/core/src/application/usecases/manage-projects.ts, manage-milestones.ts, manage-task-categories.ts,
+     manage-members.ts
+    -> packages/core/src/domain/project.ts, milestone.ts, task-category.ts   (the entities)
+    -> packages/core/src/ports/projects.ts, milestones.ts, task-categories.ts, members.ts
+      <- .../repositories/project-repository.ts, milestone-repository.ts, task-category-repository.ts,
+         member-repository.ts
+        -> .../repositories/project-mapper.ts         (rows <-> Project; the member list's rows -> ProjectMembership)
+        -> .../repositories/milestone-mapper.ts       (rows <-> Milestone)
+        -> .../repositories/task-category-mapper.ts   (rows <-> TaskCategory)
+```
+
+- The project aggregate follows the task's pattern. `Project` is camelCase, with its dates as `CalendarDate` and its
+  repository link as an `HttpUrl`; what a read adds (its organization's name, `lastTaskNumber`, `taskTreeVersion`)
+  is left out of a project made and not yet read back. `Milestone` (`dueOn` as a `CalendarDate`) and `TaskCategory`
+  carry their task counts only as the list reads them. The update patches (`ProjectUpdatePatch`,
+  `MilestoneUpdatePatch`, `TaskCategoryUpdatePatch`) and the project's member list (`ProjectMembership` as read,
+  `ProjectMember` as `projectMembersOf` gives it) are camelCase too; the visible-project rule (`visibleProjects`,
+  `tokenProjectAccessError`) reads a project's `workspaceId`.
+- The mappers are the only places that know these columns, for D1 and PostgreSQL alike (counts and counters
+  PostgreSQL may give as text are read as numbers). `presentation/project-presenter.ts` gives the JSON clients have
+  always read: REST projects (with `my_role`), milestones, categories and project members, and MCP's
+  `projectflare.projects.list` / `projectflare.projects.get` with their snake_case keys. The demo's sample project is
+  an entity. The project export still sends the tables' rows as they are (its file format), and organizations stay
+  row-shaped for now.
+- `test/backend-imports.test.ts` checks the project aggregate in core as it does the task's.
+
 Task flows (creating, changing and commenting on tasks, and running automations):
 
 ```txt

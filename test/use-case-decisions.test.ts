@@ -145,7 +145,7 @@ describe("deleting a milestone or a category", () => {
     const calls: string[] = [];
     const ports: MilestoneUseCasePorts = {
       milestones: {
-        list: async () => [{ id: "ms_1", project_id: "prj_a" } as Milestone],
+        list: async () => [{ id: "ms_1", projectId: "prj_a" } as Milestone],
         create: async () => {},
         update: async () => {},
         deleteAndDetachTasks: async (id) => void calls.push(id),
@@ -164,7 +164,7 @@ describe("deleting a milestone or a category", () => {
     const calls: string[] = [];
     const ports: TaskCategoryUseCasePorts = {
       categories: {
-        list: async () => [{ id: "cat_1", project_id: "prj_a" } as TaskCategory],
+        list: async () => [{ id: "cat_1", projectId: "prj_a" } as TaskCategory],
         create: async () => {},
         update: async () => {},
         deleteAndDetachTasksAndTemplates: async (id) => void calls.push(id),

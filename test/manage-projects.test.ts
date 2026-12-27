@@ -7,16 +7,16 @@ import { noLimits } from "./support/limits";
 
 const existing: Project = {
   id: "prj_site",
-  workspace_id: "ws_1",
+  workspaceId: "ws_1",
   name: "Site",
   slug: "site",
   description: null,
   status: "active",
-  starts_on: null,
-  due_on: null,
-  github_repository_url: null,
-  created_at: "2026-12-01",
-  updated_at: "2026-12-01",
+  startsOn: null,
+  dueOn: null,
+  githubRepositoryUrl: null,
+  createdAt: "2026-12-01",
+  updatedAt: "2026-12-01",
 };
 
 function createPorts(taken: string[] = ["site"]) {
@@ -122,12 +122,12 @@ describe("projects", () => {
     );
     expect(updateProject).toHaveBeenLastCalledWith(
       "prj_site",
-      expect.objectContaining({ description: "Offline and push", starts_on: "2026-11-27", due_on: "2027-02-05" }),
+      expect.objectContaining({ description: "Offline and push", startsOn: "2026-11-27", dueOn: "2027-02-05" }),
     );
     await updateProjectUseCase("prj_site", { description: "", startsOn: null, dueOn: "" }, ports);
     expect(updateProject).toHaveBeenLastCalledWith(
       "prj_site",
-      expect.objectContaining({ description: null, starts_on: null, due_on: null }),
+      expect.objectContaining({ description: null, startsOn: null, dueOn: null }),
     );
   });
 

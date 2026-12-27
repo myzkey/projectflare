@@ -47,7 +47,7 @@ describe("the demo's adapters (no database)", () => {
   it("show the sample data on the pages that read it", async () => {
     expect(await adapters.createTaskReadPorts(demo).tasks.findById("tsk_ui")).toMatchObject({ id: "tsk_ui" });
     expect(await adapters.createProjectReadPorts(demo).projects.findProject("prj_launch")).toMatchObject({
-      workspace_id: "ws_demo",
+      workspaceId: "ws_demo",
     });
     expect(await adapters.createWikiReadPorts(demo).wiki.listPages("prj_launch")).not.toEqual([]);
   });
