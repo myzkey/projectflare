@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
+import { preloadPages } from "@/app/lazy-page";
+
+// The integrations page loads on demand (lazyPage), and vitest compiles its module graph the first time it is
+// imported. Under a loaded full run that took longer than findByRole's 1 s, so the first test timed out on a page
+// that had not arrived yet. Compile every lazy page once here, so the tests wait only on the app itself.
+beforeAll(() => preloadPages(), 60_000);
 
 const status = (id: string, name: string, position: number, done = 0) => ({
   id,
