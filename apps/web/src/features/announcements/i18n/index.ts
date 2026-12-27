@@ -8,5 +8,5 @@ export const announcementsNs = defineNamespace(
     ja: announcementsJa,
     en: announcementsEn,
   },
-  () => import("./other-locales").then((module) => module.announcementsOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

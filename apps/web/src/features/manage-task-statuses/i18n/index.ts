@@ -8,5 +8,5 @@ export const taskStatusesNs = defineNamespace(
     ja: taskStatusesJa,
     en: taskStatusesEn,
   },
-  () => import("./other-locales").then((module) => module.taskStatusesOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

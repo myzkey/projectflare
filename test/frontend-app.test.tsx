@@ -1319,6 +1319,25 @@ describe("React app", () => {
     expect(document.documentElement.lang).toBe("ja");
   });
 
+  it("does not offer the pseudo locale, which stays usable when saved", async () => {
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Personal settings" }));
+    const picker = await screen.findByRole("combobox", { name: "Language" });
+    expect(within(picker).queryByRole("option", { name: "Pseudo" })).toBeNull();
+    expect(within(picker).getByRole("option", { name: "Français" })).toBeTruthy();
+    cleanup();
+
+    // A developer who saved it still gets it, and the picker shows it so they can switch back.
+    localStorage.setItem("projectflare.locale", "pseudo");
+    render(<App />);
+    expect(window.location.pathname).toBe("/account");
+    expect(document.documentElement.lang).toBe("pseudo");
+    const saved = await screen.findByRole("combobox", { name: "[!! Language !!]" });
+    expect(within(saved).getByRole("option", { name: "Pseudo" })).toHaveProperty("selected", true);
+  });
+
   it("lets people rename themselves in their personal settings", async () => {
     render(<App />);
 

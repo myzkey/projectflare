@@ -8,5 +8,5 @@ export const integrationsNs = defineNamespace(
     ja: integrationsJa,
     en: integrationsEn,
   },
-  () => import("./other-locales").then((module) => module.integrationsOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

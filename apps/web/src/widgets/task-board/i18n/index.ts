@@ -8,5 +8,5 @@ export const taskBoardNs = defineNamespace(
     ja: taskBoardJa,
     en: taskBoardEn,
   },
-  () => import("./other-locales").then((module) => module.taskBoardOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

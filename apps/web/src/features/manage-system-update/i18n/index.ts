@@ -8,5 +8,5 @@ export const manageSystemUpdateNs = defineNamespace(
     ja: manageSystemUpdateJa,
     en: manageSystemUpdateEn,
   },
-  () => import("./other-locales").then((module) => module.manageSystemUpdateOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

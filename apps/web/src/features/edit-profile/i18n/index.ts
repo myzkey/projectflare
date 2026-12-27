@@ -8,5 +8,5 @@ export const editProfileNs = defineNamespace(
     ja: editProfileJa,
     en: editProfileEn,
   },
-  () => import("./other-locales").then((module) => module.editProfileOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

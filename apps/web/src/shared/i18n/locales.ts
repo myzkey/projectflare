@@ -22,6 +22,45 @@ export const supportedLocales = [
 
 export type Locale = (typeof supportedLocales)[number];
 
+/** The languages a person can pick. `pseudo` is for developers: it still works when saved in `localStorage`. */
+export const selectableLocales = supportedLocales.filter(
+  (locale): locale is Exclude<Locale, "pseudo"> => locale !== "pseudo",
+);
+
+/** The locales translated by hand besides ja and en, each in its slices' `i18n/locales/<locale>.ts`. */
+export type TranslatedLocale = Exclude<Locale, "ja" | "en" | "pseudo">;
+
+/**
+ * Languages with every key translated: `test/i18n-resources.test.ts` fails when one of them misses a key.
+ * A translator adds their language here when it is done (docs/architecture.md, "Translations").
+ */
+export const completeLocales: readonly Exclude<Locale, "pseudo">[] = ["en", "ja"];
+
+/**
+ * The plural forms each language has (`Intl.PluralRules`' categories, which i18next uses): a key used with
+ * `{{count}}` may have one translation per form, such as `count_few` in Polish. `other` is the key itself.
+ */
+export const pluralCategories = {
+  ar: ["zero", "one", "two", "few", "many", "other"],
+  de: ["one", "other"],
+  en: ["one", "other"],
+  "es-419": ["one", "many", "other"],
+  "es-ES": ["one", "many", "other"],
+  eu: ["one", "other"],
+  fa: ["one", "other"],
+  fr: ["one", "many", "other"],
+  id: ["other"],
+  ja: ["other"],
+  ko: ["other"],
+  nb: ["one", "other"],
+  pl: ["one", "few", "many", "other"],
+  pseudo: ["one", "other"],
+  "pt-BR": ["one", "many", "other"],
+  th: ["other"],
+  "zh-CN": ["other"],
+  "zh-TW": ["other"],
+} as const satisfies Record<Locale, readonly Intl.LDMLPluralRule[]>;
+
 export const localeNames: Record<Locale, string> = {
   ar: "العربية",
   de: "Deutsch",

@@ -8,5 +8,5 @@ export const manageApiTokensNs = defineNamespace(
     ja: manageApiTokensJa,
     en: manageApiTokensEn,
   },
-  () => import("./other-locales").then((module) => module.manageApiTokensOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );

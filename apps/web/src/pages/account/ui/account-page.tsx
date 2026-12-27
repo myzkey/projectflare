@@ -5,7 +5,7 @@ import { useProjects, useSession } from "@/entities/project";
 import { ProfileForm } from "@/features/edit-profile";
 import { ApiTokensPanel } from "@/features/manage-api-tokens";
 import { ApiError } from "@/shared/api";
-import { isLocale, localeNames, supportedLocales, useAppTranslation, useLocale } from "@/shared/i18n";
+import { isLocale, localeNames, selectableLocales, useAppTranslation, useLocale } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { accountNs } from "../i18n";
@@ -35,7 +35,8 @@ function DisplaySettings() {
             if (isLocale(next)) setLocale(next);
           }}
         >
-          {supportedLocales.map((option) => (
+          {/* Pseudo is not offered; a developer who chose it still sees it, to switch back. */}
+          {(locale === "pseudo" ? [...selectableLocales, locale] : selectableLocales).map((option) => (
             <option key={option} value={option}>
               {localeNames[option]}
             </option>

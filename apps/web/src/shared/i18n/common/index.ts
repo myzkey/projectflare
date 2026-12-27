@@ -3,9 +3,7 @@ import { useAppTranslation } from "../use-app-translation";
 import { commonEn } from "./en";
 import { commonJa } from "./ja";
 
-export const commonNs = defineNamespace("common", { ja: commonJa, en: commonEn }, () =>
-  import("./other-locales").then((module) => module.commonOtherLocales),
-);
+export const commonNs = defineNamespace("common", { ja: commonJa, en: commonEn }, import.meta.glob("./locales/*.ts"));
 
 /** An error code of the API that has a message of its own in every language. */
 export type ApiErrorCode = keyof typeof commonJa.apiErrors;

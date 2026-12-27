@@ -2,7 +2,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { apiErrorKey, registeredNamespaces, supportedLocales } from "@/shared/i18n";
+import {
+  apiErrorKey,
+  completeLocales,
+  type Locale,
+  pluralCategories,
+  registeredNamespaces,
+  supportedLocales,
+  type TranslatedLocale,
+} from "@/shared/i18n";
 import { commonJa } from "@/shared/i18n/common/ja";
 import { pseudoOf } from "@/shared/i18n/pseudo";
 
@@ -17,16 +25,41 @@ function leaves(tree: Tree, prefix = ""): Array<[string, string]> {
   );
 }
 
-const variables = (text: string) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]).sort();
+const variables = (text: string) => [...new Set([...text.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]))].sort();
+const pluralSuffix = /_(zero|one|two|few|many|other)$/;
 /** "count_one" is a plural form of "count". */
-const baseKey = (key: string) => key.replace(/_(zero|one|two|few|many|other)$/, "");
+const baseKey = (key: string) => key.replace(pluralSuffix, "");
 
-const namespaces = registeredNamespaces();
-// The other languages load on demand in the app: here, all of them, to check them with the rest.
-const others = await Promise.all(namespaces.map(async (namespace) => (await namespace.others?.()) ?? {}));
-const allResources = (index: number) => ({ ...namespaces[index].resources, ...others[index] });
 /** The locales translated by hand besides ja and en (pseudo is made from English). */
-const handTranslated = supportedLocales.filter((locale) => !["ja", "en", "pseudo"].includes(locale));
+const handTranslated = supportedLocales.filter(
+  (locale): locale is TranslatedLocale => !["ja", "en", "pseudo"].includes(locale),
+);
+const namespaces = registeredNamespaces();
+// The other languages load on demand in the app, one file each: here, all of them, to check them with the rest.
+const others: Array<Partial<Record<Locale, unknown>>> = await Promise.all(
+  namespaces.map(async (namespace) => {
+    const loaded = await Promise.all(
+      handTranslated.map(async (locale) => [locale, await namespace.load?.(locale)] as const),
+    );
+    return Object.fromEntries(loaded.filter(([, resource]) => resource && Object.keys(resource).length > 0));
+  }),
+);
+const allResources = (index: number) => ({ ...namespaces[index].resources, ...others[index] });
+
+/**
+ * The keys a locale misses: each of Japanese's keys, and for a key English gives plural forms (`count_one`),
+ * the locale's own forms besides `other` (which is the key itself, or `key_other`).
+ */
+function missingKeys(index: number, locale: Exclude<Locale, "pseudo">): string[] {
+  const resource = new Map(leaves((allResources(index)[locale] ?? {}) as Tree));
+  const en = leaves(namespaces[index].resources.en as Tree).map(([key]) => key);
+  return leaves(namespaces[index].resources.ja as Tree).flatMap(([key]) => {
+    const missing = resource.has(key) || resource.has(`${key}_other`) ? [] : [key];
+    const plural = en.some((other) => other !== key && baseKey(other) === key);
+    const forms = plural ? pluralCategories[locale].filter((category) => category !== "other") : [];
+    return [...missing, ...forms.map((form) => `${key}_${form}`).filter((form) => !resource.has(form))];
+  });
+}
 /** Locales written in Latin script, where a label starts with a capital letter as in English. */
 const latinScript = ["de", "es-419", "es-ES", "eu", "fr", "id", "nb", "pl", "pt-BR"];
 /** Texts that stay in English on purpose: names of a field in another product's settings. */
@@ -50,13 +83,23 @@ describe("translations", () => {
       const ja = new Map(leaves(namespace.resources.ja as Tree));
 
       it.each(Object.entries(allResources(index)).filter(([locale]) => locale !== "ja"))(
-        "%s uses only Japanese's keys, with the same {{variables}}",
-        (_locale, resource) => {
-          for (const [key, text] of leaves(resource as Tree)) {
-            const source = ja.get(baseKey(key));
-            expect(source, `${key} is not in ja`).toBeDefined();
-            expect(variables(text), key).toEqual(variables(source ?? ""));
-          }
+        "%s uses only Japanese's keys, with the same {{variables}} and its own plural forms",
+        (locale, resource) => {
+          const categories: readonly string[] = pluralCategories[locale as Locale];
+          const problems = leaves(resource as Tree).flatMap(([key, text]) => {
+            const source = ja.get(key) ?? ja.get(baseKey(key));
+            if (source === undefined) return [`${key} is not in ja`];
+            const plural = ja.has(key) ? undefined : key.match(pluralSuffix)?.[1];
+            if (!plural) return variables(text).join() === variables(source).join() ? [] : [`${key}: {{variables}}`];
+            // A plural form may leave the number out ("one task" as a word), never another variable.
+            const withoutCount = (names: string[]) => names.filter((name) => name !== "count").join();
+            return [
+              ...(source.includes("{{count}}") ? [] : [`${key}: a plural form of a text without {{count}}`]),
+              ...(categories.includes(plural) ? [] : [`${key}: ${locale} has no "${plural}" plural form`]),
+              ...(withoutCount(variables(text)) === withoutCount(variables(source)) ? [] : [`${key}: {{variables}}`]),
+            ];
+          });
+          expect(problems).toEqual([]);
         },
       );
 
@@ -85,6 +128,22 @@ describe("translations", () => {
       });
     },
   );
+});
+
+describe("complete locales", () => {
+  it("uses each language's plural forms as Intl.PluralRules gives them", () => {
+    for (const locale of supportedLocales.filter((locale) => locale !== "pseudo")) {
+      const categories = new Intl.PluralRules(locale).resolvedOptions().pluralCategories;
+      expect([...pluralCategories[locale]].sort(), locale).toEqual([...categories].sort());
+    }
+  });
+
+  it.each(completeLocales)("%s has every key of every slice", (locale) => {
+    const missing = namespaces.flatMap((namespace, index) =>
+      missingKeys(index, locale).map((key) => `${namespace.name}.${key}`),
+    );
+    expect(missing, `${locale} misses these keys`).toEqual([]);
+  });
 });
 
 describe("API error messages", () => {
@@ -128,7 +187,7 @@ describe("pseudo locale", () => {
     }
   });
 
-  it("is not written by hand", () => {
-    for (const resources of others) expect(Object.keys(resources)).not.toContain("pseudo");
+  it("is not written by hand", async () => {
+    for (const namespace of namespaces) expect(await namespace.load?.("pseudo")).toBeUndefined();
   });
 });

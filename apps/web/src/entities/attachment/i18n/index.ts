@@ -8,5 +8,5 @@ export const attachmentNs = defineNamespace(
     ja: attachmentJa,
     en: attachmentEn,
   },
-  () => import("./other-locales").then((module) => module.attachmentOtherLocales),
+  import.meta.glob("./locales/*.ts"),
 );
