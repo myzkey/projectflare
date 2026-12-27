@@ -13,9 +13,12 @@ type Query = SelectQueryBuilder<Database, any, any>;
 
 /**
  * Each kind's rows of one project, as stored (members with their names and addresses), and the column paged kinds
- * are ordered and paged by.
+ * are ordered and paged by. `byTask`: read a task at a time, ordered by this task id column and then by `id`.
  */
-const kinds: Record<ProjectExportKind, { query(db: Db, projectId: string): Query; id: string; order?: string[] }> = {
+const kinds: Record<
+  ProjectExportKind,
+  { query(db: Db, projectId: string): Query; id: string; order?: string[]; byTask?: string }
+> = {
   project: { query: (db, projectId) => db.selectFrom("projects").selectAll().where("id", "=", projectId), id: "id" },
   members: {
     query: (db, projectId) =>
@@ -73,14 +76,18 @@ const kinds: Record<ProjectExportKind, { query(db: Db, projectId: string): Query
     id: "d.task_id",
     order: ["d.task_id", "d.depends_on_task_id"],
   },
+  // The project's tasks in id order, and each one's comments in id order (indexes tasks (project_id, id) and
+  // task_comments (task_id, id)): a page reads about its own rows. Ordered by comment id alone, every page would
+  // read and sort all of the project's comments.
   comments: {
     query: (db, projectId) =>
       db
-        .selectFrom("task_comments as c")
-        .innerJoin("tasks as t", "t.id", "c.task_id")
+        .selectFrom("tasks as t")
+        .innerJoin("task_comments as c", "c.task_id", "t.id")
         .selectAll("c")
         .where("t.project_id", "=", projectId),
     id: "c.id",
+    byTask: "t.id",
   },
   events: {
     query: (db, projectId) => db.selectFrom("task_events").selectAll().where("project_id", "=", projectId),
@@ -112,10 +119,19 @@ const kinds: Record<ProjectExportKind, { query(db: Db, projectId: string): Query
 export function createD1ProjectExportRepository(env: Env): ProjectExportRepository {
   return {
     async rows(projectId, kind, page) {
-      const { query, id, order } = kinds[kind];
+      const { query, id, order, byTask } = kinds[kind];
       let select = query(database(env).db, projectId);
       if (pagedExportKinds.has(kind)) {
-        if (page.after !== null) select = select.where(id, ">", page.after);
+        const { after } = page;
+        if (after && byTask && after.taskId !== undefined) {
+          const taskId = after.taskId;
+          select = select
+            .where(byTask, ">=", taskId)
+            .where((eb) => eb.or([eb(byTask, ">", taskId), eb(id, ">", after.id)]));
+        } else if (after) {
+          select = select.where(id, ">", after.id);
+        }
+        if (byTask) select = select.orderBy(byTask);
         select = select.orderBy(id).limit(page.limit);
       } else {
         for (const column of order ?? [id]) select = select.orderBy(column);
