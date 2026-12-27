@@ -1,3 +1,4 @@
+import { ApplicationError } from "./errors";
 import { type Brand, invalid, parseText } from "./values";
 
 /**
@@ -64,6 +65,20 @@ export const wikiRevisionsKept = 50;
  * revision (the page's current text) is always kept.
  */
 export const wikiRevisionCharactersKept = 5_000_000;
+
+/**
+ * The most pages a project holds (docs/limits.md), as many as its tasks (`maxTasksPerProject`). Every list of a
+ * project's pages (the tree) and every create or move reads all of them, without bodies; this bounds what that costs.
+ */
+export const maxWikiPagesPerProject = 10_000;
+
+/** The answer when a project already holds `maxWikiPagesPerProject` pages: 409, for every way of making one. */
+export function wikiPageLimitReached() {
+  return new ApplicationError("wiki_page_limit_reached", 409, {
+    limit: "wikiPagesPerProject",
+    max: maxWikiPagesPerProject,
+  });
+}
 
 /** A page's slug: lower-case letters, digits and single dashes, at most `wikiSlugMaxLength`, never empty. */
 export type WikiSlug = Brand<string, "Text" | "WikiSlug">;

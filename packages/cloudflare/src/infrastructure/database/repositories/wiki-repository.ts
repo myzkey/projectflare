@@ -66,18 +66,6 @@ export function createD1WikiRepository(env: Env): WikiRepository {
       ]);
 
   return {
-    listPages: async (projectId) => {
-      return (
-        await sql()
-          .db.selectFrom("wiki_pages")
-          .select(pageColumns)
-          .where("project_id", "=", projectId)
-          .orderBy("position")
-          .orderBy("updated_at", "desc")
-          .orderBy("id")
-          .execute()
-      ).map(wikiPageFromRow);
-    },
     listPageSummaries: async (projectId) => {
       return (
         await sql()

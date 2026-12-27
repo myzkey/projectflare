@@ -76,6 +76,19 @@ export function createD1TaskRepository(env: Env): TaskRepository {
         "s.is_archived as status_is_archived",
       ]);
   const tasks = () => joined().selectAll("t");
+  /**
+   * Tasks without their descriptions (up to 100,000 characters each): the first `taskDescriptionExcerptLength`
+   * characters only, as `description_excerpt`. A task's own read (findById) has the whole.
+   */
+  const withExcerpts = () =>
+    joined()
+      .select(columnsButDescription)
+      .select(sqlQuery<null>`NULL`.as("description"))
+      .select(
+        sqlQuery<string | null>`substr(t.description, 1, ${sqlQuery.lit(taskDescriptionExcerptLength)})`.as(
+          "description_excerpt",
+        ),
+      );
   /** A task's text, in lower case as `containsPattern` compares it (A–Z only, on both databases). */
   const folded = (column: "t.title" | "t.description") =>
     sql().dialect === "postgres"
@@ -89,15 +102,7 @@ export function createD1TaskRepository(env: Env): TaskRepository {
 
   return {
     listByProjectId: async (projectId) => {
-      // Without descriptions (up to 100,000 characters each): their start only. A task's own read has the whole.
-      const results = (await joined()
-        .select(columnsButDescription)
-        .select(sqlQuery<null>`NULL`.as("description"))
-        .select(
-          sqlQuery<string | null>`substr(t.description, 1, ${sqlQuery.lit(taskDescriptionExcerptLength)})`.as(
-            "description_excerpt",
-          ),
-        )
+      const results = (await withExcerpts()
         .where("t.project_id", "=", projectId)
         .orderBy(statusPositionOrder, "asc")
         .orderBy(dueOnOrder, "asc")
@@ -109,7 +114,8 @@ export function createD1TaskRepository(env: Env): TaskRepository {
       return results.map(taskFromRow);
     },
     search: async (projectId, search) => {
-      let query = tasks().where("t.project_id", "=", projectId);
+      // Matched on the whole description, returned without it (as the list): MCP `tasks.get` reads one whole.
+      let query = withExcerpts().where("t.project_id", "=", projectId);
       if (search.query) {
         const pattern = containsPattern(search.query);
         query = query.where(

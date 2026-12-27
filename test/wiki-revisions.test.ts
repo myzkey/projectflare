@@ -273,6 +273,44 @@ describe.each(testDialects)("wiki revisions on %s", (dialect) => {
       });
     });
   });
+
+  describe("wiki page limits", () => {
+    it("lists a project's pages without their bodies, with or without ?fields=summary", async () => {
+      const pageId = await createPage();
+      const listed = await api("GET", "/api/projects/prj_a/wiki");
+      expect(listed.status).toBe(200);
+      expect(listed.body).toEqual([expect.objectContaining({ id: pageId, title: "Runbook", revision: 1 })]);
+      expect(listed.body[0]).not.toHaveProperty("bodyMarkdown");
+      expect((await api("GET", "/api/projects/prj_a/wiki?fields=summary")).body).toEqual(listed.body);
+      // The body comes with the page itself.
+      expect((await api("GET", `/api/wiki/${pageId}`)).body).toMatchObject({ bodyMarkdown: "v1" });
+    });
+
+    it("refuses a new page once the project holds 10,000, and keeps the ones it has", async () => {
+      // 9,999 pages written directly, then the 10,000th through the API.
+      await db.exec(`
+        WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 9999)
+        INSERT INTO wiki_pages (id, project_id, title, slug, position)
+        SELECT 'wp_' || i, 'prj_a', 'Page ' || i, 'page-' || i, i FROM n
+      `);
+      expect((await api("POST", "/api/projects/prj_a/wiki", { title: "Last" })).status).toBe(201);
+
+      const refused = await api("POST", "/api/projects/prj_a/wiki", { title: "One too many", bodyMarkdown: "x" });
+      expect(refused.status).toBe(409);
+      expect(refused.body).toMatchObject({
+        error: "wiki_page_limit_reached",
+        limit: "wikiPagesPerProject",
+        max: 10_000,
+      });
+      expect(await db.get("SELECT COUNT(*) AS count FROM wiki_pages WHERE project_id = 'prj_a'")).toEqual({
+        count: 10_000,
+      });
+      // Another project has room; pages of the full one can still be saved.
+      await db.exec("INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_b', 'ws_demo', 'B', 'b')");
+      expect((await api("POST", "/api/projects/prj_b/wiki", { title: "Elsewhere" })).status).toBe(201);
+      expect((await api("PATCH", "/api/wiki/wp_1", { bodyMarkdown: "edited" })).status).toBe(200);
+    });
+  });
 });
 
 describe("0007_wiki_revision_numbers", () => {

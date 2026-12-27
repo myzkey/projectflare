@@ -82,7 +82,10 @@ export type TaskRepository = {
    * first `taskDescriptionExcerptLength` characters of each are in `descriptionExcerpt`.
    */
   listByProjectId(projectId: string): Promise<Task[]>;
-  /** The project's tasks that match, in the order of listByProjectId (the database does the filtering). */
+  /**
+   * The project's tasks that match, in the order of listByProjectId (the database does the filtering), at most
+   * `search.limit`; like that list without their descriptions (null), the start of each in `descriptionExcerpt`.
+   */
   search(projectId: string, search: TaskSearch): Promise<Task[]>;
   /** Tasks of these projects, soonest due first (no due date last), without their descriptions (null). */
   listByProjectIds(projectIds: string[], filter: TaskListFilter): Promise<Task[]>;

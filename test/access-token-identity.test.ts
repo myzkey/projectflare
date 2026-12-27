@@ -155,6 +155,17 @@ describe.each(testDialects)("signing in through Access on %s", (dialect) => {
     expect(await signedIn("new@example.com")).toBe(id);
   });
 
+  it("cuts the name Access sends to 80 characters instead of refusing the sign-in", async () => {
+    const response = await me({
+      "CF-Access-Authenticated-User-Email": "long@example.com",
+      "CF-Access-Authenticated-User-Name": `Ada   ${"L".repeat(200)}`,
+    });
+    expect(response.status).toBe(200);
+    const name = `Ada ${"L".repeat(76)}`;
+    await expect(response.json()).resolves.toMatchObject({ name });
+    await expect(db.get("SELECT name FROM users WHERE email = ?", "long@example.com")).resolves.toEqual({ name });
+  });
+
   it("keeps the id of a user created by an earlier version", async () => {
     await db.exec(
       `INSERT INTO users (id, email, name) VALUES ('${oldId("old@example.com")}', 'old@example.com', 'Old')`,

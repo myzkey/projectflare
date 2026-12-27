@@ -9,19 +9,20 @@ import {
   type WikiRevisionSummary,
   type WikiSearchResult,
   type WikiSlug,
+  maxWikiPagesPerProject,
   parseWikiSlug,
   wikiRevisionsKept,
   wikiSlugCandidates,
   wikiSlugFrom,
   wikiSlugInputMaxLength,
+  wikiPageLimitReached,
 } from "../../domain/wiki";
 import type { WikiUseCasePorts } from "../../ports/wiki";
 
-export async function listWikiPagesUseCase(projectId: string, ports: WikiUseCasePorts): Promise<WikiPage[]> {
-  return ports.wiki.listPages(projectId);
-}
-
-/** The project's pages without their bodies (the tree): a page's body is read when it is opened. */
+/**
+ * The project's pages without their bodies (the tree, and every list of a project's pages): a page's body is read
+ * when it is opened (getWikiPageUseCase).
+ */
 export async function listWikiPageSummariesUseCase(
   projectId: string,
   ports: WikiUseCasePorts,
@@ -76,6 +77,8 @@ export async function createWikiPageUseCase(
   const title = input.title?.trim() || "Untitled page";
   const parentPageId = input.parentPageId || null;
   const pages = await ports.wiki.listPagePlaces(input.projectId);
+  // A project that holds `maxWikiPagesPerProject` pages takes no more; one that holds more from before keeps them.
+  if (pages.length >= maxWikiPagesPerProject) throw wikiPageLimitReached();
   if (parentPageId) checkParent(pages, { pageId: null, parentPageId });
   const slug = input.slug?.trim()
     ? await requireFreeSlug(input.projectId, parseWikiSlug(input.slug, { field: "slug" }), ports)

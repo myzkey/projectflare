@@ -109,7 +109,6 @@ describe.each(testDialects)("the wiki aggregate's mappers on %s", (dialect) => {
     const read = await wiki.findPage("pg1");
     expect(read).toEqual(page({ createdAt: stored, updatedAt: stored }));
     expect(typeof read?.revision).toBe("number");
-    expect(await wiki.listPages("p1")).toEqual([read]);
     const { bodyMarkdown: _body, ...summary } = read as WikiPage;
     expect(await wiki.listPageSummaries("p1")).toEqual([summary]);
     expect(await wiki.listPagePlaces("p1")).toEqual([{ id: "pg1", parentPageId: null, position: 1 }]);

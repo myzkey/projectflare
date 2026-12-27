@@ -142,13 +142,36 @@ describe.each(testDialects)("searching in the database on %s", (dialect) => {
     expect([...first.items, ...rest.items].map((page: any) => page.title)).toEqual(all);
   });
 
-  it("lists wiki pages without bodies when asked, and with them as before", async () => {
+  it("lists wiki pages without bodies, whether or not ?fields=summary is sent", async () => {
     await api("POST", "/api/projects/prj_s/wiki", { title: "Runbook", bodyMarkdown: "Restart the API" });
-    const full = await api("GET", "/api/projects/prj_s/wiki");
-    expect(full.body[0]).toMatchObject({ title: "Runbook", bodyMarkdown: "Restart the API" });
+    const listed = await api("GET", "/api/projects/prj_s/wiki");
+    expect(listed.body).toEqual([expect.objectContaining({ title: "Runbook", revision: 1 })]);
+    expect(listed.body[0]).not.toHaveProperty("bodyMarkdown");
     const summary = await api("GET", "/api/projects/prj_s/wiki?fields=summary");
-    expect(summary.body).toEqual([expect.objectContaining({ id: full.body[0].id, title: "Runbook", revision: 1 })]);
-    expect(summary.body[0]).not.toHaveProperty("bodyMarkdown");
+    expect(summary.body).toEqual(listed.body);
+    expect((await api("GET", `/api/wiki/${listed.body[0].id}`)).body).toMatchObject({
+      bodyMarkdown: "Restart the API",
+    });
+  });
+
+  it("searches tasks with the start of each description, never the whole one", async () => {
+    const long = `${"説".repeat(150)}${"x".repeat(150)}`;
+    await db.exec(`UPDATE tasks SET description = '${long}' WHERE id = 'tsk_00'`);
+    const found = (await tool("projectflare.tasks.list", { projectId: "prj_s", query: "Deploy API" })).structuredContent
+      .items;
+    expect(found).toEqual([expect.objectContaining({ id: "tsk_00", description: null })]);
+    expect(found[0].description_excerpt).toBe(long.slice(0, 200));
+    expect(found[0].description_excerpt).toHaveLength(200);
+    // Still found by text past the excerpt, and the whole description comes with tasks.get.
+    expect(
+      (await tool("projectflare.tasks.list", { projectId: "prj_s", query: "xxxxx" })).structuredContent.items,
+    ).toEqual([expect.objectContaining({ id: "tsk_00" })]);
+    const whole = (await tool("projectflare.tasks.get", { taskId: "tsk_00" })).structuredContent;
+    expect(whole).toMatchObject({ id: "tsk_00", description: long });
+    // A task without a description has no excerpt.
+    const other = (await tool("projectflare.tasks.list", { projectId: "prj_s", query: "deploy docs" }))
+      .structuredContent.items;
+    expect(other).toEqual([expect.objectContaining({ description: null, description_excerpt: null })]);
   });
 
   it("does not read descriptions for the list across projects", async () => {

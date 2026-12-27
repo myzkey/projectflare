@@ -64,7 +64,9 @@ export async function getTaskUseCase(taskId: string, ports: TaskUseCasePorts): P
 
 /**
  * The project's tasks that match all the given filters (text in the title or description, status, assignee, due on
- * or before a day), a page of results at a time in the board's order. The database does the filtering.
+ * or before a day), a page of results at a time (at most `searchLimits.max`) in the board's order. The database does
+ * the filtering. Like the project's list, without descriptions (null; the start of each in `descriptionExcerpt`):
+ * getTaskUseCase (MCP `tasks.get`) gives one task whole.
  */
 export async function searchProjectTasksUseCase(
   projectId: string,

@@ -72,10 +72,6 @@ export function presentWikiPage(page: WikiPage): WikiPageJson {
   return pageJson(page) as WikiPageJson;
 }
 
-export function presentWikiPages(pages: WikiPage[]): WikiPageJson[] {
-  return pages.map(presentWikiPage);
-}
-
 export function presentWikiPageSummary(page: WikiPageSummary): WikiPageSummaryJson {
   // A page with its body passed here still shows without it.
   const { body_markdown: _body, ...summary } = pageJson({ ...page, bodyMarkdown: undefined });

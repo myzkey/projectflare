@@ -3,6 +3,7 @@
  * a restore runs nobody signs in; while the instance is read-only a known user signs in as they are, nothing is
  * recorded and invitations wait, and someone new is refused until the instance is active again.
  */
+import { personNameFromIdentity } from "../../domain/access";
 import { ApplicationError } from "../../domain/errors";
 import { instanceReadOnly, isWritable } from "../../domain/instance";
 import type { EmailSignInPorts, IdentitySignInPorts, ProviderIdentity } from "../../ports/sign-in";
@@ -38,8 +39,10 @@ export async function signInByEmailUseCase(
     if (!stored) throw instanceReadOnly();
     return { user: { ...stored, name: stored.name || localPart(identity.email) }, invitationsWaiting: false };
   }
-  // The id is used only if this is a new user: one signed in before is found by email and keeps its id.
-  const user = await ports.users.recordSignIn({ id: ports.userIds.create(), ...identity });
+  // The id is used only if this is a new user: one signed in before is found by email and keeps its id. The name
+  // Access sends is cut to a person's name (personNameFromIdentity), never refused.
+  const name = personNameFromIdentity(identity.name, localPart(identity.email));
+  const user = await ports.users.recordSignIn({ id: ports.userIds.create(), ...identity, name });
   if (admission.kind === "development") {
     await ports.members.members.addWorkspaceMember(admission.workspaceId, user.id, "owner");
     return { user, invitationsWaiting: false };
@@ -68,7 +71,8 @@ async function bindIdentity(
   writable: boolean,
   ports: IdentitySignInPorts,
 ): Promise<UserProfile> {
-  const fallbackName = identity.name ?? localPart(identity.email);
+  // The provider's name, cut to a person's name (personNameFromIdentity): a sign-in is never refused for it.
+  const fallbackName = personNameFromIdentity(identity.name, localPart(identity.email));
   const found = await ports.users.findByIdentity(identity);
   if (found) {
     // The provider's email follows a change there, unless another user has it already (not while read-only).

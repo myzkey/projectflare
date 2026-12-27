@@ -380,7 +380,6 @@ export const api = {
   taskAttachments: (taskId: string) => requestJson<Attachment[]>(`/api/tasks/${taskId}/attachments`),
   uploadTaskAttachment: (taskId: string, body: FormData) =>
     postForm<Attachment>(`/api/tasks/${taskId}/attachments`, body),
-  wikiPages: (projectId: string) => requestJson<WikiPage[]>(`/api/projects/${projectId}/wiki`),
   /** The pages without their bodies, for the tree: a page's body comes with `wikiPage`. */
   wikiPageSummaries: (projectId: string) =>
     requestJson<WikiPageSummary[]>(`/api/projects/${projectId}/wiki?fields=summary`),
