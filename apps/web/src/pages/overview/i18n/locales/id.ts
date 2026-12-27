@@ -1,4 +1,37 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { overviewJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof overviewJa, "id">;
+export default {
+  overdue: "Terlambat",
+  daysLeft: "{{date}} · {{count}} hari lagi",
+  dueToday: "{{date}} · hari ini",
+  milestones: "Milestone",
+  openMilestoneTasks: "Tampilkan tugasnya",
+  toGantt: "Gantt",
+  byStatus: "Menurut status",
+  byMember: "Menurut anggota",
+  member: "Anggota",
+  openTasks: "Terbuka",
+  share: "Porsi tugas terbuka",
+  unassigned: "Belum ditugaskan",
+  noTasks: "Belum ada tugas.",
+  about: "Tentang proyek ini",
+  period: "Tanggal",
+  members: "Anggota",
+  noDescription: "Belum ada deskripsi.",
+  dueSoon: "Segera jatuh tempo",
+  emptyDueSoon: "Tidak ada yang terlambat atau segera jatuh tempo.",
+  flowMetrics: "Metrik alur",
+  noMilestones: "Belum ada milestone.",
+  noMilestonesHint: "Jadikan rilis dan titik penting lainnya milestone untuk melihat kemajuannya di sini.",
+  setMilestones: "Atur milestone",
+  editLayout: "Sunting tata letak",
+  arrangeHelp:
+    "Seret kartu atau gunakan panah untuk mengurutkannya, dan ikon mata untuk menyembunyikannya. Tata letak ini hanya milik Anda dan berlaku untuk semua proyek.",
+  resetLayout: "Atur ulang",
+  doneEditing: "Selesai",
+  moveUp: "Pindahkan ke atas",
+  moveDown: "Pindahkan ke bawah",
+  hide: "Sembunyikan",
+  show: "Tampilkan",
+} satisfies LocaleTranslation<typeof overviewJa, "id">;

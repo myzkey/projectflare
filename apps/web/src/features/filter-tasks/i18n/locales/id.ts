@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { filterTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof filterTasksJa, "id">;
+export default {
+  status: "Status",
+  assignee: "Penanggung jawab",
+  assigneeAll: "Siapa saja",
+  assigneeMe: "Saya",
+  assigneeNone: "Belum ditugaskan",
+  milestone: "Milestone",
+  milestoneAll: "Semua",
+  milestoneNone: "Tanpa milestone",
+  category: "Kategori",
+  categoryAll: "Semua",
+  categoryNone: "Tanpa kategori",
+  sort: "Urutkan",
+  sortBy: "Urutkan menurut {{column}}",
+  sorts: {
+    default: "Bawaan",
+    due: "Tenggat",
+    priority: "Prioritas",
+    title: "Judul",
+    status: "Status",
+    assignee: "Penanggung jawab",
+    key: "Nomor",
+    starts: "Tanggal mulai",
+    created: "Dibuat",
+    updated: "Diperbarui",
+  },
+  group: "Kelompokkan",
+  groupings: {
+    status: "Status",
+    milestone: "Milestone",
+    category: "Kategori",
+    assignee: "Penanggung jawab",
+    none: "Tidak ada",
+  },
+  withCount: "{{label}} – {{count}}",
+  search: "Cari",
+  filter: "Saring",
+  reset: "Atur ulang",
+  close: "Tutup",
+  showResults: "Tampilkan {{count}} tugas",
+  current: "{{label}} – {{value}}",
+} satisfies LocaleTranslation<typeof filterTasksJa, "id">;

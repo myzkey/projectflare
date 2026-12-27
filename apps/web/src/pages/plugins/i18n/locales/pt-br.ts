@@ -1,4 +1,30 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { pluginsJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof pluginsJa, "pt-BR">;
+export default {
+  catalog: "Catálogo de plugins",
+  availableCount: "{{count}} disponíveis",
+  installedPlugins: "Plugins instalados",
+  enabledCount: "{{count}} ativados",
+  installed: "Instalado",
+  notInstalled: "Não instalado",
+  install: "Instalar",
+  enable: "Ativar",
+  disable: "Desativar",
+  enabled: "Ativado",
+  disabled: "Desativado",
+  runStatus: "Status de execução",
+  routeResult: "Resultado da rota",
+  noRouteResult: "Execute uma rota do plugin para inspecionar a resposta.",
+  capabilities: "Permissões",
+  hookCount: "{{count}} ganchos",
+  hookCount_one: "{{count}} gancho",
+  hookCount_many: "{{count}} ganchos",
+  routeCount: "{{count}} rotas",
+  routeCount_one: "{{count}} rota",
+  routeCount_many: "{{count}} rotas",
+  storageCount: "{{count}} armazenamentos",
+  storageCount_one: "{{count}} armazenamento",
+  storageCount_many: "{{count}} armazenamentos",
+  noneInstalled: "Os plugins que você instalar aparecem aqui.",
+} satisfies LocaleTranslation<typeof pluginsJa, "pt-BR">;

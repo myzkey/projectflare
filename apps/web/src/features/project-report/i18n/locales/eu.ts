@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof projectReportJa, "eu">;
+export default {
+  title: "Txostena",
+  description:
+    "Aurrerapena epeka, zereginen historiatik kalkulatua irekitzen duzunean. Kopiatu Markdown gisa bilera edo txosten baterako.",
+  heading: "{{project}}: aurrerapen-txostena",
+  kind: "Epea",
+  kinds: {
+    day: "Eguna",
+    week: "Astea",
+    month: "Hilabetea",
+    custom: "Pertsonalizatua",
+  },
+  previous: "Aurreko epea",
+  next: "Hurrengo epea",
+  current: "Uneko epea",
+  from: "Noiztik",
+  to: "Noiz arte",
+  customLimit: "Epe pertsonalizatu batek gehienez 365 egun ditu.",
+  periodRange: "{{from}} – {{to}} bitartean",
+  summary: "Laburpena",
+  created: "Zeregin berriak",
+  completed: "Osatuak",
+  overdue: "Atzeratuak",
+  overdueHint: "Epearen amaieran",
+  rework: "Berregitea",
+  leadTime: "Entrega-denboraren mediana",
+  cycleTime: "Ziklo-denboraren mediana",
+  completedTasks: "Osatutako zereginak",
+  overdueTasks: "Epemuga gainditu duten zeregin irekiak",
+  upcomingTasks: "Hurrengo epean epemuga dutenak",
+  transitions: "Egoera-aldaketak (bakoitzera zenbat aldiz sartu diren)",
+  none: "Bat ere ez",
+  due: "epemuga: {{date}}",
+  completedOn: "osatua: {{date}}",
+  copy: "Kopiatu Markdown",
+  copied: "Markdown kopiatu da",
+  copyFailed: "Ezin izan da kopiatu. Erabili deskarga",
+  download: "Deskargatu .md",
+  loading: "Kalkulatzen…",
+  failed: "Ezin izan da txostena kalkulatu.",
+  historyNote: "Egoera-aldaketak historia erregistratzen hasi zenetik bakarrik zenbatzen dira.",
+} satisfies LocaleTranslation<typeof projectReportJa, "eu">;

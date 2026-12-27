@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof projectReportJa, "pt-BR">;
+export default {
+  title: "Relatório",
+  description:
+    "O progresso por período, calculado a partir do histórico das tarefas quando você abre. Copie como Markdown para uma reunião ou um relatório.",
+  heading: "Relatório de progresso de {{project}}",
+  kind: "Período",
+  kinds: {
+    day: "Dia",
+    week: "Semana",
+    month: "Mês",
+    custom: "Personalizado",
+  },
+  previous: "Período anterior",
+  next: "Próximo período",
+  current: "Período atual",
+  from: "De",
+  to: "Até",
+  customLimit: "Um período personalizado tem no máximo 365 dias.",
+  periodRange: "{{from}} a {{to}}",
+  summary: "Resumo",
+  created: "Novas tarefas",
+  completed: "Concluídas",
+  overdue: "Atrasadas",
+  overdueHint: "No fim do período",
+  rework: "Retrabalho",
+  leadTime: "Mediana do tempo de entrega",
+  cycleTime: "Mediana do tempo de ciclo",
+  completedTasks: "Tarefas concluídas",
+  overdueTasks: "Tarefas abertas com prazo vencido",
+  upcomingTasks: "Com prazo no próximo período",
+  transitions: "Mudanças de status (vezes que entraram em cada um)",
+  none: "Nenhuma",
+  due: "prazo {{date}}",
+  completedOn: "concluída em {{date}}",
+  copy: "Copiar Markdown",
+  copied: "Markdown copiado",
+  copyFailed: "Não foi possível copiar. Use o download",
+  download: "Baixar .md",
+  loading: "Calculando…",
+  failed: "Não foi possível calcular o relatório.",
+  historyNote: "As mudanças de status só são contadas a partir de quando o histórico começou a ser registrado.",
+} satisfies LocaleTranslation<typeof projectReportJa, "pt-BR">;

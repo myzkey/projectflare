@@ -1,4 +1,51 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { savedViewsJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof savedViewsJa, "eu">;
+export default {
+  label: "Ikuspegia",
+  none: "Gorde gabe",
+  mine: "Nire ikuspegiak",
+  shared: "Partekatutako ikuspegiak",
+  save: "Gorde uneko ikuspegia…",
+  manage: "Kudeatu ikuspegiak…",
+  cannotOpen: "{{name}} (bertsio berriagoa behar du)",
+  layouts: {
+    list: "Zerrenda",
+    board: "Taula",
+    calendar: "Egutegia",
+    gantt: "Gantt",
+  },
+  saveTitle: "Gorde ikuspegia",
+  editTitle: "Editatu ikuspegia",
+  name: "Izena",
+  namePlaceholder: "adib. Aste honetako nire zereginak",
+  shareWithProject: "Partekatu proiektuko kideekin",
+  shareHint: "Kide guztiek ikusten dituzte partekatutako ikuspegiak; editoreek eta goragokoek alda ditzakete.",
+  saveButton: "Gorde",
+  saved: "“{{name}}” ikuspegia gorde da",
+  manageTitle: "Kudeatu ikuspegiak",
+  manageHint:
+    "“Gainidatzi unekoarekin” aukerak orain aukeratuta dituzun iragazkiak, ordenazioa eta diseinua gordetzen ditu ikuspegian.",
+  layoutOf: "Honela erakutsia: {{layout}}",
+  overwriteButton: "Gainidatzi unekoarekin",
+  editButton: "Editatu",
+  removeButton: "Ezabatu",
+  removeConfirmButton: "Sakatu berriro ezabatzeko",
+  empty: "Ez dago gordetako ikuspegirik oraindik.",
+  updateToCurrent: "Gainidatzi {{name}} uneko ikuspegiarekin",
+  updated: "“{{name}}” ikuspegia uneko ikuspegiarekin gainidatzi da",
+  edit: "Editatu {{name}}",
+  moveUp: "Eraman {{name}} gora",
+  moveDown: "Eraman {{name}} behera",
+  remove: "Ezabatu {{name}}",
+  removeConfirm: "Sakatu berriro ezabatzeko",
+  removed: "“{{name}}” ikuspegia ezabatu da",
+  errors: {
+    view_name_required: "Idatzi izen bat",
+    view_name_too_long: "Izenak gehienez 60 karaktere izan ditzake",
+    view_state_invalid: "Ikuspegi hau ezin da gorde",
+    forbidden: "Editoreek eta goragokoek bakarrik alda ditzakete partekatutako ikuspegiak",
+    view_not_found: "Ez da ikuspegia aurkitu. Baliteke ezabatu izana",
+    failed: "Ezin izan da ikuspegia gorde",
+  },
+} satisfies LocaleTranslation<typeof savedViewsJa, "eu">;

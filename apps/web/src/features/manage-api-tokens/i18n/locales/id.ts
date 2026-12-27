@@ -1,4 +1,35 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageApiTokensJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageApiTokensJa, "id">;
+export default {
+  title: "Token API (Remote MCP)",
+  help: "Token memungkinkan agen AI bekerja di ProjectFlare melalui MCP. Token bertindak sebagai Anda dan tidak pernah memiliki izin melebihi izin Anda sendiri.",
+  endpoint: "Endpoint MCP",
+  name: "Nama",
+  namePlaceholder: "mis. Claude di laptop saya",
+  access: "Akses",
+  accessRead: "Hanya baca",
+  accessWrite: "Baca dan tulis",
+  projects: "Proyek",
+  allProjects: "Semua proyek",
+  expiresIn: "Berakhir dalam",
+  days: "{{count}} hari",
+  create: "Buat token",
+  createdTitle: "Token baru",
+  createdHelp: "Token hanya ditampilkan kali ini. Simpan di tempat yang aman.",
+  configLabel: "Konfigurasi klien MCP",
+  copy: "Salin",
+  copied: "Disalin.",
+  done: "Selesai",
+  empty: "Anda tidak memiliki token.",
+  expires: "Hingga {{date}}",
+  lastUsed: "Terakhir dipakai {{date}}",
+  neverUsed: "Belum pernah dipakai",
+  revoked: "Dicabut",
+  expired: "Kedaluwarsa",
+  revoke: "Cabut",
+  revokeConfirm: "Cabut “{{name}}”? Agen yang memakainya akan berhenti berfungsi.",
+  revokedMessage: "Token dicabut.",
+  invalidName: "Masukkan nama.",
+  selectProjects: "Pilih setidaknya satu proyek.",
+} satisfies LocaleTranslation<typeof manageApiTokensJa, "id">;

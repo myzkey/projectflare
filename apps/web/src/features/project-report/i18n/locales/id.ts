@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { projectReportJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof projectReportJa, "id">;
+export default {
+  title: "Laporan",
+  description:
+    "Progres per periode, dihitung dari riwayat tugas saat Anda membukanya. Salin sebagai Markdown untuk rapat atau laporan.",
+  heading: "Laporan progres {{project}}",
+  kind: "Periode",
+  kinds: {
+    day: "Hari",
+    week: "Minggu",
+    month: "Bulan",
+    custom: "Kustom",
+  },
+  previous: "Periode sebelumnya",
+  next: "Periode berikutnya",
+  current: "Periode saat ini",
+  from: "Dari",
+  to: "Sampai",
+  customLimit: "Periode kustom paling lama 365 hari.",
+  periodRange: "{{from}} s.d. {{to}}",
+  summary: "Ringkasan",
+  created: "Tugas baru",
+  completed: "Selesai",
+  overdue: "Terlambat",
+  overdueHint: "Pada akhir periode",
+  rework: "Pengerjaan ulang",
+  leadTime: "Median waktu tunggu",
+  cycleTime: "Median waktu siklus",
+  completedTasks: "Tugas yang selesai",
+  overdueTasks: "Tugas terbuka yang melewati tenggat",
+  upcomingTasks: "Jatuh tempo pada periode berikutnya",
+  transitions: "Perubahan status (berapa kali masuk ke masing-masing)",
+  none: "Tidak ada",
+  due: "tenggat {{date}}",
+  completedOn: "selesai {{date}}",
+  copy: "Salin Markdown",
+  copied: "Markdown disalin",
+  copyFailed: "Tidak dapat menyalin. Gunakan unduhan saja",
+  download: "Unduh .md",
+  loading: "Menghitung…",
+  failed: "Laporan tidak dapat dihitung.",
+  historyNote: "Perubahan status hanya dihitung sejak riwayat mulai dicatat.",
+} satisfies LocaleTranslation<typeof projectReportJa, "id">;
