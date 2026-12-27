@@ -1,4 +1,3 @@
-import type { Attachment } from "@projectflare/core/domain/attachment";
 import type {
   AttachmentRepository,
   AttachmentStorage,
@@ -9,6 +8,7 @@ import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createLimitPorts } from "./instance-settings-repository";
 import { systemClock } from "../../clock";
+import { attachmentFromRow, attachmentOwnerFromRow, attachmentToRow } from "./attachment-mapper";
 
 const memoryFiles = new Map<string, AttachmentStorageObject>();
 
@@ -26,42 +26,28 @@ export function createD1AttachmentRepository(env: Env): AttachmentRepository {
   const db = () => database(env).db;
   return {
     findOwner: async (ownerType, ownerId) => {
-      if (ownerType === "task") {
-        return (
-          (await db()
-            .selectFrom("tasks as t")
-            .innerJoin("projects as p", "p.id", "t.project_id")
-            .select(["p.workspace_id", "t.project_id"])
-            .where("t.id", "=", ownerId)
-            .executeTakeFirst()) ?? null
-        );
-      }
-      return (
-        (await db()
-          .selectFrom("wiki_pages as w")
-          .innerJoin("projects as p", "p.id", "w.project_id")
-          .select(["p.workspace_id", "w.project_id"])
-          .where("w.id", "=", ownerId)
-          .executeTakeFirst()) ?? null
-      );
+      const row =
+        ownerType === "task"
+          ? await db()
+              .selectFrom("tasks as t")
+              .innerJoin("projects as p", "p.id", "t.project_id")
+              .select(["p.workspace_id", "t.project_id"])
+              .where("t.id", "=", ownerId)
+              .executeTakeFirst()
+          : await db()
+              .selectFrom("wiki_pages as w")
+              .innerJoin("projects as p", "p.id", "w.project_id")
+              .select(["p.workspace_id", "w.project_id"])
+              .where("w.id", "=", ownerId)
+              .executeTakeFirst();
+      return row ? attachmentOwnerFromRow(row) : null;
     },
     create: async (attachment) => {
-      const row = {
-        id: attachment.id,
-        workspace_id: attachment.workspace_id,
-        object_key: attachment.object_key,
-        filename: attachment.filename,
-        content_type: attachment.content_type,
-        byte_size: attachment.byte_size,
-        attachable_type: attachment.attachable_type,
-        attachable_id: attachment.attachable_id,
-        created_by_user_id: attachment.created_by_user_id,
-        created_at: attachment.created_at,
-      };
+      const { project_id, ...row } = attachmentToRow(attachment);
       try {
         await db()
           .insertInto("attachments")
-          .values({ ...row, project_id: attachment.project_id })
+          .values({ ...row, project_id })
           .execute();
       } catch (error) {
         if (!String(error).includes("project_id")) throw error;
@@ -75,18 +61,20 @@ export function createD1AttachmentRepository(env: Env): AttachmentRepository {
       await db().deleteFrom("attachments").where("id", "=", id).execute();
     },
     listForOwner: async (ownerType, ownerId) => {
-      return (await db()
-        .selectFrom("attachments")
-        .selectAll()
-        .where("attachable_type", "=", ownerType)
-        .where("attachable_id", "=", ownerId)
-        .orderBy("created_at", "desc")
-        .orderBy("id", "desc")
-        .execute()) as Attachment[];
+      return (
+        await db()
+          .selectFrom("attachments")
+          .selectAll()
+          .where("attachable_type", "=", ownerType)
+          .where("attachable_id", "=", ownerId)
+          .orderBy("created_at", "desc")
+          .orderBy("id", "desc")
+          .execute()
+      ).map(attachmentFromRow);
     },
     findById: async (id) => {
-      return ((await db().selectFrom("attachments").selectAll().where("id", "=", id).limit(1).executeTakeFirst()) ??
-        null) as Attachment | null;
+      const row = await db().selectFrom("attachments").selectAll().where("id", "=", id).limit(1).executeTakeFirst();
+      return row ? attachmentFromRow(row) : null;
     },
   };
 }

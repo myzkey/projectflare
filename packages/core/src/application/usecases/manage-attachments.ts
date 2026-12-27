@@ -32,8 +32,8 @@ export async function uploadAttachmentUseCase(
 
   const id = ports.ids.create();
   const objectKey = attachmentObjectKey({
-    workspaceId: owner.workspace_id,
-    projectId: owner.project_id,
+    workspaceId: owner.workspaceId,
+    projectId: owner.projectId,
     ownerType: input.ownerType,
     ownerId: input.ownerId,
     attachmentId: id,
@@ -41,16 +41,16 @@ export async function uploadAttachmentUseCase(
   });
   const attachment: Attachment = {
     id,
-    workspace_id: owner.workspace_id,
-    project_id: owner.project_id,
-    object_key: objectKey,
+    workspaceId: owner.workspaceId,
+    projectId: owner.projectId,
+    objectKey,
     filename,
-    content_type: contentType,
-    byte_size: byteSize,
-    attachable_type: input.ownerType,
-    attachable_id: input.ownerId,
-    created_by_user_id: input.createdByUserId,
-    created_at: ports.clock.now(),
+    contentType,
+    byteSize,
+    ownerType: input.ownerType,
+    ownerId: input.ownerId,
+    createdByUserId: input.createdByUserId,
+    createdAt: ports.clock.now(),
   };
 
   const limits = limitPolicy(ports.limits);
@@ -89,12 +89,12 @@ export async function getAttachmentContentUseCase(
 ): Promise<{ attachment: Attachment; body: ReadableStream | ArrayBuffer; contentType: string; byteSize: number }> {
   const attachment = await ports.attachments.findById(id);
   if (!attachment) throw new ApplicationError("attachment_not_found", 404);
-  const object = await ports.storage.get(attachment.object_key);
+  const object = await ports.storage.get(attachment.objectKey);
   if (!object) throw new ApplicationError("attachment_content_not_found", 404);
   return {
     attachment,
     body: object.body,
-    contentType: object.contentType || attachment.content_type,
-    byteSize: object.byteSize || attachment.byte_size,
+    contentType: object.contentType || attachment.contentType,
+    byteSize: object.byteSize || attachment.byteSize,
   };
 }

@@ -67,6 +67,7 @@ import { type InstanceOperation, readOnlyQueueAction } from "@projectflare/core/
 import { instanceWritableUseCase, runInstanceCommand } from "@projectflare/core/application/usecases/manage-instance";
 import type { Workspace } from "@projectflare/core/domain/project";
 import { presentProject, type ProjectJson } from "../project-presenter";
+import { presentAttachment, presentAttachments } from "../attachment-presenter";
 import { verifyGitHubSignature } from "@projectflare/core/domain/security";
 import { WebhookEventBusyError } from "@projectflare/core/domain/webhook";
 import type { GitHubQueueMessage } from "@projectflare/core/ports/queue";
@@ -977,7 +978,7 @@ async function updateTaskStatus(request: Request, env: Env, projectId: string, s
 }
 
 async function listAttachments(env: Env, ownerType: AttachmentOwnerType, ownerId: string) {
-  return listAttachmentsUseCase({ ownerType, ownerId }, createAttachmentUseCasePorts(env));
+  return presentAttachments(await listAttachmentsUseCase({ ownerType, ownerId }, createAttachmentUseCasePorts(env)));
 }
 
 async function uploadAttachment(
@@ -994,7 +995,7 @@ async function uploadAttachment(
   const file = form.get("file");
   if (!(file instanceof File)) throw new ApplicationError("attachment_file_required", 400);
 
-  return uploadAttachmentUseCase(
+  const attachment = await uploadAttachmentUseCase(
     {
       ownerType,
       ownerId,
@@ -1005,6 +1006,7 @@ async function uploadAttachment(
     },
     createAttachmentUseCasePorts(env),
   );
+  return presentAttachment(attachment);
 }
 
 async function attachmentContent(request: Request, env: Env, attachmentId: string) {

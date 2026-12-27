@@ -75,7 +75,14 @@ import {
   type ViewAccess,
 } from "@projectflare/core/application/usecases/manage-saved-views";
 import { taskTimelineUseCase } from "@projectflare/core/application/usecases/task-history";
-import type { WikiPage } from "@projectflare/core/domain/wiki";
+import {
+  presentWikiPage,
+  presentWikiPages,
+  presentWikiPageSummaries,
+  presentWikiRevision,
+  presentWikiRevisionSummaries,
+  type WikiPageJson,
+} from "./wiki-presenter";
 import type { Env } from "../infrastructure/cloudflare/env";
 import type { AccessUser } from "../infrastructure/cloudflare/identity/access-user";
 import { commentFlowPorts, taskFlowPorts } from "./automation/task-flow";
@@ -510,21 +517,22 @@ export async function createTaskComment(env: Env, user: AccessUser, taskId: stri
 }
 
 export async function listWikiPages(env: Env, projectId: string) {
-  return listWikiPagesUseCase(projectId, createWikiReadPorts(env));
+  return presentWikiPages(await listWikiPagesUseCase(projectId, createWikiReadPorts(env)));
 }
 
 /** The pages without their bodies. */
 export async function listWikiPageSummaries(env: Env, projectId: string) {
-  return listWikiPageSummariesUseCase(projectId, createWikiReadPorts(env));
+  return presentWikiPageSummaries(await listWikiPageSummariesUseCase(projectId, createWikiReadPorts(env)));
 }
 
 export async function getWikiPage(env: Env, pageId: string) {
-  return getWikiPageUseCase(pageId, createWikiReadPorts(env));
+  const page = await getWikiPageUseCase(pageId, createWikiReadPorts(env));
+  return page ? presentWikiPage(page) : null;
 }
 
 export async function createWikiPage(env: Env, user: AccessUser, projectId: string, input: unknown) {
-  const body = input as Partial<WikiPage> & { bodyMarkdown?: string; parentPageId?: string | null };
-  return createWikiPageUseCase(
+  const body = input as Partial<WikiPageJson> & { bodyMarkdown?: string; parentPageId?: string | null };
+  const page = await createWikiPageUseCase(
     {
       projectId,
       authorUserId: user.id,
@@ -535,24 +543,27 @@ export async function createWikiPage(env: Env, user: AccessUser, projectId: stri
     },
     createWikiUseCasePorts(env),
   );
+  return presentWikiPage(page);
 }
 
 /** Puts a wiki page under another page of its project, or at the top. */
 export async function moveWikiPage(env: Env, pageId: string, input: unknown) {
   const body = (input ?? {}) as { parentPageId?: string | null; beforePageId?: string | null };
-  return moveWikiPageUseCase(
-    { pageId, parentPageId: body.parentPageId ?? null, beforePageId: body.beforePageId ?? null },
-    createWikiUseCasePorts(env),
+  return presentWikiPage(
+    await moveWikiPageUseCase(
+      { pageId, parentPageId: body.parentPageId ?? null, beforePageId: body.beforePageId ?? null },
+      createWikiUseCasePorts(env),
+    ),
   );
 }
 
 export async function updateWikiPage(env: Env, user: AccessUser, pageId: string, input: unknown) {
-  const body = input as Partial<WikiPage> & {
+  const body = input as Partial<WikiPageJson> & {
     bodyMarkdown?: string;
     parentPageId?: string | null;
     expectedRevision?: number | null;
   };
-  return updateWikiPageUseCase(
+  const page = await updateWikiPageUseCase(
     pageId,
     {
       authorUserId: user.id,
@@ -565,10 +576,11 @@ export async function updateWikiPage(env: Env, user: AccessUser, pageId: string,
     },
     createWikiUseCasePorts(env),
   );
+  return presentWikiPage(page);
 }
 
 export async function listWikiRevisions(env: Env, pageId: string) {
-  return listWikiRevisionsUseCase(pageId, createWikiReadPorts(env));
+  return presentWikiRevisionSummaries(await listWikiRevisionsUseCase(pageId, createWikiReadPorts(env)));
 }
 
 export async function listTaskDependencies(env: Env, taskId: string) {
@@ -618,7 +630,7 @@ export function createPluginPorts(env: Env) {
 }
 
 export async function getWikiRevision(env: Env, pageId: string, revisionId: string) {
-  return getWikiRevisionUseCase(pageId, revisionId, createWikiReadPorts(env));
+  return presentWikiRevision(await getWikiRevisionUseCase(pageId, revisionId, createWikiReadPorts(env)));
 }
 
 export async function restoreWikiRevision(
@@ -629,8 +641,10 @@ export async function restoreWikiRevision(
   input: unknown,
 ) {
   const body = (input ?? {}) as { expectedRevision?: number | null };
-  return restoreWikiRevisionUseCase(
-    { pageId, revisionId, authorUserId: user.id, expectedRevision: body.expectedRevision },
-    createWikiUseCasePorts(env),
+  return presentWikiPage(
+    await restoreWikiRevisionUseCase(
+      { pageId, revisionId, authorUserId: user.id, expectedRevision: body.expectedRevision },
+      createWikiUseCasePorts(env),
+    ),
   );
 }

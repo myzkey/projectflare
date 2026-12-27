@@ -4,7 +4,7 @@ import { defaultTaskStatuses, type Task } from "@projectflare/core/domain/task";
 import type { TaskComment, TaskDependency } from "@projectflare/core/domain/task-collaboration";
 import { parseCalendarDate, parseHttpUrl } from "@projectflare/core/domain/values";
 import type { WebhookEndpoint } from "@projectflare/core/domain/webhook";
-import type { WikiPage, WikiRevision } from "@projectflare/core/domain/wiki";
+import type { WikiPage, WikiRevision, WikiSlug } from "@projectflare/core/domain/wiki";
 
 /**
  * The demo's sample data (no database): an organization with one project, its tasks, a comment, dependencies, a wiki
@@ -192,16 +192,16 @@ export function demoWikiPages(projectId: string): WikiPage[] {
   return [
     {
       id: "wiki_overview",
-      project_id: projectId,
-      parent_page_id: null,
+      projectId,
+      parentPageId: null,
       title: "MVP Scope",
-      slug: "mvp-scope",
-      body_markdown:
+      slug: "mvp-scope" as WikiSlug,
+      bodyMarkdown:
         "# MVP Scope\n\nProjectFlare starts as a Cloudflare-only project OS.\n\n- Task board\n- Gantt timeline\n- Markdown wiki\n- Webhook intake",
-      created_by_user_id: null,
-      updated_by_user_id: null,
-      created_at: now,
-      updated_at: now,
+      createdByUserId: null,
+      updatedByUserId: null,
+      createdAt: now,
+      updatedAt: now,
       revision: 1,
     },
   ];
@@ -211,11 +211,11 @@ export function demoWikiRevisions(pageId: string): WikiRevision[] {
   return [
     {
       id: "wiki_revision_demo",
-      wiki_page_id: pageId,
-      body_markdown: "# MVP Scope\n\nInitial demo revision.",
-      author_user_id: "usr_demo",
-      author_name: "ProjectFlare",
-      created_at: new Date().toISOString(),
+      pageId,
+      bodyMarkdown: "# MVP Scope\n\nInitial demo revision.",
+      authorUserId: "usr_demo",
+      authorName: "ProjectFlare",
+      createdAt: new Date().toISOString(),
     },
   ];
 }

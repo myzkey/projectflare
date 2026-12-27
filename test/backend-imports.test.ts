@@ -305,3 +305,51 @@ describe("the project aggregate in core", () => {
     expect(fields.filter((field) => field.includes("_"))).toEqual([]);
   });
 });
+
+// The wiki aggregate in core follows the same rule: its pages, revisions and attachments, the ports that carry them
+// and their use cases import nothing from outside core, and their fields are named as the domain names them
+// (wiki-mapper.ts and attachment-mapper.ts know the columns; presentation/wiki-presenter.ts and
+// presentation/attachment-presenter.ts give today's JSON).
+const wikiAggregate = [
+  "packages/core/src/domain/wiki.ts",
+  "packages/core/src/domain/attachment.ts",
+  "packages/core/src/ports/wiki.ts",
+  "packages/core/src/ports/attachments.ts",
+  "packages/core/src/application/usecases/manage-wiki.ts",
+  "packages/core/src/application/usecases/manage-attachments.ts",
+].map((file) => join(repo, file));
+
+describe("the wiki aggregate in core", () => {
+  it("imports nothing from outside core, not even a type", () => {
+    const outside = wikiAggregate.flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(/(?:^|\n)\s*(?:import|export)[^;]*?from\s+"([^"]+)"/g)]
+        .map((match) => match[1] as string)
+        .filter((target) => {
+          const resolved = resolveImport(file, target);
+          return resolved ? !resolved.includes("packages/core/src/") : !target.startsWith("node:");
+        })
+        .map((target) => `${name(file)} -> ${target}`),
+    );
+    expect(outside).toEqual([]);
+  });
+
+  it("names the wiki's fields as the domain does, not after columns", () => {
+    const types: Record<string, string[]> = {
+      "packages/core/src/domain/wiki.ts": ["WikiPage", "WikiRevision"],
+      "packages/core/src/domain/attachment.ts": ["Attachment"],
+      "packages/core/src/ports/wiki.ts": ["WikiPageUpdatePatch"],
+      "packages/core/src/ports/attachments.ts": ["AttachmentOwner"],
+    };
+    const fields = Object.entries(types).flatMap(([file, names]) => {
+      const text = readFileSync(join(repo, file), "utf8");
+      return names.flatMap((type) => fieldsOf(text, type).map((field) => `${type}.${field}`));
+    });
+    expect(fields).toContain("WikiPage.parentPageId");
+    expect(fields).toContain("WikiPage.bodyMarkdown");
+    expect(fields).toContain("WikiRevision.revisionNumber");
+    expect(fields).toContain("Attachment.ownerType");
+    expect(fields).toContain("AttachmentOwner.workspaceId");
+    expect(fields).toContain("WikiPageUpdatePatch.updatedAt");
+    expect(fields.filter((field) => field.includes("_"))).toEqual([]);
+  });
+});
