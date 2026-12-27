@@ -53,12 +53,9 @@ export function selfAndDescendants(task: Task | null, tasks: Task[]) {
   return ids;
 }
 
-/**
- * Of what an edit form sends, only the fields that differ from what it opened with. Another person's change to a
- * field this form did not touch is then kept, not put back to the value the form showed when it opened.
- */
-export function changedTaskFields(submitted: TaskFormValues, opened: OpenedTaskValues): Partial<TaskFormValues> {
-  const before: TaskFormValues = {
+/** What the form opened with, as it would send it. */
+function asSent(opened: OpenedTaskValues): TaskFormValues {
+  return {
     title: opened.title.trim(),
     description: opened.description,
     status: opened.status,
@@ -72,9 +69,34 @@ export function changedTaskFields(submitted: TaskFormValues, opened: OpenedTaskV
     dueOn: opened.dueOn || null,
     progress: opened.progress,
   };
+}
+
+const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Of what an edit form sends, only the fields that differ from what it opened with. Another person's change to a
+ * field this form did not touch is then kept, not put back to the value the form showed when it opened.
+ */
+export function changedTaskFields(submitted: TaskFormValues, opened: OpenedTaskValues): Partial<TaskFormValues> {
+  const before = asSent(opened);
   return Object.fromEntries(
     (Object.keys(submitted) as (keyof TaskFormValues)[])
-      .filter((key) => JSON.stringify(submitted[key]) !== JSON.stringify(before[key]))
+      .filter((key) => !sameValue(submitted[key], before[key]))
       .map((key) => [key, submitted[key]]),
+  );
+}
+
+/**
+ * Of the fields an edit changed, those someone else changed meanwhile to another value (`current`: the task as it
+ * is now, in the form's terms): saving them would overwrite that change. A change to another field is no conflict.
+ */
+export function conflictingTaskFields(
+  changed: Partial<TaskFormValues>,
+  opened: OpenedTaskValues,
+  current: OpenedTaskValues,
+): (keyof TaskFormValues)[] {
+  const theirs = changedTaskFields(asSent(current), opened);
+  return (Object.keys(changed) as (keyof TaskFormValues)[]).filter(
+    (key) => key in theirs && !sameValue(changed[key], theirs[key]),
   );
 }

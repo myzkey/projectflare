@@ -37,7 +37,13 @@ import { formatTime } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { editTaskNs } from "../i18n";
 import { initialTaskValues, type TaskFormValues } from "../model/initial-values";
-import { changedTaskFields, newCategoryValue, readTaskForm, selfAndDescendants } from "../model/read-task-form";
+import {
+  changedTaskFields,
+  conflictingTaskFields,
+  newCategoryValue,
+  readTaskForm,
+  selfAndDescendants,
+} from "../model/read-task-form";
 import { readTaskFormValues, useTaskDraft } from "../model/use-task-draft";
 
 /** The tags field ("a, b"): room for as many full-length tags as a task keeps, with their separators. */
@@ -64,8 +70,8 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const template = templates.find((item) => item.id === templateParam) ?? null;
   // The quick add's "Open the full form" brings the title typed there.
   const [titleParam] = useQueryState("title");
-  // The list has no descriptions: the task edited (or copied) is read on its own too, and the form starts again
-  // with its description when that comes.
+  // The list has no descriptions: the task edited (or copied) is read on its own too, and the description editor
+  // starts again with it when that comes (unless something was typed in it first).
   const editing = useTaskWithDescription(props.projectId, props.taskId);
   const copying = useTaskWithDescription(props.projectId, props.taskId ? null : fromParam);
   const task = props.taskId ? editing.task : null;
@@ -84,10 +90,17 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   // Unsaved input is kept as a draft and offered back on the next visit; restoring it starts the form again.
   const [restored, setRestored] = useState<{ values: TaskFormValues; version: number } | null>(null);
   const values = restored?.values ?? initial;
-  const formKey = `${task?.id ?? source?.id ?? "new"}-${descriptionPending ? "partial" : "whole"}-${template?.id ?? ""}-${statuses.length}-${restored?.version ?? 0}`;
-  // What this form opened with: an edit sends only what differs from it (the task may refresh meanwhile).
-  const [opened, setOpened] = useState({ key: formKey, values });
-  if (opened.key !== formKey) setOpened({ key: formKey, values });
+  // Data arriving later (the statuses, the description) does not start the form again: what was typed stays. An
+  // input not typed in follows its new default value; the status select and the description editor start again
+  // on their own (below).
+  const formKey = `${task?.id ?? source?.id ?? "new"}-${template?.id ?? ""}-${restored?.version ?? 0}`;
+  // What this form opened with, and the version it was: an edit sends only what differs from it (the task may
+  // refresh meanwhile), against that version. The description is taken in when it comes.
+  const openedKey = `${formKey}-${descriptionPending ? "partial" : "whole"}`;
+  const [opened, setOpened] = useState({ key: openedKey, values, version: task?.version });
+  if (opened.key !== openedKey) setOpened({ key: openedKey, values, version: task?.version });
+  // Typed in the description before it came: kept, not replaced by the description that came.
+  const [descriptionTypedEarly, setDescriptionTypedEarly] = useState(false);
   const formRef = useRef<HTMLFormElement | null>(null);
   const description = useRef<string | null>(null);
   const draft = useTaskDraft({
@@ -164,13 +177,20 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           onSubmit={(event) => {
             event.preventDefault();
             if (dueError) return;
+            const submitted = readTaskForm(event.currentTarget);
+            const changed = task ? changedTaskFields(submitted, opened.values) : null;
             saveTask.mutate(
-              {
-                taskId: task?.id ?? null,
-                values: task
-                  ? changedTaskFields(readTaskForm(event.currentTarget), opened.values)
-                  : readTaskForm(event.currentTarget),
-              },
+              changed
+                ? {
+                    taskId: task?.id ?? null,
+                    values: changed,
+                    // Someone else's change to a field this edit changed too is not overwritten: the server refuses
+                    // it (shown as a conflict). A change to other fields only is kept, and this edit saved over it.
+                    expectedVersion: opened.version,
+                    mergeable: (current) =>
+                      conflictingTaskFields(changed, opened.values, initialTaskValues({ task: current })).length === 0,
+                  }
+                : { taskId: null, values: submitted },
               {
                 onSuccess: (saved) => {
                   draft.clear();
@@ -251,12 +271,14 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </Field>
           <Field label={taskT("field.description")}>
             <MarkdownEditor
+              key={descriptionPending || descriptionTypedEarly ? "early" : "whole"}
               name="description"
               value={values.description}
               placeholder={taskT("field.description")}
               ariaLabel={taskT("field.description")}
               size="md"
               onMarkdownChange={(markdown) => {
+                if (descriptionPending && !descriptionTypedEarly) setDescriptionTypedEarly(true);
                 description.current = markdown;
                 draft.changed();
               }}
@@ -264,7 +286,12 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </Field>
           <FieldRow>
             <Field label={taskT("field.status")}>
-              <Select name="status" defaultValue={values.status || undefined}>
+              {/* Starts again when the statuses come: a select keeps no default value it had no option for. */}
+              <Select
+                key={statuses.length > 0 ? "statuses" : "none"}
+                name="status"
+                defaultValue={values.status || undefined}
+              >
                 {statuses.map((status) => (
                   <option key={status.id} value={status.id}>
                     {statusLabel(status)}

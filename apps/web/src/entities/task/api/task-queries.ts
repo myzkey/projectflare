@@ -131,12 +131,46 @@ export function useUpdateTasks(projectId: string | null) {
   });
 }
 
+/** What saving a task sends: a new task's fields, or an existing task's changed fields. */
+type SaveTaskVariables = {
+  taskId: string | null;
+  values: Record<string, unknown>;
+  /** The version the change was made against: a task changed since is not changed (409 task_version_conflict)… */
+  expectedVersion?: number;
+  /** …unless this says the change made since leaves this one's fields alone: it is then saved on the current task. */
+  mergeable?: (current: Task) => boolean;
+};
+
+/** Saves on the current version this many times at most before giving up on a task that keeps changing. */
+const saveAttempts = 3;
+
+/** The task as it is now, from a 409 task_version_conflict; null for any other error. */
+function conflictedTask(error: unknown): Task | null {
+  if (!(error instanceof ApiError) || error.code !== "task_version_conflict") return null;
+  const task = error.details.task as Task | undefined;
+  return task && typeof task.version === "number" ? task : null;
+}
+
+async function saveTask(projectId: string | null, variables: SaveTaskVariables): Promise<Task> {
+  const { taskId, values, mergeable } = variables;
+  if (!taskId) return api.createTask(projectId ?? "", values);
+  let version = variables.expectedVersion;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await api.updateTask(taskId, version === undefined ? values : { ...values, expectedVersion: version });
+    } catch (error) {
+      const current = conflictedTask(error);
+      if (!current || attempt >= saveAttempts || !mergeable?.(current)) throw error;
+      version = current.version;
+    }
+  }
+}
+
 /** Creates a task, or replaces the fields of an existing one; resolves to the saved task. */
 export function useSaveTask(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ taskId, values }: { taskId: string | null; values: Record<string, unknown> }) =>
-      taskId ? api.updateTask(taskId, values) : api.createTask(projectId ?? "", values),
+    mutationFn: (variables: SaveTaskVariables) => saveTask(projectId, variables),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: workspaceTasksKey });
       return queryClient.invalidateQueries({ queryKey: projectKey(projectId) });
