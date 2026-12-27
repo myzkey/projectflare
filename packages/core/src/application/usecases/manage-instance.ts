@@ -1,5 +1,14 @@
-import { applyInstanceSettings, checkLimits, type InstanceSettings, instanceStateOf } from "../../domain/instance";
-import type { InstanceUseCasePorts } from "../../ports/instance";
+import {
+  applyInstanceSettings,
+  assertBackupConsistent,
+  assertInstanceAllows,
+  checkLimits,
+  type InstanceOperation,
+  type InstanceSettings,
+  instanceStateOf,
+  isWritable,
+} from "../../domain/instance";
+import type { InstanceStatePorts, InstanceUseCasePorts } from "../../ports/instance";
 
 /** The instance's limits and state. */
 export function getInstanceSettingsUseCase(ports: InstanceUseCasePorts): Promise<InstanceSettings> {
@@ -23,4 +32,30 @@ async function save(patch: Parameters<typeof applyInstanceSettings>[1], ports: I
   const next = applyInstanceSettings(await ports.settings.readFresh(), patch);
   await ports.settings.save(next);
   return next;
+}
+
+/**
+ * Runs a command only if the instance takes its operation now (docs/limits.md): while read-only, every change but
+ * the few in `changesAllowedWhileReadOnly` is refused with 503 `instance_read_only` before it runs.
+ */
+export async function runInstanceCommand<T>(
+  operation: InstanceOperation,
+  ports: InstanceStatePorts,
+  command: () => T | Promise<T>,
+): Promise<T> {
+  assertInstanceAllows(await ports.settings.read(), operation);
+  return command();
+}
+
+/**
+ * Whether anything may be written now: for work that is skipped rather than refused while read-only (background
+ * work, audit entries, the write tools an MCP client is offered).
+ */
+export async function instanceWritableUseCase(ports: InstanceStatePorts): Promise<boolean> {
+  return isWritable(await ports.settings.read());
+}
+
+/** Refuses to read a backup unless the instance is read-only (409 `instance_not_read_only`): only then is it consistent. */
+export async function requireBackupConsistentUseCase(ports: InstanceStatePorts): Promise<void> {
+  assertBackupConsistent(await ports.settings.read());
 }

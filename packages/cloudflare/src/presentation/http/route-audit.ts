@@ -2,7 +2,8 @@ import { ApplicationError } from "@projectflare/core/domain/errors";
 import { createD1AuditLog } from "../../infrastructure/database/repositories/audit-log-repository";
 import { database, hasDatabase } from "../../infrastructure/database/database";
 import { asCallerError } from "../../infrastructure/database/constraint-errors";
-import { instanceSettings } from "../../infrastructure/database/repositories/instance-settings-repository";
+import { instanceStatePorts } from "../../infrastructure/database/repositories/instance-settings-repository";
+import { instanceWritableUseCase } from "@projectflare/core/application/usecases/manage-instance";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { ApiRoute, RequestAccess } from "./access-control";
 
@@ -180,7 +181,7 @@ export async function withAudit(call: Call, run: () => Promise<Response>): Promi
   const workspaceId = await workspaceOf(call);
   const record = async (outcome: "success" | "failure", result: Record<string, unknown>, error?: string) => {
     const workspace = workspaceId ?? text(result.id);
-    if (!workspace || (await instanceSettings(call.env)).state === "read_only") return;
+    if (!workspace || !(await instanceWritableUseCase(instanceStatePorts(call.env)))) return;
     if (outcome === "failure" && !(await call.access.workspaceRole(workspace))) return;
     const invitation = result.invitation as { id?: unknown } | null | undefined;
     await createD1AuditLog(call.env).record({

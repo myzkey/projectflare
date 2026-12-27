@@ -1,3 +1,4 @@
+import type { EmailUserRepository } from "@projectflare/core/ports/sign-in";
 import type { UserRepository, UserUseCasePorts } from "@projectflare/core/ports/users";
 import { database, hasDatabase, sqlNow } from "../database";
 import type { Env } from "../../cloudflare/env";
@@ -51,6 +52,21 @@ export function createD1UserRepository(env: Env): UserRepository {
     },
     async updateName(userId, name) {
       await db().updateTable("users").set({ name, updated_at: sqlNow() }).where("id", "=", userId).execute();
+    },
+  };
+}
+
+/** Users found by email, for signing in (sign-in.ts signInByEmailUseCase). */
+export function createEmailUserRepository(env: Env): EmailUserRepository {
+  return {
+    recordSignIn: (input) => createD1UserRepository(env).recordSignIn(input),
+    async findByEmail(email) {
+      const stored = await database(env)
+        .db.selectFrom("users")
+        .select(["id", "email", "name"])
+        .where((eb) => eb(eb.fn("lower", ["email"]), "=", email.toLowerCase()))
+        .executeTakeFirst();
+      return stored ?? null;
     },
   };
 }

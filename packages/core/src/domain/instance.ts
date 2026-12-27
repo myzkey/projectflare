@@ -93,3 +93,41 @@ export function readOnlyQueueAction(messageType: unknown): { ack: true } | { ack
     ? { ack: true }
     : { ack: false, retryDelaySeconds: 300 };
 }
+
+/**
+ * What a request or command asks of the instance, for its read-only state (docs/limits.md): to read, to change
+ * something, or one of the changes a read-only instance still takes. Those are switching the state back (else a
+ * read-only instance could not be made active again) and starting a project export (a read, sent as a change only so
+ * that it is audited).
+ */
+export const changesAllowedWhileReadOnly = ["instance.set_state", "project.export"] as const;
+export type InstanceOperation = "read" | "write" | (typeof changesAllowedWhileReadOnly)[number];
+
+/** The answer to a change while the instance is read-only: 503, so a caller tries again later. */
+export const instanceReadOnly = () => new ApplicationError("instance_read_only", 503);
+
+/** Whether the instance takes the operation now: everything while active; reads and the changes above while read-only. */
+export function instanceAllows(settings: Pick<InstanceSettings, "state">, operation: InstanceOperation): boolean {
+  if (settings.state !== "read_only" || operation === "read") return true;
+  return (changesAllowedWhileReadOnly as readonly string[]).includes(operation);
+}
+
+/** Whether anything may be written now (sign-in records, audit entries, background work, write tools). */
+export function isWritable(settings: Pick<InstanceSettings, "state">): boolean {
+  return instanceAllows(settings, "write");
+}
+
+/** Refuses an operation the instance does not take now (503 `instance_read_only`). */
+export function assertInstanceAllows(settings: Pick<InstanceSettings, "state">, operation: InstanceOperation) {
+  if (!instanceAllows(settings, operation)) throw instanceReadOnly();
+}
+
+/** Refuses any change while the instance is read-only (503 `instance_read_only`). */
+export function assertWritable(settings: Pick<InstanceSettings, "state">) {
+  assertInstanceAllows(settings, "write");
+}
+
+/** A backup is consistent only while nothing changes: refused (409 `instance_not_read_only`) unless read-only. */
+export function assertBackupConsistent(settings: Pick<InstanceSettings, "state">) {
+  if (settings.state !== "read_only") throw new ApplicationError("instance_not_read_only", 409);
+}

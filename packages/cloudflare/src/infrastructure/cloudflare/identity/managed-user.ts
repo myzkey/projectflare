@@ -3,17 +3,19 @@
  * user by issuer and subject; and the control plane's one-time provisioning of the owner. Authorization afterwards is
  * the same as for every other user (createRequestAccess, the route table).
  */
-import { admitSignedInUserUseCase } from "@projectflare/core/application/usecases/manage-members";
+import { signInWithIdentityUseCase } from "@projectflare/core/application/usecases/sign-in";
 import { parsePersonName } from "@projectflare/core/domain/access";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { parseEmail } from "@projectflare/core/domain/values";
+import type { IdentityUserRepository } from "@projectflare/core/ports/sign-in";
 import { createD1AuditLog } from "../../database/repositories/audit-log-repository";
 import { createMemberUseCasePorts } from "../../database/repositories/member-repository";
-import { instanceSettings } from "../../database/repositories/instance-settings-repository";
+import { createInstanceSettingsRepository } from "../../database/repositories/instance-settings-repository";
 import { database, hasDatabase, sqlNow } from "../../database/database";
 import { type Env, managedAuthConfig, type ManagedAuthConfig } from "../env";
-import { type OidcIdentity, verifyOidcJwt } from "./oidc-jwt";
-import { keepInvitationsAtLimit } from "./invitation-limit";
+import { verifyOidcJwt } from "./oidc-jwt";
+import { warnInvitationsWaiting } from "./invitation-limit";
+import { newUserId } from "../ids";
 
 /** The organization a fresh installation's owner owns (created by the first migration). */
 const instanceWorkspaceId = "ws_demo";
@@ -76,47 +78,30 @@ async function userOfEmail(env: Env, email: string) {
     .executeTakeFirst();
 }
 
-/**
- * The user of an identity, created on its first sign-in (with a random id). Never merged into a user found by email:
- * an email another user has is refused (identity_email_in_use).
- */
-async function bindIdentity(
-  env: Env,
-  identity: OidcIdentity,
-  readOnly: boolean,
-): Promise<{ id: string; email: string; name: string }> {
-  const fallbackName = identity.name ?? identity.email.split("@")[0] ?? identity.email;
-  const found = await userOfIdentity(env, identity.issuer, identity.subject);
-  if (found) {
-    // The provider's email follows a change there, unless another user has it already (not while read-only).
-    if (!readOnly && found.email !== identity.email && !(await userOfEmail(env, identity.email))) {
+/** Users bound to an identity provider's issuer and subject (sign-in.ts signInWithIdentityUseCase). */
+function identityUsers(env: Env): IdentityUserRepository {
+  return {
+    findByIdentity: async ({ issuer, subject }) => (await userOfIdentity(env, issuer, subject)) ?? null,
+    emailInUse: async (email) => Boolean(await userOfEmail(env, email)),
+    updateEmail: async (userId, email) => {
       await database(env)
         .db.updateTable("users")
-        .set({ email: identity.email, updated_at: sqlNow() })
-        .where("id", "=", found.id)
+        .set({ email, updated_at: sqlNow() })
+        .where("id", "=", userId)
         .execute()
         .catch(() => undefined);
-      return { id: found.id, email: identity.email, name: found.name || fallbackName };
-    }
-    return { id: found.id, email: found.email, name: found.name || fallbackName };
-  }
-  if (await userOfEmail(env, identity.email)) throw new ApplicationError("identity_email_in_use", 403);
-  // Read-only: a new user cannot be written; they sign in once the instance is active again.
-  if (readOnly) throw new ApplicationError("instance_read_only", 503);
-
-  const id = `usr_${crypto.randomUUID().replaceAll("-", "")}`;
-  const { db, batch } = database(env);
-  await batch([
-    db.insertInto("users").values({ id, email: identity.email, name: fallbackName, access_group: null }),
-    db
-      .insertInto("user_identities")
-      .values({ issuer: identity.issuer, subject: identity.subject, user_id: id })
-      .onConflict((oc) => oc.columns(["issuer", "subject"]).doNothing()),
-  ]).catch(() => undefined);
-  // Two first sign-ins at once: the identity is bound to one user, whichever was written.
-  const bound = await userOfIdentity(env, identity.issuer, identity.subject);
-  if (!bound) throw new ApplicationError("identity_email_in_use", 403);
-  return { id: bound.id, email: bound.email, name: bound.name || fallbackName };
+    },
+    createBound: async (user, { issuer, subject }) => {
+      const { db, batch } = database(env);
+      await batch([
+        db.insertInto("users").values({ id: user.id, email: user.email, name: user.name, access_group: null }),
+        db
+          .insertInto("user_identities")
+          .values({ issuer, subject, user_id: user.id })
+          .onConflict((oc) => oc.columns(["issuer", "subject"]).doNothing()),
+      ]).catch(() => undefined);
+    },
+  };
 }
 
 /** The signed-in user of a managed instance, or a refusal (503 while not ready, 401 without a valid token). */
@@ -128,29 +113,16 @@ export async function signInManaged(request: Request, env: Env): Promise<SignedI
     console.warn(`sign-in refused: ${idToken(request) ? "refused token" : "no token"}`);
     throw new ApplicationError("unauthenticated", 401);
   }
-  // Read-only (docs/limits.md): signing in writes nothing; invitations are accepted after.
-  const readOnly = (await instanceSettings(env)).state === "read_only";
-  const user = await bindIdentity(env, identity, readOnly);
-  if (readOnly) return { ...user, group: null };
-  // Open invitations for the (verified) email are accepted; nobody becomes owner by signing in.
-  const joined = await admitSignedInUserUseCase(user, null, createMemberUseCasePorts(env)).catch(
-    keepInvitationsAtLimit,
-  );
-  for (const { workspaceId, invitationId, role } of joined) {
-    await createD1AuditLog(env).record({
-      workspaceId,
-      actorUserId: user.id,
-      actorType: "user",
-      source: "ui",
-      operationId: crypto.randomUUID(),
-      action: "invitation.accept",
-      targetType: "invitation",
-      targetId: invitationId,
-      outcome: "success",
-      metadata: { role },
-    });
-  }
-  return { ...user, group: null };
+  // What signing in may write (read-only: nothing; invitations are accepted after) is core's decision (sign-in.ts).
+  const { user, invitationsWaiting } = await signInWithIdentityUseCase(identity, {
+    settings: createInstanceSettingsRepository(env),
+    users: identityUsers(env),
+    userIds: { create: newUserId },
+    members: createMemberUseCasePorts(env),
+    audit: createD1AuditLog(env),
+  });
+  if (invitationsWaiting) warnInvitationsWaiting();
+  return { id: user.id, email: user.email, name: user.name, group: null };
 }
 
 const digest = async (value: string) =>
