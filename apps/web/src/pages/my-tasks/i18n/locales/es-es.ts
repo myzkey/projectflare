@@ -1,4 +1,45 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { myTasksJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof myTasksJa, "es-ES">;
+export default {
+  title: "Mis tareas",
+  view: "Agrupar por",
+  byDue: "Fecha límite",
+  byProject: "Proyecto",
+  assignee: "Responsable",
+  me: "Yo",
+  anyone: "Cualquiera",
+  status: "Estado",
+  open: "Abiertas",
+  all: "Todas",
+  project: "Proyecto",
+  allProjects: "Todos los proyectos",
+  count: "{{count}} tareas",
+  filters: "Filtros",
+  close: "Cerrar",
+  showResults: "Mostrar {{count}} tareas",
+  tasksUnit: "tareas",
+  summary: "Cómo van las cosas",
+  kpi: {
+    overdue: "Vencidas",
+    today: "Vencen hoy",
+    week: "Vencen esta semana",
+    noDate: "Sin fecha límite",
+  },
+  weekTitle: "Esta semana",
+  weekDay: "{{weekday}} {{date}}: {{count}} vencen",
+  complete: "Marcar como completada: {{title}}",
+  reopen: "Marcar como no completada: {{title}}",
+  showMore: "Mostrar {{count}} más",
+  empty: "No hay tareas que coincidan.",
+  emptyMine: "No tienes tareas abiertas asignadas.",
+  truncated: "Hay demasiadas tareas para mostrarlas a la vez. Filtra por responsable o proyecto.",
+  group: {
+    overdue: "Vencidas",
+    today: "Hoy",
+    week: "Esta semana",
+    later: "Más adelante",
+    noDate: "Sin fecha límite",
+    done: "Hechas",
+  },
+} satisfies LocaleTranslation<typeof myTasksJa, "es-ES">;

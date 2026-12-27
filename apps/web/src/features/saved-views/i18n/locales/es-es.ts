@@ -1,4 +1,46 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { savedViewsJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof savedViewsJa, "es-ES">;
+export default {
+  label: "Vista",
+  none: "Sin guardar",
+  mine: "Mis vistas",
+  shared: "Vistas compartidas",
+  save: "Guardar la vista actual…",
+  manage: "Gestionar vistas…",
+  cannotOpen: "{{name}} (requiere una versión más reciente)",
+  layouts: { list: "Lista", board: "Tablero", calendar: "Calendario", gantt: "Gantt" },
+  saveTitle: "Guardar vista",
+  editTitle: "Editar vista",
+  name: "Nombre",
+  namePlaceholder: "p. ej., Mis tareas de esta semana",
+  shareWithProject: "Compartir con los miembros del proyecto",
+  shareHint: "Todos los miembros ven las vistas compartidas; los editores o superiores pueden cambiarlas.",
+  saveButton: "Guardar",
+  saved: "Se ha guardado la vista “{{name}}”",
+  manageTitle: "Gestionar vistas",
+  manageHint:
+    "“Sobrescribir con la actual” guarda en la vista los filtros, el orden y el diseño que has elegido ahora.",
+  layoutOf: "Se muestra como {{layout}}",
+  overwriteButton: "Sobrescribir con la actual",
+  editButton: "Editar",
+  removeButton: "Eliminar",
+  removeConfirmButton: "Pulsa de nuevo para eliminar",
+  empty: "Aún no hay vistas guardadas.",
+  updateToCurrent: "Sobrescribir {{name}} con la vista actual",
+  updated: "Se ha sobrescrito la vista “{{name}}” con la vista actual",
+  edit: "Editar {{name}}",
+  moveUp: "Subir {{name}}",
+  moveDown: "Bajar {{name}}",
+  remove: "Eliminar {{name}}",
+  removeConfirm: "Pulsa de nuevo para eliminar",
+  removed: "Se ha eliminado la vista “{{name}}”",
+  errors: {
+    view_name_required: "Escribe un nombre",
+    view_name_too_long: "El nombre debe tener 60 caracteres como máximo",
+    view_state_invalid: "No se puede guardar esta vista",
+    forbidden: "Solo los editores o superiores pueden cambiar las vistas compartidas",
+    view_not_found: "No se ha encontrado la vista. Puede que se haya eliminado",
+    failed: "No se ha podido guardar la vista",
+  },
+} satisfies LocaleTranslation<typeof savedViewsJa, "es-ES">;
