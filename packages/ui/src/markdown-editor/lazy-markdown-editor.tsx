@@ -1,4 +1,5 @@
-import { lazy, Suspense } from "react";
+import { lazy, type RefObject, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "../lib/cn";
 import { editorInputClass, editorShellClass, editorToolbarClass } from "./editor-styles";
 import type { MarkdownEditorProps } from "./markdown-editor";
@@ -12,11 +13,49 @@ export function preloadMarkdownEditor(): Promise<unknown> {
 }
 
 export function LazyMarkdownEditor(props: MarkdownEditorProps) {
+  // The header (e.g. a document's title and settings) is drawn once, here, into a node of its own that the stand-in
+  // and then the editor take in at their header's place. Drawn by each of them, React would make it anew when the
+  // editor arrives, and what was typed or opened in it meanwhile would be lost.
+  const [host] = useState(() => (typeof document === "undefined" ? null : createHeaderHost()));
+  const focusedRef = useRef<HTMLElement | null>(null);
+  const hasHeader = props.header !== undefined && props.header !== null && props.header !== false;
+  const header = host && hasHeader ? <HeaderSlot host={host} focusedRef={focusedRef} /> : props.header;
   return (
-    <Suspense fallback={<EditorFallback {...props} />}>
-      <MarkdownEditor {...props} />
-    </Suspense>
+    <>
+      <Suspense fallback={<EditorFallback {...props} header={header} />}>
+        <MarkdownEditor {...props} header={header} />
+      </Suspense>
+      {/* After the slot, so the node is in the page by the time the header's own effects run. */}
+      {host && hasHeader && createPortal(props.header, host)}
+    </>
   );
+}
+
+function createHeaderHost() {
+  const host = document.createElement("div");
+  // No box of its own: the header's parts lay out as if they were where the slot is.
+  host.style.display = "contents";
+  return host;
+}
+
+/** Where the header's node goes; it moves from the stand-in's slot to the editor's, focus and all. */
+function HeaderSlot(props: { host: HTMLElement; focusedRef: RefObject<HTMLElement | null> }) {
+  const slot = useRef<HTMLDivElement>(null);
+  const { host, focusedRef } = props;
+  useLayoutEffect(() => {
+    const element = slot.current;
+    if (!element) return;
+    element.appendChild(host);
+    // Taken out of the page, a focused field loses its focus: give it back.
+    if (focusedRef.current?.isConnected) focusedRef.current.focus({ preventScroll: true });
+    focusedRef.current = null;
+    return () => {
+      const active = host.ownerDocument.activeElement;
+      if (active instanceof HTMLElement && host.contains(active)) focusedRef.current = active;
+      if (host.parentNode === element) element.removeChild(host);
+    };
+  }, [host, focusedRef]);
+  return <div ref={slot} className="contents" />;
 }
 
 /** The editor's frame while its code loads: the same toolbar line and slots, so nothing jumps. */
