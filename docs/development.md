@@ -82,11 +82,27 @@ pnpm lint:fix   # oxlint --fix, then oxfmt
 pnpm format     # oxfmt
 pnpm i18n:validate # dictionaries and potential untranslated UI text
 pnpm i18n:usage    # translation references, unknown uses and adapter boundary
+pnpm knip         # new unused files, exports, types and dependencies
+pnpm knip:report  # all current candidates, including the adoption baseline
 pnpm test
 pnpm test:e2e
 ```
 
 Linting uses [oxlint](https://oxc.rs/docs/guide/usage/linter) (`.oxlintrc.json`) and formatting uses [oxfmt](https://oxc.rs/docs/guide/usage/formatter) (`.oxfmtrc.json`). To silence a rule on one line, write `// oxlint-disable-next-line <rule>` with a comment saying why.
+
+## Unused code and dependencies
+
+`pnpm knip` runs the pinned Knip version across every pnpm workspace, tests and tooling. It is included in the normal local gate and the Static analysis workflow. New findings, stale suppressions and configuration hints fail the command. `pnpm knip:report` shows the complete report, including existing candidates, and exits 1 when candidates exist. Use `pnpm knip:report --reporter json` for machine-readable output.
+
+`knip.jsonc` adds the external control-plane CLI entry points and the Service Worker registered by URL. Vite, Wrangler, Vitest, Playwright and other built-in plugins discover their own configuration and entry points. Root project patterns restrict analysis to repository source and tooling; each application/package keeps its own workspace scope. No source directories or issue categories are blanket-ignored.
+
+The initial `.knip-suppressions.json` records **221 existing candidates**: 170 value exports, 47 type exports, 2 dependencies, 1 development dependency and 1 duplicate export. These remain cleanup candidates, not approved deletions. Many exports are still used inside their defining file; Knip reports that their external export is unused. Introducing Knip does not change application code or remove packages.
+
+When resolving a candidate, inspect its uses, make the change, then run `pnpm exec knip --prune-suppressions` and `pnpm knip`. Do not rerun `--suppress-all` routinely: it accepts newly introduced issues as part of the baseline. Normal local and CI commands only read the suppression file. Review baseline changes together with the corresponding code changes.
+
+This uses Knip's comprehensive mode, including tests and development dependencies, with `includeSubpathExports` enabled because every workspace is private and consumed in this repository. This also reports exports in unused package subpaths, including the core package's wildcard API. Package root entry points remain public contracts; unused exports on those entry points are outside the default report. For a separate investigation, use `pnpm exec knip --no-suppressions --include-entry-exports`. Production mode changes the analysis and uses a separate baseline; it is not part of this gate.
+
+Knip follows source references and dependencies; `pnpm i18n:usage` separately resolves translation dictionary keys. Neither establishes that a code path executes in production. See [Knip configuration](https://knip.dev/overview/configuration) and [bulk suppressions](https://knip.dev/features/bulk-suppressions).
 
 ## Translation validation
 

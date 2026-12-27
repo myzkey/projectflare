@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/knip@6.58.0/schema.json",
+  // All packages are private and consumed here; report unused package subpaths too.
+  "includeSubpathExports": true,
+  "workspaces": {
+    ".": {
+      // Invoked by the external control plane; not imported by application code.
+      "entry": ["scripts/cloudflare/{backup,instance}.ts"],
+      // Scope root-owned code; include CSS for Vite's registered compiler.
+      "project": ["{scripts,test,e2e}/**/*.{ts,tsx,cjs,css}", "*.config.{ts,cjs}"],
+    },
+    "apps/web": {
+      // Registered through navigator.serviceWorker.register('/sw.js').
+      // Vite discovers index.html and src/main.tsx automatically.
+      "entry": ["public/sw.js!"],
+    },
+  },
+}
