@@ -11,6 +11,7 @@ import {
   occurrenceInstant,
   type Recurrence,
   type RecurrenceRun,
+  templateDeletedPauseReason,
 } from "../../domain/recurrence";
 import { taskTagLimits } from "../../domain/task";
 import type { ChangeContext } from "../../domain/task-history";
@@ -179,7 +180,7 @@ export async function runRecurrenceUseCase(message: RecurrenceQueueMessage, port
     ? await templateOf(recurrence.project_id, recurrence.template_id, ports)
     : null;
   if (!template) {
-    await ports.recurrences.pause(recurrence.id, "template_deleted", now);
+    await ports.recurrences.pause(recurrence.id, templateDeletedPauseReason, now);
     return;
   }
 

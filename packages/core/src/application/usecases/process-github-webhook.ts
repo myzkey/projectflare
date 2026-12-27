@@ -139,13 +139,14 @@ async function syncGitHubIssue(
   if (!(await ports.issueLinks.claim(projectId, issueUrl))) throw new GitHubIssueBusyError();
   let taskId: string;
   try {
-    // Notified as any new task ("Task created"), once.
+    // Notified as any new task ("Task created"), once. A closed issue makes a finished task.
+    const done = Boolean(statuses.find((candidate) => candidate.id === status)?.is_done);
     taskId = await ports.tasks.createFromIssue({
       projectId,
       title,
       description,
       status,
-      done: Boolean(statuses.find((candidate) => candidate.id === status)?.is_done),
+      progress: done ? 100 : 0,
       issueUrl,
     });
   } catch (error) {

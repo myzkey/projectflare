@@ -46,14 +46,17 @@ export async function updateTaskCategoryUseCase(
   return { ...category, name, color, updated_at: ports.clock.now() };
 }
 
-/** Removes a category of the project; its tasks are kept, in no category. */
+/**
+ * Removes a category of the project; its tasks and templates are kept, in no category. Nobody changed those tasks,
+ * so their history records nothing: the category's deletion is the change.
+ */
 export async function deleteTaskCategoryUseCase(
   input: { projectId: string; categoryId: string },
   ports: TaskCategoryUseCasePorts,
 ): Promise<void> {
   const categories = await ports.categories.list(input.projectId);
   if (!categories.some((item) => item.id === input.categoryId)) throw new ApplicationError("category_not_found", 404);
-  await ports.categories.delete(input.categoryId);
+  await ports.categories.deleteAndDetachTasksAndTemplates(input.categoryId);
 }
 
 function checkName(value: unknown, categories: TaskCategory[], selfId: string | null): Name {

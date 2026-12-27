@@ -197,7 +197,7 @@ describe("processGitHubWebhookUseCase", () => {
     );
 
     expect(createdTasks).toContainEqual(
-      expect.objectContaining({ projectId: "project_1", title: "Fix sync", status: "st_backlog", done: false }),
+      expect.objectContaining({ projectId: "project_1", title: "Fix sync", status: "st_backlog", progress: 0 }),
     );
     // Created as any task (its own "Task created" notification): no second one here.
     expect(notifications).toEqual([]);
@@ -207,7 +207,7 @@ describe("processGitHubWebhookUseCase", () => {
   it("creates a closed issue as done", async () => {
     const { ports, createdTasks } = createPorts();
     await processGitHubWebhookUseCase(issueEvent({ title: "Old bug", state: "closed" }), ports);
-    expect(createdTasks).toContainEqual(expect.objectContaining({ status: "st_shipped", done: true }));
+    expect(createdTasks).toContainEqual(expect.objectContaining({ status: "st_shipped", progress: 100 }));
   });
 
   it("marks unmatched repositories without side effects", async () => {

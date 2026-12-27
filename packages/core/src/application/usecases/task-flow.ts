@@ -6,7 +6,9 @@
 import type { ChangeContext } from "../../domain/task-history";
 import type { Task } from "../../domain/task";
 import type { TaskComment } from "../../domain/task-collaboration";
+import { ApplicationError } from "../../domain/errors";
 import type {
+  BulkTaskUpdatePorts,
   CommentFlowPorts,
   TaskCreateRequest,
   TaskFlowPorts,
@@ -114,6 +116,36 @@ export async function updateTaskFlowUseCase(
   const { task, events } = await updateTaskWithHistoryUseCase(taskId, patch, ports, context, named);
   await ports.followUps.request(events);
   return task;
+}
+
+/** The most tasks that one bulk change may touch. */
+export const bulkTaskLimit = 100;
+
+/**
+ * Applies one change to several tasks of a project. The ids are the distinct non-empty strings given (1 to
+ * `bulkTaskLimit`); every task must belong to the project (404 task_not_found otherwise: the caller's role was
+ * checked in this project only) before any is changed. Each task is then changed as on its own, in the order given.
+ * One version cannot be every task's: an `expectedVersion` in the change is dropped, and each task is changed as it
+ * is. Not atomic: a task that fails stops the rest.
+ */
+export async function bulkUpdateTasksUseCase<T>(
+  input: { projectId: string; taskIds: unknown; patch: TaskUpdateRequest | null },
+  ports: BulkTaskUpdatePorts<T>,
+): Promise<T[]> {
+  const taskIds = Array.isArray(input.taskIds)
+    ? [...new Set(input.taskIds.filter((id): id is string => typeof id === "string" && id !== ""))]
+    : [];
+  if (!taskIds.length) throw new ApplicationError("task_ids_required", 400);
+  if (taskIds.length > bulkTaskLimit) throw new ApplicationError("too_many_tasks", 400, { limit: bulkTaskLimit });
+  if (!input.patch) throw new ApplicationError("task_patch_required", 400);
+  if (ports.projectsOfTasks) {
+    const owners = await ports.projectsOfTasks(taskIds);
+    if (taskIds.some((id) => owners.get(id) !== input.projectId)) throw new ApplicationError("task_not_found", 404);
+  }
+  const request: TaskUpdateRequest = { ...input.patch, expectedVersion: null };
+  const tasks: T[] = [];
+  for (const taskId of taskIds) tasks.push(await ports.updateTask(taskId, { ...request }));
+  return tasks;
 }
 
 /**

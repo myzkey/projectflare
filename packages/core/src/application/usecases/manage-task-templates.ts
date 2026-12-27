@@ -1,4 +1,5 @@
 import { ApplicationError } from "../../domain/errors";
+import { templateDeletedPauseReason } from "../../domain/recurrence";
 import {
   checkTemplateDescription,
   checkTemplateName,
@@ -62,11 +63,17 @@ export async function updateTaskTemplateUseCase(
   return (await ports.templates.list(input.projectId)).find((item) => item.id === template.id) ?? template;
 }
 
+/**
+ * Deletes a template. Its recurrences are paused first, with the reason shown ("template_deleted"), instead of
+ * making tasks without a template; the user resumes them once they have another template.
+ */
 export async function deleteTaskTemplateUseCase(
   input: { projectId: string; templateId: string },
   ports: TaskTemplateUseCasePorts,
 ): Promise<void> {
   await find(input.projectId, input.templateId, ports);
+  // Before the delete: once it is gone, its recurrences no longer name it.
+  await ports.recurrences.pauseForTemplate(input.templateId, templateDeletedPauseReason, ports.clock.now());
   await ports.templates.delete(input.templateId);
 }
 

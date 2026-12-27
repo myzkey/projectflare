@@ -1,3 +1,4 @@
+import type { RecurrenceRepository } from "./recurrences";
 import type { TaskTemplate, TaskTemplateFields } from "../domain/task-template";
 
 export type TaskTemplateRepository = {
@@ -14,6 +15,8 @@ export type TaskTemplateRepository = {
 
 export type TaskTemplateUseCasePorts = {
   templates: TaskTemplateRepository;
+  /** The recurrences that make tasks from a template: paused when it is deleted. */
+  recurrences: Pick<RecurrenceRepository, "pauseForTemplate">;
   ids: { create(): string };
   clock: { now(): string };
 };

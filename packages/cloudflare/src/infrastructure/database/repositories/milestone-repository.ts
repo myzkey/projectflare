@@ -64,7 +64,7 @@ export function createD1MilestoneRepository(env: Env): MilestoneRepository {
         .where("id", "=", milestoneId)
         .execute();
     },
-    async delete(milestoneId) {
+    async deleteAndDetachTasks(milestoneId) {
       if (!hasDatabase(env)) return;
       const { db, batch } = database(env);
       await batch([

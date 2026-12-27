@@ -55,6 +55,14 @@ export type TaskFlowPorts = TaskUseCasePorts & {
   followUps: TaskFollowUps;
 };
 
+/** A change to several tasks of a project: where each task belongs, and how one task is changed. */
+export type BulkTaskUpdatePorts<T> = {
+  /** The project of each task found; null where nothing is stored (the demo), where every task is the project's. */
+  projectsOfTasks: ((taskIds: string[]) => Promise<Map<string, string>>) | null;
+  /** Changes one task as a change of its own (`updateTaskFlowUseCase`: history, automations, notifications). */
+  updateTask(taskId: string, request: TaskUpdateRequest): Promise<T>;
+};
+
 export type CommentFlowPorts = TaskCollaborationUseCasePorts & {
   /** Where a new comment is announced (inboxes, the project's channels); null where nothing is (the demo). */
   notify: { inbox: InboxUseCasePorts; project: NotificationUseCasePorts } | null;
