@@ -80,7 +80,10 @@ export function StatusSettings(props: { projectId: string | null }) {
               type="color"
               aria-label={t("color")}
               defaultValue={status.color}
-              onBlur={(event) => save(status, { color: event.currentTarget.value })}
+              onBlur={(event) => {
+                const field = event.currentTarget;
+                save(status, { color: field.value }, () => (field.value = status.color));
+              }}
             />
             <Input
               aria-label={t("name")}
@@ -114,7 +117,10 @@ export function StatusSettings(props: { projectId: string | null }) {
             <CheckboxField
               label={t("done")}
               defaultChecked={Boolean(status.is_done)}
-              onChange={(event) => save(status, { is_done: event.currentTarget.checked ? 1 : 0 })}
+              onChange={(event) => {
+                const field = event.currentTarget;
+                save(status, { is_done: field.checked ? 1 : 0 }, () => (field.checked = Boolean(status.is_done)));
+              }}
             />
           </ControlRow>
         ))}

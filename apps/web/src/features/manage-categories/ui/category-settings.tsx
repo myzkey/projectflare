@@ -33,10 +33,19 @@ export function CategorySettings({ projectId }: { projectId: string }) {
   // The category whose delete button was pressed once: a second press deletes it.
   const [confirming, setConfirming] = useState<string | null>(null);
   const fail = (failure: unknown) => notify.error(t(categoryErrorMessage(failure)));
-  const save = (category: TaskCategory, patch: { name?: string; color?: string }) => {
+  // A refused change gives the field its saved value back (the row's key does not change, so it is not remade).
+  const save = (category: TaskCategory, patch: { name?: string; color?: string }, restore: () => void) => {
     if (patch.name !== undefined && patch.name.trim() === category.name) return;
     if (patch.color !== undefined && patch.color.toLowerCase() === category.color.toLowerCase()) return;
-    update.mutate({ categoryId: category.id, ...patch }, { onError: fail });
+    update.mutate(
+      { categoryId: category.id, ...patch },
+      {
+        onError: (failure) => {
+          restore();
+          fail(failure);
+        },
+      },
+    );
   };
 
   return (
@@ -49,20 +58,26 @@ export function CategorySettings({ projectId }: { projectId: string }) {
         {categories.length > 0 && (
           <Stack gap="sm">
             {categories.map((category) => (
-              // A fresh row when the saved values change (e.g. a failed save puts them back).
+              // Keyed by what the fields start from, so a saved change shows in them.
               <ControlRow key={`${category.id}:${category.name}:${category.color}`}>
                 <Input
                   type="color"
                   aria-label={t("color")}
                   defaultValue={category.color}
                   disabled={!canEdit}
-                  onBlur={(event) => save(category, { color: event.currentTarget.value })}
+                  onBlur={(event) => {
+                    const field = event.currentTarget;
+                    save(category, { color: field.value }, () => (field.value = category.color));
+                  }}
                 />
                 <Input
                   aria-label={t("name")}
                   defaultValue={category.name}
                   readOnly={!canEdit}
-                  onBlur={(event) => save(category, { name: event.currentTarget.value })}
+                  onBlur={(event) => {
+                    const field = event.currentTarget;
+                    save(category, { name: field.value }, () => (field.value = category.name));
+                  }}
                 />
                 <Text size="sm" tone="muted" truncate={true}>
                   {category.task_count ? t("tasks", { count: category.task_count }) : t("noTasks")}

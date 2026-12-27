@@ -126,7 +126,7 @@ for (const kind of [
     await page.getByRole("button", { name: kind.add }).click();
     await app.expectToast(kind.taken);
     await expect(newName).toHaveValue(renamed.toUpperCase());
-    // So is renaming one to it (that the field then keeps the refused name is the fixme test below).
+    // So is renaming one to it (that the field then shows the saved name again is the test below).
     const otherName = rowWith(page, `Delete ${other}`).getByLabel("Name", { exact: true });
     await otherName.fill(renamed.toLowerCase());
     await otherName.press("Tab");
@@ -138,11 +138,8 @@ for (const kind of [
     expect(await saved()).toEqual([other, renamed].sort());
   });
 
-  // Bug: a refused rename leaves the refused name in the field, as if it were saved, until the page is reloaded
-  // (apps/web/src/features/manage-categories/ui/category-settings.tsx and
-  // manage-milestones/ui/milestone-settings.tsx: the row is keyed by its saved values, which did not change, so it is
-  // not drawn again; the statuses' settings put the name back themselves).
-  test.fixme(`puts a ${kind.name.slice(0, -1).replace(/ie$/, "y")}'s saved name back after a refused rename`, async ({
+  // A refused rename puts the saved name back in the field, without a reload.
+  test(`puts a ${kind.name.slice(0, -1).replace(/ie$/, "y")}'s saved name back after a refused rename`, async ({
     page,
     app,
     api,
