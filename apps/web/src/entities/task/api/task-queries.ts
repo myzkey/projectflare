@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { workspaceTasksKey } from "./workspace-task-queries";
-import { api, type Task, type TaskStatusDefinition } from "@/shared/api";
+import { ApiError, api, type Task, type TaskStatusDefinition } from "@/shared/api";
 import { registerTaskKeys } from "@/shared/routing";
 import { createTaskClassifier } from "../model/task-filters";
 
@@ -32,20 +32,36 @@ export function useTasks(projectId: string | null) {
 }
 
 /**
- * A task of the project's list, with its description: the list leaves descriptions out, so the task is read on its
- * own as well. `descriptionPending` while that read has not come back (the description is null until then).
+ * A task of the project, with its description: the list leaves descriptions out, so the task is read on its own as
+ * well. `descriptionPending` while that read has not come back (the description is null until then). A task the list
+ * does not have (made after the list was loaded, e.g. by someone else) is taken from that read alone.
  */
 export function useTaskWithDescription(projectId: string | null, taskId: string | null) {
   const { tasks, isPending } = useTasks(projectId);
   const listed = taskId ? (tasks.find((candidate) => candidate.id === taskId) ?? null) : null;
+  const unlisted = Boolean(projectId && taskId) && !isPending && !listed;
   const detail = useQuery({
     queryKey: taskKeys.detail(projectId, taskId),
-    queryFn: () => api.task(taskId ?? ""),
-    enabled: Boolean(projectId && listed),
+    queryFn: async () => {
+      const task = await api.task(taskId ?? "").catch((error: unknown) => {
+        // Not in the list and not found by id (a key routing has not learned, or a deleted task): not found.
+        if (unlisted && error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      });
+      if (task) registerTaskKeys([task]);
+      return task;
+    },
+    enabled: Boolean(projectId && taskId) && (Boolean(listed) || unlisted),
   });
-  const description = detail.data?.id === listed?.id ? (detail.data?.description ?? null) : null;
-  const task = useMemo(() => (listed ? { ...listed, description } : null), [listed, description]);
-  return { task, isPending, descriptionPending: Boolean(listed) && detail.isPending };
+  const read = detail.data && detail.data.id === taskId && detail.data.project_id === projectId ? detail.data : null;
+  const base = listed ?? read;
+  const description = read && base?.id === read.id ? (read.description ?? null) : null;
+  const task = useMemo(() => (base ? { ...base, description } : null), [base, description]);
+  return {
+    task,
+    isPending: isPending || (unlisted && detail.isPending),
+    descriptionPending: Boolean(listed) && detail.isPending,
+  };
 }
 
 export function useTaskStatuses(projectId: string | null) {
