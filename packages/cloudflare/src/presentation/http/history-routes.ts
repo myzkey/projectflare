@@ -1,8 +1,8 @@
 import { listAutomationRunsUseCase } from "@projectflare/core/application/usecases/manage-automations";
-import { maskedActions } from "@projectflare/core/domain/automation";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import {
   deleteAutomationRuleUseCase,
+  listAutomationRulesUseCase,
   listTaskHistoryUseCase,
   projectMetricsUseCase,
   projectReportUseCase,
@@ -64,9 +64,8 @@ export const historyRoutes = {
   },
   "GET /api/projects/:projectId/automations": async ({ env, access, params }) => {
     requireDatabase(env);
-    const rules = await createD1AutomationRuleRepository(env).listRules(params.projectId);
-    if ((await access.projectRole(params.projectId)) === "admin") return json(rules);
-    return json(rules.map((rule) => ({ ...rule, actions: maskedActions(rule.actions) })));
+    const input = { projectId: params.projectId };
+    return json(await listAutomationRulesUseCase(input, access, createD1AutomationRuleRepository(env)));
   },
   "POST /api/projects/:projectId/automations": async ({ request, env, access, params }) => {
     requireDatabase(env);

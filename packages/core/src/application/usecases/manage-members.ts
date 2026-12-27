@@ -1,5 +1,5 @@
 import {
-  effectiveProjectRole,
+  canOpenProject,
   type InvitableWorkspaceRole,
   invitableWorkspaceRoles,
   invitationExpiry,
@@ -9,6 +9,7 @@ import {
   isWorkspaceAdmin,
   isWorkspaceRole,
   normalizeEmail,
+  projectMembersOf,
   type ProjectRole,
   type WorkspaceRole,
   workspaceRoleChangeError,
@@ -76,10 +77,12 @@ export async function getWorkspaceMemberUseCase(
   if (!actorRole) throw new ApplicationError("forbidden", 403);
   const member = await ports.members.findWorkspaceMember(workspaceId, userId);
   if (!member) throw new ApplicationError("member_not_found", 404);
-  const visible = isWorkspaceAdmin(actorRole) ? null : new Set(await ports.members.listUserProjectIds(actor.id));
+  const actorProjectRoles = new Map(
+    (await ports.members.listUserProjectRoles(actor.id)).map((row) => [row.project_id, row.role]),
+  );
   const viaWorkspace = isWorkspaceAdmin(member.role);
   const projects = (await ports.members.listMemberProjects(workspaceId, userId))
-    .filter((row) => (!visible || visible.has(row.project_id)) && (viaWorkspace || row.role))
+    .filter((row) => canOpenProject(actorRole, actorProjectRoles.get(row.project_id)) && (viaWorkspace || row.role))
     .map((row) => ({
       ...row,
       // Organization admins are admins of every project, whatever their project role says.
@@ -378,17 +381,22 @@ export async function assignableUserIdUseCase(
 ): Promise<string | null> {
   if (!userId) return null;
   const access = await ports.members.findProjectAccess(projectId, userId);
-  if (!access || !effectiveProjectRole(access.workspaceRole, access.projectRole)) {
+  if (!access || !canOpenProject(access.workspaceRole, access.projectRole)) {
     throw new ApplicationError("assignee_not_member", 400);
   }
   return userId;
+}
+
+/** The people of the project: its members with a project role, and the organization's admins (projectMembersOf). */
+async function projectMembers(projectId: string, ports: MemberUseCasePorts): Promise<ProjectMember[]> {
+  return projectMembersOf(await ports.members.listProjectMemberships(projectId));
 }
 
 export async function listProjectMembersUseCase(
   projectId: string,
   ports: MemberUseCasePorts,
 ): Promise<ProjectMember[]> {
-  return ports.members.listProjectMembers(projectId);
+  return projectMembers(projectId, ports);
 }
 
 /** Adds an organization member to a project or changes their role there. Callers check that the actor is a project admin. */
@@ -404,7 +412,7 @@ export async function setProjectMemberUseCase(
   if (!access) throw new ApplicationError("project_not_found", 404);
   if (!access.workspaceRole) throw new ApplicationError("not_workspace_member", 409);
   await ports.members.setProjectRole(projectId, userId, role);
-  return ports.members.listProjectMembers(projectId);
+  return projectMembers(projectId, ports);
 }
 
 export async function removeProjectMemberUseCase(
@@ -413,5 +421,5 @@ export async function removeProjectMemberUseCase(
   ports: MemberUseCasePorts,
 ): Promise<ProjectMember[]> {
   await ports.members.removeProjectMember(projectId, userId);
-  return ports.members.listProjectMembers(projectId);
+  return projectMembers(projectId, ports);
 }

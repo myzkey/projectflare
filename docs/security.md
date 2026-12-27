@@ -10,7 +10,7 @@ What ProjectFlare checks, where, and what it leaves to whoever runs it. To repor
 | Changes sent by another site (`Sec-Fetch-Site`, or `Origin` without it)               | `presentation/http/request-guards.ts`     | `403 cross_site_request`      |
 | `Content-Type`: JSON, or `multipart/form-data` for an upload                          | the same                                  | `415 unsupported_media_type`  |
 | Requests per minute and caller                                                        | the same, with the `RATE_LIMITER` binding | `429 rate_limited`            |
-| Who may call the route                                                                | `presentation/http/access-control.ts`     | `403`, or `404` for outsiders |
+| Who may call the route (core's access policy)                                         | `core/src/domain/access-policy.ts`        | `403`, or `404` for outsiders |
 
 - A script that sends no `Origin` and no `Sec-Fetch-Site` header works as before, but has to send `Content-Type: application/json`.
 - Values are checked in `core` (value objects, `docs/architecture.md` **Input Checks**), the same for every way in: REST, MCP, automations, GitHub and generic webhooks, plugins and provisioning. The routes only read the body and headers and hand the values on; a value of the wrong type or size is `400` with its `field`, never stored and never a `500`.

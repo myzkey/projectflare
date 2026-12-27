@@ -1,323 +1,202 @@
 import {
-  effectiveProjectRole,
-  hasProjectRole,
-  isWorkspaceAdmin,
-  type ProjectRole,
-  type WorkspaceRole,
-} from "@projectflare/core/domain/access";
-import { type TokenRestriction, tokenProjectAccessError } from "@projectflare/core/domain/api-token";
+  accessPolicy,
+  createRequestAccess as createCoreRequestAccess,
+  type RequestAccess as CoreRequestAccess,
+} from "@projectflare/core/application/usecases/access-policy";
+import type { AccessOperation } from "@projectflare/core/domain/access-policy";
+import type { TokenRestriction } from "@projectflare/core/domain/api-token";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import type { ProjectResourceKind } from "@projectflare/core/ports/members";
 import { createD1MemberRepository } from "../../infrastructure/database/repositories/member-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { type AccessUser, bootstrapWorkspaceId } from "../../infrastructure/cloudflare/identity/access-user";
 import { hasDatabase } from "../../infrastructure/database/database";
 
-/** What the signed-in user may do. Every /api route checks it before doing anything (see `authorizeApiRoute`). */
-export type RequestAccess = {
-  user: AccessUser;
-  /** Set when the request is made with an API token: it can only narrow what the user may do. */
-  token: TokenRestriction | null;
-  workspaceRole(workspaceId: string): Promise<WorkspaceRole | null>;
-  /** The user's role in the project; throws 404 when the project does not exist and 403 when the role is too low. */
-  requireProject(projectId: string, required: ProjectRole): Promise<ProjectRole>;
-  projectRole(projectId: string): Promise<ProjectRole | null>;
-  /** Like requireProject, for the project that a task, wiki page, attachment or notification belongs to. */
-  requireResource(kind: ProjectResourceKind, id: string, required: ProjectRole): Promise<void>;
-  requireWorkspace(workspaceId: string, admin?: boolean): Promise<WorkspaceRole>;
-  /** Keeps the projects the user can open. */
-  visibleProjects<T extends { id: string; workspace_id: string }>(projects: T[]): Promise<T[]>;
-  isAdminSomewhere(): Promise<boolean>;
-};
+/** What the signed-in user may do (core's RequestAccess). Every /api route checks it before doing anything. */
+export type RequestAccess = CoreRequestAccess<AccessUser>;
 
 export function createRequestAccess(env: Env, user: AccessUser, token: TokenRestriction | null = null): RequestAccess {
-  const members = createD1MemberRepository(env);
-  const workspaceRoles = new Map<string, Promise<WorkspaceRole | null>>();
-  const projectRoles = new Map<string, Promise<{ role: ProjectRole | null } | null>>();
-
-  const workspaceRole = (workspaceId: string) => {
-    if (token && token.workspaceId !== workspaceId) return Promise.resolve(null);
-    if (!workspaceRoles.has(workspaceId))
-      workspaceRoles.set(workspaceId, members.findWorkspaceRole(workspaceId, user.id));
-    return workspaceRoles.get(workspaceId) as Promise<WorkspaceRole | null>;
-  };
-  const projectAccess = (projectId: string) => {
-    if (!projectRoles.has(projectId)) {
-      projectRoles.set(
-        projectId,
-        members.findProjectAccess(projectId, user.id).then((access) => {
-          if (!access) return null;
-          const role = effectiveProjectRole(access.workspaceRole, access.projectRole);
-          // A token limited to other projects or another organization does not see this one at all.
-          const hidden =
-            token &&
-            tokenProjectAccessError(token, { id: projectId, workspace_id: access.workspaceId }, "viewer") !== null;
-          return { role: hidden ? null : role };
-        }),
-      );
-    }
-    return projectRoles.get(projectId) as Promise<{ role: ProjectRole | null } | null>;
-  };
-
-  const requireProject = async (projectId: string, required: ProjectRole): Promise<ProjectRole> => {
-    // Demo data (no D1) has projects that are not in the database: everything is open there.
-    if (!hasDatabase(env)) return "admin";
-    const access = await projectAccess(projectId);
-    // Someone outside the project does not learn that it exists.
-    if (!access?.role) throw new ApplicationError("project_not_found", 404);
-    if (!hasProjectRole(access.role, required)) throw new ApplicationError("forbidden", 403);
-    if (token && required !== "viewer" && token.accessLevel !== "write") {
-      throw new ApplicationError("token_read_only", 403);
-    }
-    return access.role;
-  };
-
+  const access = createCoreRequestAccess(user, token, { members: createD1MemberRepository(env) });
+  if (hasDatabase(env)) return access;
+  // Demo data (no D1) has projects that are not in the database: everything is open there.
   return {
-    user,
-    token,
-    workspaceRole,
-    projectRole: async (projectId) => (await projectAccess(projectId))?.role ?? null,
-    requireProject,
-    requireResource: async (kind, id, required) => {
-      if (!hasDatabase(env)) return;
-      const projectId = await members.findProjectIdOf(kind, id);
-      if (!projectId) throw new ApplicationError("not_found", 404);
-      await requireProject(projectId, required);
-    },
-    requireWorkspace: async (workspaceId, admin = false) => {
-      const role = await workspaceRole(workspaceId);
-      if (!role) throw new ApplicationError("workspace_not_found", 404);
-      if (admin && !isWorkspaceAdmin(role)) throw new ApplicationError("forbidden", 403);
-      // Administering the organization (members, plugins, projects) is never done with a token.
-      if (admin && token) throw new ApplicationError("forbidden", 403);
-      return role;
-    },
-    visibleProjects: async (projects) => {
-      if (!hasDatabase(env)) return projects;
-      const roles = new Map((await members.listUserWorkspaceRoles(user.id)).map((row) => [row.workspace_id, row.role]));
-      const memberOf = new Set(await members.listUserProjectIds(user.id));
-      return projects.filter((project) => {
-        if (token && tokenProjectAccessError(token, project, "viewer")) return false;
-        const role = roles.get(project.workspace_id);
-        return isWorkspaceAdmin(role) || (role && memberOf.has(project.id));
-      });
-    },
-    isAdminSomewhere: async () =>
-      !token &&
-      (!hasDatabase(env) || (await members.listUserWorkspaceRoles(user.id)).some((row) => isWorkspaceAdmin(row.role))),
+    ...access,
+    requireProject: async () => "admin",
+    requireResource: async () => {},
+    visibleProjects: async (projects) => projects,
+    isAdminSomewhere: async () => !token,
   };
 }
 
-type Check = (access: RequestAccess, params: string[]) => Promise<unknown>;
+/** Who may do what is core's (accessRequirements): the installation's organization is this deployment's. */
+const policy = accessPolicy({ installationWorkspaceId: bootstrapWorkspaceId });
 
-const anyone: Check = async () => undefined;
-const workspaceMember: Check = (access, [workspaceId]) => access.requireWorkspace(workspaceId);
-const workspaceAdmin: Check = (access, [workspaceId]) => access.requireWorkspace(workspaceId, true);
-const project =
-  (required: ProjectRole): Check =>
-  (access, [projectId]) =>
-    access.requireProject(projectId, required);
-const via =
-  (kind: ProjectResourceKind, required: ProjectRole): Check =>
-  (access, [id]) =>
-    access.requireResource(kind, id, required);
 /**
- * One's own things in a project, such as saved views: any member, but not with a read-only token. The use case
- * checks whose they are, and that only editors change what the project shares.
+ * Throws unless the user may do the operation on `target` (the id it names first), as the REST routes check it:
+ * an empty id names nothing (404), as a route with an empty path part matches none.
  */
-const ownInProject: Check = async (access, [projectId]) => {
-  await access.requireProject(projectId, "viewer");
-  if (access.token && access.token.accessLevel !== "write") throw new ApplicationError("token_read_only", 403);
-};
-/** Changing one's own inbox (the route finds the notification by id and caller): not with a read-only token. */
-const ownInbox: Check = async (access) => {
-  if (access.token && access.token.accessLevel !== "write") throw new ApplicationError("token_read_only", 403);
-};
-/** Leaving an organization: any member, for themselves, but never with a token (like administering it). */
-const ownMembership: Check = async (access, params) => {
-  await workspaceMember(access, params);
-  if (access.token) throw new ApplicationError("forbidden", 403);
-};
-const workspaceInbox: Check = async (access, params) => {
-  await workspaceMember(access, params);
-  await ownInbox(access, params);
-};
-/** The installation as a whole (updating it): the admins of the organization it was set up with. */
-const installationAdmin: Check = (access) => access.requireWorkspace(bootstrapWorkspaceId, true);
-const adminSomewhere: Check = async (access) => {
-  if (!(await access.isAdminSomewhere())) throw new ApplicationError("forbidden", 403);
-};
+export async function authorizeOperation(access: RequestAccess, operation: AccessOperation, target?: string) {
+  if (target === "") throw new ApplicationError("not_found", 404);
+  await policy.authorize(access, operation, target);
+}
 
 /**
- * Every /api route, as "METHOD /path/:param", and who may call it. A route missing here is refused, so a new
- * endpoint must say who may use it; the worker's handlers are keyed by the same strings (see `api-route.ts`).
- * Member and invitation routes check the finer rules (owners, last owner) in their use cases.
- * The first route that matches wins, in this order.
+ * Every /api route, as "METHOD /path/:param", and the operation it is (core's access policy says who may do it).
+ * A route missing here is refused, so a new endpoint must say what it does; the worker's handlers are keyed by the
+ * same strings (see `api-route.ts`). The operation applies to the route's first parameter. The first route that
+ * matches wins, in this order.
  */
 const rules = {
-  "GET /api/me": anyone,
-  // Everyone may rename themselves, even before joining an organization.
-  "PATCH /api/me": anyone,
-  "GET /api/plugins/catalog": anyone,
-  "GET /api/workspaces": anyone,
-  // Tokens belong to their creator; the use cases check ownership (admins may also revoke).
-  "GET /api/workspaces/:workspaceId/api-tokens": workspaceMember,
-  "POST /api/workspaces/:workspaceId/api-tokens": workspaceMember,
-  "DELETE /api/api-tokens/:tokenId": anyone,
-  "GET /api/workspaces/:workspaceId/audit-logs": workspaceAdmin,
-  "GET /api/workspaces/:workspaceId/announcements": workspaceMember,
-  "POST /api/workspaces/:workspaceId/announcements/read": workspaceMember,
-  "POST /api/workspaces/:workspaceId/announcements": workspaceAdmin,
-  "DELETE /api/workspaces/:workspaceId/announcements/:announcementId": workspaceAdmin,
-  "GET /api/workspaces/:workspaceId/onboarding": workspaceMember,
-  "POST /api/workspaces/:workspaceId/onboarding/welcome": workspaceMember,
-  "POST /api/workspaces/:workspaceId/onboarding/complete": workspaceAdmin,
-  "POST /api/workspaces/:workspaceId/onboarding/dismiss": workspaceAdmin,
-  "DELETE /api/workspaces/:workspaceId/sample-project": workspaceAdmin,
-  "GET /api/system/diagnostics": installationAdmin,
-  "GET /api/system/instance": installationAdmin,
-  "PUT /api/system/state": installationAdmin,
-  "GET /api/system/update": installationAdmin,
-  "POST /api/system/update/check": installationAdmin,
-  "POST /api/system/update": installationAdmin,
-  "POST /api/workspaces": adminSomewhere,
-  "GET /api/workspaces/:workspaceId": workspaceMember,
-  "PATCH /api/workspaces/:workspaceId": workspaceAdmin,
-  "GET /api/workspaces/:workspaceId/members": workspaceMember,
-  "GET /api/workspaces/:workspaceId/members/:userId": workspaceMember,
-  "PATCH /api/workspaces/:workspaceId/members/:userId": workspaceAdmin,
-  "DELETE /api/workspaces/:workspaceId/members/:userId": workspaceAdmin,
-  // Any member may leave by themselves (only the last owner cannot); the use case checks that.
-  "POST /api/workspaces/:workspaceId/leave": ownMembership,
-  "GET /api/workspaces/:workspaceId/invitations": workspaceAdmin,
-  // Project admins may invite into their project; the use case checks that.
-  "POST /api/workspaces/:workspaceId/invitations": workspaceAdmin,
-  "POST /api/invitations/:invitationId/resend": anyone,
-  "DELETE /api/invitations/:invitationId": anyone,
-  "GET /api/invite/:token": anyone,
-  "POST /api/invite/:token/accept": anyone,
-  "GET /api/workspaces/:workspaceId/plugins": workspaceMember,
-  "POST /api/workspaces/:workspaceId/plugins": workspaceAdmin,
-  "PATCH /api/workspaces/:workspaceId/plugins/:pluginId": workspaceAdmin,
-  "GET /api/workspaces/:workspaceId/plugins/:pluginId/routes/:routeName": workspaceMember,
-  "POST /api/workspaces/:workspaceId/plugins/:pluginId/routes/:routeName": workspaceMember,
-  "GET /api/workspaces/:workspaceId/projects": workspaceMember,
-  // Only tasks of projects the caller can see (listWorkspaceTasks filters them).
-  "GET /api/workspaces/:workspaceId/tasks": workspaceMember,
-  "GET /api/workspaces/:workspaceId/task-figures": workspaceMember,
-  // A task by its key (PF-142): the route also checks that the caller can see its project.
-  "GET /api/workspaces/:workspaceId/tasks/:key": workspaceMember,
-  // The caller's own inbox: the routes only ever read and change the caller's notifications.
-  "GET /api/workspaces/:workspaceId/inbox": workspaceMember,
-  "GET /api/workspaces/:workspaceId/inbox/unread-count": workspaceMember,
-  "POST /api/workspaces/:workspaceId/inbox/read-all": workspaceInbox,
-  "PATCH /api/inbox/:notificationId": ownInbox,
-  "POST /api/workspaces/:workspaceId/projects": workspaceAdmin,
-  "GET /api/workspaces/:workspaceId/github/repositories": workspaceMember,
-  "POST /api/workspaces/:workspaceId/github/repositories": workspaceAdmin,
-  "DELETE /api/workspaces/:workspaceId/github/repositories/:repositoryId": workspaceAdmin,
-  "GET /api/workspaces/:workspaceId/github/webhook": workspaceAdmin,
-  "POST /api/workspaces/:workspaceId/github/webhook": workspaceAdmin,
-  "GET /api/projects": anyone,
-  "GET /api/projects/:projectId": project("viewer"),
-  "PATCH /api/projects/:projectId": project("admin"),
-  // Everything of the project at once, members' addresses included: its admins only.
-  // Milestones are planned by those who edit the tasks (a task's form already makes them by name).
-  "GET /api/projects/:projectId/milestones": project("viewer"),
-  "POST /api/projects/:projectId/milestones": project("editor"),
-  "PATCH /api/projects/:projectId/milestones/:milestoneId": project("editor"),
-  "DELETE /api/projects/:projectId/milestones/:milestoneId": project("editor"),
-  // Categories too: a task's form picks one, or makes a new one.
-  "GET /api/projects/:projectId/categories": project("viewer"),
-  "POST /api/projects/:projectId/categories": project("editor"),
-  "PATCH /api/projects/:projectId/categories/:categoryId": project("editor"),
-  "DELETE /api/projects/:projectId/categories/:categoryId": project("editor"),
-  "GET /api/projects/:projectId/views": project("viewer"),
-  "POST /api/projects/:projectId/views": ownInProject,
-  "PUT /api/projects/:projectId/views/order": ownInProject,
-  "PATCH /api/projects/:projectId/views/:viewId": ownInProject,
-  "DELETE /api/projects/:projectId/views/:viewId": ownInProject,
-  "GET /api/projects/:projectId/task-templates": project("viewer"),
-  "POST /api/projects/:projectId/task-templates": project("editor"),
-  "PUT /api/projects/:projectId/task-templates/order": project("editor"),
-  "PATCH /api/projects/:projectId/task-templates/:templateId": project("editor"),
-  "DELETE /api/projects/:projectId/task-templates/:templateId": project("editor"),
-  "POST /api/projects/:projectId/tasks/import": project("editor"),
-  "POST /api/projects/:projectId/tasks/import/finish": project("editor"),
-  "GET /api/projects/:projectId/recurrences": project("viewer"),
-  "POST /api/projects/:projectId/recurrences": project("editor"),
-  "PATCH /api/projects/:projectId/recurrences/:recurrenceId": project("editor"),
-  "DELETE /api/projects/:projectId/recurrences/:recurrenceId": project("editor"),
-  "POST /api/projects/:projectId/recurrences/:recurrenceId/pause": project("editor"),
-  "POST /api/projects/:projectId/recurrences/:recurrenceId/resume": project("editor"),
-  "GET /api/projects/:projectId/recurrences/:recurrenceId/runs": project("viewer"),
-  "POST /api/projects/:projectId/export": project("admin"),
-  "GET /api/projects/:projectId/export/rows": project("admin"),
-  "GET /api/projects/:projectId/members": project("viewer"),
-  "POST /api/projects/:projectId/members": project("admin"),
-  "PATCH /api/projects/:projectId/members/:userId": project("admin"),
-  "DELETE /api/projects/:projectId/members/:userId": project("admin"),
-  "GET /api/projects/:projectId/github/events": project("viewer"),
-  "GET /api/projects/:projectId/webhook-endpoints": project("admin"),
-  // Webhook events of the project (?status=failed), and sending a failed GitHub event again.
-  "GET /api/projects/:projectId/webhook-events": project("admin"),
-  "POST /api/projects/:projectId/webhook-events/:eventId/retry": project("admin"),
-  "POST /api/projects/:projectId/webhook-endpoints": project("admin"),
-  "DELETE /api/projects/:projectId/webhook-endpoints/:endpointId": project("admin"),
-  "GET /api/projects/:projectId/notification-channels": project("admin"),
-  "POST /api/projects/:projectId/notification-channels": project("admin"),
-  "DELETE /api/projects/:projectId/notification-channels/:channelId": project("admin"),
-  "GET /api/projects/:projectId/notifications": project("viewer"),
-  "POST /api/projects/:projectId/notifications": project("editor"),
-  "GET /api/projects/:projectId/tasks": project("viewer"),
-  "POST /api/projects/:projectId/tasks": project("editor"),
-  // One change to several tasks; the route also checks that every task belongs to the project.
-  "PATCH /api/projects/:projectId/tasks": project("editor"),
-  "GET /api/projects/:projectId/statuses": project("viewer"),
-  "POST /api/projects/:projectId/statuses": project("admin"),
-  "PATCH /api/projects/:projectId/statuses/:statusId": project("admin"),
-  "GET /api/projects/:projectId/dependencies": project("viewer"),
-  "GET /api/projects/:projectId/metrics": project("viewer"),
-  "GET /api/projects/:projectId/report": project("viewer"),
-  "GET /api/projects/:projectId/automations": project("viewer"),
-  "POST /api/projects/:projectId/automations": project("admin"),
-  "PATCH /api/projects/:projectId/automations/:ruleId": project("admin"),
-  "DELETE /api/projects/:projectId/automations/:ruleId": project("admin"),
-  "GET /api/projects/:projectId/automation-runs": project("admin"),
-  // As editing the rules: a retry runs the rule's actions again.
-  "POST /api/projects/:projectId/automation-runs/:runId/retry": project("admin"),
-  "GET /api/projects/:projectId/wiki": project("viewer"),
-  "POST /api/projects/:projectId/wiki": project("editor"),
-  "GET /api/tasks/:taskId": via("task", "viewer"),
-  "PATCH /api/tasks/:taskId": via("task", "editor"),
-  "GET /api/tasks/:taskId/history": via("task", "viewer"),
-  "GET /api/tasks/:taskId/timeline": via("task", "viewer"),
-  "GET /api/tasks/:taskId/recurrence": via("task", "viewer"),
-  "GET /api/tasks/:taskId/dependencies": via("task", "viewer"),
-  "POST /api/tasks/:taskId/dependencies": via("task", "editor"),
-  "GET /api/tasks/:taskId/comments": via("task", "viewer"),
-  "POST /api/tasks/:taskId/comments": via("task", "editor"),
-  "PATCH /api/tasks/:taskId/comments/:commentId": via("task", "editor"),
-  "GET /api/tasks/:taskId/attachments": via("task", "viewer"),
-  "POST /api/tasks/:taskId/attachments": via("task", "editor"),
-  "GET /api/wiki/:pageId": via("wiki_page", "viewer"),
-  "PATCH /api/wiki/:pageId": via("wiki_page", "editor"),
-  "PATCH /api/wiki/:pageId/parent": via("wiki_page", "editor"),
-  "GET /api/wiki/:pageId/revisions": via("wiki_page", "viewer"),
-  "GET /api/wiki/:pageId/revisions/:revisionId": via("wiki_page", "viewer"),
-  "POST /api/wiki/:pageId/revisions/:revisionId/restore": via("wiki_page", "editor"),
-  "GET /api/wiki/:pageId/attachments": via("wiki_page", "viewer"),
-  "POST /api/wiki/:pageId/attachments": via("wiki_page", "editor"),
-  "GET /api/attachments/:attachmentId/content": via("attachment", "viewer"),
-} satisfies Record<string, Check>;
+  "GET /api/me": "profile.read",
+  "PATCH /api/me": "profile.update",
+  "GET /api/plugins/catalog": "plugins.catalog",
+  "GET /api/workspaces": "workspaces.list",
+  "GET /api/workspaces/:workspaceId/api-tokens": "apiTokens.list",
+  "POST /api/workspaces/:workspaceId/api-tokens": "apiTokens.create",
+  "DELETE /api/api-tokens/:tokenId": "apiTokens.revoke",
+  "GET /api/workspaces/:workspaceId/audit-logs": "auditLog.read",
+  "GET /api/workspaces/:workspaceId/announcements": "announcements.read",
+  "POST /api/workspaces/:workspaceId/announcements/read": "announcements.markRead",
+  "POST /api/workspaces/:workspaceId/announcements": "announcements.manage",
+  "DELETE /api/workspaces/:workspaceId/announcements/:announcementId": "announcements.manage",
+  "GET /api/workspaces/:workspaceId/onboarding": "onboarding.read",
+  "POST /api/workspaces/:workspaceId/onboarding/welcome": "onboarding.welcome",
+  "POST /api/workspaces/:workspaceId/onboarding/complete": "onboarding.manage",
+  "POST /api/workspaces/:workspaceId/onboarding/dismiss": "onboarding.manage",
+  "DELETE /api/workspaces/:workspaceId/sample-project": "sampleProject.delete",
+  "GET /api/system/diagnostics": "installation.manage",
+  "GET /api/system/instance": "installation.manage",
+  "PUT /api/system/state": "installation.manage",
+  "GET /api/system/update": "installation.manage",
+  "POST /api/system/update/check": "installation.manage",
+  "POST /api/system/update": "installation.manage",
+  "POST /api/workspaces": "workspace.create",
+  "GET /api/workspaces/:workspaceId": "workspace.read",
+  "PATCH /api/workspaces/:workspaceId": "workspace.update",
+  "GET /api/workspaces/:workspaceId/members": "members.read",
+  "GET /api/workspaces/:workspaceId/members/:userId": "members.read",
+  "PATCH /api/workspaces/:workspaceId/members/:userId": "members.manage",
+  "DELETE /api/workspaces/:workspaceId/members/:userId": "members.manage",
+  "POST /api/workspaces/:workspaceId/leave": "membership.leave",
+  "GET /api/workspaces/:workspaceId/invitations": "invitations.read",
+  "POST /api/workspaces/:workspaceId/invitations": "invitations.create",
+  "POST /api/invitations/:invitationId/resend": "invitations.manageOwn",
+  "DELETE /api/invitations/:invitationId": "invitations.manageOwn",
+  "GET /api/invite/:token": "invitations.open",
+  "POST /api/invite/:token/accept": "invitations.open",
+  "GET /api/workspaces/:workspaceId/plugins": "plugins.read",
+  "POST /api/workspaces/:workspaceId/plugins": "plugins.manage",
+  "PATCH /api/workspaces/:workspaceId/plugins/:pluginId": "plugins.manage",
+  "GET /api/workspaces/:workspaceId/plugins/:pluginId/routes/:routeName": "plugins.useRoutes",
+  "POST /api/workspaces/:workspaceId/plugins/:pluginId/routes/:routeName": "plugins.useRoutes",
+  "GET /api/workspaces/:workspaceId/projects": "workspace.projects.read",
+  "GET /api/workspaces/:workspaceId/tasks": "workspace.tasks.read",
+  "GET /api/workspaces/:workspaceId/task-figures": "workspace.tasks.read",
+  "GET /api/workspaces/:workspaceId/tasks/:key": "workspace.tasks.read",
+  "GET /api/workspaces/:workspaceId/inbox": "inbox.read",
+  "GET /api/workspaces/:workspaceId/inbox/unread-count": "inbox.read",
+  "POST /api/workspaces/:workspaceId/inbox/read-all": "inbox.markAllRead",
+  "PATCH /api/inbox/:notificationId": "inbox.mark",
+  "POST /api/workspaces/:workspaceId/projects": "projects.create",
+  "GET /api/workspaces/:workspaceId/github/repositories": "github.repositories.read",
+  "POST /api/workspaces/:workspaceId/github/repositories": "github.manage",
+  "DELETE /api/workspaces/:workspaceId/github/repositories/:repositoryId": "github.manage",
+  "GET /api/workspaces/:workspaceId/github/webhook": "github.manage",
+  "POST /api/workspaces/:workspaceId/github/webhook": "github.manage",
+  "GET /api/projects": "projects.list",
+  "GET /api/projects/:projectId": "project.read",
+  "PATCH /api/projects/:projectId": "project.update",
+  "GET /api/projects/:projectId/milestones": "project.planning.read",
+  "POST /api/projects/:projectId/milestones": "project.planning.edit",
+  "PATCH /api/projects/:projectId/milestones/:milestoneId": "project.planning.edit",
+  "DELETE /api/projects/:projectId/milestones/:milestoneId": "project.planning.edit",
+  "GET /api/projects/:projectId/categories": "project.planning.read",
+  "POST /api/projects/:projectId/categories": "project.planning.edit",
+  "PATCH /api/projects/:projectId/categories/:categoryId": "project.planning.edit",
+  "DELETE /api/projects/:projectId/categories/:categoryId": "project.planning.edit",
+  "GET /api/projects/:projectId/views": "views.read",
+  "POST /api/projects/:projectId/views": "views.editOwn",
+  "PUT /api/projects/:projectId/views/order": "views.editOwn",
+  "PATCH /api/projects/:projectId/views/:viewId": "views.editOwn",
+  "DELETE /api/projects/:projectId/views/:viewId": "views.editOwn",
+  "GET /api/projects/:projectId/task-templates": "templates.read",
+  "POST /api/projects/:projectId/task-templates": "templates.edit",
+  "PUT /api/projects/:projectId/task-templates/order": "templates.edit",
+  "PATCH /api/projects/:projectId/task-templates/:templateId": "templates.edit",
+  "DELETE /api/projects/:projectId/task-templates/:templateId": "templates.edit",
+  "POST /api/projects/:projectId/tasks/import": "tasks.import",
+  "POST /api/projects/:projectId/tasks/import/finish": "tasks.import",
+  "GET /api/projects/:projectId/recurrences": "recurrences.read",
+  "POST /api/projects/:projectId/recurrences": "recurrences.edit",
+  "PATCH /api/projects/:projectId/recurrences/:recurrenceId": "recurrences.edit",
+  "DELETE /api/projects/:projectId/recurrences/:recurrenceId": "recurrences.edit",
+  "POST /api/projects/:projectId/recurrences/:recurrenceId/pause": "recurrences.edit",
+  "POST /api/projects/:projectId/recurrences/:recurrenceId/resume": "recurrences.edit",
+  "GET /api/projects/:projectId/recurrences/:recurrenceId/runs": "recurrences.read",
+  "POST /api/projects/:projectId/export": "project.export",
+  "GET /api/projects/:projectId/export/rows": "project.export",
+  "GET /api/projects/:projectId/members": "projectMembers.read",
+  "POST /api/projects/:projectId/members": "projectMembers.manage",
+  "PATCH /api/projects/:projectId/members/:userId": "projectMembers.manage",
+  "DELETE /api/projects/:projectId/members/:userId": "projectMembers.manage",
+  "GET /api/projects/:projectId/github/events": "github.events.read",
+  "GET /api/projects/:projectId/webhook-endpoints": "project.integrations.manage",
+  "GET /api/projects/:projectId/webhook-events": "project.integrations.manage",
+  "POST /api/projects/:projectId/webhook-events/:eventId/retry": "project.integrations.manage",
+  "POST /api/projects/:projectId/webhook-endpoints": "project.integrations.manage",
+  "DELETE /api/projects/:projectId/webhook-endpoints/:endpointId": "project.integrations.manage",
+  "GET /api/projects/:projectId/notification-channels": "project.integrations.manage",
+  "POST /api/projects/:projectId/notification-channels": "project.integrations.manage",
+  "DELETE /api/projects/:projectId/notification-channels/:channelId": "project.integrations.manage",
+  "GET /api/projects/:projectId/notifications": "notifications.read",
+  "POST /api/projects/:projectId/notifications": "notifications.send",
+  "GET /api/projects/:projectId/tasks": "tasks.read",
+  "POST /api/projects/:projectId/tasks": "tasks.edit",
+  "PATCH /api/projects/:projectId/tasks": "tasks.edit",
+  "GET /api/projects/:projectId/statuses": "statuses.read",
+  "POST /api/projects/:projectId/statuses": "statuses.manage",
+  "PATCH /api/projects/:projectId/statuses/:statusId": "statuses.manage",
+  "GET /api/projects/:projectId/dependencies": "dependencies.read",
+  "GET /api/projects/:projectId/metrics": "metrics.read",
+  "GET /api/projects/:projectId/report": "metrics.read",
+  "GET /api/projects/:projectId/automations": "automations.read",
+  "POST /api/projects/:projectId/automations": "automations.manage",
+  "PATCH /api/projects/:projectId/automations/:ruleId": "automations.manage",
+  "DELETE /api/projects/:projectId/automations/:ruleId": "automations.manage",
+  "GET /api/projects/:projectId/automation-runs": "automations.manage",
+  "POST /api/projects/:projectId/automation-runs/:runId/retry": "automations.manage",
+  "GET /api/projects/:projectId/wiki": "wiki.read",
+  "POST /api/projects/:projectId/wiki": "wiki.create",
+  "GET /api/tasks/:taskId": "task.read",
+  "PATCH /api/tasks/:taskId": "task.edit",
+  "GET /api/tasks/:taskId/history": "task.read",
+  "GET /api/tasks/:taskId/timeline": "task.read",
+  "GET /api/tasks/:taskId/recurrence": "task.read",
+  "GET /api/tasks/:taskId/dependencies": "task.read",
+  "POST /api/tasks/:taskId/dependencies": "task.edit",
+  "GET /api/tasks/:taskId/comments": "task.read",
+  "POST /api/tasks/:taskId/comments": "task.edit",
+  "PATCH /api/tasks/:taskId/comments/:commentId": "task.edit",
+  "GET /api/tasks/:taskId/attachments": "task.read",
+  "POST /api/tasks/:taskId/attachments": "task.edit",
+  "GET /api/wiki/:pageId": "wikiPage.read",
+  "PATCH /api/wiki/:pageId": "wikiPage.edit",
+  "PATCH /api/wiki/:pageId/parent": "wikiPage.edit",
+  "GET /api/wiki/:pageId/revisions": "wikiPage.read",
+  "GET /api/wiki/:pageId/revisions/:revisionId": "wikiPage.read",
+  "POST /api/wiki/:pageId/revisions/:revisionId/restore": "wikiPage.edit",
+  "GET /api/wiki/:pageId/attachments": "wikiPage.read",
+  "POST /api/wiki/:pageId/attachments": "wikiPage.edit",
+  "GET /api/attachments/:attachmentId/content": "attachment.read",
+} satisfies Record<string, AccessOperation>;
 
 export type ApiRoute = keyof typeof rules;
 
-const compiled = Object.entries(rules).map(([route, check]) => {
+const compiled = Object.entries(rules).map(([route, operation]) => {
   const [method, pattern] = route.split(" ") as [string, string];
   const names = [...pattern.matchAll(/:(\w+)/g)].map((match) => match[1] as string);
   const regex = new RegExp(`^${pattern.replace(/:\w+/g, "([^/]+)")}$`);
-  return { route: route as ApiRoute, method, regex, names, check: check as Check };
+  const check = (access: RequestAccess, values: string[]) => policy.authorize(access, operation, values[0]);
+  return { route: route as ApiRoute, method, regex, names, operation, check };
 });
 
 /** A part of a path, decoded; one that is not valid encoding names nothing. */
@@ -337,7 +216,7 @@ export function matchApiRoute(method: string, path: string) {
     if (!match) continue;
     const values = match.slice(1).map(decodePathPart);
     const params = Object.fromEntries(rule.names.map((name, index) => [name, values[index] as string]));
-    return { route: rule.route, params, values, check: rule.check };
+    return { route: rule.route, params, values, operation: rule.operation, check: rule.check };
   }
   return null;
 }

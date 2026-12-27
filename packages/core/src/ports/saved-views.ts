@@ -2,8 +2,11 @@ import type { SavedView } from "../domain/saved-view";
 import type { Clock } from "./clock";
 
 export type SavedViewRepository = {
-  /** The views of the project that `userId` may see: their own and the shared ones, each group in its order. */
-  list(projectId: string, userId: string): Promise<SavedView[]>;
+  /**
+   * The views of the project that `userId` sees (isViewVisibleTo): their own and the shared ones (no owner), each
+   * group in its order.
+   */
+  listOwnAndShared(projectId: string, userId: string): Promise<SavedView[]>;
   find(viewId: string): Promise<SavedView | null>;
   create(view: SavedView): Promise<void>;
   update(

@@ -70,7 +70,8 @@ function createPorts(
             }
           : null,
       findProjectIdOf: async () => "prj_1",
-      listUserProjectIds: async (userId) => (projectMembers.has(userId) ? ["prj_1"] : []),
+      listUserProjectRoles: async (userId) =>
+        projectMembers.has(userId) ? [{ project_id: "prj_1", role: projectMembers.get(userId) as ProjectRole }] : [],
       listWorkspaceMembers: async () => [],
       listMemberProjects: async (_workspaceId, userId) => [
         { project_id: "prj_1", name: "One", slug: "one", role: projectMembers.get(userId) ?? null, open_task_count: 2 },
@@ -97,7 +98,7 @@ function createPorts(
         workspaceMembers.delete(userId);
         projectMembers.delete(userId);
       },
-      listProjectMembers: async () => [],
+      listProjectMemberships: async () => [],
       setProjectRole: async (_projectId, userId, role) => void projectMembers.set(userId, role),
       removeProjectMember: async (_projectId, userId) => void projectMembers.delete(userId),
       listOpenInvitations: async () => [...invitations.values()].filter((item) => isInvitationOpen(item, now)),

@@ -9,7 +9,7 @@ import {
   storedValue,
 } from "../../domain/values";
 import { ApplicationError } from "../../domain/errors";
-import { isProjectRole, type WorkspaceRole } from "../../domain/access";
+import { isProjectRole, type ProjectRole, type WorkspaceRole } from "../../domain/access";
 import {
   isProjectKey,
   isProjectSlug,
@@ -23,15 +23,21 @@ import {
   workspaceNameOf,
 } from "../../domain/project";
 import { defaultTaskStatuses } from "../../domain/task";
-import type { ProjectMemberInput, ProjectUseCasePorts } from "../../ports/projects";
+import type { ProjectMemberInput, ProjectRepository, ProjectUseCasePorts } from "../../ports/projects";
+import type { Actor } from "./access-policy";
 import { limitPolicy } from "./limit-policy";
 
-/** The organizations the user belongs to, with their role in each (never the instance's other ones). */
+/**
+ * The organizations the user belongs to, with their role in each (never the instance's other ones). An API token
+ * sees only its own organization.
+ */
 export async function listWorkspacesUseCase(
-  userId: string,
+  actor: Actor<"user" | "token">,
   ports: ProjectUseCasePorts,
 ): Promise<(Workspace & { my_role: WorkspaceRole })[]> {
-  return ports.projects.listUserWorkspaces(userId);
+  const workspaces = await ports.projects.listUserWorkspaces(actor.user.id);
+  const token = actor.token;
+  return token ? workspaces.filter((workspace) => workspace.id === token.workspaceId) : workspaces;
 }
 
 export async function createWorkspaceUseCase(
@@ -59,6 +65,25 @@ export async function listProjectsUseCase(
   ports: ProjectUseCasePorts,
 ): Promise<Project[]> {
   return ports.projects.listProjects(input.workspaceId);
+}
+
+/** The projects the actor can open (of one organization, or of all), each with the actor's role there (my_role). */
+export async function listVisibleProjectsUseCase(
+  input: { workspaceId?: string },
+  actor: Actor<"visibleProjects" | "projectRole">,
+  ports: { projects: Pick<ProjectRepository, "listProjects"> },
+): Promise<(Project & { my_role: ProjectRole | null })[]> {
+  const projects = await actor.visibleProjects(await ports.projects.listProjects(input.workspaceId));
+  return Promise.all(projects.map(async (project) => ({ ...project, my_role: await actor.projectRole(project.id) })));
+}
+
+/** The ids of the organization's projects the actor can open. */
+export async function visibleProjectIdsUseCase(
+  workspaceId: string,
+  actor: Actor<"visibleProjects">,
+  ports: { projects: Pick<ProjectRepository, "listProjects"> },
+): Promise<string[]> {
+  return (await actor.visibleProjects(await ports.projects.listProjects(workspaceId))).map((project) => project.id);
 }
 
 export async function getProjectUseCase(projectId: string, ports: ProjectUseCasePorts): Promise<Project | null> {

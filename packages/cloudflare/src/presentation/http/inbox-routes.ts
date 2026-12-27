@@ -1,4 +1,5 @@
 import {
+  countUnreadInboxUseCase,
   listInboxUseCase,
   markAllInboxReadUseCase,
   markInboxNotificationUseCase,
@@ -9,8 +10,7 @@ import { createInboxUseCasePorts } from "../../infrastructure/database/repositor
 import { createTaskUseCasePorts } from "../../infrastructure/database/repositories/task-repository";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { hasDatabase } from "../../infrastructure/database/database";
-import type { RequestAccess } from "./access-control";
-import { listProjects } from "../actions";
+import { createProjectUseCasePorts } from "../../infrastructure/database/repositories/project-repository";
 import { demoTasks } from "./demo-data";
 import type { RouteHandlers } from "./api-route";
 import { json } from "./responses";
@@ -33,21 +33,19 @@ export const inboxRoutes = {
     return json(
       await listInboxUseCase(
         {
-          userId: access.user.id,
           workspaceId: params.workspaceId,
-          projectIds: await visibleProjectIds(env, access, params.workspaceId),
           limit: url.searchParams.get("limit"),
           before: before && beforeId ? { createdAt: before, id: beforeId } : null,
           unreadOnly: url.searchParams.get("unread") === "1",
         },
-        createInboxUseCasePorts(env),
+        access,
+        inboxReadPorts(env),
       ),
     );
   },
   "GET /api/workspaces/:workspaceId/inbox/unread-count": async ({ env, access, params }) => {
-    const projectIds = await visibleProjectIds(env, access, params.workspaceId);
-    const inbox = createInboxUseCasePorts(env).inbox;
-    return json({ count: await inbox.countUnread(access.user.id, params.workspaceId, projectIds) });
+    const input = { workspaceId: params.workspaceId };
+    return json({ count: await countUnreadInboxUseCase(input, access, inboxReadPorts(env)) });
   },
   "POST /api/workspaces/:workspaceId/inbox/read-all": async ({ env, access, params }) => {
     const input = { userId: access.user.id, workspaceId: params.workspaceId };
@@ -55,15 +53,9 @@ export const inboxRoutes = {
   },
   "PATCH /api/inbox/:notificationId": async ({ request, env, access, params }) => {
     if (!hasDatabase(env)) throw new ApplicationError("notification_not_found", 404);
-    const ports = createInboxUseCasePorts(env);
-    const existing = await ports.inbox.find(access.user.id, params.notificationId);
-    // A token of another organization does not reach this organization's notifications.
-    if (existing && access.token && access.token.workspaceId !== existing.workspace_id) {
-      throw new ApplicationError("notification_not_found", 404);
-    }
     const body = await readOptionalJsonObject<{ read?: unknown }>(request);
-    const input = { userId: access.user.id, notificationId: params.notificationId, read: body.read !== false };
-    return json(await markInboxNotificationUseCase(input, ports));
+    const input = { notificationId: params.notificationId, read: body.read !== false };
+    return json(await markInboxNotificationUseCase(input, access, createInboxUseCasePorts(env)));
   },
   "GET /api/workspaces/:workspaceId/tasks/:key": async ({ env, access, params }) => {
     const key = params.key;
@@ -72,14 +64,12 @@ export const inboxRoutes = {
       if (!task) throw new ApplicationError("task_not_found", 404);
       return json(task);
     }
-    const task = await findTaskByKeyUseCase({ workspaceId: params.workspaceId, key }, createTaskUseCasePorts(env));
-    // Someone outside the task's project does not learn that it exists.
-    if (!(await access.projectRole(task.project_id))) throw new ApplicationError("task_not_found", 404);
-    return json(task);
+    const input = { workspaceId: params.workspaceId, key };
+    return json(await findTaskByKeyUseCase(input, access, createTaskUseCasePorts(env)));
   },
 } satisfies RouteHandlers;
 
-async function visibleProjectIds(env: Env, access: RequestAccess, workspaceId: string) {
-  if (!hasDatabase(env)) return [];
-  return (await listProjects(env, access, workspaceId)).map((project) => project.id);
+/** The inbox leaves out notifications from projects the caller cannot see now (the use cases decide which). */
+function inboxReadPorts(env: Env) {
+  return { ...createInboxUseCasePorts(env), projects: createProjectUseCasePorts(env).projects };
 }

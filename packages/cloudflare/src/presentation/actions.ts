@@ -6,7 +6,7 @@
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { assignableUserIdUseCase } from "@projectflare/core/application/usecases/manage-members";
 import { notifyProjectUseCase } from "@projectflare/core/application/usecases/manage-notifications";
-import { getProjectUseCase, listProjectsUseCase } from "@projectflare/core/application/usecases/manage-projects";
+import { getProjectUseCase, listVisibleProjectsUseCase } from "@projectflare/core/application/usecases/manage-projects";
 import {
   updateTaskCommentUseCase,
   createTaskDependencyUseCase,
@@ -77,9 +77,8 @@ import {
   reorderSavedViewsUseCase,
   type SavedViewInput,
   updateSavedViewUseCase,
-  type ViewActor,
+  type ViewAccess,
 } from "@projectflare/core/application/usecases/manage-saved-views";
-import { hasProjectRole } from "@projectflare/core/domain/access";
 import { createSavedViewUseCasePorts } from "../infrastructure/database/repositories/saved-view-repository";
 import { createD1ProjectExportRepository } from "../infrastructure/database/repositories/project-export-repository";
 import { taskTimelineUseCase } from "@projectflare/core/application/usecases/task-history";
@@ -118,17 +117,11 @@ import { hasDatabase } from "../infrastructure/database/database";
 
 /** The projects the user can open, each with the user's role there (my_role). */
 export async function listProjects(env: Env, access: RequestAccess, workspaceId?: string) {
-  const projects = await listProjectsUseCase({ workspaceId }, createProjectUseCasePorts(env));
   const fallback = workspaceId
     ? demoProjects().filter((project) => project.workspace_id === workspaceId)
     : demoProjects();
   if (!hasDatabase(env)) return fallback.map((project) => ({ ...project, my_role: "admin" }));
-  return Promise.all(
-    (await access.visibleProjects(projects)).map(async (project) => ({
-      ...project,
-      my_role: await access.projectRole(project.id),
-    })),
-  );
+  return listVisibleProjectsUseCase({ workspaceId }, access, createProjectUseCasePorts(env));
 }
 
 export async function getProject(env: Env, access: RequestAccess, projectId: string) {
@@ -443,54 +436,34 @@ export async function reorderTaskTemplates(env: Env, projectId: string, input: u
   );
 }
 
-/** Who is asking about saved views: the user, and whether they may change the project's shared ones. */
-async function viewActor(
-  access: { user: { id: string }; projectRole(projectId: string): Promise<string | null> },
-  projectId: string,
-): Promise<ViewActor> {
-  const role = (await access.projectRole(projectId)) as Parameters<typeof hasProjectRole>[0];
-  return { userId: access.user.id, canEditShared: hasProjectRole(role, "editor") };
-}
-
 function viewInput(input: unknown): SavedViewInput {
   const body = (input ?? {}) as Record<string, unknown>;
   return { name: body.name, layout: body.layout, state: body.state, shared: body.shared };
 }
 
-type ViewAccess = Parameters<typeof viewActor>[0];
-
 export async function listSavedViews(env: Env, access: ViewAccess, projectId: string) {
-  return listSavedViewsUseCase(
-    { projectId, actor: await viewActor(access, projectId) },
-    createSavedViewUseCasePorts(env),
-  );
+  return listSavedViewsUseCase({ projectId, actor: access }, createSavedViewUseCasePorts(env));
 }
 
 export async function createSavedView(env: Env, access: ViewAccess, projectId: string, input: unknown) {
-  return createSavedViewUseCase(
-    { projectId, actor: await viewActor(access, projectId), ...viewInput(input) },
-    createSavedViewUseCasePorts(env),
-  );
+  return createSavedViewUseCase({ projectId, actor: access, ...viewInput(input) }, createSavedViewUseCasePorts(env));
 }
 
 export async function updateSavedView(env: Env, access: ViewAccess, projectId: string, viewId: string, input: unknown) {
   return updateSavedViewUseCase(
-    { projectId, viewId, actor: await viewActor(access, projectId), ...viewInput(input) },
+    { projectId, viewId, actor: access, ...viewInput(input) },
     createSavedViewUseCasePorts(env),
   );
 }
 
 export async function deleteSavedView(env: Env, access: ViewAccess, projectId: string, viewId: string) {
-  await deleteSavedViewUseCase(
-    { projectId, viewId, actor: await viewActor(access, projectId) },
-    createSavedViewUseCasePorts(env),
-  );
+  await deleteSavedViewUseCase({ projectId, viewId, actor: access }, createSavedViewUseCasePorts(env));
 }
 
 export async function reorderSavedViews(env: Env, access: ViewAccess, projectId: string, input: unknown) {
   const body = (input ?? {}) as { shared?: unknown; ids?: unknown };
   return reorderSavedViewsUseCase(
-    { projectId, actor: await viewActor(access, projectId), shared: body.shared, ids: body.ids },
+    { projectId, actor: access, shared: body.shared, ids: body.ids },
     createSavedViewUseCasePorts(env),
   );
 }

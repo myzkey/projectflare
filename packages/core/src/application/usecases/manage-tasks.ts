@@ -44,6 +44,7 @@ import type {
   TaskUpdatePatch,
   TaskUseCasePorts,
 } from "../../ports/tasks";
+import type { Actor } from "./access-policy";
 
 const MAX_TASK_DEPTH = 3;
 
@@ -145,13 +146,15 @@ export async function projectTaskFiguresUseCase(
 }
 
 /** The organization's task with this key (PF-142, case ignored); the caller checks the person may see its project. */
+/** A task by its key (PF-142); someone outside the task's project does not learn that it exists. */
 export async function findTaskByKeyUseCase(
   input: { workspaceId: string; key: string },
+  actor: Actor<"projectRole">,
   ports: TaskUseCasePorts,
 ): Promise<Task> {
   const parsed = parseTaskKey(input.key);
   const task = parsed && (await ports.tasks.findByKey(input.workspaceId, parsed.key, parsed.number));
-  if (!task) throw new ApplicationError("task_not_found", 404);
+  if (!task || !(await actor.projectRole(task.project_id))) throw new ApplicationError("task_not_found", 404);
   return task;
 }
 

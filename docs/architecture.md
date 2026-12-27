@@ -322,6 +322,8 @@ Comment and wiki editors also listen for pasted or dropped image/video files, up
 
 ```txt
 packages/core/src/domain/access.ts                       # roles and the rules between them (pure)
+packages/core/src/domain/access-policy.ts                # every API operation and what it requires (pure)
+packages/core/src/application/usecases/access-policy.ts  # RequestAccess (the actor) and accessPolicy
 packages/core/src/ports/members.ts                       # MemberRepository and InvitationMailer ports
 packages/core/src/application/usecases/manage-members.ts # members, project members, invitations, sign-in admission
 packages/core/src/application/usecases/sign-in.ts        # what signing in may write (restore, read-only, invitations)
@@ -330,13 +332,16 @@ packages/cloudflare/src/infrastructure/cloudflare/mail/invitation-mailer.ts # Em
 packages/core/src/ports/users.ts                          # UserRepository: sign-in records, own profile
 packages/core/src/application/usecases/manage-profile.ts  # renaming yourself
 packages/cloudflare/src/infrastructure/database/repositories/user-repository.ts    # D1 adapter
-packages/cloudflare/src/presentation/http/access-control.ts # every /api route and who may call it
+packages/cloudflare/src/presentation/http/access-control.ts # every /api route and the operation it is
 packages/cloudflare/src/presentation/http/api-route.ts      # the handler types
 packages/cloudflare/src/presentation/http/member-routes.ts  # HTTP for members and invitations
 ```
 
-- Every `/api` route is one key, `"METHOD /path/:param"`, in the access table, with its rule. Handlers are maps under the same keys (`coreRoutes` in `worker.ts`, `memberRoutes`, `tokenRoutes`, `historyRoutes`, `inboxRoutes`), and the compiler checks that every route has a handler. Handlers get their parameters by name, decoded.
-- The router signs the user in, then matches the route and checks its rule before any handler runs (MCP tools do the same through `authorizeApiRoute`). Routes are deny-by-default: a route without a rule answers 404. The health check and the GitHub and generic webhooks are answered before sign-in: they check a signature or token of their own.
+- Who may do what is core's access policy: `accessRequirements` (`domain/access-policy.ts`) names every operation and what it requires (any signed-in user, a member or admin of the organization, the installation's admins, a project role, or a role in the project a task, wiki page or attachment belongs to), and `accessPolicy` applies it to a request's `RequestAccess`. The token rules are there too: a read-only token changes nothing, a token never administers an organization or the installation, never leaves an organization or makes one, and reaches only its organization and, when it names some, its projects.
+- Every `/api` route is one key, `"METHOD /path/:param"`, in the route table (`access-control.ts`), with the operation it is; the operation applies to the route's first parameter. Handlers are maps under the same keys (`coreRoutes` in `worker.ts`, `memberRoutes`, `tokenRoutes`, `historyRoutes`, `inboxRoutes`), and the compiler checks that every route has a handler. Handlers get their parameters by name, decoded.
+- The router signs the user in, then matches the route and checks its operation before any handler runs (MCP tools check the operation of their REST route the same way, `authorizeOperation`). Routes are deny-by-default: a route without an operation answers 404. The health check and the GitHub and generic webhooks are answered before sign-in: they check a signature or token of their own.
+- Who can open a project is one rule, `effectiveProjectRole` (`domain/access.ts`): organization owners and admins are admins of every project; anyone else needs a project role and to be a member of the organization. The repositories return roles as facts (`findProjectAccess`, `listUserProjectRoles`, `listProjectMemberships`); the project member list, the projects one sees, the projects a token may name and who may be assigned a task (by hand, by a recurrence or by an automation rule) all follow it.
+- Use cases that show only what the actor may see take the actor (`RequestAccess`): the projects listed, an organization's tasks and figures, the inbox, a task by key, GitHub repositories linked to projects, automation rules (masked for non-admins), saved views (`isViewVisibleTo`: one's own and the shared ones; editors change the shared ones) and API tokens (never managed with a token).
 - A project is invisible (404) to people outside it; a role that is too low gets 403.
 - A user's name is set from Cloudflare Access when they first sign in; after that it is theirs to change on `/account` (`PATCH /api/me`), and later sign-ins keep it.
 - Read-only (docs/limits.md) is decided in core: `domain/instance.ts` says which operations a read-only instance takes (`instanceAllows`; reads, switching the state back, starting an export) and `runInstanceCommand` refuses the rest before they run. The router only names a route's operation (GET and HEAD read; the exceptions by route); webhooks, the queue, the cron, audit entries, MCP's write tools and backups ask the same use cases, and both sign-in paths go through `sign-in.ts`.
@@ -414,6 +419,7 @@ Each rule and trigger has one row in `automation_runs`, taken under a 20-minute 
 - Only the attempt that holds the run records its result. An attempt that was taken over cannot overwrite the result of the attempt that replaced it.
 - Rules are evaluated in the order they were made, each against the task as the rules before it left it. An action that runs after a task change in the same rule sees that change.
 - Each new run counts its actions against the budgets of the change that started the chain (`automationBudget`, docs/limits.md); automation changes carry that change's operation as `root_operation_id` in their events (in the outbox and the run's message, not in `task_events`). A run that does not fit is recorded as `skipped`, and no more runs start for that chain.
+- An `assign` action must name someone who can open the project (`effectiveProjectRole`, as assigning by hand): saving a rule that names anyone else is refused (`400 assignee_not_project_member`), and someone who left the organization after the rule was saved is not assigned when it runs (the run fails with `assignee_not_member`), even if their project role was left behind.
 - Where the decisions live: limits on saving a rule, how a stalled run that can never go on ends (rule turned off: `skipped`; stopped 10 times or an unreadable message: `failed`), which tasks the overdue scan takes (`overdueTaskCriteria`) and which run may be retried are in core (`domain/automation.ts`, `usecases/manage-automations.ts`), against the ports in `ports/automation.ts`. The database adapter only reads and writes (the overdue query implements the criteria in SQL); `presentation/automation/automation-runner.ts` only chooses the queue or inline delivery and its time budget.
 - External steps are at least once. A webhook's `Idempotency-Key` is `runId:actionIndex`: the same on every retry, and different for each webhook of a rule. The body also carries `runId` and `actionIndex`. An in-app notification is made once, whatever the retries; its channel deliveries (Slack, webhooks) may repeat.
 

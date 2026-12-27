@@ -1,3 +1,4 @@
+import { projectMembersOf } from "@projectflare/core/domain/access";
 import { taskKeyOf } from "@projectflare/core/domain/project";
 import type { InboxNotification } from "@projectflare/core/domain/inbox";
 import type { InboxRepository, InboxUseCasePorts } from "@projectflare/core/ports/inbox";
@@ -57,7 +58,8 @@ export function createD1InboxRepository(env: Env): InboxRepository {
     },
     listAudience: async (projectId) => {
       if (!enabled) return [];
-      const members = await createD1MemberRepository(env).listProjectMembers(projectId);
+      // Who can see the project is the domain's rule: organization admins, and members with a project role.
+      const members = projectMembersOf(await createD1MemberRepository(env).listProjectMemberships(projectId));
       return members.map((member) => ({ user_id: member.user_id, name: member.name, email: member.email }));
     },
     create: async (notifications) => {

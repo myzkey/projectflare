@@ -1,3 +1,4 @@
+import { projectMembersOf } from "@projectflare/core/domain/access";
 import type { TaskFlowPorts } from "@projectflare/core/ports/task-flow";
 import type { TaskImportPorts } from "@projectflare/core/ports/task-import";
 import { database, hasDatabase } from "../database";
@@ -15,7 +16,9 @@ import { createTasksInOrder } from "./task-repository";
 export function createTaskImportPorts(env: Env): Omit<TaskImportPorts, keyof TaskFlowPorts> {
   const members = createD1MemberRepository(env);
   return {
-    people: { listProjectMembers: (projectId) => members.listProjectMembers(projectId) },
+    people: {
+      listProjectMembers: async (projectId) => projectMembersOf(await members.listProjectMemberships(projectId)),
+    },
     writer: { createMany: (items) => createTasksInOrder(env, items) },
     audit: createD1AuditLog(env),
     workspaceOf: (projectId) => projectWorkspaceId(env, projectId),

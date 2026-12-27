@@ -48,6 +48,11 @@ export type SavedView = {
   updated_at: string;
 };
 
+/** Who sees a view: its owner, or every member of the project when it is shared (no owner). */
+export function isViewVisibleTo(view: Pick<SavedView, "owner_user_id">, userId: string): boolean {
+  return view.owner_user_id === null || view.owner_user_id === userId;
+}
+
 export function checkViewName(value: unknown): Name {
   return parseName(value, {
     field: "name",

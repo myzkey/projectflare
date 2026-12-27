@@ -1,4 +1,4 @@
-import type { InvitableWorkspaceRole, ProjectRole, WorkspaceRole } from "../domain/access";
+import type { InvitableWorkspaceRole, ProjectResourceKind, ProjectRole, WorkspaceRole } from "../domain/access";
 import type { Workspace } from "../domain/project";
 import type { Name } from "../domain/values";
 import type { LimitPorts } from "./instance";
@@ -12,12 +12,26 @@ export type WorkspaceMember = {
   created_at: string;
 };
 
+/** One person of the project as its member list shows them: `role` is the one they act with (projectMembersOf). */
 export type ProjectMember = {
   user_id: string;
   email: string;
   name: string | null;
   role: ProjectRole;
   workspace_role: WorkspaceRole;
+  created_at: string;
+};
+
+/**
+ * One member of a project's organization with their role in the project (null: none). Who of them is in the
+ * project is the domain's to decide (projectMembersOf).
+ */
+export type ProjectMembership = {
+  user_id: string;
+  email: string;
+  name: string | null;
+  workspace_role: WorkspaceRole;
+  project_role: ProjectRole | null;
   created_at: string;
 };
 
@@ -62,7 +76,7 @@ export type ProjectAccess = {
   projectRole: ProjectRole | null;
 };
 
-export type ProjectResourceKind = "task" | "wiki_page" | "attachment";
+export type { ProjectResourceKind };
 
 export type MemberRepository = {
   findWorkspace(workspaceId: string): Promise<Workspace | null>;
@@ -75,8 +89,8 @@ export type MemberRepository = {
   findProjectAccess(projectId: string, userId: string): Promise<ProjectAccess | null>;
   /** The project a task, wiki page, attachment or notification belongs to, or null when it does not exist. */
   findProjectIdOf(kind: ProjectResourceKind, id: string): Promise<string | null>;
-  /** Project ids the user belongs to as a project member (organization admins see every project anyway). */
-  listUserProjectIds(userId: string): Promise<string[]>;
+  /** The user's project roles, wherever they have one (as a fact: what it lets them do is the domain's). */
+  listUserProjectRoles(userId: string): Promise<{ project_id: string; role: ProjectRole }[]>;
   listWorkspaceMembers(workspaceId: string): Promise<WorkspaceMember[]>;
   /** Every project of the organization, with the user's role in it and their open tasks there, by name. */
   listMemberProjects(workspaceId: string, userId: string): Promise<MemberProjectRow[]>;
@@ -90,7 +104,11 @@ export type MemberRepository = {
   setWorkspaceRole(workspaceId: string, userId: string, role: WorkspaceRole): Promise<void>;
   /** Also removes the user from the organization's projects. */
   removeWorkspaceMember(workspaceId: string, userId: string): Promise<void>;
-  listProjectMembers(projectId: string): Promise<ProjectMember[]>;
+  /**
+   * The members of the project's organization with their role in the project, organization owners and admins
+   * first, then by project role and name.
+   */
+  listProjectMemberships(projectId: string): Promise<ProjectMembership[]>;
   setProjectRole(projectId: string, userId: string, role: ProjectRole): Promise<void>;
   removeProjectMember(projectId: string, userId: string): Promise<void>;
   listOpenInvitations(workspaceId: string, now: string): Promise<Invitation[]>;
