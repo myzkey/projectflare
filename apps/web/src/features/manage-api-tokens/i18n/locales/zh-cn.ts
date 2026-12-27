@@ -1,4 +1,35 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageApiTokensJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageApiTokensJa, "zh-CN">;
+export default {
+  title: "API 令牌（Remote MCP）",
+  help: "供 AI 智能体通过 MCP 操作 ProjectFlare 的令牌。令牌以你的身份运行，权限不会超过你本人。",
+  endpoint: "MCP 端点",
+  name: "名称",
+  namePlaceholder: "例如：Claude（我的电脑）",
+  access: "权限",
+  accessRead: "只读",
+  accessWrite: "读写",
+  projects: "适用项目",
+  allProjects: "所有项目",
+  expiresIn: "有效期",
+  days: "{{count}} 天",
+  create: "创建令牌",
+  createdTitle: "新令牌",
+  createdHelp: "令牌只会显示这一次。请将其保存在安全的地方。",
+  configLabel: "MCP 客户端配置示例",
+  copy: "复制",
+  copied: "已复制。",
+  done: "完成",
+  empty: "你还没有令牌。",
+  expires: "有效期至 {{date}}",
+  lastUsed: "上次使用 {{date}}",
+  neverUsed: "从未使用",
+  revoked: "已吊销",
+  expired: "已过期",
+  revoke: "吊销",
+  revokeConfirm: "要吊销“{{name}}”吗？使用它的智能体将无法继续工作。",
+  revokedMessage: "已吊销令牌。",
+  invalidName: "请输入名称。",
+  selectProjects: "请至少选择一个项目。",
+} satisfies LocaleTranslation<typeof manageApiTokensJa, "zh-CN">;

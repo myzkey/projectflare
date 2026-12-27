@@ -1,4 +1,44 @@
 import type { LocaleTranslation } from "@/shared/i18n";
 import type { manageTaskTemplatesJa } from "../ja";
 
-export default {} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "zh-CN">;
+export default {
+  title: "模板",
+  description: "常用任务的初始值。在新建任务表单顶部选择后，会自动填入标题、描述、优先级、分类和标签。",
+  empty: "暂无模板。",
+  add: "添加模板",
+  edit: "编辑 {{name}}",
+  editTitle: "编辑模板",
+  newTitle: "新建模板",
+  fromTaskTitle: "保存为模板",
+  name: "模板名称",
+  namePlaceholder: "例如：缺陷报告",
+  taskTitle: "标题初始值",
+  descriptionField: "描述",
+  priority: "优先级",
+  noPriority: "不指定",
+  category: "分类",
+  noCategory: "不指定",
+  tags: "标签",
+  save: "保存",
+  saved: "已保存模板“{{name}}”",
+  moveUp: "上移 {{name}}",
+  moveDown: "下移 {{name}}",
+  drag: "拖动以调整 {{name}} 的顺序",
+  remove: "删除 {{name}}",
+  removeConfirm: "再按一次即可删除。已创建的任务不受影响。",
+  readOnly: "只有编辑者及以上的成员才能更改模板。",
+  summary: {
+    priority: "优先级：{{value}}",
+    category: "分类：{{value}}",
+    tags: "标签：{{value}}",
+  },
+  errors: {
+    template_name_required: "请输入模板名称。",
+    template_name_too_long: "模板名称不能超过 60 个字符。",
+    template_title_too_long: "标题不能超过 200 个字符。",
+    template_too_many_tags: "标签最多 20 个。",
+    template_tag_too_long: "每个标签不能超过 50 个字符。",
+    category_not_found: "该分类已不存在。",
+    failed: "无法保存。",
+  },
+} satisfies LocaleTranslation<typeof manageTaskTemplatesJa, "zh-CN">;
