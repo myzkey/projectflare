@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import type { Page } from "@playwright/test";
 import type { Project } from "./support/api";
 import { expect, test } from "./support/fixtures";
+import { savesFinished } from "./support/app";
 
 type Status = { id: string; name: string; position: number };
 type Named = { id: string; name: string };
@@ -57,6 +58,7 @@ test("adds, renames and reorders statuses, and the board follows", async ({ page
     page.getByRole("region", { name: column, exact: true }).getByRole("article").filter({ hasText: task.title });
   await card("Todo").dragTo(page.getByRole("region", { name: added, exact: true }));
   await expect(card(added)).toBeVisible();
+  await savesFinished(page);
   await page.reload();
   await expect(card(added)).toBeVisible();
   const addedId = (await statuses()).find((status) => status.name === added)?.id;
@@ -132,6 +134,7 @@ for (const kind of [
     await otherName.press("Tab");
     await app.expectToast(kind.taken);
 
+    await savesFinished(page);
     await page.reload();
     await expect(rowWith(page, `Delete ${renamed}`)).toBeVisible();
     await expect(rowWith(page, `Delete ${other}`)).toBeVisible();

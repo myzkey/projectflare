@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { demoWorkspaceId } from "./support/api";
 import { expect, test } from "./support/fixtures";
+import { savesFinished } from "./support/app";
 
 type ProjectMember = { userId: string; email: string; role: string };
 type WorkspaceMember = { userId: string; email: string; role: string };
@@ -38,6 +39,7 @@ test("adds a member to a project with a role, changes the role and removes them"
 
   await roleSelect.selectOption({ label: "Editor" });
   await expect.poll(roleOf).toBe("editor");
+  await savesFinished(page);
   await page.reload();
   await expect(roleSelect).toHaveValue("editor");
 
@@ -49,6 +51,7 @@ test("adds a member to a project with a role, changes the role and removes them"
   await app.expectToast(`${ito.name} was removed from the project.`);
   await expect(row).toHaveCount(0);
   expect(await roleOf()).toBeUndefined();
+  await savesFinished(page);
   await page.reload();
   await expect(members.getByRole("listitem", { name: "local" })).toBeVisible();
   await expect(row).toHaveCount(0);
@@ -77,6 +80,7 @@ test("lists the organization's members and opens a member's profile", async ({ p
   await projectRow.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page.getByRole("heading", { name: project.name })).toBeVisible();
 
+  await savesFinished(page);
   await page.goBack();
   await page.getByRole("button", { name: "Back to organization members" }).click();
   await expect(page).toHaveURL(/\/settings\?tab=members$/);
@@ -124,6 +128,7 @@ test("invites someone by email into a project, shows the link, and revokes the i
     await invitation.getByRole("button", { name: `Revoke: ${email}` }).click();
     await app.expectToast("Invitation revoked.");
     await expect(invitation).toHaveCount(0);
+    await savesFinished(page);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Pending invitations" })).toBeVisible();
     await expect(invitation).toHaveCount(0);
@@ -151,6 +156,7 @@ test("keeps the organization's last owner", async ({ page, app, api }) => {
   await roleSelect.selectOption({ label: "Admin" });
   await app.expectToast("The organization needs at least one owner.");
   expect(await ownRole()).toBe("owner");
+  await savesFinished(page);
   await page.reload();
   await expect(roleSelect).toHaveValue("owner");
 });

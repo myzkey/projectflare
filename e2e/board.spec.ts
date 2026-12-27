@@ -1,5 +1,6 @@
 import { expect, test } from "./support/fixtures";
 import { myUserId } from "./support/projects";
+import { savesFinished } from "./support/app";
 
 const statusColumns = ["Todo", "In Progress", "Review", "Done", "Archived"];
 
@@ -53,6 +54,7 @@ test("dragging a card to another column changes its status and survives a reload
 
   await review.getByRole("article").filter({ hasText: task.title }).dragTo(done);
   await expect(done.getByRole("article").filter({ hasText: task.title })).toBeVisible();
+  await savesFinished(page);
   await page.reload();
   await expect(done.getByRole("article").filter({ hasText: task.title })).toBeVisible();
   await expect(review.getByRole("article").filter({ hasText: task.title })).toHaveCount(0);
@@ -76,6 +78,7 @@ test("adds a task from a column with that column's status", async ({ page, app, 
 
   await app.nav("Board").click();
   await expect(review.getByRole("article").filter({ hasText: title })).toBeVisible();
+  await savesFinished(page);
   await page.reload();
   await expect(review.getByRole("article").filter({ hasText: title })).toBeVisible();
 });
@@ -131,6 +134,7 @@ test("filters the board and reopens the filter as a saved view", async ({ page, 
   await expect(todo.getByRole("article").filter({ hasText: mine.title })).toBeVisible();
   await expect(todo.getByRole("article").filter({ hasText: unassigned.title })).toHaveCount(0);
   // Saved on the server: still there after a reload.
+  await savesFinished(page);
   await page.reload();
   await expect(viewMenu.getByRole("option", { name: viewName, selected: true })).toBeAttached();
   await expect(todo.getByRole("article").filter({ hasText: unassigned.title })).toHaveCount(0);

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { Api, Project } from "./support/api";
 import { expect, test } from "./support/fixtures";
+import { savesFinished } from "./support/app";
 
 type WikiPageJson = { id: string; title: string; slug: string; parentPageId: string | null; revision: number };
 
@@ -56,6 +57,7 @@ test("adds child pages under a page from the page list", async ({ page, api, uni
   // The parent folds its children away, and they are saved under it.
   const toggle = pageList(page).getByRole("button", { name: `Pages under ${parent.title}` });
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await savesFinished(page);
   await page.reload();
   await expect(pageList(page).getByRole("button", { name: first, exact: true })).toBeVisible();
   await toggle.click();
@@ -87,6 +89,7 @@ test("moves a page under another by dragging it, and never under its own child",
   await expect(page.getByRole("navigation", { name: "Page location" })).toContainText(target.title);
   await expect.poll(async () => (await getPage(api, moving.id)).parentPageId).toBe(target.id);
   expect((await getPage(api, child.id)).parentPageId).toBe(moving.id);
+  await savesFinished(page);
   await page.reload();
   await expect(page.getByRole("navigation", { name: "Page location" })).toContainText(target.title);
 
@@ -133,6 +136,7 @@ test("renames a page and changes its slug under Advanced settings", async ({ pag
   await expect(page.getByRole("heading", { name: renamed, exact: true })).toBeVisible();
   await expect(pageList(page).getByRole("button", { name: renamed, exact: true })).toBeVisible();
   await expect(pageList(page).getByRole("button", { name: original.title, exact: true })).toHaveCount(0);
+  await savesFinished(page);
   await page.reload();
   await expect(page.getByRole("heading", { name: renamed, exact: true })).toBeVisible();
   await expect(page.getByRole("main")).toContainText("Kept across the rename.");
@@ -207,6 +211,7 @@ test("restores an older revision as a new version", async ({ page, app, api, uni
   await expect(page.getByRole("main")).toContainText("The original text.");
   await expect(page.getByRole("main")).not.toContainText("A later rewrite.");
   await expect(page.getByRole("button", { name: "History 3" })).toBeVisible();
+  await savesFinished(page);
   await page.reload();
   await expect(page.getByRole("main")).toContainText("The original text.");
 });

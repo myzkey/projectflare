@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { Project } from "./support/api";
 import { expect, test } from "./support/people";
+import { savesFinished } from "./support/app";
 
 /** The automation rules of a project: Settings → Integrations → Automations. */
 async function openAutomations(page: Page, project: Project) {
@@ -54,6 +55,7 @@ test("a rule made in the UI runs when a task is done and shows in the recent run
 
   // The rule runs after the change (from the queue): the task shows its result once it has.
   await expect(async () => {
+    await savesFinished(page);
     await page.reload();
     await expect(page.getByRole("combobox", { name: "Assignee", exact: true })).toHaveValue(reviewer.userId, {
       timeout: 2_000,
@@ -88,6 +90,7 @@ test("refuses a rule that assigns someone who has left the project", async ({ pa
   await app.expectToast("Choose the assignee from the project's members.");
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await savesFinished(page);
   await page.reload();
   await expect(page.getByText("No rules yet.")).toBeVisible();
   await expect(page.getByText(ruleName)).toHaveCount(0);

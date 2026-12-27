@@ -1,5 +1,6 @@
 import type { APIRequestContext } from "@playwright/test";
 import { expect, test } from "./support/people";
+import { savesFinished } from "./support/app";
 
 test("changes the display name, up to 80 characters", async ({ page, people, unique }) => {
   // Someone new: your own name ("local") is what other tests pick assignees by.
@@ -19,6 +20,7 @@ test("changes the display name, up to 80 characters", async ({ page, people, uni
   await expect(page.getByText("Profile saved.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Personal settings" })).toContainText(name);
 
+  await savesFinished(page);
   await page.reload();
   await expect(field).toHaveValue(name);
   // The server refuses a longer name too.
@@ -36,6 +38,7 @@ test("offers every language but Pseudo and keeps the choice after a reload", asy
 
   await language.selectOption("de");
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
+  await savesFinished(page);
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
   await expect(page.getByLabel("Sprache")).toHaveValue("de");
@@ -76,6 +79,7 @@ test("creates an API token, shown once, that works on the MCP endpoint until it 
   // Shown once: after "Done" (or a reload) only its start is left.
   await page.getByRole("button", { name: "Done" }).click();
   await expect(shown).toBeHidden();
+  await savesFinished(page);
   await page.reload();
   await expect(row).toBeVisible();
   await expect(page.getByText(token)).toHaveCount(0);

@@ -1,5 +1,6 @@
 import { expect, test } from "./support/fixtures";
 import { dayFromToday, myUserId } from "./support/projects";
+import { savesFinished } from "./support/app";
 
 test("lists my open tasks across projects, without done, archived or other people's", async ({ page, api, unique }) => {
   const me = await myUserId(api);
@@ -81,6 +82,7 @@ test("marking a task done takes it off my open tasks", async ({ page, api, uniqu
 
   await main.getByRole("checkbox", { name: `Mark done: ${overdue.title}` }).check();
   await expect.poll(async () => (await api.get<{ status: string }>(`/api/tasks/${overdue.id}`)).status).toBe("done");
+  await savesFinished(page);
   await page.reload();
   await expect(main.getByRole("row").filter({ hasText: later.title })).toBeVisible();
   await expect(main.getByRole("row").filter({ hasText: overdue.title })).toHaveCount(0);

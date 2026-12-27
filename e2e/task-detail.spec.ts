@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./support/fixtures";
 import { pngFile } from "./support/media";
 import { editTaskForm, openTask } from "./support/task-detail";
+import { savesFinished } from "./support/app";
 
 /** The activity (comments and changes) of the task open. */
 const activity = (page: Page) => page.getByRole("list", { name: "Activity" });
@@ -43,6 +44,7 @@ test("edits a task's title and Markdown description, which renders on its page",
   expect(saved.title).toBe(newTitle);
   expect(saved.description).toContain("# Release notes");
   expect(saved.description).toContain("**today**");
+  await savesFinished(page);
   await page.reload();
   await expect(shown.getByRole("heading", { name: "Release notes" })).toBeVisible();
 });
@@ -128,6 +130,7 @@ test("sets the assignee, category, milestone and tags, and the activity shows th
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { name: task.title, exact: true })).toBeVisible();
 
+  await savesFinished(page);
   await page.reload();
   await expect(details.getByRole("combobox", { name: "Assignee" })).toHaveValue(/.+/);
   await expect(details.getByRole("combobox", { name: "Assignee" }).locator("option:checked")).toHaveText("local");
@@ -163,6 +166,7 @@ test("adds subtasks and ticks one off", async ({ page, app, api, project, unique
   await subtasks.getByRole("checkbox", { name: first }).click();
   await expect(subtasks.getByRole("checkbox", { name: first })).toBeChecked();
   await expect(section).toContainText("1 of 2 done");
+  await savesFinished(page);
   await page.reload();
   await expect(subtasks.getByRole("checkbox", { name: first })).toBeChecked();
   await expect(subtasks.getByRole("checkbox", { name: second })).not.toBeChecked();
@@ -201,6 +205,7 @@ test("links a dependency and refuses one that would make a loop", async ({ page,
   const waitsFor = page.getByRole("list", { name: "Waits for" });
   await expect(waitsFor.getByRole("button", { name: new RegExp(design.title) })).toBeVisible();
   await expect(waitsFor.getByRole("button", { name: new RegExp(release.title) })).toHaveCount(0);
+  await savesFinished(page);
   await page.reload();
   await expect(waitsFor.getByRole("button", { name: new RegExp(design.title) })).toBeVisible();
   await expect(
@@ -227,6 +232,7 @@ test("lets the author edit a comment and marks it edited", async ({ page, app, a
   const edited = activity(page).getByRole("article").filter({ hasText: corrected });
   await expect(edited).toContainText("edited");
   await expect(activity(page)).not.toContainText(body);
+  await savesFinished(page);
   await page.reload();
   await expect(edited).toContainText("edited");
 });
@@ -253,6 +259,7 @@ test("uploads an attachment and enlarges it", async ({ page, app, api, project, 
     .setInputFiles(pngFile("e2e-shot.png"));
   const attachments = page.getByRole("region", { name: "Attachments" });
   await expect(attachments.getByRole("article").filter({ hasText: "e2e-shot.png" })).toBeVisible();
+  await savesFinished(page);
   await page.reload();
   await expect(attachments.getByRole("article").filter({ hasText: "e2e-shot.png" })).toBeVisible();
 

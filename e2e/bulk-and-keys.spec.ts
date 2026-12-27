@@ -1,4 +1,5 @@
 import { expect, test } from "./support/fixtures";
+import { savesFinished } from "./support/app";
 
 test("changes the status and assignee of several tasks at once from the list", async ({ page, app, api, unique }) => {
   // A project of its own: the list shows only this test's tasks.
@@ -22,6 +23,7 @@ test("changes the status and assignee of several tasks at once from the list", a
   await expect(bar).toBeHidden();
 
   // Saved for the tasks picked, and only for them.
+  await savesFinished(page);
   await page.reload();
   for (const task of [first, second]) {
     await expect(row(task.title).getByRole("cell", { name: "Review", exact: true })).toBeVisible();
