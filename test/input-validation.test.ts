@@ -109,6 +109,51 @@ describe.each(testDialects)("input validation on %s", (dialect) => {
     expect(((await db.all("SELECT id FROM tasks WHERE project_id = 'prj_a'")) as any[]).length).toBe(2);
   });
 
+  it("holds tags and the categories and milestones a task names to their limits on every write", async () => {
+    const tag = "t".repeat(50);
+    const tooLong = [
+      ["PATCH", "/api/tasks/tsk_a", { tags: [tag, `${tag}x`] }, "value_too_long"],
+      ["PATCH", "/api/tasks/tsk_a", { tags: `ok, ${tag}x` }, "value_too_long"],
+      ["POST", "/api/projects/prj_a/tasks", { title: "N", tags: [`${tag}x`] }, "value_too_long"],
+      ["PATCH", "/api/projects/prj_a/tasks", { taskIds: ["tsk_a"], patch: { tags: [`${tag}x`] } }, "value_too_long"],
+      ["POST", "/api/projects/prj_a/tasks", { title: "N", categoryName: "c".repeat(61) }, "category_name_too_long"],
+      ["PATCH", "/api/tasks/tsk_a", { categoryName: "c".repeat(61) }, "category_name_too_long"],
+      ["POST", "/api/projects/prj_a/tasks", { title: "N", milestoneName: "m".repeat(121) }, "milestone_name_too_long"],
+      [
+        "PATCH",
+        "/api/projects/prj_a/tasks",
+        { taskIds: ["tsk_a"], patch: { milestoneName: "m".repeat(121) } },
+        "milestone_name_too_long",
+      ],
+    ] as const;
+    for (const [method, path, body, error] of tooLong) {
+      expect(await api(method, path, body), `${method} ${path} ${JSON.stringify(body).slice(0, 80)}`).toMatchObject({
+        status: 400,
+        body: { error },
+      });
+    }
+    expect(await db.all("SELECT id FROM task_categories WHERE project_id = 'prj_a'")).toEqual([]);
+    expect(await db.all("SELECT id FROM task_milestones WHERE project_id = 'prj_a'")).toEqual([]);
+    expect(((await db.all("SELECT id FROM tasks WHERE project_id = 'prj_a'")) as any[]).length).toBe(1);
+    expect((await task()).tags_json).not.toContain(tag);
+
+    // At the limits it is fine; past twelve tags a task keeps the first twelve.
+    const tags = Array.from({ length: 14 }, (_, index) => `${index}`.padEnd(50, "x"));
+    const saved = await api("PATCH", "/api/tasks/tsk_a", {
+      tags,
+      categoryName: "c".repeat(60),
+      milestoneName: "m".repeat(120),
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.tags).toEqual(tags.slice(0, 12));
+    expect(await db.all("SELECT name FROM task_categories WHERE project_id = 'prj_a'")).toEqual([
+      { name: "c".repeat(60) },
+    ]);
+    expect(await db.all("SELECT name FROM task_milestones WHERE project_id = 'prj_a'")).toEqual([
+      { name: "m".repeat(120) },
+    ]);
+  });
+
   it("answers other bodies of the wrong shape with 400, not 500", async () => {
     const probes: [string, string, unknown][] = [
       ["POST", "/api/tasks/tsk_a/comments", { body: 5 }],

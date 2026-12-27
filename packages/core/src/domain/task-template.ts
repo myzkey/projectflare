@@ -1,5 +1,5 @@
 import { ApplicationError } from "./errors";
-import { normalizePriority, type TaskPriority } from "./task";
+import { normalizePriority, splitTags, type TaskPriority, taskTagLimits } from "./task";
 
 /**
  * Starting values for the new task form, kept per project: a title, a Markdown description, a priority, a category
@@ -55,10 +55,13 @@ export function checkTemplatePriority(value: unknown): TaskPriority | null {
   return value as TaskPriority;
 }
 
-/** Tags as a list or "a, b": trimmed, without duplicates, at most 20. */
+/**
+ * Tags as a list or "a, b": trimmed, without duplicates, at most 20, each no longer than a task's tag. A task made
+ * from the template keeps the first taskTagLimits.count of them.
+ */
 export function checkTemplateTags(value: unknown): string[] {
-  const items = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
-  const tags = [...new Set(items.map((item) => String(item).trim()).filter(Boolean))];
+  const tags = [...new Set(splitTags(value))];
   if (tags.length > maxTags) throw new ApplicationError("template_too_many_tags", 400);
+  if (tags.some((tag) => tag.length > taskTagLimits.length)) throw new ApplicationError("template_tag_too_long", 400);
   return tags;
 }

@@ -12,6 +12,7 @@ import {
   type Recurrence,
   type RecurrenceRun,
 } from "../../domain/recurrence";
+import { taskTagLimits } from "../../domain/task";
 import type { ChangeContext } from "../../domain/task-history";
 import type { RecurrenceFields, RecurrenceRunPorts, RecurrenceUseCasePorts } from "../../ports/recurrences";
 import type { RecurrenceQueueMessage } from "../../ports/queue";
@@ -216,7 +217,8 @@ export async function runRecurrenceUseCase(message: RecurrenceQueueMessage, port
         description: template.description,
         priority: template.priority,
         categoryId: template.category_id,
-        tags: template.tags,
+        // A template saved before tags had a length limit may hold a longer one: it is left out, not a failed run.
+        tags: template.tags.filter((tag) => tag.length <= taskTagLimits.length),
         assigneeUserId: assignee,
         milestoneId: recurrence.milestone_id,
         startsOn: recurrence.start_on_occurrence ? date : null,

@@ -1,5 +1,5 @@
 import { ApplicationError } from "../../domain/errors";
-import type { Milestone } from "../../domain/milestone";
+import { type Milestone, milestoneNameMaxLength } from "../../domain/milestone";
 import type { MilestoneUseCasePorts } from "../../ports/milestones";
 
 export function listMilestonesUseCase(projectId: string, ports: MilestoneUseCasePorts): Promise<Milestone[]> {
@@ -55,7 +55,7 @@ export async function deleteMilestoneUseCase(
 function checkName(value: string | null | undefined, milestones: Milestone[], selfId: string | null) {
   const name = value?.trim() ?? "";
   if (!name) throw new ApplicationError("milestone_name_required", 400);
-  if (name.length > 120) throw new ApplicationError("milestone_name_too_long", 400);
+  if (name.length > milestoneNameMaxLength) throw new ApplicationError("milestone_name_too_long", 400);
   // Tasks name their milestone: two of the same name could not be told apart.
   if (milestones.some((item) => item.id !== selfId && item.name === name)) {
     throw new ApplicationError("milestone_name_taken", 409);

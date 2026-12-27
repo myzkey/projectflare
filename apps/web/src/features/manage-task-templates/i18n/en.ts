@@ -38,6 +38,7 @@ export const manageTaskTemplatesEn = {
     template_name_too_long: "Keep the template name to 60 characters.",
     template_title_too_long: "Keep the task title to 200 characters.",
     template_too_many_tags: "Up to 20 tags.",
+    template_tag_too_long: "Keep each tag to 50 characters.",
     category_not_found: "That category no longer exists.",
     failed: "Could not save.",
   },

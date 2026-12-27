@@ -12,6 +12,9 @@ import {
   Stack,
   Toast,
 } from "@projectflare/ui";
+import { milestoneNameMaxLength } from "@projectflare/core/domain/milestone";
+import { taskTagLimits } from "@projectflare/core/domain/task";
+import { categoryNameMaxLength } from "@projectflare/core/domain/task-category";
 import { ArrowLeft, Pencil, Plus, Save } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useMemo, useRef, useState } from "react";
@@ -35,6 +38,9 @@ import { editTaskNs } from "../i18n";
 import { initialTaskValues, type TaskFormValues } from "../model/initial-values";
 import { changedTaskFields, newCategoryValue, readTaskForm, selfAndDescendants } from "../model/read-task-form";
 import { readTaskFormValues, useTaskDraft } from "../model/use-task-draft";
+
+/** The tags field ("a, b"): room for as many full-length tags as a task keeps, with their separators. */
+const tagsInputMaxLength = taskTagLimits.count * (taskTagLimits.length + 2);
 
 /** The page for creating a task, or for editing the one with `taskId`. Saving opens the task. */
 export function TaskForm(props: { projectId: string | null; taskId: string | null }) {
@@ -304,7 +310,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
                     aria-label={taskT("newCategoryName")}
                     placeholder={taskT("newCategoryName")}
                     required={true}
-                    maxLength={60}
+                    maxLength={categoryNameMaxLength}
                     defaultValue={values.newCategoryName}
                   />
                 )}
@@ -332,7 +338,12 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </FieldRow>
           <FieldRow>
             <Field label={taskT("field.milestone")}>
-              <Input name="milestoneName" list="task-milestones" defaultValue={values.milestoneName} />
+              <Input
+                name="milestoneName"
+                list="task-milestones"
+                maxLength={milestoneNameMaxLength}
+                defaultValue={values.milestoneName}
+              />
             </Field>
             <Field label={taskT("field.parent")}>
               <Select name="parentTaskId" defaultValue={values.parentTaskId}>
@@ -350,7 +361,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
           </FieldRow>
           <FieldRow>
             <Field label={taskT("field.tags")}>
-              <Input name="tags" placeholder="ui, api" defaultValue={values.tags} />
+              <Input name="tags" placeholder="ui, api" maxLength={tagsInputMaxLength} defaultValue={values.tags} />
             </Field>
             <Field label={taskT("field.progress")}>
               <Input name="progress" type="number" min={0} max={100} step={5} defaultValue={values.progress} />

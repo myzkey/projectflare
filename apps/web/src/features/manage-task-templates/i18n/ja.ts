@@ -35,6 +35,7 @@ export const manageTaskTemplatesJa = {
     template_name_too_long: "テンプレート名は 60 文字以内にしてください。",
     template_title_too_long: "タスク名は 200 文字以内にしてください。",
     template_too_many_tags: "タグは 20 個までです。",
+    template_tag_too_long: "タグは 1 つ 50 文字以内にしてください。",
     category_not_found: "そのカテゴリはもうありません。",
     failed: "保存できませんでした。",
   },

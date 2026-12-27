@@ -112,6 +112,30 @@ function contentDisposition(kind: "inline" | "attachment", filename: string) {
   return `${kind}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
 
+/** The longest attachment filename in characters (UTF-16 code units, as the other limits count). */
+export const maxAttachmentFilenameLength = 255;
+
+/**
+ * The filename an upload is stored under: control characters removed, trimmed, "upload" when nothing is left, and
+ * cut to maxAttachmentFilenameLength. A longer name loses the end of its stem, not its extension (when it has a short
+ * one), and never half of a character.
+ */
+export function attachmentFilename(value: string): string {
+  const name = value.replace(/\p{Cc}/gu, "").trim() || "upload";
+  if (name.length <= maxAttachmentFilenameLength) return name;
+  const dot = name.lastIndexOf(".");
+  const extension = dot > 0 && name.length - dot <= 16 ? name.slice(dot) : "";
+  return `${cut(name.slice(0, name.length - extension.length), maxAttachmentFilenameLength - extension.length).trimEnd()}${extension}`;
+}
+
+/** The longest start of `text` within `max` code units that does not split a surrogate pair. */
+function cut(text: string, max: number) {
+  let end = Math.min(max, text.length);
+  const last = text.charCodeAt(end - 1);
+  if (end < text.length && last >= 0xd800 && last <= 0xdbff) end -= 1;
+  return text.slice(0, end);
+}
+
 export function attachmentObjectKey(input: {
   workspaceId: string;
   projectId: string;

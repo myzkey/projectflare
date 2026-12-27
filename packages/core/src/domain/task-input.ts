@@ -1,5 +1,6 @@
 import { ApplicationError } from "./errors";
 import { checkDate } from "./input-checks";
+import { hasTooLongTag } from "./task";
 
 export { checkDate } from "./input-checks";
 
@@ -41,8 +42,8 @@ type TaskValues = {
 /**
  * Checks what a caller sent for a task, the same for every way in, and gives it back with its dates as YYYY-MM-DD.
  * A field left out (or null) is not checked: it keeps or clears the value as the use case says. Errors are 400
- * with the field: `invalid_task_field` (not a string), `value_too_long`, `invalid_priority`, `invalid_progress`
- * (not a number from 0 to 100), `invalid_date` (not a date that exists).
+ * with the field: `invalid_task_field` (not a string), `value_too_long` (also for a tag over taskTagLimits.length),
+ * `invalid_priority`, `invalid_progress` (not a number from 0 to 100), `invalid_date` (not a date that exists).
  */
 export function checkTaskValues<T extends TaskValues>(input: T): T {
   const fail = (code: string, field: string): never => {
@@ -72,5 +73,7 @@ export function checkTaskValues<T extends TaskValues>(input: T): T {
   if (tags !== undefined && tags !== null && typeof tags !== "string") {
     if (!Array.isArray(tags) || !tags.every((tag) => typeof tag === "string")) fail("invalid_task_field", "tags");
   }
+  // One tag over taskTagLimits.length characters; more than taskTagLimits.count tags keeps the first ones.
+  if (hasTooLongTag(tags)) fail("value_too_long", "tags");
   return { ...input, startsOn: checkDate(input.startsOn, "startsOn"), dueOn: checkDate(input.dueOn, "dueOn") };
 }
