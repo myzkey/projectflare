@@ -4,11 +4,14 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
 import { preloadPages } from "@/app/lazy-page";
+import { preloadMarkdownEditor, preloadMarkdownView } from "../packages/ui/src";
 
 // The pages that load on demand are compiled the first time they are imported. Done here, once: otherwise the
 // test that opens a page first pays for it, and the app's idle prefetch (after 2 s in jsdom) compiles every page
-// in the middle of a test, which under a loaded full run took the first tests past their 5 s timeout.
-beforeAll(() => preloadPages(), 60_000);
+// in the middle of a test, which under a loaded full run took the first tests past their 5 s timeout. The Markdown
+// editor and renderer (React.lazy in @projectflare/ui) load on demand too, so they are compiled here as well
+// (see task-detail-panel.test.tsx).
+beforeAll(() => Promise.all([preloadPages(), preloadMarkdownEditor(), preloadMarkdownView()]), 60_000);
 
 const responses: Record<string, unknown> = {
   "/api/me": { id: "usr_1", name: "Local User", email: "local@example.com", group: null },
