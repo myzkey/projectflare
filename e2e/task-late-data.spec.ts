@@ -129,3 +129,23 @@ test("selects the ?parent= task once the task list comes after the form", async 
   const tasks = await api.get<{ title: string; parentTaskId: string | null }[]>(`/api/projects/${project.id}/tasks`);
   expect(tasks.find((task) => task.title === title)?.parentTaskId).toBe(parent.id);
 });
+
+test("opens a task by a key the app has not seen yet", async ({ page, app, api, unique }) => {
+  const project = await api.createProject({ name: unique("E2E Late key") });
+  const listed = await api.createTask(project.id, { title: unique("E2E listed") });
+  await app.openProject(project, "tasks");
+  await expect(page.getByText(listed.title, { exact: true }).first()).toBeVisible();
+
+  // Made after the list was loaded, and the list is not read again meanwhile: only its key leads to it.
+  const task = await api.createTask(project.id, { title: unique("E2E made later"), description: "Found by key" });
+  const release = await holdBack(page, `/api/projects/${project.id}/tasks`);
+  await page.evaluate((path) => {
+    window.history.pushState(null, "", path);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, `/projects/${project.slug}/tasks/${task.taskKey}`);
+
+  await expect(page.getByRole("heading", { name: task.title, exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Description" })).toContainText("Found by key");
+  await expect(page).toHaveURL(new RegExp(`/tasks/${task.taskKey}$`));
+  release();
+});

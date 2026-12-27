@@ -1,6 +1,8 @@
+import { parseTaskKey } from "@projectflare/core/domain/project";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { workspaceTasksKey } from "./workspace-task-queries";
+import { useProjects } from "@/entities/project/@x/task";
 import { ApiError, api, type Task, type TaskStatusDefinition } from "@/shared/api";
 import { registerTaskKeys } from "@/shared/routing";
 import { createTaskClassifier } from "../model/task-filters";
@@ -34,26 +36,32 @@ export function useTasks(projectId: string | null) {
 /**
  * A task of the project, with its description: the list leaves descriptions out, so the task is read on its own as
  * well. `descriptionPending` while that read has not come back (the description is null until then). A task the list
- * does not have (made after the list was loaded, e.g. by someone else) is taken from that read alone.
+ * does not have (made after the list was loaded, e.g. by someone else) is taken from that read alone; when its URL
+ * carries a key routing has not learned yet (PF-142), it is looked up by that key in the project's organization.
  */
 export function useTaskWithDescription(projectId: string | null, taskId: string | null) {
+  const queryClient = useQueryClient();
   const { tasks, isPending } = useTasks(projectId);
+  // The organization a key is looked up in: the project's.
+  const projects = useProjects();
+  const workspaceId = projects.projects.find((project) => project.id === projectId)?.workspace_id ?? null;
   const listed = taskId ? (tasks.find((candidate) => candidate.id === taskId) ?? null) : null;
-  const unlisted = Boolean(projectId && taskId) && !isPending && !listed;
+  const unlisted = Boolean(projectId && taskId) && !isPending && !projects.isPending && !listed;
   const detail = useQuery({
     queryKey: taskKeys.detail(projectId, taskId),
     queryFn: async () => {
-      const task = await api.task(taskId ?? "").catch((error: unknown) => {
-        // Not in the list and not found by id (a key routing has not learned, or a deleted task): not found.
-        if (unlisted && error instanceof ApiError && error.status === 404) return null;
-        throw error;
-      });
-      if (task) registerTaskKeys([task]);
+      const task = await readTask(taskId ?? "", unlisted ? { workspaceId } : null);
+      if (task) {
+        // Found by its key: routing learns it and reads the path again with the task's id, which finds it here.
+        if (task.id !== taskId) queryClient.setQueryData(taskKeys.detail(projectId, task.id), task);
+        registerTaskKeys([task]);
+      }
       return task;
     },
     enabled: Boolean(projectId && taskId) && (Boolean(listed) || unlisted),
   });
-  const read = detail.data && detail.data.id === taskId && detail.data.project_id === projectId ? detail.data : null;
+  const read =
+    detail.data && isTaskOf(detail.data, taskId) && detail.data.project_id === projectId ? detail.data : null;
   const base = listed ?? read;
   const description = read && base?.id === read.id ? (read.description ?? null) : null;
   const task = useMemo(() => (base ? { ...base, description } : null), [base, description]);
@@ -62,6 +70,32 @@ export function useTaskWithDescription(projectId: string | null, taskId: string 
     isPending: isPending || (unlisted && detail.isPending),
     descriptionPending: Boolean(listed) && detail.isPending,
   };
+}
+
+/**
+ * A task read on its own, by its id. One the list does not have either (`unlisted`) may be named by a key routing has
+ * not learned (PF-142): it is then looked up by that key in the organization. Null when neither finds it (a deleted
+ * task); a task the list has must be found.
+ */
+export async function readTask(segment: string, unlisted: { workspaceId: string | null } | null): Promise<Task | null> {
+  const notFound = (error: unknown) => unlisted !== null && error instanceof ApiError && error.status === 404;
+  try {
+    return await api.task(segment);
+  } catch (error) {
+    if (!notFound(error)) throw error;
+  }
+  if (!unlisted?.workspaceId || !parseTaskKey(segment)) return null;
+  try {
+    return await api.taskByKey(unlisted.workspaceId, segment);
+  } catch (error) {
+    if (!notFound(error)) throw error;
+    return null;
+  }
+}
+
+/** Whether `segment` (a task id, or a key in any case) names this task. */
+export function isTaskOf(task: Task, segment: string | null) {
+  return Boolean(segment) && (task.id === segment || task.task_key?.toUpperCase() === segment?.toUpperCase());
 }
 
 export function useTaskStatuses(projectId: string | null) {

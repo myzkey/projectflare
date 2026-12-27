@@ -549,7 +549,8 @@ migrations/0010_task_keys.sql                # projects.key, projects.last_task_
   where the UPDATE's row lock serializes concurrent creations); `UNIQUE (project_id, number)` backs it up.
 - Every task read returns `number` and `task_key` (`PF-142`), computed from the project's current key, so renaming
   the key renames its tasks' keys. `GET /api/workspaces/:id/tasks/:key` finds a task by key (404 unless the caller
-  can see its project).
+  can see its project). Task URLs in the web app carry the key; a key the app has not learned from a task list yet
+  (a task made after the list was loaded) is looked up there, in the project's organization.
 
 ## Inbox And Mentions
 
