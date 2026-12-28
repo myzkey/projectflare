@@ -14,7 +14,7 @@ import {
 } from "@projectflare/ui";
 import { Plus } from "lucide-react";
 import { parseAsInteger, parseAsString, useQueryState } from "nuqs";
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { usePermissions, useSession } from "@/entities/project";
 import {
   collapseTaskRows,
@@ -56,14 +56,17 @@ import {
   useTaskSortDescending,
 } from "@/features/filter-tasks";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
+import { lazyPage } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { TaskBoard } from "@/widgets/task-board";
-import { TaskDetailPanel } from "@/widgets/task-detail";
 import { TaskList } from "@/widgets/task-list";
 import { taskListNs } from "../i18n";
 import { TaskCalendar } from "./task-calendar";
 
 const taskPageSize = 50;
+
+// The task panel loads when a task is first opened (or once the app is idle, see lazyPage), not with the list.
+const TaskDetailPanel = lazyPage(() => import("@/widgets/task-detail").then((module) => module.TaskDetailPanel));
 
 /** The task open in the panel beside the list or board, kept in the URL (?task=). */
 function useOpenTask() {
@@ -340,15 +343,18 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
         panel={
           taskId &&
           tasks.some((task) => task.id === taskId) && (
-            <TaskDetailPanel
-              projectId={props.projectId}
-              taskId={taskId}
-              onClose={() => void setTaskId(null)}
-              onOpenPage={() => navigate({ view: "task", projectId: props.projectId, taskId })}
-              onEdit={() => navigate({ view: "editTask", projectId: props.projectId, taskId })}
-              onOpenTask={openTask}
-              order={visibleTasks.map((row) => row.task.id)}
-            />
+            // Until its code is in, the panel shows nothing, as it does while the task loads.
+            <Suspense fallback={null}>
+              <TaskDetailPanel
+                projectId={props.projectId}
+                taskId={taskId}
+                onClose={() => void setTaskId(null)}
+                onOpenPage={() => navigate({ view: "task", projectId: props.projectId, taskId })}
+                onEdit={() => navigate({ view: "editTask", projectId: props.projectId, taskId })}
+                onOpenTask={openTask}
+                order={visibleTasks.map((row) => row.task.id)}
+              />
+            </Suspense>
           )
         }
       >

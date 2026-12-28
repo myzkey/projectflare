@@ -6,12 +6,11 @@ import { InboxPage } from "@/pages/inbox";
 import { AccessSetupPage, InvitePage, NoAccessPage } from "@/pages/join";
 import { MyTasksPage } from "@/pages/my-tasks";
 import { OverviewPage } from "@/pages/overview";
-import { TaskPage } from "@/pages/task";
 import { BoardPage, CalendarPage, TasksPage } from "@/pages/tasks";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
+import { lazyPage, usePrefetchPages } from "@/shared/lib";
 import { navigate, useRoute, type View } from "@/shared/routing";
 import { AppLayout, type HeaderAction } from "@/widgets/app-layout";
-import { lazyPage, usePrefetchPages } from "./lazy-page";
 
 // Pages opened less often load on demand, then all of them once the app is idle (see lazy-page).
 const AccountPage = lazyPage(() => import("@/pages/account").then((module) => module.AccountPage));
@@ -29,6 +28,7 @@ const PluginsPage = lazyPage(() => import("@/pages/plugins").then((module) => mo
 const ProjectsPage = lazyPage(() => import("@/pages/projects").then((module) => module.ProjectsPage));
 const SettingsPage = lazyPage(() => import("@/pages/settings").then((module) => module.SettingsPage));
 const WikiPage = lazyPage(() => import("@/pages/wiki").then((module) => module.WikiPage));
+const TaskPage = lazyPage(() => import("@/pages/task").then((module) => module.TaskPage));
 const TaskFormPage = lazyPage(() => import("@/pages/task").then((module) => module.TaskFormPage));
 
 /**
