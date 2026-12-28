@@ -28,7 +28,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm knip
 
-  # The component catalogue: every story builds, and its play tests pass (docs/development.md, "Component catalogue").
+  # The component catalogue: every story builds (docs/development.md, "Component catalogue"). Its play tests
+  # (test/stories.test.tsx) run with the whole suite (check.yml).
   storybook:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -42,9 +43,9 @@ jobs:
           node-version-file: package.json
       - run: pnpm install --frozen-lockfile
       - run: pnpm storybook:build
-      - run: pnpm exec vitest run test/stories.test.tsx
 
-  # The command-line client (docs/cli.md): its tests, then the built bin on the oldest Node.js it supports.
+  # The command-line client (docs/cli.md): the built bin, installed from its tarball and on the oldest Node.js it
+  # supports. Its tests (test/cli-*.test.ts) run with the whole suite (check.yml).
   cli:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -57,7 +58,6 @@ jobs:
         with:
           node-version-file: package.json
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run test/cli-conventions.test.ts test/cli-profiles.test.ts test/cli-package.test.ts test/cli-http-client.test.ts test/cli-commands.test.ts
       - run: pnpm build:cli
       # The package as a user installs it: pnpm pack, npm install of the tarball offline into a fresh prefix, run
       # `projectflare --version`/`--help` from there, npm uninstall (scripts/cli/pack-smoke.ts).

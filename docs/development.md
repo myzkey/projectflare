@@ -73,6 +73,8 @@ pnpm build
 pnpm test:e2e
 ```
 
+In CI, every pull request and push to `main` runs the same gates: the Checks workflow (`pnpm typecheck`, `pnpm lint` and the whole `pnpm test` suite, both databases included), Static analysis (knip, the Storybook build, the CLI package), Translation validation (the strict i18n audits) and End-to-end tests.
+
 Useful individual commands:
 
 ```sh
@@ -171,7 +173,7 @@ The setup is in `.storybook/`: `main.ts` (where stories are, Tailwind, the `@` a
 
 A story sits next to its component, as `<name>.stories.tsx` (for example `packages/ui/src/button/button.stories.tsx`, `apps/web/src/features/change-task-status/ui/status-select.stories.tsx`). Write a few variants with realistic args: states, disabled, long text. A component that one uses gets a `play` function that does what a person does and checks the result, with `storybook/test` (`expect`, `userEvent`, `fn`, `screen`, `waitFor`): a click calls its `onClick` (`fn()` in `args`), a toggle changes, a dialog opens, takes the focus and closes on Escape. Find elements by role and accessible name. A dialog is rendered on the page's body, outside the story's canvas: query it with `screen`. Stories may use plain English; they are not translated and the translation checks skip them.
 
-Play functions are tests: `test/stories.test.tsx` runs every story of both folders in Vitest (jsdom) with `composeStories` and `Story.run()`, with the same decorators as the catalogue. `pnpm test` includes it, and the Static analysis workflow builds the catalogue and runs this file, so a story that breaks or a play function that fails fails CI. Run it alone with `pnpm vitest run test/stories.test.tsx`.
+Play functions are tests: `test/stories.test.tsx` runs every story of both folders in Vitest (jsdom) with `composeStories` and `Story.run()`, with the same decorators as the catalogue. `pnpm test` includes it, the Checks workflow runs it with the rest of the suite, and the Static analysis workflow builds the catalogue, so a story that breaks or a play function that fails fails CI. Run it alone with `pnpm vitest run test/stories.test.tsx`.
 
 ### Stories of apps/web
 
