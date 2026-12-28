@@ -105,7 +105,6 @@ export const taskFieldKeys = {
   milestone_id: "milestoneId",
   tags: "tags",
 } as const satisfies Record<string, keyof Task>;
-export type TaskFieldName = keyof typeof taskFieldKeys;
 
 /** The highest version a task reaches: a PostgreSQL integer column's limit. */
 export const maxTaskVersion = 2_147_483_647;

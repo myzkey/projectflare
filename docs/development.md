@@ -213,6 +213,8 @@ In the catalogue the handlers run in MSW's service worker (`.storybook/public/mo
 
 `knip.jsonc` adds the external control-plane CLI entry points and the Service Worker registered by URL. Vite, Wrangler, Vitest, Playwright and other built-in plugins discover their own configuration and entry points. Root project patterns restrict analysis to repository source and tooling; each application/package keeps its own workspace scope. No source directories or issue categories are blanket-ignored.
 
+One blind spot: `packages/core/package.json` exports `./*`, so every file in `packages/core/src` is an entry point and Knip does not report an export of core that nothing imports. Check a core export by searching the repository for its name (`git grep -w <name>`, tests included); `pnpm exec knip --include-entry-exports` lists the candidates, most of which are used inside their own file and need only lose `export`.
+
 The 221 adoption candidates have been resolved and `.knip-suppressions.json` removed. The normal gate now runs without a baseline. Used implementations retain their behavior with narrower exports; obsolete UI/helpers and unused root dependency declarations were removed. See the [individual cleanup decisions](./reviews/knip-cleanup-2026-12-27.md).
 
 When resolving a candidate, inspect its uses, make the change, then run `pnpm knip`. Do not use `--suppress-all` to accept newly introduced issues. If a specific finding is intentional, document the actual external consumer or framework contract and keep any exception narrow. Normal local and CI commands never write suppressions.

@@ -126,7 +126,3 @@ export const accessRequirements = {
 export type AccessOperation = keyof typeof accessRequirements;
 
 export const accessOperations = Object.keys(accessRequirements) as AccessOperation[];
-
-export function isAccessOperation(value: unknown): value is AccessOperation {
-  return typeof value === "string" && Object.hasOwn(accessRequirements, value);
-}

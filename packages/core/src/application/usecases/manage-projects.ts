@@ -52,13 +52,6 @@ export async function createWorkspaceUseCase(
   return workspace;
 }
 
-export async function listProjectsUseCase(
-  input: { workspaceId?: string },
-  ports: ProjectUseCasePorts,
-): Promise<Project[]> {
-  return ports.projects.listProjects(input.workspaceId);
-}
-
 /**
  * The projects the actor can open (of one organization, or of all), each with the actor's role there (myRole). The
  * roles of all the projects are read together, so the cost does not grow with the number of projects; a project

@@ -196,5 +196,3 @@ export function accessPolicy(config: AccessPolicyConfig) {
       requireAccess(access, accessRequirements[operation], target, config),
   };
 }
-
-export type AccessPolicy = ReturnType<typeof accessPolicy>;

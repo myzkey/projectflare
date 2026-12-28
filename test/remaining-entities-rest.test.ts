@@ -1,4 +1,3 @@
-import { writeFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
@@ -196,12 +195,6 @@ describe.each(testDialects)(
       record("GET audit-logs", await api("GET", "/api/workspaces/ws_demo/audit-logs"));
       record("GET system/instance", await api("GET", "/api/system/instance"));
 
-      if (process.env.DUMP_TAG) {
-        writeFileSync(
-          `/private/tmp/claude-501/s/477905412466/scratchpad/dump-${process.env.DUMP_TAG}-${dialect}.json`,
-          JSON.stringify(out, null, 1),
-        );
-      }
       expect(out).toEqual(expected);
     });
   },
