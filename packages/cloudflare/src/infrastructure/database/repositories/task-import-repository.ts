@@ -3,7 +3,7 @@ import { taskKeyOf } from "@projectflare/core/domain/project";
 import type { TaskFlowPorts } from "@projectflare/core/ports/task-flow";
 import type { TaskImportPorts } from "@projectflare/core/ports/task-import";
 import { sql } from "kysely";
-import { database, type SqlDialectName, sqlList } from "../database";
+import { database, type SqlDialectName, sqlIn, sqlList } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1AuditLog } from "./audit-log-repository";
 import { createD1MemberRepository } from "./member-repository";
@@ -30,7 +30,8 @@ export function createTaskImportPorts(env: Env): Omit<TaskImportPorts, keyof Tas
           .innerJoin("projects as p", "p.id", "t.project_id")
           .select(["p.key", "t.number"])
           .where("t.project_id", "=", projectId)
-          .where("t.number", "in", integerList(dialect, numbers))
+          // An array on PostgreSQL (sqlIn): given a JSON list, it read the project's tasks rather than look them up.
+          .where(sqlIn(dialect, "t.number", numbers, "integer"))
           .execute();
         return rows.flatMap((row) => taskKeyOf(row.key, Number(row.number)) ?? []);
       },
@@ -103,14 +104,6 @@ export function createTaskImportPorts(env: Env): Omit<TaskImportPorts, keyof Tas
       return row ? (row.actor_user_id ?? "") : null;
     },
   };
-}
-
-/** Integers for `IN`, bound as one JSON parameter (D1 takes 100 parameters a statement). */
-function integerList(dialect: SqlDialectName, values: readonly number[]) {
-  const json = JSON.stringify(values);
-  return dialect === "postgres"
-    ? sql<number>`(SELECT CAST(value AS INTEGER) FROM json_array_elements_text(CAST(${json} AS json)))`
-    : sql<number>`(SELECT CAST(value AS INTEGER) FROM json_each(${json}))`;
 }
 
 /** The characters JavaScript's `trim()` takes off (SQL's takes spaces only). */

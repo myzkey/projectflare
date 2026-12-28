@@ -43,6 +43,33 @@ export function sqlList(dialect: SqlDialectName, values: readonly string[]): Raw
     : sql<string>`(SELECT value FROM json_each(${json}))`;
 }
 
+/**
+ * `column IN values`, as a condition: on PostgreSQL an array (`= ANY`), whose length the planner knows, so a few
+ * values are looked up from an index (given a JSON list, it guesses 100 rows and may read the whole table instead).
+ */
+export function sqlIn(
+  dialect: SqlDialectName,
+  column: string,
+  values: readonly string[] | readonly number[],
+  type: "text" | "integer" = "text",
+): RawBuilder<boolean> {
+  if (dialect === "sqlite") {
+    return sql<boolean>`${sql.ref(column)} IN (SELECT value FROM json_each(${JSON.stringify(values)}))`;
+  }
+  return sql<boolean>`${sql.ref(column)} = ANY(CAST(${values} AS ${sql.raw(`${type}[]`)}))`;
+}
+
+/**
+ * A task's project, `t.project_id`, for a query that a more selective index serves (the primary key,
+ * tasks_parent_task_id_idx, tasks_assignee_idx): on SQLite kept out of the indexes' reach (unary +). Given
+ * `t.project_id = ?` there, SQLite walks an index that starts with project_id (tasks_project_change_seq_idx,
+ * tasks_project_id_idx and others), reading every task of the project, with statistics (ANALYZE) or without.
+ * PostgreSQL weighs the indexes by its statistics.
+ */
+export function taskProjectIdUnindexed(dialect: SqlDialectName): RawBuilder<string> {
+  return dialect === "postgres" ? sql<string>`t.project_id` : sql<string>`+t.project_id`;
+}
+
 /** Rows split so that each insert binds at most 100 parameters (a row binds one per column, plus `extra`). */
 export function sqlRowChunks<T extends object>(rows: readonly T[], extra = 0): T[][] {
   const columns = Math.max(1, ...rows.map((row) => Object.keys(row).length));
