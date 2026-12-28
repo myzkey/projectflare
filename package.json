@@ -29,6 +29,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "test:e2e:cli": "node scripts/e2e/cli.ts",
+    "test:cli:pack": "node scripts/cli/pack-smoke.ts",
     "check": "pnpm typecheck && pnpm lint && pnpm knip && pnpm i18n:validate --strict && pnpm i18n:usage --strict && pnpm test",
     "knip": "knip --check-suppressions --treat-config-hints-as-errors",
     "knip:report": "knip --no-suppressions",

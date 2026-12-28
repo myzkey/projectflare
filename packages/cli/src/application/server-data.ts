@@ -34,6 +34,46 @@ function listOf<T extends ServerRecord>(value: unknown, what: string, fields: re
   return value.map((item, index) => recordWith<T>(item, `${what}[${index}]`, fields));
 }
 
+/** Who the token acts as (`GET /me`): the token's user, its organization, and what the token may do. */
+export interface Identity {
+  user: { id: string; name: string; email: string };
+  /** The token's organization; `name` and `role` are null when the server does not give them. */
+  organization: { id: string; name: string | null; role: string | null } | null;
+  /** `projectIds` null: every project the user can open. Null when the server gives no token part. */
+  token: { id: string; accessLevel: string; projectIds: string[] | null } | null;
+}
+
+function optionalString(value: unknown): string | null {
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+/** The token's user, organization and scope (`GET /me`, docs/api-cli.md). Never holds the token. */
+export async function readMe(api: ApiClient, signal: AbortSignal): Promise<Identity> {
+  const { body } = await api.request({ method: "GET", path: "/me", signal });
+  const me = recordWith<ServerRecord & { id: string; email: string }>(body, "the user", ["id", "email"]);
+  const user = { id: me.id, name: optionalString(me.name) ?? me.email, email: me.email };
+  let token: Identity["token"] = null;
+  if (me.token !== undefined && me.token !== null) {
+    const raw = recordWith<ServerRecord & { id: string; workspaceId: string; accessLevel: string }>(
+      me.token,
+      "the token",
+      ["id", "workspaceId", "accessLevel"],
+    );
+    const ids = raw.projectIds;
+    if (ids !== null && !(Array.isArray(ids) && ids.every((id) => typeof id === "string"))) {
+      throw unexpected("the token's projectIds is not a list of ids");
+    }
+    token = { id: raw.id, accessLevel: raw.accessLevel, projectIds: ids };
+  }
+  const workspaces = Array.isArray(me.workspaces) ? me.workspaces.filter(isRecord) : [];
+  const workspaceId = token ? (me.token as { workspaceId: string }).workspaceId : optionalString(workspaces[0]?.id);
+  const workspace = workspaces.find((candidate) => candidate.id === workspaceId);
+  const organization = workspaceId
+    ? { id: workspaceId, name: optionalString(workspace?.name), role: optionalString(workspace?.role) }
+    : null;
+  return { user, organization, token };
+}
+
 /** The projects the token's user can open, in the token's organization and projects (`GET /projects`). */
 export async function listProjects(api: ApiClient, signal: AbortSignal): Promise<Project[]> {
   const { body } = await api.request({ method: "GET", path: "/projects", signal });

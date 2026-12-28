@@ -1,3 +1,4 @@
+import { redact } from "../application/redact.ts";
 import {
   init,
   listProfiles,
@@ -8,25 +9,33 @@ import {
   storageLabels,
   setDefaultProfile,
 } from "../application/profiles.ts";
-import type { Command, CommandContext, OptionDefinition } from "./command.ts";
+import { type Identity, readMe } from "../application/server-data.ts";
+import type { Command } from "./command.ts";
+import { profileOption, projectOption, serverClient, stringOption } from "./server.ts";
+import { plain } from "./table.ts";
 
-/** `--profile`, for every command that connects (docs/cli.md#precedence); exported once #222 adds such commands. */
-const profileOption: OptionDefinition = {
-  type: "string",
-  valueName: "name",
-  description: "The profile (default: PROJECTFLARE_PROFILE, .projectflare.json, then the default profile)",
-};
-
-/** `--project`, for every command that works in one project. */
-const projectOption: OptionDefinition = {
-  type: "string",
-  valueName: "id",
-  description: "The project id (default: .projectflare.json, then the profile's project)",
-};
-
-function stringOption(context: CommandContext, name: string): string | undefined {
-  const value = context.options[name];
-  return typeof value === "string" ? value : undefined;
+/** Who the token acts as, for people: never the token itself. */
+function identityLines(identity: Identity): string[] {
+  const { user, organization, token } = identity;
+  const lines = [`Signed in as ${plain(user.name)} <${plain(user.email)}>.`];
+  if (organization) {
+    const name = organization.name ? `${plain(organization.name)} (${plain(organization.id)})` : plain(organization.id);
+    lines.push(`Organization: ${name}${organization.role ? `, role ${plain(organization.role)}` : ""}`);
+  }
+  if (token) {
+    const access =
+      token.accessLevel === "read"
+        ? "read only"
+        : token.accessLevel === "write"
+          ? "read and write"
+          : plain(token.accessLevel);
+    const scope =
+      token.projectIds === null
+        ? "all projects the user can open"
+        : `projects ${token.projectIds.map(plain).join(", ") || "(none)"}`;
+    lines.push(`Token: ${access}; ${scope}`);
+  }
+  return lines;
 }
 
 const loginCommand: Command = {
@@ -53,6 +62,10 @@ const loginCommand: Command = {
       type: "boolean",
       description: "Accept http:// for localhost, 127.0.0.1 and [::1] (local development)",
     },
+    "no-verify": {
+      type: "boolean",
+      description: "Store the token without asking the server who it is (GET /api/cli/me)",
+    },
   },
   async run(context) {
     const result = await login(context.ports, {
@@ -64,14 +77,28 @@ const loginCommand: Command = {
       allowInsecureLocalhost: context.options["allow-insecure-localhost"] === true,
       interactive: context.interactive,
       signal: context.signal,
+      verify:
+        context.options["no-verify"] === true
+          ? undefined
+          : (connection) =>
+              readMe(
+                context.api(async () => connection),
+                context.signal,
+              ),
     });
+    // A warning is a diagnostic: stderr in text mode, `warning` of the data with --json.
+    if (result.warning && !context.json) context.ports.io.stderr(`projectflare: warning: ${redact(result.warning)}\n`);
     const lines = [
       `Saved the token for ${result.origin} in ${storageLabels[result.storage]}, profile '${result.profile}'${result.default ? " (default)" : ""}.`,
       ...(result.previousOrigin
         ? [`The profile pointed to ${result.previousOrigin} before; that token was removed.`]
         : []),
       ...(result.projectId ? [`Project: ${result.projectId}`] : []),
-      "The token was not checked with the server.",
+      ...(result.identity
+        ? identityLines(result.identity)
+        : result.verification === "skipped"
+          ? ["The token was not checked with the server (--no-verify)."]
+          : []),
     ];
     return { data: result, text: lines.join("\n") };
   },
@@ -128,13 +155,23 @@ const initCommand: Command = {
 const statusCommand: Command = {
   name: "status",
   summary: "Show the profile, instance, project and credential in use (never the token)",
-  options: { profile: profileOption, project: projectOption },
+  options: {
+    profile: profileOption,
+    project: projectOption,
+    check: {
+      type: "boolean",
+      description: "Also ask the server who the token is (GET /api/cli/me); fails as the request does",
+    },
+  },
   async run(context) {
-    const result = await status(context.ports, {
+    const offline = await status(context.ports, {
       profile: stringOption(context, "profile"),
       project: stringOption(context, "project"),
       signal: context.signal,
     });
+    // Only with --check: plain `status` never contacts the server.
+    const identity = context.options.check === true ? await readMe(serverClient(context), context.signal) : null;
+    const result = { ...offline, server: identity ? { reachable: true, identity } : null };
     const { profile, origin, projectId, credential } = result;
     const credentialText = credential.present
       ? credential.source === "env"
@@ -152,7 +189,9 @@ const statusCommand: Command = {
       ["Config", result.userConfig],
       ["Repository", result.repoConfig ?? "no .projectflare.json"],
     ];
-    return { data: result, text: rows.map(([key, value]) => `${`${key}:`.padEnd(12)}${value}`).join("\n") };
+    const text = rows.map(([key, value]) => `${`${key}:`.padEnd(12)}${value}`);
+    if (identity) text.push(`${"Server:".padEnd(12)}reachable`, ...identityLines(identity).map((line) => `  ${line}`));
+    return { data: result, text: text.join("\n") };
   },
 };
 

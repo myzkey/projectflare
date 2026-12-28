@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The composition root: the Node.js adapters, given to `run`. Built into dist/projectflare.js (vite.cli.config.ts).
 import { homedir } from "node:os";
+import { createHttpClient } from "./adapters/http-client.ts";
 import { nodeConfigFiles, userConfigDir } from "./adapters/node-config.ts";
 import { listenForInterrupt, nodeInput, nodeIo, nodeRuntime } from "./adapters/node-process.ts";
 import { nodeSecretStores } from "./adapters/secret-stores.ts";
@@ -23,5 +24,7 @@ process.exitCode = await run(process.argv.slice(2), {
     secrets: nodeSecretStores({ platform: runtime.platform, configDir, env: runtime.env }),
   },
   signal: interrupt.signal,
+  createApiClient: (resolveConnection) =>
+    createHttpClient({ resolveConnection, userAgent: `projectflare-cli/${cliVersion}` }),
 });
 interrupt.dispose();

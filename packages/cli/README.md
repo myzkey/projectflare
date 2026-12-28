@@ -1,40 +1,53 @@
 # @projectflare/cli
 
 `projectflare`, ProjectFlare's command-line client. It calls the REST API under `/api/cli/...` with a Bearer API
-token, reading the same JSON as the Web UI, and holds nothing of the server. Not published to a registry yet.
+token, reading the same JSON as the Web UI, and holds nothing of the server. It does not use the Remote MCP endpoint
+and needs no AI tool. Not published to a registry yet (`private: true`).
 
-Requires Node.js 22.12 or later.
+Requires Node.js 22.12 or later, on macOS or Linux (Windows is not tested; see
+[docs/cli.md#requirements](../../docs/cli.md#requirements)). No runtime dependencies.
+
+## Install
 
 ```sh
-pnpm build:cli                                # from the repository root
-node packages/cli/dist/projectflare.js --help
-node packages/cli/dist/projectflare.js --version --json
+pnpm build:cli                                               # from the repository root
+node packages/cli/dist/projectflare.js --help                # run in place, or:
+pnpm --filter @projectflare/cli pack --pack-destination .    # projectflare-cli-<version>.tgz
+npm install --global ./projectflare-cli-0.1.0.tgz            # works offline
 ```
+
+Uninstall: `projectflare logout` (each profile), `npm uninstall --global @projectflare/cli`, then remove
+`~/.config/projectflare`. Revoke the token in the web UI: logout only deletes it from this machine.
+
+## Connect
+
+On the instance, once: a Cloudflare Access application with a **Bypass** policy for the path `/api/cli/` only, and an
+API token from **Account → API tokens (Remote MCP)** (read only and limited to your projects unless you need more).
+
+```sh
+projectflare login --url https://pm.example.com    # hidden prompt; asks the server who the token is, then stores it
+projectflare status --check                        # profile, instance, project, credential, and who the server says you are
+projectflare project list                          # ID, KEY, NAME, ORGANIZATION
+projectflare project list --json                   # {"ok":true,"data":[{...project}]}
+projectflare init --project <projectId>            # .projectflare.json: profile and project, nothing secret
+projectflare logout                                # delete the stored token
+```
+
+A token the server refuses is not stored (exit 4); when the server cannot be reached, `login` stores it with a
+warning. In scripts and CI set `PROJECTFLARE_URL` and `PROJECTFLARE_TOKEN` instead of logging in, add `--json`, and
+read the exit code: 0 ok, 2 usage, 3 configuration, 4 token missing, refused or not allowed, 5 server or network
+(retry), 6 request refused (not found, conflict, invalid). The token is never printed.
+
+## Code
 
 | Path                | Holds                                                                                                                    |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `src/bin.ts`        | The composition root, built into `dist/projectflare.js`                                                                  |
-| `src/presentation/` | Commands, argument parsing, help, text and JSON output                                                                   |
+| `src/bin.ts`        | The composition root (Node.js adapters, the HTTP client), built into `dist/projectflare.js`                              |
+| `src/presentation/` | Commands, argument parsing, help, text and JSON output; `server.ts` binds a command to the API client                    |
 | `src/application/`  | CLI use cases, error and exit codes, secret redaction, ports, profiles and connection, server data (shapes, paging)      |
 | `src/adapters/`     | Node.js: stdout/stderr, terminals, prompts, environment, Ctrl-C, configuration files, credential stores; the HTTP client |
 
-```sh
-projectflare login --url https://pm.example.com    # asks for an API token (hidden); stored in the OS credential store
-projectflare status                                # profile, instance, project, credential (never the token)
-projectflare profile list                          # profiles of this machine
-projectflare init --project <projectId>            # .projectflare.json: profile and project, nothing secret
-projectflare logout                                # delete the stored token (revoke it in the web UI)
-```
-
-In CI, set `PROJECTFLARE_URL` and `PROJECTFLARE_TOKEN` instead of logging in. Profiles, precedence, credential storage
-and the risk of `--insecure-storage file` are in [docs/cli.md#profiles](../../docs/cli.md#profiles).
-
-Requests go to `<origin>/api/cli/...` over Node.js's `fetch` with `Authorization: Bearer <token>`. Redirects are
-refused (the token never leaves the origin), each attempt times out after 30 s, only GET is retried (network
-failures, 429, 503), and errors become exit codes: 3 configuration, 4 no usable credential or token refused or not
-allowed, 5 server or network, 6 request refused (not found, conflict, invalid).
-
-Responsibilities, supported Node.js versions, the build, the JSON envelope, exit codes, the transport, retries, paging
-and the other conventions every command follows are in [docs/cli.md](../../docs/cli.md). Tests:
-`test/cli-conventions.test.ts`, `test/cli-profiles.test.ts`, `test/cli-package.test.ts` (which builds the bin and runs
-it) and `test/cli-http-client.test.ts` (the HTTP client, against a mock server and the Worker).
+Everything else is in [docs/cli.md](../../docs/cli.md): connecting a self-hosted instance, token handling, profiles
+and precedence, credential storage, the JSON envelope, exit codes and troubleshooting, the transport, and
+[how to add a command](../../docs/cli.md#adding-a-command). Tests: `test/cli-*.test.ts`, `pnpm test:cli:pack` (the
+tarball installed offline) and `pnpm test:e2e:cli` (the built CLI against `wrangler dev` on port 8841).

@@ -57,8 +57,13 @@ jobs:
         with:
           node-version-file: package.json
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run test/cli-conventions.test.ts test/cli-profiles.test.ts test/cli-package.test.ts
+      - run: pnpm exec vitest run test/cli-conventions.test.ts test/cli-profiles.test.ts test/cli-package.test.ts test/cli-http-client.test.ts test/cli-commands.test.ts
       - run: pnpm build:cli
+      # The package as a user installs it: pnpm pack, npm install of the tarball offline into a fresh prefix, run
+      # `projectflare --version`/`--help` from there, npm uninstall (scripts/cli/pack-smoke.ts).
+      - run: pnpm test:cli:pack
+        env:
+          CLI_SKIP_BUILD: "1"
       # packages/cli/package.json engines.node: the bundle needs nothing installed, so this Node.js runs it alone.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:

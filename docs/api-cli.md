@@ -44,7 +44,7 @@ A token acts as the person who created it and never has more than that person's 
 
 Everything else under `/api/cli/` is `404 not_found`, whatever the token: members, invitations, tokens, settings, integrations, webhooks, exports and backups, the system, and deleting are only in the app. The list is `cliRoutes` in `packages/cloudflare/src/presentation/http/cli-routes.ts`; each route keeps the access rule of its `/api` route (core's access policy).
 
-`GET /me` is the token's user, the token's organization with the user's role (`workspaces`), and `token: { id, workspaceId, accessLevel, projectIds }` (`projectIds` null: every project the user can open). It never holds the token or its hash.
+`GET /me` is the token's user, the token's organization with its name and the user's role (`workspaces: [{ id, name, role }]`), and `token: { id, workspaceId, accessLevel, projectIds }` (`projectIds` null: every project the user can open). It never holds the token or its hash.
 
 There is no wiki search route in REST; search the wiki with the MCP tool `projectflare.wiki.list`.
 

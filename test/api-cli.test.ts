@@ -77,7 +77,7 @@ describe.each(testDialects)("/api/cli/ on %s", (dialect) => {
     expect(me.status).toBe(200);
     expect(me.body).toMatchObject({
       email: "owner@example.com",
-      workspaces: [{ id: "ws_demo", role: "owner" }],
+      workspaces: [{ id: "ws_demo", name: expect.any(String), role: "owner" }],
       token: { id: apiToken.id, workspaceId: "ws_demo", accessLevel: "read", projectIds: ["prj_a"] },
     });
     expect(me.text).not.toContain(token);

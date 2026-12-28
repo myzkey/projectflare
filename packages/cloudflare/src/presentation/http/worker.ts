@@ -845,6 +845,7 @@ async function invokePluginRoute(request: Request, env: Env, workspaceId: string
 async function getMe(env: Env, access: RequestAccess) {
   const workspaces = (await listWorkspaces(env, access)).map((workspace) => ({
     id: workspace.id,
+    name: workspace.name,
     role: workspace.myRole,
   }));
   const { token } = access;

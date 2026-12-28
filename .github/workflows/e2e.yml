@@ -31,6 +31,12 @@ jobs:
       # then runs the specs in e2e/.
       - run: pnpm test:e2e
         timeout-minutes: 15
+      # The built CLI against its own `wrangler dev` (port 8841, own database), reusing the app built above
+      # (scripts/e2e/cli.ts): login, status --check, project list, a scoped and a revoked token, logout.
+      - run: pnpm test:e2e:cli
+        timeout-minutes: 5
+        env:
+          E2E_SKIP_BUILD: "1"
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

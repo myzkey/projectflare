@@ -138,6 +138,12 @@ export interface ApiClient {
   request(request: ApiRequest): Promise<ApiResponse>;
 }
 
+/**
+ * Builds the `ApiClient` of one command from how it finds its connection; bin.ts gives the HTTP client
+ * (`createHttpClient`), tests give one over the Worker's `fetch`.
+ */
+export type ApiClientFactory = (resolveConnection: ResolveConnection) => ApiClient;
+
 /** A path under `/api/cli` from its segments, each encoded: `apiPath("tasks", id, "comments")`. */
 export function apiPath(...segments: string[]): string {
   return `/${segments.map((segment) => encodeURIComponent(segment)).join("/")}`;
