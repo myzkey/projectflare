@@ -1,7 +1,7 @@
 import type { ProjectRole, WorkspaceRole } from "@projectflare/core/domain/access";
 import { createSecretToken, sha256Hex } from "@projectflare/core/domain/security";
 import type { MemberRepository, MemberUseCasePorts, ProjectResourceKind } from "@projectflare/core/ports/members";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { type Database, database, sqlList, sqlNow, taskProjectIdUnindexed } from "../database";
 import { raiseTaskChangeSeq, taskChangeSeq } from "../task-changes";
 import { openTaskCondition } from "../open-task";
@@ -310,6 +310,33 @@ export function createD1MemberRepository(env: Env): MemberRepository {
         .orderBy("u.id")
         .execute();
       return rows.map((row) => projectMembershipFromRow(row as ProjectMembershipRow));
+    },
+    listProjectRolesOf: async (projectId, userIds) => {
+      if (!userIds.length) return [];
+      const { dialect } = database(env);
+      // By the keys of both memberships, for these users only; the ids as one parameter (D1 takes 100). On
+      // PostgreSQL as an array, whose length the planner knows: a JSON list it takes for 100 rows, and then reads
+      // the organization's memberships whole rather than look up one.
+      const ids =
+        dialect === "postgres"
+          ? sql<string>`(SELECT unnest(CAST(${[...userIds]} AS text[])))`
+          : sqlList(dialect, userIds);
+      const rows = await db()
+        .selectFrom("workspace_members as wm")
+        .leftJoin("project_members as pm", (join) =>
+          join.on("pm.project_id", "=", projectId).onRef("pm.user_id", "=", "wm.user_id"),
+        )
+        .select(["wm.user_id", "wm.role as workspace_role", "pm.role as project_role"])
+        .where("wm.workspace_id", "=", (eb) =>
+          eb.selectFrom("projects").select("workspace_id").where("id", "=", projectId),
+        )
+        .where("wm.user_id", "in", ids)
+        .execute();
+      return rows.map((row) => ({
+        userId: row.user_id,
+        workspaceRole: row.workspace_role as WorkspaceRole,
+        projectRole: (row.project_role as ProjectRole | null) ?? null,
+      }));
     },
     setProjectRole: async (projectId, userId, role) => {
       await db()

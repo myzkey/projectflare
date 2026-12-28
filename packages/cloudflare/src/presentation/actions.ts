@@ -4,7 +4,7 @@
  * composition root (infrastructure/adapters.ts): the demo's adapters without a database, so nothing here asks.
  * Authorization is not checked here: callers run `authorizeApiRoute` (REST) or the same rule via the MCP executor.
  */
-import { listProjectMembersUseCase } from "@projectflare/core/application/usecases/manage-members";
+import { currentProjectMemberIdsUseCase } from "@projectflare/core/application/usecases/manage-members";
 import { notifyProjectUseCase } from "@projectflare/core/application/usecases/manage-notifications";
 import { getProjectUseCase, listVisibleProjectsUseCase } from "@projectflare/core/application/usecases/manage-projects";
 import {
@@ -41,7 +41,7 @@ import {
   moveWikiPageUseCase,
   updateWikiPageUseCase,
 } from "@projectflare/core/application/usecases/manage-wiki";
-import { parseTaskVersion } from "@projectflare/core/domain/task";
+import { parseTaskVersion, type Task } from "@projectflare/core/domain/task";
 import type { ChangeContext } from "@projectflare/core/domain/task-history";
 import {
   projectExportManifestUseCase,
@@ -150,17 +150,12 @@ export async function getProject(env: Env, access: RequestAccess, projectId: str
 
 /**
  * The project's tasks without their descriptions or links, and by the ids of what they refer to (see
- * presentProjectTasks); getTask has one whole. The members are read to know whose names clients cannot look up.
+ * presentProjectTasks); getTask has one whole. Whether their assignees are members is read for them only, to know
+ * whose names clients cannot look up.
  */
 export async function listTasks(env: Env, projectId: string) {
-  const [list, members] = await Promise.all([
-    listProjectTasksUseCase(projectId, createTaskReadPorts(env)),
-    listProjectMembersUseCase(projectId, createMemberUseCasePorts(env)),
-  ]);
-  return {
-    tasks: presentProjectTasks(list.tasks, new Set(members.map((member) => member.userId))),
-    cursor: list.cursor,
-  };
+  const list = await listProjectTasksUseCase(projectId, createTaskReadPorts(env));
+  return { tasks: await presentTasksOfProject(env, projectId, list.tasks), cursor: list.cursor };
 }
 
 /**
@@ -168,13 +163,16 @@ export async function listTasks(env: Env, projectId: string) {
  * cursor; `{ reset: true }` when the client must read the list whole (see listProjectTaskChangesUseCase).
  */
 export async function listTaskChanges(env: Env, projectId: string, changedSince: string) {
-  const [changes, members] = await Promise.all([
-    listProjectTaskChangesUseCase(projectId, changedSince, createTaskReadPorts(env)),
-    listProjectMembersUseCase(projectId, createMemberUseCasePorts(env)),
-  ]);
+  const changes = await listProjectTaskChangesUseCase(projectId, changedSince, createTaskReadPorts(env));
   if (changes.reset) return { reset: true };
-  const memberIds = new Set(members.map((member) => member.userId));
-  return { reset: false, cursor: changes.cursor, tasks: presentProjectTasks(changes.tasks, memberIds) };
+  return { reset: false, cursor: changes.cursor, tasks: await presentTasksOfProject(env, projectId, changes.tasks) };
+}
+
+/** Tasks as the project's list gives them, with the membership of their assignees (and no one else's) read. */
+async function presentTasksOfProject(env: Env, projectId: string, tasks: Task[]) {
+  const assignees = tasks.flatMap((task) => (task.assigneeUserId ? [task.assigneeUserId] : []));
+  const memberIds = await currentProjectMemberIdsUseCase(projectId, assignees, createMemberUseCasePorts(env));
+  return presentProjectTasks(tasks, memberIds);
 }
 
 export async function getTask(env: Env, taskId: string) {

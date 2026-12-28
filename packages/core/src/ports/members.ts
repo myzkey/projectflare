@@ -117,6 +117,9 @@ export type ProjectAccess = {
 /** Where a user stands in one of several projects asked about at once (listProjectAccess). */
 export type ProjectAccessOf = ProjectAccess & { projectId: string };
 
+/** Where one of several users asked about at once stands in a project (listProjectRolesOf). */
+export type ProjectRolesOf = { userId: string; workspaceRole: WorkspaceRole; projectRole: ProjectRole | null };
+
 export type { ProjectResourceKind };
 
 export type MemberRepository = {
@@ -155,6 +158,11 @@ export type MemberRepository = {
    * first, then by project role and name.
    */
   listProjectMemberships(projectId: string): Promise<ProjectMembership[]>;
+  /**
+   * The roles of those of `userIds` who are in the project's organization (as facts: who they make a member is the
+   * domain's), read for them only; the others are left out, and the order is not defined.
+   */
+  listProjectRolesOf(projectId: string, userIds: readonly string[]): Promise<ProjectRolesOf[]>;
   setProjectRole(projectId: string, userId: string, role: ProjectRole): Promise<void>;
   removeProjectMember(projectId: string, userId: string): Promise<void>;
   listOpenInvitations(workspaceId: string, now: string): Promise<Invitation[]>;
