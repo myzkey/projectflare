@@ -12,7 +12,9 @@ import type { StatusChangeBound, TaskHistoryRepository } from "../packages/core/
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createD1TaskHistoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
+import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { postgresRowsRead, rowCountingD1 } from "./support/reads";
 
 describe.each(testDialects)("what a project's task list costs, on %s", (dialect) => {
   let env: Env;
@@ -162,6 +164,40 @@ describe.each(testDialects)("what a project's task list costs, on %s", (dialect)
     const list = await api("GET", "/api/projects/prj_c/tasks");
     expect(list.status).toBe(200);
     expect(list.body.map((task: any) => task.id)).toEqual(expected.map((row) => row.id));
+    // A project that once had more tasks than the limit (its counter past it) is sorted by the database: alike.
+    await db.exec(`UPDATE projects SET last_task_number = ${maxTasksPerProject + 5} WHERE id = 'prj_c'`);
+    const past = await api("GET", "/api/projects/prj_c/tasks");
+    expect(past.body.map((task: any) => task.id)).toEqual(expected.map((row) => row.id));
+  });
+
+  it("reads a project's tasks once, within the limit and past it", async () => {
+    /** The tasks listed, and the rows read for them (on D1, which does not count them: the rows handed back). */
+    const reads = async () => {
+      if (dialect === "postgres") {
+        await db.exec("ANALYZE tasks");
+        const before = await postgresRowsRead(db);
+        const listed = await createD1TaskRepository(env).listByProjectId("prj_c");
+        return { listed: listed.length, rows: (await postgresRowsRead(db)) - before };
+      }
+      const counter = rowCountingD1((env as any).DB);
+      const listed = await createD1TaskRepository({ ...env, DB: counter.db }).listByProjectId("prj_c");
+      return { listed: listed.length, rows: counter.counts.rows };
+    };
+    // Within the limit: one read, sorted here.
+    await fill(maxTasksPerProject, maxTasksPerProject);
+    const within = await reads();
+    // Past it (a project from before the limit): one read, sorted by the database; nothing read unsorted first.
+    await db.exec(`
+      INSERT INTO tasks (id, project_id, title, status, number) VALUES ('tsk_over', 'prj_c', 'Over', 'todo', ${maxTasksPerProject + 1});
+      UPDATE projects SET last_task_number = ${maxTasksPerProject + 1} WHERE id = 'prj_c';
+    `);
+    const past = await reads();
+    console.info(
+      `listing ${maxTasksPerProject} / ${maxTasksPerProject + 1} tasks on ${dialect}: ${within.rows} / ${past.rows} rows`,
+    );
+    expect([within.listed, past.listed]).toEqual([maxTasksPerProject, maxTasksPerProject]);
+    expect(within.rows).toBeLessThan(maxTasksPerProject * 1.2);
+    expect(past.rows).toBeLessThan(maxTasksPerProject * 1.2);
   });
 
   it("reads the newest or the oldest status changes, at most as many as asked, oldest first", async () => {

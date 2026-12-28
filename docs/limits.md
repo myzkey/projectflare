@@ -199,7 +199,12 @@ make it run out of the Worker's memory:
   limit, or a restored backup) lists the first 10,000, and its subtask checks see only those. The Worker sorts the
   list (`compareTasksInBoardOrder` in `core/domain/task-query.ts`, the same order as the database's): an ORDER BY on
   the status place and the due date, which no index serves, sorted every row in a temporary B-tree. Only a project
-  over the limit is sorted by the database, which decides which 10,000 are listed.
+  whose task counter (`last_task_number`) is past the limit is sorted by the database, which then decides which
+  10,000 are listed: one that holds more, and one that once had more numbers given out than the limit but fewer
+  tasks now (listed whole, in the same order). Which path is taken is read from the counter in the same query, so the
+  tasks are read once either way (until this version a project over the limit read up to 10,001 tasks unsorted, then
+  again sorted: about 40% more rows). `compareTasksInBoardOrder` compares each key once and returns as soon as one
+  decides: sorting 10,000 tasks takes about 5 ms, a fifth of what it did.
   The board shows 50 cards a column at first ("show more" adds 50) and the Gantt chart draws only the rows in view,
   so both stay responsive at the limit (docs/design.md, "Responsive").
 
@@ -220,7 +225,9 @@ listed, as before. At 10,000 tasks (8,000 long finished, 1,000 open with a due d
 database hands back went from 10,002 (7.4 MB, every column of every task) to 1,047 (0.2 MB); the page's answer from
 162 KB to 8 KB (`test/report-dependency-reads.test.ts`). The query still walks the project's task rows by
 `project_id` to pick them (no join for the others); reading only the picked ones would need indexes on the creation
-time and the due date and a UNION of the three kinds.
+time and the due date and a UNION of the three kinds. They come in no particular order, so core sorts them in the
+board's order (`compareTasksInBoardOrder`) before working the report out: the report's own orders (by creation, due
+date) keep it for ties, as they did with the list.
 
 **Dependencies.** `GET /api/projects/:projectId/dependencies` gives each dependency with both tasks' titles and when it
 was made (REST and MCP, as before). The app sends `?fields=edges` and gets only the two task ids
