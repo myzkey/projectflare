@@ -9,6 +9,7 @@ apps/
   web/                             # Vite + React admin client
 packages/
   admin/                           # shared admin API client, UI types, locale catalogs
+  cli/                             # the projectflare command-line client (Node.js), docs/cli.md
   core/                            # domain, application use cases, ports
   cloudflare/                      # Worker entrypoint, D1/R2/Queue adapters, HTTP presentation
   plugin-api/                      # definePlugin API and plugin author surface
@@ -26,6 +27,7 @@ packages/cloudflare -> packages/plugins
 packages/core/application -> packages/core/domain
 packages/core/application -> packages/core/ports
 packages/cloudflare/infrastructure -> packages/core/ports
+packages/cli -> /api/cli/*          # an external client: imports no other package, none imports it
 ```
 
 Domain and application code must not depend on `Request`, `Response`, D1, R2, Queues, Wrangler, or Cloudflare-specific bindings.

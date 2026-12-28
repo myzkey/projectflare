@@ -6,7 +6,7 @@ This document collects contributor-facing setup, local development, quality chec
 
 - Node.js 26 (LTS), managed with asdf. The exact version is in `.tool-versions`.
 - pnpm, pinned by `packageManager` in `package.json`; pnpm (or Corepack) switches to that version by itself.
-- TypeScript 7 (the native compiler). `pnpm typecheck` checks the app code without Node types (`tsconfig.json`), then tests, scripts and config files with them (`tsconfig.node.json`), so Node-only APIs cannot slip into the Worker or the browser code.
+- TypeScript 7 (the native compiler). `pnpm typecheck` checks the app code without Node types (`tsconfig.json`), then tests, scripts and config files with them (`tsconfig.node.json`), so Node-only APIs cannot slip into the Worker or the browser code, then the command-line client with Node types only (`packages/cli/tsconfig.json`).
 - Wrangler is used for local Worker development, D1 migrations, and deployment.
 
 ## Local Setup
@@ -86,6 +86,7 @@ pnpm knip         # new unused files, exports, types and dependencies
 pnpm knip:report  # all current candidates without suppressions
 pnpm test
 pnpm test:e2e
+pnpm build:cli    # the command-line client, packages/cli/dist/projectflare.js (docs/cli.md)
 ```
 
 Linting uses [oxlint](https://oxc.rs/docs/guide/usage/linter) (`.oxlintrc.json`) and formatting uses [oxfmt](https://oxc.rs/docs/guide/usage/formatter) (`.oxfmtrc.json`). To silence a rule on one line, write `// oxlint-disable-next-line <rule>` with a comment saying why.
@@ -270,6 +271,7 @@ test: cover github webhook processing
 - Worker entrypoint and HTTP routing live under `packages/cloudflare`.
 - Core use cases and ports are kept separate from Cloudflare adapters where practical.
 - The React admin UI lives under `apps/web`.
+- The command-line client lives under `packages/cli` ([cli.md](./cli.md)).
 - D1 schema changes live under `migrations`.
 
 See [Architecture](./architecture.md) for the current clean architecture direction.

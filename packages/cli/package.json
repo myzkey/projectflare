@@ -1,0 +1,17 @@
+{
+  "name": "@projectflare/cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The ProjectFlare command-line client.",
+  "license": "Apache-2.0",
+  "bin": {
+    "projectflare": "./dist/projectflare.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

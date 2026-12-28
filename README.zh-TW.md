@@ -74,6 +74,7 @@ ProjectFlare 並不打算一次取代 Jira、Linear、Notion、Redmine 或 OpenP
 - [架構](./docs/architecture.md)
 - [設計系統](./docs/design.md)
 - [Remote MCP](./docs/mcp.md)
+- [命令列用戶端](./docs/cli.md)
 
 ## GitHub 同步
 

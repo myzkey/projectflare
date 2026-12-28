@@ -333,6 +333,8 @@ importers:
 
   packages/admin: {}
 
+  packages/cli: {}
+
   packages/cloudflare:
     dependencies:
       '@projectflare/core':

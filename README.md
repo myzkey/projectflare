@@ -82,6 +82,7 @@ ProjectFlare is not trying to replace Jira, Linear, Notion, Redmine, or OpenProj
 - [Architecture](./docs/architecture.md)
 - [Design system](./docs/design.md)
 - [Remote MCP](./docs/mcp.md)
+- [Command-line client](./docs/cli.md)
 - [Licensing](./docs/licensing.md) and [releases](./docs/releases.md)
 
 ## GitHub Sync
