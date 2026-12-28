@@ -30,7 +30,7 @@ import type { TaskHistoryRepository } from "@projectflare/core/ports/task-histor
 import type { WebhookEventRepository } from "@projectflare/core/ports/webhook-events";
 import { type Env, isDevelopmentMode } from "./cloudflare/env";
 import { newUserId } from "./cloudflare/ids";
-import { createPluginRuntime as createBuiltInPluginRuntime } from "./cloudflare/plugins/builtin";
+import { createPluginCatalog, createPluginRuntime as createBuiltInPluginRuntime } from "./cloudflare/plugins/builtin";
 import { createSystemUpdatePorts as createSqlSystemUpdatePorts } from "./cloudflare/system-update/system-update-ports";
 import { hasDatabase } from "./database/database";
 import { findLearnedAccessConfig as findSqlLearnedAccessConfig } from "./database/repositories/access-settings-repository";
@@ -405,6 +405,15 @@ export const createPluginRepository = (env: Env) =>
 /** The built-in plugins' runtime; the demo keeps no hook events or plugin storage. */
 export const createPluginRuntime = (env: Env) =>
   pick(env, createBuiltInPluginRuntime, () => ({ ...createBuiltInPluginRuntime(env), dispatchHook: async () => {} }));
+
+/** The plugin use cases' ports: the built-in catalog, the installed plugins and their runtime. */
+export function createPluginPorts(env: Env) {
+  return {
+    catalog: createPluginCatalog(),
+    plugins: createPluginRepository(env),
+    runtime: createPluginRuntime(env),
+  };
+}
 
 // ---- Webhooks and GitHub -----------------------------------------------------------------------
 

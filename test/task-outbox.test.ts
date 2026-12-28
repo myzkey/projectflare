@@ -161,6 +161,21 @@ describe.each(testDialects)("the outbox of task changes on %s", (dialect) => {
     expect(await priorityChanges()).toBe(1);
   });
 
+  it("marks a row of another type done, and gives back one whose payload cannot be read", async () => {
+    const now = new Date().toISOString();
+    await db.exec(`
+    INSERT INTO outbox_messages (id, type, payload_json, created_at, available_at) VALUES
+      ('obx_other', 'other.kind', '{}', '${now}', '${now}'),
+      ('obx_bad', 'task.changed', 'not json', '${now}', '${now}');
+  `);
+    await processOutbox(env, "obx_other");
+    await expect(processOutbox(env, "obx_bad")).rejects.toThrow("obx_bad payload unreadable");
+    const rows = Object.fromEntries((await outbox()).map((row) => [row.id, row]));
+    expect(rows.obx_other.processed_at).toBeTruthy();
+    expect(rows.obx_bad).toMatchObject({ processed_at: null, lease_until: null });
+    expect(rows.obx_bad.last_error).toContain("unreadable");
+  });
+
   it("deletes the rows done more than a week ago", async () => {
     await api("PATCH", "/api/tasks/tsk_o", { status: "doing" });
     const rows = await outbox();

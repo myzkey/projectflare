@@ -266,8 +266,10 @@ packages/cloudflare/src/presentation/mcp/mcp-executor.ts     (MCP)
 packages/core/src/application/usecases/task-follow-ups.ts    (notification, inbox, plugin hook, automations)
   -> packages/core/src/application/usecases/run-automations.ts
     -> packages/core/src/application/usecases/task-flow.ts   (an action changes the task as people do)
-packages/core/src/ports/task-flow.ts
-  <- packages/cloudflare/src/presentation/automation/task-flow.ts (builds every port; delivers the outbox)
+packages/core/src/application/usecases/deliver-outbox.ts    (send on, do once, retry, redeliver the outbox)
+  -> packages/core/src/application/usecases/task-follow-ups.ts
+packages/core/src/ports/task-flow.ts, packages/core/src/ports/outbox.ts
+  <- packages/cloudflare/src/presentation/automation/task-flow.ts (builds every port; queue or inline)
 ```
 
 - The flows decide the order of the side effects; the ways in only read their input. A new way in (a queue
@@ -696,6 +698,7 @@ The columns follow `connector_event_receipts` and `connector_links` in the imple
 The work that follows a saved task change (automations, the new assignee's inbox, the `task:created` plugin hook and the "Task created" notification) is written as a row of `outbox_messages` in the same batch as the change and its history. So a change that was not saved leaves no row, and a saved change's work is not lost when sending it fails. The row is named after the change's first event (`obx_<event id>`) and holds its events; `task_events` itself keeps no delivery state.
 
 - After the batch, the row is sent to the queue as `{ type: "outbox.dispatch", id }` (only the id: a queue message holds at most 128 KB) and `dispatched_at` is set. A bulk change and a CSV import send their rows together (`TaskFollowUps.requestAll`: one `sendBatch` per 100 rows, marked sent with one update; when the batch fails every row of it is kept for the cron). Without a queue, its work is done at once (one row after another). Either way a failure is logged and the API answers with the saved change; the row gets `attempts`, `last_error` and a later `available_at` (1 minute, doubling, at most a day).
+- How a row is sent, done, given back and sent again is decided in core (`usecases/deliver-outbox.ts`, through the `OutboxRepository` and `OutboxDispatch` ports of `ports/outbox.ts`), and its timing too (`domain/outbox.ts`: the lease, the backoff, how long a done row is kept); the SQL adapter only stores. A row of a type this version does no work for is marked done; one whose payload cannot be read is given back and tried again.
 - The hourly cron sends again the rows that are due and not sent, up to 100 a run, and deletes rows done more than 7 days ago. The cron's interval is unchanged, so `wrangler.toml` is too: a queue that fails to accept a message is rare, and its work waits at most an hour.
 - Delivery is at least once. The consumer takes the row with a lease and sets `processed_at` when its work is done, so a second message for it (sent again before its sending was recorded) does nothing. Within the work, the notifications carry ids from the row and automations are kept once per trigger by their runs (see Automation Runs). Only a plugin hook can run again, when an automation after it failed and the row is tried again.
 - Whether any rule is on is decided when the row is handled, not when the change is written.

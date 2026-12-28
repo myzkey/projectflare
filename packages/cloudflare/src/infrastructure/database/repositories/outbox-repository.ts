@@ -1,16 +1,9 @@
+import { outboxBackoffMs, outboxLeaseMs } from "@projectflare/core/domain/outbox";
 import type { TaskEvent } from "@projectflare/core/domain/task-history";
+import type { OutboxEntry, OutboxRepository } from "@projectflare/core/ports/outbox";
 import { database, type SqlDatabase, sqlList, sqlRowChunks } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { taskChangedPayloadToJson } from "../../task-event-json";
-
-export type OutboxRow = {
-  id: string;
-  type: string;
-  payload_json: string;
-  attempts: number;
-  dispatched_at: string | null;
-  processed_at: string | null;
-};
+import { readTaskChangedPayload, taskChangedPayloadToJson } from "../../task-event-json";
 
 /** One row per change: named after its first event, so the change's code can find it after the batch. */
 const taskOutboxId = (events: TaskEvent[]) => (events.length ? `obx_${events[0].id}` : null);
@@ -42,24 +35,34 @@ export function insertTaskOutboxes(db: SqlDatabase["db"], changes: TaskEvent[][]
   return sqlRowChunks(rows).map((chunk) => db.insertInto("outbox_messages").values(chunk));
 }
 
-/** How long a worker holds a row it is working on before another may take it. */
-const outboxLeaseMs = 15 * 60 * 1000;
-
-/** The wait before a row that could not be sent or handled is tried again: longer with each attempt, at most a day. */
-const outboxBackoffMs = (attempts: number) => Math.min(60_000 * 2 ** Math.max(attempts - 1, 0), 86_400_000);
+/** A row's work: a `task.changed` row's payload read back, null for any other type. */
+function outboxWork(type: string, payloadJson: string): OutboxEntry["work"] {
+  if (type !== "task.changed") return null;
+  try {
+    return { type, ...readTaskChangedPayload(payloadJson) };
+  } catch {
+    return "unreadable";
+  }
+}
 
 export function createOutboxRepository(env: Env) {
   const db = () => database(env).db;
   return {
     /** The id of the row a saved change's events were recorded under (`taskOutboxId`), or null for no events. */
     idOf: taskOutboxId,
-    async find(id: string): Promise<OutboxRow | null> {
+    async find(id: string): Promise<OutboxEntry | null> {
       const row = await db()
         .selectFrom("outbox_messages")
-        .select(["id", "type", "payload_json", "attempts", "dispatched_at", "processed_at"])
+        .select(["id", "type", "payload_json", "attempts", "processed_at"])
         .where("id", "=", id)
         .executeTakeFirst();
-      return row ? { ...row, attempts: Number(row.attempts) } : null;
+      if (!row) return null;
+      return {
+        id: row.id,
+        attempts: Number(row.attempts),
+        processedAt: row.processed_at,
+        work: outboxWork(row.type, row.payload_json),
+      };
     },
     async markDispatched(id: string, now = new Date()) {
       await db()
@@ -82,8 +85,8 @@ export function createOutboxRepository(env: Env) {
     },
     /** Could not be sent or handled: tried again by the cron after a wait. */
     async markAttemptFailed(id: string, error: string, now = new Date()) {
-      const row = await this.find(id);
-      const attempts = (row?.attempts ?? 0) + 1;
+      const row = await db().selectFrom("outbox_messages").select("attempts").where("id", "=", id).executeTakeFirst();
+      const attempts = Number(row?.attempts ?? 0) + 1;
       await db()
         .updateTable("outbox_messages")
         .set({
@@ -140,5 +143,5 @@ export function createOutboxRepository(env: Env) {
     async deleteProcessedBefore(before: Date) {
       await db().deleteFrom("outbox_messages").where("processed_at", "<", before.toISOString()).execute();
     },
-  };
+  } satisfies OutboxRepository & { idOf: typeof taskOutboxId };
 }

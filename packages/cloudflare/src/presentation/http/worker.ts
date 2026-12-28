@@ -109,6 +109,7 @@ import {
   createGitHubWebhookSecretPorts,
   createGitHubWebhookTargetRepository,
   createNotificationUseCasePorts,
+  createPluginPorts,
   createProjectReadPorts,
   createProjectUseCasePorts,
   createQueueFailureRepository,
@@ -141,7 +142,6 @@ import {
 import { callerAddress, limitRate, refuseCrossSite, requireContentType, requireStored } from "./request-guards";
 import type { RouteHandler, RouteHandlers } from "./api-route";
 import {
-  createPluginPorts,
   createTask,
   createTaskFrom,
   createTaskComment,
