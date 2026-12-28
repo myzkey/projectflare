@@ -57,7 +57,7 @@ jobs:
         with:
           node-version-file: package.json
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run test/cli-conventions.test.ts test/cli-package.test.ts
+      - run: pnpm exec vitest run test/cli-conventions.test.ts test/cli-profiles.test.ts test/cli-package.test.ts
       - run: pnpm build:cli
       # packages/cli/package.json engines.node: the bundle needs nothing installed, so this Node.js runs it alone.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4

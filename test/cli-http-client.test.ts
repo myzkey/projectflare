@@ -303,6 +303,16 @@ describe("cli http client (mock server)", () => {
     const ports: CliPorts = {
       io: { stdout: (t) => out.push(t), stderr: (t) => err.push(t), stdinIsTTY: false, stdoutIsTTY: false },
       runtime: { cliVersion: "1.0.0", nodeVersion: "v26", platform: "linux", arch: "x64", env: {} },
+      // The client here gets its connection directly; profiles and credentials are test/cli-profiles.test.ts's.
+      input: { readStdin: async () => "", prompt: async () => "" },
+      config: {
+        userConfigPath: "/nonexistent/config.json",
+        readUserConfig: async () => undefined,
+        writeUserConfig: async () => {},
+        readRepoConfig: async () => undefined,
+        writeRepoConfig: async () => "/nonexistent/.projectflare.json",
+      },
+      secrets: { system: async () => undefined, of: () => ({}) as never },
     };
     const code = await run(["debug", "projects", "--json"], { ports, signal: never, commands: [projects] });
     expect(code).toBe(4);

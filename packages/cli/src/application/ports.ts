@@ -1,6 +1,7 @@
 /**
  * What the CLI needs from the machine it runs on. Commands and use cases see only these, so they can be tested without a
- * process, and the Node.js adapters (`adapters/`) stay the only code that touches `process` and the network.
+ * process, and the Node.js adapters (`adapters/`) stay the only code that touches `process`, files, other programs and
+ * the network.
  */
 export interface Io {
   /** Results: the text a person or a script asked for, or the JSON document with `--json`. */
@@ -20,24 +21,90 @@ export interface Runtime {
   readonly env: Readonly<Record<string, string | undefined>>;
 }
 
+/** What a person types, for commands that read a secret or prompt (only when the context is `interactive`). */
+export interface Input {
+  /** All of stdin, as text (`login --token-stdin`). */
+  readStdin(signal: AbortSignal): Promise<string>;
+  /** Asks one question on stderr and reads one line from the terminal; `hidden` does not echo what is typed. */
+  prompt(question: string, options: { hidden: boolean; signal: AbortSignal }): Promise<string>;
+}
+
+/**
+ * The CLI's own files (docs/cli.md#profiles): the user's configuration (`config.json` in the user configuration
+ * directory) and the repository's non-secret `.projectflare.json`. Texts are returned raw; the application parses and
+ * validates them (`application/config.ts`).
+ */
+export interface ConfigFiles {
+  /** Where the user's configuration lives, shown by `status` and in errors. */
+  readonly userConfigPath: string;
+  readUserConfig(): Promise<string | undefined>;
+  /** Written atomically, readable by the user only (0600, directory 0700). */
+  writeUserConfig(text: string): Promise<void>;
+  /** The nearest `.projectflare.json` from the working directory up to the repository root (the directory with `.git`). */
+  readRepoConfig(): Promise<{ path: string; text: string } | undefined>;
+  /** Writes `.projectflare.json` in the working directory; returns its path. */
+  writeRepoConfig(text: string, options: { overwrite: boolean }): Promise<string>;
+}
+
+/** Where a token is kept: the macOS Keychain, the Secret Service through libsecret, or a 0600 file (opt-in). */
+export type StorageKind = "keychain" | "libsecret" | "file";
+
+/** One credential store. `account` names the credential: the profile and the origin it is bound to. */
+export interface SecretStore {
+  readonly kind: StorageKind;
+  get(account: string, signal: AbortSignal): Promise<string | undefined>;
+  /** Stores or replaces the secret. The secret is handed to the store on stdin or in a file, never on a command line. */
+  set(account: string, secret: string, signal: AbortSignal): Promise<void>;
+  /** True when something was removed. */
+  delete(account: string, signal: AbortSignal): Promise<boolean>;
+}
+
+export interface SecretStores {
+  /** The operating system's store of this machine, or undefined when there is none (Windows, Linux without secret-tool). */
+  system(signal: AbortSignal): Promise<SecretStore | undefined>;
+  /** A store by kind, to read or delete a credential where a profile says it is. */
+  of(kind: StorageKind): SecretStore;
+}
+
 export interface CliPorts {
   readonly io: Io;
   readonly runtime: Runtime;
+  readonly input: Input;
+  readonly config: ConfigFiles;
+  readonly secrets: SecretStores;
 }
 
-/** Where the CLI talks to and with which API token: the profile or the environment chosen for this run (#220). */
+/**
+ * Where the CLI talks to and with which API token: the profile or the environment chosen for this run
+ * (`resolveConnection` of `application/connection.ts`, docs/cli.md#precedence).
+ *
+ * `origin` is the normalized origin the token was saved for (`https://host[:port]`, no path, no trailing slash): the
+ * token is sent to it only, as `Authorization: Bearer`, and a redirect to any other origin is refused.
+ */
 export interface Connection {
   /** The instance's origin, `https://pm.example.com`. Requests go to `<origin>/api/cli/...`. */
   readonly origin: string;
   /** The API token (`pft_...`), sent only as `Authorization: Bearer` to that origin. Never printed. */
   readonly token: string;
-  /** The project commands use when none is given. */
+  /** The project commands use when none is given: `--project`, `.projectflare.json` or the profile's. */
   readonly projectId?: string;
+  /** The profile's name; undefined when only environment variables were used. */
+  readonly profile?: string;
+}
+
+/** What a command passes to `resolveConnection`: its `--profile` and `--project`, and its signal. */
+export interface ConnectionRequest {
+  /** `--profile`; wins over PROJECTFLARE_PROFILE, the repository file and the default profile. */
+  profile?: string;
+  /** `--project`; wins over the repository file and the profile. */
+  project?: string;
+  signal: AbortSignal;
 }
 
 /**
  * Resolves the connection when a command first needs the server, so commands that do not (help, version) never fail
- * on a missing profile. Fails with a configuration error (exit 3) when there is none. Built by #220.
+ * on a missing profile. A command binds its request: `() => resolveConnection(ports, { profile, project, signal })`.
+ * Fails with exit 3 (configuration) or 4 (no usable credential) without contacting the server.
  */
 export type ResolveConnection = () => Promise<Connection>;
 
