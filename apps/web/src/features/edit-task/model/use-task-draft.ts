@@ -1,10 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { createDraftStorage, type Draft, discardDraft, loadDraft, writeEmergencyDraft } from "@/shared/lib";
+import { type Draft, useDraft } from "@/shared/lib";
 import type { TaskFormValues } from "./initial-values";
-
-const autosaveDelayMs = 600;
-let sharedDrafts: ReturnType<typeof createDraftStorage> | null = null;
-const drafts = () => (sharedDrafts ??= createDraftStorage());
 
 /** The fields a draft keeps besides the title and the description: everything the form sends. */
 const fieldNames = [
@@ -111,82 +106,27 @@ export function useTaskDraft(options: {
   read(): TaskFormValues | null;
 }) {
   const { key, initial, updatedAt, ready } = options;
-  const [recovery, setRecovery] = useState<{ draft: Draft; conflict: boolean } | null>(null);
-  const dirty = useRef(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const read = useRef(options.read);
-  useEffect(() => {
-    read.current = options.read;
-  });
   const initialJson = JSON.stringify(initial);
-
-  useEffect(() => {
-    if (!ready) return;
-    let cancelled = false;
-    void loadDraft(drafts(), key).then((draft) => {
-      if (cancelled) return;
-      const state = taskDraftRecovery(draft, JSON.parse(initialJson) as TaskFormValues, updatedAt);
-      if (state === "discard") void discardDraft(drafts(), key);
-      if (draft && (state === "offer" || state === "conflict")) setRecovery({ draft, conflict: state === "conflict" });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [key, ready, initialJson, updatedAt]);
-
-  const current = () => {
-    const values = read.current();
-    return values ? taskDraftOf(key, values, updatedAt) : null;
-  };
-
-  useEffect(() => {
-    const flush = () => {
-      const draft = dirty.current ? current() : null;
-      if (draft) writeEmergencyDraft(draft);
-    };
-    const onVisibility = () => document.visibilityState === "hidden" && flush();
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  });
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
+  const initialValues = () => JSON.parse(initialJson) as TaskFormValues;
+  const draft = useDraft({
+    key,
+    ready,
+    startsWith: `${initialJson}\n${updatedAt ?? ""}`,
+    recover: (found) => taskDraftRecovery(found, initialValues(), updatedAt),
+    read() {
+      const values = options.read();
+      return values ? taskDraftOf(key, values, updatedAt) : null;
     },
-    [],
-  );
+  });
 
   return {
-    recovery,
-    /** After each change: saves the draft a moment later. */
-    changed() {
-      dirty.current = true;
-      if (timer.current) clearTimeout(timer.current);
-      timer.current = setTimeout(() => {
-        const draft = current();
-        if (draft)
-          void drafts()
-            .put(draft)
-            .catch(() => undefined);
-      }, autosaveDelayMs);
-    },
+    recovery: draft.recovery,
+    changed: draft.changed,
     /** The draft's values, to load into the form; it stays saved until the form is saved or cancelled. */
     restore(): TaskFormValues | null {
-      if (!recovery) return null;
-      const values = valuesOfTaskDraft(recovery.draft, JSON.parse(initialJson) as TaskFormValues);
-      dirty.current = true;
-      setRecovery(null);
-      return values;
+      const restored = draft.restore();
+      return restored ? valuesOfTaskDraft(restored, initialValues()) : null;
     },
-    /** Saved or cancelled: the draft goes. */
-    clear() {
-      dirty.current = false;
-      if (timer.current) clearTimeout(timer.current);
-      setRecovery(null);
-      void discardDraft(drafts(), key);
-    },
+    clear: draft.clear,
   };
 }

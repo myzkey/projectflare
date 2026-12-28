@@ -20,31 +20,25 @@ import {
 } from "@projectflare/ui";
 import { Eye, ImagePlus } from "lucide-react";
 import { useQueryState } from "nuqs";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments, useUploadAttachments } from "@/entities/attachment";
 import { stripLeadingTitle, useSaveWikiPage, wikiNs } from "@/entities/wiki-page";
 import { ApiError, type WikiPage } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import {
-  createDraftStorage,
   type DiffLine,
   type Draft,
   diffLines,
-  discardDraft,
   draftRecovery,
   formatTime,
-  loadDraft,
   notify,
   localDayKey,
-  writeEmergencyDraft,
+  useDraft,
 } from "@/shared/lib";
 import { wikiTemplatesNs } from "../i18n";
 import { isWikiTemplateId, type WikiTemplateId, wikiTemplateIds } from "../model/wiki-templates";
 
 const editorName = "body_markdown";
-const autosaveDelayMs = 600;
-let sharedDrafts: ReturnType<typeof createDraftStorage> | null = null;
-const drafts = () => (sharedDrafts ??= createDraftStorage());
 
 type Conflict = { currentRevision: number; title: string; markdown: string; lines: DiffLine[] };
 
@@ -101,8 +95,6 @@ export function WikiPageForm(props: {
   const [editorKey, setEditorKey] = useState(0);
   const markdown = useRef(startTemplate?.markdown ?? pageMarkdown);
   const baseRevision = useRef<number | null>(page?.revision ?? null);
-  const dirty = useRef(false);
-  const [recovery, setRecovery] = useState<{ draft: Draft; conflict: boolean } | null>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
   const [draftSaved, setDraftSaved] = useState(false);
   // The Markdown shown while previewing; null while editing.
@@ -112,53 +104,21 @@ export function WikiPageForm(props: {
   const currentDraft = () =>
     draftOf(draftKey, { title: titleRef.current, markdown: markdown.current, baseRevision: baseRevision.current });
 
-  // Offer back a draft left by a reload or a crash; drop drafts the server already has.
-  useEffect(() => {
-    let cancelled = false;
-    void loadDraft(drafts(), draftKey).then((draft) => {
-      if (cancelled || !draft) return;
-      const state = draftRecovery(draft, {
-        title: page?.title ?? "",
-        markdown: pageMarkdown,
-        revision: page?.revision ?? null,
-      });
-      if (state === "discard") void discardDraft(drafts(), draftKey);
-      if (state === "offer" || state === "conflict") setRecovery({ draft, conflict: state === "conflict" });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [draftKey, page?.title, pageMarkdown, page?.revision]);
-
-  // Autosave to IndexedDB while typing; a synchronous copy when the page is hidden or unloaded.
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Offer back a draft left by a reload or a crash (drafts the server already has go); autosave while typing.
+  const onServer = { title: page?.title ?? "", markdown: pageMarkdown, revision: page?.revision ?? null };
+  const draft = useDraft({
+    key: draftKey,
+    startsWith: JSON.stringify(onServer),
+    recover: (found) => draftRecovery(found, onServer),
+    read: currentDraft,
+    onSaved: () => setDraftSaved(true),
+  });
+  const { recovery } = draft;
   const changed = () => {
-    dirty.current = true;
     if (!page) setTyped(true);
     setDraftSaved(false);
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(
-      () =>
-        void drafts()
-          .put(currentDraft())
-          .then(() => setDraftSaved(true))
-          .catch(() => undefined),
-      autosaveDelayMs,
-    );
+    draft.changed();
   };
-  useEffect(() => {
-    const flush = () => {
-      if (dirty.current) writeEmergencyDraft(currentDraft());
-    };
-    const onVisibility = () => document.visibilityState === "hidden" && flush();
-    window.addEventListener("pagehide", flush);
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      window.removeEventListener("pagehide", flush);
-      document.removeEventListener("visibilitychange", onVisibility);
-      if (timer.current) clearTimeout(timer.current);
-    };
-  });
 
   const loadIntoEditor = (next: { title: string; markdown: string; revision: number | null }) => {
     setTitle(next.title);
@@ -199,15 +159,13 @@ export function WikiPageForm(props: {
             { pageId: page?.id ?? null, body },
             {
               onSuccess: (saved) => {
-                dirty.current = false;
-                if (timer.current) clearTimeout(timer.current);
-                void discardDraft(drafts(), draftKey);
+                draft.clear();
                 props.onSaved(saved);
               },
               onError: (error) => {
                 if (error instanceof ApiError && error.code === "wiki_revision_conflict") {
                   // Keep the edit safe before anything else.
-                  void drafts().put(currentDraft());
+                  void draft.save().catch(() => undefined);
                   const current = (error.details.current ?? {}) as { title?: string; body_markdown?: string };
                   const currentMarkdown = stripLeadingTitle(current.body_markdown ?? "", current.title ?? "");
                   setConflict({
@@ -293,26 +251,19 @@ export function WikiPageForm(props: {
                         size="sm"
                         variant="secondary"
                         onClick={() => {
+                          const restored = draft.restore();
+                          if (!restored) return;
                           // Keep the draft's base revision: saving a stale draft then shows the differences.
                           loadIntoEditor({
-                            title: recovery.draft.title,
-                            markdown: recovery.draft.markdown,
-                            revision: recovery.draft.baseRevision,
+                            title: restored.title,
+                            markdown: restored.markdown,
+                            revision: restored.baseRevision,
                           });
-                          dirty.current = true;
-                          setRecovery(null);
                         }}
                       >
                         {t("restoreDraft")}
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          void discardDraft(drafts(), draftKey);
-                          setRecovery(null);
-                        }}
-                      >
+                      <Button size="sm" variant="ghost" onClick={draft.dismiss}>
                         {t("discardDraft")}
                       </Button>
                     </>
@@ -412,8 +363,7 @@ export function WikiPageForm(props: {
                   markdown: conflict.markdown,
                   revision: conflict.currentRevision,
                 });
-                dirty.current = false;
-                void discardDraft(drafts(), draftKey);
+                draft.clear();
                 setConflict(null);
               }}
             >
