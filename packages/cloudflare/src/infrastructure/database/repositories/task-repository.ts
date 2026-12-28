@@ -2,7 +2,15 @@ import type { TaskEvent } from "@projectflare/core/domain/task-history";
 import type { Task } from "@projectflare/core/domain/task";
 import type { BulkTaskRepository, TaskRepository, TaskUseCasePorts } from "@projectflare/core/ports/tasks";
 import { type Insertable, sql as sqlQuery } from "kysely";
-import { type Database, database, sqlList, sqlRowChunks, type SqlDatabase } from "../database";
+import {
+  type Database,
+  database,
+  sqlIn,
+  sqlList,
+  sqlRowChunks,
+  type SqlDatabase,
+  taskProjectIdUnindexed,
+} from "../database";
 import type { Env } from "../../cloudflare/env";
 import { insertTaskOutbox, insertTaskOutboxes } from "./outbox-repository";
 import { compareTasksInBoardOrder, taskSortDefaults } from "@projectflare/core/domain/task-query";
@@ -160,7 +168,9 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
     },
     search: async (projectId, search) => {
       // Matched on the whole description, returned without it (as the list): MCP `tasks.get` reads one whole.
-      let query = withExcerpts().where("t.project_id", "=", projectId);
+      // An assignee's tasks are found from tasks_assignee_idx, not by reading the project's (taskProjectIdUnindexed).
+      const project = search.assigneeUserId ? taskProjectIdUnindexed(sql().dialect) : sqlQuery.ref("t.project_id");
+      let query = withExcerpts().where(project, "=", projectId);
       if (search.query) {
         const pattern = containsPattern(search.query);
         query = query.where(
@@ -364,7 +374,7 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
       // task of the project at each step: there the comparison is kept out of the indexes' reach (unary +). On
       // PostgreSQL the ids are an array, whose length the planner knows (it takes a JSON list for 100 rows and then
       // hashes the whole project's tasks at each step).
-      const project = dialect === "postgres" ? sqlQuery`t.project_id` : sqlQuery`+t.project_id`;
+      const project = taskProjectIdUnindexed(dialect);
       const ids = (list: string[]) =>
         dialect === "postgres" ? sqlQuery`(SELECT unnest(CAST(${list} AS text[])))` : sqlList(dialect, list);
       const { rows } = await sqlQuery<{ id: string; project_id: string; parent_task_id: string | null }>`
@@ -390,12 +400,14 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
       return rows.map((row) => ({ id: row.id, projectId: row.project_id, parentTaskId: row.parent_task_id }));
     },
     listAround: async (projectId, { ids, childrenOf }) => {
-      // Each side from an index: the primary key for the ids, tasks_parent_task_id_idx for the children.
+      // Each side from an index: the primary key for the ids, tasks_parent_task_id_idx for the children (the
+      // project checked on the rows found, taskProjectIdUnindexed; on PostgreSQL the ids are an array, sqlIn).
+      const { dialect } = sql();
       const rows = (await withoutDescriptions()
-        .where("t.project_id", "=", projectId)
+        .where(taskProjectIdUnindexed(dialect), "=", projectId)
         .where((eb) =>
           ids.length
-            ? eb.or([eb("t.id", "in", sqlList(sql().dialect, ids)), eb("t.parent_task_id", "=", childrenOf)])
+            ? eb.or([sqlIn(dialect, "t.id", ids), eb("t.parent_task_id", "=", childrenOf)])
             : eb("t.parent_task_id", "=", childrenOf),
         )
         .execute()) as TaskRow[];

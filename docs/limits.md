@@ -197,7 +197,13 @@ make it run out of the Worker's memory:
   and the tasks of its dependencies on either side, each without its description, `externalUrl` or
   `backlogIssueUrl` (as in the list), but with its status, category, milestone and assignee named. The server walks up the tree with `TaskRepository.treeAround` and reads only those rows
   (`listAround`, `listDependenciesAround`; the tasks waiting for one are found from
-  `task_dependencies_depends_on_idx`, `migrations/0044_task_dependency_reverse_index.sql`). A list already in the
+  `task_dependencies_depends_on_idx`, `migrations/0044_task_dependency_reverse_index.sql`): the ids from the primary
+  key and the subtasks from `tasks_parent_task_id_idx`, with the project checked on the rows found. Given
+  `t.project_id = ?` as an indexed condition, SQLite found them from an index on `project_id` alone
+  (`tasks_project_change_seq_idx`), and PostgreSQL, given the ids as a JSON list, read the project's tasks: about
+  10,040 rows read at 10,000 tasks, now about 40 (`test/task-write-reads.test.ts`; the same holds for a member's
+  tasks in MCP search and the member page's open-task counts, from `tasks_assignee_idx`, and for an import's task
+  keys on PostgreSQL). A list already in the
   app's cache (the list or the board was open) is used as before. Without it the page shows no ∧ ∨: J or K reads
   the list first, then opens the next or previous task; the dependency dialog reads it when it opens.
 - **At most 10,000 tasks a project** (`maxTasksPerProject`). Every way of making a task (REST, MCP, generic

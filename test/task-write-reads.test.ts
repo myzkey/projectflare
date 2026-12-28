@@ -6,6 +6,7 @@ import {
   lowerCaseOnlyFrom,
   storedTitleKeys,
 } from "../packages/cloudflare/src/infrastructure/database/repositories/task-import-repository";
+import { createD1MemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
 import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { explainOnD1, postgresRowsRead, recordingD1, rowCountingD1 } from "./support/reads";
@@ -231,6 +232,146 @@ describe.each(testDialects)("writes that check against the project's tasks, on %
     console.info(`a task's relatives among 3,006 tasks on D1: ${counter.counts.rows} rows`);
     expect(counter.counts.rows).toBeLessThan(50);
   });
+
+  /**
+   * b among 3,000 tasks that wait for one another in a chain (so the dependencies' statistics are not those of a few
+   * rows), with c under b, a above it, and b waiting for d and blocking e.
+   */
+  async function fillAroundTheRelatives() {
+    await fill(3000);
+    await db.exec(`
+      INSERT INTO task_dependencies (task_id, depends_on_task_id)
+        SELECT id, 'bulk_' || (number + 1) FROM tasks WHERE project_id = 'prj_w' AND number < 3000;
+      INSERT INTO task_dependencies (task_id, depends_on_task_id) VALUES ('b', 'd'), ('e', 'b');
+    `);
+  }
+  const relativeIds = (body: any) =>
+    Object.fromEntries(
+      ["ancestors", "children", "waitsFor", "blocks"].map((side) => [side, body[side].map((task: any) => task.id)]),
+    );
+  const relativesOfB = { ancestors: ["a"], children: ["c"], waitsFor: ["d"], blocks: ["e"] };
+
+  it.runIf(dialect === "d1")(
+    "reads a task's relatives from the primary key, the parent index and the dependencies' indexes, not its project",
+    async () => {
+      await fillAroundTheRelatives();
+      const recorder = recordingD1((env as any).DB);
+      env = { ...env, DB: recorder.db };
+      const { status, body } = await api("GET", "/api/tasks/b/relatives");
+      expect(status).toBe(200);
+      expect(relativeIds(body)).toEqual(relativesOfB);
+      const around = recorder.statements.find((recorded) => /parent_task_id" = \?\)\s*$/.test(recorded.sql));
+      const dependencies = recorder.statements.filter((recorded) => /from "task_dependencies"/.test(recorded.sql));
+      expect(around).toBeDefined();
+      expect(dependencies).toHaveLength(2);
+      // The subtasks alone (a top-level task with no dependencies names no other ids).
+      const childrenOnly = createD1TaskRepository({ ...env, DB: recorder.db }).listAround("prj_w", {
+        ids: [],
+        childrenOf: "b",
+      });
+      expect((await childrenOnly).map((task) => task.id)).toEqual(["c"]);
+      const children = recorder.statements.at(-1) as never;
+      const explain = () => Promise.all([around, children, ...dependencies].map((s) => explainOnD1(db, s as never)));
+      // Without statistics and with them (ANALYZE): before, the tasks were found from tasks_project_change_seq_idx on
+      // project_id alone, reading every task of the project.
+      const plain = await explain();
+      await db.exec("ANALYZE");
+      const analyzed = await explain();
+      for (const [aroundPlan, childrenPlan, waitsForPlan, blocksPlan] of [plain, analyzed]) {
+        expect(aroundPlan).toMatch(/MULTI-INDEX OR/);
+        expect(aroundPlan).toMatch(/SEARCH t USING INDEX sqlite_autoindex_tasks_1 \(id=\?\)/);
+        expect(aroundPlan).toMatch(/SEARCH t USING INDEX tasks_parent_task_id_idx \(parent_task_id=\?\)/);
+        expect(childrenPlan).toMatch(/^SEARCH t USING INDEX tasks_parent_task_id_idx \(parent_task_id=\?\)$/m);
+        expect(waitsForPlan).toMatch(/SEARCH d USING INDEX sqlite_autoindex_task_dependencies_1 \(task_id=\?\)/);
+        expect(blocksPlan).toMatch(/SEARCH d USING INDEX task_dependencies_depends_on_idx \(depends_on_task_id=\?\)/);
+        for (const plan of [aroundPlan, childrenPlan, waitsForPlan, blocksPlan]) {
+          expect(plan).not.toMatch(/\(project_id=\?\)$/m);
+          expect(plan).not.toMatch(/SCAN (t|d|parent)$/m);
+        }
+      }
+    },
+  );
+
+  it.runIf(dialect === "postgres")("reads a task's relatives, not its project's tasks, on PostgreSQL", async () => {
+    await fillAroundTheRelatives();
+    await db.exec("ANALYZE");
+    const before = await postgresRowsRead(db);
+    const { status, body } = await api("GET", "/api/tasks/b/relatives");
+    expect(status).toBe(200);
+    expect(relativeIds(body)).toEqual(relativesOfB);
+    const read = (await postgresRowsRead(db)) - before;
+    // Before: 3,038 (the ids as a JSON list, of unknown length: the project's tasks were hashed).
+    console.info(`a task's relatives among 3,006 tasks on PostgreSQL: ${read} rows read`);
+    expect(read).toBeLessThan(60);
+  });
+
+  /** The owner, assigned five of 3,000 tasks. */
+  async function fillAssigned() {
+    await fill(3000);
+    const owner = (await db.get<{ id: string }>("SELECT id FROM users WHERE email = 'owner@example.com'"))?.id;
+    await db.exec(`UPDATE tasks SET assignee_user_id = '${owner}' WHERE project_id = 'prj_w' AND number <= 5`);
+    return owner as string;
+  }
+  const searchAssigned = (on: Env, owner: string) =>
+    createD1TaskRepository(on).search("prj_w", {
+      query: null,
+      status: null,
+      assigneeUserId: owner,
+      dueBefore: null,
+      limit: 50,
+      after: null,
+    });
+  const memberProjects = (on: Env, owner: string) => createD1MemberRepository(on).listMemberProjects("ws_demo", owner);
+
+  it.runIf(dialect === "d1")(
+    "finds a member's tasks in a project from the assignee index, not by reading the project's tasks",
+    async () => {
+      const owner = await fillAssigned();
+      const recorder = recordingD1((env as any).DB);
+      const on = { ...env, DB: recorder.db };
+      expect((await searchAssigned(on, owner)).map((task) => task.id).sort()).toEqual(
+        ["bulk_1", "bulk_2", "bulk_3", "bulk_4", "bulk_5"].sort(),
+      );
+      const search = recorder.statements.at(-1);
+      const projects = await memberProjects(on, owner);
+      expect(projects.find((project) => project.projectId === "prj_w")?.openTaskCount).toBe(5);
+      const counts = recorder.statements.at(-1);
+      const explain = () => Promise.all([search, counts].map((s) => explainOnD1(db, s as never)));
+      const plain = await explain();
+      await db.exec("ANALYZE");
+      const analyzed = await explain();
+      for (const plan of [...plain, ...analyzed]) {
+        expect(plan).toMatch(/SEARCH t USING INDEX tasks_assignee_idx \(assignee_user_id=\?\)/);
+        expect(plan).not.toMatch(/SEARCH t USING .*\(project_id=\?\)$/m);
+      }
+    },
+  );
+
+  it.runIf(dialect === "postgres")(
+    "finds a member's tasks and an import's numbers without reading the project's tasks, on PostgreSQL",
+    async () => {
+      const owner = await fillAssigned();
+      await db.exec("ANALYZE");
+      const measure = async (run: () => Promise<unknown>) => {
+        const before = await postgresRowsRead(db);
+        const result = await run();
+        return { result, read: (await postgresRowsRead(db)) - before };
+      };
+      const search = await measure(() => searchAssigned(env, owner));
+      expect((search.result as { id: string }[]).length).toBe(5);
+      const projects = await measure(() => memberProjects(env, owner));
+      expect((projects.result as any[]).find((project) => project.projectId === "prj_w")?.openTaskCount).toBe(5);
+      const keys = await measure(() =>
+        createTaskImportPorts(env).existing.keysNumbered("prj_w", [1, 2, 50, 2999, 4000]),
+      );
+      expect((keys.result as string[]).sort()).toEqual(["WRT-1", "WRT-2", "WRT-2999", "WRT-50"]);
+      // Before, an import's numbers (a JSON list) read 3,008 rows.
+      console.info(
+        `among 3,006 tasks on PostgreSQL: a member's search ${search.read}, projects ${projects.read}, an import's keys ${keys.read} rows read`,
+      );
+      for (const { read } of [search, projects, keys]) expect(read).toBeLessThan(60);
+    },
+  );
 
   /** Tasks a, b, c and d, e among 3,000 others, and a task of another project under d (as no write makes one). */
   async function fillAroundTheTree() {

@@ -2,7 +2,7 @@ import type { ProjectRole, WorkspaceRole } from "@projectflare/core/domain/acces
 import { createSecretToken, sha256Hex } from "@projectflare/core/domain/security";
 import type { MemberRepository, MemberUseCasePorts, ProjectResourceKind } from "@projectflare/core/ports/members";
 import type { Kysely } from "kysely";
-import { type Database, database, sqlList, sqlNow } from "../database";
+import { type Database, database, sqlList, sqlNow, taskProjectIdUnindexed } from "../database";
 import { raiseTaskChangeSeq, taskChangeSeq } from "../task-changes";
 import { openTaskCondition } from "../open-task";
 import { createLimitPorts } from "./instance-settings-repository";
@@ -206,7 +206,8 @@ export function createD1MemberRepository(env: Env): MemberRepository {
               join.onRef("s.project_id", "=", "t.project_id").onRef("s.id", "=", "t.status"),
             )
             .select((count) => count.fn.countAll().as("count"))
-            .whereRef("t.project_id", "=", "p.id")
+            // From tasks_assignee_idx: the member's tasks, not every task of each project (taskProjectIdUnindexed).
+            .whereRef(taskProjectIdUnindexed(database(env).dialect), "=", "p.id")
             .where("t.assignee_user_id", "=", userId)
             // Open as core `isOpenTask` says.
             .where(openTaskCondition)
