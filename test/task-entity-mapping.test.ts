@@ -120,8 +120,19 @@ describe.each(testDialects)("the task mapper on %s", (dialect) => {
       categoryName: null,
       milestoneDueOn: null,
     });
+    // The project's list does not read descriptions at all; the search gives their start.
     const [listed] = await tasks.listByProjectId("p1");
-    expect(listed).toMatchObject({ id: "t2", description: null, descriptionExcerpt: "All of it" });
+    expect(listed).toMatchObject({ id: "t2", description: null });
+    expect(listed).not.toHaveProperty("descriptionExcerpt");
+    const [found] = await tasks.search("p1", {
+      query: null,
+      status: null,
+      assigneeUserId: null,
+      dueBefore: null,
+      after: null,
+      limit: 10,
+    });
+    expect(found).toMatchObject({ id: "t2", description: null, descriptionExcerpt: "All of it" });
     const [across] = await tasks.listByProjectIds(["p1"], { assigneeUserId: null, openOnly: false, limit: 10 });
     expect(across?.description).toBeNull();
     expect(across).not.toHaveProperty("descriptionExcerpt");

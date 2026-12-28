@@ -107,7 +107,7 @@ import {
   createWikiReadPorts,
   createWikiUseCasePorts,
 } from "../infrastructure/adapters";
-import { presentTask, presentTasks, type TaskJson, withPresentedTask } from "./task-presenter";
+import { presentListedTasks, presentTask, presentTasks, type TaskJson, withPresentedTask } from "./task-presenter";
 import {
   presentMilestone,
   presentMilestones,
@@ -135,9 +135,9 @@ export async function getProject(env: Env, access: RequestAccess, projectId: str
   return project && presentProject({ ...project, myRole: await access.projectRole(projectId) });
 }
 
-/** The project's tasks without their descriptions (see listProjectTasksUseCase); getTask has one whole. */
+/** The project's tasks without their descriptions or links (see presentListedTasks); getTask has one whole. */
 export async function listTasks(env: Env, projectId: string) {
-  return presentTasks(await listProjectTasksUseCase(projectId, createTaskReadPorts(env)));
+  return presentListedTasks(await listProjectTasksUseCase(projectId, createTaskReadPorts(env)));
 }
 
 export async function getTask(env: Env, taskId: string) {

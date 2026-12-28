@@ -269,9 +269,9 @@ function TaskSections({
   );
 }
 
-/** Whether the task has a description that is still being read: the list's start of it says there is one. */
+/** Whether the task's description is still being read (the list does not say whether it has one). */
 function awaitsDescription(task: Task, descriptionPending: boolean) {
-  return descriptionPending && !task.description && Boolean(task.description_excerpt?.trim());
+  return descriptionPending && !task.description;
 }
 
 /**

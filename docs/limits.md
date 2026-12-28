@@ -164,13 +164,15 @@ A project's board, list, calendar, report and CSV import, and every subtask writ
 What that list costs is bounded, so one editor (or a webhook token, or issues of a linked GitHub repository) cannot
 make it run out of the Worker's memory:
 
-- **No descriptions in the list.** `GET /api/projects/:projectId/tasks` gives each task's `description` as null and
-  the first 200 characters of it as `descriptionExcerpt` (null when there is none). The whole description comes
-  with the task on its own: `GET /api/tasks/:taskId` (anyone who can see the project; MCP
-  `projectflare.tasks.get`). The app reads it when a task is opened or edited. The search (MCP
-  `projectflare.tasks.list`) is the same: `description` null and the first 200 characters in
-  `description_excerpt`, a page of at most 200 tasks at a time (default 50); `query` still matches the whole
-  description. Until this version, the search returned whole descriptions.
+- **No descriptions in the list.** `GET /api/projects/:projectId/tasks` gives each task's `description` as null,
+  without any part of it (the database does not read the column), and leaves out `externalUrl` and
+  `backlogIssueUrl`, which no view of the list shows. The whole task, description and links included, comes on its
+  own: `GET /api/tasks/:taskId` (anyone who can see the project; MCP `projectflare.tasks.get`). The app reads it
+  when a task is opened or edited, and when the list's hover card opens (kept for opening the task). The search
+  (MCP `projectflare.tasks.list`) gives `description` null and the first 200 characters in `description_excerpt`,
+  a page of at most 200 tasks at a time (default 50); `query` still matches the whole description. Until this
+  version, the search returned whole descriptions, and until the next one the list carried the first 200
+  characters as `descriptionExcerpt` and the two links (dropped: 19% of the list's bytes at 10,000 tasks).
 - **At most 10,000 tasks a project** (`maxTasksPerProject`). Every way of making a task (REST, MCP, generic
   webhooks, GitHub, CSV import, recurrences) is checked by the use case before it writes, and again by the
   repository's guard in the same transaction as the task (reported back to the use case as a refusal, not an
@@ -179,7 +181,10 @@ make it run out of the Worker's memory:
   deleted one by one, so moving tasks to an archived status does not make room; another project does. On
   PostgreSQL two tasks made at the same moment at the limit may both pass.
 - **The list returns at most 10,000 tasks**, in the board's order. A project that holds more (from before the
-  limit, or a restored backup) lists the first 10,000, and its subtask checks see only those.
+  limit, or a restored backup) lists the first 10,000, and its subtask checks see only those. The Worker sorts the
+  list (`compareTasksInBoardOrder` in `core/domain/task-query.ts`, the same order as the database's): an ORDER BY on
+  the status place and the due date, which no index serves, sorted every row in a temporary B-tree. Only a project
+  over the limit is sorted by the database, which decides which 10,000 are listed.
   The board shows 50 cards a column at first ("show more" adds 50) and the Gantt chart draws only the rows in view,
   so both stay responsive at the limit (docs/design.md, "Responsive").
 

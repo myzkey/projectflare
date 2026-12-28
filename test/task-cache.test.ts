@@ -16,7 +16,6 @@ const task = (id: string, fields: Partial<Task> = {}): Task =>
     project_id: "prj_1",
     title: id,
     description: null,
-    description_excerpt: null,
     status: "todo",
     status_position: 0,
     priority: "medium",
@@ -35,17 +34,17 @@ const task = (id: string, fields: Partial<Task> = {}): Task =>
   }) as Task;
 
 describe("listedTask", () => {
-  it("leaves the description out and keeps its start, as the list does", () => {
+  it("leaves the description out, not even its start, as the list does", () => {
     const listed = listedTask(task("a", { description: "x".repeat(300), version: 2 }), task("a"));
     expect(listed.description).toBeNull();
-    expect(listed.description_excerpt).toBe("x".repeat(200));
+    expect(listed).not.toHaveProperty("description_excerpt");
     expect(listed.version).toBe(2);
   });
 
   it("keeps what an answer leaves out (the demo echoes only the change)", () => {
-    const held = task("a", { title: "Held", description_excerpt: "Start" });
+    const held = task("a", { title: "Held", tags: ["kept"] });
     const listed = listedTask({ id: "a", status: "done", progress: 100 }, held);
-    expect(listed).toMatchObject({ title: "Held", status: "done", progress: 100, description_excerpt: "Start" });
+    expect(listed).toMatchObject({ title: "Held", status: "done", progress: 100, tags: ["kept"] });
   });
 
   it("does not put an older version back over a newer one", () => {

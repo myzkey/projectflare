@@ -105,3 +105,21 @@ export function wikiCursorKey(cursor: unknown): WikiSearchKey | null {
  * repositories sort with them, and cursors carry them, so both agree.
  */
 export const taskSortDefaults = { statusPosition: 999, dueOn: "9999-12-31" } as const;
+
+/** What the list's order reads of a task. */
+type BoardOrdered = { statusPosition?: number | null; dueOn: string | null; createdAt: string; id: string };
+
+/**
+ * The list's order (the board's): status place, due date, when made, id, with `taskSortDefaults` for what a task
+ * lacks; text by code unit, as the database compares these values (dates in one ISO form, ids of ASCII characters).
+ * The same as the repositories' ORDER BY, so a list sorted here or there comes out alike.
+ */
+export function compareTasksInBoardOrder(a: BoardOrdered, b: BoardOrdered): number {
+  const text = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
+  return (
+    (a.statusPosition ?? taskSortDefaults.statusPosition) - (b.statusPosition ?? taskSortDefaults.statusPosition) ||
+    text(a.dueOn ?? taskSortDefaults.dueOn, b.dueOn ?? taskSortDefaults.dueOn) ||
+    text(a.createdAt, b.createdAt) ||
+    text(a.id, b.id)
+  );
+}
