@@ -11,6 +11,17 @@ import { createTaskClassifier } from "../model/task-filters";
 
 const none: never[] = [];
 
+/** Each list as last joined, and with which joiner: the views reading the same list share one joined copy. */
+const joinedLists = new WeakMap<Task[], { joiner: (task: Task) => Task; tasks: Task[] }>();
+
+function joinTaskList(listed: Task[], joiner: (task: Task) => Task): Task[] {
+  const last = joinedLists.get(listed);
+  if (last?.joiner === joiner) return last.tasks;
+  const tasks = listed.map(joiner);
+  joinedLists.set(listed, { joiner, tasks });
+  return tasks;
+}
+
 /** Everything loaded for a project starts with this key, so one invalidation refreshes the project. */
 export { projectKey };
 
@@ -36,7 +47,8 @@ function taskListQuery(projectId: string | null) {
  * (useTaskReferences). No task is given before those have come back (`isPending`), so none is drawn without its
  * names and colours. With `onlyIfCached`, only a list already read (by the list or the board, say) is used and kept
  * fresh: one that is not is not read for this (`cached` false), so a task opened by its link reads only what it
- * shows (useTaskRelatives).
+ * shows (useTaskRelatives). Every caller is given the same tasks (the same objects and the same array) while the list
+ * and its references stay the same.
  */
 export function useTasks(projectId: string | null, options?: { onlyIfCached?: boolean }) {
   const onlyIfCached = options?.onlyIfCached ?? false;
@@ -47,7 +59,7 @@ export function useTasks(projectId: string | null, options?: { onlyIfCached?: bo
   const references = useTaskReferences(projectId, !onlyIfCached || query.data !== undefined);
   const listed = references.ready ? query.data : undefined;
   const { joiner } = references;
-  const tasks = useMemo(() => (listed ? listed.map(joiner) : (none as Task[])), [listed, joiner]);
+  const tasks = useMemo(() => (listed ? joinTaskList(listed, joiner) : (none as Task[])), [listed, joiner]);
   return { tasks, isPending: query.isPending || !references.ready, cached: listed !== undefined };
 }
 
