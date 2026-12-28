@@ -179,4 +179,60 @@ describe.each(testDialects)("writes that check against the project's tasks, on %
       expect(create.rows).toBeLessThan(50);
     },
   );
+
+  it("gives a task's page the tasks around it: ancestors, subtasks and both sides of its dependencies", async () => {
+    // b waits for d and is waited for by e; c is under b, as is a new done one sorted after it; f is another project's.
+    await db.exec(`
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+        ('done', 'prj_w', 'Done', '#16a34a', 9, 1, 0);
+      INSERT INTO tasks (id, project_id, title, status, parent_task_id, number) VALUES
+        ('c2', 'prj_w', 'C2', 'done', 'b', 7);
+      UPDATE tasks SET number = 1 WHERE id = 'a';
+      INSERT INTO task_dependencies (task_id, depends_on_task_id) VALUES ('b', 'd'), ('e', 'b');
+    `);
+    const { status, body } = await api("GET", "/api/tasks/b/relatives");
+    expect(status).toBe(200);
+    expect(body.ancestors).toEqual([{ id: "a", taskKey: "WRT-1", title: "A" }]);
+    expect(body.children.map((task: { id: string }) => task.id)).toEqual(["c", "c2"]);
+    // As the project's list gives them: without descriptions or the links the list leaves out.
+    expect(body.children[0]).toMatchObject({ id: "c", title: "C", parentTaskId: "b", description: null });
+    expect(body.children[0]).not.toHaveProperty("externalUrl");
+    expect(body.waitsFor.map((task: { id: string }) => task.id)).toEqual(["d"]);
+    expect(body.blocks.map((task: { id: string }) => task.id)).toEqual(["e"]);
+
+    // Two levels up, outermost first; a top-level task has none.
+    expect((await api("GET", "/api/tasks/c/relatives")).body.ancestors.map((task: { id: string }) => task.id)).toEqual([
+      "a",
+      "b",
+    ]);
+    expect((await api("GET", "/api/tasks/f/relatives")).body).toEqual({
+      ancestors: [],
+      children: [],
+      waitsFor: [],
+      blocks: [],
+    });
+    expect((await api("GET", "/api/tasks/missing/relatives")).status).toBe(404);
+  });
+
+  it("ends the ancestors of a task whose stored parents loop", async () => {
+    await db.exec(`
+      INSERT INTO tasks (id, project_id, title, status) VALUES ('x', 'prj_w', 'X', 'todo'), ('y', 'prj_w', 'Y', 'todo');
+      UPDATE tasks SET parent_task_id = 'y' WHERE id = 'x';
+      UPDATE tasks SET parent_task_id = 'x' WHERE id = 'y';
+    `);
+    const { status, body } = await api("GET", "/api/tasks/x/relatives");
+    expect(status).toBe(200);
+    expect(body.ancestors.map((task: { id: string }) => task.id)).toEqual(["y"]);
+    expect(body.children.map((task: { id: string }) => task.id)).toEqual(["y"]);
+  });
+
+  it.runIf(dialect === "d1")("reads the tasks around a task, not the project's tasks", async () => {
+    await fill(3000);
+    const counter = rowCountingD1((env as any).DB);
+    env = { ...env, DB: counter.db };
+    const { status } = await api("GET", "/api/tasks/b/relatives");
+    expect(status).toBe(200);
+    console.info(`a task's relatives among 3,006 tasks on D1: ${counter.counts.rows} rows`);
+    expect(counter.counts.rows).toBeLessThan(50);
+  });
 });

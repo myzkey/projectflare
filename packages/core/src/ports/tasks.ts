@@ -130,6 +130,12 @@ export type TaskRepository = {
    * whole project. A task of another project is neither returned nor followed. May return more.
    */
   treeAround(projectId: string, from: { ancestorsOf: string[]; descendantsOf: string[] }): Promise<TaskTreeNode[]>;
+  /**
+   * The project's tasks with these ids and those directly under `childrenOf`, as listByProjectId gives them (no
+   * descriptions) and in its order: what a task's own page shows of the tasks around it, never the whole project. A
+   * task of another project is not returned.
+   */
+  listAround(projectId: string, which: { ids: string[]; childrenOf: string }): Promise<Task[]>;
   /** The project's task tree version: raised by every write that gives a task a parent or another parent. */
   treeVersion(projectId: string): Promise<number>;
   listStatuses(projectId: string): Promise<TaskStatusDefinition[]>;

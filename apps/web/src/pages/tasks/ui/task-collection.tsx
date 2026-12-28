@@ -342,7 +342,9 @@ export function TaskCollection(props: { projectId: string | null; view: "list" |
         onOutsideClick={() => void setTaskId(null)}
         panel={
           taskId &&
-          tasks.some((task) => task.id === taskId) && (
+          // A task opened by its link shows while the list is still on its way: the panel reads what it shows on
+          // its own (the task and the tasks around it), not from the list.
+          (isPending || tasks.some((task) => task.id === taskId)) && (
             // Until its code is in, the panel shows nothing, as it does while the task loads.
             <Suspense fallback={null}>
               <TaskDetailPanel

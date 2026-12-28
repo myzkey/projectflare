@@ -38,6 +38,7 @@ function flowPorts(existing: { categories?: { id: string; name: string }[] } = {
     tasks: {
       listByProjectId: async () => [...tasks.values()],
       treeAround: async () => [...tasks.values()],
+      listAround: async () => [],
       listByProjectIds: async () => [...tasks.values()],
       figuresByProject: async () => [],
       search: async () => [],
@@ -188,6 +189,7 @@ describe("task flows", () => {
         listProjectDependencies: async () => [],
         listProjectDependencyEdges: async () => [],
         listTaskDependencies: async () => [],
+        listDependenciesAround: async () => [],
         dependencyVersion: async () => 0,
         createDependency: async () => true,
         findTaskProjectId: async () => "prj",

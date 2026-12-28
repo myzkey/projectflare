@@ -12,8 +12,9 @@ const none: never[] = [];
 /** Everything loaded for a project starts with this key, so one invalidation refreshes the project. */
 export { projectKey };
 
-export function useTasks(projectId: string | null) {
-  const query = useQuery({
+/** The project's task list (up to 10,000 tasks, about 7 MB at the limit): read once, then kept in the cache. */
+function taskListQuery(projectId: string | null) {
+  return {
     queryKey: taskKeys.list(projectId),
     queryFn: async () => {
       const tasks = await api.tasks(projectId ?? "");
@@ -21,25 +22,58 @@ export function useTasks(projectId: string | null) {
       registerTaskKeys(tasks);
       return tasks;
     },
-    enabled: Boolean(projectId),
+  };
+}
+
+/**
+ * The project's task list. With `onlyIfCached`, only a list already read (by the list or the board, say) is used and
+ * kept fresh: one that is not is not read for this (`cached` false), so a task opened by its link reads only what it
+ * shows (useTaskRelatives).
+ */
+export function useTasks(projectId: string | null, options?: { onlyIfCached?: boolean }) {
+  const onlyIfCached = options?.onlyIfCached ?? false;
+  const query = useQuery({
+    ...taskListQuery(projectId),
+    enabled: (current) => Boolean(projectId) && (!onlyIfCached || current.state.data !== undefined),
   });
-  return { tasks: query.data ?? (none as Task[]), isPending: query.isPending };
+  return { tasks: query.data ?? (none as Task[]), isPending: query.isPending, cached: query.data !== undefined };
+}
+
+/** Reads the project's task list when asked (J and K on a task opened by its link), or gives the one in the cache. */
+export function useLoadTasks(projectId: string | null) {
+  const queryClient = useQueryClient();
+  return () => queryClient.fetchQuery(taskListQuery(projectId));
+}
+
+/**
+ * The tasks around a task (its ancestors, subtasks and the tasks of its dependencies), read on their own: for a task
+ * whose project's list is not in the cache. Nothing is read while `enabled` is false.
+ */
+export function useTaskRelatives(projectId: string | null, taskId: string | null, enabled: boolean) {
+  const query = useQuery({
+    queryKey: taskKeys.relatives(projectId, taskId),
+    queryFn: () => api.taskRelatives(taskId ?? ""),
+    enabled: enabled && Boolean(projectId && taskId),
+  });
+  return { relatives: query.data ?? null, isPending: query.isPending };
 }
 
 /**
  * A task of the project, with its description: the list leaves descriptions out, so the task is read on its own as
  * well. `descriptionPending` while that read has not come back (the description is null until then). A task the list
- * does not have (made after the list was loaded, e.g. by someone else) is taken from that read alone; when its URL
- * carries a key routing has not learned yet (PF-142), it is looked up by that key in the project's organization.
+ * does not have (made after the list was loaded, e.g. by someone else), or one opened while the list is not in the
+ * cache (by its link), is taken from that read alone; when its URL carries a key routing has not learned yet
+ * (PF-142), it is looked up by that key in the project's organization.
  */
 export function useTaskWithDescription(projectId: string | null, taskId: string | null) {
   const queryClient = useQueryClient();
-  const { tasks, isPending } = useTasks(projectId);
+  // Only a list already read: a task opened by its link is read on its own, without the project's whole list.
+  const { tasks } = useTasks(projectId, { onlyIfCached: true });
   // The organization a key is looked up in: the project's.
   const projects = useProjects();
   const workspaceId = projects.projects.find((project) => project.id === projectId)?.workspace_id ?? null;
   const listed = taskId ? (tasks.find((candidate) => candidate.id === taskId) ?? null) : null;
-  const unlisted = Boolean(projectId && taskId) && !isPending && !projects.isPending && !listed;
+  const unlisted = Boolean(projectId && taskId) && !projects.isPending && !listed;
   const detail = useQuery({
     queryKey: taskKeys.detail(projectId, taskId),
     queryFn: async () => {
@@ -60,7 +94,7 @@ export function useTaskWithDescription(projectId: string | null, taskId: string 
   const task = useMemo(() => (base ? { ...base, description } : null), [base, description]);
   return {
     task,
-    isPending: isPending || (unlisted && detail.isPending),
+    isPending: projects.isPending || (unlisted && detail.isPending),
     descriptionPending: Boolean(listed) && detail.isPending,
   };
 }
@@ -80,19 +114,21 @@ export function useTaskDescription(projectId: string | null, taskId: string) {
 
 /**
  * A task read on its own, by its id. One the list does not have either (`unlisted`) may be named by a key routing has
- * not learned (PF-142): it is then looked up by that key in the organization. Null when neither finds it (a deleted
- * task); a task the list has must be found.
+ * not learned (PF-142), as a task opened by its link is: a segment that reads as a key is then looked up by that key
+ * in the organization first (no task id reads as one), and by its id only if no task has that key. Null when neither
+ * finds it (a deleted task); a task the list has must be found.
  */
 export async function readTask(segment: string, unlisted: { workspaceId: string | null } | null): Promise<Task | null> {
   const notFound = (error: unknown) => unlisted !== null && error instanceof ApiError && error.status === 404;
+  if (unlisted?.workspaceId && parseTaskKey(segment)) {
+    try {
+      return await api.taskByKey(unlisted.workspaceId, segment);
+    } catch (error) {
+      if (!notFound(error)) throw error;
+    }
+  }
   try {
     return await api.task(segment);
-  } catch (error) {
-    if (!notFound(error)) throw error;
-  }
-  if (!unlisted?.workspaceId || !parseTaskKey(segment)) return null;
-  try {
-    return await api.taskByKey(unlisted.workspaceId, segment);
   } catch (error) {
     if (!notFound(error)) throw error;
     return null;

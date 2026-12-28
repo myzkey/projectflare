@@ -25,6 +25,7 @@ function createPorts() {
       listProjectDependencies: vi.fn(async () => []),
       listProjectDependencyEdges: vi.fn(async () => []),
       listTaskDependencies: vi.fn(async () => []),
+      listDependenciesAround: vi.fn(async () => []),
       dependencyVersion: vi.fn(async () => 0),
       createDependency: vi.fn(async () => true),
       findTaskProjectId: vi.fn(async (taskId: string) => (taskId.startsWith("foreign") ? "project_2" : "project_1")),

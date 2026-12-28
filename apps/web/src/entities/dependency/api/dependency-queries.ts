@@ -20,6 +20,11 @@ export function useCreateDependency(projectId: string | null) {
   return useMutation({
     mutationFn: ({ taskId, dependsOnTaskId }: { taskId: string; dependsOnTaskId: string }) =>
       api.createDependency(taskId, dependsOnTaskId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: dependencyKey(projectId) }),
+    // The tasks around a task, read without the project's list, carry its dependencies' tasks too.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: dependencyKey(projectId) }),
+        queryClient.invalidateQueries({ queryKey: ["projects", projectId, "task-relatives"] }),
+      ]),
   });
 }

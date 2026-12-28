@@ -162,6 +162,21 @@ export type Task = {
   task_key?: string | null;
 };
 
+/**
+ * The tasks around a task (`api.taskRelatives`), for its page opened without the project's list: the tasks it is
+ * inside (outermost first), its subtasks in the list's order, and the tasks of its dependencies on either side, as the
+ * list gives them (without descriptions).
+ */
+export type TaskRelatives = {
+  ancestors: TaskAncestor[];
+  children: Task[];
+  waits_for: Task[];
+  blocks: Task[];
+};
+
+/** A task another one is inside, as the breadcrumb above its title names it. */
+export type TaskAncestor = { id: string; task_key: string | null; title: string };
+
 export type TaskDependency = {
   task_id: string;
   depends_on_task_id: string;

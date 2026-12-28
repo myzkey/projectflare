@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { App } from "@/app/app";
 import { preloadPages } from "@/shared/lib";
 import { preloadMarkdownEditor, preloadMarkdownView } from "../packages/ui/src";
+import { relativesFrom } from "./support/task-relatives";
 
 // The pages that load on demand are compiled the first time they are imported. Done here, once: otherwise the
 // test that opens a page first pays for it, and the app's idle prefetch (after 2 s in jsdom) compiles every page
@@ -193,6 +194,17 @@ const responses: Record<string, unknown> = {
 /** Per-test replacements for the mocked API responses. */
 let overrides: Record<string, unknown> = {};
 
+/** A task read on its own (GET /api/tasks/:taskId) and the tasks around it, from the project's list as mocked. */
+function ownTask(url: string) {
+  const list = (overrides["/api/projects/prj_1/tasks"] ?? responses["/api/projects/prj_1/tasks"]) as Parameters<
+    typeof relativesFrom
+  >[0];
+  const relatives = /^\/api\/tasks\/([^/]+)\/relatives$/.exec(url);
+  if (relatives) return relativesFrom(list, relatives[1]);
+  const own = /^\/api\/tasks\/([^/]+)$/.exec(url);
+  return own ? (list.find((task) => task.id === own[1]) ?? null) : null;
+}
+
 const people = {
   "/api/workspaces/ws_demo/members": [
     { user_id: "usr_1", email: "local@example.com", name: "Local User", role: "owner", created_at: "2026-06-01" },
@@ -258,7 +270,9 @@ describe("React app", () => {
         }
         const response = overrides[`${init?.method ?? "GET"} ${url}`] ?? overrides[url];
         const body =
-          typeof response === "function" ? response(init) : (response ?? responses[url as keyof typeof responses]);
+          typeof response === "function"
+            ? response(init)
+            : (response ?? responses[url as keyof typeof responses] ?? ownTask(url));
         if (!body) {
           return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
         }

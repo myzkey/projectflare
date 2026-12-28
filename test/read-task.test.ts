@@ -27,9 +27,11 @@ describe("readTask", () => {
   });
 
   it("finds a task the list does not have by a key routing has not learned, in the organization", async () => {
-    const { byKey } = arrange({ byKey: later });
+    const { byId, byKey } = arrange({ byKey: later });
     expect(await readTask("one-7", { workspaceId: "ws_1" })).toBe(later);
     expect(byKey).toHaveBeenCalledWith("ws_1", "one-7");
+    // A key is looked up as a key first: no read by id that cannot find it (a task opened by its link).
+    expect(byId).not.toHaveBeenCalled();
   });
 
   it("finds nothing for an id or a key no task has", async () => {

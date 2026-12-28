@@ -5,6 +5,7 @@
  * these keys as they are; HTTP's `json()` turns every key into camelCase on the way out, as it does for every answer.
  */
 import { ApplicationError } from "@projectflare/core/domain/errors";
+import type { TaskRelatives } from "@projectflare/core/application/usecases/manage-tasks";
 import type { Task, TaskStatusDefinition } from "@projectflare/core/domain/task";
 
 /** A task as JSON. A field the task does not carry (undefined: not read with it) is left out, as before. */
@@ -123,6 +124,26 @@ const unlistedFields: ReadonlySet<string> = new Set(["external_url", "backlog_is
  */
 export function presentListedTasks(tasks: Task[]): ListedTaskJson[] {
   return tasks.map((task) => defined(taskFields(task), unlistedFields));
+}
+
+/** A task another one is inside, as the breadcrumb above its title names it. */
+export type TaskAncestorJson = { id: string; task_key: string | null; title: string };
+
+/**
+ * The tasks around a task (GET /api/tasks/:taskId/relatives): the tasks it is inside, outermost first, by id, key and
+ * title; its subtasks and its dependencies' tasks as the project's list shows them.
+ */
+export function presentTaskRelatives(relatives: TaskRelatives) {
+  return {
+    ancestors: relatives.ancestors.map((task): TaskAncestorJson => ({
+      id: task.id,
+      task_key: task.taskKey ?? null,
+      title: task.title,
+    })),
+    children: presentListedTasks(relatives.children),
+    waits_for: presentListedTasks(relatives.waitsFor),
+    blocks: presentListedTasks(relatives.blocks),
+  };
 }
 
 /**

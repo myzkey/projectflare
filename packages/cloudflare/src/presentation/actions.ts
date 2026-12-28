@@ -15,6 +15,7 @@ import {
   listTaskDependenciesUseCase,
 } from "@projectflare/core/application/usecases/manage-task-collaboration";
 import {
+  getTaskRelativesUseCase,
   getTaskUseCase,
   listProjectTasksUseCase,
   listWorkspaceTasksUseCase,
@@ -108,7 +109,14 @@ import {
   createWikiReadPorts,
   createWikiUseCasePorts,
 } from "../infrastructure/adapters";
-import { presentListedTasks, presentTask, presentTasks, type TaskJson, withPresentedTask } from "./task-presenter";
+import {
+  presentListedTasks,
+  presentTask,
+  presentTaskRelatives,
+  presentTasks,
+  type TaskJson,
+  withPresentedTask,
+} from "./task-presenter";
 import {
   presentMilestone,
   presentMilestones,
@@ -144,6 +152,15 @@ export async function listTasks(env: Env, projectId: string) {
 
 export async function getTask(env: Env, taskId: string) {
   return presentTask(await getTaskUseCase(taskId, createTaskReadPorts(env)));
+}
+
+/** The tasks around a task, for its page opened without the project's list (see presentTaskRelatives). */
+export async function getTaskRelatives(env: Env, taskId: string) {
+  const relatives = await getTaskRelativesUseCase(taskId, {
+    tasks: createTaskReadPorts(env).tasks,
+    dependencies: createTaskCollaborationReadPorts(env).collaboration,
+  });
+  return presentTaskRelatives(relatives);
 }
 
 /**

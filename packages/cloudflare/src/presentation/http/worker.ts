@@ -177,6 +177,7 @@ import {
   listTaskDependencies,
   listTasks,
   getTask,
+  getTaskRelatives,
   listWorkspaceTasks,
   projectTaskFigures,
   listWikiPageTree,
@@ -532,6 +533,7 @@ export const coreRoutes = {
   "GET /api/tasks/:taskId": async ({ env, params }) => json(await getTask(env, params.taskId)),
   "PATCH /api/tasks/:taskId": async ({ request, env, access, params }) =>
     json(await updateTask(env, params.taskId, await readJsonObject(request), restContext(access))),
+  "GET /api/tasks/:taskId/relatives": async ({ env, params }) => json(await getTaskRelatives(env, params.taskId)),
   "GET /api/tasks/:taskId/dependencies": async ({ env, params }) =>
     json(await listTaskDependencies(env, params.taskId)),
   "POST /api/tasks/:taskId/dependencies": async ({ request, env, params }) =>

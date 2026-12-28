@@ -8,6 +8,7 @@ import { doneToggle } from "@/features/change-task-status";
 import { groupRows, matchesAssignee, matchesQuery, sortTasks } from "@/features/filter-tasks";
 import type { Task, TaskStatusDefinition } from "@/shared/api";
 import { preloadMarkdownEditor, preloadMarkdownView } from "../packages/ui/src";
+import { relativesFrom } from "./support/task-relatives";
 
 // Pages load on demand (lazyPage), and so do the Markdown editor and renderer (React.lazy in @projectflare/ui):
 // compile them all once before the tests, so a loaded run does not time out on code that is still being compiled.
@@ -135,6 +136,8 @@ const responses: Record<string, unknown> = {
 };
 
 let overrides: Record<string, unknown> = {};
+/** Paths whose answer never comes. */
+let hanging: string[] = [];
 let fullDescriptions: Record<string, { description: string }> = {};
 
 function requests(method: string, path: string) {
@@ -153,6 +156,7 @@ describe("task list, board and detail panel", () => {
       vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const path = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
         const url = (path.startsWith("http") ? new URL(path).pathname : path).split("?")[0];
+        if (hanging.includes(url)) return new Promise<Response>(() => {});
         // An upload: the stored file, with its Markdown.
         if (init?.body instanceof FormData) {
           const file = init.body.get("file") as File;
@@ -167,11 +171,22 @@ describe("task list, board and detail panel", () => {
             headers: { "content-type": "application/json" },
           });
         }
-        // One task on its own: the list's, with its whole description (the list has only its start).
-        const own = /^\/api\/tasks\/([^/]+)$/.exec(url);
-        const listed = own && !overrides[url] && tasks.find((candidate) => candidate.id === own[1]);
+        // One task on its own (by its id, or by its key in the organization): the list's, with its whole description
+        // (the list has only its start); the tasks around it as the server reads them.
+        const own = /^\/api\/tasks\/([^/]+)$/.exec(url) ?? /^\/api\/workspaces\/ws_demo\/tasks\/([^/]+)$/.exec(url);
+        const listed =
+          own &&
+          !overrides[url] &&
+          tasks.find(
+            (candidate) =>
+              candidate.id === own[1] || ("task_key" in candidate && candidate.task_key === decodeURIComponent(own[1])),
+          );
+        const relatives = /^\/api\/tasks\/([^/]+)\/relatives$/.exec(url);
         const body =
-          overrides[url] ?? responses[url] ?? (listed ? { ...listed, ...fullDescriptions[listed.id] } : null);
+          overrides[url] ??
+          responses[url] ??
+          (listed ? { ...listed, ...fullDescriptions[listed.id] } : null) ??
+          (relatives ? relativesFrom(tasks, relatives[1]) : null);
         if (!body) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
         return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
       }),
@@ -180,6 +195,7 @@ describe("task list, board and detail panel", () => {
 
   afterEach(() => {
     overrides = {};
+    hanging = [];
     fullDescriptions = {};
     cleanup();
     window.history.replaceState(null, "", "/");
@@ -459,6 +475,48 @@ describe("task list, board and detail panel", () => {
     expect(title.getAttribute("href")).toBe("/projects/mvp/tasks/tsk_4");
     fireEvent.click(title);
     await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/tasks/tsk_4"));
+  });
+
+  it("opens a task's page by its link without reading the project's list: breadcrumb, subtasks, then J reads it", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/tasks/tsk_2");
+    const { unmount } = render(<App />);
+
+    // A subtask: the task it is inside above its title, a step back to it.
+    expect(await screen.findByRole("heading", { name: "Wire child tasks" })).toBeTruthy();
+    const trail = await screen.findByRole("navigation", { name: "Parent tasks" });
+    expect(within(trail).getByRole("button", { name: "Design React shell" })).toBeTruthy();
+    expect(requests("GET", "/api/tasks/tsk_2/relatives")).toHaveLength(1);
+    unmount();
+
+    // The parent: its subtasks as a checklist, from the same small read.
+    window.history.replaceState(null, "", "/projects/mvp/tasks/tsk_1");
+    render(<App />);
+    const subtasks = await screen.findByRole("region", { name: "Subtasks" });
+    expect(within(subtasks).getByRole("checkbox", { name: "Wire child tasks" })).toBeTruthy();
+    expect(within(subtasks).getByRole("checkbox", { name: "Ship it" })).toBeTruthy();
+    // No ∧ ∨ without the list, and the list was never asked for.
+    expect(screen.queryByRole("button", { name: "Next task (J)" })).toBeNull();
+    expect(requests("GET", "/api/projects/prj_1/tasks")).toEqual([]);
+
+    // J reads the list, then opens the next task of it (the first subtask); ∧ ∨ show from then on.
+    fireEvent.keyDown(document, { key: "j" });
+    await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/tasks/tsk_2"));
+    expect(requests("GET", "/api/projects/prj_1/tasks")).toHaveLength(1);
+    expect(await screen.findByRole("button", { name: "Next task (J)" })).toBeTruthy();
+  });
+
+  it("shows a task's panel opened by its link from small reads, before the project's list has come", async () => {
+    // The list beside it never answers: the panel does not wait for it.
+    hanging = ["/api/projects/prj_1/tasks"];
+    window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_2");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Wire child tasks" });
+    const trail = await within(panel).findByRole("navigation", { name: "Parent tasks" });
+    expect(within(trail).getByRole("button", { name: "Design React shell" })).toBeTruthy();
+    // A subtask at the second level may still have subtasks: the "+" line offers one.
+    expect(await within(panel).findByRole("button", { name: "Subtask" })).toBeTruthy();
+    expect(requests("GET", "/api/tasks/tsk_2/relatives")).toHaveLength(1);
   });
 
   it("opens a task in a panel beside the list with its properties, subtasks, link and comments", async () => {
