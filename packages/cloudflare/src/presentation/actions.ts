@@ -212,6 +212,8 @@ export async function createTaskFrom(env: Env, projectId: string, input: unknown
     dueDate?: string;
     dueOn?: string;
     parentTaskId?: string | null;
+    categoryId?: string | null;
+    milestoneId?: string | null;
     categoryName?: string;
     category_name?: string;
     milestoneName?: string;
@@ -233,9 +235,9 @@ export async function createTaskFrom(env: Env, projectId: string, input: unknown
       dueOn: body.due_on || body.dueOn || body.dueDate,
       progress: body.progress,
       parentTaskId: body.parent_task_id ?? body.parentTaskId,
-      categoryId: body.category_id,
+      categoryId: body.category_id ?? body.categoryId,
       categoryName: body.categoryName ?? body.category_name,
-      milestoneId: body.milestone_id,
+      milestoneId: body.milestone_id ?? body.milestoneId,
       milestoneName: body.milestoneName ?? body.milestone_name,
       milestoneDueOn: body.milestoneDueOn ?? body.milestone_due_on,
       tags: body.tags,
