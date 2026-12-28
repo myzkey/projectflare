@@ -185,7 +185,7 @@ make it run out of the Worker's memory:
   and the tasks of its dependencies on either side, each as the list gives it (no description, no `externalUrl` or
   `backlogIssueUrl`). The server walks up the tree with `TaskRepository.treeAround` and reads only those rows
   (`listAround`, `listDependenciesAround`; the tasks waiting for one are found from
-  `task_dependencies_depends_on_idx`, `migrations/0042_task_dependency_reverse_index.sql`). A list already in the
+  `task_dependencies_depends_on_idx`, `migrations/0044_task_dependency_reverse_index.sql`). A list already in the
   app's cache (the list or the board was open) is used as before. Without it the page shows no ∧ ∨: J or K reads
   the list first, then opens the next or previous task; the dependency dialog reads it when it opens.
 - **At most 10,000 tasks a project** (`maxTasksPerProject`). Every way of making a task (REST, MCP, generic
