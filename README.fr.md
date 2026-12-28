@@ -74,6 +74,7 @@ ProjectFlare ne cherche pas à remplacer Jira, Linear, Notion, Redmine ou OpenPr
 - [Architecture](./docs/architecture.md)
 - [Design system](./docs/design.md)
 - [Remote MCP](./docs/mcp.md)
+- [Client en ligne de commande](./docs/cli.md)
 
 ## Synchronisation GitHub
 

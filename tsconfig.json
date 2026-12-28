@@ -14,5 +14,7 @@
       "@/*": ["./apps/web/src/*"]
     }
   },
-  "include": ["packages/**/*.ts", "packages/**/*.tsx", "apps/**/*.ts", "apps/**/*.tsx"]
+  "include": ["packages/**/*.ts", "packages/**/*.tsx", "apps/**/*.ts", "apps/**/*.tsx"],
+  // The CLI runs on Node.js: it is checked with its own configuration (packages/cli/tsconfig.json).
+  "exclude": ["packages/cli"]
 }

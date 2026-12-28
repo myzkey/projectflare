@@ -74,6 +74,7 @@ Jira、Linear、Notion、Redmine、OpenProject の完全な置き換えを最初
 - [アーキテクチャ](./docs/architecture.md)
 - [デザインシステム](./docs/design.md)
 - [Remote MCP](./docs/mcp.md)
+- [コマンドラインクライアント](./docs/cli.md)
 
 ## GitHub同期
 

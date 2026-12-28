@@ -74,6 +74,7 @@ ProjectFlare는 Jira, Linear, Notion, Redmine, OpenProject를 한 번에 대체�
 - [아키텍처](./docs/architecture.md)
 - [디자인 시스템](./docs/design.md)
 - [Remote MCP](./docs/mcp.md)
+- [명령줄 클라이언트](./docs/cli.md)
 
 ## GitHub 동기화
 
