@@ -60,7 +60,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const { t, locale } = useAppTranslation(editTaskNs);
   const { t: taskT } = useAppTranslation(taskNs);
   const { t: commonT } = useAppTranslation(commonNs);
-  const { tasks } = useTasks(props.projectId);
+  const { tasks, isPending: tasksPending } = useTasks(props.projectId);
   const statuses = useTaskStatuses(props.projectId);
   const statusLabel = useStatusLabel();
   const saveTask = useSaveTask(props.projectId);
@@ -178,8 +178,10 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const due = edited.due ?? values.dueOn;
   const dueError = start && due && due < start ? t("dueBeforeStart") : null;
 
-  // The task edited is not known yet (the project's tasks are loading): no form to type into until it is.
-  if (props.taskId && !task) {
+  // The task edited is not known yet, or the project's tasks (the parent picker's options) are still loading: no form
+  // to type into until both are, so a save cannot send a parent the picker could not show yet.
+  const waiting = Boolean(props.taskId) && (editing.isPending || tasksPending);
+  if (props.taskId && (!task || tasksPending)) {
     return (
       <PageColumn width="wide">
         <div>
@@ -187,7 +189,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
             {commonT("cancel")}
           </Button>
         </div>
-        {editing.isPending ? (
+        {waiting ? (
           <Loading label={commonT("loadingContent")}>
             <Panel icon={<Pencil />} title={t("editTask")}>
               <SkeletonLines count={6} />
