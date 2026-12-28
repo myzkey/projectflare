@@ -14,6 +14,22 @@ export type TaskImportPorts = TaskFlowPorts & {
   writer: {
     createMany(items: { task: Task; events: TaskEvent[] }[]): Promise<{ ok: true } | { ok: false; reason: "limit" }>;
   };
+  /**
+   * The project's tasks a request's rows may match, read for those rows only (never the whole project). Each may
+   * return more than matches: whether a row matches is the use case's (`importName`, `duplicateKey`).
+   */
+  existing: {
+    /** The keys (PF-142) of the project's tasks numbered one of `numbers`. */
+    keysNumbered(projectId: string, numbers: number[]): Promise<string[]>;
+    /**
+     * Title and due date of the project's tasks due on one of `dueOns` (null: no due date) whose title, trimmed and
+     * in lower case, may be one of `titles` (given trimmed and in lower case).
+     */
+    titled(
+      projectId: string,
+      wanted: { titles: string[]; dueOns: (string | null)[] },
+    ): Promise<{ title: string; dueOn: string | null }[]>;
+  };
   audit: AuditLog;
   workspaceOf(projectId: string): Promise<string | null>;
   /** How many tasks an import made in the project (their created events carry its id). */

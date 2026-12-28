@@ -37,6 +37,7 @@ function flowPorts(existing: { categories?: { id: string; name: string }[] } = {
     clock: { now: () => now },
     tasks: {
       listByProjectId: async () => [...tasks.values()],
+      treeAround: async () => [...tasks.values()],
       listByProjectIds: async () => [...tasks.values()],
       figuresByProject: async () => [],
       search: async () => [],

@@ -40,6 +40,7 @@ import type {
   BulkTaskRepository,
   ProjectTaskFigures,
   TaskCreateInput,
+  TaskTreeNode,
   TaskUpdateInput,
   TaskUpdatePatch,
   TaskUseCasePorts,
@@ -357,7 +358,11 @@ export async function createTaskWithHistoryUseCase(
     // Under a parent, the tree is checked as of a version, and the task is written only if it is still that one.
     const treeVersion = parentTaskId ? await ports.tasks.treeVersion(input.projectId) : undefined;
     if (parentTaskId) {
-      const projectTasks = await ports.tasks.listByProjectId(input.projectId);
+      // The parent and the tasks above it: all a new task's place depends on.
+      const projectTasks = await ports.tasks.treeAround(input.projectId, {
+        ancestorsOf: [parentTaskId],
+        descendantsOf: [],
+      });
       validateTaskParent({ taskId: null, projectId: input.projectId, parentTaskId, projectTasks });
     }
     // A project that holds `maxTasksPerProject` tasks takes no more (the write checks again, atomically).
@@ -437,7 +442,7 @@ async function tryUpdateTask(
   const hasParentUpdate = Object.hasOwn(input, "parentTaskId");
   // Read before the tasks it checks: the write applies only if no other tree change came in between.
   const treeVersion = parentChangeOf(existing, input) ? await ports.tasks.treeVersion(existing.projectId) : undefined;
-  const projectTasks = hasParentUpdate ? await ports.tasks.listByProjectId(existing.projectId) : null;
+  const projectTasks = hasParentUpdate ? await treeOf(existing.projectId, [existing.id], input, ports) : null;
   const plan = await planTaskUpdate(existing, input, ports, context, {
     statuses,
     projectTasks,
@@ -457,6 +462,20 @@ async function tryUpdateTask(
   return { task: updated, events: plan.events };
 }
 
+/**
+ * What checking an update's parent for these tasks reads: the parent it gives and the tasks above it (its depth, and
+ * a cycle), and each task with the tasks below it (how deep the moved subtree goes). In a bulk move, the moves
+ * before a task change nothing else its checks read: each goes under that parent, which lands it below another moved
+ * task only when that parent is below it too, a cycle the checks refuse first.
+ */
+function treeOf(projectId: string, taskIds: string[], input: CheckedTaskUpdate, ports: TaskUseCasePorts) {
+  const parentTaskId = normalizeParentTaskId(input.parentTaskId);
+  return ports.tasks.treeAround(projectId, {
+    ancestorsOf: parentTaskId ? [parentTaskId] : [],
+    descendantsOf: taskIds,
+  });
+}
+
 /** The new parent an update gives the task, when it gives it another one than it has. */
 function parentChangeOf(existing: Task, input: CheckedTaskUpdate) {
   return Object.hasOwn(input, "parentTaskId") && normalizeParentTaskId(input.parentTaskId) !== existing.parentTaskId;
@@ -465,8 +484,8 @@ function parentChangeOf(existing: Task, input: CheckedTaskUpdate) {
 /** What checking an update needs besides the task: read once for one task, or once for all of a bulk change. */
 type TaskUpdateLookups = {
   statuses: TaskStatusDefinition[];
-  /** The project's tasks, given when the update sets a parent (it is checked against them). */
-  projectTasks: Task[] | null;
+  /** The part of the project's tree the update's parent is checked against (`treeOf`), when it sets one. */
+  projectTasks: TaskTreeNode[] | null;
   /** A category or milestone id from the update, once checked to be the project's (404 otherwise). */
   ownedId(kind: "category" | "milestone", value: string | null | undefined): Promise<string | null>;
   named: ReturnType<typeof lookedUpOnce>;
@@ -580,7 +599,14 @@ export async function updateTasksWithHistoryUseCase(
   for (let attempt = 1; ; attempt++) {
     const parentChanges = current.some((task) => parentChangeOf(task, input));
     const treeVersion = parentChanges ? await ports.tasks.treeVersion(projectId) : undefined;
-    const projectTasks = Object.hasOwn(input, "parentTaskId") ? await ports.tasks.listByProjectId(projectId) : null;
+    const projectTasks = Object.hasOwn(input, "parentTaskId")
+      ? await treeOf(
+          projectId,
+          current.map((task) => task.id),
+          input,
+          ports,
+        )
+      : null;
     /** Each task checked in turn against the tree as the ones before it leave it. */
     const plan = async (lookupsNamed: ReturnType<typeof lookedUpOnce>) => {
       let tree = projectTasks;
@@ -688,7 +714,7 @@ function validateTaskParent(input: {
   taskId: string | null;
   projectId: string;
   parentTaskId: string | null;
-  projectTasks: Task[];
+  projectTasks: TaskTreeNode[];
 }) {
   if (!input.parentTaskId) {
     ensureDescendantsFitDepth(input.taskId, null, input.projectTasks);
@@ -708,7 +734,7 @@ function validateTaskParent(input: {
   ensureDescendantsFitDepth(input.taskId, input.parentTaskId, input.projectTasks);
 }
 
-function ensureDescendantsFitDepth(taskId: string | null, parentTaskId: string | null, tasks: Task[]) {
+function ensureDescendantsFitDepth(taskId: string | null, parentTaskId: string | null, tasks: TaskTreeNode[]) {
   const parentDepth = parentTaskId ? depthOf(parentTaskId, tasks) : 0;
   if (parentDepth >= MAX_TASK_DEPTH) throw new ApplicationError("task_nesting_limit_exceeded", 400);
 
@@ -724,7 +750,7 @@ function ensureDescendantsFitDepth(taskId: string | null, parentTaskId: string |
   }
 }
 
-function depthOf(taskId: string, tasks: Task[]): number {
+function depthOf(taskId: string, tasks: TaskTreeNode[]): number {
   let depth = 0;
   let currentId: string | null = taskId;
   const seen = new Set<string>();
@@ -741,7 +767,7 @@ function depthOf(taskId: string, tasks: Task[]): number {
   return depth;
 }
 
-function isDescendant(taskId: string, ancestorId: string, tasks: Task[]): boolean {
+function isDescendant(taskId: string, ancestorId: string, tasks: TaskTreeNode[]): boolean {
   let current = tasks.find((task) => task.id === taskId) ?? null;
   const seen = new Set<string>();
 
@@ -755,8 +781,8 @@ function isDescendant(taskId: string, ancestorId: string, tasks: Task[]): boolea
   return false;
 }
 
-function descendantTasks(taskId: string, tasks: Task[]): Task[] {
-  const descendants: Task[] = [];
+function descendantTasks(taskId: string, tasks: TaskTreeNode[]): TaskTreeNode[] {
+  const descendants: TaskTreeNode[] = [];
   const queue = tasks.filter((task) => task.parentTaskId === taskId);
 
   while (queue.length) {
@@ -769,7 +795,7 @@ function descendantTasks(taskId: string, tasks: Task[]): Task[] {
   return descendants;
 }
 
-function distanceFromAncestor(taskId: string, ancestorId: string, tasks: Task[]): number {
+function distanceFromAncestor(taskId: string, ancestorId: string, tasks: TaskTreeNode[]): number {
   let distance = 0;
   let current = tasks.find((task) => task.id === taskId) ?? null;
   const seen = new Set<string>();
