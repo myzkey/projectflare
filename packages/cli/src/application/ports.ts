@@ -41,7 +41,7 @@ export interface Connection {
  */
 export type ResolveConnection = () => Promise<Connection>;
 
-export type ApiMethod = "GET" | "POST" | "PATCH";
+type ApiMethod = "GET" | "POST" | "PATCH";
 
 export interface ApiRequest {
   method: ApiMethod;

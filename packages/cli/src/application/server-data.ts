@@ -6,11 +6,11 @@ import { type ApiClient, apiPath } from "./ports.ts";
  * are there with the right type, the rest of the server's JSON is passed on untouched. These are checks of the wire,
  * not business rules: what makes a value valid is the server's.
  */
-export type ServerRecord = Readonly<Record<string, unknown>>;
+type ServerRecord = Readonly<Record<string, unknown>>;
 
 export type Project = ServerRecord & { id: string; workspaceId: string; name: string };
-export type Task = ServerRecord & { id: string; projectId: string; title: string };
-export type TaskComment = ServerRecord & { id: string; createdAt: string };
+type Task = ServerRecord & { id: string; projectId: string; title: string };
+type TaskComment = ServerRecord & { id: string; createdAt: string };
 
 function unexpected(what: string): CliError {
   return new CliError("invalid_response", `The server's answer is not what the CLI expects: ${what}.`);
