@@ -1053,6 +1053,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0044_task_dependency_reverse_index.sql",
-  postgres: "0036_task_dependency_reverse_index.sql",
+  sqlite: "0045_task_title_index.sql",
+  postgres: "0037_task_title_index.sql",
 } as const;

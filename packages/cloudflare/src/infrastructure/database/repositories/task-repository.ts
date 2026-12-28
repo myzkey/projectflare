@@ -109,13 +109,22 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
       // sorts every row with its columns in a temporary B-tree, about a fifth of the query at 10,000 tasks, while
       // sorting the read tasks takes a few milliseconds. Only a project holding more than the limit (from before it,
       // or a restored backup) needs the database's order, to list the first `maxTasksPerProject` of it.
-      const all = (await withoutDescriptions()
-        .where("t.project_id", "=", projectId)
-        .limit(maxTasksPerProject + 1)
+      const listed = () => withoutDescriptions().where("t.project_id", "=", projectId);
+      // Tasks are only ever added with the project's next number, so a counter within the limit proves the project
+      // holds no more (numberedTaskInsert): then its tasks are read once, as they come, and sorted here. Past it the
+      // database sorts, in one read too: the counter, read once for the LIMIT, makes this one read nothing (a
+      // condition in WHERE would be checked against every task). That includes a project that has had more tasks
+      // than the limit but holds fewer now.
+      const read = (await listed()
+        .limit(
+          sqlQuery<number>`CASE WHEN (SELECT p2.last_task_number FROM projects p2 WHERE p2.id = ${projectId}) <= ${sqlQuery.lit(maxTasksPerProject)} THEN ${sqlQuery.lit(maxTasksPerProject + 1)} ELSE 0 END`,
+        )
         .execute()) as TaskRow[];
-      if (all.length <= maxTasksPerProject) return all.map(taskFromRow).sort(compareTasksInBoardOrder);
-      const results = (await withoutDescriptions()
-        .where("t.project_id", "=", projectId)
+      // More than the counter allows only when the tasks were written otherwise (a restored backup): sorted below.
+      if (read.length <= maxTasksPerProject && (read.length || !(await numberedPastLimit(sql().db, projectId)))) {
+        return read.map(taskFromRow).sort(compareTasksInBoardOrder);
+      }
+      const results = (await listed()
         .orderBy(statusPositionOrder, "asc")
         .orderBy(dueOnOrder, "asc")
         .orderBy("t.created_at", "asc")
@@ -320,21 +329,29 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
       if (!ancestorsOf.length && !descendantsOf.length) return [];
       const { db, dialect } = sql();
       // UNION (not UNION ALL): a row met again is not followed again, so a cycle in the stored tree ends the walk.
+      // Each step must look up the rows it follows: up by the primary key, down by tasks_parent_task_id_idx. Given
+      // `t.project_id = ?`, SQLite walked an index on project_id alone instead (tasks_project_id_idx), reading every
+      // task of the project at each step: there the comparison is kept out of the indexes' reach (unary +). On
+      // PostgreSQL the ids are an array, whose length the planner knows (it takes a JSON list for 100 rows and then
+      // hashes the whole project's tasks at each step).
+      const project = dialect === "postgres" ? sqlQuery`t.project_id` : sqlQuery`+t.project_id`;
+      const ids = (list: string[]) =>
+        dialect === "postgres" ? sqlQuery`(SELECT unnest(CAST(${list} AS text[])))` : sqlList(dialect, list);
       const { rows } = await sqlQuery<{ id: string; project_id: string; parent_task_id: string | null }>`
         WITH RECURSIVE
           up (id, project_id, parent_task_id) AS (
             SELECT id, project_id, parent_task_id FROM tasks
-            WHERE project_id = ${projectId} AND id IN ${sqlList(dialect, ancestorsOf)}
+            WHERE project_id = ${projectId} AND id IN ${ids(ancestorsOf)}
             UNION
             SELECT t.id, t.project_id, t.parent_task_id FROM tasks t JOIN up ON t.id = up.parent_task_id
-            WHERE t.project_id = ${projectId}
+            WHERE ${project} = ${projectId}
           ),
           down (id, project_id, parent_task_id) AS (
             SELECT id, project_id, parent_task_id FROM tasks
-            WHERE project_id = ${projectId} AND id IN ${sqlList(dialect, descendantsOf)}
+            WHERE project_id = ${projectId} AND id IN ${ids(descendantsOf)}
             UNION
             SELECT t.id, t.project_id, t.parent_task_id FROM tasks t JOIN down ON t.parent_task_id = down.id
-            WHERE t.project_id = ${projectId}
+            WHERE ${project} = ${projectId}
           )
         SELECT id, project_id, parent_task_id FROM up
         UNION
@@ -443,6 +460,12 @@ function numberedTaskInsert(
 }
 
 /** How many tasks the project holds: `maxTasksPerProject` or more is why a new task's batch failed, if it did. */
+/** Whether the project's task counter is past `maxTasksPerProject` (it may have held more tasks than that). */
+async function numberedPastLimit(db: SqlDatabase["db"], projectId: string) {
+  const row = await db.selectFrom("projects").select("last_task_number").where("id", "=", projectId).executeTakeFirst();
+  return Number(row?.last_task_number ?? 0) > maxTasksPerProject;
+}
+
 async function taskCount(db: SqlDatabase["db"], projectId: string) {
   const row = await db
     .selectFrom("tasks")

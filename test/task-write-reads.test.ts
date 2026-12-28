@@ -1,38 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
+import {
+  createTaskImportPorts,
+  lowerCaseOnlyFrom,
+  storedTitleKeys,
+} from "../packages/cloudflare/src/infrastructure/database/repositories/task-import-repository";
+import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
-
-/** A D1 binding that counts the rows the database hands back, whatever the statement. */
-function rowCountingD1(inner: D1Database) {
-  const counts = { rows: 0 };
-  const wrap = (stmt: any): any => ({
-    inner: stmt,
-    bind: (...values: unknown[]) => wrap(stmt.bind(...values)),
-    first: async (...args: unknown[]) => {
-      const row = await stmt.first(...args);
-      if (row !== null) counts.rows++;
-      return row;
-    },
-    all: async () => {
-      const result = await stmt.all();
-      counts.rows += result.results.length;
-      return result;
-    },
-    run: () => stmt.run(),
-    raw: async () => {
-      const rows = await stmt.raw();
-      counts.rows += rows.length;
-      return rows;
-    },
-  });
-  const db = {
-    prepare: (sql: string) => wrap(inner.prepare(sql)),
-    batch: (statements: any[]) => inner.batch(statements.map((stmt) => stmt.inner)),
-    exec: (sql: string) => inner.exec(sql),
-  };
-  return { counts, db: db as unknown as D1Database };
-}
+import { explainOnD1, postgresRowsRead, recordingD1, rowCountingD1 } from "./support/reads";
 
 describe.each(testDialects)("writes that check against the project's tasks, on %s", (dialect) => {
   let env: Env;
@@ -234,5 +210,137 @@ describe.each(testDialects)("writes that check against the project's tasks, on %
     expect(status).toBe(200);
     console.info(`a task's relatives among 3,006 tasks on D1: ${counter.counts.rows} rows`);
     expect(counter.counts.rows).toBeLessThan(50);
+  });
+
+  /** Tasks a, b, c and d, e among 3,000 others, and a task of another project under d (as no write makes one). */
+  async function fillAroundTheTree() {
+    await fill(3000);
+    await db.exec(
+      "INSERT INTO tasks (id, project_id, title, status, parent_task_id) VALUES ('g', 'prj_o', 'G', 'todo', 'd')",
+    );
+  }
+  const walk = (on: Env) =>
+    createD1TaskRepository(on).treeAround("prj_w", { ancestorsOf: ["c"], descendantsOf: ["d"] });
+  const ids = (nodes: { id: string }[]) => nodes.map((node) => node.id).sort();
+
+  it.runIf(dialect === "d1")(
+    "walks a task's tree from the primary key and the parent index among thousands of tasks, in its project",
+    async () => {
+      await fillAroundTheTree();
+      const recorder = recordingD1((env as any).DB);
+      expect(ids(await walk({ ...env, DB: recorder.db }))).toEqual(["a", "b", "c", "d", "e"]);
+      const statement = recorder.statements.find((recorded) => /WITH RECURSIVE/.test(recorded.sql));
+      // Without statistics and with them (ANALYZE, as `PRAGMA optimize` may leave on D1): each step looks up the
+      // rows it follows, never every task of the project (tasks_project_id_idx on project_id alone) nor a scan.
+      const plain = await explainOnD1(db, statement as never);
+      await db.exec("ANALYZE");
+      const analyzed = await explainOnD1(db, statement as never);
+      for (const plan of [plain, analyzed]) {
+        expect(plan).toMatch(/SEARCH t USING INDEX tasks_parent_task_id_idx \(parent_task_id=\?\)/);
+        expect(plan).toMatch(/SEARCH t USING INDEX sqlite_autoindex_tasks_1 \(id=\?\)/);
+        expect(plan).not.toMatch(/\(project_id=\?\)$/m);
+        expect(plan).not.toMatch(/SCAN (t|tasks)$/m);
+      }
+    },
+  );
+
+  it.runIf(dialect === "postgres")(
+    "reads only a task's tree among thousands of tasks, in its project, on PostgreSQL",
+    async () => {
+      await fillAroundTheTree();
+      await db.exec("ANALYZE tasks");
+      const before = await postgresRowsRead(db);
+      expect(ids(await walk(env))).toEqual(["a", "b", "c", "d", "e"]);
+      const read = (await postgresRowsRead(db)) - before;
+      console.info(`walking a task's tree among 3,006 tasks on PostgreSQL: ${read} rows read`);
+      expect(read).toBeLessThan(60);
+    },
+  );
+
+  // Every task has no due date: an undated row used to read all of them.
+  const titles = Array.from({ length: 100 }, (_, index) => `bulk ${index * 30 + 1}`);
+  const findLikelyDuplicates = (on: Env) =>
+    createTaskImportPorts(on).existing.titled("prj_w", { titles, dueOns: [null, "2026-05-01"] });
+  const byTitle = (rows: { title: string }[]) => [...rows].sort((a, b) => a.title.localeCompare(b.title));
+  const duplicates = byTitle(titles.map((title) => ({ title: `B${title.slice(1)}`, dueOn: null })));
+
+  it.runIf(dialect === "d1")(
+    "finds an import's likely duplicates by title from an index, for rows with a due date or none",
+    async () => {
+      await fill(3000);
+      const recorder = recordingD1((env as any).DB);
+      expect(byTitle(await findLikelyDuplicates({ ...env, DB: recorder.db }))).toEqual(duplicates);
+      const lookup = recorder.statements.at(-1);
+      const plain = await explainOnD1(db, lookup as never);
+      // The task limit's count reads an index alone, not the tasks' rows.
+      await createD1TaskRepository({ ...env, DB: recorder.db }).count("prj_w");
+      const count = await explainOnD1(db, recorder.statements.at(-1) as never);
+      await db.exec("ANALYZE");
+      const analyzed = await explainOnD1(db, lookup as never);
+      for (const plan of [plain, analyzed]) {
+        expect(plan).toMatch(/SEARCH t USING INDEX tasks_project_title_key_idx \(project_id=\? AND <expr>=\?\)/);
+      }
+      expect(count).toMatch(/USING COVERING INDEX/);
+    },
+  );
+
+  it.runIf(dialect === "postgres")(
+    "finds an import's likely duplicates by title from an index, for rows with a due date or none, on PostgreSQL",
+    async () => {
+      // PostgreSQL reads a project of 3,000 tasks whole, some 50 pages, rather than look up 200 titles (it costs
+      // less there); it takes the index past some 15,000 tasks, as a project from before the limit may hold.
+      await fill(23_000);
+      await db.exec("ANALYZE tasks");
+      const before = await postgresRowsRead(db);
+      expect(byTitle(await findLikelyDuplicates(env))).toEqual(duplicates);
+      const read = (await postgresRowsRead(db)) - before;
+      console.info(`likely duplicates of 100 undated rows among 23,006 tasks on PostgreSQL: ${read} rows read`);
+      expect(read).toBeLessThan(400);
+    },
+  );
+});
+
+describe("the forms an imported title may be stored in", () => {
+  /** A stored title as the index's key holds it: trimmed as JavaScript trims, A–Z in lower case. */
+  const keyOf = (title: string) => title.trim().replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+
+  it("lists every character whose lower case toUpperCase does not lead back to", () => {
+    const found: string[] = [];
+    for (let code = 0x80; code <= 0x10ffff; code++) {
+      if (code >= 0xd800 && code <= 0xdfff) continue;
+      const character = String.fromCodePoint(code);
+      const lower = character.toLowerCase();
+      if (lower !== character && lower.toUpperCase() !== character) found.push(character);
+    }
+    expect(found.join("")).toBe(lowerCaseOnlyFrom);
+  });
+
+  it("names the key of every stored title JavaScript reads as the imported one", () => {
+    const stored = [
+      "Plain title",
+      "ÄRGER",
+      "Ärger",
+      "İstanbul",
+      "ΟΔΟΣ",
+      "Οδός",
+      "\u212Aey",
+      "Ǆemal",
+      "ǅemal",
+      "STRAẞE",
+      "ＡＢＣ",
+      "設計レビュー",
+      "\u3000Padded\u00a0",
+      "\tTabbed ",
+      "Ωmega \u2126",
+    ];
+    for (const title of stored) {
+      const imported = title.trim().toLowerCase();
+      expect(storedTitleKeys(imported), title).toContain(keyOf(title));
+    }
+    // A title of plain letters has one form; many letters with other cases are too many to list.
+    expect(storedTitleKeys("monthly review")).toEqual(["monthly review"]);
+    // "k" may be stored as the Kelvin sign, which JavaScript lower-cases to it.
+    expect(storedTitleKeys("kit")).toEqual(["kit", "\u212Ait"]);
+    expect(storedTitleKeys("еженедельный обзор")).toBeNull();
   });
 });

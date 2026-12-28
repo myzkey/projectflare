@@ -106,6 +106,8 @@ export function wikiCursorKey(cursor: unknown): WikiSearchKey | null {
  */
 export const taskSortDefaults = { statusPosition: 999, dueOn: "9999-12-31" } as const;
 
+const { statusPosition: defaultStatusPosition, dueOn: defaultDueOn } = taskSortDefaults;
+
 /** What the list's order reads of a task. */
 type BoardOrdered = { statusPosition?: number | null; dueOn: string | null; createdAt: string; id: string };
 
@@ -115,11 +117,13 @@ type BoardOrdered = { statusPosition?: number | null; dueOn: string | null; crea
  * The same as the repositories' ORDER BY, so a list sorted here or there comes out alike.
  */
 export function compareTasksInBoardOrder(a: BoardOrdered, b: BoardOrdered): number {
-  const text = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
-  return (
-    (a.statusPosition ?? taskSortDefaults.statusPosition) - (b.statusPosition ?? taskSortDefaults.statusPosition) ||
-    text(a.dueOn ?? taskSortDefaults.dueOn, b.dueOn ?? taskSortDefaults.dueOn) ||
-    text(a.createdAt, b.createdAt) ||
-    text(a.id, b.id)
-  );
+  // Written out, each key compared once and left as soon as it decides: called some 130,000 times to sort 10,000
+  // tasks, where a helper per key and both of `<` and `>` on every key took about five times as long.
+  const position = (a.statusPosition ?? defaultStatusPosition) - (b.statusPosition ?? defaultStatusPosition);
+  if (position) return position;
+  const aDue = a.dueOn ?? defaultDueOn;
+  const bDue = b.dueOn ?? defaultDueOn;
+  if (aDue !== bDue) return aDue < bDue ? -1 : 1;
+  if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? -1 : 1;
+  return a.id === b.id ? 0 : a.id < b.id ? -1 : 1;
 }
