@@ -2,9 +2,10 @@
  * Measures the web app's pages on a local server (headless Chromium, 1280×800), for performance checks with the data
  * of scripts/load/generate.ts (docs/development.md, "Load data"):
  *
- *   node scripts/load/measure-ui.ts --base=http://127.0.0.1:8797 --project=<slug> [--runs=3] [--out=<file.json>]
+ *   node scripts/load/measure-ui.ts --base=http://127.0.0.1:8797 --project=<slug> [--task=<id or key>] [--runs=3] [--out=<file.json>]
  *
- * For each page (overview, list, board, gantt, calendar, report, wiki, my tasks, roadmap, inbox): time until it is
+ * For each page (overview, list, board, gantt, calendar, report, wiki, my tasks, roadmap, inbox, and with --task the
+ * task's own page, as a link opens it): time until it is
  * usable (its main element shown and no API request in flight for 300 ms), long tasks and their blocking time
  * (the sum over 50 ms), the JS heap, the number of DOM elements and the API requests it made (time and size).
  * Then interactions: typing in the search box (list, board), scrolling (list, board, gantt), opening a task and
@@ -22,6 +23,7 @@ function option(name: string, fallback?: string): string {
 }
 const base = option("base", "http://127.0.0.1:8797");
 const project = option("project");
+const task = option("task", "");
 const runs = Number(option("runs", "3"));
 const out = option("out", "");
 if (!/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(base)) throw new Error("--base must be a local server");
@@ -62,6 +64,12 @@ const views: { view: string; path: string; ready: (page: Page) => Locator }[] = 
   { view: "roadmap", path: "/roadmap", ready: (page) => page.getByRole("heading").first() },
   { view: "inbox", path: "/inbox", ready: (page) => page.getByRole("heading").first() },
 ];
+if (task)
+  views.push({
+    view: "taskLink",
+    path: `/projects/${project}/tasks/${encodeURIComponent(task)}`,
+    ready: (page) => page.getByRole("region", { name: "Details" }).first(),
+  });
 
 /** Tracks the page's API requests; `quiet()` resolves once none has been in flight for `ms`. */
 function trackApi(page: Page) {
