@@ -72,6 +72,8 @@ export function ReportPage({ projectId }: { projectId: string | null }) {
     projectId,
     period.start.toISOString(),
     period.end.toISOString(),
+    // What splitByDue keeps: due before the end of the next period.
+    dayKey(nextPeriod(period).end),
   );
   const split = report ? splitByDue(report.open_with_due_date, period) : { overdue: [], upcoming: [] };
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });

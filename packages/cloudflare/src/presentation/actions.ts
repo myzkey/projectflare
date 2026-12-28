@@ -10,6 +10,7 @@ import {
   updateTaskCommentUseCase,
   createTaskDependencyUseCase,
   listProjectDependenciesUseCase,
+  listProjectDependencyEdgesUseCase,
   listTaskCommentsUseCase,
   listTaskDependenciesUseCase,
 } from "@projectflare/core/application/usecases/manage-task-collaboration";
@@ -121,6 +122,7 @@ import {
   presentTaskComments,
   presentTaskDependencies,
   presentTaskDependency,
+  presentTaskDependencyEdges,
   presentTaskTimeline,
   type TaskCommentJson,
 } from "./task-collaboration-presenter";
@@ -595,7 +597,13 @@ export async function listTaskDependencies(env: Env, taskId: string) {
   return presentTaskDependencies(await listTaskDependenciesUseCase(taskId, createTaskCollaborationReadPorts(env)));
 }
 
-export async function listProjectDependencies(env: Env, projectId: string) {
+/** The project's dependencies; `edges` leaves out the tasks' titles and the time (the chart has the tasks). */
+export async function listProjectDependencies(env: Env, projectId: string, fields: "all" | "edges" = "all") {
+  if (fields === "edges") {
+    return presentTaskDependencyEdges(
+      await listProjectDependencyEdgesUseCase(projectId, createTaskCollaborationReadPorts(env)),
+    );
+  }
   return presentTaskDependencies(
     await listProjectDependenciesUseCase(projectId, createTaskCollaborationReadPorts(env)),
   );

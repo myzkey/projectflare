@@ -1,6 +1,11 @@
 import { ApplicationError } from "../../domain/errors";
 import { parseId } from "../../domain/values";
-import { parseCommentBody, type TaskComment, type TaskDependency } from "../../domain/task-collaboration";
+import {
+  parseCommentBody,
+  type TaskComment,
+  type TaskDependency,
+  type TaskDependencyEdge,
+} from "../../domain/task-collaboration";
 import type { Cursor } from "../../ports/pagination";
 import type { TaskCollaborationUseCasePorts, TaskNotificationTarget } from "../../ports/task-collaboration";
 
@@ -9,6 +14,14 @@ export async function listProjectDependenciesUseCase(
   ports: TaskCollaborationUseCasePorts,
 ): Promise<TaskDependency[]> {
   return ports.collaboration.listProjectDependencies(projectId);
+}
+
+/** The project's dependencies without their tasks' titles: for clients that have the tasks already (the chart). */
+export async function listProjectDependencyEdgesUseCase(
+  projectId: string,
+  ports: TaskCollaborationUseCasePorts,
+): Promise<TaskDependencyEdge[]> {
+  return ports.collaboration.listProjectDependencyEdges(projectId);
 }
 
 export async function listTaskDependenciesUseCase(

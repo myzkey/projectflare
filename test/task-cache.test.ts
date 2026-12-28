@@ -160,15 +160,17 @@ describe("applySavedTasks", () => {
     expect(workspaceRefetch()).toBe("none");
   });
 
-  it("reads the sidebar's counts again when a status changes, and the dependencies when a title does", () => {
+  it("reads the sidebar's counts again when a status changes; a new title needs no new dependencies", () => {
     const { queryClient, invalidated, workspaceRefetch } = arrange();
     applySavedTasks(queryClient, "prj_1", [task("a", { status: "done", version: 2 })], { fields: { status: "done" } });
     expect(workspaceRefetch()).toBe("active");
     expect(invalidated(keys.dependencies)).toBe(false);
+    // The dependencies carry no titles: the app shows them from the list, which took the new one in.
     applySavedTasks(queryClient, "prj_1", [task("a", { title: "Renamed", version: 3 })], {
       fields: { title: "Renamed" },
     });
-    expect(invalidated(keys.dependencies)).toBe(true);
+    expect(invalidated(keys.dependencies)).toBe(false);
+    expect(queryClient.getQueryData<Task[]>(keys.list)?.[0]?.title).toBe("Renamed");
   });
 
   it("adds a new task to the list and its own read, and reads the categories a name may have made", () => {

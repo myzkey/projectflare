@@ -160,10 +160,6 @@ function takeIn(queryClient: QueryClient, projectId: string | null, saved: Task[
     // Each change is in the task's history.
     for (const task of saved) void queryClient.invalidateQueries({ queryKey: taskKeys.timeline(projectId, task.id) });
   }
-  // Dependencies are listed with their tasks' titles.
-  if (!created && sends(change, ["title"])) {
-    void queryClient.invalidateQueries({ queryKey: taskKeys.dependencies(projectId) });
-  }
   const totals = (name: unknown) => typeof name === "string" && projectTotals.has(name);
   // A category or milestone named by the change may have been made: the form's choices show it now.
   const named = namingFields.filter((key) => {

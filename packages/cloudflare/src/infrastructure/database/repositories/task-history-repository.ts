@@ -2,7 +2,8 @@ import type { AutomationRuleRepository } from "@projectflare/core/ports/automati
 import type { TaskHistoryRepository } from "@projectflare/core/ports/task-history";
 import { maxTasksPerProject } from "@projectflare/core/domain/task-input";
 import { sql as sqlQuery } from "kysely";
-import { database } from "../database";
+import { database, sqlList } from "../database";
+import { reportTaskFromRow, type ReportTaskRow } from "./task-mapper";
 import type { Env } from "../../cloudflare/env";
 import { createD1AutomationRepository } from "./automation-repository";
 import { createD1MemberRepository } from "./member-repository";
@@ -74,6 +75,54 @@ export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
         .execute();
       // Rows written by CURRENT_TIMESTAMP have no zone: they are UTC.
       return results.map(metricsTaskFromRow);
+    },
+    async listReportTasks(projectId, query) {
+      const { db: sql, dialect } = database(env);
+      // The tasks whose status changed in a range, as listStatusChanges reads the changes.
+      const changed = (since: string, until?: string) => {
+        let changes = sql
+          .selectFrom("task_events")
+          .select("task_id")
+          .where("project_id", "=", projectId)
+          .where("field", "=", "status")
+          .where("occurred_at", ">=", since);
+        if (until) changes = changes.where("occurred_at", "<", until);
+        return changes;
+      };
+      const { due } = query;
+      const rows = (await sql
+        .selectFrom("tasks as t")
+        .leftJoin("users as u", "u.id", "t.assignee_user_id")
+        .leftJoin("projects as p", "p.id", "t.project_id")
+        .select([
+          "t.id",
+          "t.title",
+          "t.status",
+          "t.due_on",
+          "t.created_at",
+          "t.number",
+          "p.key as project_key",
+          "u.name as assignee_name",
+        ])
+        .where("t.project_id", "=", projectId)
+        .where("t.created_at", "<", query.createdBefore)
+        .where((eb) =>
+          eb.or([
+            eb("t.created_at", ">=", query.createdFrom),
+            eb("t.id", "in", changed(query.changedFrom, query.changedBefore)),
+            eb.and([
+              eb("t.due_on", "is not", null),
+              ...(due.before ? [eb("t.due_on", "<", due.before)] : []),
+              eb.or([
+                eb("t.status", "not in", sqlList(dialect, due.closedStatuses)),
+                eb("t.id", "in", changed(due.changedSince)),
+              ]),
+            ]),
+          ]),
+        )
+        .limit(maxTasksPerProject)
+        .execute()) as ReportTaskRow[];
+      return rows.map(reportTaskFromRow);
     },
     async listStatuses(projectId) {
       const rows = await db()

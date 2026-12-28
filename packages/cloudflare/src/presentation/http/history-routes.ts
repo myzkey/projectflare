@@ -54,6 +54,7 @@ export const historyRoutes = {
       projectId: params.projectId,
       from: url.searchParams.get("from"),
       to: url.searchParams.get("to"),
+      dueBefore: url.searchParams.get("dueBefore"),
       now: systemClock.now(),
     };
     return json(

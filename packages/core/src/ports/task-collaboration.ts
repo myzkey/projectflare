@@ -1,9 +1,11 @@
-import type { TaskComment, TaskDependency } from "../domain/task-collaboration";
+import type { TaskComment, TaskDependency, TaskDependencyEdge } from "../domain/task-collaboration";
 import type { Cursor } from "./pagination";
 import type { Clock } from "./clock";
 
 export type TaskCollaborationRepository = {
   listProjectDependencies(projectId: string): Promise<TaskDependency[]>;
+  /** The project's dependencies as `listProjectDependencies` orders them, without the tasks' titles. */
+  listProjectDependencyEdges(projectId: string): Promise<TaskDependencyEdge[]>;
   listTaskDependencies(taskId: string): Promise<TaskDependency[]>;
   /**
    * The version of the project's dependencies: raised by every dependency written with `guard`. Read it before the

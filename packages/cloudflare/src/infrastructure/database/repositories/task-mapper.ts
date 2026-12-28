@@ -3,6 +3,7 @@
  * that knows the columns (snake_case, tags as JSON text, a status's flags as 0/1).
  */
 import { taskKeyOf } from "@projectflare/core/domain/project";
+import type { ReportSourceTask } from "@projectflare/core/domain/project-report";
 import type { Task } from "@projectflare/core/domain/task";
 import { type CalendarDate, storedValue } from "@projectflare/core/domain/values";
 import type { TaskUpdatePatch } from "@projectflare/core/ports/tasks";
@@ -161,4 +162,29 @@ function parseTags(value: string | null | undefined): string[] {
   } catch {
     return [];
   }
+}
+
+/** The columns a report reads of a task (listReportTasks). */
+export type ReportTaskRow = {
+  id: string;
+  title: string;
+  status: string;
+  due_on: string | null;
+  created_at: string;
+  number: number | string | null;
+  project_key: string | null;
+  assignee_name: string | null;
+};
+
+/** A task as a report reads it: its fields as the whole task's read gives them. */
+export function reportTaskFromRow(row: ReportTaskRow): ReportSourceTask {
+  return {
+    id: row.id,
+    taskKey: taskKeyOf(row.project_key, numberOf(row.number)),
+    title: row.title,
+    status: row.status,
+    assigneeName: row.assignee_name,
+    dueOn: storedValue<CalendarDate>(row.due_on),
+    createdAt: row.created_at,
+  };
 }

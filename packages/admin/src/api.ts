@@ -29,6 +29,7 @@ import type {
   Task,
   TaskComment,
   TaskDependency,
+  TaskDependencyEdge,
   TaskEvent,
   TaskTimelineItem,
   ProjectExportManifest,
@@ -302,9 +303,12 @@ export const api = {
     requestJson<RecurrenceRun[]>(`/api/projects/${projectId}/recurrences/${recurrenceId}/runs`),
   /** The recurrence that made a task, or null. */
   taskRecurrence: (taskId: string) => requestJson<TaskRecurrenceSource | null>(`/api/tasks/${taskId}/recurrence`),
-  /** What happened in the period [from, to) (ISO times): new, completed, moves, open tasks with due dates, flow. */
-  projectReport: (projectId: string, from: string, to: string) =>
-    requestJson<ProjectReport>(`/api/projects/${projectId}/report?${new URLSearchParams({ from, to })}`),
+  /**
+   * What happened in the period [from, to) (ISO times): new, completed, moves, open tasks with due dates (those due
+   * before the day `dueBefore`), flow.
+   */
+  projectReport: (projectId: string, from: string, to: string, dueBefore: string) =>
+    requestJson<ProjectReport>(`/api/projects/${projectId}/report?${new URLSearchParams({ from, to, dueBefore })}`),
   /** The project's views that the user may open: their own and the shared ones, each group in its order. */
   savedViews: (projectId: string) => requestJson<SavedView[]>(`/api/projects/${projectId}/views`),
   createSavedView: (
@@ -368,7 +372,9 @@ export const api = {
     postJson<TaskStatusDefinition>(`/api/projects/${projectId}/statuses`, body),
   updateTaskStatus: (projectId: string, statusId: string, body: unknown) =>
     patchJson<TaskStatusDefinition>(`/api/projects/${projectId}/statuses/${encodeURIComponent(statusId)}`, body),
-  projectDependencies: (projectId: string) => requestJson<TaskDependency[]>(`/api/projects/${projectId}/dependencies`),
+  /** The project's dependencies, without the tasks' titles: the app shows those from its list of the tasks. */
+  projectDependencies: (projectId: string) =>
+    requestJson<TaskDependencyEdge[]>(`/api/projects/${projectId}/dependencies?fields=edges`),
   createDependency: (taskId: string, dependsOnTaskId: string) =>
     postJson<TaskDependency>(`/api/tasks/${taskId}/dependencies`, { dependsOnTaskId }),
   comments: (taskId: string, limit = 20, before?: PageCursor | null) =>

@@ -1,6 +1,7 @@
 import { ApplicationError } from "./errors";
-import { isOpenTaskIn, type Task, type TaskStatusDefinition } from "./task";
+import { isOpenTask, isOpenTaskIn, type Task, type TaskStatusDefinition } from "./task";
 import { type MetricsTask, projectFlowMetrics, type StatusChange } from "./task-metrics";
+import { type CalendarDate, parseCalendarDate } from "./values";
 
 /** The longest period a report covers: a year, and a day more for a leap year or a clock change. */
 export const maxReportDays = 366;
@@ -40,6 +41,63 @@ export type ProjectReport = {
   truncated: boolean;
 };
 
+/** A task as a report reads it: what it lists of the task, and when the task was made. */
+export type ReportSourceTask = Pick<Task, "id" | "title" | "status" | "dueOn" | "createdAt"> & {
+  taskKey?: string | null;
+  assigneeName?: string | null;
+};
+
+/**
+ * Which of a project's tasks a report of [from, to) can name: those made in the period, those whose status changed in
+ * it, and those with a due date that may have been open at its end (a status that is neither done nor archived now,
+ * or one that changed after the period). A repository reads exactly the tasks these say, made before
+ * `createdBefore` (days compare as text with any stored time of theirs); the report narrows them by instant.
+ */
+export type ReportTaskQuery = {
+  /** Made on or after this day: a day before the period's start (UTC), so a time stored in any form or zone is in. */
+  createdFrom: CalendarDate;
+  /** Made before this day: two days after the period's end (UTC). */
+  createdBefore: CalendarDate;
+  /** Status changes in [from, to), read as the status changes are. */
+  changedFrom: string;
+  changedBefore: string;
+  /** Tasks with a due date: whose status is none of `closedStatuses`, or changed at or after `changedSince`. */
+  due: { closedStatuses: string[]; changedSince: string; before: CalendarDate | null };
+};
+
+const utcDay = (time: number) => new Date(time).toISOString().slice(0, 10) as CalendarDate;
+
+/** The tasks a report of the period needs (see ReportTaskQuery); only what its rules can name. */
+export function reportTaskQuery(input: {
+  from: string;
+  to: string;
+  statuses: Pick<TaskStatusDefinition, "id" | "isDone" | "isArchived">[];
+  dueBefore?: CalendarDate | null;
+}): ReportTaskQuery {
+  const from = Date.parse(input.from);
+  const to = Date.parse(input.to);
+  return {
+    createdFrom: utcDay(from - 86_400_000),
+    createdBefore: utcDay(to + 2 * 86_400_000),
+    changedFrom: input.from,
+    changedBefore: input.to,
+    due: {
+      closedStatuses: input.statuses.filter((status) => !isOpenTask(status)).map((status) => status.id),
+      changedSince: input.to,
+      before: input.dueBefore ?? null,
+    },
+  };
+}
+
+/**
+ * The day before which the open tasks with due dates are listed (the page asks only for those due by the end of the
+ * next period); none when not given. A real day as YYYY-MM-DD, or 400 `invalid_date` on `dueBefore`.
+ */
+export function checkReportDueBefore(value: unknown): CalendarDate | null {
+  if (value === null || value === undefined || value === "") return null;
+  return parseCalendarDate(value, { field: "dueBefore" });
+}
+
 /** Checks a period: two times, the first before the second, at most `maxReportDays` apart. */
 export function checkReportPeriod(from: unknown, to: unknown) {
   const start = typeof from === "string" ? Date.parse(from) : Number.NaN;
@@ -62,7 +120,8 @@ export function buildProjectReport(input: {
   from: string;
   to: string;
   now: string;
-  tasks: Task[];
+  /** The tasks the period's report can name (ReportTaskQuery), at least; others are left out. In the board's order. */
+  tasks: ReportSourceTask[];
   /** Status changes in the period. */
   changes: StatusChange[];
   /** Status changes from the end of the period on. */
@@ -70,6 +129,8 @@ export function buildProjectReport(input: {
   statuses: Pick<TaskStatusDefinition, "id" | "position" | "isDone" | "isArchived">[];
   /** Whether the changes given were cut at `maxStatusChanges`. */
   truncated?: boolean;
+  /** Only the open tasks due before this day are listed (all of them without it). */
+  dueBefore?: CalendarDate | null;
 }): ProjectReport {
   const from = Date.parse(input.from);
   const to = Date.parse(input.to);
@@ -80,7 +141,7 @@ export function buildProjectReport(input: {
     if (change.from) statusAtEnd.set(change.taskId, change.from);
   }
   const existing = input.tasks.filter((task) => instant(task.createdAt) < to);
-  const report = (task: Task): ReportTask => ({
+  const report = (task: ReportSourceTask): ReportTask => ({
     id: task.id,
     taskKey: task.taskKey ?? null,
     title: task.title,
@@ -100,7 +161,7 @@ export function buildProjectReport(input: {
   }
   const completed = [...lastCompleted]
     .map(([id, at]) => ({ task: byId.get(id), at }))
-    .filter((entry): entry is { task: Task; at: string } => Boolean(entry.task))
+    .filter((entry): entry is { task: ReportSourceTask; at: string } => Boolean(entry.task))
     .map(({ task, at }) => ({ ...report(task), completedAt: at }))
     // Reopened before the period ended: not counted as completed.
     .filter((task) => done.has(task.status))
@@ -135,6 +196,7 @@ export function buildProjectReport(input: {
     openWithDueDate: existing
       .map(report)
       .filter((task) => task.dueOn && isOpenTaskIn(task, input.statuses))
+      .filter((task) => !input.dueBefore || (task.dueOn as string).slice(0, 10) < input.dueBefore)
       .sort((a, b) => (a.dueOn as string).localeCompare(b.dueOn as string)),
     flow: {
       completedCount: flow.completedCount,

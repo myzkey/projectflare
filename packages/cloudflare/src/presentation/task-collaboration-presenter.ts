@@ -3,7 +3,7 @@
  * clients have always read (snake_case keys). The one place that knows this shape. MCP sends these keys as they are;
  * HTTP's `json()` turns every key into camelCase on the way out, as it does for every answer.
  */
-import type { TaskComment, TaskDependency } from "@projectflare/core/domain/task-collaboration";
+import type { TaskComment, TaskDependency, TaskDependencyEdge } from "@projectflare/core/domain/task-collaboration";
 import type { TaskTimelineItem } from "@projectflare/core/domain/task-timeline";
 import { presentTaskEvent } from "./task-history-presenter";
 
@@ -62,6 +62,13 @@ export function presentTaskDependency(dependency: TaskDependency): TaskDependenc
 
 export function presentTaskDependencies(dependencies: TaskDependency[]): TaskDependencyJson[] {
   return dependencies.map(presentTaskDependency);
+}
+
+/** A dependency without titles or time (`?fields=edges`). */
+export type TaskDependencyEdgeJson = { task_id: string; depends_on_task_id: string };
+
+export function presentTaskDependencyEdges(edges: TaskDependencyEdge[]): TaskDependencyEdgeJson[] {
+  return edges.map((edge) => ({ task_id: edge.taskId, depends_on_task_id: edge.dependsOnTaskId }));
 }
 
 /** A task's timeline: its comments and its recorded changes as JSON. */
