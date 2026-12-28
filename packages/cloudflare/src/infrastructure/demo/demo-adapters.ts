@@ -137,6 +137,7 @@ export const demoMemberRepository = unstored<MemberRepository>({
   setWorkspaceRole: async () => {},
   removeWorkspaceMember: async () => {},
   listProjectMemberships: async () => [],
+  listProjectRolesOf: async () => [],
   setProjectRole: async () => {},
   removeProjectMember: async () => {},
   listOpenInvitations: async () => [],

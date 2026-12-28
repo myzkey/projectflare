@@ -178,6 +178,91 @@ describe.each(testDialects)("the changes of a project's task list, on %s", (dial
     expect(comparable(merged(whole.body, since.body.tasks))).toEqual(comparable((await list()).body));
   });
 
+  it("names the assignees who are no longer project members, in the whole list and in its changes alike", async () => {
+    const me = (await api("GET", "/api/me")).body;
+    await db.exec(`
+      INSERT INTO users (id, email, name) VALUES ('usr_bob', 'bob@example.com', 'Bob'),
+        ('usr_cat', 'cat@example.com', 'Cat'), ('usr_dan', 'dan@example.com', 'Dan');
+      INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_bob', 'member'),
+        ('ws_demo', 'usr_cat', 'member'), ('ws_demo', 'usr_dan', 'member');
+      INSERT INTO project_members (project_id, user_id, role) VALUES ('prj_c', 'usr_bob', 'editor'),
+        ('prj_c', 'usr_cat', 'viewer'), ('prj_c', 'usr_dan', 'editor');
+    `);
+    const make = async (title: string, assigneeUserId?: string) =>
+      (await api("POST", "/api/projects/prj_c/tasks", { title, ...(assigneeUserId ? { assigneeUserId } : {}) })).body;
+    await make("Mine", me.id); // the organization's owner: a member of every project
+    await make("Bob's", "usr_bob"); // stays
+    await make("Cat's", "usr_cat"); // leaves the organization
+    await make("Dan's", "usr_dan"); // leaves the project only
+    await make("Nobody's");
+    const whole = await list();
+    expect(whole.body.every((task: any) => !("assigneeName" in task))).toBe(true);
+
+    expect((await api("DELETE", "/api/workspaces/ws_demo/members/usr_cat")).status).toBeLessThan(300);
+    expect((await api("DELETE", "/api/projects/prj_c/members/usr_dan")).status).toBeLessThan(300);
+    const named = (tasks: any[]) =>
+      Object.fromEntries(tasks.map((task) => [task.title, task.assigneeName ?? (task.assigneeUserId ? "-" : null)]));
+    const now = await list();
+    expect(named(now.body)).toEqual({ Mine: "-", "Bob's": "-", "Cat's": "Cat", "Dan's": "Dan", "Nobody's": null });
+    // Every task again in the changes (a write to each), given as the whole list gives it.
+    for (const task of now.body) await api("PATCH", `/api/tasks/${task.id}`, { priority: "high" });
+    const since = await changes(whole.cursor);
+    expect(since.body.tasks).toHaveLength(5);
+    expect(named(since.body.tasks)).toEqual(named(now.body));
+    expect(comparable(since.body.tasks)).toEqual(comparable((await list()).body));
+  });
+
+  it("reads the membership of the changed tasks' assignees only, however many members the project has", async () => {
+    const people = (count: number, from = 0) =>
+      `WITH RECURSIVE n(i) AS (SELECT ${from + 1} UNION ALL SELECT i + 1 FROM n WHERE i < ${from + count})`;
+    const join = (count: number, from = 0) =>
+      db.exec(`
+        ${people(count, from)} INSERT INTO users (id, email, name) SELECT 'usr_m' || i, 'm' || i || '@example.com', 'M' || i FROM n;
+        ${people(count, from)} INSERT INTO workspace_members (workspace_id, user_id, role) SELECT 'ws_demo', 'usr_m' || i, 'member' FROM n;
+        ${people(count, from)} INSERT INTO project_members (project_id, user_id, role) SELECT 'prj_c', 'usr_m' || i, 'editor' FROM n;
+      `);
+    await join(5);
+    await db.exec(`
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 50)
+      INSERT INTO tasks (id, project_id, title, status, assignee_user_id, number)
+      SELECT 'bulk_' || i, 'prj_c', 'Bulk', 'todo', 'usr_m' || (1 + i % 5), i FROM n;
+      UPDATE projects SET last_task_number = 50 WHERE id = 'prj_c';
+    `);
+    /** The rows a read of the changes after one write reads: PostgreSQL counts them; on D1 the plans are checked. */
+    const deltaCost = async (title: string) => {
+      const whole = await list();
+      await api("PATCH", "/api/tasks/bulk_7", { title });
+      if (dialect === "postgres") {
+        await db.exec("ANALYZE");
+        const before = await postgresRowsRead(db);
+        const delta = await changes(whole.cursor);
+        return { delta, rows: (await postgresRowsRead(db)) - before };
+      }
+      const recorded = recordingD1((env as any).DB);
+      const real = env;
+      env = { ...env, DB: recorded.db };
+      const delta = await changes(whole.cursor);
+      env = real;
+      const membership = recorded.statements.filter(
+        ({ sql }) => /json_each/.test(sql) && /workspace_members/.test(sql),
+      );
+      expect(membership).toHaveLength(1);
+      const plan = await explainOnD1(db, membership[0]!);
+      expect(plan).not.toMatch(/SCAN (wm|pm|projects)\b/);
+      expect(plan).toMatch(
+        /SEARCH wm USING INDEX sqlite_autoindex_workspace_members_1 \(workspace_id=\? AND user_id=\?\)/,
+      );
+      expect(plan).toMatch(/SEARCH pm USING INDEX sqlite_autoindex_project_members_1 \(project_id=\? AND user_id=\?\)/);
+      return { delta, rows: 0 };
+    };
+    const few = await deltaCost("Changed");
+    await join(495, 5);
+    const many = await deltaCost("Changed again");
+    expect(many.delta.body.tasks).toEqual([expect.objectContaining({ id: "bulk_7", assigneeUserId: "usr_m3" })]);
+    expect(many.delta.body.tasks[0]).not.toHaveProperty("assigneeName");
+    expect(many.rows - few.rows).toBeLessThan(10);
+  });
+
   it("does not miss a write that carries the same time as one already read", async () => {
     const one = (await api("POST", "/api/projects/prj_c/tasks", { title: "One" })).body;
     const two = (await api("POST", "/api/projects/prj_c/tasks", { title: "Two" })).body;

@@ -4,6 +4,7 @@ import {
   admitSignedInUserUseCase,
   assignableUserIdUseCase,
   changeWorkspaceRoleUseCase,
+  currentProjectMemberIdsUseCase,
   getWorkspaceMemberUseCase,
   inviteMemberUseCase,
   leaveWorkspaceUseCase,
@@ -110,6 +111,11 @@ function createPorts(
         projectMembers.delete(userId);
       },
       listProjectMemberships: async () => [],
+      listProjectRolesOf: async (_projectId, userIds) =>
+        userIds.flatMap((userId) => {
+          const workspaceRole = workspaceMembers.get(userId);
+          return workspaceRole ? [{ userId, workspaceRole, projectRole: projectMembers.get(userId) ?? null }] : [];
+        }),
       setProjectRole: async (_projectId, userId, role) => void projectMembers.set(userId, role),
       removeProjectMember: async (_projectId, userId) => void projectMembers.delete(userId),
       listOpenInvitations: async () => [...invitations.values()].filter((item) => isInvitationOpen(item, now)),
@@ -150,6 +156,28 @@ describe("access rules", () => {
     expect(effectiveProjectRole("member", "editor")).toBe("editor");
     expect(effectiveProjectRole("member", null)).toBeNull();
     expect(effectiveProjectRole(null, "admin")).toBeNull();
+  });
+
+  it("tells which of some users are project members now, reading those users only", async () => {
+    const { ports } = createPorts({
+      members: { usr_owner: "owner", usr_admin: "admin", usr_member: "member", usr_new: "member" },
+      projectMembers: { usr_member: "viewer" },
+    });
+    const asked: (readonly string[])[] = [];
+    const listProjectRolesOf = ports.members.listProjectRolesOf;
+    ports.members.listProjectRolesOf = (projectId, userIds) => (
+      asked.push(userIds),
+      listProjectRolesOf(projectId, userIds)
+    );
+    const ids = ["usr_owner", "usr_member", "usr_new", "usr_gone", "usr_member"];
+    expect([...(await currentProjectMemberIdsUseCase("prj_1", ids, ports))].sort()).toEqual([
+      "usr_member",
+      "usr_owner",
+    ]);
+    expect(asked).toEqual([["usr_owner", "usr_member", "usr_new", "usr_gone"]]);
+    // Nobody asked about: nothing read.
+    expect((await currentProjectMemberIdsUseCase("prj_1", [], ports)).size).toBe(0);
+    expect(asked).toHaveLength(1);
   });
 
   it("ranks project roles", () => {

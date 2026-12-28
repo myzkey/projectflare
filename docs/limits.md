@@ -190,6 +190,14 @@ make it run out of the Worker's memory:
   At 10,000 generated tasks (node:sqlite / PGlite) a task went from 721 B to 482 B and the list from 7.21 MB to
   4.82 MB (−33%; gzip 164 KB → 143 KB); the server's time stayed about the same (D1 about 95 ms, PostgreSQL about
   240 ms: the members are read alongside the tasks). Until this version the list carried all those fields.
+  Whether an assignee is a member is read for the assignees of the tasks sent only, by the keys of their
+  memberships (`MemberRepository.listProjectRolesOf`; who counts as a member stays `canOpenProject` in core), so a
+  read of the changes grows with the changed tasks, not with the project's members. At 10,000 generated tasks and
+  500 members (PGlite, rows read as `pg_stat` counts them) a read of the changes after one write went from 1,524 rows
+  to 20 (none changed: 1,520 to 9) and a whole read from 12,024 to 11,519; on D1 the query searches the two
+  memberships' primary keys (`test/task-list-changes.test.ts`). The query now runs after the tasks rather than
+  alongside them, and not at all when no task sent has an assignee. Until this version every read of the list or of
+  its changes read all the organization's members.
 - **A task opened by its link does not read the list.** The task's page, and its panel beside the list before the
   list has come, read the task on its own and the tasks around it: `GET /api/tasks/:taskId/relatives` (anyone who
   can see the project) answers `{ "ancestors": [{ "id", "taskKey", "title" }], "children": [...],

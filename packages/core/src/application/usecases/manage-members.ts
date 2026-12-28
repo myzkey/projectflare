@@ -396,6 +396,23 @@ async function projectMembers(projectId: string, ports: MemberUseCasePorts): Pro
   return projectMembersOf(await ports.members.listProjectMemberships(projectId));
 }
 
+/**
+ * Which of `userIds` are members of the project now, as its member list counts them (canOpenProject): read for
+ * those users only, so that what it reads grows with them and not with the organization.
+ */
+export async function currentProjectMemberIdsUseCase(
+  projectId: string,
+  userIds: Iterable<string>,
+  ports: Pick<MemberUseCasePorts, "members">,
+): Promise<Set<string>> {
+  const ids = [...new Set(userIds)];
+  if (!ids.length) return new Set();
+  const roles = await ports.members.listProjectRolesOf(projectId, ids);
+  return new Set(
+    roles.filter((role) => canOpenProject(role.workspaceRole, role.projectRole)).map((role) => role.userId),
+  );
+}
+
 export async function listProjectMembersUseCase(
   projectId: string,
   ports: MemberUseCasePorts,
