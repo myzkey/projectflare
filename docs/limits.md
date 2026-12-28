@@ -145,11 +145,15 @@ only its newest revisions:
   them; only new pages are refused, and saving an existing page never is. The write counts again as it inserts, in
   one atomic step (`infrastructure/database/within-limit.ts`, the limit passed in from the use case), so pages
   created at the same moment at the limit never take a project past it: the ones that do not fit get the same 409.
-- **No list of pages carries their bodies.** `GET /api/projects/:projectId/wiki` gives each page without
-  `bodyMarkdown`, with or without `?fields=summary` (which the web app and older clients send; it is now the only
-  shape). A page's body comes with `GET /api/wiki/:pageId` (MCP `projectflare.wiki.get`); the MCP search
-  (`projectflare.wiki.list`) gives the first 200 characters as `excerpt`. Until this version, the list without
-  `fields` carried every page's body.
+- **No list of pages carries their bodies.** `GET /api/projects/:projectId/wiki` gives each page as the tree shows
+  it, `{ id, parentPageId, title, revision }`, in the tree's order (position, then the most recently edited first,
+  then id), with or without `?fields=summary` (which the web app and older clients send; it is the only shape). A
+  page's slug, body, authors and times come with `GET /api/wiki/:pageId` (MCP `projectflare.wiki.get`); the MCP
+  search (`projectflare.wiki.list`) gives them with the first 200 characters of the body as `excerpt`. The list is
+  read from `wiki_pages_tree_idx` (migrations 0042 / PostgreSQL 0034), which holds those columns in that order, so
+  no page row is read and nothing is sorted: at 10,000 pages it is about 1.5 MB. Until this version, each page in the
+  list also carried `projectId`, `slug`, `createdByUserId`, `updatedByUserId`, `createdAt`, `updatedAt` and
+  `position` (about 4.2 MB at 10,000 pages), and before that the list without `fields` carried every page's body.
 - **Slugs.** A page's slug is made from its title (`wikiSlugFrom` in `domain/wiki.ts`): lower-case letters, digits and
   dashes, accents dropped, at most 94 characters, and `page` for a title with nothing a slug can keep (a Japanese
   title, say). A slug another page of the project has is numbered: `notes`, `notes-2`, `notes-3`. A slug sent on

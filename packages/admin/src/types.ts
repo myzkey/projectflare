@@ -212,8 +212,11 @@ export type WikiPage = {
   position?: number;
 };
 
-/** A page in the list of pages (the tree): everything but its body, which comes with the page itself. */
-export type WikiPageSummary = Omit<WikiPage, "body_markdown">;
+/**
+ * A page in the list of pages (the tree, its filter, the breadcrumbs, the editor's parent picker): its id, parent,
+ * title and revision, in the tree's order. Its slug, body and the rest come with the page itself.
+ */
+export type WikiPageSummary = Pick<WikiPage, "id" | "parent_page_id" | "title" | "revision">;
 
 export type WikiRevision = {
   id: string;

@@ -2,20 +2,20 @@ import type { WikiSearch } from "../domain/task-query";
 import type {
   WikiPage,
   WikiPagePlace,
-  WikiPageSummary,
   WikiRevision,
   WikiRevisionSummary,
   WikiSearchResult,
+  WikiTreePage,
   WikiSlug,
 } from "../domain/wiki";
 import type { Clock } from "./clock";
 
 export type WikiRepository = {
   /**
-   * The project's pages without their bodies, in the tree's order (position, then the most recently edited first).
-   * No list of pages reads their bodies: a page's body is read with findPage.
+   * The project's pages as the tree lists them (id, parent, title, revision), in the tree's order (position, then
+   * the most recently edited first, then id). No list of pages reads their bodies: a page is read with findPage.
    */
-  listPageSummaries(projectId: string): Promise<WikiPageSummary[]>;
+  listPageTree(projectId: string): Promise<WikiTreePage[]>;
   /** The project's pages' ids, parents and places only, in the same order. */
   listPagePlaces(projectId: string): Promise<WikiPagePlace[]>;
   /** The project's pages that match, in the same order, each with the first 200 characters of its body. */

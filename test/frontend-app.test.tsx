@@ -169,16 +169,8 @@ const responses: Record<string, unknown> = {
     hoursInStatus: {},
     throughput: [],
   },
-  // The app lists pages without bodies (?fields=summary) and reads the open page's body on its own.
-  "/api/projects/prj_1/wiki": [
-    {
-      id: "wiki_1",
-      project_id: "prj_1",
-      title: "Architecture",
-      slug: "architecture",
-      updated_at: "2026-06-11T00:00:00.000Z",
-    },
-  ],
+  // The app lists pages with what the tree shows (id, parent, title, revision) and reads the open page on its own.
+  "/api/projects/prj_1/wiki": [{ id: "wiki_1", parent_page_id: null, title: "Architecture", revision: 1 }],
   "/api/wiki/wiki_1": {
     id: "wiki_1",
     project_id: "prj_1",
@@ -1504,11 +1496,9 @@ describe("React app", () => {
   it("draws a wiki page's children only when it is open, and opens the way to the page being read", async () => {
     const summary = (id: string, title: string, parent: string | null = null) => ({
       id,
-      project_id: "prj_1",
       parent_page_id: parent,
       title,
-      slug: id,
-      updated_at: "2026-06-11T00:00:00.000Z",
+      revision: 1,
     });
     overrides = {
       "/api/projects/prj_1/wiki": [

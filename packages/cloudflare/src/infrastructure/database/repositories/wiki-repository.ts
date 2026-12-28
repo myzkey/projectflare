@@ -12,12 +12,13 @@ import {
   wikiPagePlaceFromRow,
   wikiPagePlaceToRow,
   wikiPageSummaryColumns as summaryColumns,
-  wikiPageSummaryFromRow,
   wikiPageToRow,
   wikiRevisionFromRow,
   wikiRevisionSummaryFromRow,
   wikiRevisionToRow,
   wikiSearchResultFromRow,
+  wikiTreePageColumns,
+  wikiTreePageFromRow,
 } from "./wiki-mapper";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
@@ -68,17 +69,19 @@ export function createD1WikiRepository(env: Env): WikiRepository {
       ]);
 
   return {
-    listPageSummaries: async (projectId) => {
+    listPageTree: async (projectId) => {
+      // The order an index on (project_id, position, updated_at DESC, id) gives, without a sort (migrations 0042 and
+      // postgres 0034); it holds these columns too, so the rows and their bodies are not read.
       return (
         await sql()
           .db.selectFrom("wiki_pages")
-          .select(summaryColumns)
+          .select(wikiTreePageColumns)
           .where("project_id", "=", projectId)
           .orderBy("position")
           .orderBy("updated_at", "desc")
           .orderBy("id")
           .execute()
-      ).map(wikiPageSummaryFromRow);
+      ).map(wikiTreePageFromRow);
     },
     listPagePlaces: async (projectId) => {
       return (

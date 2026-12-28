@@ -321,7 +321,7 @@ export const demoRecurrenceRepository = unstored<RecurrenceRepository>({
 });
 
 export const demoWikiRepository = unstored<WikiRepository>({
-  listPageSummaries: async () => [],
+  listPageTree: async () => [],
   listPagePlaces: async () => [],
   searchPages: async () => [],
   findPage: async () => null,
@@ -472,7 +472,8 @@ export const sampleTaskCollaborationRepository = unstored<TaskCollaborationRepos
 
 export const sampleWikiRepository = unstored<WikiRepository>({
   ...demoWikiRepository,
-  listPageSummaries: async (projectId) => demoWikiPages(projectId).map(({ bodyMarkdown: _body, ...page }) => page),
+  listPageTree: async (projectId) =>
+    demoWikiPages(projectId).map(({ id, parentPageId, title, revision }) => ({ id, parentPageId, title, revision })),
   findPage: async (pageId) => demoWikiPages("prj_launch").find((page) => page.id === pageId) ?? null,
   findRevision: async (pageId, revisionId) =>
     demoWikiRevisions(pageId).find((revision) => revision.id === revisionId) ?? null,

@@ -110,11 +110,51 @@ describe.each(testDialects)("the wiki aggregate's mappers on %s", (dialect) => {
     expect(read).toEqual(page({ createdAt: stored, updatedAt: stored }));
     expect(typeof read?.revision).toBe("number");
     const { bodyMarkdown: _body, ...summary } = read as WikiPage;
-    expect(await wiki.listPageSummaries("p1")).toEqual([summary]);
+    expect(await wiki.listPageTree("p1")).toEqual([{ id: "pg1", parentPageId: null, title: "Runbook", revision: 1 }]);
     expect(await wiki.listPagePlaces("p1")).toEqual([{ id: "pg1", parentPageId: null, position: 1 }]);
     expect(await wiki.searchPages("p1", { query: null, limit: 10, after: null })).toEqual([
       { ...summary, excerpt: "Restart the API" },
     ]);
+  });
+
+  it("lists the tree's pages with only their id, parent, title and revision, in the tree's order", async () => {
+    // Place first, then the most recently edited, then id; other projects' pages are not listed.
+    await db.exec(`
+      INSERT INTO projects (id, workspace_id, name, slug) VALUES ('p2', 'w1', 'Q', 'q');
+      INSERT INTO wiki_pages (id, project_id, parent_page_id, title, slug, body_markdown, position, updated_at, revision)
+      VALUES
+        ('b', 'p1', NULL, 'B', 'b', 'body', 1, '2026-06-01 00:00:00', 1),
+        ('c', 'p1', NULL, 'C', 'c', 'body', 1, '2026-06-01 00:00:00', 1),
+        ('a', 'p1', NULL, 'A', 'a', 'body', 1, '2026-06-02 00:00:00', 4),
+        ('d', 'p1', 'a', 'D', 'd', 'body', 0, '2026-05-01 00:00:00', 2),
+        ('x', 'p2', NULL, 'X', 'x', 'body', 0, '2026-06-03 00:00:00', 1);
+    `);
+    const tree = await createD1WikiRepository(db.env).listPageTree("p1");
+    expect(tree).toEqual([
+      { id: "d", parentPageId: "a", title: "D", revision: 2 },
+      { id: "a", parentPageId: null, title: "A", revision: 4 },
+      { id: "b", parentPageId: null, title: "B", revision: 1 },
+      { id: "c", parentPageId: null, title: "C", revision: 1 },
+    ]);
+    expect(typeof tree[0].revision).toBe("number");
+    // Read in that order from wiki_pages_tree_idx, which holds every column the list reads.
+    const listed =
+      "SELECT id, parent_page_id, title, revision FROM wiki_pages WHERE project_id = 'p1' ORDER BY position, updated_at DESC, id";
+    let plan: string;
+    if (dialect === "d1") {
+      plan = (await db.all<{ detail: string }>(`EXPLAIN QUERY PLAN ${listed}`)).map((row) => row.detail).join("\n");
+    } else {
+      // What autovacuum leaves (an index-only scan needs it); a table this small is otherwise read whole.
+      await db.exec("VACUUM ANALYZE wiki_pages");
+      await db.exec("SET enable_seqscan = off");
+      plan = (await db.all<{ "QUERY PLAN": string }>(`EXPLAIN ${listed}`)).map((row) => row["QUERY PLAN"]).join("\n");
+      await db.exec("RESET enable_seqscan");
+    }
+    expect(plan).toMatch(
+      dialect === "d1" ? /COVERING INDEX wiki_pages_tree_idx/ : /Index Only Scan using wiki_pages_tree_idx/,
+    );
+    // No sort step (SQLite's "TEMP B-TREE FOR ORDER BY", PostgreSQL's "Sort").
+    expect(plan).not.toMatch(/TEMP B-TREE|Sort/);
   });
 
   it("creates a page only while the project holds fewer than the limit it is given, counting in the write", async () => {
