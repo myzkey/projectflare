@@ -1,0 +1,68 @@
+# REST API for Command-Line Clients (`/api/cli/`)
+
+Scripts and command-line clients call ProjectFlare's REST API under `/api/cli/` with an API token. It serves a short list of the app's own routes, with the same JSON: `/api/cli/<rest>` answers as `/api/<rest>` does in the browser. The rest of `/api` stays behind Cloudflare Access.
+
+## Set Up
+
+1. In Cloudflare Access, add an application for the path `/api/cli/` with a **Bypass** policy. Do not bypass `/api` or anything else: only `/api/cli/` takes tokens, and the browser app's `/api` still needs Access.
+2. In ProjectFlare, open **Account → API tokens (Remote MCP)** and create a token: the same tokens work for [Remote MCP](mcp.md) and here. It is shown once. Give it **Read only** unless the client changes things, and only the projects it needs.
+3. Send it with every request:
+
+```sh
+curl -H "Authorization: Bearer pft_..." https://pm.example.com/api/cli/me
+```
+
+## Authentication
+
+- Only `Authorization: Bearer <API token>` is read. A Cloudflare Access cookie, an Access JWT (`Cf-Access-Jwt-Assertion`), the Access email headers and `x-projectflare-token` are ignored under `/api/cli/`: a request without the header is `401` even from a signed-in browser.
+- The token is checked as at `/mcp`: it must be known, not expired, not revoked, and its user must still belong to the token's organization.
+- Every refusal is `401` with `WWW-Authenticate: Bearer realm="ProjectFlare CLI"`: `token_required` when no token was sent, `invalid_token` for every other reason (unknown, expired, revoked, user removed). Which one it was is written to the Worker's log, never the token.
+
+## What a Token Can Do
+
+A token acts as the person who created it and never has more than that person's current roles (a viewer's write token still cannot edit). On top of that:
+
+- a **read only** token can only `GET`; any other method is `403 token_read_only`;
+- a token reaches only its own organization, and only its projects when it names some: other projects, and their tasks and wiki pages, answer `404` as if they did not exist, and lists leave them out.
+
+## Routes
+
+| Route under `/api/cli/`             | Same as                                 | Token |
+| ----------------------------------- | --------------------------------------- | ----- |
+| `GET /me`                           | `GET /api/me`, plus `token`             | read  |
+| `GET /projects`                     | `GET /api/projects`                     | read  |
+| `GET /projects/:projectId`          | `GET /api/projects/:projectId`          | read  |
+| `GET /projects/:projectId/statuses` | `GET /api/projects/:projectId/statuses` | read  |
+| `GET /projects/:projectId/tasks`    | `GET /api/projects/:projectId/tasks`    | read  |
+| `POST /projects/:projectId/tasks`   | `POST /api/projects/:projectId/tasks`   | write |
+| `GET /tasks/:taskId`                | `GET /api/tasks/:taskId`                | read  |
+| `PATCH /tasks/:taskId`              | `PATCH /api/tasks/:taskId`              | write |
+| `GET /tasks/:taskId/comments`       | `GET /api/tasks/:taskId/comments`       | read  |
+| `POST /tasks/:taskId/comments`      | `POST /api/tasks/:taskId/comments`      | write |
+| `GET /projects/:projectId/wiki`     | `GET /api/projects/:projectId/wiki`     | read  |
+| `GET /wiki/:pageId`                 | `GET /api/wiki/:pageId`                 | read  |
+
+Everything else under `/api/cli/` is `404 not_found`, whatever the token: members, invitations, tokens, settings, integrations, webhooks, exports and backups, the system, and deleting are only in the app. The list is `cliRoutes` in `packages/cloudflare/src/presentation/http/cli-routes.ts`; each route keeps the access rule of its `/api` route (core's access policy).
+
+`GET /me` is the token's user, the token's organization with the user's role (`workspaces`), and `token: { id, workspaceId, accessLevel, projectIds }` (`projectIds` null: every project the user can open). It never holds the token or its hash.
+
+There is no wiki search route in REST; search the wiki with the MCP tool `projectflare.wiki.list`.
+
+## Requests and Answers
+
+- JSON, camelCase keys, exactly as the browser's routes answer. A change sends `Content-Type: application/json` (otherwise `415 unsupported_media_type`), at most 4 MB ([limits.md](limits.md)).
+- Errors are `{ "error": "<code>", ...details }`, as everywhere in `/api`. `401` no or bad token, `403` the token or the user's role does not allow it (`token_read_only`, `forbidden`), `404` a route off the list or something out of reach, `409` a conflict (`task_version_conflict`), `413`, `415`, `429 rate_limited` (with `Retry-After`), `503 instance_read_only` while the instance is read-only, `500 internal_error` with a `requestId`. Every answer carries `x-request-id`.
+- Task list paging works as in the app: `GET /projects/:projectId/tasks` gives the whole list (at most 10,000 tasks a project) without descriptions, and the header `x-task-cursor`. `?changedSince=<cursor>` then gives only the tasks written since, with the next cursor, or `{ "reset": true }` when the list must be read whole again ([limits.md](limits.md), "Changes of the task list"). `GET /tasks/:taskId` gives one task whole.
+- Comments come newest first: `?limit=` (default 20) and `?before=<createdAt>&beforeId=<id>` of the last one for the next page.
+- `PATCH /tasks/:taskId` takes `expectedVersion` like the app; a change made against an older version is `409 task_version_conflict` with the task as it is now.
+
+## Limits, Read-Only, Managed Mode
+
+- Rate limit: per calling address (as `/mcp`), before the token is looked up, so guessing tokens is limited too.
+- While the instance is read-only, `GET` works and every change is `503 instance_read_only`, not audited ([limits.md](limits.md#read-only)).
+- In managed mode `/api/cli/` answers like `/mcp`: nothing until the instance is provisioned, then API tokens only (the sign-in token of the identity provider is not one).
+- Without a database (the demo) there are no tokens: `503 database_required`.
+
+## Audit
+
+Every change, done or refused, is recorded in the organization's audit log with `source = 'cli'`, the token id, the actor type `token`, an operation id and only the names of the body's fields, never their values. Its actions are those of the matching MCP tools: `tasks.create`, `tasks.update`, `comments.create`. Reads, routes off the list and requests without a valid token are not recorded (refused tokens are in the Worker's log). The task's own history records the change as made by the token (`actor_type = 'token'`, `source = 'api'`) under the same operation id. Admins read the entries at `GET /api/workspaces/:id/audit-logs?source=cli`.

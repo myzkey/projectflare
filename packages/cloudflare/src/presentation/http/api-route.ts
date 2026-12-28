@@ -8,6 +8,8 @@ export type RouteContext = {
   access: RequestAccess;
   params: Record<string, string>;
   url: URL;
+  /** The operation the change is recorded under, when the caller already has one (/api/cli/, for its audit entry). */
+  operationId?: string;
 };
 
 export type RouteHandler = (context: RouteContext) => Promise<Response>;
