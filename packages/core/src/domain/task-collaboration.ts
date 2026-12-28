@@ -29,6 +29,9 @@ export type TaskDependency = {
   createdAt: string;
 };
 
+/** A dependency without its titles or time: what a chart of the project's tasks, which has their titles, draws. */
+export type TaskDependencyEdge = Pick<TaskDependency, "taskId" | "dependsOnTaskId">;
+
 /** The longest comment, in characters, however it is written (the app, the API, MCP, GitHub). */
 export const commentBodyLimit = 100_000;
 

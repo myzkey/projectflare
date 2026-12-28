@@ -164,7 +164,8 @@ only its newest revisions:
 
 ## Task lists
 
-A project's board, list, calendar, report and CSV import, and every subtask write, read the project's task list.
+A project's board, list, calendar and CSV import, and every subtask write, read the project's task list (the report
+reads only the tasks it can name; see below).
 What that list costs is bounded, so one editor (or a webhook token, or issues of a linked GitHub repository) cannot
 make it run out of the Worker's memory:
 
@@ -196,7 +197,25 @@ make it run out of the Worker's memory:
 the status changes by task in one pass, so their work grows with tasks plus changes, not their product. Each reads at
 most 50,000 status changes (`maxStatusChanges`): past that it uses the newest ones of the window (for the report's
 look past its period, the oldest) and answers `"truncated": true`; otherwise `false`. Metrics consider at most
-10,000 tasks.
+10,000 tasks: those made in the window or whose status changed in it, three columns each.
+
+The report does not read the project's task list. Core says which tasks a period can name (`reportTaskQuery` in
+`core/domain/project-report.ts`): those made in it (a day wider on each side, so a time stored in any form or zone is
+in), those whose status changed in it, and those with a due date whose status is not done or archived now (core
+passes those status ids) or changed after the period. The repository reads only those, with the columns the report
+lists (id, key, title, status, assignee's name, due date, when made), and core narrows them by instant and works the
+report out as before. The page sends `?dueBefore=YYYY-MM-DD` (the end of the next period, in the person's own days)
+and gets only the open tasks due before that day, the ones it shows; without it every open task with a due date is
+listed, as before. At 10,000 tasks (8,000 long finished, 1,000 open with a due date, 50 new in the week) the rows the
+database hands back went from 10,002 (7.4 MB, every column of every task) to 1,047 (0.2 MB); the page's answer from
+162 KB to 8 KB (`test/report-dependency-reads.test.ts`). The query still walks the project's task rows by
+`project_id` to pick them (no join for the others); reading only the picked ones would need indexes on the creation
+time and the due date and a UNION of the three kinds.
+
+**Dependencies.** `GET /api/projects/:projectId/dependencies` gives each dependency with both tasks' titles and when it
+was made (REST and MCP, as before). The app sends `?fields=edges` and gets only the two task ids
+(`[{ "taskId", "dependsOnTaskId" }]`, the same order): it shows the titles from the project's task list, so a renamed
+task no longer makes it read the dependencies again. At 5,000 dependencies the answer is 294 KB instead of 1.07 MB.
 
 **Project export.** `GET /api/projects/:projectId/export/rows` gives the large kinds (tasks, comments, events, wiki
 pages and revisions, attachments) a page at a time (`limit` 1–1000, 500 by default). Pass `next` back as `after` as

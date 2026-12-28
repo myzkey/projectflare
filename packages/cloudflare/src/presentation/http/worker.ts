@@ -515,8 +515,15 @@ export const coreRoutes = {
     json(await createTaskStatus(request, env, params.projectId), 201),
   "PATCH /api/projects/:projectId/statuses/:statusId": async ({ request, env, params }) =>
     json(await updateTaskStatus(request, env, params.projectId, params.statusId)),
-  "GET /api/projects/:projectId/dependencies": async ({ env, params }) =>
-    json(await listProjectDependencies(env, params.projectId)),
+  // `?fields=edges`: only the two tasks of each dependency, without their titles or the time (the app's chart).
+  "GET /api/projects/:projectId/dependencies": async ({ env, url, params }) =>
+    json(
+      await listProjectDependencies(
+        env,
+        params.projectId,
+        url.searchParams.get("fields") === "edges" ? "edges" : "all",
+      ),
+    ),
   // The pages as the tree lists them (id, parentPageId, title, revision), with or without `?fields=summary` (which
   // older clients send); the rest of a page, its body too, comes with GET /api/wiki/:pageId.
   "GET /api/projects/:projectId/wiki": async ({ env, params }) => json(await listWikiPageTree(env, params.projectId)),

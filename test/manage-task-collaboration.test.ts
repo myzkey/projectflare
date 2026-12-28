@@ -23,6 +23,7 @@ function createPorts() {
     clock: { now: vi.fn(() => "2026-06-11T00:00:00.000Z") },
     collaboration: {
       listProjectDependencies: vi.fn(async () => []),
+      listProjectDependencyEdges: vi.fn(async () => []),
       listTaskDependencies: vi.fn(async () => []),
       dependencyVersion: vi.fn(async () => 0),
       createDependency: vi.fn(async () => true),

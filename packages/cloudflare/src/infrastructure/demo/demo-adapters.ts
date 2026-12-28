@@ -336,6 +336,7 @@ export const demoWikiRepository = unstored<WikiRepository>({
 
 export const demoTaskCollaborationRepository = unstored<TaskCollaborationRepository>({
   listProjectDependencies: async () => [],
+  listProjectDependencyEdges: async () => [],
   listTaskDependencies: async () => [],
   dependencyVersion: async () => 0,
   createDependency: async () => true,
@@ -466,6 +467,10 @@ export const sampleTaskCollaborationRepository = unstored<TaskCollaborationRepos
   ...demoTaskCollaborationRepository,
   // Every sample dependency, whichever project is asked for.
   listProjectDependencies: async () => demoDependencies().filter((dependency) => dependency.taskId.startsWith("tsk_")),
+  listProjectDependencyEdges: async () =>
+    demoDependencies()
+      .filter((dependency) => dependency.taskId.startsWith("tsk_"))
+      .map(({ taskId, dependsOnTaskId }) => ({ taskId, dependsOnTaskId })),
   listTaskDependencies: async (taskId) => demoDependencies().filter((dependency) => dependency.taskId === taskId),
   // The first page only: the samples have no older comments.
   listComments: async (taskId, { limit, before }) => (before ? [] : demoComments(taskId).slice(0, limit)),

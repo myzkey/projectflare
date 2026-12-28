@@ -169,6 +169,9 @@ export type TaskDependency = {
   depends_on_title?: string;
 };
 
+/** A dependency as the project's chart reads it (`?fields=edges`): the two tasks, without their titles. */
+export type TaskDependencyEdge = Pick<TaskDependency, "task_id" | "depends_on_task_id">;
+
 export type TaskComment = {
   id: string;
   task_id: string;

@@ -246,6 +246,7 @@ describe("flow metrics over many tasks and changes", () => {
       },
       listMetricsTasks: async () => [{ id: "tsk_1", status: "done", createdAt: at(0) }],
       listStatuses: async () => statuses,
+      listReportTasks: async () => [],
     };
     const metrics = await projectMetricsUseCase({ projectId: "prj_c", days: 365, now }, history);
     expect(asked).toEqual([{ limit: maxStatusChanges + 1, keep: "newest" }]);
@@ -259,7 +260,6 @@ describe("flow metrics over many tasks and changes", () => {
       {
         history,
         tasks: {
-          listByProjectId: async () => [],
           listStatuses: async () => statuses.map((status) => ({ ...status, isArchived: false })) as never,
         },
       },

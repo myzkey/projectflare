@@ -13,6 +13,8 @@ export function DependencyDialog(props: { projectId: string | null; open: boolea
   const { tasks } = useTasks(props.projectId);
   const dependencies = useDependencies(props.projectId);
   const createDependency = useCreateDependency(props.projectId);
+  // Titles from the list (as the board shows them now); a task not in it shows its id.
+  const titles = new Map(tasks.map((task) => [task.id, task.title]));
   const options = tasks.map((task) => (
     <option key={task.id} value={task.id}>
       {task.title}
@@ -61,8 +63,11 @@ export function DependencyDialog(props: { projectId: string | null; open: boolea
             dependencies.map((dependency) => (
               <Relation
                 key={`${dependency.task_id}-${dependency.depends_on_task_id}`}
-                from={{ label: t("predecessor"), value: dependency.depends_on_title || dependency.depends_on_task_id }}
-                to={{ label: t("successor"), value: dependency.task_title || dependency.task_id }}
+                from={{
+                  label: t("predecessor"),
+                  value: titles.get(dependency.depends_on_task_id) || dependency.depends_on_task_id,
+                }}
+                to={{ label: t("successor"), value: titles.get(dependency.task_id) || dependency.task_id }}
               />
             ))
           ) : (

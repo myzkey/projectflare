@@ -1,8 +1,15 @@
 import { canOpenProject } from "../../domain/access";
 import { type AutomationRule, maskedActions, validateAutomationRule } from "../../domain/automation";
 import { ApplicationError } from "../../domain/errors";
-import { buildProjectReport, checkReportPeriod, type ProjectReport } from "../../domain/project-report";
-import type { Task, TaskStatusDefinition } from "../../domain/task";
+import {
+  buildProjectReport,
+  checkReportDueBefore,
+  checkReportPeriod,
+  type ProjectReport,
+  reportTaskQuery,
+} from "../../domain/project-report";
+import type { TaskStatusDefinition } from "../../domain/task";
+import { compareTasksInBoardOrder } from "../../domain/task-query";
 import { maxStatusChanges, projectFlowMetrics, type StatusChange } from "../../domain/task-metrics";
 import { mergeTaskTimeline, type TaskTimelineItem } from "../../domain/task-timeline";
 import type { TaskCollaborationRepository } from "../../ports/task-collaboration";
@@ -53,36 +60,47 @@ function bounded(read: StatusChange[], keep: StatusChangeBound["keep"]) {
 
 /**
  * What happened in a period [from, to): tasks created and completed, moves between statuses, open tasks with due
- * dates and the flow metrics. Worked out from the history when read; nothing is stored for it.
+ * dates (only those due before `dueBefore` when given) and the flow metrics. Worked out from the history when read;
+ * nothing is stored for it. Only the tasks the period's report can name are read (reportTaskQuery), not the project's
+ * whole list.
  */
 export async function projectReportUseCase(
-  input: { projectId: string; from: unknown; to: unknown; now: string },
+  input: { projectId: string; from: unknown; to: unknown; dueBefore?: unknown; now: string },
   ports: {
-    history: Pick<TaskHistoryRepository, "listStatusChanges">;
-    tasks: {
-      listByProjectId(projectId: string): Promise<Task[]>;
-      listStatuses(projectId: string): Promise<TaskStatusDefinition[]>;
-    };
+    history: Pick<TaskHistoryRepository, "listStatusChanges" | "listReportTasks">;
+    tasks: { listStatuses(projectId: string): Promise<TaskStatusDefinition[]> };
   },
 ): Promise<ProjectReport> {
   const period = checkReportPeriod(input.from, input.to);
-  const [tasks, inPeriod, later, statuses] = await Promise.all([
-    ports.tasks.listByProjectId(input.projectId),
+  const dueBefore = checkReportDueBefore(input.dueBefore);
+  const [inPeriod, later, { statuses, tasks }] = await Promise.all([
     ports.history.listStatusChanges(input.projectId, { since: period.from, until: period.to }, newest),
     // Only the first change of each task after the period matters: the oldest ones.
     ports.history.listStatusChanges(input.projectId, { since: period.to }, oldest),
-    ports.tasks.listStatuses(input.projectId),
+    (async () => {
+      // Which statuses are closed decides which tasks with due dates are read.
+      const statuses = await ports.tasks.listStatuses(input.projectId);
+      const query = reportTaskQuery({ ...period, statuses, dueBefore });
+      return { statuses, tasks: await ports.history.listReportTasks(input.projectId, query) };
+    })(),
   ]);
   const changes = bounded(inPeriod, "newest");
   const laterChanges = bounded(later, "oldest");
+  // The board's order, as the project's list gives it: ties in the report's own orders keep it.
+  const positions = new Map(statuses.map((status) => [status.id, status.position]));
+  const ordered = tasks
+    .map((task) => ({ task, order: { ...task, statusPosition: positions.get(task.status) ?? null } }))
+    .sort((a, b) => compareTasksInBoardOrder(a.order, b.order))
+    .map(({ task }) => task);
   return buildProjectReport({
     ...period,
     now: input.now,
-    tasks,
+    tasks: ordered,
     changes: changes.changes,
     laterChanges: laterChanges.changes,
     statuses,
     truncated: changes.truncated || laterChanges.truncated,
+    dueBefore,
   });
 }
 

@@ -186,6 +186,7 @@ describe("task flows", () => {
       clock: { now: () => now },
       collaboration: {
         listProjectDependencies: async () => [],
+        listProjectDependencyEdges: async () => [],
         listTaskDependencies: async () => [],
         dependencyVersion: async () => 0,
         createDependency: async () => true,

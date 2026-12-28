@@ -43,6 +43,19 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
     listProjectDependencies: async (projectId) => {
       return (await dependencies().where("t.project_id", "=", projectId).execute()).map(taskDependencyFromRow);
     },
+    listProjectDependencyEdges: async (projectId) => {
+      // No titles: neither task is read but to find the project's dependencies.
+      const rows = await sql()
+        .db.selectFrom("task_dependencies as d")
+        .innerJoin("tasks as t", "t.id", "d.task_id")
+        .select(["d.task_id", "d.depends_on_task_id"])
+        .where("t.project_id", "=", projectId)
+        .orderBy("d.created_at", "desc")
+        .orderBy("d.task_id", "asc")
+        .orderBy("d.depends_on_task_id", "asc")
+        .execute();
+      return rows.map((row) => ({ taskId: row.task_id, dependsOnTaskId: row.depends_on_task_id }));
+    },
     listTaskDependencies: async (taskId) => {
       return (await dependencies().where("d.task_id", "=", taskId).execute()).map(taskDependencyFromRow);
     },

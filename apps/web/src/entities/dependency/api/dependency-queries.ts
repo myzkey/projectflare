@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type TaskDependency } from "@/shared/api";
+import { api, type TaskDependencyEdge } from "@/shared/api";
 
-const none: TaskDependency[] = [];
+const none: TaskDependencyEdge[] = [];
 const dependencyKey = (projectId: string | null) => ["projects", projectId, "dependencies"] as const;
 
+/** The project's dependencies, the two tasks of each: their titles are in the project's list of tasks. */
 export function useDependencies(projectId: string | null) {
   const query = useQuery({
     queryKey: dependencyKey(projectId),
