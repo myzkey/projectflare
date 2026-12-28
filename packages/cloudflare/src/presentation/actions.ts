@@ -91,13 +91,10 @@ import type { AccessUser } from "../infrastructure/cloudflare/identity/access-us
 import { commentFlowPorts, taskFlowPorts } from "./automation/task-flow";
 import type { RequestAccess } from "./http/access-control";
 import { createSchemaStatus } from "../infrastructure/database/schema-status";
-import { createPluginCatalog } from "../infrastructure/cloudflare/plugins/builtin";
 import {
   createD1ProjectExportRepository,
   createMemberUseCasePorts,
   createMilestoneUseCasePorts,
-  createPluginRepository,
-  createPluginRuntime,
   createProjectNotificationPorts,
   createProjectReadPorts,
   createSavedViewUseCasePorts,
@@ -675,14 +672,6 @@ export async function notifyProject(
   const ports = createProjectNotificationPorts(env);
   if (!ports) return;
   await notifyProjectUseCase(projectId, input, ports, options);
-}
-
-export function createPluginPorts(env: Env) {
-  return {
-    catalog: createPluginCatalog(),
-    plugins: createPluginRepository(env),
-    runtime: createPluginRuntime(env),
-  };
 }
 
 export async function getWikiRevision(env: Env, pageId: string, revisionId: string) {
