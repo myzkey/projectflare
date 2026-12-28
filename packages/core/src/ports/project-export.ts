@@ -4,8 +4,8 @@ export type ProjectExportRow = Record<string, unknown>;
 
 export type ProjectExportRepository = {
   /**
-   * The project's rows of a kind. Paged kinds are ordered by id (comments by their task's id, then their own) and
-   * start after `after`; the others come whole and ignore the page.
+   * The project's rows of a kind. Paged kinds are ordered by id (comments by their task's id, wiki revisions by their
+   * page's id, then their own) and start after `after`; the others come whole and ignore the page.
    */
   rows(
     projectId: string,

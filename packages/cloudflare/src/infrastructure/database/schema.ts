@@ -1053,6 +1053,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0041_task_parent_index.sql",
-  postgres: "0033_task_parent_index.sql",
+  sqlite: "0042_export_paging_indexes_wiki_attachments.sql",
+  postgres: "0034_export_paging_indexes_wiki_attachments.sql",
 } as const;

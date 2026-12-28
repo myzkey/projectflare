@@ -196,13 +196,15 @@ look past its period, the oldest) and answers `"truncated": true`; otherwise `fa
 
 **Project export.** `GET /api/projects/:projectId/export/rows` gives the large kinds (tasks, comments, events, wiki
 pages and revisions, attachments) a page at a time (`limit` 1–1000, 500 by default). Pass `next` back as `after` as
-it is. A page of tasks, comments or events reads about its own rows from an index
-(`migrations/0040_export_paging_indexes.sql`), so their export grows with their number, not its square. Comments
-come a task at a time: ordered by task id, then by their own id, and their `next` names both
-(`["<task id>","<comment id>"]`, so a page goes on correctly even if its last comment was deleted meanwhile); a bare
-comment id there is `400 invalid_export_cursor`. The app sorts them by id again, so `data/comments.json` holds them in
-id order, as before. Until this version, the API gave comments in id order and read all of the project's comments
-for every page.
+it is. A page of any of them reads about its own rows from an index (`migrations/0040_export_paging_indexes.sql`,
+`0042_export_paging_indexes_wiki_attachments.sql`), so their export grows with their number, not its square.
+Comments come a task at a time and wiki revisions a wiki page at a time: ordered by the task's (page's) id, then by
+their own id, and their `next` names both (`["<task id>","<comment id>"]`, `["<page id>","<revision id>"]`, so a page
+goes on correctly even if its last row was deleted meanwhile); a bare comment or revision id there is
+`400 invalid_export_cursor`. The app sorts them by id again, so `data/comments.json` and `data/wiki_revisions.json`
+hold them in id order, as before. Until this version, the API gave comments and wiki revisions in id order and read
+all of the project's comments (revisions) for every page; wiki pages and attachments were read in id order the same
+way, without an index for it.
 
 ## Instance limits
 
