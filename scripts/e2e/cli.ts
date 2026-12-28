@@ -81,7 +81,10 @@ function cli(args: string[], stdin = "") {
 
 function json(args: string[], stdin = "") {
   const result = cli([...args, "--json"], stdin);
-  check(result.stderr === "", `projectflare ${args.join(" ")} --json wrote to stderr: ${result.stderr}`);
+  check(
+    result.stderr === "",
+    `projectflare ${args.join(" ")} --json wrote ${result.stderr.length} characters to stderr`,
+  );
   return { code: result.code, envelope: JSON.parse(result.stdout) as { ok: boolean; data?: any; error?: any } };
 }
 
