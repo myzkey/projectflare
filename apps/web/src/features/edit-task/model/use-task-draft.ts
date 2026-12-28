@@ -1,49 +1,10 @@
 import { type Draft, useDraft } from "@/shared/lib";
 import type { TaskFormValues } from "./initial-values";
-
-/** The fields a draft keeps besides the title and the description: everything the form sends. */
-const fieldNames = [
-  "status",
-  "priority",
-  "assigneeUserId",
-  "categoryName",
-  "newCategoryName",
-  "startsOn",
-  "dueOn",
-  "milestoneName",
-  "parentTaskId",
-  "tags",
-  "progress",
-] as const;
-
-/** What the form now holds, read from its inputs; the description comes from the editor. */
-export function readTaskFormValues(form: HTMLFormElement, description: string): TaskFormValues {
-  const data = new FormData(form);
-  const text = (name: string) => {
-    const value = data.get(name);
-    return typeof value === "string" ? value : "";
-  };
-  return {
-    title: text("title"),
-    description,
-    status: text("status"),
-    priority: text("priority"),
-    assigneeUserId: text("assigneeUserId"),
-    assigneeName: "",
-    categoryName: text("categoryName"),
-    newCategoryName: text("newCategoryName"),
-    startsOn: text("startsOn"),
-    dueOn: text("dueOn"),
-    milestoneName: text("milestoneName"),
-    parentTaskId: text("parentTaskId"),
-    tags: text("tags"),
-    progress: Number(text("progress")) || 0,
-  };
-}
+import { taskFormFields, taskFormValuesOf, type TaskFormField } from "./task-form-fields";
 
 export function taskDraftOf(key: string, values: TaskFormValues, baseUpdatedAt: string | null): Draft {
   const fields: Record<string, string> = {};
-  for (const name of fieldNames) fields[name] = String(values[name] ?? "");
+  for (const name of taskFormFields) fields[name] = String(values[name] ?? "");
   return {
     key,
     title: values.title,
@@ -57,23 +18,14 @@ export function taskDraftOf(key: string, values: TaskFormValues, baseUpdatedAt: 
 
 export function valuesOfTaskDraft(draft: Draft, initial: TaskFormValues): TaskFormValues {
   const fields = draft.fields ?? {};
-  const field = (name: (typeof fieldNames)[number]) => fields[name] ?? String(initial[name] ?? "");
+  const field = (name: TaskFormField) => fields[name] ?? String(initial[name] ?? "");
   return {
     ...initial,
-    title: draft.title,
-    description: draft.markdown,
-    status: field("status"),
-    priority: field("priority"),
-    assigneeUserId: field("assigneeUserId"),
-    assigneeName: field("assigneeUserId") === initial.assigneeUserId ? initial.assigneeName : "",
-    categoryName: field("categoryName"),
-    newCategoryName: field("newCategoryName"),
-    startsOn: field("startsOn"),
-    dueOn: field("dueOn"),
-    milestoneName: field("milestoneName"),
-    parentTaskId: field("parentTaskId"),
-    tags: field("tags"),
-    progress: Number(field("progress")) || 0,
+    ...taskFormValuesOf(field, {
+      title: draft.title,
+      description: draft.markdown,
+      assigneeName: field("assigneeUserId") === initial.assigneeUserId ? initial.assigneeName : "",
+    }),
   };
 }
 

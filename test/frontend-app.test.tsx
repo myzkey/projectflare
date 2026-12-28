@@ -353,6 +353,8 @@ describe("React app", () => {
       const patch = vi
         .mocked(fetch)
         .mock.calls.find(([url, init]) => String(url).endsWith("/api/tasks/tsk_1") && init?.method === "PATCH");
+      // Only what the form changed is sent (the task here has no version to send against).
+      expect(Object.keys(JSON.parse(String(patch?.[1]?.body)))).toEqual(["title"]);
       expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({ title: "Design React shell v2" });
     });
     await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/tasks/tsk_1"));

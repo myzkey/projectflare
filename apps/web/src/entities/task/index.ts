@@ -1,4 +1,5 @@
 export {
+  type SaveTaskVariables,
   useSaveTask,
   useLoadTasks,
   useTaskClassifier,
