@@ -143,6 +143,73 @@ describe.each(testDialects)("project export on %s", (dialect) => {
     expect(rows).toEqual(before);
   });
 
+  it("pages wiki pages and attachments by id, each once and in the same order as before", async () => {
+    const pages = Array.from(
+      { length: 10 },
+      (_, i) => `('wp_${String(i).padStart(2, "0")}', 'prj_a', 'Page ${i}', 'page-${i}', '')`,
+    );
+    const files = Array.from({ length: 11 }, (_, i) => {
+      const id = `att_${String(10 - i).padStart(2, "0")}`;
+      return `('${id}', 'ws_demo', 'prj_a', 'k/${id}', '${id}.txt', 'task', 'tsk_${(i % 3) + 1}')`;
+    });
+    await db.exec(`
+    INSERT INTO wiki_pages (id, project_id, title, slug, body_markdown) VALUES ${pages.join(", ")},
+      ('wp_05b', 'prj_b', 'Elsewhere', 'elsewhere', '');
+    INSERT INTO attachments (id, workspace_id, project_id, object_key, filename, attachable_type, attachable_id)
+      VALUES ${files.join(", ")}, ('att_05b', 'ws_demo', 'prj_b', 'k/b', 'b.txt', 'task', 'tsk_b');
+  `);
+    for (const [kind, table, size] of [
+      ["wiki_pages", "wiki_pages", 11],
+      ["attachments", "attachments", 11],
+    ] as const) {
+      const before = await db.all(`SELECT * FROM ${table} WHERE project_id = ? ORDER BY id`, "prj_a");
+      expect(before).toHaveLength(size);
+      const { pages: served, rows } = await allPages(kind, 3);
+      expect(served).toHaveLength(4);
+      expect(served.flat()).toEqual(before);
+      expect(rows).toEqual(before);
+    }
+  });
+
+  it("pages wiki revisions a page at a time, and the file holds each once in id order, as before", async () => {
+    // Revision ids that do not follow their pages' order; a page with no revisions; another project's revision.
+    await db.exec(`
+    INSERT INTO wiki_pages (id, project_id, title, slug, body_markdown) VALUES ('wp_0', 'prj_a', 'Quiet', 'quiet', ''),
+      ('wp_2', 'prj_a', 'Two', 'two', ''), ('wp_3', 'prj_a', 'Three', 'three', ''),
+      ('wp_b', 'prj_b', 'Elsewhere', 'elsewhere', '');
+    INSERT INTO wiki_revisions (id, wiki_page_id, body_markdown, revision_number, created_at) VALUES
+      ('rev_00', 'wp_3', 'a', 1, '2026-01-01'), ('rev_01', 'wp_1', 'b', 1, '2026-01-02'),
+      ('rev_02', 'wp_2', 'c', 1, '2026-01-03'), ('rev_03', 'wp_1', 'd', 2, '2026-01-04'),
+      ('rev_04', 'wp_b', 'e', 1, '2026-01-05'), ('rev_05', 'wp_1', 'f', 3, '2026-01-06'),
+      ('rev_06', 'wp_3', 'g', 2, '2026-01-07'), ('rev_07', 'wp_1', 'h', 4, '2026-01-08'),
+      ('rev_08', 'wp_2', 'i', 2, '2026-01-09'), ('rev_09', 'wp_1', 'j', 5, '2026-01-10'),
+      ('rev_10', 'wp_1', 'k', 6, '2026-01-11');
+  `);
+    // What the export held before: the project's revisions ordered by id.
+    const before = await db.all(
+      "SELECT r.* FROM wiki_revisions r JOIN wiki_pages p ON p.id = r.wiki_page_id WHERE p.project_id = ? ORDER BY r.id",
+      "prj_a",
+    );
+    expect(before).toHaveLength(10);
+
+    const { pages, rows } = await allPages("wiki_revisions", 3);
+    expect(pages).toHaveLength(4);
+    // Within the API's pages: by page, then by id (wp_1's six revisions cross page boundaries).
+    const served = pages.flat().map((row) => `${row.wiki_page_id}/${row.id}`);
+    expect(served).toEqual(served.slice().sort());
+    expect(rows).toEqual(before);
+
+    // The cursor names the page; it goes on after a deleted revision, and a revision id alone is not one.
+    const first = await api("/api/projects/prj_a/export/rows?kind=wiki_revisions&limit=2");
+    expect(JSON.parse(first.body.next)).toEqual(["wp_1", "rev_03"]);
+    await db.exec("DELETE FROM wiki_revisions WHERE id = 'rev_03'");
+    const rest = await api(
+      `/api/projects/prj_a/export/rows?kind=wiki_revisions&limit=3&after=${encodeURIComponent(first.body.next)}`,
+    );
+    expect(rest.body.rows.map((row: any) => row.id)).toEqual(["rev_05", "rev_07", "rev_09"]);
+    expect((await api("/api/projects/prj_a/export/rows?kind=wiki_revisions&after=rev_01")).status).toBe(400);
+  });
+
   it("is started by a POST from the app itself, not by a link or an image in Markdown", async () => {
     const audits = () => db.all("SELECT id FROM audit_logs WHERE action = 'project.export'");
     // What an <img src="/api/projects/prj_a/export"> in a task or comment makes the browser send.

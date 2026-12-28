@@ -35,19 +35,26 @@ export const pagedExportKinds: ReadonlySet<ProjectExportKind> = new Set([
 ]);
 
 /**
- * Where a page of a paged kind starts: after the row with this id. Comments are read a task at a time (an index
- * gives them in that order), so their cursor also names the task.
+ * Kinds read a parent at a time (an index gives them in that order): comments by task, wiki revisions by page. Their
+ * rows name the parent in this column, and their cursor names it too.
  */
-export type ProjectExportCursor = { id: string; taskId?: string };
+const exportParentColumns: Partial<Record<ProjectExportKind, string>> = {
+  comments: "task_id",
+  wiki_revisions: "wiki_page_id",
+};
 
-/** The `next` of a page that ends with this row: its id, or for comments `["<task id>","<comment id>"]`. */
+/** Where a page of a paged kind starts: after the row with this id (and, for kinds read by parent, of this parent). */
+export type ProjectExportCursor = { id: string; parentId?: string };
+
+/** The `next` of a page that ends with this row: its id, or for kinds read by parent `["<parent id>","<id>"]`. */
 export function projectExportCursor(kind: ProjectExportKind, row: Record<string, unknown>): string {
-  return kind === "comments" ? JSON.stringify([String(row.task_id), String(row.id)]) : String(row.id);
+  const parent = exportParentColumns[kind];
+  return parent ? JSON.stringify([String(row[parent]), String(row.id)]) : String(row.id);
 }
 
 /** The cursor a `next` stands for, or null when it is not one this kind gives. */
 export function parseProjectExportCursor(kind: ProjectExportKind, value: string): ProjectExportCursor | null {
-  if (kind !== "comments") return { id: value };
+  if (!exportParentColumns[kind]) return { id: value };
   let parsed: unknown;
   try {
     parsed = JSON.parse(value);
@@ -55,8 +62,8 @@ export function parseProjectExportCursor(kind: ProjectExportKind, value: string)
     return null;
   }
   if (!Array.isArray(parsed) || parsed.length !== 2) return null;
-  const [taskId, id] = parsed as unknown[];
-  return typeof taskId === "string" && typeof id === "string" ? { taskId, id } : null;
+  const [parentId, id] = parsed as unknown[];
+  return typeof parentId === "string" && typeof id === "string" ? { parentId, id } : null;
 }
 
 export function isProjectExportKind(value: unknown): value is ProjectExportKind {
