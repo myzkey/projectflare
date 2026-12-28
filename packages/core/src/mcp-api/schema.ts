@@ -228,7 +228,3 @@ export const projectFlareMcpTools: McpToolDescriptor[] = [
     ),
   },
 ];
-
-export function findMcpTool(name: string): McpToolDescriptor | null {
-  return projectFlareMcpTools.find((tool) => tool.name === name) ?? null;
-}

@@ -11,8 +11,11 @@ type AuditedRoute = {
   targetType: string;
   /** The route parameter that names the target; without it, the id in the answer. */
   target?: string;
-  /** Fields of the request's body worth keeping: roles and switches, never names, addresses, URLs or tokens. */
-  fields?: string[];
+  /**
+   * Fields of the request's body worth keeping: roles and switches, never names, addresses, URLs or tokens. A pair is
+   * the name recorded and the snake_case spelling the route's handler also accepts (`body.projectId ?? body.project_id`).
+   */
+  fields?: (string | [name: string, alias: string])[];
 };
 
 /**
@@ -68,7 +71,7 @@ const audited: Partial<Record<ApiRoute, AuditedRoute>> = {
   "POST /api/workspaces/:workspaceId/github/repositories": {
     action: "github_repository.link",
     targetType: "github_repository",
-    fields: ["projectId"],
+    fields: [["projectId", "project_id"]],
   },
   "DELETE /api/workspaces/:workspaceId/github/repositories/:repositoryId": {
     action: "github_repository.delete",
@@ -109,7 +112,7 @@ const audited: Partial<Record<ApiRoute, AuditedRoute>> = {
   "POST /api/projects/:projectId/notification-channels": {
     action: "notification_channel.create",
     targetType: "notification_channel",
-    fields: ["channelType"],
+    fields: [["channelType", "channel_type"]],
   },
   "DELETE /api/projects/:projectId/notification-channels/:channelId": {
     action: "notification_channel.delete",
@@ -199,9 +202,7 @@ export async function withAudit(call: Call, run: () => Promise<Response>): Promi
         : (text(result.id) ?? text(invitation?.id) ?? text(input.userId)),
       outcome,
       metadata: {
-        ...Object.fromEntries(
-          (rule.fields ?? []).flatMap((name) => (name in input ? [[name, scalar(input[name])]] : [])),
-        ),
+        ...Object.fromEntries((rule.fields ?? []).flatMap((field) => fieldOf(input, field))),
         ...(error ? { error } : {}),
       },
     });
@@ -226,6 +227,13 @@ async function jsonOf(message: Request | Response): Promise<Record<string, unkno
     .json()
     .catch(() => null);
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+/** A field as its handler reads it: the recorded name first, then the other spelling; nothing when neither is sent. */
+function fieldOf(input: Record<string, unknown>, field: string | [string, string]): [string, unknown][] {
+  const [name, alias] = typeof field === "string" ? [field, null] : field;
+  if (!(name in input) && !(alias !== null && alias in input)) return [];
+  return [[name, scalar(input[name] ?? (alias === null ? undefined : input[alias]))]];
 }
 
 const text = (value: unknown) => (typeof value === "string" && value ? value.slice(0, 200) : null);
