@@ -75,6 +75,8 @@ Requests without Access are refused. Never set `AUTH_MODE` on a deployed Worker:
 
 If you use the Remote MCP endpoint, add a second Access application for the path `/mcp` with a **Bypass** policy: MCP clients authenticate with API tokens instead.
 
+If you use a command-line client or scripts with API tokens, add one more Access application for the path `/api/cli/` (only that path, never `/api`) with a **Bypass** policy. Under `/api/cli/` the Worker takes nothing but `Authorization: Bearer <API token>` and serves a short list of routes ([api-cli.md](api-cli.md)); the rest of `/api` stays behind Access.
+
 ## 4. Secrets (Optional Integrations)
 
 In **Settings → Variables and Secrets**, add as **Secret**:

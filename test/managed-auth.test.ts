@@ -201,6 +201,7 @@ describe.each(testDialects)("managed mode on %s", (dialect) => {
     expect(before.status).toBe(503);
     await expect(before.json()).resolves.toMatchObject({ error: "instance_not_provisioned" });
     expect((await call("/mcp", { method: "POST" })).status).toBe(503);
+    expect((await call("/api/cli/me", { headers: { authorization: `Bearer ${token}` } })).status).toBe(503);
     expect(await db.get("SELECT COUNT(*) AS count FROM user_identities")).toEqual({ count: 0 });
     expect(await db.get("SELECT COUNT(*) AS count FROM workspace_members")).toEqual({ count: 0 });
     const health = (await (await call("/api/health")).json()) as Record<string, unknown>;
@@ -392,6 +393,9 @@ describe.each(testDialects)("managed mode on %s", (dialect) => {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     });
     expect(mcp.status).toBe(401);
+    // So does /api/cli/: the sign-in token is not an API token there.
+    const cli = await call("/api/cli/me", { headers: { authorization: `Bearer ${ownerToken}` } });
+    expect(cli.status).toBe(401);
   });
 
   it("signs a member in with two reads and no write, and still admits an invitee on their next request", async () => {

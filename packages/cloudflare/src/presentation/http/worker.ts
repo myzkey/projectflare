@@ -196,6 +196,7 @@ import { healthResponse, livenessResponse, readinessResponse } from "./health";
 import { diagnostics } from "./diagnostics";
 import { memberRoutes } from "./member-routes";
 import { tokenRoutes } from "./token-routes";
+import { cliRestPath, handleCliRequest } from "./cli-routes";
 import { onboardingRoutes } from "./onboarding-routes";
 import { announcementRoutes } from "./announcement-routes";
 import { systemUpdateRoutes } from "./system-update-routes";
@@ -340,6 +341,9 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
       );
     }
 
+    // A command-line client with an API token: never Cloudflare Access (cli-routes.ts, docs/api-cli.md).
+    if (cliRestPath(path) !== null) return await handleCliRequest(request, env, url, apiHandlers);
+
     refuseCrossSite(request);
     const user = await getOrCreateAccessUser(request, env);
     await limitRate(request, env, `user:${user.id}`);
@@ -375,7 +379,9 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
         event: "request_failed",
         requestId,
         method: incoming.method,
-        route: matchApiRoute(incoming.method, path)?.route ?? (path.startsWith("/api/") ? "unknown" : path),
+        route:
+          matchApiRoute(incoming.method, cliRestPath(path) ?? path)?.route ??
+          (path.startsWith("/api/") ? "unknown" : path),
         status: 500,
         error: caught instanceof Error ? caught.name : typeof caught,
       }),
@@ -517,10 +523,10 @@ export const coreRoutes = {
     if (cursor !== null) response.headers.set(taskCursorHeader, cursor);
     return response;
   },
-  "POST /api/projects/:projectId/tasks": async ({ request, env, access, params }) =>
-    json(await createTask(env, params.projectId, await readJsonObject(request), restContext(access)), 201),
-  "PATCH /api/projects/:projectId/tasks": async ({ request, env, access, params }) =>
-    json(await updateTasks(env, params.projectId, await readJsonObject(request), restContext(access))),
+  "POST /api/projects/:projectId/tasks": async ({ request, env, access, params, operationId }) =>
+    json(await createTask(env, params.projectId, await readJsonObject(request), restContext(access, operationId)), 201),
+  "PATCH /api/projects/:projectId/tasks": async ({ request, env, access, params, operationId }) =>
+    json(await updateTasks(env, params.projectId, await readJsonObject(request), restContext(access, operationId))),
   "GET /api/projects/:projectId/statuses": async ({ env, params }) =>
     json(await listTaskStatuses(env, params.projectId)),
   "POST /api/projects/:projectId/statuses": async ({ request, env, params }) =>
@@ -542,8 +548,8 @@ export const coreRoutes = {
   "POST /api/projects/:projectId/wiki": async ({ request, env, access, params }) =>
     json(await createWikiPage(env, access.user, params.projectId, await readJsonObject(request)), 201),
   "GET /api/tasks/:taskId": async ({ env, params }) => json(await getTask(env, params.taskId)),
-  "PATCH /api/tasks/:taskId": async ({ request, env, access, params }) =>
-    json(await updateTask(env, params.taskId, await readJsonObject(request), restContext(access))),
+  "PATCH /api/tasks/:taskId": async ({ request, env, access, params, operationId }) =>
+    json(await updateTask(env, params.taskId, await readJsonObject(request), restContext(access, operationId))),
   "GET /api/tasks/:taskId/relatives": async ({ env, params }) => json(await getTaskRelatives(env, params.taskId)),
   "GET /api/tasks/:taskId/dependencies": async ({ env, params }) =>
     json(await listTaskDependencies(env, params.taskId)),
@@ -759,13 +765,16 @@ async function handleQueueMessage(env: Env, body: QueuedMessage): Promise<void> 
   }
 }
 
-/** A change made in the app (or by a script with Cloudflare Access). */
-function restContext(access: RequestAccess) {
+/**
+ * A change made in the app (or by a script with Cloudflare Access), or with an API token at /api/cli/: that one is
+ * recorded in the task's history as the token's ("api"), under the operation id of its audit entry.
+ */
+function restContext(access: RequestAccess, operationId: string = crypto.randomUUID()) {
   return {
     actorUserId: access.user.id,
-    actorType: "user" as const,
-    source: "ui" as const,
-    operationId: crypto.randomUUID(),
+    actorType: access.token ? ("token" as const) : ("user" as const),
+    source: access.token ? ("api" as const) : ("ui" as const),
+    operationId,
     automationDepth: 0,
   };
 }
@@ -829,10 +838,27 @@ async function invokePluginRoute(request: Request, env: Env, workspaceId: string
   return result.data;
 }
 
-/** The signed-in user and the organizations they belong to (empty when they have not been invited yet). */
+/**
+ * The signed-in user and the organizations they belong to (empty when they have not been invited yet). With an API
+ * token (/api/cli/): only the token's organization, and what the token may do, never its secret or hash.
+ */
 async function getMe(env: Env, access: RequestAccess) {
-  const workspaces = await listWorkspaces(env, access);
-  return { ...access.user, workspaces: workspaces.map((workspace) => ({ id: workspace.id, role: workspace.myRole })) };
+  const workspaces = (await listWorkspaces(env, access)).map((workspace) => ({
+    id: workspace.id,
+    role: workspace.myRole,
+  }));
+  const { token } = access;
+  if (!token) return { ...access.user, workspaces };
+  return {
+    ...access.user,
+    workspaces,
+    token: {
+      id: token.tokenId,
+      workspaceId: token.workspaceId,
+      accessLevel: token.accessLevel,
+      projectIds: token.projectIds,
+    },
+  };
 }
 
 /** Changes the signed-in user's own profile (only the name: the email belongs to Cloudflare Access). */

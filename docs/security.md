@@ -14,8 +14,18 @@ What ProjectFlare checks, where, and what it leaves to whoever runs it. To repor
 
 - A script that sends no `Origin` and no `Sec-Fetch-Site` header works as before, but has to send `Content-Type: application/json`.
 - Values are checked in `core` (value objects, `docs/architecture.md` **Input Checks**), the same for every way in: REST, MCP, automations, GitHub and generic webhooks, plugins and provisioning. The routes only read the body and headers and hand the values on; a value of the wrong type or size is `400` with its `field`, never stored and never a `500`.
-- The rate limit is 600 requests a minute for each user, and for each address that calls webhooks or `/mcp`. Cloudflare counts it per location and approximately: it stops floods, it is not a quota. Change it under `[[ratelimits]]` in `wrangler.toml`; without that table nothing is limited.
+- The rate limit is 600 requests a minute for each user, and for each address that calls webhooks, `/mcp` or `/api/cli/`. Cloudflare counts it per location and approximately: it stops floods, it is not a quota. Change it under `[[ratelimits]]` in `wrangler.toml`; without that table nothing is limited.
 - The app's files get their headers, with a Content-Security-Policy, from `apps/web/public/_headers`. Scripts of other sites do not run, Cloudflare Web Analytics' automatic script included; add its host to `script-src` and `connect-src` to use it.
+
+## API Tokens Outside Access (`/mcp`, `/api/cli/`)
+
+API tokens are the only way in that does not pass Cloudflare Access, at two paths the operator bypasses in Access: `POST /mcp` ([mcp.md](mcp.md)) and the REST routes under `/api/cli/` ([api-cli.md](api-cli.md)). Nothing else accepts a token.
+
+- Under `/api/cli/` the Worker reads only `Authorization: Bearer <token>`. Access cookies, the Access JWT and the Access headers are never read there, so a Bypass for `/api/cli/` does not let a browser session or a forged Access header in, and a browser on another site cannot make a request with a token (it would have to set the header itself). A change also passes the cross-site and `Content-Type` checks above.
+- The token is checked as at `/mcp` (`authenticateTokenCallerUseCase`): known by its SHA-256 hash, not expired, not revoked, and its user still a member of the token's organization; every failure is the same `401 invalid_token` (`token_required` without one). The reason goes to the Worker's log, the token never does.
+- `/api/cli/` serves an allow-list of twelve routes (`cliRoutes` in `presentation/http/cli-routes.ts`): the token's profile, projects, statuses, tasks, comments and wiki pages. Every other path under it is `404`, valid token or not: members, invitations, tokens, settings, integrations, webhooks, exports, backups, the system and deleting are never reachable with a token. Adding a route there makes it reachable without Access, so it needs a review.
+- Each route is authorized by core's access policy as its `/api` twin, narrowed by the token: reading only for a read-only token (`403 token_read_only` for any other method), only the token's organization and projects (others `404`), never more than the user's roles.
+- Every change through `/api/cli/`, done or refused, is in the audit log (`source = 'cli'`, the token id, field names only).
 
 ## Attachments
 
@@ -68,7 +78,7 @@ What ProjectFlare checks, where, and what it leaves to whoever runs it. To repor
 Organization admins read it at `GET /api/workspaces/:id/audit-logs`. It records, with who did it and whether it was refused:
 
 - the first owner, invitations (sent, accepted, revoked), roles, and members added, removed or leaving
-- API tokens created and revoked, and every MCP write
+- API tokens created and revoked, every MCP write, and every write through `/api/cli/`
 - plugins, GitHub links, webhook endpoints, notification channels and automations changed
 - projects created, changed and exported, and system updates requested
 
@@ -79,5 +89,5 @@ It holds ids and roles, never tokens, URLs or addresses. Reading is not recorded
 ## Left to You
 
 - Cloudflare Access: its policy, session length and cookie settings. Set the cookie to `HttpOnly` and `SameSite=Lax` or stricter as a second line behind the cross-site check.
-- Losing access: a person removed in Access can no longer sign in, but their API tokens work until you remove them from the organization or revoke the tokens, because `/mcp` is reached without Access.
+- Losing access: a person removed in Access can no longer sign in, but their API tokens work until you remove them from the organization or revoke the tokens, because `/mcp` and `/api/cli/` are reached without Access.
 - Worker secrets: set them with `wrangler secret put`, never in `wrangler.toml`.

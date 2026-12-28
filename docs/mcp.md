@@ -4,7 +4,7 @@ ProjectFlare serves a [Model Context Protocol](https://modelcontextprotocol.io) 
 
 ## Set Up
 
-1. In Cloudflare Access, add an application for the path `/mcp` with a **Bypass** policy. MCP clients cannot sign in to Access; they authenticate with a ProjectFlare API token instead, and every request without a valid token is refused.
+1. In Cloudflare Access, add an application for the path `/mcp` with a **Bypass** policy. MCP clients cannot sign in to Access; they authenticate with a ProjectFlare API token instead, and every request without a valid token is refused. Scripts and command-line clients use the same tokens with the REST routes under `/api/cli/`, which need a Bypass of their own ([api-cli.md](api-cli.md)).
 2. In ProjectFlare, open **Account → API tokens (Remote MCP)** and create a token. It is shown once.
 3. Configure the client, for example:
 

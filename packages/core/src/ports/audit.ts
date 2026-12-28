@@ -1,4 +1,5 @@
-export type AuditSource = "ui" | "api" | "mcp" | "webhook" | "automation";
+/** "cli": a request to /api/cli/ with an API token (docs/api-cli.md); "api": the managed control plane. */
+export type AuditSource = "ui" | "api" | "mcp" | "cli" | "webhook" | "automation";
 export type AuditActorType = "user" | "token" | "system" | "automation";
 
 export type AuditEntry = {
