@@ -216,6 +216,37 @@ describe("useTasks", () => {
     expect(result.current.tasks.find((task) => task.id === "b")).toMatchObject({ status_is_done: 1 });
   });
 
+  it("joins the list once for every view reading it: they share the tasks, also after a change", async () => {
+    respond({
+      "/api/projects/prj_1/tasks": async () => [listed("a", { category_id: "cat_ui" }), listed("b")],
+      "PATCH /api/tasks/b": async () => listed("b", { status: "done", version: 2 }),
+      "/api/projects/prj_1/statuses": async () => statuses,
+      "/api/projects/prj_1/categories": async () => categories,
+      "/api/projects/prj_1/milestones": async () => milestones,
+      "/api/projects/prj_1/members": async () => members,
+    });
+    // A calendar draws a list for each day with tasks, each reading the project's whole list (35 in a month view):
+    // each joining it on its own held as many copies of every task.
+    const { result } = renderHook(
+      () => ({
+        views: Array.from({ length: 5 }, () => useTasks("prj_1")),
+        update: useUpdateTask("prj_1"),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => expect(result.current.views.every((view) => !view.isPending)).toBe(true));
+    const [first, ...others] = result.current.views.map((view) => view.tasks);
+    expect(first?.[0]).toMatchObject({ category_name: "Design" });
+    for (const tasks of others) expect(tasks).toBe(first);
+
+    result.current.update.mutate({ task: first?.[1] as Task, patch: { status: "done" } });
+    await waitFor(() => expect(result.current.views[0]?.tasks[1]?.status_name).toBe("Done"));
+    const [changed, ...rest] = result.current.views.map((view) => view.tasks);
+    for (const tasks of rest) expect(tasks).toBe(changed);
+    // The task that did not change keeps its object.
+    expect(changed?.[0]).toBe(first?.[0]);
+  });
+
   it("shows the tasks when a reference cannot be read, with what they carry", async () => {
     respond({
       "/api/projects/prj_1/tasks": async () => [listed("a", { assignee_user_id: "usr_gone", assignee_name: "Gone" })],
