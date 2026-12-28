@@ -1,7 +1,7 @@
 import { parseTaskKey } from "@projectflare/core/domain/project";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { workspaceTasksKey } from "./workspace-task-queries";
+import { applySavedTasks, projectKey, taskKeys } from "./task-cache";
 import { useProjects } from "@/entities/project/@x/task";
 import { ApiError, api, type Task, type TaskStatusDefinition } from "@/shared/api";
 import { registerTaskKeys } from "@/shared/routing";
@@ -10,14 +10,7 @@ import { createTaskClassifier } from "../model/task-filters";
 const none: never[] = [];
 
 /** Everything loaded for a project starts with this key, so one invalidation refreshes the project. */
-export const projectKey = (projectId: string | null) => ["projects", projectId] as const;
-
-const taskKeys = {
-  list: (projectId: string | null) => [...projectKey(projectId), "tasks"] as const,
-  statuses: (projectId: string | null) => [...projectKey(projectId), "statuses"] as const,
-  /** One task read on its own (with its description): under the project, so saving refreshes it too. */
-  detail: (projectId: string | null, taskId: string | null) => [...projectKey(projectId), "task", taskId] as const,
-};
+export { projectKey };
 
 export function useTasks(projectId: string | null) {
   const query = useQuery({
@@ -114,8 +107,9 @@ export function useTaskClassifier(projectId: string | null) {
 }
 
 /**
- * Saves part of a task. The change shows right away (e.g. a card dropped on another board column)
- * and is rolled back if saving fails; the project is reloaded afterwards.
+ * Saves part of a task. The change shows right away (e.g. a card dropped on another board column) and is rolled back
+ * if saving fails; the saved task then takes its place (applySavedTasks), and the list is read again only after a
+ * failure.
  */
 export function useUpdateTask(projectId: string | null) {
   const queryClient = useQueryClient();
@@ -130,15 +124,18 @@ export function useUpdateTask(projectId: string | null) {
       );
       return { previous };
     },
-    onError: (_error, _variables, context) => queryClient.setQueryData(key, context?.previous),
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: workspaceTasksKey });
-      return queryClient.invalidateQueries({ queryKey: projectKey(projectId) });
+    onError: (_error, _variables, context) => {
+      queryClient.setQueryData(key, context?.previous);
+      return queryClient.invalidateQueries({ queryKey: key, exact: true });
     },
+    onSuccess: (saved, { patch }) => applySavedTasks(queryClient, projectId, [saved], { fields: patch }),
   });
 }
 
-/** One change to several tasks: one request per project, the list updated at once and restored on failure. */
+/**
+ * One change to several tasks: one request per project, the list updated at once and restored on failure (and read
+ * again: the tasks before the one that failed were changed); the saved tasks take their places.
+ */
 export function useUpdateTasks(projectId: string | null) {
   const queryClient = useQueryClient();
   const key = taskKeys.list(projectId);
@@ -146,7 +143,9 @@ export function useUpdateTasks(projectId: string | null) {
     mutationFn: ({ tasks, patch }: { tasks: Task[]; patch: Partial<Task> }) => {
       const byProject = new Map<string, string[]>();
       for (const task of tasks) byProject.set(task.project_id, [...(byProject.get(task.project_id) ?? []), task.id]);
-      return Promise.all([...byProject].map(([project, ids]) => api.updateTasks(project, ids, patch)));
+      return Promise.all(
+        [...byProject].map(async ([project, ids]) => ({ project, saved: await api.updateTasks(project, ids, patch) })),
+      );
     },
     onMutate: async ({ tasks, patch }) => {
       await queryClient.cancelQueries({ queryKey: key });
@@ -157,11 +156,12 @@ export function useUpdateTasks(projectId: string | null) {
       );
       return { previous };
     },
-    onError: (_error, _variables, context) => queryClient.setQueryData(key, context?.previous),
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: workspaceTasksKey });
-      return queryClient.invalidateQueries({ queryKey: projectKey(projectId) });
+    onError: (_error, _variables, context) => {
+      queryClient.setQueryData(key, context?.previous);
+      return queryClient.invalidateQueries({ queryKey: key, exact: true });
     },
+    onSuccess: (results, { patch }) =>
+      Promise.all(results.map(({ project, saved }) => applySavedTasks(queryClient, project, saved, { fields: patch }))),
   });
 }
 
@@ -205,9 +205,7 @@ export function useSaveTask(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (variables: SaveTaskVariables) => saveTask(projectId, variables),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: workspaceTasksKey });
-      return queryClient.invalidateQueries({ queryKey: projectKey(projectId) });
-    },
+    onSuccess: (saved, { taskId, values }) =>
+      applySavedTasks(queryClient, projectId, [saved], { fields: values, created: !taskId }),
   });
 }

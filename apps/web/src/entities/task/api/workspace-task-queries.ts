@@ -4,7 +4,7 @@ import { registerTaskKeys } from "@/shared/routing";
 
 const none: Task[] = [];
 
-/** Every cross-project task list; a task change refreshes them all (see useUpdateTask, useSaveTask). */
+/** Every cross-project task list; a task change takes the saved task into them (see applySavedTasks). */
 export const workspaceTasksKey = ["workspace-tasks"] as const;
 
 export type WorkspaceTaskFilter = { assignee: string; status: "open" | "all"; limit?: number };
@@ -13,7 +13,7 @@ const noFigures: ProjectTaskFigures[] = [];
 
 /**
  * Open and overdue tasks of each project, counted by the server (not the tasks themselves). Under the workspace
- * task key, so a task change refreshes it too. `today` is the reader's date.
+ * task key, so a change that can move a task in or out of the counts refreshes it too. `today` is the reader's date.
  */
 export function useProjectTaskFigures(workspaceId: string | null, today: string) {
   const query = useQuery({
