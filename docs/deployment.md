@@ -96,7 +96,8 @@ Roles:
 
 Every `/api` route declares the role it needs in `packages/cloudflare/src/presentation/http/access-control.ts`; a route without a rule is refused, and `test/access-control.test.ts` fails if one is missing.
 
-Local development (`pnpm dev`, which sets `AUTH_MODE=development`) signs in requests without Access headers as `local@example.com`, the owner of the demo organization. Send `CF-Access-Authenticated-User-Email` yourself to try other users.
+Local development (`pnpm dev`, which sets `AUTH_MODE=development`) signs in requests without Access headers as `local@example.com`, who becomes the owner of the demo organization on
+the first request (and again whenever they belong to no organization; later requests write nothing). Send `CF-Access-Authenticated-User-Email` yourself to try other users.
 
 ### Invitation Emails
 

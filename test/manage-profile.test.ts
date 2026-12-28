@@ -6,7 +6,11 @@ import type { UserUseCasePorts } from "../packages/core/src/ports/users";
 function createPorts() {
   const updateName = vi.fn(async () => undefined);
   const ports: UserUseCasePorts = {
-    users: { recordSignIn: async (input) => input, updateName, findById: async () => null },
+    users: {
+      recordSignIn: async (input) => ({ ...input, belongsToOrganization: false }),
+      updateName,
+      findById: async () => null,
+    },
   };
   return { ports, updateName };
 }

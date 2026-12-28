@@ -184,7 +184,8 @@ export const demoAuditLog: AuditLog = { record: async () => {} };
 /** Users are not kept: a person's id comes from their email, the same on every request. */
 const demoUserRepository = unstored<UserRepository>({
   findById: async () => null,
-  recordSignIn: async (input) => ({ ...input, id: await emailUserId(input.email) }),
+  // The demo's user owns everything already (demoMemberRepository): there is nothing to admit.
+  recordSignIn: async (input) => ({ ...input, id: await emailUserId(input.email), belongsToOrganization: true }),
 });
 
 export const demoEmailUserRepository = unstored<EmailUserRepository>({

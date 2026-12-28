@@ -105,11 +105,15 @@ function memberPorts(overrides: Partial<MemberUseCasePorts["members"]> = {}): Me
 describe("signing in by email", () => {
   const identity = { email: "a@example.com", name: "A", group: null };
   const admission = { kind: "access", workspaceId: "ws_demo", onlyEmail: null } as const;
-  function ports(state: InstanceState, options: { known?: StoredUser | null; restoring?: boolean } = {}) {
+  function ports(
+    state: InstanceState,
+    options: { known?: StoredUser | null; restoring?: boolean; member?: boolean } = {},
+  ) {
     const recordSignIn = vi.fn(async (input: { id: string; email: string; name: string }) => ({
       id: input.id,
       email: input.email,
       name: input.name,
+      belongsToOrganization: Boolean(options.member),
     }));
     const record = vi.fn(async () => undefined);
     const members = memberPorts();
@@ -152,6 +156,30 @@ describe("signing in by email", () => {
     expect(result.user.id).toBe("usr_new");
     expect(recordSignIn).toHaveBeenCalledWith({ id: "usr_new", email: "a@example.com", name: "A", group: null });
     expect(members.members.addWorkspaceMember).toHaveBeenCalledWith("ws_demo", "usr_new", "owner");
+    expect(result.user).toEqual({ id: "usr_new", email: "a@example.com", name: "A" });
+  });
+
+  it("does nothing more for someone who belongs to an organization already (every request signs in)", async () => {
+    const listOpenInvitationsForEmail = vi.fn(async () => []);
+    const countWorkspaceMembers = vi.fn(async () => 1);
+    const member = ports("active", { member: true });
+    member.value.members = memberPorts({ listOpenInvitationsForEmail, countWorkspaceMembers });
+    await expect(signInByEmailUseCase(identity, admission, member.value)).resolves.toEqual({
+      user: { id: "usr_new", email: "a@example.com", name: "A" },
+      invitationsWaiting: false,
+    });
+    await signInByEmailUseCase(identity, { kind: "development", workspaceId: "ws_demo" }, member.value);
+    expect(listOpenInvitationsForEmail).not.toHaveBeenCalled();
+    expect(countWorkspaceMembers).not.toHaveBeenCalled();
+    expect(member.value.members.members.addWorkspaceMember).not.toHaveBeenCalled();
+    expect(member.record).not.toHaveBeenCalled();
+
+    // Someone who belongs nowhere (new, or removed) is admitted as before: their open invitations are looked up.
+    const newcomer = ports("active");
+    newcomer.value.members = memberPorts({ listOpenInvitationsForEmail, countWorkspaceMembers });
+    await signInByEmailUseCase(identity, admission, newcomer.value);
+    expect(listOpenInvitationsForEmail).toHaveBeenCalledTimes(1);
+    expect(countWorkspaceMembers).toHaveBeenCalledTimes(1);
   });
 
   it("makes the first user owner and records it", async () => {
@@ -200,7 +228,7 @@ describe("signing in with an identity provider", () => {
   }
 
   it("keeps a known user's email while read-only and follows the provider's while active", async () => {
-    const known = { id: "usr_a", email: "old@example.com", name: "A" };
+    const known = { id: "usr_a", email: "old@example.com", name: "A", belongsToOrganization: true };
     const readOnly = ports("read_only", { findByIdentity: async () => known });
     await expect(signInWithIdentityUseCase(identity, readOnly)).resolves.toMatchObject({
       user: { id: "usr_a", email: "old@example.com" },
@@ -227,11 +255,11 @@ describe("signing in with an identity provider", () => {
   });
 
   it("creates the user bound to the identity while active", async () => {
-    let bound: StoredUser | null = null;
+    let bound: (StoredUser & { belongsToOrganization: boolean }) | null = null;
     const value = ports("active", {
       findByIdentity: async () => bound,
       createBound: vi.fn(async (user) => {
-        bound = user;
+        bound = { ...user, belongsToOrganization: false };
       }),
     });
     await expect(signInWithIdentityUseCase(identity, value)).resolves.toEqual({
