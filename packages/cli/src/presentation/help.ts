@@ -46,7 +46,8 @@ export function rootHelp(commands: readonly Command[], version: string): Command
     ...table(optionRows(globalOptions)),
     "",
     "Run 'projectflare help <command>' for a command's arguments and options.",
-    "Exit codes: 0 success, 1 unexpected error, 2 usage error, 130 cancelled (docs/cli.md).",
+    "Exit codes: 0 success, 1 unexpected error, 2 usage, 3 configuration, 4 token refused or not allowed,",
+    "  5 server or network, 6 request refused by the server, 130 cancelled (docs/cli.md).",
   ];
   return {
     text: lines.join("\n"),
