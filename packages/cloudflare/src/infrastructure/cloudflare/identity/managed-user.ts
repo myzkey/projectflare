@@ -3,10 +3,14 @@
  * user by issuer and subject; and the control plane's one-time provisioning of the owner. Authorization afterwards is
  * the same as for every other user (createRequestAccess, the route table).
  */
+import {
+  linkIdentityUseCase,
+  provisionInstanceUseCase,
+} from "@projectflare/core/application/usecases/provision-instance";
 import { signInWithIdentityUseCase } from "@projectflare/core/application/usecases/sign-in";
-import { parsePersonName } from "@projectflare/core/domain/access";
+import type { WorkspaceRole } from "@projectflare/core/domain/access";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import { parseEmail } from "@projectflare/core/domain/values";
+import type { IdentityLinkRepository, ProvisioningRepository } from "@projectflare/core/ports/provisioning";
 import type { IdentityUserRepository } from "@projectflare/core/ports/sign-in";
 import { createD1AuditLog } from "../../database/repositories/audit-log-repository";
 import { createMemberUseCasePorts } from "../../database/repositories/member-repository";
@@ -158,138 +162,122 @@ async function requireProvisioningSecret(request: Request, env: Env) {
   if (!(await hasProvisioningSecret(request, env))) throw new ApplicationError("unauthenticated", 401);
 }
 
-type OwnerInput = { issuer?: unknown; subject?: unknown; email?: unknown; name?: unknown };
-
-function ownerOf(value: unknown, config: ManagedAuthConfig) {
-  const owner = (value && typeof value === "object" ? value : {}) as OwnerInput;
-  const text = (field: unknown) => (typeof field === "string" ? field.trim() : "");
-  const issuer = text(owner.issuer);
-  const subject = text(owner.subject);
-  if (issuer !== config.issuer) throw new ApplicationError("issuer_mismatch", 400);
-  if (!subject || subject.length > 255) throw new ApplicationError("subject_required", 400);
-  const email = parseEmail(owner.email, {
-    field: "email",
-    codes: { type: "email_required", invalid: "email_required" },
-  });
-  // The same rule as a profile's name (80 characters); left out or blank, the email's local part.
-  const blank =
-    owner.name === undefined || owner.name === null || (typeof owner.name === "string" && !owner.name.trim());
-  const name = blank ? null : parsePersonName(owner.name);
-  return { issuer, subject, email, name };
+/** The instance's provisioning record and the owner it makes (provision-instance.ts provisionInstanceUseCase). */
+function provisioningRecords(env: Env): ProvisioningRepository {
+  const { db } = database(env);
+  return {
+    claim: async (record) => {
+      await db
+        .insertInto("system_provisioning")
+        .values({
+          id: "initial",
+          instance_id: record.instanceId,
+          owner_issuer: record.ownerIssuer,
+          owner_subject: record.ownerSubject,
+          owner_user_id: record.ownerUserId,
+        })
+        .onConflict((oc) => oc.column("id").doNothing())
+        .execute();
+      const row = await provisioning(env);
+      return row
+        ? {
+            instanceId: row.instance_id,
+            ownerIssuer: row.owner_issuer,
+            ownerSubject: row.owner_subject,
+            ownerUserId: row.owner_user_id,
+          }
+        : null;
+    },
+    ensureUser: async (user, { issuer, subject }) => {
+      await db
+        .insertInto("users")
+        .values({ id: user.id, email: user.email, name: user.name })
+        .onConflict((oc) => oc.column("id").doNothing())
+        .execute();
+      await db
+        .insertInto("user_identities")
+        .values({ issuer, subject, user_id: user.id })
+        .onConflict((oc) => oc.columns(["issuer", "subject"]).doNothing())
+        .execute();
+    },
+    roleOf: async (workspaceId, userId) => {
+      const member = await db
+        .selectFrom("workspace_members")
+        .select("role")
+        .where("workspace_id", "=", workspaceId)
+        .where("user_id", "=", userId)
+        .executeTakeFirst();
+      return member ? (member.role as WorkspaceRole) : null;
+    },
+    addOwner: async (workspaceId, userId) => {
+      await db
+        .insertInto("workspace_members")
+        .values({ workspace_id: workspaceId, user_id: userId, role: "owner" })
+        .onConflict((oc) => oc.columns(["workspace_id", "user_id"]).doUpdateSet({ role: "owner" }))
+        .execute();
+    },
+    makeOwner: async (workspaceId, userId) => {
+      await db
+        .updateTable("workspace_members")
+        .set({ role: "owner" })
+        .where("workspace_id", "=", workspaceId)
+        .where("user_id", "=", userId)
+        .execute();
+    },
+  };
 }
 
-async function audit(env: Env, action: string, userId: string, metadata: Record<string, unknown>) {
-  await createD1AuditLog(env).record({
-    workspaceId: instanceWorkspaceId,
-    actorUserId: null,
-    actorType: "system",
-    source: "api",
-    operationId: crypto.randomUUID(),
-    action,
-    targetType: "user",
-    targetId: userId,
-    outcome: "success",
-    metadata,
-  });
+/** Users and their identities, for linking (provision-instance.ts linkIdentityUseCase). */
+function identityLinks(env: Env): IdentityLinkRepository {
+  const { db } = database(env);
+  return {
+    findByIdentity: identityUsers(env).findByIdentity,
+    userIdOfEmail: async (email) => (await userOfEmail(env, email))?.id ?? null,
+    hasIdentityOf: async (userId, issuer) =>
+      Boolean(
+        await db
+          .selectFrom("user_identities")
+          .select("subject")
+          .where("user_id", "=", userId)
+          .where("issuer", "=", issuer)
+          .executeTakeFirst(),
+      ),
+    link: async ({ issuer, subject }, userId) => {
+      await db
+        .insertInto("user_identities")
+        .values({ issuer, subject, user_id: userId })
+        .onConflict((oc) => oc.columns(["issuer", "subject"]).doNothing())
+        .execute();
+    },
+  };
 }
 
-/**
- * POST /api/system/provision: makes the given identity the owner of this instance, once. The record is a single row
- * inserted only if absent, so concurrent and repeated calls agree on one owner: a repeat for the same owner answers
- * again, one for another owner is refused (409 already_provisioned).
- */
+const managedInstance = (config: ManagedAuthConfig) => ({
+  instanceId: config.instanceId,
+  issuer: config.issuer,
+  workspaceId: instanceWorkspaceId,
+});
+
+/** POST /api/system/provision: makes the given identity the owner of this instance, once (provisionInstanceUseCase). */
 export async function provisionInstance(request: Request, env: Env) {
   await requireProvisioningSecret(request, env);
   const config = requireManagedConfig(env);
   const body = (await request.json().catch(() => null)) as { instanceId?: unknown; owner?: unknown } | null;
-  if (body?.instanceId !== config.instanceId) throw new ApplicationError("instance_mismatch", 409);
-  const owner = ownerOf(body.owner, config);
-  const { db } = database(env);
-
-  const known = await userOfIdentity(env, owner.issuer, owner.subject);
-  if (!known && (await userOfEmail(env, owner.email))) throw new ApplicationError("identity_email_in_use", 409);
-  await db
-    .insertInto("system_provisioning")
-    .values({
-      id: "initial",
-      instance_id: config.instanceId,
-      owner_issuer: owner.issuer,
-      owner_subject: owner.subject,
-      owner_user_id: known?.id ?? `usr_${crypto.randomUUID().replaceAll("-", "")}`,
-    })
-    .onConflict((oc) => oc.column("id").doNothing())
-    .execute();
-  const row = await provisioning(env);
-  if (!row || row.instance_id !== config.instanceId || row.owner_issuer !== owner.issuer) {
-    throw new ApplicationError("already_provisioned", 409);
-  }
-  if (row.owner_subject !== owner.subject) throw new ApplicationError("already_provisioned", 409);
-
-  // Whichever call wrote the row, its user id is the owner's; the rest is idempotent.
-  const userId = row.owner_user_id;
-  await db
-    .insertInto("users")
-    .values({ id: userId, email: owner.email, name: owner.name ?? owner.email.split("@")[0] ?? owner.email })
-    .onConflict((oc) => oc.column("id").doNothing())
-    .execute();
-  await db
-    .insertInto("user_identities")
-    .values({ issuer: owner.issuer, subject: owner.subject, user_id: userId })
-    .onConflict((oc) => oc.columns(["issuer", "subject"]).doNothing())
-    .execute();
-  const member = await db
-    .selectFrom("workspace_members")
-    .select("role")
-    .where("workspace_id", "=", instanceWorkspaceId)
-    .where("user_id", "=", userId)
-    .executeTakeFirst();
-  if (!member) {
-    await db
-      .insertInto("workspace_members")
-      .values({ workspace_id: instanceWorkspaceId, user_id: userId, role: "owner" })
-      .onConflict((oc) => oc.columns(["workspace_id", "user_id"]).doUpdateSet({ role: "owner" }))
-      .execute();
-    await audit(env, "instance.provisioned", userId, { instanceId: config.instanceId });
-  } else if (member.role !== "owner") {
-    await db
-      .updateTable("workspace_members")
-      .set({ role: "owner" })
-      .where("workspace_id", "=", instanceWorkspaceId)
-      .where("user_id", "=", userId)
-      .execute();
-  }
-  return { provisioned: true, instanceId: config.instanceId, ownerUserId: userId };
+  return provisionInstanceUseCase(body, managedInstance(config), {
+    users: identityUsers(env),
+    provisioning: provisioningRecords(env),
+    userIds: { create: newUserId },
+    audit: createD1AuditLog(env),
+  });
 }
 
-/**
- * POST /api/system/identities: links an identity to the existing user with an email (a person moved from Access
- * sign-in), once. An identity already bound stays with its user; a user keeps one identity per issuer.
- */
+/** POST /api/system/identities: links an identity to the existing user with an email, once (linkIdentityUseCase). */
 export async function linkIdentity(request: Request, env: Env) {
   await requireProvisioningSecret(request, env);
   const config = requireManagedConfig(env);
-  const owner = ownerOf(await request.json().catch(() => null), config);
-  const user = await userOfEmail(env, owner.email);
-  if (!user) throw new ApplicationError("user_not_found", 404);
-  const bound = await userOfIdentity(env, owner.issuer, owner.subject);
-  if (bound) {
-    if (bound.id !== user.id) throw new ApplicationError("identity_in_use", 409);
-    return { linked: true, userId: user.id };
-  }
-  const other = await database(env)
-    .db.selectFrom("user_identities")
-    .select("subject")
-    .where("user_id", "=", user.id)
-    .where("issuer", "=", owner.issuer)
-    .executeTakeFirst();
-  if (other) throw new ApplicationError("user_has_identity", 409);
-  await database(env)
-    .db.insertInto("user_identities")
-    .values({ issuer: owner.issuer, subject: owner.subject, user_id: user.id })
-    .onConflict((oc) => oc.columns(["issuer", "subject"]).doNothing())
-    .execute();
-  const linked = await userOfIdentity(env, owner.issuer, owner.subject);
-  if (linked?.id !== user.id) throw new ApplicationError("identity_in_use", 409);
-  await audit(env, "identity.linked", user.id, { issuer: owner.issuer });
-  return { linked: true, userId: user.id };
+  const body = await request.json().catch(() => null);
+  return linkIdentityUseCase(body, managedInstance(config), {
+    users: identityLinks(env),
+    audit: createD1AuditLog(env),
+  });
 }

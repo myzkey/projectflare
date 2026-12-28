@@ -237,6 +237,130 @@ describe.each(testDialects)("managed mode on %s", (dialect) => {
     expect((await asUser("/api/me", secret)).status).toBe(401);
   });
 
+  it("refuses an owner it cannot name, and names one without a name after the email's local part", async () => {
+    for (const [override, error] of [
+      [{ subject: "" }, "subject_required"],
+      [{ subject: "x".repeat(256) }, "subject_required"],
+      [{ email: "not-an-email" }, "email_required"],
+      [{ email: undefined }, "email_required"],
+      [{ name: "Bad\u0000Name" }, "invalid_name"],
+      [{ name: "x".repeat(81) }, "invalid_name"],
+    ] as const) {
+      const response = await provision({ ...owner, ...override });
+      expect(response.status, error).toBe(400);
+      await expect(response.json()).resolves.toMatchObject({ error });
+    }
+    const malformed = await call("/api/system/provision", {
+      method: "POST",
+      headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
+      body: "not json",
+    });
+    expect(malformed.status).toBe(409);
+    await expect(malformed.json()).resolves.toMatchObject({ error: "instance_mismatch" });
+    expect(await db.get("SELECT COUNT(*) AS count FROM system_provisioning")).toEqual({ count: 0 });
+
+    const first = await provision({ ...owner, email: " Owner@Example.com ", name: "  " });
+    expect(first.status).toBe(200);
+    const { ownerUserId } = (await first.json()) as { ownerUserId: string };
+    expect(ownerUserId).toMatch(/^usr_[0-9a-f]{32}$/);
+    expect(await db.get("SELECT email, name FROM users WHERE id = ?", ownerUserId)).toEqual({
+      email: "owner@example.com",
+      name: "owner",
+    });
+    expect(await db.get("SELECT issuer, subject, user_id FROM user_identities")).toEqual({
+      issuer,
+      subject: "owner-sub",
+      user_id: ownerUserId,
+    });
+    expect(
+      await db.get(
+        "SELECT workspace_id, actor_user_id, actor_type, source, target_type, target_id, outcome, metadata_json FROM audit_logs WHERE action = 'instance.provisioned'",
+      ),
+    ).toEqual({
+      workspace_id: "ws_demo",
+      actor_user_id: null,
+      actor_type: "system",
+      source: "api",
+      target_type: "user",
+      target_id: ownerUserId,
+      outcome: "success",
+      metadata_json: JSON.stringify({ instanceId: "inst_a" }),
+    });
+    // Another owner of the same issuer and subject is the same owner: answered again, nothing written twice.
+    const again = await provision({ ...owner, email: "renamed@example.com", name: "Renamed" });
+    await expect(again.json()).resolves.toEqual({ provisioned: true, instanceId: "inst_a", ownerUserId });
+    expect(await db.get("SELECT email, name FROM users WHERE id = ?", ownerUserId)).toEqual({
+      email: "owner@example.com",
+      name: "owner",
+    });
+    expect(await db.get("SELECT COUNT(*) AS count FROM audit_logs WHERE action = 'instance.provisioned'")).toEqual({
+      count: 1,
+    });
+  });
+
+  it("refuses an owner whose email another user has, and makes a bound member the owner", async () => {
+    await db.exec("INSERT INTO users (id, email, name) VALUES ('usr_access', 'owner@example.com', 'Access')");
+    const taken = await provision(owner);
+    expect(taken.status).toBe(409);
+    await expect(taken.json()).resolves.toMatchObject({ error: "identity_email_in_use" });
+    expect(await db.get("SELECT COUNT(*) AS count FROM system_provisioning")).toEqual({ count: 0 });
+
+    // The person is bound to the identity already, and an admin: they become the owner, keeping their id and name.
+    await db.exec(
+      `INSERT INTO user_identities (issuer, subject, user_id) VALUES ('${issuer}', 'owner-sub', 'usr_access')`,
+    );
+    await db.exec(
+      "INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_access', 'admin')",
+    );
+    const promoted = await provision(owner);
+    expect(promoted.status).toBe(200);
+    await expect(promoted.json()).resolves.toEqual({
+      provisioned: true,
+      instanceId: "inst_a",
+      ownerUserId: "usr_access",
+    });
+    expect(await db.all("SELECT user_id, role FROM workspace_members")).toEqual([
+      { user_id: "usr_access", role: "owner" },
+    ]);
+    expect(await db.get("SELECT name FROM users WHERE id = 'usr_access'")).toEqual({ name: "Access" });
+    expect(await db.get("SELECT owner_user_id FROM system_provisioning")).toEqual({ owner_user_id: "usr_access" });
+    // A member made owner is not a new owner: no provisioning entry.
+    expect(await db.get("SELECT COUNT(*) AS count FROM audit_logs")).toEqual({ count: 0 });
+  });
+
+  it("links an identity only to an existing user, recording the first link once", async () => {
+    await provision(owner);
+    const link = (body: Record<string, unknown>) =>
+      call("/api/system/identities", {
+        method: "POST",
+        headers: { authorization: `Bearer ${secret}`, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const nobody = await link({ issuer, subject: "member-sub", email: "nobody@example.com" });
+    expect(nobody.status).toBe(404);
+    await expect(nobody.json()).resolves.toMatchObject({ error: "user_not_found" });
+    const otherIssuer = await link({ issuer: "https://other.example.com/", subject: "s", email: "owner@example.com" });
+    expect(otherIssuer.status).toBe(400);
+    await expect(otherIssuer.json()).resolves.toMatchObject({ error: "issuer_mismatch" });
+
+    await db.exec("INSERT INTO users (id, email, name) VALUES ('usr_access', 'member@example.com', 'Member')");
+    const linked = await link({ issuer, subject: "member-sub", email: "Member@Example.com" });
+    await expect(linked.json()).resolves.toEqual({ linked: true, userId: "usr_access" });
+    await expect((await link({ issuer, subject: "member-sub", email: "member@example.com" })).json()).resolves.toEqual({
+      linked: true,
+      userId: "usr_access",
+    });
+    const taken = await link({ issuer, subject: "owner-sub", email: "member@example.com" });
+    await expect(taken.json()).resolves.toMatchObject({ error: "identity_in_use" });
+    const second = await link({ issuer, subject: "member-sub-2", email: "member@example.com" });
+    await expect(second.json()).resolves.toMatchObject({ error: "user_has_identity" });
+    expect(
+      await db.all(
+        "SELECT actor_type, target_id, metadata_json FROM audit_logs WHERE action = 'identity.linked' ORDER BY id",
+      ),
+    ).toEqual([{ actor_type: "system", target_id: "usr_access", metadata_json: JSON.stringify({ issuer }) }]);
+  });
+
   it("settles concurrent provisioning of different owners on one", async () => {
     const results = await Promise.all(
       ["a", "b", "c"].map((name) => provision({ issuer, subject: `sub-${name}`, email: `${name}@example.com` })),

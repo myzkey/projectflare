@@ -1,4 +1,5 @@
-import { invalid, type Name, parseName } from "./values";
+import { ApplicationError } from "./errors";
+import { type Email, invalid, type Name, parseEmail, parseName } from "./values";
 
 /**
  * Who may do what.
@@ -139,4 +140,28 @@ function cutPersonName(value: string | null | undefined): Name | null {
  */
 export function personNameFromIdentity(value: string | null | undefined, fallback: string): Name | "" {
   return cutPersonName(value) ?? cutPersonName(fallback) ?? "";
+}
+
+/** The person a control plane names (the owner it provisions, an identity it links): their identity and profile. */
+export type ProvisionedIdentity = { issuer: string; subject: string; email: Email; name: Name | null };
+
+/**
+ * The person a control plane sends (docs/adr/0001-managed-mode-authentication.md): an identity of this instance's
+ * issuer (400 `issuer_mismatch`), a subject of at most 255 characters (400 `subject_required`), an email (400
+ * `email_required`) and a person's name (parsePersonName), null when left out or blank.
+ */
+export function parseProvisionedIdentity(value: unknown, issuer: string): ProvisionedIdentity {
+  const person = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  const text = (field: unknown) => (typeof field === "string" ? field.trim() : "");
+  const sentIssuer = text(person.issuer);
+  const subject = text(person.subject);
+  if (sentIssuer !== issuer) throw new ApplicationError("issuer_mismatch", 400);
+  if (!subject || subject.length > 255) throw new ApplicationError("subject_required", 400);
+  const email = parseEmail(person.email, {
+    field: "email",
+    codes: { type: "email_required", invalid: "email_required" },
+  });
+  const blank =
+    person.name === undefined || person.name === null || (typeof person.name === "string" && !person.name.trim());
+  return { issuer: sentIssuer, subject, email, name: blank ? null : parsePersonName(person.name) };
 }
