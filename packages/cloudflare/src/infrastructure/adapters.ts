@@ -103,7 +103,7 @@ import * as demo from "./demo/demo-adapters";
 import { unstored } from "./demo/unstored";
 
 // The same adapter with or without a database (a backup, diagnostics): without one it fails as it always did.
-export { createBackupRepository } from "./database/repositories/backup-repository";
+export { createBackupRepository, createRestorePorts } from "./database/repositories/backup-repository";
 export { createDiagnosticsRepository } from "./database/repositories/diagnostics-repository";
 
 /** The SQL adapter with a database, the demo's without one. */

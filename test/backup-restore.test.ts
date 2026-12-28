@@ -321,4 +321,170 @@ describe.each(testDialects)("backup and restore from %s", (dialect) => {
     // Resuming finishes it.
     expect((await restoreAll(target.env, backup)).body).toMatchObject({ status: "done" });
   });
+
+  it("checks the manifest, the rows and the files it is sent, and records when it started and finished", async () => {
+    const source = await instance(dialect);
+    await seed(source);
+    await setReadOnly(source);
+    const backup = await exportAll(source.env);
+    const manifest = backup.manifest;
+    const target = await instance(dialect);
+    const post = (path: string, body: unknown) => call(target.env, "POST", `/api/system/restore/${path}`, body);
+    const begin = (restoreId: unknown, value: unknown) => post("begin", { restoreId, manifest: value });
+
+    for (const [restoreId, value, status, body] of [
+      ["short", manifest, 400, { error: "invalid_restore_id" }],
+      [42, manifest, 400, { error: "invalid_restore_id" }],
+      ["restore_0001", null, 400, { error: "invalid_backup", field: "format" }],
+      ["restore_0001", { ...manifest, format: "other" }, 400, { error: "invalid_backup", field: "format" }],
+      [
+        "restore_0001",
+        { ...manifest, formatVersion: 2 },
+        400,
+        { error: "unsupported_backup_version", formatVersion: 2 },
+      ],
+      ["restore_0001", { ...manifest, tables: {} }, 400, { error: "invalid_backup", field: "tables" }],
+      [
+        "restore_0001",
+        { ...manifest, tables: [{ name: "api_tokens", count: 0, columns: [] }] },
+        400,
+        { error: "unknown_backup_table", table: "api_tokens" },
+      ],
+      [
+        "restore_0001",
+        { ...manifest, tables: [{ name: "users", count: 0, columns: ["id", "favorite_color"] }] },
+        409,
+        { error: "backup_from_newer_version", table: "users", unknown: ["favorite_color"] },
+      ],
+    ] as const) {
+      expect(await begin(restoreId, value), JSON.stringify(body)).toMatchObject({ status, body });
+    }
+    expect(await target.db.all("SELECT id FROM instance_restores")).toEqual([]);
+    // Not begun: every other step is refused.
+    for (const [path, body] of [
+      ["tables/users", { restoreId: "restore_0001", rows: [] }],
+      ["links/tasks", { restoreId: "restore_0001", rows: [] }],
+      ["finish", { restoreId: 7 }],
+    ] as const) {
+      expect(await post(path, body), path).toMatchObject({ status: 409, body: { error: "restore_not_started" } });
+    }
+
+    expect((await begin("restore_0001", manifest)).status).toBe(200);
+    const started = await target.db.get<{
+      status: string;
+      started_at: string;
+      finished_at: null;
+      manifest_json: string;
+    }>("SELECT status, started_at, finished_at, manifest_json FROM instance_restores WHERE id = 'restore_0001'");
+    expect(started).toMatchObject({ status: "in_progress", finished_at: null });
+    expect(started?.started_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    expect(JSON.parse(started?.manifest_json ?? "null")).toEqual(manifest);
+    // The example rows of the new instance are gone.
+    expect(await target.db.all("SELECT id FROM projects")).toEqual([]);
+
+    const user = (backup.tables.users ?? [])[0] as Record<string, unknown>;
+    const rows = (name: string, value: unknown) => post(`tables/${name}`, { restoreId: "restore_0001", rows: value });
+    for (const [value, body] of [
+      [{}, { error: "invalid_backup_rows", max: 500 }],
+      [Array.from({ length: 501 }, () => user), { error: "invalid_backup_rows", max: 500 }],
+      [[null], { error: "invalid_backup_rows" }],
+      [[[1]], { error: "invalid_backup_rows" }],
+      [[{ ...user, id: undefined }], { error: "invalid_backup_rows", missing: "id" }],
+    ] as const) {
+      expect(await rows("users", value), JSON.stringify(body)).toMatchObject({ status: 400, body });
+    }
+    expect(await rows("nothing", [])).toMatchObject({ status: 400, body: { error: "unknown_backup_table" } });
+    // A value that is an object is no column's: left out, the column takes its default.
+    expect(await rows("users", [{ ...user, name: { nested: true } }])).toMatchObject({
+      status: 200,
+      body: { table: "users", received: 1 },
+    });
+    expect(await target.db.get("SELECT name FROM users WHERE id = ?", user.id)).toEqual({ name: null });
+    // A table without links links nothing, whatever it is sent; one with links sets only the links it is sent.
+    expect(await post("links/users", { restoreId: "restore_0001", rows: "anything" })).toMatchObject({
+      status: 200,
+      body: { table: "users", linked: 0 },
+    });
+    expect(
+      await post("links/tasks", { restoreId: "restore_0001", rows: [{ id: "none", parent_task_id: null }] }),
+    ).toMatchObject({ status: 200, body: { table: "tasks", linked: 0 } });
+
+    const file = (key: string) =>
+      call(
+        target.env,
+        "PUT",
+        `/api/system/restore/file?restoreId=restore_0001&key=${encodeURIComponent(key)}`,
+        new Uint8Array([1]),
+      );
+    for (const key of ["", ".projectflare/instance.json", "x".repeat(1025)]) {
+      expect(await file(key), key).toMatchObject({ status: 400, body: { error: "invalid_backup_file" } });
+    }
+    expect(target.bucket.objects.size).toBe(0);
+
+    const early = await post("finish", { restoreId: "restore_0001" });
+    expect(early).toMatchObject({ status: 409, body: { error: "restore_incomplete" } });
+    expect(early.body.differences).toContainEqual({ name: "files", expected: 1, restored: 0 });
+    // The users sent (one) are counted against the backup's (one on PostgreSQL, the example users too on D1).
+    const users = backup.tables.users?.length ?? 0;
+    const counted = early.body.differences.find((difference: { name: string }) => difference.name === "users");
+    expect(counted).toEqual(users === 1 ? undefined : { name: "users", expected: users, restored: 1 });
+
+    expect((await restoreAll(target.env, backup)).body).toEqual({
+      restoreId: "restore_0001",
+      status: "done",
+      tables: manifest.tables.length,
+      files: 1,
+    });
+    const finished = await target.db.get<{ status: string; finished_at: string }>(
+      "SELECT status, finished_at FROM instance_restores WHERE id = 'restore_0001'",
+    );
+    expect(finished?.status).toBe("done");
+    expect(finished?.finished_at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    expect(await post("finish", { restoreId: "restore_0001" })).toMatchObject({
+      status: 409,
+      body: { error: "restore_not_started" },
+    });
+  });
+
+  it("refuses an instance someone stored a file in, and stores no file without a bucket", async () => {
+    const source = await instance(dialect);
+    await seed(source);
+    await setReadOnly(source);
+    const backup = await exportAll(source.env);
+
+    const used = await instance(dialect);
+    await used.bucket.binding.put("attachments/old/x.png", new Uint8Array([9]).buffer);
+    const refused = await call(used.env, "POST", "/api/system/restore/begin", {
+      restoreId: "restore_0001",
+      manifest: backup.manifest,
+    });
+    expect(refused).toMatchObject({ status: 409, body: { error: "instance_not_empty" } });
+    // The instance's own files are not content.
+    const own = await instance(dialect);
+    await own.bucket.binding.put(".projectflare/instance.json", new Uint8Array([1]).buffer);
+    const accepted = await call(own.env, "POST", "/api/system/restore/begin", {
+      restoreId: "restore_0001",
+      manifest: backup.manifest,
+    });
+    expect(accepted).toMatchObject({ status: 200, body: { restoreId: "restore_0001", resumed: false } });
+
+    const bucketless = await instance(dialect, { FILES: undefined });
+    expect(
+      (
+        await call(bucketless.env, "POST", "/api/system/restore/begin", {
+          restoreId: "restore_0001",
+          manifest: backup.manifest,
+        })
+      ).status,
+    ).toBe(200);
+    const put = await call(
+      bucketless.env,
+      "PUT",
+      "/api/system/restore/file?restoreId=restore_0001&key=a",
+      new Uint8Array([1]),
+    );
+    expect(put).toMatchObject({ status: 503, body: { error: "files_not_configured" } });
+    const finish = await call(bucketless.env, "POST", "/api/system/restore/finish", { restoreId: "restore_0001" });
+    expect(finish.body.differences).toContainEqual({ name: "files", expected: 1, restored: 0 });
+  });
 });
