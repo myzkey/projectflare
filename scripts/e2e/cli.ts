@@ -25,9 +25,11 @@ const work = mkdtempSync(join(tmpdir(), "projectflare-cli-e2e-"));
 const secrets: string[] = [];
 let server: ChildProcess | undefined;
 let steps = 0;
+let currentStep = "starting";
 
 function step(name: string) {
   steps++;
+  currentStep = name;
   console.log(`cli e2e: ${name}`);
 }
 
@@ -183,10 +185,10 @@ try {
   console.log(`cli e2e: ${steps} steps passed`);
 } catch (error) {
   failed = true;
-  // Only this script's own messages are printed: anything else could carry a token from a response.
-  console.error(
-    `cli e2e failed after ${steps} steps: ${error instanceof CheckFailed ? error.message : error instanceof Error ? error.name : "unknown error"}`,
-  );
+  // Only the step is named, never the error: a message can carry text that came from the server or the CLI.
+  // Rerun the step by hand to see more.
+  console.error(`cli e2e failed at step ${steps} (${currentStep})`);
+  if (error instanceof CheckFailed) console.error("a check of that step did not hold");
 } finally {
   await stopServer();
   rmSync(work, { recursive: true, force: true });
