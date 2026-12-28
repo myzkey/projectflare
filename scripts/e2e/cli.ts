@@ -136,17 +136,17 @@ async function main() {
   step("login with a read-only token, checked with the server");
   const reader = await createToken({ accessLevel: "read" });
   const loggedIn = login(reader.token);
-  check(loggedIn.code === 0, `login exited ${loggedIn.code}: ${loggedIn.stderr}`);
-  check(loggedIn.stdout.includes("Signed in as local"), `login did not say who: ${loggedIn.stdout}`);
+  check(loggedIn.code === 0, `login exited ${loggedIn.code}`);
+  check(loggedIn.stdout.includes("Signed in as local"), `login did not say who`);
   check(loggedIn.stdout.includes("Token: read only; all projects"), "login did not show the token's access");
 
   step("status --check");
   const status = cli(["status", "--check"]);
-  check(status.code === 0 && status.stdout.includes("reachable"), `status --check: ${status.code} ${status.stderr}`);
+  check(status.code === 0 && status.stdout.includes("reachable"), `status --check: ${status.code}`);
 
   step("project list, as a table and as JSON");
   const table = cli(["project", "list"]);
-  check(table.code === 0, `project list exited ${table.code}: ${table.stderr}`);
+  check(table.code === 0, `project list exited ${table.code}`);
   check(table.stdout.startsWith("ID"), "project list has no header");
   check(table.stdout.includes("prj_launch") && table.stdout.includes(extra.id), "project list misses a project");
   const list = json(["project", "list"]);
