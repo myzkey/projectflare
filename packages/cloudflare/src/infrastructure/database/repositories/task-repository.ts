@@ -308,6 +308,32 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
         throw failure;
       }
     },
+    treeAround: async (projectId, { ancestorsOf, descendantsOf }) => {
+      if (!ancestorsOf.length && !descendantsOf.length) return [];
+      const { db, dialect } = sql();
+      // UNION (not UNION ALL): a row met again is not followed again, so a cycle in the stored tree ends the walk.
+      const { rows } = await sqlQuery<{ id: string; project_id: string; parent_task_id: string | null }>`
+        WITH RECURSIVE
+          up (id, project_id, parent_task_id) AS (
+            SELECT id, project_id, parent_task_id FROM tasks
+            WHERE project_id = ${projectId} AND id IN ${sqlList(dialect, ancestorsOf)}
+            UNION
+            SELECT t.id, t.project_id, t.parent_task_id FROM tasks t JOIN up ON t.id = up.parent_task_id
+            WHERE t.project_id = ${projectId}
+          ),
+          down (id, project_id, parent_task_id) AS (
+            SELECT id, project_id, parent_task_id FROM tasks
+            WHERE project_id = ${projectId} AND id IN ${sqlList(dialect, descendantsOf)}
+            UNION
+            SELECT t.id, t.project_id, t.parent_task_id FROM tasks t JOIN down ON t.parent_task_id = down.id
+            WHERE t.project_id = ${projectId}
+          )
+        SELECT id, project_id, parent_task_id FROM up
+        UNION
+        SELECT id, project_id, parent_task_id FROM down
+      `.execute(db);
+      return rows.map((row) => ({ id: row.id, projectId: row.project_id, parentTaskId: row.parent_task_id }));
+    },
     treeVersion: async (projectId) => {
       const row = await sql()
         .db.selectFrom("projects")

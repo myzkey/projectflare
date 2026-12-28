@@ -91,3 +91,13 @@ export const importName = (value: string | undefined) => value?.trim().toLowerCa
 /** What makes two tasks look like the same one: the title and the due date (or no due date). */
 export const duplicateKey = (title: string, dueOn: string | null) =>
   `${title.trim().toLowerCase()}\u0000${dueOn ?? ""}`;
+
+/**
+ * The task number a key cell can name, or null when it names none. A task's key is its project's key and its number
+ * (PF-142), compared as `importName`: so only a cell ending in "-" and a number (no leading zero) can be one.
+ */
+export function importKeyNumber(key: string | undefined): number | null {
+  const match = /-([1-9][0-9]*)$/.exec(importName(key));
+  const number = match ? Number(match[1]) : Number.NaN;
+  return Number.isSafeInteger(number) ? number : null;
+}

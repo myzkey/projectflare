@@ -66,6 +66,7 @@ export const demoTaskRepository = unstored<TaskRepository>({
   findById: async () => null,
   findByKey: async () => null,
   count: async () => 0,
+  treeAround: async () => [],
   create: async () => ({ ok: true }),
   update: async () => true,
   treeVersion: async () => 0,
@@ -458,6 +459,8 @@ export const sampleTaskRepository = unstored<TaskRepository>({
     }
     return [...figures.values()];
   },
+  // The samples are few: every one of the project's, which holds every part of its tree.
+  treeAround: async (projectId) => demoTasks().filter((task) => task.projectId === projectId),
   findById: async (id) => demoTasks().find((task) => task.id === id) ?? null,
   findByKey: async (_workspaceId, projectKey, number) =>
     demoTasks().find((task) => task.taskKey?.toUpperCase() === `${projectKey}-${number}`.toUpperCase()) ?? null,

@@ -123,6 +123,12 @@ export type TaskRepository = {
     events: TaskEvent[],
     guard: { version: number; treeVersion?: number },
   ): Promise<boolean>;
+  /**
+   * The project's tasks on the way up from each of `ancestorsOf` and on the way down from each of `descendantsOf`
+   * (those tasks included), their ids and parents only: what checking a task's place in the tree reads, never the
+   * whole project. A task of another project is neither returned nor followed. May return more.
+   */
+  treeAround(projectId: string, from: { ancestorsOf: string[]; descendantsOf: string[] }): Promise<TaskTreeNode[]>;
   /** The project's task tree version: raised by every write that gives a task a parent or another parent. */
   treeVersion(projectId: string): Promise<number>;
   listStatuses(projectId: string): Promise<TaskStatusDefinition[]>;
@@ -135,6 +141,9 @@ export type TaskRepository = {
   createStatus(status: TaskStatusDefinition, maxStatuses: number): Promise<boolean>;
   updateStatus(projectId: string, statusId: string, patch: TaskStatusUpdatePatch): Promise<void>;
 };
+
+/** A task's place in its project's tree. */
+export type TaskTreeNode = Pick<Task, "id" | "projectId" | "parentTaskId">;
 
 /** One task's change in a write of several: the fields that change, their events, and the version it was read at. */
 export type TaskBatchWrite = {

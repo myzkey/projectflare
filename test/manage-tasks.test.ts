@@ -22,6 +22,23 @@ function createPorts(seedTasks: Task[] = []) {
     },
     tasks: {
       listByProjectId: vi.fn(async (projectId) => [...tasks.values()].filter((task) => task.projectId === projectId)),
+      // As the SQL repository: only the project's tasks above and below the ones asked for.
+      treeAround: vi.fn(async (projectId, from) => {
+        const own = [...tasks.values()].filter((task) => task.projectId === projectId);
+        const walk = (start: string[], next: (task: Task) => Task[]) => {
+          const seen = new Map<string, Task>();
+          const queue = own.filter((task) => start.includes(task.id));
+          for (let task = queue.shift(); task; task = queue.shift()) {
+            if (seen.has(task.id)) continue;
+            seen.set(task.id, task);
+            queue.push(...next(task));
+          }
+          return [...seen.values()];
+        };
+        const up = walk(from.ancestorsOf, (task) => own.filter((item) => item.id === task.parentTaskId));
+        const down = walk(from.descendantsOf, (task) => own.filter((item) => item.parentTaskId === task.id));
+        return [...new Map([...up, ...down].map((task) => [task.id, task])).values()];
+      }),
       figuresByProject: vi.fn(async () => []),
       search: vi.fn(async () => []),
       listByProjectIds: vi.fn(async (projectIds, filter) =>

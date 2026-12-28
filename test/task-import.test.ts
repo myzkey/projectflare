@@ -208,6 +208,81 @@ describe.each(testDialects)("importing tasks on %s", (dialect) => {
     expect(again.body.rows[0].warnings).toEqual([{ field: "key", code: "task_exists" }]);
   });
 
+  it("finds keys and likely duplicates as JavaScript compares them, whatever the case or script, within and across chunks", async () => {
+    // Tasks written straight to the database: titles SQL's lower() and trim() do not fold as JavaScript does.
+    await db.exec(`
+      INSERT INTO tasks (id, project_id, title, status, due_on, number) VALUES
+        ('t1', 'prj_i', 'ÄRGER', 'todo', NULL, 1),
+        ('t2', 'prj_i', 'İstanbul', 'todo', '2026-05-01', 2),
+        ('t3', 'prj_i', '${"\t"}Padded Ünï ', 'todo', NULL, 3),
+        ('t4', 'prj_i', 'Mixed Case', 'todo', '', 4),
+        ('t5', 'prj_i', '設計レビュー', 'todo', NULL, 5),
+        ('t6', 'prj_i', 'Key', 'todo', '2026-06-01', 6),
+        ('t7', 'prj_i', '  Spaced  ', 'todo', NULL, 7);
+      UPDATE projects SET last_task_number = 7 WHERE id = 'prj_i';
+    `);
+    const rows = [
+      { line: 2, title: "ärger" },
+      { line: 3, title: "İSTANBUL", dueOn: "2026-05-01" },
+      { line: 4, title: "istanbul", dueOn: "2026-05-01" },
+      { line: 5, title: "padded ünï" },
+      { line: 6, title: "mixed case" },
+      { line: 7, title: "Mixed Case", dueOn: "2026-01-01" },
+      { line: 8, title: "設計レビュー" },
+      { line: 9, title: "設計" },
+      { line: 10, title: "\u212Aey", dueOn: "2026/06/01" },
+      { line: 11, title: "spaced" },
+      { line: 12, title: "New one" },
+      { line: 13, title: "new ONE " },
+      { line: 14, key: " imp-3 ", title: "Kept by key" },
+      { line: 15, key: "IMP-03", title: "Not a key" },
+      { line: 16, key: "IMP-99", title: "No such task" },
+    ];
+    const expected = [
+      "warning",
+      "warning",
+      "ok",
+      "warning",
+      "warning",
+      "ok",
+      "warning",
+      "ok",
+      "warning",
+      "warning",
+      "ok",
+      "warning",
+      "skipped",
+      "ok",
+      "ok",
+    ];
+    const dry = await send(rows, { dryRun: true });
+    expect(dry.body.rows.map((row: { result: string }) => row.result)).toEqual(expected);
+    // The real run answers as the dry run did, and writes the rows that pass.
+    const real = await send(rows);
+    expect(real.body.rows.map(({ taskId: _taskId, ...row }: { taskId?: string }) => row)).toEqual(dry.body.rows);
+    expect((await tasks()).length).toBe(7 + 14);
+
+    // The next chunk sees what the last one made, by key and by title.
+    const next = await api("POST", "/api/projects/prj_i/tasks/import", {
+      importId,
+      rows: [
+        { line: 17, key: "IMP-8", title: "Anything" },
+        { line: 18, key: "imp-21", title: "Anything" },
+        { line: 19, title: "NEW ONE" },
+        { line: 20, title: "Not a key" },
+        { line: 21, title: "Brand new" },
+      ],
+      dryRun: true,
+    });
+    expect(next.body.rows.map((row: { result: string }) => row.result)).toEqual([
+      "skipped",
+      "skipped",
+      "warning",
+      "warning",
+      "ok",
+    ]);
+  });
+
   it("refuses viewers, read-only tokens, too many rows and a bad import id, and audits an import once", async () => {
     await db.exec(`
       INSERT INTO users (id, email, name) VALUES ('usr_v', 'viewer@example.com', 'Viewer');

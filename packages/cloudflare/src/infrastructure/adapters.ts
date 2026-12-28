@@ -269,6 +269,7 @@ export const createTaskImportPorts = (env: Env) =>
     ...createSqlTaskImportPorts(env),
     people: { listProjectMembers: async () => [] },
     writer: demo.demoTaskWriter,
+    existing: { keysNumbered: async () => [], titled: async () => [] },
     audit: demo.demoAuditLog,
     workspaceOf: demo.demoWorkspaceOfProject,
     countImported: async () => 0,

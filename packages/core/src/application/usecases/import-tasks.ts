@@ -7,6 +7,7 @@ import { type ChangeContext, type TaskEvent, taskEventsFor } from "../../domain/
 import {
   duplicateKey,
   importDate,
+  importKeyNumber,
   importName,
   importPriority,
   importTags,
@@ -122,12 +123,19 @@ export async function importTasksUseCase(
   const dryRun = request.dryRun === true;
   const { projectId } = request;
 
-  const [statuses, members, categories, milestones, existing] = await Promise.all([
+  // Of the project's tasks, only those these rows could match are read: by the numbers their keys name, and by
+  // their titles and due dates. Each a superset; matched exactly below.
+  const numbers = new Set(rows.map((row) => importKeyNumber(row.key)).filter((number) => number !== null));
+  const titles = new Set(rows.map((row) => row.title?.trim().toLowerCase() ?? "").filter(Boolean));
+  const dueOns = new Set(rows.map((row) => importDate(row.dueOn)).filter((dueOn) => dueOn !== undefined));
+  const [statuses, members, categories, milestones, taskCount, existingKeys, existingTitled] = await Promise.all([
     listTaskStatusesUseCase(projectId, ports),
     ports.people.listProjectMembers(projectId),
     ports.references.categories(projectId),
     ports.references.milestones(projectId),
-    ports.tasks.listByProjectId(projectId),
+    ports.tasks.count(projectId),
+    numbers.size ? ports.existing.keysNumbered(projectId, [...numbers]) : [],
+    titles.size && dueOns.size ? ports.existing.titled(projectId, { titles: [...titles], dueOns: [...dueOns] }) : [],
   ]);
   const statusByName = new Map<string, string>();
   for (const status of statuses) {
@@ -145,8 +153,8 @@ export async function importTasksUseCase(
   const memberIds = new Set(members.map((member) => member.userId));
   const categoryIds = new Set(categories.map((category) => category.id));
   const milestoneIds = new Set(milestones.map((milestone) => milestone.id));
-  const keys = new Set(existing.map((task) => importName(task.taskKey ?? "")).filter(Boolean));
-  const seen = new Set(existing.map((task) => duplicateKey(task.title, task.dueOn)));
+  const keys = new Set(existingKeys.map((key) => importName(key)).filter(Boolean));
+  const seen = new Set(existingTitled.map((task) => duplicateKey(task.title, task.dueOn)));
 
   // Names the project has no category or milestone for, by `nameKey`: one is made for each, however many rows.
   const newCategories = new Map<string, Name>();
@@ -248,7 +256,7 @@ export async function importTasksUseCase(
   });
 
   // Past the project's task limit the whole request is refused, dry run included, before anything is made.
-  if (existing.length + checked.filter((item) => item.values).length > maxTasksPerProject) throw taskLimitReached();
+  if (taskCount + checked.filter((item) => item.values).length > maxTasksPerProject) throw taskLimitReached();
 
   const response: TaskImportResponse = {
     rows: checked.map((item) => item.result),
