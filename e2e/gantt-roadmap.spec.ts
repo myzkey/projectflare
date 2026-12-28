@@ -122,3 +122,46 @@ test("the roadmap shows whether each project is late, at risk or done", async ({
   await row(atRisk.name).getByRole("button", { name: atRisk.name, exact: true }).click();
   await expect(row(overdue.title)).toBeVisible();
 });
+
+test("the phone Gantt draws only the rows near the screen as the page scrolls", async ({ page, app, api, unique }) => {
+  const project = await api.createProject({ name: unique("E2E phone Gantt") });
+  const count = 80;
+  const titles = Array.from({ length: count }, (_, index) => unique(`E2E row ${String(index).padStart(2, "0")}`));
+  for (let index = 0; index < count; index += 10)
+    await Promise.all(
+      titles.slice(index, index + 10).map((title, offset) =>
+        api.createTask(project.id, {
+          title,
+          startsOn: dayFromToday(index + offset),
+          dueOn: dayFromToday(index + offset),
+        }),
+      ),
+    );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await app.openProject(project, "gantt");
+  const chart = page.getByRole("figure", { name: "Gantt chart" });
+  const rows = chart.getByRole("listitem");
+  const row = (title: string) => rows.filter({ has: page.getByRole("button", { name: new RegExp(title) }) });
+
+  await expect(row(titles[0] as string)).toBeVisible();
+  await expect(rows.first()).toHaveAttribute("aria-setsize", String(count));
+  expect(await rows.count()).toBeLessThan(count);
+  await expect(row(titles[count - 1] as string)).toHaveCount(0);
+  // The fixed heights the windowing counts on match the drawn rows (a dated task is 65px).
+  expect((await rows.first().boundingBox())?.height).toBe(65);
+
+  // At the bottom of the page the last rows are drawn, in their places, and the first ones are not.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(row(titles[count - 1] as string)).toBeVisible();
+  await expect(row(titles[count - 1] as string)).toHaveAttribute("aria-posinset", String(count));
+  await expect(row(titles[0] as string)).toHaveCount(0);
+  await expect(row(titles[count - 1] as string)).toBeInViewport();
+
+  // An undated row is 60px.
+  const someday = await api.createTask(project.id, { title: unique("E2E someday") });
+  await page.reload();
+  await page.getByRole("checkbox", { name: "Show unscheduled" }).check();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(row(someday.title)).toBeInViewport();
+  expect((await row(someday.title).boundingBox())?.height).toBe(60);
+});

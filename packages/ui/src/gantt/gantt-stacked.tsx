@@ -1,5 +1,14 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { type CSSProperties, type ReactNode, useImperativeHandle, useMemo, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { cn } from "../lib/cn";
 import type { GanttProps } from "./gantt";
 import {
@@ -15,11 +24,25 @@ import {
   windowAround,
   windowScale,
 } from "./gantt-scale";
+import { offsetsOf, overscan, rowsToDraw, scrollStep, windowRows } from "./gantt-window";
+
+/**
+ * Each row's height in pixels, border included: its name line, and under it the bar line when it has dates. Fixed,
+ * so that long charts can leave out the rows away from the view and keep spacers of the same height.
+ */
+const rowHeights = {
+  task: { dated: 65, undated: 60 },
+  milestone: { dated: 63, undated: 48 },
+} as const;
+
+// Layout effects warn when rendered on a server; there is nothing to measure there anyway.
+const useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /**
  * The timeline on phones (docs/design.md, "Responsive"): no side columns; each row is its name with its bar
  * underneath, over a fixed window (two weeks, eight weeks or three months by scale) moved with the previous and
- * next buttons. Rows open on tap; bars are not dragged here, and dependency arrows are left out.
+ * next buttons. Rows open on tap; bars are not dragged here, and dependency arrows are left out. The chart scrolls
+ * with the page, so a long one draws only the rows near the screen (see `measureView`).
  */
 export function GanttStacked({
   label,
@@ -50,6 +73,44 @@ export function GanttStacked({
       }),
     [rows],
   );
+  const { heights, tops } = useMemo(() => {
+    const heights = placed.map(({ row, from }) => {
+      const sizes = rowHeights[row.kind === "milestone" ? "milestone" : "task"];
+      return from === null ? sizes.undated : sizes.dated;
+    });
+    return { heights, ...offsetsOf(heights) };
+  }, [placed]);
+
+  // The part of the list on screen (rounded, see `scrollStep`), from where the list sits in the viewport: the page
+  // (or whatever box holds the chart) does the scrolling. Before it is measured, the first screenful.
+  const listRef = useRef<HTMLOListElement>(null);
+  const [screenView, setScreenView] = useState(() => ({
+    top: 0,
+    height: typeof window === "undefined" ? 800 : window.innerHeight,
+  }));
+  const measureView = () => {
+    const list = listRef.current;
+    if (!list) return;
+    const top = Math.max(0, -list.getBoundingClientRect().top);
+    const next = { top: Math.floor(top / scrollStep) * scrollStep, height: window.innerHeight };
+    setScreenView((current) => (current.top === next.top && current.height === next.height ? current : next));
+  };
+  useClientLayoutEffect(() => {
+    measureView();
+    // Scroll events do not bubble; caught on the way down, they come from the page or any box around the chart.
+    const options = { capture: true, passive: true } as const;
+    window.addEventListener("scroll", measureView, options);
+    window.addEventListener("resize", measureView);
+    return () => {
+      window.removeEventListener("scroll", measureView, options);
+      window.removeEventListener("resize", measureView);
+    };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // The row holding the keyboard focus stays drawn when scrolled away, so the focus is not lost.
+  const [focusedRow, setFocusedRow] = useState<string | null>(null);
+  const focusedIndex = focusedRow ? rows.findIndex((row) => row.id === focusedRow) : -1;
+  const drawn = rowsToDraw(tops, heights, windowRows(tops, heights, screenView, overscan), [focusedIndex]);
   const scheduled = placed.flatMap((item) => (item.from === null ? [] : [item.from, item.to as number]));
   const firstDay = scheduled.length ? Math.min(...scheduled) : today;
   const lastDay = scheduled.length ? Math.max(...scheduled) : today;
@@ -159,8 +220,24 @@ export function GanttStacked({
           {!rows.length && emptyLabel && (
             <p className="relative flex h-28 items-center justify-center px-4 text-base text-fg-subtle">{emptyLabel}</p>
           )}
-          <ol className="relative">
-            {placed.map(({ row, from, to }) => {
+          {/* Focus moving between the rows' own buttons, to keep the focused row drawn (see `focusedRow`). */}
+          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+          <ol
+            ref={listRef}
+            className="relative"
+            onFocus={(event) => {
+              const id = (event.target as HTMLElement).closest<HTMLElement>("[data-row]")?.dataset.row;
+              if (id) setFocusedRow(id);
+            }}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusedRow(null);
+            }}
+          >
+            {drawn.before > 0 && <li aria-hidden="true" style={{ height: drawn.before }} />}
+            {/* One flat, keyed list, so that a row stays the same element as the rows around it change. */}
+            {drawn.indexes.flatMap((index, position) => {
+              const { row, from, to } = placed[index] as (typeof placed)[number];
+              const gap = drawn.gaps[position] ?? 0;
               const kind = row.kind ?? "task";
               const color = row.color ?? "var(--color-fg-muted)";
               const progress = Math.max(0, Math.min(100, row.progress ?? 0));
@@ -261,12 +338,18 @@ export function GanttStacked({
                 </>
               );
               const rowClass = cn(
-                "block w-full min-w-0 border-b border-line-soft pe-4 pt-2 pb-2.5 text-start",
-                kind === "milestone" ? "min-h-12 bg-ink/[0.012]" : "min-h-[60px]",
+                "block w-full min-w-0 overflow-hidden border-b border-line-soft pe-4 pt-2 pb-2.5 text-start",
+                kind === "milestone" && "bg-ink/[0.012]",
               );
-              const indent = { paddingInlineStart: 16 + Math.min(row.depth ?? 0, 4) * 12 };
-              return (
-                <li key={row.id} className="min-w-0 last:*:border-b-0">
+              const indent = { height: heights[index], paddingInlineStart: 16 + Math.min(row.depth ?? 0, 4) * 12 };
+              return [
+                <li
+                  key={row.id}
+                  data-row={row.id}
+                  aria-posinset={index + 1}
+                  aria-setsize={rows.length}
+                  className="min-w-0 last:*:border-b-0"
+                >
                   {onRowClick ? (
                     <button
                       type="button"
@@ -282,8 +365,9 @@ export function GanttStacked({
                       {content}
                     </div>
                   )}
-                </li>
-              );
+                </li>,
+                gap > 0 && <li key={`${row.id}-gap`} aria-hidden="true" style={{ height: gap }} />,
+              ];
             })}
           </ol>
         </div>

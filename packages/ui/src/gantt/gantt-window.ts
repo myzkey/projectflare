@@ -1,4 +1,22 @@
 /**
+ * Long charts draw only the rows near the scrolled view: this many pixels above and below it, with the scroll
+ * position rounded to `scrollStep` so that scrolling redraws every few rows rather than on every pixel.
+ */
+export const overscan = 480;
+export const scrollStep = 160;
+
+/** Each row's offset from the top of the list, given the rows' heights in order, and the list's whole height. */
+export function offsetsOf(heights: readonly number[]): { tops: number[]; total: number } {
+  const tops: number[] = [];
+  let total = 0;
+  for (const height of heights) {
+    tops.push(total);
+    total += height;
+  }
+  return { tops, total };
+}
+
+/**
  * Which rows of a long chart to draw: those that meet the scrolled view, plus `overscan` pixels above and below,
  * so that scrolling a little does not show blank rows. `tops` and `heights` are each row's offset and height in
  * the chart's body, in order. Returns the half-open range [start, end) of row indexes.

@@ -26,7 +26,7 @@ import {
   weekendSpans,
 } from "./gantt-scale";
 import { GanttStacked } from "./gantt-stacked";
-import { rowsToDraw, windowRows } from "./gantt-window";
+import { offsetsOf, overscan, rowsToDraw, scrollStep, windowRows } from "./gantt-window";
 
 export type { GanttScale } from "./gantt-scale";
 
@@ -147,12 +147,6 @@ const rowHeightsFor = {
 } as const;
 const compactDays = 21;
 const barHeight = 20;
-/**
- * Long charts draw only the rows near the scrolled view: this many pixels above and below it, with the scroll
- * position rounded to `scrollStep` so that scrolling redraws every few rows rather than on every pixel.
- */
-const overscan = 480;
-const scrollStep = 160;
 
 type Placed = { row: GanttRow; index: number; from: number; to: number } | { row: GanttRow; index: number };
 
@@ -246,13 +240,8 @@ function GanttTimeline({
 
   const { heights, tops, bodyHeight } = useMemo(() => {
     const heights = rows.map((row) => rowHeights[row.kind ?? "task"]);
-    const tops: number[] = [];
-    let bodyHeight = 0;
-    for (const height of heights) {
-      tops.push(bodyHeight);
-      bodyHeight += height;
-    }
-    return { heights, tops, bodyHeight };
+    const { tops, total } = offsetsOf(heights);
+    return { heights, tops, bodyHeight: total };
   }, [rows, rowHeights]);
 
   const basePlaced = useMemo<Placed[]>(

@@ -133,9 +133,11 @@ Rules:
   right edge faded to show there is more. The page itself never scrolls sideways.
 - Long views stay light, without a virtualization library: a board column shows its first 50 cards and a "show more"
   button for the next 50 (the column's count and the phone tab still give the whole column; the open card and cards
-  moved during the visit stay shown wherever they fall), and the Gantt chart (tablet and desktop) draws only the rows
-  and dependency arrows near the scrolled view, with spacers of the same height for the rest (each row keeps
-  `aria-posinset`/`aria-setsize`; the focused or dragged row stays drawn). The phone Gantt still draws every row.
+  moved during the visit stay shown wherever they fall), and the Gantt chart draws only the rows (and, on tablet and
+  desktop, the dependency arrows) near the scrolled view, with spacers of the same height for the rest (each row keeps
+  `aria-posinset`/`aria-setsize`; the focused or dragged row stays drawn). The phone Gantt scrolls with the page, so it
+  windows against the screen (where its list sits in the viewport); its rows have fixed heights for this (by kind, and
+  whether they have dates).
 - Nothing depends on hover: actions shown on hover are always shown on touch, or open from a "…" button.
 - Fixed bars and sheets add `env(safe-area-inset-bottom)` at the bottom.
 - Sheets (`Sheet`) open from the bottom with a 36 × 4px handle, 12px top corners, the page dimmed with ink at 40%,
