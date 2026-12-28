@@ -38,12 +38,13 @@ export function useWorkspaceMembers(workspaceId: string | null) {
   return { members: query.data ?? [], isPending: query.isPending };
 }
 
+/** The people who can open the project: the read the members page and the task list (assignees' names) share. */
+export function projectMembersQuery(projectId: string | null) {
+  return { queryKey: memberKeys.project(projectId), queryFn: () => api.projectMembers(projectId ?? "") };
+}
+
 export function useProjectMembers(projectId: string | null) {
-  const query = useQuery({
-    queryKey: memberKeys.project(projectId),
-    queryFn: () => api.projectMembers(projectId ?? ""),
-    enabled: Boolean(projectId),
-  });
+  const query = useQuery({ ...projectMembersQuery(projectId), enabled: Boolean(projectId) });
   return { members: query.data ?? [], isPending: query.isPending };
 }
 

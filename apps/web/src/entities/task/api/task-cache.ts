@@ -8,7 +8,7 @@
  */
 import { taskSortDefaults } from "@projectflare/core/domain/task-query";
 import type { QueryClient } from "@tanstack/react-query";
-import type { Task, TaskRelatives } from "@/shared/api";
+import type { Task, TaskRelatives, TaskStatusDefinition } from "@/shared/api";
 import { registerTaskKeys } from "@/shared/routing";
 import { workspaceTasksKey } from "./workspace-task-queries";
 
@@ -66,9 +66,18 @@ export function listedTask(saved: SavedTask, listed?: Task): Task {
 const isOlder = (saved: SavedTask, held: Partial<Task>) =>
   typeof saved.version === "number" && typeof held.version === "number" && saved.version < held.version;
 
-/** The order of a project's list, as the server gives it: status place, due date, when made, id. */
-export function compareListedTasks(a: Task, b: Task): number {
-  const position = (task: Task) => task.status_position ?? taskSortDefaults.statusPosition;
+/** Where a task's status places it in the list (null: not a status the project has). */
+type StatusPlace = (task: Task) => number | null | undefined;
+
+/** The place a task carries itself (a task read on its own; the project's list sends statuses by id only). */
+const ownPlace: StatusPlace = (task) => task.status_position;
+
+/**
+ * The order of a project's list, as the server gives it: status place, due date, when made, id. `place` reads where a
+ * task's status puts it: the project's statuses, for the tasks of its list (see withSavedTasks).
+ */
+export function compareListedTasks(a: Task, b: Task, place: StatusPlace = ownPlace): number {
+  const position = (task: Task) => place(task) ?? taskSortDefaults.statusPosition;
   const due = (task: Task) => task.due_on ?? taskSortDefaults.dueOn;
   const text = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
   return (
@@ -82,17 +91,25 @@ export function compareListedTasks(a: Task, b: Task): number {
 /**
  * The project's list with the saved tasks in it: each listed one replaced and moved to where the list's order puts
  * it now (a new status, a new due date), the others left as they are. A task the list does not have is added only
- * when `added` (a new task); undefined (not loaded) stays undefined.
+ * when `added` (a new task); undefined (not loaded) stays undefined. The list's tasks name their status by id only,
+ * so the places come from the project's `statuses` (read with the list); without them, from what each task carries.
  */
-export function withSavedTasks(list: Task[] | undefined, saved: SavedTask[], added = false): Task[] | undefined {
+export function withSavedTasks(
+  list: Task[] | undefined,
+  saved: SavedTask[],
+  added = false,
+  statuses?: Pick<TaskStatusDefinition, "id" | "position">[],
+): Task[] | undefined {
   if (!list) return list;
+  const places = statuses && new Map(statuses.map((status) => [status.id, status.position]));
+  const place: StatusPlace = places ? (task) => places.get(task.status) : ownPlace;
   let next = list;
   for (const task of saved) {
     const index = next.findIndex((candidate) => candidate.id === task.id);
     if (index < 0 && !added) continue;
     const entry = listedTask(task, index < 0 ? undefined : next[index]);
     const rest = index < 0 ? next : next.filter((_, at) => at !== index);
-    const at = rest.findIndex((candidate) => compareListedTasks(entry, candidate) < 0);
+    const at = rest.findIndex((candidate) => compareListedTasks(entry, candidate, place) < 0);
     next = at < 0 ? [...rest, entry] : [...rest.slice(0, at), entry, ...rest.slice(at)];
   }
   return next;
@@ -174,7 +191,8 @@ function takeIn(queryClient: QueryClient, projectId: string | null, saved: Task[
   // Task URLs carry their keys: routing learns the new ones here, as the list's read does.
   registerTaskKeys(saved);
   const listKey = taskKeys.list(projectId);
-  queryClient.setQueryData<Task[]>(listKey, (list) => withSavedTasks(list, saved, created));
+  const statuses = queryClient.getQueryData<TaskStatusDefinition[]>(taskKeys.statuses(projectId));
+  queryClient.setQueryData<Task[]>(listKey, (list) => withSavedTasks(list, saved, created, statuses));
   for (const task of saved) {
     // The task's own read keeps its description; the answer has the whole one.
     queryClient.setQueryData<Task | null>(taskKeys.detail(projectId, task.id), (read) =>

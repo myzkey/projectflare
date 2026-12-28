@@ -69,7 +69,7 @@ describe.each(testDialects)("what a project's task list costs, on %s", (dialect)
     const list = await api("GET", "/api/projects/prj_c/tasks");
     expect(list.status).toBe(200);
     const long = list.body.find((task: any) => task.title === "Long");
-    expect(long).toMatchObject({ description: null, taskKey: created.body.taskKey, statusName: "Todo" });
+    expect(long).toMatchObject({ description: null, taskKey: created.body.taskKey, status: "todo" });
     for (const field of ["descriptionExcerpt", "externalUrl", "backlogIssueUrl"]) {
       expect(long).not.toHaveProperty(field);
     }
@@ -80,6 +80,69 @@ describe.each(testDialects)("what a project's task list costs, on %s", (dialect)
     // Only people who can see the project read it; an unknown task is not found.
     expect((await api("GET", `/api/tasks/${created.body.id}`, undefined, "stranger@example.com")).status).not.toBe(200);
     expect((await api("GET", "/api/tasks/tsk_missing")).status).toBe(404);
+  });
+
+  it("lists what a task refers to by id; the task itself, its relatives and the lists across projects name it", async () => {
+    await db.exec(`
+      INSERT INTO task_categories (id, project_id, name, color) VALUES ('cat_ui', 'prj_c', 'Design', '#ff0000');
+      INSERT INTO task_milestones (id, project_id, name, due_on) VALUES ('ms_beta', 'prj_c', 'Beta', '2027-02-01');
+      INSERT INTO users (id, email, name) VALUES ('usr_gone', 'gone@example.com', 'Gone Person');
+    `);
+    const me = (await api("GET", "/api/me")).body;
+    const made = await api("POST", "/api/projects/prj_c/tasks", { title: "Mine", assigneeUserId: me.id });
+    expect(made.status).toBe(201);
+    await db.exec(`UPDATE tasks SET category_id = 'cat_ui', milestone_id = 'ms_beta' WHERE id = '${made.body.id}'`);
+    // The answer to a change is the whole task, named.
+    const mine = await api("PATCH", `/api/tasks/${made.body.id}`, { progress: 10 });
+    expect(mine.status).toBe(200);
+    const theirs = await api("POST", "/api/projects/prj_c/tasks", { title: "Theirs", parentTaskId: mine.body.id });
+    // Someone who left the organization stays the assignee of the tasks they had.
+    await db.exec(`UPDATE tasks SET assignee_user_id = 'usr_gone' WHERE id = '${theirs.body.id}'`);
+    await api("POST", "/api/projects/prj_c/tasks", { title: "Nobody's" });
+
+    const list = await api("GET", "/api/projects/prj_c/tasks");
+    expect(list.status).toBe(200);
+    const byTitle = (title: string) => list.body.find((task: any) => task.title === title);
+    expect(byTitle("Mine")).toMatchObject({
+      status: "todo",
+      categoryId: "cat_ui",
+      milestoneId: "ms_beta",
+      assigneeUserId: me.id,
+    });
+    const referenced = ["statusName", "statusColor", "statusPosition", "statusIsDone", "statusIsArchived"];
+    const named = ["categoryName", "categoryColor", "milestoneName", "milestoneDueOn"];
+    for (const task of list.body) {
+      for (const field of [...referenced, ...named]) expect(task).not.toHaveProperty(field);
+    }
+    // A member's name is in the project's members; one who is not is named here.
+    expect(byTitle("Mine")).not.toHaveProperty("assigneeName");
+    expect(byTitle("Nobody's")).not.toHaveProperty("assigneeName");
+    expect(byTitle("Theirs")).toMatchObject({ assigneeUserId: "usr_gone", assigneeName: "Gone Person" });
+    const members = await api("GET", "/api/projects/prj_c/members");
+    expect(members.body.map((member: any) => member.userId)).toContain(me.id);
+    expect(members.body.map((member: any) => member.userId)).not.toContain("usr_gone");
+
+    const whole = {
+      statusName: "Todo",
+      statusColor: "#64748b",
+      statusPosition: 1,
+      statusIsDone: 0,
+      categoryName: "Design",
+      categoryColor: "#ff0000",
+      milestoneName: "Beta",
+      milestoneDueOn: "2027-02-01",
+      assigneeName: me.name,
+    };
+    expect(mine.body).toMatchObject(whole);
+    expect((await api("GET", `/api/tasks/${mine.body.id}`)).body).toMatchObject(whole);
+    const relatives = await api("GET", `/api/tasks/${theirs.body.id}/relatives`);
+    expect(relatives.status).toBe(200);
+    expect((await api("GET", `/api/tasks/${mine.body.id}/relatives`)).body.children[0]).toMatchObject({
+      statusName: "Todo",
+      assigneeName: "Gone Person",
+    });
+    const across = await api("GET", "/api/workspaces/ws_demo/tasks");
+    expect(across.body.tasks.find((task: any) => task.id === mine.body.id)).toMatchObject({ statusName: "Todo" });
   });
 
   it("still checks parents and reports from the list without descriptions", async () => {
