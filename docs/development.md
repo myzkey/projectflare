@@ -148,13 +148,13 @@ node scripts/load/generate.ts --persist-to=.wrangler/load --run=a --tasks=10000 
 pnpm exec wrangler dev --config=wrangler.e2e-8797.toml --var AUTH_MODE:development --ip 127.0.0.1 --port 8797 --persist-to=.wrangler/load
 # In another terminal:
 curl -X POST http://127.0.0.1:8797/api/workspaces/ws_demo/onboarding/complete -H 'content-type: application/json' -d '{}'
-node scripts/load/measure-api.ts --base=http://127.0.0.1:8797 --project=load-a-1 --runs=10 [--writes]
-node scripts/load/measure-ui.ts --base=http://127.0.0.1:8797 --project=load-a-1 --runs=3
+node scripts/load/measure-api.ts --base=http://127.0.0.1:8797 --project=load-a-1 --runs=10 [--delta] [--writes]
+node scripts/load/measure-ui.ts --base=http://127.0.0.1:8797 --project=load-a-1 [--task=<task id>] --runs=3
 ```
 
 - `generate.ts` adds projects to the demo organization (`ws_demo`) with new members, tasks (numbered, subtasks, statuses, assignees, dates), their history, comments, dependencies, wiki pages and inbox items for `local@example.com`, written directly with SQL in statements under D1's size limit. Its options (`--projects`, `--tasks`, `--comments`, `--events`, `--wiki`, `--wiki-revisions`, `--dependencies`, `--members`, `--inbox`, `--run`, `--seed`) are listed at the top of the file. No use case runs, so the app's limits are not checked: going past 10,000 tasks or wiki pages, or 5,000 dependencies, a project needs `--beyond-limits`. `--sql-only` writes the SQL file and stops. The projects' slugs are `load-<run>-<n>`.
-- `measure-api.ts` times the main endpoints of one project (median, p95, max, size); `--writes` also creates tasks, changes statuses, edits 100 tasks at once, adds comments and imports 1,000 CSV rows, so it changes data.
-- `measure-ui.ts` opens each page in headless Chromium (1280×800) and reports the time until it is usable, long tasks and blocking time, JS heap, DOM elements and its API requests, then times typing, scrolling, opening a task and moving a card on the board.
+- `measure-api.ts` times the main endpoints of one project (median, p95, max, size); `--writes` also creates tasks, changes statuses, edits 100 tasks at once, adds comments and imports 1,000 CSV rows, so it changes data. `--delta` also times the task list's changes (`?changedSince=`) with none, after one status change and after a change of 100 tasks at once (it changes them).
+- `measure-ui.ts` opens each page in headless Chromium (1280×800) and reports the time until it is usable, long tasks and blocking time, JS heap, DOM elements and its API requests, with `--task` also the page of that task opened by its link, then times typing, scrolling, opening a task and moving a card on the board.
 - Local D1 is SQLite on your machine: no network between the Worker and the database and no production CPU limit. Compare sizes and trends, not absolute numbers.
 
 ## Component catalogue
