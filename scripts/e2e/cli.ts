@@ -31,8 +31,11 @@ function step(name: string) {
   console.log(`cli e2e: ${name}`);
 }
 
+/** A failed check. Its message is written by this script, never taken from a response, so it holds no token. */
+class CheckFailed extends Error {}
+
 function check(condition: unknown, message: string): asserts condition {
-  if (!condition) throw new Error(message);
+  if (!condition) throw new CheckFailed(message);
 }
 
 async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -42,7 +45,8 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
     headers: body ? { "content-type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!response.ok) throw new Error(`${method} ${path}: HTTP ${response.status} ${await response.text()}`);
+  // The body is left out: an answer from the token routes may hold a token.
+  if (!response.ok) throw new Error(`${method} ${path}: HTTP ${response.status}`);
   return (await response.json()) as T;
 }
 
@@ -176,7 +180,10 @@ try {
   console.log(`cli e2e: ${steps} steps passed`);
 } catch (error) {
   failed = true;
-  console.error(`cli e2e failed: ${error instanceof Error ? error.message : String(error)}`);
+  // Only this script's own messages are printed: anything else could carry a token from a response.
+  console.error(
+    `cli e2e failed after ${steps} steps: ${error instanceof CheckFailed ? error.message : error instanceof Error ? error.name : "unknown error"}`,
+  );
 } finally {
   await stopServer();
   rmSync(work, { recursive: true, force: true });
