@@ -178,6 +178,16 @@ make it run out of the Worker's memory:
   a page of at most 200 tasks at a time (default 50); `query` still matches the whole description. Until this
   version, the search returned whole descriptions, and until the next one the list carried the first 200
   characters as `descriptionExcerpt` and the two links (dropped: 19% of the list's bytes at 10,000 tasks).
+- **A task opened by its link does not read the list.** The task's page, and its panel beside the list before the
+  list has come, read the task on its own and the tasks around it: `GET /api/tasks/:taskId/relatives` (anyone who
+  can see the project) answers `{ "ancestors": [{ "id", "taskKey", "title" }], "children": [...],
+  "waitsFor": [...], "blocks": [...] }`: the tasks it is inside (outermost first), its subtasks in the list's order,
+  and the tasks of its dependencies on either side, each as the list gives it (no description, no `externalUrl` or
+  `backlogIssueUrl`). The server walks up the tree with `TaskRepository.treeAround` and reads only those rows
+  (`listAround`, `listDependenciesAround`; the tasks waiting for one are found from
+  `task_dependencies_depends_on_idx`, `migrations/0044_task_dependency_reverse_index.sql`). A list already in the
+  app's cache (the list or the board was open) is used as before. Without it the page shows no ∧ ∨: J or K reads
+  the list first, then opens the next or previous task; the dependency dialog reads it when it opens.
 - **At most 10,000 tasks a project** (`maxTasksPerProject`). Every way of making a task (REST, MCP, generic
   webhooks, GitHub, CSV import, recurrences) is checked by the use case before it writes, and again by the
   repository's guard in the same transaction as the task (reported back to the use case as a refusal, not an

@@ -59,6 +59,14 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
     listTaskDependencies: async (taskId) => {
       return (await dependencies().where("d.task_id", "=", taskId).execute()).map(taskDependencyFromRow);
     },
+    listDependenciesAround: async (taskId) => {
+      // Two lookups, each from an index (the primary key, task_dependencies_depends_on_idx), rather than one OR.
+      const [waitsFor, blocks] = await Promise.all([
+        dependencies().where("d.task_id", "=", taskId).execute(),
+        dependencies().where("d.depends_on_task_id", "=", taskId).execute(),
+      ]);
+      return [...waitsFor, ...blocks].map(taskDependencyFromRow);
+    },
     dependencyVersion: async (projectId) => {
       const row = await sql()
         .db.selectFrom("projects")

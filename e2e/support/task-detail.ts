@@ -4,7 +4,8 @@ import type { App } from "./app";
 
 /**
  * Opens a task's own page by its key and waits for its title and for the task read on its own (the list has no
- * descriptions), so the page holds the whole task.
+ * descriptions), so the page holds the whole task. Opened by its link, the page reads it by its key (the project's
+ * list is not read); with the list already loaded, by its id.
  */
 export async function openTask(
   page: Page,
@@ -12,9 +13,16 @@ export async function openTask(
   project: Pick<Project, "slug">,
   task: { id: string; title: string; taskKey: string },
 ) {
-  const detail = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === `/api/tasks/${task.id}` && response.request().method() === "GET",
-  );
+  const paths = [`/api/tasks/${task.id}`, `/tasks/${encodeURIComponent(task.taskKey)}`];
+  const detail = page.waitForResponse((response) => {
+    const path = new URL(response.url()).pathname;
+    return (
+      response.request().method() === "GET" &&
+      response.ok() &&
+      path.startsWith("/api/") &&
+      paths.some((end) => path.endsWith(end))
+    );
+  });
   await app.gotoProjectPage(project, `tasks/${task.taskKey}`);
   await expect(page.getByRole("heading", { name: task.title, exact: true })).toBeVisible();
   await detail;

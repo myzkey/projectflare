@@ -2,23 +2,21 @@ import { Button, Checklist, Input, ProgressRing, Section, Text } from "@projectf
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { usePermissions } from "@/entities/project";
-import { taskNs, useSaveTask, useTasks, useTaskStatuses, useUpdateTask } from "@/entities/task";
+import { taskNs, useSaveTask, useTaskStatuses, useUpdateTask } from "@/entities/task";
 import { doneToggle, isDoneStatus } from "@/features/change-task-status";
 import type { Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { taskDetailNs } from "../i18n";
+import type { TaskFamily } from "../model/use-task-family";
 import { TaskRow } from "./task-row";
 
 /** How deep subtasks may go: a task, its subtasks and theirs (the server refuses a fourth level). */
 const depthLimit = 3;
 
-/** Whether a task can have subtasks: it is not already at the third level. */
-export function canHaveSubtasks(task: Task, tasks: readonly Task[]) {
-  let depth = 1;
-  for (let id = task.parent_task_id; id && depth <= depthLimit; depth += 1)
-    id = tasks.find((candidate) => candidate.id === id)?.parent_task_id ?? null;
-  return depth < depthLimit;
+/** Whether a task inside these `ancestors` can have subtasks: it is not already at the third level. */
+export function canHaveSubtasks(ancestors: readonly unknown[]) {
+  return ancestors.length + 1 < depthLimit;
 }
 
 /**
@@ -28,23 +26,23 @@ export function canHaveSubtasks(task: Task, tasks: readonly Task[]) {
  */
 export function TaskSubtasks(props: {
   task: Task;
+  family: TaskFamily;
   onOpenTask(id: string): void;
   adding: boolean;
   onAddingChange(adding: boolean): void;
 }) {
-  const { task, onOpenTask, adding } = props;
+  const { task, family, onOpenTask, adding } = props;
   const { t } = useAppTranslation(taskDetailNs);
   const { t: taskT } = useAppTranslation(taskNs);
-  const { tasks } = useTasks(task.project_id);
   const statuses = useTaskStatuses(task.project_id);
   const updateTask = useUpdateTask(task.project_id);
   const saveTask = useSaveTask(task.project_id);
   const { canEdit } = usePermissions(task.project_id);
   const [title, setTitle] = useState("");
-  const children = tasks.filter((candidate) => candidate.parent_task_id === task.id);
+  const { children } = family;
   const done = children.filter((child) => isDoneStatus(child, statuses)).length;
   const firstOpen = statuses.find((status) => !status.is_done && !status.is_archived);
-  const canAdd = canEdit && canHaveSubtasks(task, tasks);
+  const canAdd = canEdit && canHaveSubtasks(family.ancestors);
   if (!children.length && !adding) return null;
 
   const add = () => {

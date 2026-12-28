@@ -159,6 +159,7 @@ const rules = {
   "POST /api/projects/:projectId/wiki": "wiki.create",
   "GET /api/tasks/:taskId": "task.read",
   "PATCH /api/tasks/:taskId": "task.edit",
+  "GET /api/tasks/:taskId/relatives": "task.read",
   "GET /api/tasks/:taskId/history": "task.read",
   "GET /api/tasks/:taskId/timeline": "task.read",
   "GET /api/tasks/:taskId/recurrence": "task.read",

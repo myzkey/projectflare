@@ -40,7 +40,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments, useUploadAttachments } from "@/entities/attachment";
 import { usePermissions } from "@/entities/project";
-import { flattenTasks, taskNs, useTasks, useTaskWithDescription } from "@/entities/task";
+import { flattenTasks, taskNs, useLoadTasks, useTasks, useTaskWithDescription } from "@/entities/task";
 import { CommentForm, useDropIntoComment } from "@/features/add-comment";
 import { manageTaskTemplatesNs, TaskTemplateDialog } from "@/features/manage-task-templates";
 import type { Task } from "@/shared/api";
@@ -48,7 +48,8 @@ import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { isPageShortcut, notify, usePersonalSetting } from "@/shared/lib";
 import { navigate, routePath } from "@/shared/routing";
 import { taskDetailNs } from "../i18n";
-import { TaskDependencies, useTaskDependencies } from "./task-dependencies";
+import { useTaskFamily } from "../model/use-task-family";
+import { TaskDependencies } from "./task-dependencies";
 import { TaskLinks } from "./task-links";
 import { TaskProperties } from "./task-properties";
 import { TaskTimeline } from "./task-timeline";
@@ -84,25 +85,10 @@ function TaskActivity({ task }: { task: Task }) {
   );
 }
 
-/** The tasks a task is inside, from the outermost to its parent. */
-function ancestorsOf(task: Task, tasks: readonly Task[]): Task[] {
-  const chain: Task[] = [];
-  const seen = new Set([task.id]);
-  for (let id = task.parent_task_id; id && !seen.has(id);) {
-    seen.add(id);
-    const parent = tasks.find((candidate) => candidate.id === id);
-    if (!parent) break;
-    chain.unshift(parent);
-    id = parent.parent_task_id;
-  }
-  return chain;
-}
-
 /** Above a subtask's title: the tasks it is inside (its parent, and that one's), each a step back to it. */
 function TaskTrail({ task, onOpenTask }: { task: Task; onOpenTask(id: string): void }) {
   const { t } = useAppTranslation(taskDetailNs);
-  const { tasks } = useTasks(task.project_id);
-  const ancestors = ancestorsOf(task, tasks);
+  const { ancestors } = useTaskFamily(task);
   if (!ancestors.length) return null;
   return (
     <nav aria-label={t("parentTasks")}>
@@ -181,15 +167,15 @@ function TaskSections({
   const { t } = useAppTranslation(taskDetailNs);
   const { t: taskT } = useAppTranslation(taskNs);
   const { canEdit } = usePermissions(task.project_id);
-  const { tasks } = useTasks(task.project_id);
+  const family = useTaskFamily(task);
   const attachments = useAttachments({ kind: "task", id: task.id });
   const upload = useUploadAttachments({ kind: "task", id: task.id });
-  const { waitsFor, blocks } = useTaskDependencies(task);
+  const { waitsFor, blocks } = family;
   const [addingSubtask, setAddingSubtask] = useState(false);
   const [editingDependencies, setEditingDependencies] = useState(false);
   const description = task.description?.trim();
   const loadingDescription = awaitsDescription(task, descriptionPending);
-  const hasSubtasks = tasks.some((candidate) => candidate.parent_task_id === task.id);
+  const hasSubtasks = family.children.length > 0;
   const hasLink = Boolean(task.github_issue_url);
 
   const empty = canEdit
@@ -199,13 +185,15 @@ function TaskSections({
           !descriptionLine && { key: "description", label: t("addDescription"), onClick: onEdit },
         !hasSubtasks &&
           !addingSubtask &&
-          canHaveSubtasks(task, tasks) && {
+          !family.isPending &&
+          canHaveSubtasks(family.ancestors) && {
             key: "subtask",
             label: t("addSubtaskShort"),
             onClick: () => setAddingSubtask(true),
           },
         !waitsFor.length &&
-          !blocks.length && {
+          !blocks.length &&
+          !family.isPending && {
             key: "dependency",
             label: t("addDependency"),
             onClick: () => setEditingDependencies(true),
@@ -232,9 +220,16 @@ function TaskSections({
           <AttachmentGrid attachments={attachments} />
         </Section>
       )}
-      <TaskSubtasks task={task} onOpenTask={onOpenTask} adding={addingSubtask} onAddingChange={setAddingSubtask} />
+      <TaskSubtasks
+        task={task}
+        family={family}
+        onOpenTask={onOpenTask}
+        adding={addingSubtask}
+        onAddingChange={setAddingSubtask}
+      />
       <TaskDependencies
         task={task}
+        family={family}
         onOpenTask={onOpenTask}
         editing={editingDependencies}
         onEditingChange={setEditingDependencies}
@@ -283,11 +278,19 @@ export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
   const { t } = useAppTranslation(taskDetailNs);
   const { t: commonT } = useAppTranslation(commonNs);
   const { task, isPending, descriptionPending } = useTaskWithDescription(props.projectId, props.taskId);
-  const { tasks } = useTasks(props.projectId);
+  const { tasks, cached } = useTasks(props.projectId, { onlyIfCached: true });
+  const loadTasks = useLoadTasks(props.projectId);
   const { canEdit } = usePermissions(props.projectId);
-  // The order of the task list as it opens: each task followed by its subtasks.
-  const order = flattenTasks(tasks).map((row) => row.task.id);
-  useTaskKeys(Boolean(task), { e: canEdit ? props.onEdit : undefined, ...stepsOf(order, task?.id, props.onOpenTask) });
+  // The order of the task list as it opens: each task followed by its subtasks. Only with the list in the cache: a
+  // task opened by its link reads the list (up to 10,000 tasks) only when J or K asks for the next one.
+  const order = cached ? listOrder(tasks) : [];
+  const steps = cached
+    ? stepsOf(order, task?.id, props.onOpenTask)
+    : {
+        j: () => void stepAfterLoading(loadTasks, task?.id, "j", props.onOpenTask),
+        k: () => void stepAfterLoading(loadTasks, task?.id, "k", props.onOpenTask),
+      };
+  useTaskKeys(Boolean(task), { e: canEdit ? props.onEdit : undefined, ...steps });
   const back = (
     <Button variant="ghost" size="sm" icon={<ArrowLeft />} aria-label={t("backToTasks")} onClick={props.onBack}>
       {task ? t("tasksCrumb") : t("backToTasks")}
@@ -371,6 +374,25 @@ export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
       {canEdit ? <TaskDrop task={task}>{surface}</TaskDrop> : surface}
     </PageColumn>
   );
+}
+
+/** The order of the task list as it opens: each task followed by its subtasks. */
+function listOrder(tasks: readonly Task[]) {
+  return flattenTasks([...tasks]).map((row) => row.task.id);
+}
+
+/** J or K before the list was read: reads it, then opens the next or previous task. */
+async function stepAfterLoading(
+  loadTasks: () => Promise<Task[]>,
+  id: string | undefined,
+  key: "j" | "k",
+  onOpenTask: (id: string) => void,
+) {
+  try {
+    stepsOf(listOrder(await loadTasks()), id, onOpenTask)[key]?.();
+  } catch (error) {
+    notify.error(error);
+  }
 }
 
 /** The previous and the next task in `order`, from the one shown. */
@@ -502,17 +524,8 @@ export function TaskDetailPanel(
   const { t } = useAppTranslation(taskDetailNs);
   const { t: commonT } = useAppTranslation(commonNs);
   const { task, descriptionPending } = useTaskWithDescription(props.projectId, props.taskId);
-  const { tasks } = useTasks(props.projectId);
   const { canEdit } = usePermissions(props.projectId);
-  // How the task now shown relates to the one before: one inside it (a subtask) comes in from the end, one it is
-  // inside (its parent, or further up) from the start.
-  const [shown, setShown] = useState<{ id: string | null; step: "forward" | "back" | null }>({ id: null, step: null });
-  if (task && shown.id !== task.id) {
-    const previous = shown.id ? tasks.find((candidate) => candidate.id === shown.id) : undefined;
-    const deeper = shown.id !== null && ancestorsOf(task, tasks).some((ancestor) => ancestor.id === shown.id);
-    const higher = previous !== undefined && ancestorsOf(previous, tasks).some((ancestor) => ancestor.id === task.id);
-    setShown({ id: task.id, step: deeper ? "forward" : higher ? "back" : null });
-  }
+  const step = useStepBetweenTasks(task);
   useTaskKeys(Boolean(task), {
     e: canEdit ? props.onEdit : undefined,
     ...stepsOf(props.order ?? [], task?.id, props.onOpenTask),
@@ -523,7 +536,7 @@ export function TaskDetailPanel(
     <SidePanel
       label={task.title}
       itemKey={task.id}
-      step={shown.step}
+      step={step}
       eyebrow={
         <>
           {task.task_key && (
@@ -556,6 +569,33 @@ export function TaskDetailPanel(
       />
     </SidePanel>
   );
+}
+
+/**
+ * How the task now shown relates to the one before: one inside it (a subtask) comes in from the end, one it is inside
+ * (its parent, or further up) from the start. The tasks each is inside are remembered with it.
+ */
+function useStepBetweenTasks(task: Task | null) {
+  const family = useTaskFamily(task);
+  const ancestorIds = family.ancestors.map((ancestor) => ancestor.id);
+  const childIds = family.children.map((child) => child.id);
+  const around = `${ancestorIds.join(" ")}/${childIds.join(" ")}`;
+  const [shown, setShown] = useState<{
+    id: string | null;
+    ancestorIds: string[];
+    childIds: string[];
+    around: string;
+    step: "forward" | "back" | null;
+  }>({ id: null, ancestorIds: [], childIds: [], around: "", step: null });
+  if (task && shown.id !== task.id) {
+    const deeper = shown.childIds.includes(task.id) || (shown.id !== null && ancestorIds.includes(shown.id));
+    const higher = shown.ancestorIds.includes(task.id);
+    setShown({ id: task.id, ancestorIds, childIds, around, step: deeper ? "forward" : higher ? "back" : null });
+  } else if (task && shown.around !== around) {
+    // Read after the task showed (without the project's list): kept for the next step.
+    setShown({ ...shown, ancestorIds, childIds, around });
+  }
+  return shown.step;
 }
 
 /**

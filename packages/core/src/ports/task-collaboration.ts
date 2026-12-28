@@ -7,6 +7,8 @@ export type TaskCollaborationRepository = {
   /** The project's dependencies as `listProjectDependencies` orders them, without the tasks' titles. */
   listProjectDependencyEdges(projectId: string): Promise<TaskDependencyEdge[]>;
   listTaskDependencies(taskId: string): Promise<TaskDependency[]>;
+  /** The dependencies the task is on either side of: those it waits for and those waiting for it. */
+  listDependenciesAround(taskId: string): Promise<TaskDependency[]>;
   /**
    * The version of the project's dependencies: raised by every dependency written with `guard`. Read it before the
    * list the use case checks a new dependency against.

@@ -342,6 +342,18 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
       `.execute(db);
       return rows.map((row) => ({ id: row.id, projectId: row.project_id, parentTaskId: row.parent_task_id }));
     },
+    listAround: async (projectId, { ids, childrenOf }) => {
+      // Each side from an index: the primary key for the ids, tasks_parent_task_id_idx for the children.
+      const rows = (await withoutDescriptions()
+        .where("t.project_id", "=", projectId)
+        .where((eb) =>
+          ids.length
+            ? eb.or([eb("t.id", "in", sqlList(sql().dialect, ids)), eb("t.parent_task_id", "=", childrenOf)])
+            : eb("t.parent_task_id", "=", childrenOf),
+        )
+        .execute()) as TaskRow[];
+      return rows.map(taskFromRow).sort(compareTasksInBoardOrder);
+    },
     treeVersion: async (projectId) => {
       const row = await sql()
         .db.selectFrom("projects")

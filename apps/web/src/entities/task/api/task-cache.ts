@@ -8,7 +8,7 @@
  */
 import { taskSortDefaults } from "@projectflare/core/domain/task-query";
 import type { QueryClient } from "@tanstack/react-query";
-import type { Task } from "@/shared/api";
+import type { Task, TaskRelatives } from "@/shared/api";
 import { registerTaskKeys } from "@/shared/routing";
 import { workspaceTasksKey } from "./workspace-task-queries";
 
@@ -21,6 +21,9 @@ export const taskKeys = {
   /** One task read on its own (with its description). */
   detail: (projectId: string | null, taskId: string | null) => [...projectKey(projectId), "task", taskId] as const,
   timeline: (projectId: string | null, taskId: string) => [...projectKey(projectId), "task-timeline", taskId] as const,
+  /** The tasks around one (its ancestors, subtasks and dependencies' tasks), read when the project's list is not. */
+  relatives: (projectId: string | null, taskId: string | null) =>
+    [...projectKey(projectId), "task-relatives", taskId] as const,
   dependencies: (projectId: string | null) => [...projectKey(projectId), "dependencies"] as const,
 };
 
@@ -110,6 +113,34 @@ export function withSavedWorkspaceTasks<T>(data: T, saved: SavedTask[]): T {
   };
 }
 
+/**
+ * The tasks around a task with the saved ones in place: a subtask or a dependency's task replaced (as the list holds
+ * it), an ancestor's title and key renewed. Where a task goes (a new parent) is not told here: see takeIn.
+ */
+export function withSavedRelatives(data: TaskRelatives | undefined, saved: SavedTask[]): TaskRelatives | undefined {
+  if (!data) return data;
+  const byId = new Map(saved.map((task) => [task.id, task]));
+  if (![...data.ancestors, ...data.children, ...data.waits_for, ...data.blocks].some((task) => byId.has(task.id))) {
+    return data;
+  }
+  const replace = (tasks: Task[]) =>
+    tasks.map((task) => {
+      const found = byId.get(task.id);
+      return found ? listedTask(found, task) : task;
+    });
+  return {
+    ancestors: data.ancestors.map((ancestor) => {
+      const found = byId.get(ancestor.id);
+      return found
+        ? { ...ancestor, title: found.title ?? ancestor.title, task_key: found.task_key ?? ancestor.task_key }
+        : ancestor;
+    }),
+    children: replace(data.children),
+    waits_for: replace(data.waits_for),
+    blocks: replace(data.blocks),
+  };
+}
+
 /** What a change sent, for which keys to refresh: the fields, and whether it made the tasks. */
 export type TaskChange = { fields: Record<string, unknown>; created?: boolean };
 
@@ -151,6 +182,11 @@ function takeIn(queryClient: QueryClient, projectId: string | null, saved: Task[
     );
   }
   queryClient.setQueriesData({ queryKey: workspaceTasksKey }, (data: unknown) => withSavedWorkspaceTasks(data, saved));
+  // The tasks around a task read without the list: the saved ones in place; a new subtask or a moved one changes
+  // which tasks are where, so those reads (each a few rows) are read again.
+  const relativesKey = [...projectKey(projectId), "task-relatives"] as const;
+  queryClient.setQueriesData<TaskRelatives>({ queryKey: relativesKey }, (data) => withSavedRelatives(data, saved));
+  if (sends(change, ["parentTaskId", "parent_task_id"])) void queryClient.invalidateQueries({ queryKey: relativesKey });
 
   // A list that never loaded (its read was cancelled when the change started) is read now, as before.
   if (queryClient.getQueryState(listKey) && queryClient.getQueryData(listKey) === undefined) {

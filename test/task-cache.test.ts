@@ -4,11 +4,12 @@ import {
   compareListedTasks,
   listedTask,
   taskKeys,
+  withSavedRelatives,
   withSavedTasks,
   withSavedWorkspaceTasks,
 } from "../apps/web/src/entities/task/api/task-cache";
 import { createQueryClient } from "../apps/web/src/shared/api/query-client";
-import type { Task } from "@/shared/api";
+import type { Task, TaskRelatives } from "@/shared/api";
 
 const task = (id: string, fields: Partial<Task> = {}): Task =>
   ({
@@ -196,5 +197,52 @@ describe("applySavedTasks", () => {
     expect(queryClient.getQueryData<Task[]>(keys.list)?.[0]?.status).toBe("todo");
     expect(invalidated(keys.list)).toBe(true);
     expect(invalidated(keys.figures)).toBe(true);
+  });
+});
+
+describe("the tasks around a task, read without the list", () => {
+  const key = taskKeys.relatives("prj_1", "p");
+  const relatives = () => ({
+    ancestors: [{ id: "g", task_key: "PF-1", title: "Grandparent" }],
+    children: [task("c1", { parent_task_id: "p" }), task("c2", { parent_task_id: "p" })],
+    waits_for: [task("w")],
+    blocks: [],
+  });
+
+  it("takes a saved subtask, dependency or ancestor in place, as the list would", () => {
+    const data = relatives();
+    expect(withSavedRelatives(data, [task("other")])).toBe(data);
+    const next = withSavedRelatives(data, [
+      task("c1", { parent_task_id: "p", status: "done", description: "Whole", version: 2 }),
+      task("w", { title: "Renamed", version: 2 }),
+      task("g", { title: "Moved up", task_key: "PF-1", version: 2 }),
+    ]);
+    expect(next?.children[0]).toMatchObject({ id: "c1", status: "done", description: null });
+    expect(next?.waits_for[0]?.title).toBe("Renamed");
+    expect(next?.ancestors).toEqual([{ id: "g", task_key: "PF-1", title: "Moved up" }]);
+  });
+
+  it("is updated by a change and read again when a task gets another parent or a subtask is made", () => {
+    const queryClient = createQueryClient(new EventTarget());
+    queryClient.setQueryData(key, relatives());
+    const invalidated = () => queryClient.getQueryState(key)?.isInvalidated ?? false;
+
+    applySavedTasks(queryClient, "prj_1", [task("c2", { parent_task_id: "p", priority: "high", version: 2 })], {
+      fields: { priority: "high" },
+    });
+    expect(queryClient.getQueryData<TaskRelatives>(key)?.children[1]?.priority).toBe("high");
+    expect(invalidated()).toBe(false);
+
+    applySavedTasks(queryClient, "prj_1", [task("c2", { parent_task_id: null, version: 3 })], {
+      fields: { parentTaskId: null },
+    });
+    expect(invalidated()).toBe(true);
+
+    queryClient.setQueryData(key, relatives());
+    applySavedTasks(queryClient, "prj_1", [task("c3", { parent_task_id: "p" })], {
+      fields: { title: "c3", parentTaskId: "p" },
+      created: true,
+    });
+    expect(invalidated()).toBe(true);
   });
 });

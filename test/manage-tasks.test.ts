@@ -39,6 +39,11 @@ function createPorts(seedTasks: Task[] = []) {
         const down = walk(from.descendantsOf, (task) => own.filter((item) => item.parentTaskId === task.id));
         return [...new Map([...up, ...down].map((task) => [task.id, task])).values()];
       }),
+      listAround: vi.fn(async (projectId, { ids, childrenOf }) =>
+        [...tasks.values()].filter(
+          (task) => task.projectId === projectId && (ids.includes(task.id) || task.parentTaskId === childrenOf),
+        ),
+      ),
       figuresByProject: vi.fn(async () => []),
       search: vi.fn(async () => []),
       listByProjectIds: vi.fn(async (projectIds, filter) =>

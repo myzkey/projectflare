@@ -1,27 +1,12 @@
 import { Button, Checklist, Section, Text } from "@projectflare/ui";
-import { useDependencies } from "@/entities/dependency";
 import { usePermissions } from "@/entities/project";
-import { useTaskClassifier, useTasks } from "@/entities/task";
+import { useTaskClassifier } from "@/entities/task";
 import { DependencyDialog } from "@/features/link-tasks";
 import type { Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { taskDetailNs } from "../i18n";
+import type { TaskFamily } from "../model/use-task-family";
 import { TaskRow } from "./task-row";
-
-/** The tasks a task waits for, and those waiting for it. */
-export function useTaskDependencies(task: Task) {
-  const { tasks } = useTasks(task.project_id);
-  const dependencies = useDependencies(task.project_id);
-  const pick = (ids: string[]) =>
-    ids.flatMap((id) => {
-      const found = tasks.find((candidate) => candidate.id === id);
-      return found ? [found] : [];
-    });
-  return {
-    waitsFor: pick(dependencies.filter((link) => link.task_id === task.id).map((link) => link.depends_on_task_id)),
-    blocks: pick(dependencies.filter((link) => link.depends_on_task_id === task.id).map((link) => link.task_id)),
-  };
-}
 
 /**
  * The tasks this one waits for, and the tasks waiting for it, each a section of rows like the subtasks' (with how
@@ -29,6 +14,7 @@ export function useTaskDependencies(task: Task) {
  */
 export function TaskDependencies(props: {
   task: Task;
+  family: TaskFamily;
   onOpenTask(id: string): void;
   editing: boolean;
   onEditingChange(editing: boolean): void;
@@ -36,7 +22,7 @@ export function TaskDependencies(props: {
   const { t } = useAppTranslation(taskDetailNs);
   const { dueState } = useTaskClassifier(props.task.project_id);
   const { canEdit } = usePermissions(props.task.project_id);
-  const { waitsFor, blocks } = useTaskDependencies(props.task);
+  const { waitsFor, blocks } = props.family;
   const edit = canEdit && (
     <Button variant="ghost" size="sm" onClick={() => props.onEditingChange(true)}>
       {t("edit")}
@@ -72,7 +58,8 @@ export function TaskDependencies(props: {
     <>
       {group(t("waitsFor"), waitsFor, true)}
       {group(t("blocks"), blocks, !waitsFor.length)}
-      {canEdit && (
+      {/* Mounted only while open: its choices are the project's whole list, read when it opens. */}
+      {canEdit && props.editing && (
         <DependencyDialog
           projectId={props.task.project_id}
           open={props.editing}

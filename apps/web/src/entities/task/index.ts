@@ -1,7 +1,9 @@
 export {
   projectKey,
   useSaveTask,
+  useLoadTasks,
   useTaskClassifier,
+  useTaskRelatives,
   useTaskStatuses,
   useTasks,
   useTaskDescription,

@@ -12,12 +12,13 @@ import { useState } from "react";
 import { CommentBody, commentNs } from "@/entities/comment";
 import { useAssigneeName } from "@/entities/member";
 import { usePermissions, useSession } from "@/entities/project";
-import { describeTaskEvent, taskNs, useStatusLabel, useTaskStatuses, useTasks } from "@/entities/task";
+import { describeTaskEvent, taskNs, useStatusLabel, useTaskStatuses } from "@/entities/task";
 import { EditCommentForm } from "@/features/edit-comment";
 import type { Task, TaskEvent, TaskTimelineItem } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatDate, formatShortDate } from "@/shared/lib";
 import { taskDetailNs } from "../i18n";
+import { useTaskFamily } from "../model/use-task-family";
 import { useTaskTimeline } from "../model/use-task-timeline";
 
 type Entry =
@@ -93,7 +94,7 @@ export function TaskTimeline({ task, hideChanges = false }: { task: Task; hideCh
   const statuses = useTaskStatuses(task.project_id);
   const statusLabel = useStatusLabel();
   const userName = useAssigneeName(task.project_id);
-  const { tasks } = useTasks(task.project_id);
+  const family = useTaskFamily(task);
   const labels = {
     status: (id: string) => {
       const status = statuses.find((candidate) => candidate.id === id);
@@ -101,7 +102,7 @@ export function TaskTimeline({ task, hideChanges = false }: { task: Task; hideCh
     },
     priority: (value: string) => taskT(`priority.${value as Task["priority"]}`),
     user: userName,
-    task: (id: string) => tasks.find((candidate) => candidate.id === id)?.title ?? null,
+    task: family.titleOf,
     date: (value: string) => formatShortDate(value, locale),
   };
   const actor = (event: TaskEvent) =>

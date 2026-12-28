@@ -66,6 +66,7 @@ export const demoTaskRepository = unstored<TaskRepository>({
   findByKey: async () => null,
   count: async () => 0,
   treeAround: async () => [],
+  listAround: async () => [],
   create: async () => ({ ok: true }),
   update: async () => true,
   treeVersion: async () => 0,
@@ -338,6 +339,7 @@ export const demoTaskCollaborationRepository = unstored<TaskCollaborationReposit
   listProjectDependencies: async () => [],
   listProjectDependencyEdges: async () => [],
   listTaskDependencies: async () => [],
+  listDependenciesAround: async () => [],
   dependencyVersion: async () => 0,
   createDependency: async () => true,
   findTaskProjectId: async () => null,
@@ -458,6 +460,10 @@ export const sampleTaskRepository = unstored<TaskRepository>({
   },
   // The samples are few: every one of the project's, which holds every part of its tree.
   treeAround: async (projectId) => demoTasks().filter((task) => task.projectId === projectId),
+  listAround: async (projectId, { ids, childrenOf }) =>
+    demoTasks()
+      .filter((task) => task.projectId === projectId && (ids.includes(task.id) || task.parentTaskId === childrenOf))
+      .map((task) => ({ ...task, description: null })),
   findById: async (id) => demoTasks().find((task) => task.id === id) ?? null,
   findByKey: async (_workspaceId, projectKey, number) =>
     demoTasks().find((task) => task.taskKey?.toUpperCase() === `${projectKey}-${number}`.toUpperCase()) ?? null,
@@ -472,6 +478,8 @@ export const sampleTaskCollaborationRepository = unstored<TaskCollaborationRepos
       .filter((dependency) => dependency.taskId.startsWith("tsk_"))
       .map(({ taskId, dependsOnTaskId }) => ({ taskId, dependsOnTaskId })),
   listTaskDependencies: async (taskId) => demoDependencies().filter((dependency) => dependency.taskId === taskId),
+  listDependenciesAround: async (taskId) =>
+    demoDependencies().filter((dependency) => dependency.taskId === taskId || dependency.dependsOnTaskId === taskId),
   // The first page only: the samples have no older comments.
   listComments: async (taskId, { limit, before }) => (before ? [] : demoComments(taskId).slice(0, limit)),
 });

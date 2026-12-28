@@ -31,6 +31,7 @@ import type {
   TaskDependency,
   TaskDependencyEdge,
   TaskEvent,
+  TaskRelatives,
   TaskTimelineItem,
   ProjectExportManifest,
   Milestone,
@@ -246,6 +247,8 @@ export const api = {
   tasks: (projectId: string) => requestJson<Task[]>(`/api/projects/${projectId}/tasks`),
   /** One task, with its whole description. */
   task: (taskId: string) => requestJson<Task>(`/api/tasks/${taskId}`),
+  /** The tasks around a task: what its page shows of the others without reading the project's list. */
+  taskRelatives: (taskId: string) => requestJson<TaskRelatives>(`/api/tasks/${taskId}/relatives`),
   createTask: (projectId: string, body: unknown) => postJson<Task>(`/api/projects/${projectId}/tasks`, body),
   updateTask: (taskId: string, body: unknown) => patchJson<Task>(`/api/tasks/${taskId}`, body),
   /** One change to several tasks of a project (at most 100). */

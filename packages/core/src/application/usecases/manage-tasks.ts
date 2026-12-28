@@ -45,6 +45,7 @@ import type {
   TaskUpdatePatch,
   TaskUseCasePorts,
 } from "../../ports/tasks";
+import type { TaskCollaborationRepository } from "../../ports/task-collaboration";
 import type { Actor } from "./access-policy";
 
 const MAX_TASK_DEPTH = 3;
@@ -62,6 +63,60 @@ export async function getTaskUseCase(taskId: string, ports: TaskUseCasePorts): P
   const task = await ports.tasks.findById(taskId);
   if (!task) throw new ApplicationError("task_not_found", 404);
   return task;
+}
+
+/**
+ * The tasks around a task, as its own page shows them: the tasks it is inside (outermost first), its subtasks (in the
+ * list's order) and the tasks of its dependencies, those it waits for and those waiting for it. Read without the
+ * project's list (up to 10,000 tasks): the page of a task opened by its link needs only these.
+ */
+export type TaskRelatives = { ancestors: Task[]; children: Task[]; waitsFor: Task[]; blocks: Task[] };
+
+export type TaskRelativesPorts = {
+  tasks: Pick<TaskUseCasePorts["tasks"], "findById" | "treeAround" | "listAround">;
+  dependencies: Pick<TaskCollaborationRepository, "listDependenciesAround">;
+};
+
+export async function getTaskRelativesUseCase(taskId: string, ports: TaskRelativesPorts): Promise<TaskRelatives> {
+  const task = await ports.tasks.findById(taskId);
+  if (!task) throw new ApplicationError("task_not_found", 404);
+  const [tree, dependencies] = await Promise.all([
+    task.parentTaskId
+      ? ports.tasks.treeAround(task.projectId, { ancestorsOf: [task.parentTaskId], descendantsOf: [] })
+      : Promise.resolve([]),
+    ports.dependencies.listDependenciesAround(task.id),
+  ]);
+  const ancestorIds = ancestorIdsOf(task, tree);
+  const waitsForIds = dependencies.filter((link) => link.taskId === task.id).map((link) => link.dependsOnTaskId);
+  const blocksIds = dependencies.filter((link) => link.dependsOnTaskId === task.id).map((link) => link.taskId);
+  const around = await ports.tasks.listAround(task.projectId, {
+    ids: [...new Set([...ancestorIds, ...waitsForIds, ...blocksIds])],
+    childrenOf: task.id,
+  });
+  const byId = new Map(around.map((found) => [found.id, found]));
+  const pick = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? []);
+  return {
+    ancestors: pick(ancestorIds),
+    children: around.filter((found) => found.parentTaskId === task.id && found.id !== task.id),
+    waitsFor: pick(waitsForIds),
+    blocks: pick(blocksIds),
+  };
+}
+
+/**
+ * The ids of the tasks a task is inside, outermost first, from its part of the tree: at most `MAX_TASK_DEPTH` of
+ * them, stopping at a task met before (a loop in the stored tree) or one the part does not hold.
+ */
+function ancestorIdsOf(task: Pick<Task, "id" | "parentTaskId">, tree: readonly TaskTreeNode[]): string[] {
+  const parents = new Map(tree.map((node) => [node.id, node.parentTaskId]));
+  const chain: string[] = [];
+  const seen = new Set([task.id]);
+  for (let id = task.parentTaskId; id && !seen.has(id) && chain.length < MAX_TASK_DEPTH; id = parents.get(id) ?? null) {
+    if (!parents.has(id)) break;
+    seen.add(id);
+    chain.unshift(id);
+  }
+  return chain;
 }
 
 /**
