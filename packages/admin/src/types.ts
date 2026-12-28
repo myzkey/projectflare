@@ -127,10 +127,8 @@ export type Task = {
   id: string;
   project_id: string;
   title: string;
-  /** Null in a project's task list: the whole description comes with `api.task(id)`. */
+  /** Null in a project's task list (not even its start is there): the whole description comes with `api.task(id)`. */
   description: string | null;
-  /** In a project's task list: the start of the description (200 characters), or null. */
-  description_excerpt?: string | null;
   status: TaskStatus;
   status_name?: string | null;
   status_color?: string | null;

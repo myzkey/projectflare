@@ -6,7 +6,6 @@
  * task in or out of them. Totals shown elsewhere (metrics, the report, milestone and category counts) are marked
  * stale and read again when next shown.
  */
-import { taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
 import { taskSortDefaults } from "@projectflare/core/domain/task-query";
 import type { QueryClient } from "@tanstack/react-query";
 import type { Task } from "@/shared/api";
@@ -51,18 +50,13 @@ const listedFields = ["status", "assignee_user_id", "assigneeUserId", "due_on", 
 const namingFields = ["categoryName", "milestoneName"];
 
 /**
- * The saved task as the project's list holds it: without its description, which the list leaves out (null), and
- * with the start of it as `description_excerpt`. What the answer leaves out is kept from the listed task.
+ * The saved task as the project's list holds it: without its description, which the list leaves out (null). What the
+ * answer leaves out is kept from the listed task.
  */
 export function listedTask(saved: SavedTask, listed?: Task): Task {
   // An answer that comes after a later one's (two quick changes) does not put the older task back.
   if (listed && isOlder(saved, listed)) return listed;
-  const merged = { ...listed, ...saved } as Task;
-  const excerpt =
-    "description" in saved
-      ? (saved.description?.slice(0, taskDescriptionExcerptLength) ?? null)
-      : (listed?.description_excerpt ?? null);
-  return { ...merged, description: null, description_excerpt: excerpt };
+  return { ...listed, ...saved, description: null } as Task;
 }
 
 /** Whether `saved` is an older version of the task than `held`. */

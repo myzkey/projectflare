@@ -4,6 +4,7 @@ export {
   useTaskClassifier,
   useTaskStatuses,
   useTasks,
+  useTaskDescription,
   useTaskWithDescription,
   useUpdateTask,
   useUpdateTasks,

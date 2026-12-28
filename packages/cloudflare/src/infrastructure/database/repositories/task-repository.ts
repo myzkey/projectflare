@@ -5,7 +5,7 @@ import { type Insertable, sql as sqlQuery } from "kysely";
 import { type Database, database, sqlList, sqlRowChunks, type SqlDatabase } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { insertTaskOutbox, insertTaskOutboxes } from "./outbox-repository";
-import { taskSortDefaults } from "@projectflare/core/domain/task-query";
+import { compareTasksInBoardOrder, taskSortDefaults } from "@projectflare/core/domain/task-query";
 import { containsPattern } from "../text-match";
 import { openTaskCondition } from "../open-task";
 import { insertWithinProjectLimit } from "../within-limit";
@@ -77,19 +77,21 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
         "s.is_archived as status_is_archived",
       ]);
   const tasks = () => joined().selectAll("t");
-  /**
-   * Tasks without their descriptions (up to 100,000 characters each): the first `taskDescriptionExcerptLength`
-   * characters only, as `description_excerpt`. A task's own read (findById) has the whole.
-   */
-  const withExcerpts = () =>
+  /** Tasks without their descriptions (null), which are not read at all: the project's list and the lists across projects. */
+  const withoutDescriptions = () =>
     joined()
       .select(columnsButDescription)
-      .select(sqlQuery<null>`NULL`.as("description"))
-      .select(
-        sqlQuery<string | null>`substr(t.description, 1, ${sqlQuery.lit(taskDescriptionExcerptLength)})`.as(
-          "description_excerpt",
-        ),
-      );
+      .select(sqlQuery<null>`NULL`.as("description"));
+  /**
+   * Tasks without their descriptions (up to 100,000 characters each): the first `taskDescriptionExcerptLength`
+   * characters only, as `description_excerpt` (the search). A task's own read (findById) has the whole.
+   */
+  const withExcerpts = () =>
+    withoutDescriptions().select(
+      sqlQuery<string | null>`substr(t.description, 1, ${sqlQuery.lit(taskDescriptionExcerptLength)})`.as(
+        "description_excerpt",
+      ),
+    );
   /** A task's text, in lower case as `containsPattern` compares it (A–Z only, on both databases). */
   const folded = (column: "t.title" | "t.description") =>
     sql().dialect === "postgres"
@@ -103,7 +105,16 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
 
   return {
     listByProjectId: async (projectId) => {
-      const results = (await withExcerpts()
+      // Sorted here, not by the database: its ORDER BY (on expressions and a joined column, which no index serves)
+      // sorts every row with its columns in a temporary B-tree, about a fifth of the query at 10,000 tasks, while
+      // sorting the read tasks takes a few milliseconds. Only a project holding more than the limit (from before it,
+      // or a restored backup) needs the database's order, to list the first `maxTasksPerProject` of it.
+      const all = (await withoutDescriptions()
+        .where("t.project_id", "=", projectId)
+        .limit(maxTasksPerProject + 1)
+        .execute()) as TaskRow[];
+      if (all.length <= maxTasksPerProject) return all.map(taskFromRow).sort(compareTasksInBoardOrder);
+      const results = (await withoutDescriptions()
         .where("t.project_id", "=", projectId)
         .orderBy(statusPositionOrder, "asc")
         .orderBy(dueOnOrder, "asc")
@@ -143,10 +154,7 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
     },
     listByProjectIds: async (projectIds, filter) => {
       if (!projectIds.length) return [];
-      let query = joined()
-        .select(columnsButDescription)
-        .select(sqlQuery<null>`NULL`.as("description"))
-        .where("t.project_id", "in", sqlList(sql().dialect, projectIds));
+      let query = withoutDescriptions().where("t.project_id", "in", sqlList(sql().dialect, projectIds));
       if (filter.assigneeUserId) query = query.where("t.assignee_user_id", "=", filter.assigneeUserId);
       // Open as core `isOpenTask` says: a status that is no longer defined counts as open, as on the board.
       if (filter.openOnly) query = query.where(openTaskCondition);

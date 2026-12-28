@@ -66,6 +66,19 @@ export function useTaskWithDescription(projectId: string | null, taskId: string 
 }
 
 /**
+ * The description of a task the project's list has (the list leaves descriptions out), read with the task on its own
+ * once asked for: the hover card of the list. Kept with that read, so opening the task afterwards shows it at once.
+ */
+export function useTaskDescription(projectId: string | null, taskId: string) {
+  const detail = useQuery({
+    queryKey: taskKeys.detail(projectId, taskId),
+    queryFn: () => readTask(taskId, null),
+    enabled: Boolean(projectId),
+  });
+  return { description: detail.data?.description ?? null, isPending: detail.isPending };
+}
+
+/**
  * A task read on its own, by its id. One the list does not have either (`unlisted`) may be named by a key routing has
  * not learned (PF-142): it is then looked up by that key in the organization. Null when neither finds it (a deleted
  * task); a task the list has must be found.

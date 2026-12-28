@@ -16,7 +16,6 @@ import { defaultInstanceSettings } from "@projectflare/core/domain/instance";
 import type { InstalledPlugin } from "@projectflare/core/domain/plugin";
 import { projectExportKinds, type ProjectExportKind } from "@projectflare/core/domain/project-export";
 import { defaultTaskStatuses, isOpenTaskIn } from "@projectflare/core/domain/task";
-import { taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
 import type { AttachmentOwner, AttachmentRepository } from "@projectflare/core/ports/attachments";
 import type { AuditLog } from "@projectflare/core/ports/audit";
 import type { AutomationRepository } from "@projectflare/core/ports/automation";
@@ -439,11 +438,7 @@ export const sampleTaskRepository = unstored<TaskRepository>({
   listByProjectId: async (projectId) =>
     demoTasks()
       .filter((task) => task.projectId === projectId)
-      .map((task) => ({
-        ...task,
-        description: null,
-        descriptionExcerpt: task.description?.slice(0, taskDescriptionExcerptLength) ?? null,
-      })),
+      .map((task) => ({ ...task, description: null })),
   // The lists across projects show the samples as they are, whoever they are assigned to.
   listByProjectIds: async (projectIds) => demoTasks().filter((task) => projectIds.includes(task.projectId)),
   // The samples' open ones, against the statuses a project starts with.

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { projectMetricsUseCase, projectReportUseCase } from "../packages/core/src/application/usecases/task-history";
 import { maxTasksPerProject } from "../packages/core/src/domain/task-input";
+import { taskSortDefaults } from "../packages/core/src/domain/task-query";
 import {
   maxStatusChanges,
   projectFlowMetrics,
@@ -52,22 +53,28 @@ describe.each(testDialects)("what a project's task list costs, on %s", (dialect)
     `);
   });
 
-  it("lists tasks without their descriptions, only their start; the task itself has the whole", async () => {
+  it("lists tasks without their descriptions or links; the task itself has them whole", async () => {
     const description = `${"é".repeat(250)} end`;
     const created = await api("POST", "/api/projects/prj_c/tasks", { title: "Long", description });
     expect(created.status).toBe(201);
+    // Links that integrations (webhooks, Backlog) set.
+    const links = { externalUrl: "https://example.com/1", backlogIssueUrl: "https://example.backlog.com/view/A-1" };
+    await db.exec(
+      `UPDATE tasks SET external_url = '${links.externalUrl}', backlog_issue_url = '${links.backlogIssueUrl}' WHERE id = '${created.body.id}'`,
+    );
     await api("POST", "/api/projects/prj_c/tasks", { title: "Short" });
 
     const list = await api("GET", "/api/projects/prj_c/tasks");
     expect(list.status).toBe(200);
     const long = list.body.find((task: any) => task.title === "Long");
-    expect(long.description).toBeNull();
-    expect(long.descriptionExcerpt).toBe("é".repeat(200));
-    expect(list.body.find((task: any) => task.title === "Short").descriptionExcerpt).toBeNull();
+    expect(long).toMatchObject({ description: null, taskKey: created.body.taskKey, statusName: "Todo" });
+    for (const field of ["descriptionExcerpt", "externalUrl", "backlogIssueUrl"]) {
+      expect(long).not.toHaveProperty(field);
+    }
 
     const own = await api("GET", `/api/tasks/${created.body.id}`);
     expect(own.status).toBe(200);
-    expect(own.body).toMatchObject({ id: created.body.id, description, taskKey: created.body.taskKey });
+    expect(own.body).toMatchObject({ id: created.body.id, description, taskKey: created.body.taskKey, ...links });
     // Only people who can see the project read it; an unknown task is not found.
     expect((await api("GET", `/api/tasks/${created.body.id}`, undefined, "stranger@example.com")).status).not.toBe(200);
     expect((await api("GET", "/api/tasks/tsk_missing")).status).toBe(404);
@@ -121,9 +128,40 @@ describe.each(testDialects)("what a project's task list costs, on %s", (dialect)
     expect(refused.status).toBe(409);
     expect(refused.body.error).toBe("limit_reached");
 
+    // Which tasks are listed follows the board's order: a todo task due soon (made last) is in, a done one is not.
+    await db.exec(`
+      UPDATE tasks SET due_on = '2026-01-01' WHERE id = 'bulk_${maxTasksPerProject + 1}';
+      INSERT INTO tasks (id, project_id, title, status, number) VALUES ('tsk_done', 'prj_c', 'Done', 'done', 0);
+    `);
     const list = await api("GET", "/api/projects/prj_c/tasks");
     expect(list.status).toBe(200);
     expect(list.body).toHaveLength(maxTasksPerProject);
+    expect(list.body[0].id).toBe(`bulk_${maxTasksPerProject + 1}`);
+    expect(list.body.some((task: any) => task.id === "tsk_done")).toBe(false);
+  });
+
+  it("lists the tasks in the board's order, as the database's ORDER BY gives it", async () => {
+    await db.exec(`
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+        ('doing', 'prj_c', 'Doing', '#2563eb', 0, 0, 0);
+      WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60)
+      INSERT INTO tasks (id, project_id, title, status, due_on, created_at, number)
+      SELECT 'ord_' || ((i * 37) % 61), 'prj_c', 'Ordered',
+        CASE i % 4 WHEN 0 THEN 'todo' WHEN 1 THEN 'done' WHEN 2 THEN 'doing' ELSE 'removed' END,
+        CASE WHEN i % 3 = 0 THEN NULL WHEN i % 3 = 1 THEN '2027-01-0' || (i % 9 + 1) ELSE '2027-01-0' || (i % 9 + 1) || 'T09:00:00Z' END,
+        '2026-12-0' || (i % 5 + 1) || 'T00:00:00Z', i FROM n;
+    `);
+    const expected = await db.all<{ id: string }>(
+      `
+      SELECT t.id FROM tasks t LEFT JOIN task_statuses s ON s.project_id = t.project_id AND s.id = t.status
+      WHERE t.project_id = 'prj_c'
+      ORDER BY COALESCE(s.position, ${taskSortDefaults.statusPosition}), COALESCE(t.due_on, '${taskSortDefaults.dueOn}'),
+        t.created_at, t.id COLLATE "C"
+    `.replace(' COLLATE "C"', dialect === "postgres" ? ' COLLATE "C"' : ""),
+    );
+    const list = await api("GET", "/api/projects/prj_c/tasks");
+    expect(list.status).toBe(200);
+    expect(list.body.map((task: any) => task.id)).toEqual(expected.map((row) => row.id));
   });
 
   it("reads the newest or the oldest status changes, at most as many as asked, oldest first", async () => {

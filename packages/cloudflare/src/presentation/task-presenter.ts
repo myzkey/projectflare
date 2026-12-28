@@ -51,13 +51,25 @@ function flag(value: boolean | null | undefined): 0 | 1 | null | undefined {
   return value === undefined || value === null ? value : value ? 1 : 0;
 }
 
-/** Only the keys whose value is defined: a field the task does not carry is not in the JSON. */
-function defined<T extends Record<string, unknown>>(value: T): T {
-  return Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)) as T;
+/**
+ * Only the keys whose value is defined (a field the task does not carry is not in the JSON) and not in `omit`. A
+ * plain loop: it runs for every task of a project's list.
+ */
+function defined<T extends Record<string, unknown>>(value: T, omit?: ReadonlySet<string>): T {
+  const out: Record<string, unknown> = {};
+  for (const key in value) {
+    const field = value[key];
+    if (field !== undefined && !omit?.has(key)) out[key] = field;
+  }
+  return out as T;
 }
 
 export function presentTask(task: Task): TaskJson {
-  return defined({
+  return defined(taskFields(task));
+}
+
+function taskFields(task: Task): TaskJson {
+  return {
     id: task.id,
     project_id: task.projectId,
     title: task.title,
@@ -93,11 +105,24 @@ export function presentTask(task: Task): TaskJson {
     number: task.number,
     version: task.version,
     task_key: task.taskKey,
-  });
+  };
 }
 
 export function presentTasks(tasks: Task[]): TaskJson[] {
   return tasks.map(presentTask);
+}
+
+/** A task in a project's whole list: without the links no view of the list reads (the task on its own has them). */
+export type ListedTaskJson = Omit<TaskJson, "external_url" | "backlog_issue_url">;
+
+const unlistedFields: ReadonlySet<string> = new Set(["external_url", "backlog_issue_url"]);
+
+/**
+ * A project's whole list (up to 10,000 tasks, read by the board, the list, the calendar and the Gantt chart): every
+ * field costs 10,000 times, so `external_url` and `backlog_issue_url`, which no view of the list reads, are left out.
+ */
+export function presentListedTasks(tasks: Task[]): ListedTaskJson[] {
+  return tasks.map((task) => defined(taskFields(task), unlistedFields));
 }
 
 /**
