@@ -14,6 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The audits of the locale files. Their Vitest files run with the whole suite (check.yml).
   translations:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -26,7 +27,5 @@ jobs:
         with:
           node-version-file: package.json
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
       - run: pnpm i18n:validate --strict
       - run: pnpm i18n:usage --strict
-      - run: pnpm exec vitest run test/i18n-validation.test.ts test/i18n-usage.test.ts test/i18n-resources.test.ts test/i18n-language-regressions.test.ts

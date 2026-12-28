@@ -56,7 +56,7 @@ Strict mode fails for:
 3. Baseline entries that have been deleted or now have references (remove obsolete allowances).
 4. Adapter bypasses or other usage diagnostics.
 
-The normal `pnpm check` gate runs strict usage analysis. `.github/workflows/i18n-validation.yml` also runs type validation, resource validation, strict usage analysis and the i18n regression tests for pull requests and pushes to `main`. New findings must be resolved, not automatically appended to the baseline. If an explicitly reviewed allowance ever becomes obsolete, remove it in the same change.
+The normal `pnpm check` gate runs strict usage analysis. `.github/workflows/i18n-validation.yml` also runs resource validation and strict usage analysis for pull requests and pushes to `main`; the type check and the i18n regression tests run in the Checks workflow (`.github/workflows/check.yml`) with the rest of the suite. New findings must be resolved, not automatically appended to the baseline. If an explicitly reviewed allowance ever becomes obsolete, remove it in the same change.
 
 The initial semantic report contains 1,429 referenced and 46 unreferenced basic keys, with no unknown uses. The earlier manual report found 42; compiler narrowing additionally excludes `layout.nav.members`, `layout.nav.integrations`, `layout.nav.plugins` and `taskDetail.source.ui`. The navigation array no longer includes those separate settings pages, and timeline UI events intentionally omit a source badge. These four were reviewed before being added to the known cleanup list.
 
