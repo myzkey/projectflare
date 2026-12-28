@@ -3,6 +3,7 @@ import { createSecretToken, sha256Hex } from "@projectflare/core/domain/security
 import type { MemberRepository, MemberUseCasePorts, ProjectResourceKind } from "@projectflare/core/ports/members";
 import type { Kysely } from "kysely";
 import { type Database, database, sqlList, sqlNow } from "../database";
+import { raiseTaskChangeSeq, taskChangeSeq } from "../task-changes";
 import { openTaskCondition } from "../open-task";
 import { createLimitPorts } from "./instance-settings-repository";
 import { projectMembershipFromRow, type ProjectMembershipRow } from "./project-mapper";
@@ -267,7 +268,17 @@ export function createD1MemberRepository(env: Env): MemberRepository {
     },
     removeWorkspaceMember: async (workspaceId, userId) => {
       const { db, batch } = database(env);
+      const projects = db.selectFrom("projects").select("id").where("workspace_id", "=", workspaceId);
       await batch([
+        // The project's list names an assignee who is not a member (assignee_name): their tasks there change.
+        raiseTaskChangeSeq(db)
+          .where("workspace_id", "=", workspaceId)
+          .where("id", "in", db.selectFrom("tasks").select("project_id").where("assignee_user_id", "=", userId)),
+        db
+          .updateTable("tasks")
+          .set({ change_seq: taskChangeSeq })
+          .where("assignee_user_id", "=", userId)
+          .where("project_id", "in", projects),
         db
           .deleteFrom("project_members")
           .where("user_id", "=", userId)

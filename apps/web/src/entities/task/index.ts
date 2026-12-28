@@ -12,6 +12,7 @@ export {
   useUpdateTasks,
 } from "./api/task-queries";
 export { useProjectTaskFigures, useWorkspaceTasks } from "./api/workspace-task-queries";
+export { forgetTaskListCursor } from "./api/task-list-changes";
 export { taskNs } from "./i18n";
 export { useStatusLabel } from "./model/status-label";
 export { countTasks, type DueState, dueSoonDays, type TaskFilter, taskFilters } from "./model/task-filters";

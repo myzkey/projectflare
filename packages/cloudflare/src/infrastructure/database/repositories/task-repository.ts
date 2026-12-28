@@ -9,6 +9,7 @@ import { compareTasksInBoardOrder, taskSortDefaults } from "@projectflare/core/d
 import { containsPattern } from "../text-match";
 import { openTaskCondition } from "../open-task";
 import { insertWithinProjectLimit } from "../within-limit";
+import { raiseTaskChangeSeq, taskChangeSeq } from "../task-changes";
 import { maxTasksPerProject, taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
 import { systemClock } from "../../clock";
 import { taskEventToRow } from "./task-event-mapper";
@@ -134,6 +135,29 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
 
       return results.map(taskFromRow);
     },
+    taskChangeState: async (projectId) => {
+      const row = await sql()
+        .db.selectFrom("projects")
+        .select(["task_change_seq", "task_reset_seq", "last_task_number"])
+        .where("id", "=", projectId)
+        .executeTakeFirst();
+      return row
+        ? {
+            changeSeq: Number(row.task_change_seq),
+            resetSeq: Number(row.task_reset_seq),
+            lastTaskNumber: Number(row.last_task_number),
+          }
+        : null;
+    },
+    listChangedSince: async (projectId, cursor, limit) => {
+      // From tasks_project_change_seq_idx: only the changed tasks are read, however many the project holds.
+      const rows = (await withoutDescriptions()
+        .where("t.project_id", "=", projectId)
+        .where("t.change_seq", ">", cursor)
+        .limit(limit)
+        .execute()) as TaskRow[];
+      return rows.map(taskFromRow);
+    },
     search: async (projectId, search) => {
       // Matched on the whole description, returned without it (as the list): MCP `tasks.get` reads one whole.
       let query = withExcerpts().where("t.project_id", "=", projectId);
@@ -246,6 +270,11 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
     },
     update: async (id, patch, events, guard) => {
       const { db, batch, dialect } = sql();
+      const changed = raiseTaskChangeSeq(db).where(
+        "id",
+        "=",
+        db.selectFrom("tasks").select("project_id").where("id", "=", id),
+      );
       const update = versionedUpdate(db, dialect, id, patch, guard.version);
       const tree =
         guard.treeVersion === undefined
@@ -259,7 +288,7 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
             ];
       try {
         // A guard that does not hold fails its statement, which rolls back the whole batch: no event without its change.
-        await batch([...tree, update, ...insertTaskEvents(db, events), ...insertTaskOutbox(db, events)]);
+        await batch([changed, ...tree, update, ...insertTaskEvents(db, events), ...insertTaskOutbox(db, events)]);
         return true;
       } catch (failure) {
         const current = await db
@@ -292,6 +321,7 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
       try {
         // Every change, its history and its follow-up work: a guard that does not hold rolls back all of them.
         await batch([
+          raiseTaskChangeSeq(db).where("id", "=", guard.projectId),
           ...tree,
           ...updates,
           ...sqlRowChunks(events.map(taskEventToRow)).map((rows) => db.insertInto("task_events").values(rows)),
@@ -442,6 +472,8 @@ function numberedTaskInsert(
     db
       .updateTable("projects")
       .set((eb) => ({
+        // The list's changes count the new task (as raiseTaskChangeSeq), in the statement that numbers it.
+        task_change_seq: eb("task_change_seq", "+", 1),
         last_task_number: eb
           .case()
           .when("last_task_number", "<", maxTasksPerProject)
@@ -455,6 +487,7 @@ function numberedTaskInsert(
     db.insertInto("tasks").values((eb) => ({
       ...values,
       number: eb.selectFrom("projects").select("last_task_number").where("id", "=", values.project_id),
+      change_seq: eb.selectFrom("projects").select("task_change_seq").where("id", "=", values.project_id),
     })),
   ];
 }
@@ -535,6 +568,8 @@ function versionedUpdate(
     .set((eb) => ({
       // Only the fields that change: whatever another write gave the others stays.
       ...taskPatchToRow(patch),
+      // Its batch raised the project's counter first (raiseTaskChangeSeq).
+      change_seq: taskChangeSeq,
       version: eb
         .case()
         .when("version", "=", version)

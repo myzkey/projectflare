@@ -12,6 +12,15 @@ import {
 } from "../../domain/values";
 import { parseTaskKey } from "../../domain/project";
 import {
+  changesCanFollow,
+  cursorOfFullRead,
+  encodeTaskChangeCursor,
+  maxTaskChangesPerRead,
+  parseTaskChangeCursor,
+  type TaskChangeCursor,
+} from "../../domain/task-changes";
+import {
+  compareTasksInBoardOrder,
   encodeCursor,
   type SearchPage,
   searchLimit,
@@ -52,10 +61,43 @@ const MAX_TASK_DEPTH = 3;
 
 /**
  * The project's tasks in the board's order, at most `maxTasksPerProject`, without their descriptions (null, not even
- * their start: the list is read whole, so every column counts): getTaskUseCase gives one task whole.
+ * their start: the list is read whole, so every column counts): getTaskUseCase gives one task whole. With them the
+ * cursor its changes can be read from (listProjectTaskChangesUseCase), or null when they cannot (cursorOfFullRead).
  */
-export async function listProjectTasksUseCase(projectId: string, ports: TaskUseCasePorts): Promise<Task[]> {
-  return ports.tasks.listByProjectId(projectId);
+export async function listProjectTasksUseCase(
+  projectId: string,
+  ports: TaskUseCasePorts,
+): Promise<{ tasks: Task[]; cursor: string | null }> {
+  // The counter before the list: a change the list misses was numbered after it, so the next changes bring it.
+  const state = await ports.tasks.taskChangeState(projectId);
+  const tasks = await ports.tasks.listByProjectId(projectId);
+  const cursor = cursorOfFullRead(state);
+  return { tasks, cursor: cursor === null ? null : encodeTaskChangeCursor(cursor) };
+}
+
+/**
+ * What changed in the project's task list since `changedSince` (a cursor a read gave): the tasks written since,
+ * as the list gives them (made, changed, moved to another status, archived, done), in the board's order, and the
+ * cursor to read the next changes from. `reset` when the changes cannot stand for a full read (changesCanFollow,
+ * or more than `maxTaskChangesPerRead` of them): the client reads the list whole.
+ */
+export async function listProjectTaskChangesUseCase(
+  projectId: string,
+  changedSince: unknown,
+  ports: TaskUseCasePorts,
+): Promise<{ reset: true } | { reset: false; cursor: string; tasks: Task[] }> {
+  const since = parseTaskChangeCursor(changedSince);
+  // Read before the tasks, as for the whole list: a write after it is above the next cursor.
+  const state = await ports.tasks.taskChangeState(projectId);
+  if (!state) throw new ApplicationError("project_not_found", 404);
+  if (!changesCanFollow(state, since)) return { reset: true };
+  const tasks = await ports.tasks.listChangedSince(projectId, since, maxTaskChangesPerRead + 1);
+  if (tasks.length > maxTaskChangesPerRead) return { reset: true };
+  return {
+    reset: false,
+    cursor: encodeTaskChangeCursor(state.changeSeq as TaskChangeCursor),
+    tasks: tasks.sort(compareTasksInBoardOrder),
+  };
 }
 
 /** One task, with its whole description. */

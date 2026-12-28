@@ -59,6 +59,9 @@ import { unstored } from "./unstored";
 
 export const demoTaskRepository = unstored<TaskRepository>({
   listByProjectId: async () => [],
+  // No counters: the demo's lists are read whole, never by their changes.
+  taskChangeState: async () => null,
+  listChangedSince: async () => [],
   search: async () => [],
   listByProjectIds: async () => [],
   figuresByProject: async () => [],

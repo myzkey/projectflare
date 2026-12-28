@@ -1,6 +1,7 @@
 import type { TaskCategoryRepository, TaskCategoryUseCasePorts } from "@projectflare/core/ports/task-categories";
 import { writtenUnlessTaken } from "../constraint-errors";
 import { database } from "../database";
+import { raiseTaskChangeSeq, taskChangeSeq } from "../task-changes";
 import { taskCategoryFromRow, taskCategoryPatchToRow, taskCategoryToRow } from "./task-category-mapper";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
@@ -54,7 +55,16 @@ export function createD1TaskCategoryRepository(env: Env): TaskCategoryRepository
     async deleteAndDetachTasksAndTemplates(categoryId) {
       const { db, batch } = database(env);
       await batch([
-        db.updateTable("tasks").set({ category_id: null }).where("category_id", "=", categoryId),
+        // The tasks it is taken from are changes of the project's list (task-changes.ts).
+        raiseTaskChangeSeq(db).where(
+          "id",
+          "=",
+          db.selectFrom("task_categories").select("project_id").where("id", "=", categoryId),
+        ),
+        db
+          .updateTable("tasks")
+          .set({ category_id: null, change_seq: taskChangeSeq })
+          .where("category_id", "=", categoryId),
         db.updateTable("task_templates").set({ category_id: null }).where("category_id", "=", categoryId),
         db.deleteFrom("task_categories").where("id", "=", categoryId),
       ]);

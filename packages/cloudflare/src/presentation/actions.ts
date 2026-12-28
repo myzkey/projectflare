@@ -18,6 +18,7 @@ import {
 import {
   getTaskRelativesUseCase,
   getTaskUseCase,
+  listProjectTaskChangesUseCase,
   listProjectTasksUseCase,
   listWorkspaceTasksUseCase,
   projectTaskFiguresUseCase,
@@ -152,11 +153,28 @@ export async function getProject(env: Env, access: RequestAccess, projectId: str
  * presentProjectTasks); getTask has one whole. The members are read to know whose names clients cannot look up.
  */
 export async function listTasks(env: Env, projectId: string) {
-  const [tasks, members] = await Promise.all([
+  const [list, members] = await Promise.all([
     listProjectTasksUseCase(projectId, createTaskReadPorts(env)),
     listProjectMembersUseCase(projectId, createMemberUseCasePorts(env)),
   ]);
-  return presentProjectTasks(tasks, new Set(members.map((member) => member.userId)));
+  return {
+    tasks: presentProjectTasks(list.tasks, new Set(members.map((member) => member.userId))),
+    cursor: list.cursor,
+  };
+}
+
+/**
+ * The project's tasks written since `changedSince` (a cursor the list gave), as the list gives them, and the next
+ * cursor; `{ reset: true }` when the client must read the list whole (see listProjectTaskChangesUseCase).
+ */
+export async function listTaskChanges(env: Env, projectId: string, changedSince: string) {
+  const [changes, members] = await Promise.all([
+    listProjectTaskChangesUseCase(projectId, changedSince, createTaskReadPorts(env)),
+    listProjectMembersUseCase(projectId, createMemberUseCasePorts(env)),
+  ]);
+  if (changes.reset) return { reset: true };
+  const memberIds = new Set(members.map((member) => member.userId));
+  return { reset: false, cursor: changes.cursor, tasks: presentProjectTasks(changes.tasks, memberIds) };
 }
 
 export async function getTask(env: Env, taskId: string) {

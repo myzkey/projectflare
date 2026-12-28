@@ -131,7 +131,18 @@ export function createD1ProjectRepository(env: Env): ProjectRepository {
       return rows.map((row) => row.user_id);
     },
     updateProject: async (projectId, patch) => {
-      await db().updateTable("projects").set(projectPatchToRow(patch)).where("id", "=", projectId).execute();
+      await db()
+        .updateTable("projects")
+        .set((eb) => ({
+          ...projectPatchToRow(patch),
+          // A cursor from before the new key reads the list whole (core's changesCanFollow): both set to the
+          // raised counter (the right side reads the row as it was).
+          ...(patch.taskKeysChanged
+            ? { task_change_seq: eb("task_change_seq", "+", 1), task_reset_seq: eb("task_change_seq", "+", 1) }
+            : {}),
+        }))
+        .where("id", "=", projectId)
+        .execute();
     },
   };
 }

@@ -22,6 +22,8 @@ function createPorts(seedTasks: Task[] = []) {
     },
     tasks: {
       listByProjectId: vi.fn(async (projectId) => [...tasks.values()].filter((task) => task.projectId === projectId)),
+      taskChangeState: vi.fn(async () => null),
+      listChangedSince: vi.fn(async () => []),
       // As the SQL repository: only the project's tasks above and below the ones asked for.
       treeAround: vi.fn(async (projectId, from) => {
         const own = [...tasks.values()].filter((task) => task.projectId === projectId);
