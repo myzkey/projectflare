@@ -88,6 +88,7 @@ describe.each(testDialects)("the project aggregate's mappers on %s", (dialect) =
       name: "Site" as Name,
       slug: "site",
       key: "SITE",
+      taskKeysChanged: true,
       icon: "🚀",
       color: "teal",
       description: null,

@@ -1,4 +1,5 @@
 import type { Task, TaskStatusDefinition } from "../domain/task";
+import type { TaskChangeCursor, TaskChangeState } from "../domain/task-changes";
 import type { TaskEvent } from "../domain/task-history";
 import type { TaskSearch } from "../domain/task-query";
 import type { CalendarDate, Name, Position } from "../domain/values";
@@ -82,6 +83,18 @@ export type TaskRepository = {
    * read at all, and no `descriptionExcerpt`): findById gives one task whole.
    */
   listByProjectId(projectId: string): Promise<Task[]>;
+  /**
+   * The project's task change counters (domain/task-changes), or null when there is no such project. Every write of
+   * one of its tasks raises `changeSeq` and gives the task the raised value, in the write's transaction, so the
+   * values commit in order. A write that takes a task out of the list (none does: tasks are never deleted one by
+   * one nor moved to another project) would have to raise `resetSeq` to it, as a new project key does.
+   */
+  taskChangeState(projectId: string): Promise<TaskChangeState | null>;
+  /**
+   * The project's tasks written after `cursor` (their change counter above it), as listByProjectId gives them, in any
+   * order, at most `limit`; read from an index on the counter, so only the changed tasks are read.
+   */
+  listChangedSince(projectId: string, cursor: TaskChangeCursor, limit: number): Promise<Task[]>;
   /**
    * The project's tasks that match, in the order of listByProjectId (the database does the filtering), at most
    * `search.limit`; like that list without their descriptions (null), but with the first

@@ -287,6 +287,8 @@ export type ProjectsTable = {
   color: string | null;
   task_tree_version: Generated<number>;
   dependency_version: Generated<number>;
+  task_change_seq: Generated<number>;
+  task_reset_seq: Generated<number>;
 };
 
 export type QueueFailuresTable = {
@@ -509,6 +511,7 @@ export type TasksTable = {
   completed_at: string | null;
   number: number | null;
   version: Generated<number>;
+  change_seq: Generated<number>;
 };
 
 export type UserIdentitiesTable = {
@@ -848,6 +851,8 @@ export const tableColumns = {
     "color",
     "task_tree_version",
     "dependency_version",
+    "task_change_seq",
+    "task_reset_seq",
   ],
   queue_failures: [
     "message_id",
@@ -990,6 +995,7 @@ export const tableColumns = {
     "completed_at",
     "number",
     "version",
+    "change_seq",
   ],
   user_identities: ["issuer", "subject", "user_id", "created_at"],
   users: ["id", "email", "name", "access_group", "created_at", "updated_at"],
@@ -1053,6 +1059,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0045_task_title_index.sql",
-  postgres: "0037_task_title_index.sql",
+  sqlite: "0046_task_change_seq.sql",
+  postgres: "0038_task_change_seq.sql",
 } as const;

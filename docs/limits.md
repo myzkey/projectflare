@@ -219,6 +219,31 @@ make it run out of the Worker's memory:
   decides: sorting 10,000 tasks takes about 5 ms, a fifth of what it did.
   The board shows 50 cards a column at first ("show more" adds 50) and the Gantt chart draws only the rows in view,
   so both stay responsive at the limit (docs/design.md, "Responsive").
+- **Changes of the task list.** The list's answer gives a cursor in the `x-task-cursor` header, and
+  `GET /api/projects/:projectId/tasks?changedSince=<cursor>` (the same permission as the list) answers
+  `{ "reset": false, "cursor": "...", "tasks": [...] }`: the tasks written since that cursor (made, changed, moved to
+  another status, archived or done, and those a deleted category or milestone was taken from, or whose assignee left
+  the organization), in the list's shape and order, and the cursor to ask from next. Take them into the list by id
+  (a task's `version` says which of two copies is newer). `{ "reset": true }` asks for a whole read instead: after a
+  new project key (every task's key changes), for a cursor ahead of the project (another database, a restored
+  backup), for more than 2,000 changes (`maxTaskChangesPerRead`), and always for a project whose task counter is past
+  10,000 (its list is its first 10,000 tasks in order, which a change can move in or out of; its list's answer gives
+  no cursor). Tasks are never deleted one by one nor moved to another project, so no change takes a task out of the
+  list; a write that one day does must reset the project's cursors (`TaskRepository.taskChangeState`). A cursor that
+  is not one the server gives is `400 invalid_cursor`. The cursor is a counter of the project's task writes, not a
+  time: every write of a task raises `projects.task_change_seq` and gives the task the raised value
+  (`tasks.change_seq`) in the same batch or transaction, raised before any task is written, so on PostgreSQL the
+  project's row lock orders them and the values commit in order (so a project's task writes on PostgreSQL wait for
+  one another, as new tasks already did); two writes at the same clock time, or one that
+  commits after a later time was read, are not missed (`migrations/0046_task_change_seq.sql`,
+  `migrations-postgres/0038_task_change_seq.sql`, `core/domain/task-changes.ts`). The counter is read before the
+  tasks, so a change the read misses is above the next cursor; a task read twice is harmless. The changed tasks are
+  found from `tasks_project_change_seq_idx`, so the read grows with the changes, not the project. At 10,000
+  generated tasks (node:sqlite / PGlite, this machine under load) one change after a whole read: 482 B in 2–4 ms on
+  D1 and 9–21 ms on PostgreSQL, against 4.58 MB in 155–290 ms and 317–500 ms for the whole list. Each task write
+  runs one statement more (the counter; a new task's is in the statement that numbers it), and the whole list one
+  small read more (the counter, by the project's key). Not told by the changes: a new name of an assignee who is not
+  a member (`assigneeName`), until the list is next read whole. Until this version every read was a whole read.
 
 **Flow metrics and reports.** `GET /api/projects/:projectId/metrics` and `GET /api/projects/:projectId/report` group
 the status changes by task in one pass, so their work grows with tasks plus changes, not their product. Each reads at

@@ -281,16 +281,19 @@ export async function updateProjectUseCase(
   };
   if (startsOn !== undefined || dueOn !== undefined) parseDateRange(dates.start, dates.end);
 
+  const key =
+    input.key?.trim() && normalizeProjectKey(input.key) !== existing.key
+      ? await requireFreeKey(existing.workspaceId, input.key, ports, projectId)
+      : (existing.key ?? (await freeKeyFor(existing.workspaceId, existing.slug, ports)));
   await ports.projects.updateProject(projectId, {
     name: name ?? storedValue<Name>(existing.name),
     slug:
       input.slug?.trim() && input.slug.trim() !== existing.slug
         ? await requireFreeSlug(existing.workspaceId, input.slug.trim(), ports, projectId)
         : existing.slug,
-    key:
-      input.key?.trim() && normalizeProjectKey(input.key) !== existing.key
-        ? await requireFreeKey(existing.workspaceId, input.key, ports, projectId)
-        : (existing.key ?? (await freeKeyFor(existing.workspaceId, existing.slug, ports))),
+    key,
+    // Every task's key is made from it: the list's changes cannot say that, so it is read whole again.
+    taskKeysChanged: key !== existing.key,
     icon: input.icon === undefined ? (existing.icon ?? null) : requireIcon(input.icon),
     color: input.color === undefined ? (existing.color ?? null) : requireColor(input.color),
     description: input.description === undefined ? existing.description : input.description?.trim() || null,

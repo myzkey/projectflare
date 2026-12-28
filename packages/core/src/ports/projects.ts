@@ -43,6 +43,11 @@ export type ProjectUpdatePatch = {
   name: Name;
   slug: string;
   key: string;
+  /**
+   * The key differs from the stored one, so every task's key does: the changes of the project's task list since
+   * before it cannot be read (domain/task-changes), only the whole list.
+   */
+  taskKeysChanged: boolean;
   icon: string | null;
   color: string | null;
   description: string | null;

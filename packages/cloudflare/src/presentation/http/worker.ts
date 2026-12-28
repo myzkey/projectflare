@@ -55,6 +55,7 @@ import {
 } from "@projectflare/core/application/usecases/webhook-events";
 import { attachmentEtag, attachmentHeaders, type AttachmentOwnerType } from "@projectflare/core/domain/attachment";
 import { ApplicationError } from "@projectflare/core/domain/errors";
+import { taskCursorHeader } from "@projectflare/core/domain/task-changes";
 import type { Task } from "@projectflare/core/domain/task";
 import { presentTask, presentTaskStatus, presentTaskStatuses } from "../task-presenter";
 import { constraintError } from "../../infrastructure/database/constraint-errors";
@@ -175,6 +176,7 @@ import {
   projectExportRows,
   updateTaskComment,
   listTaskDependencies,
+  listTaskChanges,
   listTasks,
   getTask,
   getTaskRelatives,
@@ -505,7 +507,16 @@ export const coreRoutes = {
     json(await listNotifications(request, env, params.projectId)),
   "POST /api/projects/:projectId/notifications": async ({ request, env, params }) =>
     json(await sendNotification(request, env, params.projectId), 202),
-  "GET /api/projects/:projectId/tasks": async ({ env, params }) => json(await listTasks(env, params.projectId)),
+  // The whole list, with the cursor its changes can be read from in `x-task-cursor` (none: read it whole again);
+  // `?changedSince=<cursor>`: only what changed since (docs/limits.md, "Changes of the task list").
+  "GET /api/projects/:projectId/tasks": async ({ env, url, params }) => {
+    const changedSince = url.searchParams.get("changedSince");
+    if (changedSince !== null) return json(await listTaskChanges(env, params.projectId, changedSince));
+    const { tasks, cursor } = await listTasks(env, params.projectId);
+    const response = json(tasks);
+    if (cursor !== null) response.headers.set(taskCursorHeader, cursor);
+    return response;
+  },
   "POST /api/projects/:projectId/tasks": async ({ request, env, access, params }) =>
     json(await createTask(env, params.projectId, await readJsonObject(request), restContext(access)), 201),
   "PATCH /api/projects/:projectId/tasks": async ({ request, env, access, params }) =>

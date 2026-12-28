@@ -167,6 +167,9 @@ export type Task = {
   task_key?: string | null;
 };
 
+/** What changed in a project's task list since a cursor (GET /api/projects/:projectId/tasks?changedSince=). */
+export type TaskChanges = { reset: true } | { reset: false; cursor: string; tasks: Task[] };
+
 /**
  * The tasks around a task (`api.taskRelatives`), for its page opened without the project's list: the tasks it is
  * inside (outermost first), its subtasks in the list's order, and the tasks of its dependencies on either side, as the

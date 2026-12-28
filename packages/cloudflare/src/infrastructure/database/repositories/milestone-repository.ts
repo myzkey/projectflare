@@ -2,6 +2,7 @@ import type { MilestoneRepository, MilestoneUseCasePorts } from "@projectflare/c
 import { sql } from "kysely";
 import { writtenUnlessTaken } from "../constraint-errors";
 import { database } from "../database";
+import { raiseTaskChangeSeq, taskChangeSeq } from "../task-changes";
 import { milestoneFromRow, milestonePatchToRow, milestoneToRow } from "./milestone-mapper";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
@@ -66,7 +67,16 @@ export function createD1MilestoneRepository(env: Env): MilestoneRepository {
     async deleteAndDetachTasks(milestoneId) {
       const { db, batch } = database(env);
       await batch([
-        db.updateTable("tasks").set({ milestone_id: null }).where("milestone_id", "=", milestoneId),
+        // The tasks it is taken from are changes of the project's list (task-changes.ts).
+        raiseTaskChangeSeq(db).where(
+          "id",
+          "=",
+          db.selectFrom("task_milestones").select("project_id").where("id", "=", milestoneId),
+        ),
+        db
+          .updateTable("tasks")
+          .set({ milestone_id: null, change_seq: taskChangeSeq })
+          .where("milestone_id", "=", milestoneId),
         db.deleteFrom("task_milestones").where("id", "=", milestoneId),
       ]);
     },

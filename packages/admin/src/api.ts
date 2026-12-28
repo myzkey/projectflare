@@ -36,6 +36,7 @@ import type {
   ProjectExportManifest,
   Milestone,
   TaskCategory,
+  TaskChanges,
   TaskTemplate,
   TaskTemplateBody,
   Recurrence,
@@ -73,14 +74,19 @@ export class ApiError extends Error {
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  return (await requestWithHeaders<T>(path, init)).body;
+}
+
+/** A request's JSON answer with the answer's headers. */
+async function requestWithHeaders<T>(path: string, init?: RequestInit): Promise<{ body: T; headers: Headers }> {
   const response = await fetch(path, init);
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as ({ error?: string } & Record<string, unknown>) | null;
     const { error, ...details } = (snakeCaseKeys(body ?? {}) ?? {}) as { error?: string } & Record<string, unknown>;
     throw new ApiError(error ?? "request_failed", response.status, path, details);
   }
-  if (response.status === 204) return undefined as T;
-  return snakeCaseKeys(await response.json()) as T;
+  if (response.status === 204) return { body: undefined as T, headers: response.headers };
+  return { body: snakeCaseKeys(await response.json()) as T, headers: response.headers };
 }
 
 function deleteJson<T>(path: string): Promise<T> {
@@ -243,8 +249,17 @@ export const api = {
   projects: (workspaceId: string) => requestJson<Project[]>(`/api/workspaces/${workspaceId}/projects`),
   createProject: (workspaceId: string, body: unknown) =>
     postJson<Project>(`/api/workspaces/${workspaceId}/projects`, body),
-  /** The project's tasks without their descriptions (null; the start of each in `description_excerpt`). */
-  tasks: (projectId: string) => requestJson<Task[]>(`/api/projects/${projectId}/tasks`),
+  /**
+   * The project's tasks without their descriptions (null), and the cursor their changes can be read from with
+   * taskChanges (null: read the list whole again).
+   */
+  tasks: async (projectId: string): Promise<{ tasks: Task[]; cursor: string | null }> => {
+    const { body, headers } = await requestWithHeaders<Task[]>(`/api/projects/${projectId}/tasks`);
+    return { tasks: body, cursor: headers.get("x-task-cursor") };
+  },
+  /** The project's tasks written since `cursor`, and the next cursor; `reset`: read the list whole instead. */
+  taskChanges: (projectId: string, cursor: string) =>
+    requestJson<TaskChanges>(`/api/projects/${projectId}/tasks?changedSince=${encodeURIComponent(cursor)}`),
   /** One task, with its whole description. */
   task: (taskId: string) => requestJson<Task>(`/api/tasks/${taskId}`),
   /** The tasks around a task: what its page shows of the others without reading the project's list. */
