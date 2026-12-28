@@ -1,5 +1,14 @@
-export type WorkspaceRole = "owner" | "admin" | "member";
-export type ProjectRole = "admin" | "editor" | "viewer";
+import type { ProjectRole, WorkspaceRole } from "@projectflare/core/domain/access";
+import type { AutomationCondition as CoreAutomationCondition } from "@projectflare/core/domain/automation";
+import type { RecurrenceRunStatus } from "@projectflare/core/domain/recurrence";
+import type { SavedViewLayout } from "@projectflare/core/domain/saved-view";
+import type { SystemUpdateStatus } from "@projectflare/core/domain/system-update";
+import type { TaskPriority } from "@projectflare/core/domain/task";
+import type { ChangeContext } from "@projectflare/core/domain/task-history";
+
+// The closed unions come from core so that a new member there reaches the screens; the object shapes below are the
+// JSON the API returns and are kept by hand.
+export type { ProjectRole, RecurrenceRunStatus, SavedViewLayout, SystemUpdateStatus, TaskPriority, WorkspaceRole };
 
 export type AccessUser = {
   id: string;
@@ -109,7 +118,6 @@ export type Project = {
 };
 
 export type TaskStatus = string;
-export type TaskPriority = "low" | "medium" | "high" | "urgent";
 
 export type TaskStatusDefinition = {
   id: string;
@@ -440,8 +448,6 @@ export type RecurrenceRule =
   | { version?: 1; freq: "monthly"; interval: number; day: number }
   | { version?: 1; freq: "monthly"; interval: number; week: 1 | 2 | 3 | 4 | -1; weekday: number };
 
-export type RecurrenceRunStatus = "running" | "created" | "skipped" | "missed" | "failed";
-
 export type RecurrenceRun = {
   id: string;
   recurrence_id: string;
@@ -523,8 +529,6 @@ export type ProjectReport = {
   truncated?: boolean;
 };
 
-export type SavedViewLayout = "list" | "board" | "calendar" | "gantt";
-
 /** A view's query (filters, search, sort, grouping, scale), versioned. */
 export type SavedViewState = { version: number; params: Record<string, string> };
 
@@ -575,8 +579,8 @@ export type TaskEvent = {
   new_value: unknown;
   actor_user_id: string | null;
   actor_name?: string | null;
-  actor_type: "user" | "token" | "system" | "automation";
-  source: "ui" | "api" | "mcp" | "webhook" | "automation" | "import";
+  actor_type: ChangeContext["actorType"];
+  source: ChangeContext["source"];
   operation_id: string;
   automation_depth: number;
   occurred_at: string;
@@ -602,8 +606,8 @@ export type AutomationTrigger =
   | { type: "task.overdue" };
 
 export type AutomationCondition = {
-  field: "status" | "priority" | "assignee_user_id" | "category_id" | "milestone_id" | "tags" | "due_on";
-  op: "eq" | "neq" | "in" | "empty" | "not_empty" | "contains";
+  field: CoreAutomationCondition["field"];
+  op: CoreAutomationCondition["op"];
   value?: string | string[] | null;
 };
 
@@ -638,8 +642,6 @@ export type AutomationRun = {
   started_at: string;
   finished_at: string | null;
 };
-
-export type SystemUpdateStatus = "requested" | "building" | "deployed" | "failed";
 
 export type SystemUpdate = {
   id: string;
