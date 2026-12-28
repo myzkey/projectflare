@@ -1,5 +1,5 @@
 import { CliError, exitCodes, toCliError, type ExitCode } from "../application/errors.ts";
-import type { CliPorts } from "../application/ports.ts";
+import type { ApiClientFactory, CliPorts } from "../application/ports.ts";
 import { resolveInvocation, wantsJson } from "./arguments.ts";
 import type { Command, CommandContext, CommandOutput } from "./command.ts";
 import { commands as registered, versionCommand } from "./commands.ts";
@@ -12,7 +12,13 @@ export interface RunOptions {
   signal: AbortSignal;
   /** The registered commands; tests pass their own. */
   commands?: readonly Command[];
+  /** The client of `/api/cli` for commands that talk to the server; without one, such a command fails (exit 1). */
+  createApiClient?: ApiClientFactory;
 }
+
+const noApiClient: ApiClientFactory = () => {
+  throw new CliError("internal", "Unexpected error: this CLI was built without an HTTP client.");
+};
 
 function cancelled(): CliError {
   return new CliError("cancelled", "Cancelled.");
@@ -56,6 +62,7 @@ export async function run(argv: readonly string[], options: RunOptions): Promise
       signal,
       ports,
       commands,
+      api: options.createApiClient ?? noApiClient,
     });
     let output: Promise<CommandOutput> | CommandOutput;
     if (globals.version) output = versionCommand.run(context(versionCommand));

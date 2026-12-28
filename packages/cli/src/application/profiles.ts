@@ -7,8 +7,9 @@ import {
   type StoredProfile,
 } from "./config.ts";
 import { describeProfileSource, select, selectProfileName, storedToken } from "./connection.ts";
-import { CliError } from "./errors.ts";
-import type { CliPorts, StorageKind } from "./ports.ts";
+import { CliError, exitCodes } from "./errors.ts";
+import type { CliPorts, Connection, StorageKind } from "./ports.ts";
+import type { Identity } from "./server-data.ts";
 import { parseOrigin, parseProfileName, parseProjectId, parseToken } from "./values.ts";
 
 /** The use cases of `login`, `logout`, `init`, `status` and `profile list/use` (docs/cli.md#profiles). */
@@ -31,6 +32,11 @@ export interface LoginInput {
   allowInsecureLocalhost: boolean;
   interactive: boolean;
   signal: AbortSignal;
+  /**
+   * Asks the server who the token is (`GET /api/cli/me`) before it is stored; undefined with `--no-verify`. A refusal
+   * (exit 4) stores nothing; a server or network failure stores the token with a warning.
+   */
+  verify?: (connection: Connection) => Promise<Identity>;
 }
 
 export interface LoginResult {
@@ -41,6 +47,12 @@ export interface LoginResult {
   default: boolean;
   /** The origin the profile pointed to before, when login changed it (its old token was removed). */
   previousOrigin: string | null;
+  /** `verified`: the server accepted the token; `skipped`: `--no-verify`; `unverified`: the server could not say. */
+  verification: "verified" | "skipped" | "unverified";
+  /** Who the token acts as, when verified. */
+  identity: Identity | null;
+  /** Why the token could not be checked (`unverified`), redacted like every message. */
+  warning: string | null;
 }
 
 async function chooseStore(ports: CliPorts, insecureStorage: string | undefined, signal: AbortSignal) {
@@ -63,8 +75,40 @@ async function chooseStore(ports: CliPorts, insecureStorage: string | undefined,
 }
 
 /**
+ * Asks the server about the token before anything is stored. A token the server refuses (401, 403: exit 4) is not
+ * stored, and the profile and any token it had stay as they were. When the server cannot answer (the network, a 5xx,
+ * a redirect or an answer that is not ProjectFlare's, a 404 of an older server) the token is stored anyway, with a
+ * warning: the server is the judge of a token, and it was not reached.
+ */
+async function verifyToken(
+  verify: LoginInput["verify"],
+  connection: Connection,
+): Promise<Pick<LoginResult, "verification" | "identity" | "warning">> {
+  if (!verify) return { verification: "skipped", identity: null, warning: null };
+  try {
+    return { verification: "verified", identity: await verify(connection), warning: null };
+  } catch (error) {
+    if (!(error instanceof CliError)) throw error;
+    if (error.exitCode === exitCodes.auth) {
+      throw new CliError(
+        error.code,
+        `${error.message} Nothing was saved. Check the token and the instance, or create a token under Account → ` +
+          "API tokens.",
+        error.details,
+      );
+    }
+    if (error.exitCode !== exitCodes.server && error.exitCode !== exitCodes.rejected) throw error;
+    return {
+      verification: "unverified",
+      identity: null,
+      warning: `The token was saved but not checked: ${error.message}`,
+    };
+  }
+}
+
+/**
  * Saves a token for one origin under a profile. The token comes from stdin (`--token-stdin`) or a hidden prompt, never
- * from the command line, and is not checked with the server here (#222 adds that).
+ * from the command line, and is checked with the server first unless `verify` is undefined (`--no-verify`).
  */
 export async function login(ports: CliPorts, input: LoginInput): Promise<LoginResult> {
   const { signal } = input;
@@ -105,6 +149,7 @@ export async function login(ports: CliPorts, input: LoginInput): Promise<LoginRe
     );
   }
   const token = parseToken(tokenText, input.tokenStdin ? "stdin" : "token");
+  const checked = await verifyToken(input.verify, { origin, token, profile: name, projectId });
 
   const account = credentialAccount(name, origin);
   await store.set(account, token, signal);
@@ -125,6 +170,7 @@ export async function login(ports: CliPorts, input: LoginInput): Promise<LoginRe
     storage: store.kind,
     default: user.defaultProfile === name,
     previousOrigin: existing && existing.origin !== origin ? existing.origin : null,
+    ...checked,
   };
 }
 

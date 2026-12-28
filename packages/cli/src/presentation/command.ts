@@ -1,4 +1,4 @@
-import type { CliPorts } from "../application/ports.ts";
+import type { ApiClient, CliPorts, ResolveConnection } from "../application/ports.ts";
 
 export interface OptionDefinition {
   type: "boolean" | "string";
@@ -32,6 +32,11 @@ export interface CommandContext {
   signal: AbortSignal;
   ports: CliPorts;
   commands: readonly Command[];
+  /**
+   * The API client for `/api/cli`, connecting with `resolveConnection` on its first request. Commands use
+   * `serverClient` (presentation/server.ts), which binds `--profile`, `--project` and the signal.
+   */
+  api(resolveConnection: ResolveConnection): ApiClient;
 }
 
 /** A command's result: `data` is printed as the JSON envelope's `data` with `--json`, `text` otherwise. */

@@ -272,8 +272,8 @@ describe.each(testDialects)("the organization's answers on %s", (dialect) => {
     const me = await api(owner, "GET", "/api/me");
     expect(me.body.workspaces).toEqual(
       expect.arrayContaining([
-        { id: "ws_demo", role: "owner" },
-        { id: created.body.id, role: "owner" },
+        { id: "ws_demo", name: "Acme", role: "owner" },
+        { id: created.body.id, name: created.body.name, role: "owner" },
       ]),
     );
   });

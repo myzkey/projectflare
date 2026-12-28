@@ -63,7 +63,7 @@ describe.each(testDialects)("organizations and memberships on %s", (dialect) => 
     const listed = (await (await call(bob, "GET", "/api/workspaces")).json()) as { id: string; myRole: string }[];
     expect(listed.map((workspace) => [workspace.id, workspace.myRole])).toEqual([["ws_demo", "member"]]);
     const me = (await (await call(mallory, "GET", "/api/me")).json()) as { workspaces: unknown[] };
-    expect(me.workspaces).toEqual([{ id: "ws_mallory", role: "owner" }]);
+    expect(me.workspaces).toEqual([{ id: "ws_mallory", name: "Mallory Inc", role: "owner" }]);
   });
 
   it("refuses an organization past the number one person may own", async () => {

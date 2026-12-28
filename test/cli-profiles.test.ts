@@ -11,7 +11,7 @@ import {
 } from "../packages/cli/src/adapters/secret-stores.ts";
 import { resolveConnection } from "../packages/cli/src/application/connection.ts";
 import { CliError } from "../packages/cli/src/application/errors.ts";
-import type { CliPorts, SecretStore, StorageKind } from "../packages/cli/src/application/ports.ts";
+import type { ApiClientFactory, CliPorts, SecretStore, StorageKind } from "../packages/cli/src/application/ports.ts";
 import { parseOrigin } from "../packages/cli/src/application/values.ts";
 import type { Envelope } from "../packages/cli/src/presentation/output.ts";
 import { run } from "../packages/cli/src/presentation/run.ts";
@@ -109,9 +109,28 @@ function ports(options: Options = {}) {
   return { value, out, err, prompts };
 }
 
+// The server's answer to `login`'s check (GET /api/cli/me); test/cli-commands.test.ts runs it against the Worker.
+const me = {
+  id: "usr_1",
+  email: "me@example.com",
+  name: "Me",
+  workspaces: [{ id: "ws_1", name: "Org", role: "owner" }],
+  token: { id: "tok_1", workspaceId: "ws_1", accessLevel: "read", projectIds: null },
+};
+const fakeServer: ApiClientFactory = () => ({
+  request: async ({ path }) => {
+    if (path !== "/me") throw new Error(`unexpected request ${path}`);
+    return { status: 200, body: me, header: () => null };
+  },
+});
+
 async function cli(argv: string[], options: Options = {}) {
   const io = ports(options);
-  const code = await run(argv, { ports: io.value, signal: new AbortController().signal });
+  const code = await run(argv, {
+    ports: io.value,
+    signal: new AbortController().signal,
+    createApiClient: fakeServer,
+  });
   const stdout = io.out.join("");
   const stderr = io.err.join("");
   printed.push(stdout, stderr);
@@ -482,6 +501,7 @@ describe("cli profiles: logout, status, init and profile list", () => {
         credential: { source: "store", storage: "keychain", present: true, problem: null },
         userConfig: userConfig(),
         repoConfig: join(repo, ".projectflare.json"),
+        server: null,
       },
     });
     const list = await json(["profile", "list"]);

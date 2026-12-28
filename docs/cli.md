@@ -2,11 +2,14 @@
 
 `projectflare` is ProjectFlare's official command-line client (package `@projectflare/cli`, in `packages/cli`). It lets
 people use an instance from a terminal or a script, next to the Web UI and the [Remote MCP](./mcp.md) endpoint. This
-page describes the foundation (#219 of #218): the package, its layers and the conventions every command follows, and
-the connection profiles and credentials (#220, [Profiles](#profiles)) and the HTTP client for `/api/cli` (#221,
-[Transport](#transport)). The first real commands (#222, #224) are built on them.
+page describes the package, its layers and the conventions every command follows (#219 of #218), the connection
+profiles and credentials (#220, [Profiles](#profiles)), the HTTP client for `/api/cli` (#221, [Transport](#transport)),
+and the first commands that talk to the server, how to install and connect the CLI and how to add a command (#222,
+[Install](#install), [Connect to an Instance](#connect-to-an-instance), [Commands](#commands),
+[Adding a Command](#adding-a-command)).
 
-The package is not published to a registry yet; build it from the repository (see [Build](#build)).
+The package is not published to a registry yet (it stays `private: true` until the owner decides); install it from a
+local build or a tarball ([Install](#install)).
 
 ## What the CLI Does, and What It Does Not
 
@@ -25,11 +28,17 @@ configuration and credential storage on the machine, and talking to the operatin
 
 ## Requirements
 
-- Node.js **22.12 or later** (`engines.node` of `packages/cli/package.json`). The built file was run with Node.js 22.12,
-  24.16 and 26.14 on macOS (arm64), and CI runs it on Linux with Node.js 22.12 (`.github/workflows/static-analysis.yml`,
-  job `cli`). Node.js 22 is the oldest release line that still gets security fixes; 20 and older are not supported.
-- Any operating system Node.js runs on: the CLI uses only Node.js built-ins. Windows is not tested yet.
+- Node.js **22.12 or later** (`engines.node` of `packages/cli/package.json`). Node.js 22 is the oldest release line that
+  still gets security fixes; 20 and older are not supported.
+- npm (comes with Node.js) to install the tarball. Nothing else: the package has no runtime dependencies, so it installs
+  without the network.
 - Developing the CLI needs the repository's own toolchain (Node.js 26, pnpm, see [development.md](./development.md)).
+
+| System  | Status                                                                                                                                                                                                                                                                             |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS   | Checked: the built file with Node.js 22.12, 24.16 and 26.14 (arm64); the tarball install, `login`, `status --check`, `project list` and `logout` against a local Worker with Node.js 26.14. Tokens go to the login Keychain (the end-to-end run uses the file, to leave it alone). |
+| Linux   | Covered by CI (ubuntu-latest): the tests, the built file on Node.js 22.12, the tarball install (`pnpm test:cli:pack`) and the end-to-end run (`pnpm test:e2e:cli`). Tokens go to the Secret Service when `secret-tool` is installed, else `PROJECTFLARE_TOKEN` or the file.        |
+| Windows | Not tested. The CLI uses only Node.js built-ins and npm creates a `projectflare.cmd`, so it is expected to run, but there is no OS credential store support: use `PROJECTFLARE_TOKEN`, or `--insecure-storage file` (the 0600 mode is not applied there).                          |
 
 ## Build
 
@@ -47,6 +56,82 @@ the lowest supported Node.js version, taken from `engines.node`. `dist/` is not 
 The CLI never reaches the app's or the Worker's bundles: nothing outside `packages/cli` imports it, and it imports
 nothing outside itself (`test/cli-package.test.ts`). It is type-checked on its own with Node.js types only
 (`packages/cli/tsconfig.json`, part of `pnpm typecheck`) and excluded from the app's `tsconfig.json`.
+
+## Install
+
+The CLI is one file, `dist/projectflare.js`, that needs Node.js and nothing else.
+
+**From a local build** (a checkout of this repository):
+
+```sh
+pnpm install && pnpm build:cli
+node packages/cli/dist/projectflare.js --help         # run it in place
+ln -s "$PWD/packages/cli/dist/projectflare.js" ~/.local/bin/projectflare   # or put it on PATH
+```
+
+**From a tarball**, the way a release candidate is handed to someone:
+
+```sh
+pnpm build:cli
+pnpm --filter @projectflare/cli pack --pack-destination .    # projectflare-cli-0.1.0.tgz
+npm install --global ./projectflare-cli-0.1.0.tgz            # anywhere with Node.js 22.12+; works offline
+projectflare --version
+```
+
+The tarball holds `dist/projectflare.js`, `package.json`, `README.md` and `LICENSE` (`files` of package.json, and pnpm
+adds the license). `private: true` keeps the package from being published by accident; it does not stop `pack` or
+installing the tarball. Without global rights, give npm a prefix: `npm install --global --prefix ~/.local <tgz>` puts
+`projectflare` in `~/.local/bin`.
+
+**A release candidate**: bump `version` in `packages/cli/package.json`, `pnpm test:cli:pack` (it packs, installs the
+tarball offline into an empty prefix, runs `--version` and `--help`, and uninstalls it), `pnpm test:e2e:cli`, then
+hand out the tarball of `pnpm --filter @projectflare/cli pack`. Publishing to npm or Homebrew waits for the owner's
+decision.
+
+### Uninstall
+
+```sh
+projectflare logout                       # for each profile: deletes its token from the credential store
+npm uninstall --global @projectflare/cli  # or delete the link/file you put on PATH
+rm -rf ~/.config/projectflare             # profiles (and credentials.json of --insecure-storage file)
+```
+
+`$XDG_CONFIG_HOME/projectflare` when that is set, `%APPDATA%\projectflare` on Windows ([Files](#files)). Revoke the
+tokens themselves in the web UI under **Account → API tokens (Remote MCP)**: a token deleted from this machine stays
+valid on the server until it is revoked or expires. Remove `.projectflare.json` from repositories that no longer use
+the CLI.
+
+## Connect to an Instance
+
+The CLI talks only to the REST routes under `/api/cli/` with an API token ([api-cli.md](./api-cli.md)). It does not
+use the Remote MCP endpoint and needs no AI tool or AI Activity; a self-hosted instance needs two things once:
+
+1. **Cloudflare Access**: add an Access application for the path `/api/cli/` of the instance's host with a **Bypass**
+   policy. Bypass nothing else: `/api/cli/` accepts API tokens only, and the browser's `/api` stays behind Access.
+   Without it, the CLI gets Access's sign-in page or a redirect instead of ProjectFlare's JSON ([Troubleshooting](#troubleshooting)).
+2. **A token**: in the web UI open **Account → API tokens (Remote MCP)** and create one. It is shown once. Choose
+   **Read only** unless you will change tasks, limit it to the projects you need, and give it an expiry. The token
+   acts as you and never has more than your current roles.
+
+Then log in and check:
+
+```sh
+projectflare login --url https://pm.example.com      # paste the token at the hidden prompt
+projectflare status --check                          # asks the server who the token is
+projectflare project list
+```
+
+`login` asks the server who the token is before it stores it ([Commands](#commands)). For a local instance (`pnpm
+dev`, port 8787) add `--allow-insecure-localhost` to use `http://localhost:8787`.
+
+### Token Handling
+
+- The token is read from a hidden prompt, stdin (`--token-stdin`) or `PROJECTFLARE_TOKEN`, never from an argument, and
+  is never printed: not by `login`, `status` or `--json`, not in errors (they are redacted, [Secrets](#secrets)).
+- It is kept in the OS credential store ([Credential Storage](#credential-storage)) and sent only to the origin it was
+  saved for, as `Authorization: Bearer`; a redirect is refused rather than followed.
+- `logout` deletes it from this machine only; revoke it in the web UI to end it. A token past its expiry, revoked, or
+  whose user left the organization is refused by the server (exit 4); log in again with a new one.
 
 ## Layers
 
@@ -97,8 +182,8 @@ typed: `version`, later `task list`), a summary, its positionals and its options
   line, and the server's REST errors (`{ "error": "<code>", ...details }`, as `jsonError` of
   `packages/cloudflare/src/presentation/http/responses.ts` writes them) are reported as they come.
 
-Commands today: `help [command...]`, `version`, and `login`, `logout`, `init`, `status`, `profile list`,
-`profile use <name>` ([Profiles](#profiles)).
+Commands today: `help [command...]`, `version`, `login`, `logout`, `init`, `status`, `profile list`,
+`profile use <name>` ([Profiles](#profiles)) and `project list` ([Commands](#commands)).
 
 ### Output Streams
 
@@ -272,14 +357,15 @@ projectflare logout --profile work                           # delete the stored
   and the shell history, so there is no `--token` option. `--url` defaults to the profile's origin when logging in
   again; `--project` selects a project in the profile. The profile is chosen as for every command
   ([Precedence](#precedence)), else `default`; the first profile becomes the default one. Logging a profile in for
-  another origin removes its old token. The token is **not** checked with the server yet (#222 adds a `GET /api/cli/me`
-  check); create it under **Account → API tokens** ([api-cli.md](./api-cli.md)).
+  another origin removes its old token. The token is checked with the server first (`GET /api/cli/me`, see
+  [Commands](#commands)); create it under **Account → API tokens (Remote MCP)** ([api-cli.md](./api-cli.md)).
 - `logout` deletes the profile's token from where it is stored and removes the reference from the profile (the
   profile's origin and project stay). It does not revoke the token: it stays valid on the server until it is revoked
   in the web UI under **Account → API tokens**. A `PROJECTFLARE_TOKEN` in the environment is not touched.
 - `status` shows the profile, origin, project and where each comes from, the storage kind and whether a token would
   be sent (`credential.present`), with the reason when not. It never prints the token, and does not contact the
   server. It exits 0 whenever the configuration can be read; a script checks `credential.present` in `--json`.
+  `status --check` also asks the server ([Commands](#commands)).
 - `profile list` reads the configuration only (no credential store is opened); `profile use <name>` sets the default.
 - `init` writes `.projectflare.json` in the working directory: the profile name (`--profile`, PROJECTFLARE_PROFILE,
   else the default profile) and the project (`--project`, else the profile's project, else a prompt). `--force`
@@ -375,9 +461,141 @@ A committed `.projectflare.json` still selects the project. To store a token fro
 `ResolveConnection` (`application/ports.ts`, implemented by `resolveConnection` of `application/connection.ts`) gives
 a command its `Connection`: `{ origin, token, projectId?, profile? }`, from `--profile` and `--project` and the rules
 above, without contacting the server. A command binds its request and hands it to the client:
-`createHttpClient({ resolveConnection: () => resolveConnection(ports, { profile, project, signal }) })` (#222 wires
-the commands). The client sends `Authorization: Bearer <token>` to `origin` only, builds every
-URL as `origin + "/api/cli/..."`, and refuses a redirect to any other origin instead of following it.
+`createHttpClient({ resolveConnection: () => resolveConnection(ports, { profile, project, signal }) })`. bin.ts gives
+`run` that factory (`createApiClient`, with the `User-Agent` `projectflare-cli/<version>`), and a command reaches it
+through `serverClient(context)` ([Adding a Command](#adding-a-command)). The client sends `Authorization: Bearer
+<token>` to `origin` only, builds every URL as `origin + "/api/cli/..."`, and refuses a redirect to any other origin
+instead of following it.
+
+## Commands
+
+The commands that talk to the server. Each is one or a few `GET`s under `/api/cli/`; the server decides what the token
+may see, and its refusals come back with the exit codes of [Errors of the Server](#errors-of-the-server).
+
+### `login`
+
+After reading the token, and before storing anything, `login` asks the server who it is (`GET /api/cli/me`):
+
+| The server                                                                                       | `login`                                                                                                                       |
+| ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| accepts the token                                                                                | stores it, prints the user, the organization with your role, and the token's access and projects (`verification: "verified"`) |
+| refuses it: 401 (unknown, expired, revoked, its user left) or 403                                | stores **nothing**, exit 4 (`unauthenticated`, `permission_denied`); the profile and any token it had stay as they were       |
+| cannot answer: network, timeout, 5xx, 429, a redirect, an answer that is not ProjectFlare's, 404 | stores it with a warning on stderr (`verification: "unverified"`, `warning` with `--json`), exit 0                            |
+
+The check comes before the store, so a refused token never replaces a working one. A server that cannot be reached
+does not block `login` (a laptop offline, an instance being deployed): the server is the judge of a token and was not
+asked, so the token is kept and the first command that reaches the server reports it. `--no-verify` skips the request
+(`verification: "skipped"`).
+
+```sh
+$ printf '%s' "$PF_TOKEN" | projectflare login --url https://pm.example.com --token-stdin
+Saved the token for https://pm.example.com in the macOS Keychain, profile 'default' (default).
+Signed in as Alice <alice@example.com>.
+Organization: Acme (ws_demo), role owner
+Token: read only; projects prj_launch
+```
+
+With `--json`, `data` is `{ profile, origin, projectId, storage, default, previousOrigin, verification, identity,
+warning }`; `identity` is `{ user: { id, name, email }, organization: { id, name, role }, token: { id, accessLevel,
+projectIds } }` (`projectIds` null: every project you can open), or null when not verified. Never the token.
+
+### `status --check`
+
+`status` alone never contacts the server. `status --check` also asks `GET /api/cli/me` and adds
+`server: { reachable: true, identity }` (null without `--check`). When the request fails, the command fails as the
+request does: exit 4 for a refused token, 5 when the server cannot be reached, 3 or 4 before any request when there is
+no profile or token. A script that wants to know whether its token still works runs `projectflare status --check --json`
+and reads the exit code.
+
+### `project list`
+
+The projects the token can open (`GET /api/cli/projects`), in the server's order. A token limited to some projects
+lists only those, and only the token's organization is ever listed: the server applies the limits, the CLI shows what
+it gets.
+
+```sh
+$ projectflare project list
+ID          KEY   NAME                   ORGANIZATION
+prj_launch  CNM   Cloudflare Native MVP  Acme
+$ projectflare project list --json | jq -r '.data[].id'
+prj_launch
+```
+
+`--json` prints the envelope with `data` the list as the server answers it (`id`, `workspaceId`, `workspaceName`,
+`name`, `key`, `slug`, and the rest of the project's fields, camelCase). Text from the server is printed with control
+characters replaced (`presentation/table.ts`), so a project name cannot move the cursor or fake lines.
+
+### Scripts and CI
+
+```sh
+export PROJECTFLARE_URL=https://pm.example.com PROJECTFLARE_TOKEN="$PF_TOKEN"   # no login, nothing written
+projectflare status --check --json > /dev/null || exit $?                     # 4: token refused, 5: unreachable
+projectflare project list --json | jq -r '.data[] | "\(.id)\t\(.name)"'
+```
+
+Every run prints one JSON document with `--json` and nothing on stderr; `--json`, `--no-input`, a pipe or `CI` turn
+prompts off ([Non-Interactive Use](#non-interactive-use)). Retry on exit 5 only; 4 needs another token, 6 another
+request.
+
+## Troubleshooting
+
+- **`redirect_refused` (exit 5) or `invalid_response` "not JSON" (exit 5)**: Cloudflare Access answers instead of
+  ProjectFlare. Add the Bypass application for `/api/cli/` ([Connect to an Instance](#connect-to-an-instance)), and check
+  that `--url` is the instance's origin, without a path.
+- **`permission_denied` "Access was refused before ProjectFlare" (exit 4)**: the same, with a 403 from Access.
+- **`unauthenticated` "refused the API token" (exit 4)**: the token is unknown, expired or revoked, or your user left
+  the organization. Create a new one and `projectflare login` again. `token_required`: no token was sent (a proxy
+  that drops `Authorization`?).
+- **`permission_denied` "read only" (exit 4)**: the command changes something; create a token with write access.
+  `forbidden`: your role in the project does not allow it, whatever the token.
+- **`not_found` (exit 6) for a project you can see in the web UI**: the token is limited to other projects, or belongs
+  to another organization.
+- **`not_logged_in` or `credential_origin_mismatch` (exit 4)**: no token for this origin. `projectflare status` says
+  which profile and origin are used and why; `PROJECTFLARE_URL` may point elsewhere than the profile.
+- **`credential_storage_unavailable` (exit 3)**: no Keychain or `secret-tool`. Install `libsecret-tools`, use
+  `PROJECTFLARE_TOKEN`, or `--insecure-storage file` ([Credential Storage](#credential-storage)).
+- **`network_error` with `ECONNREFUSED`/`ENOTFOUND`, or `timeout` (exit 5)**: the host is wrong or unreachable from
+  here; `login` stores the token anyway with a warning, `status --check` tells when it works.
+- **`rate_limited` (exit 5)**: the instance's per-address limit; wait `retryAfterSeconds`.
+- **`unavailable` `instance_read_only` (exit 5)**: an administrator made the instance read-only; reads still work.
+- **`invalid_config` "must use https://" (exit 3)**: only `localhost` may be `http://`, with `--allow-insecure-localhost`.
+
+## Adding a Command
+
+Later commands (#224) follow `project list` (`presentation/project-commands.ts`):
+
+1. **The request** goes in `application/server-data.ts`: a function that takes an `ApiClient` and a signal, sends the
+   request to a route of [api-cli.md](./api-cli.md) (path segments through `apiPath`), and checks the fields the
+   command uses (`recordWith`, `listOf`; `invalid_response` otherwise). No business rules: the server validates.
+   A route the CLI needs but `/api/cli/` does not serve is added to `cliRoutes` on the server first, with its tests.
+2. **The command** is a `Command` in a `presentation/*-commands.ts` file: its name (`task list`), summary, positionals
+   and options (`profileOption`, `projectOption` of `presentation/server.ts` for the connection), and `run`, which
+   calls the function with `serverClient(context)` and returns `{ data, text }`. `data` is the `--json` result
+   (document its shape here; it only gains fields); `text` is for people, with `formatTable`/`plain` for anything
+   the server sent. Throw `CliError` for what is wrong with the command line (exit 2); everything else comes from the
+   client.
+3. **Register** it in `commands` of `presentation/commands.ts`. Help, `--json`, `--no-input`, exit codes, redaction
+   and Ctrl-C come from `run`.
+4. **A write** (POST, PATCH) is sent once, never retried; pass the server's `expectedVersion` where it has one, and
+   prompt only when `context.interactive`.
+5. **Test** it through `run` against the Worker (`test/cli-commands.test.ts`: `createApiClient` over `worker.fetch`,
+   D1 and PostgreSQL, real tokens), including what the server refuses, and check no token is printed. Add it to the
+   end-to-end run when it is part of everyday use. Document it under [Commands](#commands).
+
+## Tests
+
+| What                                                                                                             | Where                                                         | Runs                         |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------- |
+| Conventions, profiles, the HTTP client, the built bin                                                            | `test/cli-{conventions,profiles,http-client,package}.test.ts` | `cli` job of static-analysis |
+| The commands against the Worker (D1, PostgreSQL), read-only, expired, revoked and viewer tokens                  | `test/cli-commands.test.ts`                                   | `cli` job                    |
+| Pack, install the tarball offline into a fresh prefix, run, uninstall                                            | `pnpm test:cli:pack` (`scripts/cli/pack-smoke.ts`)            | `cli` job                    |
+| The built CLI against `wrangler dev` (login, status --check, project list, a scoped and a revoked token, logout) | `pnpm test:e2e:cli` (`scripts/e2e/cli.ts`)                    | `playwright` job of e2e      |
+
+`pnpm test:e2e:cli` starts its own Worker on port 8841 (`CLI_E2E_PORT`) with a fresh database in `.wrangler/e2e-8841`
+(never `pnpm dev`'s 8787 or `.wrangler/state`), creates the tokens through the REST API as the development user, runs
+`packages/cli/dist/projectflare.js` with an empty home and `--insecure-storage file`, and removes the server, the
+state directory and its temporary files afterwards, also when it fails. `E2E_SKIP_BUILD=1` reuses the app's `dist/`,
+`CLI_SKIP_BUILD=1` the CLI's. It takes about 15 s once the app is built.
 
 A new dependency is added only when a later issue needs it, under the rules of [licensing.md](./licensing.md), and
 recorded here.
