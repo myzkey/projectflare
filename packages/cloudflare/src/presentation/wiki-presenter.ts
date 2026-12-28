@@ -1,6 +1,6 @@
 /**
- * How HTTP and MCP show wiki pages and their revisions: core's WikiPage, WikiPageSummary, WikiSearchResult,
- * WikiRevision and WikiRevisionSummary as the JSON clients have always read (snake_case keys). The one place that
+ * How HTTP and MCP show wiki pages and their revisions: core's WikiPage, WikiPageSummary, WikiTreePage,
+ * WikiSearchResult, WikiRevision and WikiRevisionSummary as the JSON clients have always read (snake_case keys). The one place that
  * knows this shape. MCP sends these keys as they are; HTTP's `json()` turns every key into camelCase on the way out,
  * as it does for every answer.
  */
@@ -10,6 +10,7 @@ import type {
   WikiRevision,
   WikiRevisionSummary,
   WikiSearchResult,
+  WikiTreePage,
 } from "@projectflare/core/domain/wiki";
 
 /** A page without its body as JSON. A field the page does not carry (its place, in the demo) is left out. */
@@ -26,6 +27,9 @@ export type WikiPageSummaryJson = {
   revision: number;
   position?: number;
 };
+
+/** A page in the list of a project's pages (the tree). */
+export type WikiTreePageJson = { id: string; parent_page_id: string | null; title: string; revision: number };
 
 export type WikiPageJson = WikiPageSummaryJson & { body_markdown: string };
 
@@ -78,8 +82,13 @@ export function presentWikiPageSummary(page: WikiPageSummary): WikiPageSummaryJs
   return summary;
 }
 
-export function presentWikiPageSummaries(pages: WikiPageSummary[]): WikiPageSummaryJson[] {
-  return pages.map(presentWikiPageSummary);
+export function presentWikiTree(pages: WikiTreePage[]): WikiTreePageJson[] {
+  return pages.map((page) => ({
+    id: page.id,
+    parent_page_id: page.parentPageId,
+    title: page.title,
+    revision: page.revision,
+  }));
 }
 
 export function presentWikiSearchResult(result: WikiSearchResult): WikiSearchResultJson {

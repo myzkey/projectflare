@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { pageAncestors, pageAndDescendants, pageTree } from "../apps/web/src/entities/wiki-page/lib/page-tree";
-import type { WikiPage } from "../apps/web/src/shared/api";
+import type { WikiPageSummary } from "../apps/web/src/shared/api";
 
-const page = (id: string, parent: string | null = null): WikiPage => ({
+// A page as the list gives it: id, parent, title and revision only.
+const page = (id: string, parent: string | null = null): WikiPageSummary => ({
   id,
-  project_id: "prj_1",
   parent_page_id: parent,
   title: id,
-  slug: id,
-  body_markdown: "",
-  updated_at: "2026-12-01T00:00:00.000Z",
+  revision: 1,
 });
 
 describe("the wiki's page tree", () => {

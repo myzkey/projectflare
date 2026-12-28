@@ -145,8 +145,7 @@ describe.each(testDialects)("searching in the database on %s", (dialect) => {
   it("lists wiki pages without bodies, whether or not ?fields=summary is sent", async () => {
     await api("POST", "/api/projects/prj_s/wiki", { title: "Runbook", bodyMarkdown: "Restart the API" });
     const listed = await api("GET", "/api/projects/prj_s/wiki");
-    expect(listed.body).toEqual([expect.objectContaining({ title: "Runbook", revision: 1 })]);
-    expect(listed.body[0]).not.toHaveProperty("bodyMarkdown");
+    expect(listed.body).toEqual([{ id: expect.any(String), parentPageId: null, title: "Runbook", revision: 1 }]);
     const summary = await api("GET", "/api/projects/prj_s/wiki?fields=summary");
     expect(summary.body).toEqual(listed.body);
     expect((await api("GET", `/api/wiki/${listed.body[0].id}`)).body).toMatchObject({

@@ -32,7 +32,7 @@ import {
   getWikiRevisionUseCase,
   restoreWikiRevisionUseCase,
   getWikiPageUseCase,
-  listWikiPageSummariesUseCase,
+  listWikiPageTreeUseCase,
   listWikiRevisionsUseCase,
   moveWikiPageUseCase,
   updateWikiPageUseCase,
@@ -75,7 +75,7 @@ import {
 import { taskTimelineUseCase } from "@projectflare/core/application/usecases/task-history";
 import {
   presentWikiPage,
-  presentWikiPageSummaries,
+  presentWikiTree,
   presentWikiRevision,
   presentWikiRevisionSummaries,
   type WikiPageJson,
@@ -528,9 +528,9 @@ export async function createTaskComment(env: Env, user: AccessUser, taskId: stri
   );
 }
 
-/** The project's pages without their bodies (every list of them: a page's body comes with getWikiPage). */
-export async function listWikiPageSummaries(env: Env, projectId: string) {
-  return presentWikiPageSummaries(await listWikiPageSummariesUseCase(projectId, createWikiReadPorts(env)));
+/** The project's pages as the tree lists them (id, parent, title, revision): the rest comes with getWikiPage. */
+export async function listWikiPageTree(env: Env, projectId: string) {
+  return presentWikiTree(await listWikiPageTreeUseCase(projectId, createWikiReadPorts(env)));
 }
 
 export async function getWikiPage(env: Env, pageId: string) {

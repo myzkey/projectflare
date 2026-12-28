@@ -25,8 +25,15 @@ export type WikiPage = {
   position?: number;
 };
 
-/** A page without its body: what a list of pages (the tree) needs. */
+/** A page without its body (a search result's page). */
 export type WikiPageSummary = Omit<WikiPage, "bodyMarkdown">;
+
+/**
+ * A page in the list of a project's pages (the tree): only what the tree, its filter, the breadcrumbs and the
+ * editor's parent picker show, and the revision a restore names. Its slug, authors, times and body come with the
+ * page itself.
+ */
+export type WikiTreePage = Pick<WikiPage, "id" | "parentPageId" | "title" | "revision">;
 
 /** A page's place in the tree: what creating, moving and re-parenting pages need (never the body). */
 export type WikiPagePlace = Pick<WikiPage, "id" | "parentPageId" | "position">;

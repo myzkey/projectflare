@@ -11,6 +11,7 @@ import type {
   WikiRevisionSummary,
   WikiSearchResult,
   WikiSlug,
+  WikiTreePage,
 } from "@projectflare/core/domain/wiki";
 import { storedValue } from "@projectflare/core/domain/values";
 import type { WikiPageUpdatePatch } from "@projectflare/core/ports/wiki";
@@ -42,7 +43,7 @@ export const wikiPageSummaryColumns = wikiPageColumns.filter(
 );
 
 /** A page without its body as a read gives it. */
-export type WikiPageSummaryRow = {
+type WikiPageSummaryRow = {
   id: string;
   project_id: string;
   parent_page_id: string | null;
@@ -60,6 +61,12 @@ export type WikiPageRow = WikiPageSummaryRow & { body_markdown: string };
 
 export type WikiSearchResultRow = WikiPageSummaryRow & { excerpt: string };
 
+/** The columns `listPageTree` reads: what the list of a project's pages shows. */
+export const wikiTreePageColumns = ["id", "parent_page_id", "title", "revision"] as const;
+
+/** A page as `listPageTree` reads it. */
+export type WikiTreePageRow = { id: string; parent_page_id: string | null; title: string; revision: number | string };
+
 /** A page's place as `listPagePlaces` reads it. */
 export type WikiPagePlaceRow = { id: string; parent_page_id: string | null; position?: number | string | null };
 
@@ -67,7 +74,7 @@ function positionOf(value: number | string | null | undefined): number | undefin
   return value === undefined || value === null ? undefined : Number(value);
 }
 
-export function wikiPageSummaryFromRow(row: WikiPageSummaryRow): WikiPageSummary {
+function wikiPageSummaryFromRow(row: WikiPageSummaryRow): WikiPageSummary {
   return {
     id: row.id,
     projectId: row.project_id,
@@ -90,6 +97,10 @@ export function wikiPageFromRow(row: WikiPageRow): WikiPage {
 
 export function wikiSearchResultFromRow(row: WikiSearchResultRow): WikiSearchResult {
   return { ...wikiPageSummaryFromRow(row), excerpt: row.excerpt };
+}
+
+export function wikiTreePageFromRow(row: WikiTreePageRow): WikiTreePage {
+  return { id: row.id, parentPageId: row.parent_page_id, title: row.title, revision: Number(row.revision) };
 }
 
 export function wikiPagePlaceFromRow(row: WikiPagePlaceRow): WikiPagePlace {

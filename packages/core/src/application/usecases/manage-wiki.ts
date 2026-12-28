@@ -4,11 +4,11 @@ import { encodeCursor, type SearchPage, searchLimit, textQueryOf, wikiCursorKey 
 import {
   type WikiPage,
   type WikiPagePlace,
-  type WikiPageSummary,
   type WikiRevision,
   type WikiRevisionSummary,
   type WikiSearchResult,
   type WikiSlug,
+  type WikiTreePage,
   maxWikiPagesPerProject,
   parseWikiSlug,
   wikiRevisionsKept,
@@ -20,14 +20,11 @@ import {
 import type { WikiUseCasePorts } from "../../ports/wiki";
 
 /**
- * The project's pages without their bodies (the tree, and every list of a project's pages): a page's body is read
- * when it is opened (getWikiPageUseCase).
+ * The project's pages as the tree lists them (id, parent, title, revision): the rest of a page, its body too, is
+ * read when it is opened (getWikiPageUseCase).
  */
-export async function listWikiPageSummariesUseCase(
-  projectId: string,
-  ports: WikiUseCasePorts,
-): Promise<WikiPageSummary[]> {
-  return ports.wiki.listPageSummaries(projectId);
+export async function listWikiPageTreeUseCase(projectId: string, ports: WikiUseCasePorts): Promise<WikiTreePage[]> {
+  return ports.wiki.listPageTree(projectId);
 }
 
 /**

@@ -49,7 +49,7 @@ describe("the demo's adapters (no database)", () => {
     expect(await adapters.createProjectReadPorts(demo).projects.findProject("prj_launch")).toMatchObject({
       workspaceId: "ws_demo",
     });
-    expect(await adapters.createWikiReadPorts(demo).wiki.listPageSummaries("prj_launch")).not.toEqual([]);
+    expect(await adapters.createWikiReadPorts(demo).wiki.listPageTree("prj_launch")).not.toEqual([]);
   });
 
   it("open everything to everyone", async () => {
