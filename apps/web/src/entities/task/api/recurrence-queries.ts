@@ -1,10 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { projectKey } from "./task-queries";
-import { api, type Recurrence, type RecurrenceBody, type RecurrenceRule } from "@/shared/api";
+import {
+  api,
+  type Recurrence,
+  type RecurrenceBody,
+  type RecurrenceRule,
+  projectQueryKey,
+  projectSegment,
+} from "@/shared/api";
 
 const none: Recurrence[] = [];
 
-const recurrencesKey = (projectId: string | null) => [...projectKey(projectId), "recurrences"] as const;
+const recurrencesKey = (projectId: string | null) => projectQueryKey(projectId, projectSegment.recurrences);
 
 /** The project's recurring tasks, each with its latest run. */
 export function useRecurrences(projectId: string | null) {

@@ -8,23 +8,31 @@
  */
 import { taskSortDefaults } from "@projectflare/core/domain/task-query";
 import type { QueryClient } from "@tanstack/react-query";
-import type { Task, TaskRelatives, TaskStatusDefinition } from "@/shared/api";
+import {
+  projectKey,
+  projectQueryKey,
+  projectSegment,
+  projectSegmentOf,
+  type ProjectSegment,
+  type Task,
+  type TaskRelatives,
+  type TaskStatusDefinition,
+} from "@/shared/api";
 import { registerTaskKeys } from "@/shared/routing";
 import { workspaceTasksKey } from "./workspace-task-queries";
 
-/** Everything loaded for a project starts with this key. */
-export const projectKey = (projectId: string | null) => ["projects", projectId] as const;
-
 export const taskKeys = {
-  list: (projectId: string | null) => [...projectKey(projectId), "tasks"] as const,
-  statuses: (projectId: string | null) => [...projectKey(projectId), "statuses"] as const,
+  list: (projectId: string | null) => projectQueryKey(projectId, projectSegment.tasks),
+  statuses: (projectId: string | null) => projectQueryKey(projectId, projectSegment.statuses),
   /** One task read on its own (with its description). */
-  detail: (projectId: string | null, taskId: string | null) => [...projectKey(projectId), "task", taskId] as const,
-  timeline: (projectId: string | null, taskId: string) => [...projectKey(projectId), "task-timeline", taskId] as const,
+  detail: (projectId: string | null, taskId: string | null) =>
+    [...projectQueryKey(projectId, projectSegment.task), taskId] as const,
+  timeline: (projectId: string | null, taskId: string | null) =>
+    [...projectQueryKey(projectId, projectSegment.taskTimeline), taskId] as const,
   /** The tasks around one (its ancestors, subtasks and dependencies' tasks), read when the project's list is not. */
   relatives: (projectId: string | null, taskId: string | null) =>
-    [...projectKey(projectId), "task-relatives", taskId] as const,
-  dependencies: (projectId: string | null) => [...projectKey(projectId), "dependencies"] as const,
+    [...projectQueryKey(projectId, projectSegment.taskRelatives), taskId] as const,
+  dependencies: (projectId: string | null) => projectQueryKey(projectId, projectSegment.dependencies),
 };
 
 /** A task as the answer to a change gives it: the whole task, or (the demo saves nothing) only what changed. */
@@ -44,7 +52,14 @@ function isWholeTask(saved: SavedTask): saved is Task {
 }
 
 /** Totals over the project's tasks: stale after a change, read again when next shown. */
-const projectTotals = new Set(["metrics", "report", "milestones", "categories", "notifications", "automation-runs"]);
+const projectTotals = new Set<unknown>([
+  projectSegment.metrics,
+  projectSegment.report,
+  projectSegment.milestones,
+  projectSegment.categories,
+  projectSegment.notifications,
+  projectSegment.automationRuns,
+] satisfies ProjectSegment[]);
 
 /** Fields (as the board and the form send them) that can move a task in or out of "my open tasks" or the counts. */
 const listedFields = ["status", "assignee_user_id", "assigneeUserId", "due_on", "dueOn"];
@@ -202,7 +217,7 @@ function takeIn(queryClient: QueryClient, projectId: string | null, saved: Task[
   queryClient.setQueriesData({ queryKey: workspaceTasksKey }, (data: unknown) => withSavedWorkspaceTasks(data, saved));
   // The tasks around a task read without the list: the saved ones in place; a new subtask or a moved one changes
   // which tasks are where, so those reads (each a few rows) are read again.
-  const relativesKey = [...projectKey(projectId), "task-relatives"] as const;
+  const relativesKey = projectQueryKey(projectId, projectSegment.taskRelatives);
   queryClient.setQueriesData<TaskRelatives>({ queryKey: relativesKey }, (data) => withSavedRelatives(data, saved));
   if (sends(change, ["parentTaskId", "parent_task_id"])) void queryClient.invalidateQueries({ queryKey: relativesKey });
 
@@ -214,19 +229,18 @@ function takeIn(queryClient: QueryClient, projectId: string | null, saved: Task[
     // Each change is in the task's history.
     for (const task of saved) void queryClient.invalidateQueries({ queryKey: taskKeys.timeline(projectId, task.id) });
   }
-  const totals = (name: unknown) => typeof name === "string" && projectTotals.has(name);
   // A category or milestone named by the change may have been made: the form's choices show it now.
   const named = namingFields.filter((key) => {
     const value = change.fields[key];
     return typeof value === "string" && value.trim() !== "";
   });
   for (const key of named) {
-    const name = key === "categoryName" ? "categories" : "milestones";
-    void queryClient.invalidateQueries({ queryKey: [...projectKey(projectId), name] });
+    const segment = key === "categoryName" ? projectSegment.categories : projectSegment.milestones;
+    void queryClient.invalidateQueries({ queryKey: projectQueryKey(projectId, segment) });
   }
   void queryClient.invalidateQueries({
     queryKey: projectKey(projectId),
-    predicate: (query) => totals(query.queryKey[2]),
+    predicate: (query) => projectTotals.has(projectSegmentOf(query.queryKey)),
     refetchType: "none",
   });
   // The sidebar's counts and "my open tasks" are on every page: read again when a task may move in or out of them;

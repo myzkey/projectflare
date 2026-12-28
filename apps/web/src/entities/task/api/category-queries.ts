@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { projectKey } from "./task-cache";
 import { categoriesQuery } from "./task-references";
-import { api, type TaskCategory } from "@/shared/api";
+import { api, type TaskCategory, projectKey } from "@/shared/api";
 
 const none: TaskCategory[] = [];
 

@@ -1,5 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type ProjectRole, type WorkspaceRole } from "@/shared/api";
+import {
+  api,
+  type ProjectRole,
+  type WorkspaceRole,
+  projectQueryKey,
+  projectSegment,
+  projectSegmentOf,
+  projectsKey,
+} from "@/shared/api";
 import { notify } from "@/shared/lib";
 import { useMemberErrorMessage } from "../model/error-message";
 
@@ -13,7 +21,7 @@ const workspaceKey = (workspaceId: string | null) => ["workspaces", workspaceId]
 const memberKeys = {
   workspace: (workspaceId: string | null) => [...workspaceKey(workspaceId), "members"] as const,
   invitations: (workspaceId: string | null) => [...workspaceKey(workspaceId), "invitations"] as const,
-  project: (projectId: string | null) => ["projects", projectId, "members"] as const,
+  project: (projectId: string | null) => projectQueryKey(projectId, projectSegment.members),
   profile: (workspaceId: string | null, userId: string | null) =>
     [...workspaceKey(workspaceId), "members", userId] as const,
 };
@@ -64,7 +72,10 @@ function useInvalidatePeople(workspaceId: string | null) {
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: workspaceKey(workspaceId) }),
-      queryClient.invalidateQueries({ queryKey: ["projects"], predicate: (query) => query.queryKey[2] === "members" }),
+      queryClient.invalidateQueries({
+        queryKey: projectsKey,
+        predicate: (query) => projectSegmentOf(query.queryKey) === projectSegment.members,
+      }),
     ]);
 }
 

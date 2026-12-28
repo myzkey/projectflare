@@ -1,3 +1,11 @@
 export type * from "@projectflare/admin";
 export { ApiError, api, loadPage } from "@projectflare/admin";
 export { createQueryClient } from "./query-client";
+export {
+  type ProjectSegment,
+  projectKey,
+  projectQueryKey,
+  projectSegment,
+  projectSegmentOf,
+  projectsKey,
+} from "./query-keys";

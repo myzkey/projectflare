@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type AutomationRule, api } from "@/shared/api";
+import { type AutomationRule, api, projectQueryKey, projectSegment } from "@/shared/api";
 import type { AutomationDraft } from "../model/automation-draft";
 
 const automationKeys = {
-  rules: (projectId: string | null) => ["projects", projectId, "automations"] as const,
-  runs: (projectId: string | null) => ["projects", projectId, "automation-runs"] as const,
+  rules: (projectId: string | null) => projectQueryKey(projectId, projectSegment.automations),
+  runs: (projectId: string | null) => projectQueryKey(projectId, projectSegment.automationRuns),
 };
 
 /** Any project member may list the rules. */

@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { projectKey } from "@/entities/task";
-import { api, type SavedView, type SavedViewBody } from "@/shared/api";
+import { api, type SavedView, type SavedViewBody, projectQueryKey, projectSegment } from "@/shared/api";
 
 const none: SavedView[] = [];
 
-const savedViewsKey = (projectId: string | null) => [...projectKey(projectId), "views"] as const;
+const savedViewsKey = (projectId: string | null) => projectQueryKey(projectId, projectSegment.views);
 
 /** The project's views that the user may open: their own and the shared ones. */
 export function useSavedViews(projectId: string | null) {

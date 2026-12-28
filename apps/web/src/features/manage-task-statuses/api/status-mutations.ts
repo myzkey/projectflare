@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { forgetTaskListCursor, projectKey } from "@/entities/task";
-import { api, type TaskStatusDefinition } from "@/shared/api";
+import { forgetTaskListCursor } from "@/entities/task";
+import { api, type TaskStatusDefinition, projectKey } from "@/shared/api";
 
 export function useCreateTaskStatus(projectId: string | null) {
   const queryClient = useQueryClient();

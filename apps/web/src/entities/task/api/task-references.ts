@@ -1,8 +1,8 @@
 import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { projectKey, taskKeys } from "./task-cache";
+import { taskKeys } from "./task-cache";
 import { projectMembersQuery } from "@/entities/member/@x/task";
-import { api } from "@/shared/api";
+import { api, projectQueryKey, projectSegment } from "@/shared/api";
 import { createTaskJoiner, type TaskReferences } from "../model/task-references";
 
 /** The project's statuses (a few rows), as every view of its tasks reads them. */
@@ -12,14 +12,14 @@ export function statusesQuery(projectId: string | null) {
 
 export function categoriesQuery(projectId: string | null) {
   return {
-    queryKey: [...projectKey(projectId), "categories"] as const,
+    queryKey: projectQueryKey(projectId, projectSegment.categories),
     queryFn: () => api.categories(projectId ?? ""),
   };
 }
 
 export function milestonesQuery(projectId: string | null) {
   return {
-    queryKey: [...projectKey(projectId), "milestones"] as const,
+    queryKey: projectQueryKey(projectId, projectSegment.milestones),
     queryFn: () => api.milestones(projectId ?? ""),
   };
 }

@@ -19,8 +19,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { FileUp, RotateCw, Upload } from "lucide-react";
 import { useState } from "react";
-import { projectKey } from "@/entities/task";
-import { api } from "@/shared/api";
+import { api, projectKey } from "@/shared/api";
 import { apiErrorKey, useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { importTasksNs } from "../i18n";

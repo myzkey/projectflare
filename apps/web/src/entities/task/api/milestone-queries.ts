@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { projectKey } from "./task-cache";
 import { milestonesQuery } from "./task-references";
-import { api, type Milestone } from "@/shared/api";
+import { api, type Milestone, projectKey } from "@/shared/api";
 
 const none: Milestone[] = [];
 
