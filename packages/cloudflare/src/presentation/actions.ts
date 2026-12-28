@@ -4,6 +4,7 @@
  * composition root (infrastructure/adapters.ts): the demo's adapters without a database, so nothing here asks.
  * Authorization is not checked here: callers run `authorizeApiRoute` (REST) or the same rule via the MCP executor.
  */
+import { listProjectMembersUseCase } from "@projectflare/core/application/usecases/manage-members";
 import { notifyProjectUseCase } from "@projectflare/core/application/usecases/manage-notifications";
 import { getProjectUseCase, listVisibleProjectsUseCase } from "@projectflare/core/application/usecases/manage-projects";
 import {
@@ -92,6 +93,7 @@ import { createSchemaStatus } from "../infrastructure/database/schema-status";
 import { createPluginCatalog } from "../infrastructure/cloudflare/plugins/builtin";
 import {
   createD1ProjectExportRepository,
+  createMemberUseCasePorts,
   createMilestoneUseCasePorts,
   createPluginRepository,
   createPluginRuntime,
@@ -110,7 +112,7 @@ import {
   createWikiUseCasePorts,
 } from "../infrastructure/adapters";
 import {
-  presentListedTasks,
+  presentProjectTasks,
   presentTask,
   presentTaskRelatives,
   presentTasks,
@@ -145,9 +147,16 @@ export async function getProject(env: Env, access: RequestAccess, projectId: str
   return project && presentProject({ ...project, myRole: await access.projectRole(projectId) });
 }
 
-/** The project's tasks without their descriptions or links (see presentListedTasks); getTask has one whole. */
+/**
+ * The project's tasks without their descriptions or links, and by the ids of what they refer to (see
+ * presentProjectTasks); getTask has one whole. The members are read to know whose names clients cannot look up.
+ */
 export async function listTasks(env: Env, projectId: string) {
-  return presentListedTasks(await listProjectTasksUseCase(projectId, createTaskReadPorts(env)));
+  const [tasks, members] = await Promise.all([
+    listProjectTasksUseCase(projectId, createTaskReadPorts(env)),
+    listProjectMembersUseCase(projectId, createMemberUseCasePorts(env)),
+  ]);
+  return presentProjectTasks(tasks, new Set(members.map((member) => member.userId)));
 }
 
 export async function getTask(env: Env, taskId: string) {

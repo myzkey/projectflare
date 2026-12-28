@@ -113,17 +113,50 @@ export function presentTasks(tasks: Task[]): TaskJson[] {
   return tasks.map(presentTask);
 }
 
-/** A task in a project's whole list: without the links no view of the list reads (the task on its own has them). */
+/**
+ * A task as a task's relatives list it: without the links no view of a list reads (the task on its own has them),
+ * with its status, category, milestone and assignee named (a few tasks; the project's whole list is ProjectTaskJson).
+ */
 export type ListedTaskJson = Omit<TaskJson, "external_url" | "backlog_issue_url">;
 
 const unlistedFields: ReadonlySet<string> = new Set(["external_url", "backlog_issue_url"]);
 
-/**
- * A project's whole list (up to 10,000 tasks, read by the board, the list, the calendar and the Gantt chart): every
- * field costs 10,000 times, so `external_url` and `backlog_issue_url`, which no view of the list reads, are left out.
- */
-export function presentListedTasks(tasks: Task[]): ListedTaskJson[] {
+function presentListedTasks(tasks: Task[]): ListedTaskJson[] {
   return tasks.map((task) => defined(taskFields(task), unlistedFields));
+}
+
+/** What a project's whole list leaves out besides the links: what its statuses, categories and milestones say. */
+const referencedFields = [
+  "status_name",
+  "status_color",
+  "status_position",
+  "status_is_done",
+  "status_is_archived",
+  "category_name",
+  "category_color",
+  "milestone_name",
+  "milestone_due_on",
+] as const;
+
+/**
+ * A task in a project's whole list (GET /api/projects/:projectId/tasks): by the ids of its status (`status`),
+ * category, milestone and assignee only. Their names, colours, places and flags were the same on every task (about
+ * 230 B each); clients take them from the project's statuses, categories, milestones and members. Only the name of an
+ * assignee who is no longer among the project's members stays (`assignee_name`): the members do not list them.
+ */
+export type ProjectTaskJson = Omit<ListedTaskJson, (typeof referencedFields)[number] | "assignee_name"> & {
+  assignee_name?: string | null;
+};
+
+const unreferencedFields: ReadonlySet<string> = new Set([...unlistedFields, ...referencedFields, "assignee_name"]);
+
+/** A project's whole list (see ProjectTaskJson); `memberIds`: the users the project's members list names. */
+export function presentProjectTasks(tasks: Task[], memberIds: ReadonlySet<string>): ProjectTaskJson[] {
+  return tasks.map((task) => {
+    const json: ProjectTaskJson = defined(taskFields(task), unreferencedFields);
+    if (task.assigneeUserId && !memberIds.has(task.assigneeUserId)) json.assignee_name = task.assigneeName ?? null;
+    return json;
+  });
 }
 
 /** A task another one is inside, as the breadcrumb above its title names it. */

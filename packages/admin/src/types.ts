@@ -130,6 +130,11 @@ export type Task = {
   /** Null in a project's task list (not even its start is there): the whole description comes with `api.task(id)`. */
   description: string | null;
   status: TaskStatus;
+  /**
+   * The status's name, colour, place and flags, and below the category's and milestone's names and the assignee's:
+   * not in a project's task list (`api.tasks`), which names them by id only (see docs/limits.md); the assignee's name
+   * is there only for one who is not among the project's members.
+   */
   status_name?: string | null;
   status_color?: string | null;
   status_position?: number | null;

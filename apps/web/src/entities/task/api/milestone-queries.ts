@@ -1,18 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { projectKey } from "./task-queries";
+import { projectKey } from "./task-cache";
+import { milestonesQuery } from "./task-references";
 import { api, type Milestone } from "@/shared/api";
 
 const none: Milestone[] = [];
 
-const milestonesKey = (projectId: string | null) => [...projectKey(projectId), "milestones"] as const;
-
 /** The project's milestones, by due date (undated last), with how many of their tasks are done. */
 export function useMilestones(projectId: string | null) {
-  const query = useQuery({
-    queryKey: milestonesKey(projectId),
-    queryFn: () => api.milestones(projectId ?? ""),
-    enabled: Boolean(projectId),
-  });
+  const query = useQuery({ ...milestonesQuery(projectId), enabled: Boolean(projectId) });
   return { milestones: query.data ?? none, isPending: query.isPending };
 }
 

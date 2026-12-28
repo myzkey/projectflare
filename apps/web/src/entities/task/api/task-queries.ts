@@ -2,6 +2,7 @@ import { parseTaskKey } from "@projectflare/core/domain/project";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { applySavedTasks, projectKey, taskKeys } from "./task-cache";
+import { statusesQuery, useTaskReferences } from "./task-references";
 import { useProjects } from "@/entities/project/@x/task";
 import { ApiError, api, type Task, type TaskStatusDefinition } from "@/shared/api";
 import { registerTaskKeys } from "@/shared/routing";
@@ -26,8 +27,11 @@ function taskListQuery(projectId: string | null) {
 }
 
 /**
- * The project's task list. With `onlyIfCached`, only a list already read (by the list or the board, say) is used and
- * kept fresh: one that is not is not read for this (`cached` false), so a task opened by its link reads only what it
+ * The project's task list, each task with its status, category, milestone and assignee named: the list sends them by
+ * id, and they are looked up in the project's statuses, categories, milestones and members, read with it
+ * (useTaskReferences). No task is given before those have come back (`isPending`), so none is drawn without its
+ * names and colours. With `onlyIfCached`, only a list already read (by the list or the board, say) is used and kept
+ * fresh: one that is not is not read for this (`cached` false), so a task opened by its link reads only what it
  * shows (useTaskRelatives).
  */
 export function useTasks(projectId: string | null, options?: { onlyIfCached?: boolean }) {
@@ -36,7 +40,11 @@ export function useTasks(projectId: string | null, options?: { onlyIfCached?: bo
     ...taskListQuery(projectId),
     enabled: (current) => Boolean(projectId) && (!onlyIfCached || current.state.data !== undefined),
   });
-  return { tasks: query.data ?? (none as Task[]), isPending: query.isPending, cached: query.data !== undefined };
+  const references = useTaskReferences(projectId, !onlyIfCached || query.data !== undefined);
+  const listed = references.ready ? query.data : undefined;
+  const { joiner } = references;
+  const tasks = useMemo(() => (listed ? listed.map(joiner) : (none as Task[])), [listed, joiner]);
+  return { tasks, isPending: query.isPending || !references.ready, cached: listed !== undefined };
 }
 
 /** Reads the project's task list when asked (J and K on a task opened by its link), or gives the one in the cache. */
@@ -141,11 +149,7 @@ export function isTaskOf(task: Task, segment: string | null) {
 }
 
 export function useTaskStatuses(projectId: string | null) {
-  const query = useQuery({
-    queryKey: taskKeys.statuses(projectId),
-    queryFn: () => api.taskStatuses(projectId ?? ""),
-    enabled: Boolean(projectId),
-  });
+  const query = useQuery({ ...statusesQuery(projectId), enabled: Boolean(projectId) });
   return query.data ?? (none as TaskStatusDefinition[]);
 }
 

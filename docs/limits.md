@@ -178,12 +178,24 @@ make it run out of the Worker's memory:
   a page of at most 200 tasks at a time (default 50); `query` still matches the whole description. Until this
   version, the search returned whole descriptions, and until the next one the list carried the first 200
   characters as `descriptionExcerpt` and the two links (dropped: 19% of the list's bytes at 10,000 tasks).
+- **What a task refers to, by id only.** In the same list each task names its status (`status`), category
+  (`categoryId`), milestone (`milestoneId`) and assignee (`assigneeUserId`) by id only: `statusName`,
+  `statusColor`, `statusPosition`, `statusIsDone`, `statusIsArchived`, `categoryName`, `categoryColor`,
+  `milestoneName` and `milestoneDueOn` are left out, and so is `assigneeName` when the assignee is among the
+  project's members. Take them from `GET /api/projects/:projectId/statuses`, `/categories`, `/milestones` and
+  `/members` (anyone who can read the list can read these). An assignee the members do not list (someone who left
+  the project or the organization) keeps `assigneeName` in the list. A task read on its own, the answer to a change,
+  the tasks around a task (`/relatives`), the lists across projects and MCP still carry every name. The app reads
+  the four with the list and shows no task before they have come (`useTasks`, `entities/task/api/task-references.ts`).
+  At 10,000 generated tasks (node:sqlite / PGlite) a task went from 721 B to 482 B and the list from 7.21 MB to
+  4.82 MB (−33%; gzip 164 KB → 143 KB); the server's time stayed about the same (D1 about 95 ms, PostgreSQL about
+  240 ms: the members are read alongside the tasks). Until this version the list carried all those fields.
 - **A task opened by its link does not read the list.** The task's page, and its panel beside the list before the
   list has come, read the task on its own and the tasks around it: `GET /api/tasks/:taskId/relatives` (anyone who
   can see the project) answers `{ "ancestors": [{ "id", "taskKey", "title" }], "children": [...],
   "waitsFor": [...], "blocks": [...] }`: the tasks it is inside (outermost first), its subtasks in the list's order,
-  and the tasks of its dependencies on either side, each as the list gives it (no description, no `externalUrl` or
-  `backlogIssueUrl`). The server walks up the tree with `TaskRepository.treeAround` and reads only those rows
+  and the tasks of its dependencies on either side, each without its description, `externalUrl` or
+  `backlogIssueUrl` (as in the list), but with its status, category, milestone and assignee named. The server walks up the tree with `TaskRepository.treeAround` and reads only those rows
   (`listAround`, `listDependenciesAround`; the tasks waiting for one are found from
   `task_dependencies_depends_on_idx`, `migrations/0044_task_dependency_reverse_index.sql`). A list already in the
   app's cache (the list or the board was open) is used as before. Without it the page shows no ∧ ∨: J or K reads

@@ -60,6 +60,7 @@ const tasks = [
     priority: "high",
     assignee_user_id: "usr_1",
     assignee_name: "Local User",
+    milestone_id: "ms_mvp",
     milestone_name: "MVP",
     tags: ["react"],
     github_issue_url: "https://github.com/acme/flare/pull/214",
@@ -68,6 +69,16 @@ const tasks = [
   { ...baseTask, id: "tsk_3", title: "Ship it", status: "done", parent_task_id: "tsk_1", progress: 100 },
   { ...baseTask, id: "tsk_4", title: "Write docs", status: "todo", assignee_user_id: "usr_2", assignee_name: "Dev" },
 ];
+
+/**
+ * A task as the project's list sends it: its status, category and milestone by id only (the app names them from the
+ * project's statuses, categories and milestones). Its assignee's name stays: the mocked members are none, and the
+ * list names the assignees the members do not list.
+ */
+const listed = (task: (typeof tasks)[number]) => {
+  const { category_name: _category, milestone_name: _milestone, ...rest } = task;
+  return rest;
+};
 
 const responses: Record<string, unknown> = {
   "/api/me": { id: "usr_1", name: "Local User", email: "local@example.com", group: null },
@@ -91,7 +102,8 @@ const responses: Record<string, unknown> = {
     { id: "cat_build", project_id: "prj_1", name: "Build", color: "#2563eb", task_count: 0 },
     { id: "cat_docs", project_id: "prj_1", name: "Docs", color: "#16a34a", task_count: 0 },
   ],
-  "/api/projects/prj_1/tasks": tasks,
+  "/api/projects/prj_1/tasks": tasks.map(listed),
+  "/api/projects/prj_1/milestones": [{ id: "ms_mvp", project_id: "prj_1", name: "MVP", due_on: null }],
   "/api/projects/prj_1/dependencies": [],
   "/api/projects/prj_1/members": [],
   "/api/tasks/tsk_1/history": [],
@@ -739,9 +751,11 @@ describe("task list, board and detail panel", () => {
   it("reads a task's description on its own: the list carries only its start", async () => {
     const long = `Spec **first**. ${"More words. ".repeat(40)}The end.`;
     overrides = {
-      "/api/projects/prj_1/tasks": tasks.map((item) =>
-        item.id === "tsk_4" ? { ...item, description: null, description_excerpt: long.slice(0, 200) } : item,
-      ),
+      "/api/projects/prj_1/tasks": tasks
+        .map(listed)
+        .map((item) =>
+          item.id === "tsk_4" ? { ...item, description: null, description_excerpt: long.slice(0, 200) } : item,
+        ),
     };
     fullDescriptions = { tsk_4: { description: long } };
     window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_4");

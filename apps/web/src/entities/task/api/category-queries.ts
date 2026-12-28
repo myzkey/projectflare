@@ -1,18 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { projectKey } from "./task-queries";
+import { projectKey } from "./task-cache";
+import { categoriesQuery } from "./task-references";
 import { api, type TaskCategory } from "@/shared/api";
 
 const none: TaskCategory[] = [];
 
-const categoriesKey = (projectId: string | null) => [...projectKey(projectId), "categories"] as const;
-
 /** The project's task categories, by name, with how many tasks each has. */
 export function useCategories(projectId: string | null) {
-  const query = useQuery({
-    queryKey: categoriesKey(projectId),
-    queryFn: () => api.categories(projectId ?? ""),
-    enabled: Boolean(projectId),
-  });
+  const query = useQuery({ ...categoriesQuery(projectId), enabled: Boolean(projectId) });
   return { categories: query.data ?? none, isPending: query.isPending };
 }
 
