@@ -7,7 +7,7 @@ import { personNameFromIdentity } from "../../domain/access";
 import { ApplicationError } from "../../domain/errors";
 import { instanceReadOnly, isWritable } from "../../domain/instance";
 import type { EmailSignInPorts, IdentitySignInPorts, ProviderIdentity } from "../../ports/sign-in";
-import type { UserProfile } from "../../ports/users";
+import type { SignedInUser, UserProfile } from "../../ports/users";
 import { admitSignedInUserUseCase } from "./manage-members";
 
 export type SignInResult = {
@@ -25,6 +25,8 @@ export type EmailAdmission =
   | { kind: "development"; workspaceId: string };
 
 const localPart = (email: string) => email.split("@")[0] ?? email;
+
+const profileOf = ({ id, email, name }: UserProfile): UserProfile => ({ id, email, name });
 
 /** A sign-in by a verified email (Cloudflare Access, or the development user). */
 export async function signInByEmailUseCase(
@@ -44,11 +46,16 @@ export async function signInByEmailUseCase(
   const name = personNameFromIdentity(identity.name, localPart(identity.email));
   const user = await ports.users.recordSignIn({ id: ports.userIds.create(), ...identity, name });
   if (admission.kind === "development") {
-    await ports.members.members.addWorkspaceMember(admission.workspaceId, user.id, "owner");
-    return { user, invitationsWaiting: false };
+    // The local user owns the demo organization from their first request, and later requests write nothing while
+    // they belong to an organization. One who belongs to none (removed from all) owns it again: the development user
+    // must always be able to get in.
+    if (!user.belongsToOrganization) {
+      await ports.members.members.addWorkspaceMember(admission.workspaceId, user.id, "owner");
+    }
+    return { user: profileOf(user), invitationsWaiting: false };
   }
   const bootstrap = { workspaceId: admission.workspaceId, onlyEmail: admission.onlyEmail };
-  return { user, invitationsWaiting: await admit(user, bootstrap, ports) };
+  return { user: profileOf(user), invitationsWaiting: await admit(user, bootstrap, ports) };
 }
 
 /**
@@ -62,15 +69,15 @@ export async function signInWithIdentityUseCase(
 ): Promise<SignInResult> {
   const writable = isWritable(await ports.settings.read());
   const user = await bindIdentity(identity, writable, ports);
-  if (!writable) return { user, invitationsWaiting: false };
-  return { user, invitationsWaiting: await admit(user, null, ports) };
+  if (!writable) return { user: profileOf(user), invitationsWaiting: false };
+  return { user: profileOf(user), invitationsWaiting: await admit(user, null, ports) };
 }
 
 async function bindIdentity(
   identity: ProviderIdentity & { email: string; name: string | null },
   writable: boolean,
   ports: IdentitySignInPorts,
-): Promise<UserProfile> {
+): Promise<SignedInUser> {
   // The provider's name, cut to a person's name (personNameFromIdentity): a sign-in is never refused for it.
   const fallbackName = personNameFromIdentity(identity.name, localPart(identity.email));
   const found = await ports.users.findByIdentity(identity);
@@ -78,9 +85,9 @@ async function bindIdentity(
     // The provider's email follows a change there, unless another user has it already (not while read-only).
     if (writable && found.email !== identity.email && !(await ports.users.emailInUse(identity.email))) {
       await ports.users.updateEmail(found.id, identity.email);
-      return { id: found.id, email: identity.email, name: found.name || fallbackName };
+      return { ...signedIn(found, fallbackName), email: identity.email };
     }
-    return { id: found.id, email: found.email, name: found.name || fallbackName };
+    return signedIn(found, fallbackName);
   }
   if (await ports.users.emailInUse(identity.email)) throw new ApplicationError("identity_email_in_use", 403);
   // Read-only: a new user cannot be written; they sign in once the instance is active again.
@@ -92,19 +99,35 @@ async function bindIdentity(
   // Two first sign-ins at once: the identity is bound to one user, whichever was written.
   const bound = await ports.users.findByIdentity(identity);
   if (!bound) throw new ApplicationError("identity_email_in_use", 403);
-  return { id: bound.id, email: bound.email, name: bound.name || fallbackName };
+  return signedIn(bound, fallbackName);
 }
+
+const signedIn = (
+  found: { id: string; email: string; name: string | null; belongsToOrganization: boolean },
+  fallbackName: string,
+): SignedInUser => ({
+  id: found.id,
+  email: found.email,
+  name: found.name || fallbackName,
+  belongsToOrganization: found.belongsToOrganization,
+});
 
 /**
  * Accepts the user's open invitations (and makes the first owner, with `bootstrap`), each recorded in the audit log.
  * Past the instance's member limit the person still signs in and the invitations stay open until there is room:
  * resolves to true then.
+ *
+ * Someone who belongs to an organization already has nothing to accept here: admitSignedInUserUseCase adds only
+ * people who belong nowhere, and a first owner only to an instance without members. So the ordinary request, by a
+ * member, reads nothing more. Whether they are still a member is read on every request, so someone removed is
+ * checked again (and joins only by an open invitation), and someone newly invited joins on their next request.
  */
 async function admit(
-  user: UserProfile,
+  user: SignedInUser,
   bootstrap: { workspaceId: string; onlyEmail: string | null } | null,
   ports: EmailSignInPorts | IdentitySignInPorts,
 ): Promise<boolean> {
+  if (user.belongsToOrganization) return false;
   let joined: Awaited<ReturnType<typeof admitSignedInUserUseCase>>;
   try {
     joined = await admitSignedInUserUseCase(user, bootstrap, ports.members);

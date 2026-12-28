@@ -64,7 +64,15 @@ async function userOfIdentity(env: Env, issuer: string, subject: string) {
   return database(env)
     .db.selectFrom("user_identities as i")
     .innerJoin("users as u", "u.id", "i.user_id")
-    .select(["u.id", "u.email", "u.name"])
+    .select((eb) => [
+      "u.id",
+      "u.email",
+      "u.name",
+      // With the user, so a member's sign-in is this one query (sign-in.ts admit).
+      eb
+        .exists(eb.selectFrom("workspace_members as m").select("m.user_id").whereRef("m.user_id", "=", "u.id"))
+        .as("belongs_to_organization"),
+    ])
     .where("i.issuer", "=", issuer)
     .where("i.subject", "=", subject)
     .executeTakeFirst();
@@ -81,7 +89,12 @@ async function userOfEmail(env: Env, email: string) {
 /** Users bound to an identity provider's issuer and subject (sign-in.ts signInWithIdentityUseCase). */
 function identityUsers(env: Env): IdentityUserRepository {
   return {
-    findByIdentity: async ({ issuer, subject }) => (await userOfIdentity(env, issuer, subject)) ?? null,
+    findByIdentity: async ({ issuer, subject }) => {
+      const found = await userOfIdentity(env, issuer, subject);
+      if (!found) return null;
+      const { belongs_to_organization, ...user } = found;
+      return { ...user, belongsToOrganization: Boolean(belongs_to_organization) };
+    },
     emailInUse: async (email) => Boolean(await userOfEmail(env, email)),
     updateEmail: async (userId, email) => {
       await database(env)

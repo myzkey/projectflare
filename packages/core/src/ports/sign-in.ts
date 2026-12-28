@@ -19,7 +19,8 @@ export type ProviderIdentity = { issuer: string; subject: string };
 
 /** Users bound to an identity provider's issuer and subject (managed mode). */
 export type IdentityUserRepository = {
-  findByIdentity(identity: ProviderIdentity): Promise<StoredUser | null>;
+  /** The bound user, and (in the same query) whether they belong to any organization. */
+  findByIdentity(identity: ProviderIdentity): Promise<(StoredUser & { belongsToOrganization: boolean }) | null>;
   /** Whether any user has this email, whatever its case. */
   emailInUse(email: string): Promise<boolean>;
   /** Changes the user's email; best effort: a failure leaves it as it was. */

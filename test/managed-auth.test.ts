@@ -6,7 +6,8 @@ import {
   verifyOidcJwt,
 } from "../packages/cloudflare/src/infrastructure/cloudflare/identity/oidc-jwt";
 import { forgetInstanceSettings } from "../packages/cloudflare/src/infrastructure/database/repositories/instance-settings-repository";
-import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { signInManaged } from "../packages/cloudflare/src/infrastructure/cloudflare/identity/managed-user";
+import { createTestDatabase, isWrite, type TestDatabase, testDialects } from "./support/databases";
 
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const issuer = "https://idp.example.com/";
@@ -391,5 +392,38 @@ describe.each(testDialects)("managed mode on %s", (dialect) => {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     });
     expect(mcp.status).toBe(401);
+  });
+
+  it("signs a member in with two reads and no write, and still admits an invitee on their next request", async () => {
+    await provision(owner);
+    const ownerToken = await tokenOf("owner-sub", "owner@example.com");
+    const signInCost = async (token: string) => {
+      await signInManaged(new Request("http://pf.test/api/me", { headers: { authorization: `Bearer ${token}` } }), env);
+      db.statements.length = 0;
+      await signInManaged(new Request("http://pf.test/api/me", { headers: { authorization: `Bearer ${token}` } }), env);
+      return { queries: db.statements.length, writes: db.statements.filter(isWrite).length };
+    };
+    // The provisioning record and the user with their membership. Before: also their open invitations (3 reads).
+    expect(await signInCost(ownerToken)).toEqual({ queries: 2, writes: 0 });
+
+    // Someone who belongs nowhere is checked on every request, so an invitation made meanwhile is taken up.
+    const inviteeToken = await tokenOf("invitee-sub", "invitee@example.com");
+    expect((await asUser("/api/me", inviteeToken)).status).toBe(200);
+    expect((await asUser("/api/workspaces/ws_demo/members", inviteeToken)).status).toBe(404);
+    const invited = await asUser("/api/workspaces/ws_demo/invitations", ownerToken, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: "invitee@example.com", role: "member" }),
+    });
+    expect(invited.status).toBe(201);
+    expect((await asUser("/api/workspaces/ws_demo/members", inviteeToken)).status).toBe(200);
+    expect(await signInCost(inviteeToken)).toEqual({ queries: 2, writes: 0 });
+
+    // Removed: refused at once, and not added back by signing in.
+    const invitee = await db.get<{ id: string }>("SELECT id FROM users WHERE email = 'invitee@example.com'");
+    const removed = await asUser(`/api/workspaces/ws_demo/members/${invitee?.id}`, ownerToken, { method: "DELETE" });
+    expect(removed.status).toBeLessThan(300);
+    expect((await asUser("/api/workspaces/ws_demo/members", inviteeToken)).status).toBe(404);
+    expect(await db.get("SELECT role FROM workspace_members WHERE user_id = ?", invitee?.id)).toBeUndefined();
   });
 });

@@ -66,7 +66,14 @@ were created with. No migration adds a business rule as a `CHECK` or a trigger.
   one creates the user with their name and Access group. After that, the row is updated only when the Access group
   differs from the stored one, so an ordinary request writes nothing to `users`. The name stays the person's own and
   is never overwritten from Access, and `users.updated_at` changes only with a real write: it is not a "last seen"
-  time.
+  time. The same query says whether the user belongs to any organization (an `EXISTS` on `workspace_members`, by
+  `workspace_members_user_idx`). Someone who does has nothing to be admitted to, so their sign-in is that one query:
+  open invitations, the first owner and the development user's demo membership are looked at only for someone who
+  belongs nowhere (core `sign-in.ts`). Because membership is read on every request, a newly invited person joins on
+  their next request and a removed member is checked again (and joins only by an open invitation). With the restore
+  check cached, a member's sign-in reads once and writes nothing: Access and development mode 1 query (before: 3, and
+  2 with one write in development mode), managed mode 2 with its provisioning record (before: 3)
+  (`test/sign-in-cost.test.ts`, `test/managed-auth.test.ts`).
 - **One category and one milestone per name in a project, whatever its case.** Which names are the same is core's
   `nameKey` (`packages/core/src/domain/names.ts`: trimmed, lower case); the use cases refuse a second one
   (`category_name_taken`, `milestone_name_taken`) from the project's list. So that two requests that make "design"
