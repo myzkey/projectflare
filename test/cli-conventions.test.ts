@@ -23,6 +23,21 @@ function ports({ stdin = true, stdout = true, env = {} }: Terminal = {}) {
   const value: CliPorts = {
     io: { stdout: (text) => out.push(text), stderr: (text) => err.push(text), stdinIsTTY: stdin, stdoutIsTTY: stdout },
     runtime: { cliVersion: "1.2.3", nodeVersion: "v26.14.0", platform: "linux", arch: "x64", env },
+    // The conventions need no configuration or credentials (test/cli-profiles.test.ts covers those).
+    input: { readStdin: async () => "", prompt: async () => "" },
+    config: {
+      userConfigPath: "/nonexistent/config.json",
+      readUserConfig: async () => undefined,
+      writeUserConfig: async () => {},
+      readRepoConfig: async () => undefined,
+      writeRepoConfig: async () => "/nonexistent/.projectflare.json",
+    },
+    secrets: {
+      system: async () => undefined,
+      of: () => {
+        throw new Error("no credential store in these tests");
+      },
+    },
   };
   return { value, stdout: () => out.join(""), stderr: () => err.join("") };
 }

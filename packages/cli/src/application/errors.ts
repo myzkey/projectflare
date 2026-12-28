@@ -8,9 +8,15 @@ export const exitCodes = {
   error: 1,
   /** The command line was wrong: an unknown command or option, a missing or invalid argument. */
   usage: 2,
-  /** The connection is not usable: an origin that is not an https URL, a token that cannot be sent (#220 adds more). */
+  /**
+   * The configuration or the connection is not usable: a corrupt or invalid file, no profile, no credential store, an
+   * origin that is not an https URL.
+   */
   config: 3,
-  /** The server refused the API token (401), or the token or its user may not do this (403). */
+  /**
+   * No usable credential (not logged in, or the stored token is bound to another origin), or the server refused the
+   * API token (401) or the token or its user may not do this (403).
+   */
   auth: 4,
   /** The server or the network failed: unreachable, timed out, 5xx, 429, a redirect, an answer that is not JSON. */
   server: 5,
@@ -28,8 +34,12 @@ export type CliErrorCode =
   | "invalid_argument"
   | "missing_argument"
   | "invalid_config"
+  | "profile_not_found"
+  | "credential_storage_unavailable"
   | "unauthenticated"
   | "permission_denied"
+  | "not_logged_in"
+  | "credential_origin_mismatch"
   | "not_found"
   | "conflict"
   | "invalid_request"
@@ -49,8 +59,12 @@ const exitCodeOf: Record<CliErrorCode, ExitCode> = {
   invalid_argument: exitCodes.usage,
   missing_argument: exitCodes.usage,
   invalid_config: exitCodes.config,
+  profile_not_found: exitCodes.config,
+  credential_storage_unavailable: exitCodes.config,
   unauthenticated: exitCodes.auth,
   permission_denied: exitCodes.auth,
+  not_logged_in: exitCodes.auth,
+  credential_origin_mismatch: exitCodes.auth,
   not_found: exitCodes.rejected,
   conflict: exitCodes.rejected,
   invalid_request: exitCodes.rejected,
