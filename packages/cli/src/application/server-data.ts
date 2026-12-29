@@ -11,7 +11,7 @@ type ServerRecord = Readonly<Record<string, unknown>>;
 export type Project = ServerRecord & { id: string; workspaceId: string; name: string };
 export type Task = ServerRecord & { id: string; projectId: string; title: string };
 export type TaskStatus = ServerRecord & { id: string; name: string };
-type TaskComment = ServerRecord & { id: string; createdAt: string };
+export type TaskComment = ServerRecord & { id: string; createdAt: string };
 
 function unexpected(what: string): CliError {
   return new CliError("invalid_response", `The server's answer is not what the CLI expects: ${what}.`);
@@ -207,9 +207,22 @@ export async function listTaskComments(
     // A cursor that does not move would page forever.
     if (before && last && last.id === before.id) throw unexpected("the comment pages do not advance");
     comments.push(...items);
+    if (comments.length > maxItems) return { comments: comments.slice(0, maxItems), truncated: true };
     if (items.length < pageSize) return { comments, truncated: false };
     if (comments.length >= maxItems) return { comments: comments.slice(0, maxItems), truncated: true };
     before = last;
   }
   return { comments: comments.slice(0, maxItems), truncated: true };
+}
+
+/** A new comment on a task (`POST /tasks/:id/comments`, `{ body }` in Markdown): sent once, never retried. */
+export async function createTaskComment(
+  api: ApiClient,
+  taskId: string,
+  body: string,
+  signal: AbortSignal,
+): Promise<TaskComment> {
+  const path = apiPath("tasks", taskId, "comments");
+  const response = await api.request({ method: "POST", path, body: { body }, signal });
+  return recordWith<TaskComment>(response.body, "the new comment", ["id", "createdAt"]);
 }

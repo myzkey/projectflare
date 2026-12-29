@@ -163,7 +163,7 @@ async function main() {
   const viewed = json(["task", "view", task.taskKey]);
   check(viewed.code === 0 && viewed.envelope.data.id === task.id, `task view exited ${viewed.code}`);
 
-  step("task create and task update with a write token");
+  step("task create, task update and comments with a write token");
   const writer = await createToken({ accessLevel: "write" });
   check(login(writer.token, "--profile", "writer").code === 0, "login --profile writer");
   const made = json(["task", "create", "--profile", "writer", "--project", extra.id, "Made", "by", "the", "CLI"]);
@@ -171,6 +171,10 @@ async function main() {
   const key = made.envelope.data.taskKey as string;
   const updated = json(["task", "update", key, "--profile", "writer", "--priority", "high"]);
   check(updated.code === 0 && updated.envelope.data.priority === "high", `task update exited ${updated.code}`);
+  const commented = cli(["comment", "add", key, "--profile", "writer", "Done", "from", "the", "CLI"]);
+  check(commented.code === 0, `comment add exited ${commented.code}`);
+  const comments = json(["comment", "list", key, "--profile", "writer"]);
+  check(comments.code === 0 && comments.envelope.data.comments[0]?.body === "Done from the CLI", "comment list");
   check(cli(["logout", "--profile", "writer"]).code === 0, "logout --profile writer");
 
   step("a token limited to one project lists only it");
