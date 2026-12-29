@@ -31,4 +31,8 @@ export const memberEn = {
     invitation_email_mismatch: "Sign in with the email address that was invited.",
     invitation_not_found: "The invitation was not found or has expired.",
   },
+  mention: {
+    label: "People",
+    empty: "No matching people",
+  },
 } as const satisfies TranslationOf<typeof memberJa>;

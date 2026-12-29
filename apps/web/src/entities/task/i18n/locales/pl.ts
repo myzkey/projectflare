@@ -54,4 +54,9 @@ export default {
   showSubtasks_many: "Pokaż podzadania ({{count}})",
   hideSubtasks: "Ukryj podzadania",
   resizeTitle: "Zmień szerokość kolumny tytułu (dwuklik przywraca)",
+  suggestions: {
+    label: "Zadania",
+    empty: "Brak pasujących zadań",
+    searching: "Wyszukiwanie…",
+  },
 } satisfies LocaleTranslation<typeof taskJa, "pl">;

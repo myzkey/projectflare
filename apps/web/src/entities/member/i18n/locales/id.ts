@@ -31,4 +31,8 @@ export default {
     invitation_email_mismatch: "Masuk dengan alamat email yang diundang.",
     invitation_not_found: "Undangan tidak ditemukan atau sudah kedaluwarsa.",
   },
+  mention: {
+    label: "Orang",
+    empty: "Tidak ada orang yang cocok",
+  },
 } satisfies LocaleTranslation<typeof memberJa, "id">;

@@ -154,6 +154,11 @@ export { Textarea } from "./textarea/textarea";
 export { TitleInput } from "./title-input/title-input";
 export { type MarkdownHeading, headingSlug } from "./markdown-view/heading-slug";
 export type { MarkdownToolbarLabels } from "./markdown-editor/editor-toolbar";
+export type {
+  EditorSuggestion,
+  EditorSuggestionMatch,
+  EditorSuggestionSource,
+} from "./markdown-editor/editor-suggestions";
 export { ItemTitle } from "./item-title/item-title";
 export { FactList } from "./fact-list/fact-list";
 export { AvatarGroup } from "./avatar-group/avatar-group";

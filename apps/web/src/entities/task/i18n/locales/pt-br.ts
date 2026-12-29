@@ -54,4 +54,9 @@ export default {
   showSubtasks_many: "Mostrar {{count}} subtarefas",
   hideSubtasks: "Ocultar subtarefas",
   resizeTitle: "Redimensionar a coluna do título (clique duplo para redefinir)",
+  suggestions: {
+    label: "Tarefas",
+    empty: "Nenhuma tarefa correspondente",
+    searching: "Pesquisando…",
+  },
 } satisfies LocaleTranslation<typeof taskJa, "pt-BR">;

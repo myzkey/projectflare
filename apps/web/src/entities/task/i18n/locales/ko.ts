@@ -51,4 +51,9 @@ export default {
   showSubtasks: "하위 작업 {{count}}개 표시",
   hideSubtasks: "하위 작업 숨기기",
   resizeTitle: "제목 열 너비 조정(더블클릭하면 원래대로)",
+  suggestions: {
+    label: "작업",
+    empty: "일치하는 작업이 없습니다",
+    searching: "검색 중…",
+  },
 } satisfies LocaleTranslation<typeof taskJa, "ko">;

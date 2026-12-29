@@ -40,6 +40,9 @@ const fixtures: Record<string, string> = {
   "task references": "See #12, PF-3 and (WEB2-40); タスク#5を参照。",
   "task reference starting a line": "#12 needs a review\n\nPF-3",
   "task references in a list and emphasis": "- #1 first\n- **PF-2** second",
+  // What a suggestion writes (a reference or a mention, then a space) stays as written.
+  "suggested references and mentions": "Thanks @Mia Chen, see #12 and WEB-7.\n\n@佐藤 美咲 さん、#3 を確認",
+  "a suggestion's trailing space": "See #12 ",
 };
 
 /**

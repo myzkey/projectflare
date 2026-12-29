@@ -51,4 +51,9 @@ export default {
   showSubtasks: "แสดงงานย่อย {{count}} งาน",
   hideSubtasks: "ซ่อนงานย่อย",
   resizeTitle: "ปรับความกว้างคอลัมน์ชื่อเรื่อง (ดับเบิลคลิกเพื่อรีเซ็ต)",
+  suggestions: {
+    label: "งาน",
+    empty: "ไม่มีงานที่ตรงกัน",
+    searching: "กำลังค้นหา…",
+  },
 } satisfies LocaleTranslation<typeof taskJa, "th">;

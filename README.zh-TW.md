@@ -43,7 +43,7 @@ ProjectFlare 並不打算一次取代 Jira、Linear、Notion、Redmine 或 OpenP
 
 - 具備頁面樹、大綱、修訂紀錄、重新載入後仍保留的草稿以及衝突保護的 Markdown Wiki（參見 [Wiki 編輯](./docs/editor-lossless.md)）
 - 用於任務描述、留言與 Wiki 頁面、以 Markdown 儲存的 rich editor
-- 像 GitHub 一樣在 Markdown 中參照任務：`#12`（同一專案的任務）與 `PF-12`（你能看到的任何專案的任務）會成為以任務鍵命名的連結，滑鼠停留時顯示標題與狀態
+- 像 GitHub 一樣在 Markdown 中參照任務：`#12`（同一專案的任務）與 `PF-12`（你能看到的任何專案的任務）會成為以任務鍵命名的連結，滑鼠停留時顯示標題與狀態；撰寫時輸入 `#`、`PF-` 或（在新留言中）`@`，會提示可插入的任務與成員
 - 可上傳圖片與輕量影片到任務與 Wiki 頁面，也支援貼上或拖放
 
 **成員與存取**

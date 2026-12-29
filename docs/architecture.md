@@ -427,11 +427,14 @@ migrations/0010_task_keys.sql                # projects.key, projects.last_task_
 ### Task references
 
 ```txt
-packages/core/src/domain/task-reference.ts               # findTaskReferences, parseTaskKeyList (pure)
+packages/core/src/domain/task-reference.ts               # findTaskReferences, typedTaskReference, parseTaskKeyList
 packages/core/src/application/usecases/manage-tasks.ts   # findTasksByKeysUseCase
 packages/ui/src/markdown-view/text-references.ts         # the remark plugin (hand-written mdast traversal)
 packages/ui/src/markdown-view/reference-link.tsx         # ReferenceLink
+packages/ui/src/markdown-editor/editor-suggestions.tsx   # SuggestionPlugin: lists offered while writing
 apps/web/src/entities/task/ui/task-markdown.tsx          # TaskMarkdown, api/referenced-task-queries.ts
+apps/web/src/entities/task/ui/use-task-suggestions.ts    # useTaskSuggestions, model/task-suggestions.ts
+apps/web/src/entities/member/ui/use-mention-suggestions.tsx # useMentionSuggestions
 ```
 
 - Markdown of a project (task descriptions, comments, wiki pages and the wiki editor's preview) names tasks as GitHub
@@ -455,11 +458,33 @@ apps/web/src/entities/task/ui/task-markdown.tsx          # TaskMarkdown, api/ref
   task (a key that names no task and one they cannot see are both left out); `400 invalid_task_keys` (`field:
   "keys"`) for anything that is not a list of task keys or more than 50 of them. It is not in `/api/cli` or MCP.
 - The editor keeps references as typed (`test/markdown-lossless.test.ts`); only the rendered view links them.
+- Suggestions while writing: the Markdown editor takes `suggestions` (`EditorSuggestionSource`: `match` the text
+  before the caret, hear the query, give `items` with the text each writes), drawn by Lexical's
+  `LexicalTypeaheadMenuPlugin` with a menu of packages/ui (a listbox the editor points at with
+  `aria-activedescendant`); it knows nothing of tasks or people. ↑ ↓ move, Enter, Tab or a click choose, Escape
+  closes and leaves the text (and goes no further, so it does not also close a comment being edited), ⌘ Enter is left
+  to the form; nothing is offered in code. While an input method composes the list neither opens nor closes, and the
+  Enter (or Tab) that commits the composition, sent while composing or just after (`isComposing`, key code 229),
+  chooses nothing. The chosen text replaces the query found again at the caret, so an Enter typed before the menu
+  caught up with the last key still replaces the whole query.
+- Tasks (`useTaskSuggestions`, in the task description, comments new and edited, and wiki pages): where a reference
+  is being written is core's `typedTaskReference`, built on the same pattern as `findTaskReferences` (`#`, `#12`,
+  `#login`, `WEB-`, `WEB-12`, `WEB-ログイン`; not `abc#`, `x/#`; a key of no project the reader can see offers
+  nothing). Digits are the start of a number (lowest first), other text part of the title in any case or script
+  (titles starting with it first), nothing the newest; at most 8, each with its key, title and status. The text's own
+  project's tasks come from its task list in the cache, with no request; another project's (after `WEB-`), and the
+  own project's when its list is not read (a wiki page), from the tasks the reader can see across projects
+  (`GET /api/workspaces/:id/tasks?assignee=any&status=all&limit=1000`, the command palette's read, under
+  `workspaceTasksKey`, so the two share it), asked for once the query has stood for 200 ms and not at all if it is
+  left first; further typing filters it. There is no text search route for the browser (MCP's `search_tasks` is
+  per project and by title or description, not by number), so none was added; an organization with more than 1000
+  tasks gets suggestions from the first 1000 of that read. Choosing writes `#12` for the own project's task and
+  `WEB-12` for another's, then a space.
 
 ## Inbox And Mentions
 
 ```txt
-packages/core/src/domain/inbox.ts                          # findMentions, commentRecipients (pure)
+packages/core/src/domain/inbox.ts                          # findMentions, mentionText, typedMention, commentRecipients
 packages/core/src/application/usecases/manage-inbox.ts     # notify on assignment and comments; list, mark read
 packages/core/src/ports/inbox.ts                           # InboxRepository
 packages/cloudflare/src/infrastructure/database/repositories/inbox-repository.ts
@@ -477,6 +502,12 @@ apps/web/src/entities/inbox, widgets/mentions-panel, pages/inbox
   `@` (`@mia`), case ignored. The `@` must not follow a Latin letter, digit or `_.+-` (so `a@b.com` is no mention),
   and the name must not run on into a Latin letter, digit or `_`; the longest matching name wins. Only people who
   can see the task's project can be mentioned.
+- Writing a new comment, `@` offers those people (`useMentionSuggestions`: the project's members list, which is the
+  same audience, less the writer), matched on name or email before the `@`; choosing writes `mentionText` (`@` and
+  the name, or the email's local part for someone without one) and a space, which `findMentions` reads as that
+  person. Where a mention is being written is core's `typedMention`, on the same rule for what may precede the `@`.
+  Only a new comment notifies, so only the new-comment box offers people: not an edited comment, a task description
+  or a wiki page.
 - The task flows (`createTaskFlowUseCase`, `updateTaskFlowUseCase`, `createTaskCommentFlowUseCase`) notify after
   the change is saved, for the REST API and MCP alike; a failed notification is logged, not reported as a failed
   change.

@@ -31,4 +31,8 @@ export default {
     invitation_email_mismatch: "Zaloguj się adresem e-mail, na który wysłano zaproszenie.",
     invitation_not_found: "Nie znaleziono zaproszenia lub wygasło.",
   },
+  mention: {
+    label: "Osoby",
+    empty: "Brak pasujących osób",
+  },
 } satisfies LocaleTranslation<typeof memberJa, "pl">;

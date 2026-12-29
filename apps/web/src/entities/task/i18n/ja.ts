@@ -48,4 +48,9 @@ export const taskJa = {
   showSubtasks: "子タスク {{count}} 件を表示",
   hideSubtasks: "子タスクを隠す",
   resizeTitle: "件名の幅を変更（ダブルクリックで元に戻す）",
+  suggestions: {
+    label: "タスク",
+    empty: "一致するタスクはありません",
+    searching: "検索中…",
+  },
 } as const;

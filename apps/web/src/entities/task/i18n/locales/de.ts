@@ -52,4 +52,9 @@ export default {
   showSubtasks_one: "{{count}} Unteraufgabe anzeigen",
   hideSubtasks: "Unteraufgaben ausblenden",
   resizeTitle: "Breite der Titelspalte ändern (Doppelklick zum Zurücksetzen)",
+  suggestions: {
+    label: "Aufgaben",
+    empty: "Keine passenden Aufgaben",
+    searching: "Suche läuft…",
+  },
 } satisfies LocaleTranslation<typeof taskJa, "de">;

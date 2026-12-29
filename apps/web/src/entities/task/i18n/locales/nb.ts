@@ -52,4 +52,9 @@ export default {
   showSubtasks_one: "Vis {{count}} deloppgave",
   hideSubtasks: "Skjul deloppgaver",
   resizeTitle: "Endre bredden på tittelkolonnen (dobbeltklikk for å tilbakestille)",
+  suggestions: {
+    label: "Oppgaver",
+    empty: "Ingen samsvarende oppgaver",
+    searching: "Søker …",
+  },
 } satisfies LocaleTranslation<typeof taskJa, "nb">;

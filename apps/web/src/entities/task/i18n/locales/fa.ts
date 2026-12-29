@@ -52,4 +52,9 @@ export default {
   showSubtasks_one: "نمایش {{count}} زیروظیفه",
   hideSubtasks: "پنهان کردن زیروظیفه‌ها",
   resizeTitle: "تغییر عرض ستون عنوان (برای بازنشانی دوبار کلیک کنید)",
+  suggestions: {
+    label: "کارها",
+    empty: "کار مطابقی پیدا نشد",
+    searching: "در حال جستجو…",
+  },
 } satisfies LocaleTranslation<typeof taskJa, "fa">;

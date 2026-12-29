@@ -31,4 +31,8 @@ export default {
     invitation_email_mismatch: "초대받은 이메일 주소로 로그인하세요.",
     invitation_not_found: "초대를 찾을 수 없거나 만료되었습니다.",
   },
+  mention: {
+    label: "사용자",
+    empty: "일치하는 사용자가 없습니다",
+  },
 } satisfies LocaleTranslation<typeof memberJa, "ko">;

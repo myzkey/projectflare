@@ -31,4 +31,8 @@ export default {
     invitation_email_mismatch: "سجّل الدخول بعنوان البريد الإلكتروني الذي تمت دعوته.",
     invitation_not_found: "لم يتم العثور على الدعوة أو انتهت صلاحيتها.",
   },
+  mention: {
+    label: "الأشخاص",
+    empty: "لا يوجد أشخاص مطابقون",
+  },
 } satisfies LocaleTranslation<typeof memberJa, "ar">;

@@ -30,6 +30,7 @@ import {
   useSaveTask,
   useStatusLabel,
   useTasks,
+  useTaskSuggestions,
 } from "@/entities/task";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatTime } from "@/shared/lib";
@@ -54,6 +55,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const { tasks, isPending: tasksPending } = useTasks(props.projectId);
   const statusLabel = useStatusLabel();
   const saveTask = useSaveTask(props.projectId);
+  const taskSuggestions = useTaskSuggestions(props.projectId);
   const source = useTaskFormSource(props, t("copySuffix"));
   const { statuses, task, templates, template } = source;
   const form = useTaskFormState(task, source.initial, source.descriptionPending);
@@ -227,6 +229,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
               placeholder={taskT("field.description")}
               ariaLabel={taskT("field.description")}
               size="md"
+              suggestions={[taskSuggestions]}
               onMarkdownChange={(markdown) => {
                 form.typeDescription(markdown);
                 draft.changed();

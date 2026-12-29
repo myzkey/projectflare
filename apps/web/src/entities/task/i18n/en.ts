@@ -52,4 +52,9 @@ export const taskEn = {
   showSubtasks_one: "Show {{count}} subtask",
   resizeTitle: "Resize the title column (double-click to reset)",
   hideSubtasks: "Hide subtasks",
+  suggestions: {
+    label: "Tasks",
+    empty: "No matching tasks",
+    searching: "Searching…",
+  },
 } as const satisfies TranslationOf<typeof taskJa>;

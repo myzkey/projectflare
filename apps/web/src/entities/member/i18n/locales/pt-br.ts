@@ -31,4 +31,8 @@ export default {
     invitation_email_mismatch: "Entre com o endereço de e-mail que foi convidado.",
     invitation_not_found: "O convite não foi encontrado ou expirou.",
   },
+  mention: {
+    label: "Pessoas",
+    empty: "Nenhuma pessoa correspondente",
+  },
 } satisfies LocaleTranslation<typeof memberJa, "pt-BR">;

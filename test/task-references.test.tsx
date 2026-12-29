@@ -9,6 +9,7 @@ import {
   maxTaskKeyLookup,
   parseTaskKeyList,
   referencedTaskKey,
+  typedTaskReference,
 } from "../packages/core/src/domain/task-reference";
 import { ApplicationError } from "../packages/core/src/domain/errors";
 import { MarkdownView } from "../packages/ui/src/markdown-view/markdown-view";
@@ -68,6 +69,37 @@ describe("findTaskReferences", () => {
     expect(referencedTaskKey(hash!, "PF")).toBe("PF-12");
     expect(referencedTaskKey(hash!, null)).toBeNull();
     expect(referencedTaskKey(key!, "PF")).toBe("WEB-3");
+  });
+});
+
+describe("typedTaskReference", () => {
+  it("reads the reference being written before the caret: # or a key, and what follows it", () => {
+    expect(typedTaskReference("See #")).toEqual({ index: 4, text: "#", projectKey: null, query: "" });
+    expect(typedTaskReference("See #12")).toEqual({ index: 4, text: "#12", projectKey: null, query: "12" });
+    expect(typedTaskReference("#ログイン")).toEqual({
+      index: 0,
+      text: "#ログイン",
+      projectKey: null,
+      query: "ログイン",
+    });
+    expect(typedTaskReference("(WEB-")).toEqual({ index: 1, text: "WEB-", projectKey: "WEB", query: "" });
+    expect(typedTaskReference("タスクPF-3")).toEqual({ index: 3, text: "PF-3", projectKey: "PF", query: "3" });
+  });
+
+  it("stands where findTaskReferences takes a reference, and ends at white space", () => {
+    for (const text of ["abc#", "x/#1", "&#", "##", "a@b#", "file.#", "xWEB-", "web-", "A-", "#12 ", "#a b"]) {
+      expect(typedTaskReference(text), text).toBeNull();
+    }
+    // Whatever it suggests is then a reference where it was written.
+    for (const before of ["", "See ", "(", "タスク", "「"]) {
+      expect(typedTaskReference(`${before}#`)).not.toBeNull();
+      expect(findTaskReferences(`${before}#12 `).map((reference) => reference.index)).toEqual([before.length]);
+    }
+  });
+
+  it("takes at most 50 characters after # or the key", () => {
+    expect(typedTaskReference(`#${"a".repeat(50)}`)?.query).toHaveLength(50);
+    expect(typedTaskReference(`#${"a".repeat(51)}`)).toBeNull();
   });
 });
 

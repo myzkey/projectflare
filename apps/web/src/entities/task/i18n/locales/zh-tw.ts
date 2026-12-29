@@ -51,4 +51,9 @@ export default {
   showSubtasks: "顯示 {{count}} 個子任務",
   hideSubtasks: "隱藏子任務",
   resizeTitle: "調整標題欄寬度（按兩下可還原）",
+  suggestions: {
+    label: "任務",
+    empty: "沒有符合的任務",
+    searching: "搜尋中…",
+  },
 } satisfies LocaleTranslation<typeof taskJa, "zh-TW">;

@@ -37,6 +37,34 @@ export type InboxNotification = {
 /** Someone who can be mentioned: a person who can see the project. */
 export type MentionCandidate = { userId: string; name: string | null; email: string };
 
+/** What may not come right before a mention's "@": the end of an email's local part ("a@b.com" is no mention). */
+const beforeMention = /[A-Za-z0-9_.+-]/;
+
+/** The names a person is mentioned by: their name as shown in the app, and the part of their email before the "@". */
+function mentionHandles(person: MentionCandidate): string[] {
+  return [person.name?.trim(), person.email.split("@")[0]].filter((handle): handle is string => Boolean(handle));
+}
+
+/**
+ * The text that mentions a person, as findMentions reads it: "@" and their name ("@Mia Chen"), or the part of their
+ * email before the "@" when they have no name. Followed by a space or punctuation when written into a text.
+ */
+export function mentionText(person: MentionCandidate): string {
+  return `@${mentionHandles(person)[0] ?? ""}`;
+}
+
+/**
+ * A mention being written at the end of `text` (the text before the caret), where findMentions takes one: "@" and
+ * what follows it up to the caret (`query`: no white space or "@", at most 50 characters). For suggestions while
+ * writing a comment.
+ */
+export function typedMention(text: string): { index: number; query: string } | null {
+  const match = /@([^\s@]{0,50})$/.exec(text);
+  if (!match) return null;
+  if (match.index > 0 && beforeMention.test(text[match.index - 1] as string)) return null;
+  return { index: match.index, query: match[1] ?? "" };
+}
+
 /**
  * The people a text mentions, in the order first mentioned.
  *
@@ -48,15 +76,13 @@ export type MentionCandidate = { userId: string; name: string | null; email: str
 export function findMentions(text: string, people: readonly MentionCandidate[]): string[] {
   const handles = people
     .flatMap((person) =>
-      [person.name?.trim(), person.email.split("@")[0]]
-        .filter((handle): handle is string => Boolean(handle))
-        .map((handle) => ({ handle: handle.toLowerCase(), userId: person.userId })),
+      mentionHandles(person).map((handle) => ({ handle: handle.toLowerCase(), userId: person.userId })),
     )
     .sort((a, b) => b.handle.length - a.handle.length);
   const lower = text.toLowerCase();
   const found: string[] = [];
   for (let at = lower.indexOf("@"); at !== -1; at = lower.indexOf("@", at + 1)) {
-    if (at > 0 && /[A-Za-z0-9_.+-]/.test(lower[at - 1] as string)) continue;
+    if (at > 0 && beforeMention.test(lower[at - 1] as string)) continue;
     const rest = lower.slice(at + 1);
     const match = handles.find(
       ({ handle }) => rest.startsWith(handle) && !/^[A-Za-z0-9_]/.test(rest.slice(handle.length)),

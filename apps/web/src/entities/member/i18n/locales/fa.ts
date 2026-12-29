@@ -31,4 +31,8 @@ export default {
     invitation_email_mismatch: "با نشانی ایمیلی که دعوت شده است وارد شوید.",
     invitation_not_found: "دعوت پیدا نشد یا منقضی شده است.",
   },
+  mention: {
+    label: "افراد",
+    empty: "فرد مطابقی پیدا نشد",
+  },
 } satisfies LocaleTranslation<typeof memberJa, "fa">;

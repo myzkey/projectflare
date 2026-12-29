@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 
+// First, so the editor loads with what it needs of the DOM (see the file).
+import "./support/editor-dom";
 import { composeStories, setProjectAnnotations } from "@storybook/react-vite";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";

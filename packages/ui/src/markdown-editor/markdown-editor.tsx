@@ -34,6 +34,7 @@ import {
   editorShellClass,
 } from "./editor-styles";
 import { documentEditorTheme, editorTheme } from "./editor-theme";
+import { type EditorSuggestionSource, SuggestionPlugin } from "./editor-suggestions";
 import { EditorToolbar, type MarkdownToolbarLabels } from "./editor-toolbar";
 import { INSERT_MARKDOWN_EVENT } from "./insert-markdown-snippet";
 import { $createRawMarkdownNode, markdownTransformers, RawMarkdownNode } from "./raw-markdown-node";
@@ -80,6 +81,8 @@ export type MarkdownEditorProps = {
   toolbar?: "always" | "focus";
   /** Called with the Markdown after each change (for drafts); the form still submits the hidden input. */
   onMarkdownChange?: (markdown: string) => void;
+  /** Lists offered while writing (e.g. tasks after `#`, people after `@`); what is chosen is written as text. */
+  suggestions?: readonly EditorSuggestionSource[];
 };
 
 function MarkdownEditor(props: MarkdownEditorProps) {
@@ -174,6 +177,11 @@ function MarkdownEditor(props: MarkdownEditorProps) {
         <MarkdownSnippetPlugin name={props.name} onMarkdownChange={setMarkdown} />
         <MediaPastePlugin onUploadFiles={props.onUploadFiles} onMarkdownChange={setMarkdown} />
         <FormResetPlugin markdown={initialMarkdown} onReset={setMarkdown} />
+        {props.suggestions?.map((source, index) => (
+          // By place: a form offers the same kinds in the same order.
+          // oxlint-disable-next-line react/no-array-index-key
+          <SuggestionPlugin key={index} source={source} />
+        ))}
       </LexicalComposer>
     </div>
   );

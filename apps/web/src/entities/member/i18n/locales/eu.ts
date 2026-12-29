@@ -31,4 +31,8 @@ export default {
     invitation_email_mismatch: "Hasi saioa gonbidatutako helbide elektronikoarekin.",
     invitation_not_found: "Ez da gonbidapena aurkitu, edo iraungita dago.",
   },
+  mention: {
+    label: "Pertsonak",
+    empty: "Ez dago bat datorren pertsonarik",
+  },
 } satisfies LocaleTranslation<typeof memberJa, "eu">;

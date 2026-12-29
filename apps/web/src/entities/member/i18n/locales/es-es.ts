@@ -31,4 +31,8 @@ export default {
     invitation_email_mismatch: "Inicia sesión con el correo que ha recibido la invitación.",
     invitation_not_found: "No se ha encontrado la invitación o ha caducado.",
   },
+  mention: {
+    label: "Personas",
+    empty: "No hay personas que coincidan",
+  },
 } satisfies LocaleTranslation<typeof memberJa, "es-ES">;
