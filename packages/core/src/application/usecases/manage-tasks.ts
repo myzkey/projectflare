@@ -41,6 +41,7 @@ import {
   defaultTaskStatuses,
   normalizePriority,
   normalizeTags,
+  progressAfterStatusChange,
   type Task,
   type TaskStatus,
   type TaskStatusDefinition,
@@ -621,12 +622,8 @@ async function planTaskUpdate(
 
   // An update without a status keeps the task's status (normalizeStatus would pick the first status).
   const status = input.status ? (normalizeStatus(input.status, statuses) ?? existing.status) : existing.status;
-  // Moving a task into a done status completes it (progress 100), and moving it out of one reopens it (progress
-  // back to 0 if it was 100), unless the update sets the progress itself.
   const isDoneStatus = (id: string) => Boolean(statuses.find((candidate) => candidate.id === id)?.isDone);
-  const becameDone = status !== existing.status && isDoneStatus(status);
-  const reopened = status !== existing.status && isDoneStatus(existing.status) && !isDoneStatus(status);
-  const progress = input.progress ?? (becameDone ? 100 : reopened && existing.progress === 100 ? 0 : existing.progress);
+  const progress = input.progress ?? progressAfterStatusChange(existing, status, statuses) ?? existing.progress;
 
   const next: TaskUpdatePatch = {
     title: input.title?.trim() || existing.title,

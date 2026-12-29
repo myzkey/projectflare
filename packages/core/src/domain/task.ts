@@ -31,6 +31,23 @@ export function isOpenTaskIn(task: { status: TaskStatus }, statuses: readonly (T
 }
 
 /**
+ * The progress a status change gives a task, or null when it leaves the progress as it is: moving into a done status
+ * completes the task (100), and moving out of one reopens it (a progress of 100 goes back to 0). An update that sets
+ * the progress itself keeps its own.
+ */
+export function progressAfterStatusChange(
+  task: { status: TaskStatus; progress: number },
+  nextStatus: TaskStatus,
+  statuses: readonly { id: string; isDone: boolean }[],
+): number | null {
+  if (nextStatus === task.status) return null;
+  const isDone = (id: string) => Boolean(statuses.find((status) => status.id === id)?.isDone);
+  if (isDone(nextStatus)) return 100;
+  if (isDone(task.status) && task.progress === 100) return 0;
+  return null;
+}
+
+/**
  * A task as the domain sees it: plain values, real booleans and dates as CalendarDate, independent of how a database
  * stores it (the repositories map their rows to it) or how HTTP and MCP show it (a presenter gives today's JSON).
  *
