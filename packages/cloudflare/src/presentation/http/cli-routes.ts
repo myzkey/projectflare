@@ -61,7 +61,7 @@ export async function handleCliRequest(
   // The checks in the order of every way in (docs/security.md "Order of the Checks"). Another site's change first,
   // before anything is counted or looked up.
   refuseCrossSite(request);
-  // Tokens are kept in the database: the demo (no database) has none (503). Rate limited before the token is looked up.
+  // Tokens are kept in the database (503 without one). Rate limited before the token is looked up.
   const authenticated = await authenticateTokenRequest(request, env, "CLI");
   if ("refused" in authenticated) {
     // The same answer whatever check failed (unknown, expired, revoked, its user gone).

@@ -81,7 +81,7 @@ Until this version, creating a task read `assigneeUserId` in camelCase only and 
 - Rate limit: per calling address (as `/mcp`), before the token is looked up, so guessing tokens is limited too.
 - While the instance is read-only, `GET` works and every change is `503 instance_read_only`, not audited ([limits.md](limits.md#read-only)).
 - In managed mode `/api/cli/` answers like `/mcp`: nothing until the instance is provisioned, then API tokens only (the sign-in token of the identity provider is not one).
-- Without a database (the demo) there are no tokens: `503 database_required`.
+- Without a database there are no tokens: `503 database_required`.
 
 ## Audit
 

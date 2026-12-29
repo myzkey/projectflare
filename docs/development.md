@@ -26,6 +26,9 @@ pnpm db:seed:local
 pnpm dev
 ```
 
+The Worker always needs its database: without one (no `DB` binding), every request but `/api/health` answers
+`503 database_required`.
+
 ### Demo Data
 
 `pnpm db:seed:local` loads an organization with people in every role, three projects (tasks around today's date, subtasks, dependencies, comments, wiki pages, notifications) and pending invitations. It only adds what is missing, so running it again never overwrites your edits. To start over from an empty database:

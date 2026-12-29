@@ -16,7 +16,7 @@ const outboxMessage = (id: string): OutboxQueueMessage => ({ type: "outbox.dispa
 
 /**
  * Sends the work of a saved change on. Never throws: the change is saved, and a row that could not be sent or done
- * is kept for the cron (`markAttemptFailed`). No id: nothing was recorded (no events, or the demo).
+ * is kept for the cron (`markAttemptFailed`). No id: nothing was recorded (no events).
  */
 export async function dispatchOutboxUseCase(id: string | null, ports: OutboxDispatchPorts): Promise<void> {
   if (!id) return;

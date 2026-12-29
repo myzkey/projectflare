@@ -5,7 +5,7 @@ export type InstanceSettingsRepository = {
   read(): Promise<InstanceSettings>;
   /** The settings as stored, never a kept copy: what a change starts from. */
   readFresh(): Promise<InstanceSettings>;
-  /** Stores the whole settings (503 `database_required` where nothing can be stored). */
+  /** Stores the whole settings. */
   save(settings: InstanceSettings): Promise<void>;
 };
 

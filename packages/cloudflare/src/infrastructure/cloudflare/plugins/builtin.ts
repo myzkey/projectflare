@@ -50,7 +50,6 @@ export function createPluginRuntime(env: Env): PluginRuntime {
     },
 
     async dispatchHook(descriptor, plugin, event) {
-      // The demo (no database) has the composition root's runtime, which records no hook events.
       const { db } = database(env);
 
       await db

@@ -142,7 +142,7 @@ export function usesPostgres(env: Env) {
   return env.DATABASE_DRIVER === "postgres";
 }
 
-/** Whether a database is configured (otherwise the app shows demo data). */
+/** Whether a database is configured (otherwise a request that needs one is refused: adapters.ts requireDatabase). */
 export function hasDatabase(env: Env): boolean {
   if (env.SQL) return true;
   return usesPostgres(env) ? Boolean(env.HYPERDRIVE) : Boolean(env.DB);

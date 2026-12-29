@@ -36,12 +36,12 @@ export const taskKeys = {
   dependencies: (projectId: string | null) => projectQueryKey(projectId, projectSegment.dependencies),
 };
 
-/** A task as the answer to a change gives it: the whole task, or (the demo saves nothing) only what changed. */
+/** A task as the answer to a change gives it: the whole task, or (an unexpected answer) only part of it. */
 export type SavedTask = Partial<Task> & { id: string };
 
 /**
- * Whether an answer is a whole task (as the API gives it), not only the change echoed back (the demo saves nothing
- * and answers with what changed): only a whole one can stand in the lists.
+ * Whether an answer is a whole task (as the API gives it), not only part of one: only a whole one can stand in the
+ * lists.
  */
 function isWholeTask(saved: SavedTask): saved is Task {
   return (

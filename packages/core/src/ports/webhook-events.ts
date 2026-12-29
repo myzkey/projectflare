@@ -11,7 +11,7 @@ import type { GitHubQueueMessage } from "./queue";
 /**
  * Where webhook events (GitHub, generic endpoints) are kept. Persistence only: which status follows which, and when,
  * is the domain's (`WebhookEventTransition`, domain/webhook.ts); the repository applies each change as one atomic
- * write. Times are the use case's (its clock), never the database's. Without storage (the demo) nothing is kept: `insertOnce` gives no event, `find` none, `transition` false.
+ * write. Times are the use case's (its clock), never the database's.
  */
 export type WebhookEventRepository = {
   find(id: string): Promise<WebhookEvent | null>;

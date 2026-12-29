@@ -1,7 +1,7 @@
 /**
  * The flows that change tasks for every way in (REST, MCP, webhooks, automations): save the change with its
- * history, then ask for the work that follows it. Reading a request's body (camelCase or snake_case, demo data)
- * is the caller's; who may make the change is checked before these run.
+ * history, then ask for the work that follows it. Reading a request's body (camelCase or snake_case) is the
+ * caller's; who may make the change is checked before these run.
  */
 import { type ChangeContext, defaultChangeContext } from "../../domain/task-history";
 import type { Task } from "../../domain/task";

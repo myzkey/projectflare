@@ -42,7 +42,7 @@ export async function handleMcpRequest(request: Request, env: Env): Promise<Resp
   }
   let authenticated: Awaited<ReturnType<typeof authenticateTokenRequest>>;
   try {
-    // Tokens are kept in the database: the demo (no database) has none, so no MCP. Rate limited before the token.
+    // Tokens are kept in the database (503 without one). Rate limited before the token.
     authenticated = await authenticateTokenRequest(request, env, "MCP");
   } catch (error) {
     if (!(error instanceof ApplicationError)) throw error;
