@@ -22,7 +22,7 @@
     "db:migrate": "wrangler d1 migrations apply projectflare --remote",
     "db:seed": "node scripts/seed/run.ts",
     "prepare": "husky",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p packages/cli/tsconfig.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p packages/cli/tsconfig.json",
     "lint": "oxlint && oxfmt --check",
     "format": "oxfmt",
     "lint:fix": "oxlint --fix && oxfmt",
