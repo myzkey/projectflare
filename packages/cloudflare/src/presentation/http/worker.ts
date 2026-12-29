@@ -43,8 +43,6 @@ import {
 import {
   listGitHubEventsUseCase,
   listWebhookEventsUseCase,
-  purgeWebhookEventsUseCase,
-  resendUnsentGitHubEventsUseCase,
   retryWebhookEventUseCase,
 } from "@projectflare/core/application/usecases/webhook-events";
 import { attachmentEtag, attachmentHeaders, type AttachmentOwnerType } from "@projectflare/core/domain/attachment";
@@ -52,8 +50,8 @@ import { ApplicationError } from "@projectflare/core/domain/errors";
 import { taskCursorHeader } from "@projectflare/core/domain/task-changes";
 import { presentTaskStatus, presentTaskStatuses } from "../task-presenter";
 import { constraintError } from "../../infrastructure/database/constraint-errors";
-import { type InstanceOperation, readOnlyQueueAction } from "@projectflare/core/domain/instance";
-import { instanceWritableUseCase, runInstanceCommand } from "@projectflare/core/application/usecases/manage-instance";
+import type { InstanceOperation } from "@projectflare/core/domain/instance";
+import { runInstanceCommand } from "@projectflare/core/application/usecases/manage-instance";
 import { presentProject, type ProjectJson } from "../project-presenter";
 import { presentAttachment, presentAttachments } from "../attachment-presenter";
 import { presentUserWorkspaces, presentWorkspace } from "../workspace-presenter";
@@ -70,14 +68,6 @@ import {
   presentNotificationChannels,
   presentNotifications,
 } from "../notification-presenter";
-import { WebhookEventBusyError } from "@projectflare/core/domain/webhook";
-import {
-  deleteOldAutomationBudgets,
-  evaluateQueuedAutomations,
-  resumeStalledAutomations,
-  runOverdueAutomations,
-} from "../automation/automation-runner";
-import { runDueRecurrences, runRecurrence } from "../automation/recurrence-runner";
 import { recurrenceRoutes } from "./recurrence-routes";
 import { importRoutes } from "./import-routes";
 import { backupRoute, isBackupPath } from "./backup-routes";
@@ -93,7 +83,6 @@ import {
   createPluginPorts,
   createProjectReadPorts,
   createProjectUseCasePorts,
-  createQueueFailureRepository,
   createTaskUseCasePorts,
   createUserUseCasePorts,
   createWebhookEndpointReadPorts,
@@ -102,8 +91,6 @@ import {
   instanceStatePorts,
   refuseDemoOnDeployedWorker,
 } from "../../infrastructure/adapters";
-import { processOutbox, redeliverOutbox } from "../automation/task-flow";
-import { systemClock } from "../../infrastructure/clock";
 import { type Env, isDevelopmentMode, isManagedMode, type QueuedMessage } from "../../infrastructure/cloudflare/env";
 import { type AccessUser, getOrCreateAccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import {
@@ -185,12 +172,9 @@ import { withAudit } from "./route-audit";
 import { bodyCutOff, maxBodyBytes, withLimitedBody } from "./request-limits";
 import { withDatabase } from "../../infrastructure/database/database";
 import { readJsonObject, readOptionalJsonObject } from "./request-body";
-import {
-  gitHubDeliveryPorts,
-  handleGenericWebhook,
-  handleGitHubWebhook,
-  processGitHubQueueMessage,
-} from "./webhook-intake";
+import { gitHubDeliveryPorts, handleGenericWebhook, handleGitHubWebhook } from "./webhook-intake";
+import { handleQueue } from "./queue-consumer";
+import { runScheduledWork } from "./scheduled-work";
 
 export default {
   /** Each entry point gets its own database connection (for Postgres), closed when it is done. */
@@ -202,32 +186,9 @@ export default {
     return withDatabase(env, (scoped) => handleQueue(batch, scoped));
   },
 
-  /**
-   * Cron (wrangler.toml [triggers], hourly): undelivered work and cleanup, the recurring tasks that are due, then
-   * automation runs whose worker stopped and rules on overdue tasks. Each step is bounded and its failure is only
-   * logged, so one step cannot stop the ones after it (docs/limits.md, "Scheduled work").
-   */
+  /** Cron (wrangler.toml [triggers], hourly): background work, each step bounded (scheduled-work.ts). */
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(
-      withDatabase(env, async (scoped) => {
-        // Read-only: no background work changes anything; it is all picked up again after (docs/limits.md).
-        if (!(await instanceWritableUseCase(instanceStatePorts(scoped)))) return;
-        // The work of task changes that could not be sent (or done, without a queue) when they were saved.
-        await redeliverOutbox(scoped).catch((error: unknown) => console.error(error));
-        await resendUnsentGitHubEventsUseCase(gitHubDeliveryPorts(scoped)).catch((error: unknown) =>
-          console.error(error),
-        );
-        // Webhook events: finished ones kept 30 days (a repeat within them is recognized), failed or stale ones 7.
-        await purgeWebhookEventsUseCase(systemClock.now(), {
-          webhookEvents: createWebhookEventRepository(scoped),
-        }).catch((error: unknown) => console.error(error));
-        await deleteOldAutomationBudgets(scoped).catch((error: unknown) => console.error(error));
-        // Before the automation steps, which may wait on webhooks when there is no queue to send them to.
-        await runDueRecurrences(scoped).catch((error: unknown) => console.error(error));
-        await resumeStalledAutomations(scoped).catch((error: unknown) => console.error(error));
-        await runOverdueAutomations(scoped).catch((error: unknown) => console.error(error));
-      }),
-    );
+    ctx.waitUntil(withDatabase(env, runScheduledWork));
   },
 };
 
@@ -636,120 +597,6 @@ export const apiHandlers = {
   ...importRoutes,
   ...instanceRoutes,
 } satisfies Record<ApiRoute, RouteHandler>;
-
-/**
- * Each message is handled on its own: one that fails is retried by itself (with a growing delay) and the others
- * are acknowledged. A message of a type this Worker does not know (sent by a newer one, during a rollout or before a
- * rollback) is not dropped: it waits longer between tries, so the newer version can take it once it runs everywhere,
- * and once its retries are used up it goes to the dead-letter queue, whose consumer records it (docs/updates.md).
- */
-async function handleQueue(batch: MessageBatch<QueuedMessage>, env: Env): Promise<void> {
-  const failures = createQueueFailureRepository(env);
-  if (isDeadLetterQueue(batch.queue)) {
-    for (const message of batch.messages) {
-      try {
-        await failures.recordDeadLetter(batch.queue, message, new Date().toISOString());
-        // The message itself is in queue_failures: it can hold a webhook's whole payload, which logs should not.
-        console.error(`dead letter ${message.id}: ${message.body?.type}`);
-        message.ack();
-      } catch (error) {
-        console.error(error);
-        message.retry();
-      }
-    }
-    return;
-  }
-  const writable = await instanceWritableUseCase(instanceStatePorts(env));
-  for (const message of batch.messages) {
-    if (!writable) {
-      // Work the database still holds is redone after read-only ends; the rest waits in the queue.
-      const action = readOnlyQueueAction(message.body?.type);
-      if (action.ack) message.ack();
-      else message.retry({ delaySeconds: action.retryDelaySeconds });
-      continue;
-    }
-    try {
-      await handleQueueMessage(env, message.body);
-      message.ack();
-    } catch (error) {
-      if (error instanceof WebhookEventBusyError) {
-        message.retry({ delaySeconds: Math.min(300, 15 * 2 ** message.attempts) });
-        continue;
-      }
-      const reason = error instanceof Error ? error.message : String(error);
-      console.error(`queue message ${message.id} failed: ${reason}`);
-      message.retry({
-        delaySeconds: error instanceof UnknownQueueMessage ? 900 : Math.min(300, 15 * 2 ** message.attempts),
-      });
-      // Kept with its error, to find what failed; recording it must not stop the batch.
-      await failures
-        .recordFailure(batch.queue, message, reason.slice(0, 1000), new Date().toISOString())
-        .catch((recordError: unknown) => console.error(recordError));
-    }
-  }
-}
-
-/** The dead-letter queue is the events queue's name with "-dlq" (wrangler.toml, scripts/cloudflare). */
-function isDeadLetterQueue(queue: string) {
-  return queue.endsWith("-dlq");
-}
-
-/** The fields each type needs, checked before it is handled: a message without them fails (and ends in the DLQ). */
-const requiredQueueFields: Record<QueuedMessage["type"], string[]> = {
-  "github.webhook": ["eventId", "eventName"],
-  "generic.task.created": ["projectId"],
-  "automation.overdue_scan": ["today"],
-  "automation.evaluate": ["projectId", "taskId"],
-  "outbox.dispatch": ["id"],
-  "recurrence.run": ["recurrenceId", "occurrenceDate"],
-};
-
-function checkQueueMessage(body: QueuedMessage) {
-  const message = body as unknown as Record<string, unknown>;
-  const fields = requiredQueueFields[body?.type];
-  if (!fields) return;
-  const missing = fields.filter((field) => typeof message[field] !== "string" || !message[field]);
-  if (body.type === "automation.evaluate" && typeof body.trigger?.kind !== "string") missing.push("trigger");
-  if (body.type === "automation.overdue_scan" && typeof body.after?.id !== "string") missing.push("after");
-  if (missing.length) throw new Error(`invalid ${body.type} message: missing ${missing.join(", ")}`);
-}
-
-/** A message from another version of the Worker (its type is not one this version handles). */
-class UnknownQueueMessage extends Error {
-  constructor(type: string) {
-    super(`unknown queue message type: ${type}`);
-  }
-}
-
-async function handleQueueMessage(env: Env, body: QueuedMessage): Promise<void> {
-  checkQueueMessage(body);
-  switch (body?.type) {
-    case "github.webhook":
-      return processGitHubQueueMessage(env, body);
-    case "outbox.dispatch":
-      return processOutbox(env, body.id);
-    case "generic.task.created":
-      // No longer sent (a webhook's task is notified as any new task): kept for one release, for messages
-      // still in the queue during the deploy.
-      return notifyProject(env, body.projectId, {
-        title: "Webhook task created",
-        body: `A ${body.source || "generic"} webhook created a task.`,
-        source: "generic_webhook",
-      });
-    case "automation.overdue_scan":
-      // No longer sent (one cron pass is bounded, and the next one goes on with what it left): kept for one
-      // release, for messages still in the queue during the deploy. The next pass reaches those tasks.
-      return;
-    case "automation.evaluate":
-      // Finished runs and actions are recorded, so a retry only runs what is left.
-      return evaluateQueuedAutomations(env, body);
-    case "recurrence.run":
-      // The occurrence's run is recorded first: a message handled twice makes one task.
-      return runRecurrence(env, body);
-    default:
-      throw new UnknownQueueMessage(String((body as { type?: unknown }).type));
-  }
-}
 
 /**
  * A change made in the app (or by a script with Cloudflare Access), or with an API token at /api/cli/: that one is
