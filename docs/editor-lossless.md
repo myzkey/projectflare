@@ -23,7 +23,7 @@ While you type, the edit is saved to IndexedDB (`projectflare-drafts`). When the
 | Different, same base revision         | "You have an unsaved draft" — restore or discard. |
 | Different, and the page changed since | Offered too; saving it shows the differences.     |
 
-Drafts are deleted once saved.
+Drafts are deleted once saved. The wiki page form and the task form keep their drafts through one hook, `useDraft` (`apps/web/src/shared/lib/use-draft.ts`): it saves 600 ms after the last change, writes the `localStorage` copy on `pagehide` and when the tab is hidden, and offers a found draft back; each form maps its own fields to a draft.
 
 ## Markdown Round Trips
 

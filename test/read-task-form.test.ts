@@ -7,6 +7,7 @@ import {
   newCategoryValue,
   readTaskForm,
 } from "../apps/web/src/features/edit-task/model/read-task-form";
+import { saveTaskForm } from "../apps/web/src/features/edit-task/model/save-task-form";
 import type { Task } from "../apps/web/src/shared/api";
 
 function form(fields: Record<string, string>) {
@@ -70,5 +71,52 @@ describe("an edit's conflicts with a change made meanwhile", () => {
   it("is none when both changed a field to the same value", () => {
     const current = initialTaskValues({ task: { ...task, title: "Write the docs", priority: "low" } });
     expect(conflictingTaskFields(changed, opened, current)).toEqual([]);
+  });
+});
+
+describe("readTaskForm", () => {
+  it("sends trimmed text, empty choices as null and the progress within 0 to 100", () => {
+    const values = readTaskForm(
+      form({
+        title: "  Ship ",
+        assigneeUserId: "",
+        startsOn: "",
+        dueOn: "2026-12-31",
+        tags: " a, b ",
+        progress: "150",
+      }),
+    );
+    expect(values).toMatchObject({
+      title: "Ship",
+      assigneeUserId: null,
+      startsOn: null,
+      dueOn: "2026-12-31",
+      tags: "a, b",
+      progress: 100,
+    });
+  });
+});
+
+describe("saveTaskForm", () => {
+  it("sends a new task whole", () => {
+    const sent = saveTaskForm(form({ title: "New", status: "todo" }), null, {
+      values: initialTaskValues({}),
+      version: undefined,
+    });
+    expect(sent.taskId).toBeNull();
+    expect(sent.values).toMatchObject({ title: "New", status: "todo" });
+    expect(sent.expectedVersion).toBeUndefined();
+  });
+
+  it("sends only an edit's changes, against the version the form opened", () => {
+    const edited = { ...task, version: 4 } as Task;
+    const opened = initialTaskValues({ task: edited });
+    const sent = saveTaskForm(form({ ...formOf(opened), title: "Write the docs" }), edited, {
+      values: opened,
+      version: 4,
+    });
+    expect(sent).toMatchObject({ taskId: "tsk_1", values: { title: "Write the docs" }, expectedVersion: 4 });
+    expect(sent.mergeable?.({ ...edited, priority: "urgent" } as Task)).toBe(true);
+    expect(sent.mergeable?.({ ...edited, title: "Docs, rewritten" } as Task)).toBe(false);
   });
 });

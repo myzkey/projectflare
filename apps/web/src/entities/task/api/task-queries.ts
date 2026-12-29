@@ -238,7 +238,7 @@ export function useUpdateTasks(projectId: string | null) {
 }
 
 /** What saving a task sends: a new task's fields, or an existing task's changed fields. */
-type SaveTaskVariables = {
+export type SaveTaskVariables = {
   taskId: string | null;
   values: Record<string, unknown>;
   /** The version the change was made against: a task changed since is not changed (409 task_version_conflict)… */

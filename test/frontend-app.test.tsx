@@ -353,6 +353,8 @@ describe("React app", () => {
       const patch = vi
         .mocked(fetch)
         .mock.calls.find(([url, init]) => String(url).endsWith("/api/tasks/tsk_1") && init?.method === "PATCH");
+      // Only what the form changed is sent (the task here has no version to send against).
+      expect(Object.keys(JSON.parse(String(patch?.[1]?.body)))).toEqual(["title"]);
       expect(JSON.parse(String(patch?.[1]?.body))).toMatchObject({ title: "Design React shell v2" });
     });
     await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/tasks/tsk_1"));
@@ -1302,6 +1304,11 @@ describe("React app", () => {
 
     // The settings page loads on demand.
     await screen.findByText("acme/app", {}, { timeout: 5000 });
+    // The GitHub tab reads only what it shows, not the other tabs' lists.
+    const requested = (path: string) => vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes(path));
+    expect(requested("/api/projects/prj_1/github/events")).toBe(true);
+    expect(requested("/api/projects/prj_1/webhook-endpoints")).toBe(false);
+    expect(requested("/api/projects/prj_1/notification-channels")).toBe(false);
     fireEvent.click(await screen.findByRole("button", { name: "Unlink repository" }));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining("acme/app"));
     await waitFor(() =>
