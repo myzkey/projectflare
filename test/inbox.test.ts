@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { callApi, signIn } from "./support/api";
+import { seedMembers, seedProjects } from "./support/seed";
 
 describe.each(testDialects)("inbox on %s", (dialect) => {
   let env: Env;
@@ -18,20 +19,19 @@ describe.each(testDialects)("inbox on %s", (dialect) => {
     env = db.env;
     await signIn(env);
     // Dev and Mia are in Alpha; QA is in the organization but not in Alpha.
+    await seedProjects(db, { id: "prj_a", name: "Alpha", slug: "alpha", key: "AL" });
+    await seedMembers(
+      db,
+      { id: "usr_i_dev", email: "dev@example.com", name: "Dev", projects: { prj_a: "editor" } },
+      { id: "usr_i_mia", email: "mia@example.com", name: "Mia Chen", projects: { prj_a: "editor" } },
+      { id: "usr_i_qa", email: "qa@example.com", name: "品質 太郎" },
+    );
     await db.exec(`
-    INSERT INTO users (id, email, name) VALUES
-      ('usr_i_dev', 'dev@example.com', 'Dev'), ('usr_i_mia', 'mia@example.com', 'Mia Chen'),
-      ('usr_i_qa', 'qa@example.com', '品質 太郎');
-    INSERT INTO workspace_members (workspace_id, user_id, role) VALUES
-      ('ws_demo', 'usr_i_dev', 'member'), ('ws_demo', 'usr_i_mia', 'member'), ('ws_demo', 'usr_i_qa', 'member');
-    INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_a', 'ws_demo', 'Alpha', 'alpha', 'AL');
-    INSERT INTO project_members (project_id, user_id, role) VALUES
-      ('prj_a', 'usr_i_dev', 'editor'), ('prj_a', 'usr_i_mia', 'editor');
-    INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
       ('todo', 'prj_a', 'Todo', '#64748b', 1, 0, 0);
-    INSERT INTO tasks (id, project_id, title, status, assignee_user_id, number) VALUES
+      INSERT INTO tasks (id, project_id, title, status, assignee_user_id, number) VALUES
       ('tsk_i', 'prj_a', 'Hero copy', 'todo', 'usr_i_dev', 7);
-  `);
+    `);
   });
 
   it("notifies the person assigned by someone else, not someone assigning themselves", async () => {

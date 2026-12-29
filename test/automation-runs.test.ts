@@ -7,6 +7,7 @@ import {
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { createApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 describe.each(testDialects)("automation runs on %s", (dialect) => {
   let env: Env;
@@ -65,14 +66,14 @@ describe.each(testDialects)("automation runs on %s", (dialect) => {
       }),
     );
     await signIn(env);
+    await seedProjects(db, { id: "prj_a", name: "A", slug: "a" });
     await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a');
-    INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
       ('todo', 'prj_a', 'Todo', '#64748b', 1, 0, 0),
       ('doing', 'prj_a', 'Doing', '#64748b', 2, 0, 0),
       ('done', 'prj_a', 'Done', '#64748b', 3, 1, 0);
-    INSERT INTO tasks (id, project_id, title, status) VALUES ('tsk_a', 'prj_a', 'Write the spec', 'todo');
-  `);
+      INSERT INTO tasks (id, project_id, title, status) VALUES ('tsk_a', 'prj_a', 'Write the spec', 'todo');
+    `);
   });
 
   afterEach(() => {

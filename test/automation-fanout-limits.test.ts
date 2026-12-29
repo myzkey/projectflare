@@ -7,6 +7,7 @@ import { createD1AutomationRuleRepository } from "../packages/cloudflare/src/inf
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { createApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 /** docs/limits.md "Automation limits": rules a project may have, and the work one change may cause through them. */
 describe.each(testDialects)("automation fan-out limits on %s", (dialect) => {
@@ -32,11 +33,11 @@ describe.each(testDialects)("automation fan-out limits on %s", (dialect) => {
       vi.fn(async () => new Response(null, { status: 200 })),
     );
     await signIn(env);
+    await seedProjects(db, { id: "prj_a", name: "A", slug: "a" });
     await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a');
-    INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
       ('todo', 'prj_a', 'Todo', '#64748b', 1, 0, 0);
-  `);
+    `);
   });
 
   afterEach(() => {

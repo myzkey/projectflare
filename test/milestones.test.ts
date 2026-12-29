@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { createApi, signIn } from "./support/api";
+import { seedMembers, seedProjects } from "./support/seed";
 
 describe.each(testDialects)("milestones on %s", (dialect) => {
   let env: Env;
@@ -13,11 +14,11 @@ describe.each(testDialects)("milestones on %s", (dialect) => {
     db = await createTestDatabase(dialect);
     env = db.env;
     await signIn(env);
+    await seedProjects(db, { id: "prj_a", name: "A", slug: "a" }, { id: "prj_b", name: "B", slug: "b" });
     await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a'), ('prj_b', 'ws_demo', 'B', 'b');
-    INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
       ('todo', 'prj_a', 'Todo', '#64748b', 1, 0, 0), ('done', 'prj_a', 'Done', '#16a34a', 2, 1, 0);
-  `);
+    `);
   });
 
   it("adds, lists by date with task counts, changes and deletes milestones, keeping their tasks", async () => {
@@ -57,11 +58,7 @@ describe.each(testDialects)("milestones on %s", (dialect) => {
     expect((await api("DELETE", `/api/projects/prj_a/milestones/${other.id}`)).status).toBe(404);
     expect((await api("PATCH", `/api/projects/prj_a/milestones/${other.id}`, { name: "Mine" })).status).toBe(404);
 
-    await db.exec(`
-    INSERT INTO users (id, email, name) VALUES ('usr_v', 'viewer@example.com', 'Viewer');
-    INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_v', 'member');
-    INSERT INTO project_members (project_id, user_id, role) VALUES ('prj_a', 'usr_v', 'viewer');
-  `);
+    await seedMembers(db, { id: "usr_v", email: "viewer@example.com", name: "Viewer", projects: { prj_a: "viewer" } });
     expect((await api("GET", "/api/projects/prj_a/milestones", undefined, "viewer@example.com")).status).toBe(200);
     const refused = await api("POST", "/api/projects/prj_a/milestones", { name: "X" }, "viewer@example.com");
     expect(refused.status).toBe(403);

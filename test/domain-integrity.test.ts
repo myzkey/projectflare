@@ -9,6 +9,7 @@ import {
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { postgresServer } from "./support/postgres";
 import { createApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 describe("wiki slugs in the domain", () => {
   it("makes a bounded slug from any title, never an empty one", () => {
@@ -45,8 +46,8 @@ describe.each(testDialects)("domain integrity on %s", (dialect) => {
     db = await createTestDatabase(dialect);
     env = db.env;
     await signIn(env);
+    await seedProjects(db, { id: "prj_d", name: "D", slug: "d", key: "DOM" });
     await db.exec(`
-      INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_d', 'ws_demo', 'D', 'd', 'DOM');
       INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
         ('todo', 'prj_d', 'Todo', '#64748b', 1, 0, 0), ('done', 'prj_d', 'Done', '#16a34a', 2, 1, 0);
       INSERT INTO task_categories (id, project_id, name, color) VALUES ('cat_design', 'prj_d', 'Design', '#000000');

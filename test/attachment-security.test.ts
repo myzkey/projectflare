@@ -4,6 +4,7 @@ import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { bodyCutOff, withLimitedBody } from "../packages/cloudflare/src/presentation/http/request-limits";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { seedProjects } from "./support/seed";
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const text = (value: string) => new TextEncoder().encode(value);
@@ -140,8 +141,8 @@ describe.each(testDialects)("attachments on %s", (dialect) => {
     env = db.env;
     await call("owner@example.com", "GET", "/api/me");
     await call("out@example.com", "GET", "/api/me");
+    await seedProjects(db, { id: "p1", name: "P", slug: "p1" });
     await db.exec(`
-      INSERT INTO projects (id, workspace_id, name, slug) VALUES ('p1', 'ws_demo', 'P', 'p1');
       INSERT INTO tasks (id, project_id, title, status) VALUES ('t1', 'p1', 'T', 'todo');
     `);
   });

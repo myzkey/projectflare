@@ -4,6 +4,7 @@ import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/e
 import { createTaskCollaborationUseCasePorts } from "../packages/cloudflare/src/infrastructure/database/repositories/task-collaboration-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { createApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 /**
  * Dependencies and saved views made at the same time: the use case checks the project's list first (no loop, the
@@ -23,8 +24,8 @@ describe.each(testDialects)("dependencies and saved views made at the same time 
     db = await createTestDatabase(dialect);
     env = db.env;
     await signIn(env);
+    await seedProjects(db, { id: "prj_a", name: "A", slug: "a" });
     await db.exec(`
-      INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a');
       INSERT INTO tasks (id, project_id, title, status) VALUES
         ('t_a', 'prj_a', 'A', 'todo'), ('t_b', 'prj_a', 'B', 'todo'), ('t_c', 'prj_a', 'C', 'todo');
     `);

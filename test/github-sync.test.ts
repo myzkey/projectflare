@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { seedProjects } from "./support/seed";
 
 describe.each(testDialects)("GitHub sync on %s", (dialect) => {
   let env: Env;
@@ -28,16 +29,16 @@ describe.each(testDialects)("GitHub sync on %s", (dialect) => {
     db = await createTestDatabase(dialect);
     // Development mode takes webhooks without a secret; without a queue they are processed at once.
     env = { ...db.env, AUTH_MODE: "development" } as Env;
+    await seedProjects(db, { id: "prj_gh", name: "GitHub", slug: "github" });
     await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_gh', 'ws_demo', 'GitHub', 'github');
-    INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
       ('st_backlog', 'prj_gh', 'Backlog', '#64748b', 1, 0, 0),
       ('st_doing', 'prj_gh', 'Doing', '#64748b', 2, 0, 0),
       ('st_shipped', 'prj_gh', 'Shipped', '#64748b', 3, 1, 0);
-    INSERT INTO github_integrations (id, workspace_id) VALUES ('ghi_1', 'ws_demo');
-    INSERT INTO github_repositories (id, github_integration_id, project_id, owner, name, repository_url)
+      INSERT INTO github_integrations (id, workspace_id) VALUES ('ghi_1', 'ws_demo');
+      INSERT INTO github_repositories (id, github_integration_id, project_id, owner, name, repository_url)
       VALUES ('ghr_1', 'ghi_1', 'prj_gh', 'acme', 'app', 'https://github.com/acme/app');
-  `);
+    `);
   });
 
   it("uses the project's own statuses and records the changes like any other", async () => {

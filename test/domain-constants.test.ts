@@ -19,6 +19,7 @@ import {
 } from "../packages/core/src/domain/webhook";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { createApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 describe("domain constants and value objects in core", () => {
   it("starts a project with Todo, In Progress, Review, Done and Archived", () => {
@@ -150,8 +151,8 @@ describe.each(testDialects)("new projects and the task order on %s", (dialect) =
   });
 
   it("sorts a task without a defined status or a due date last, by core's sort defaults", async () => {
+    await seedProjects(db, { id: "prj_o", name: "O", slug: "o" });
     await db.exec(`
-      INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_o', 'ws_demo', 'O', 'o');
       INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
         ('todo', 'prj_o', 'Todo', '#64748b', 1, 0, 0);
       INSERT INTO tasks (id, project_id, title, status, due_on, created_at) VALUES
