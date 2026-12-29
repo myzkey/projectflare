@@ -1,3 +1,13 @@
+import {
+  projectExportManifestUseCase,
+  projectExportRowsUseCase,
+} from "@projectflare/core/application/usecases/export-project";
+import {
+  createMilestoneUseCase,
+  deleteMilestoneUseCase,
+  listMilestonesUseCase,
+  updateMilestoneUseCase,
+} from "@projectflare/core/application/usecases/manage-milestones";
 import { updateProfileUseCase } from "@projectflare/core/application/usecases/manage-profile";
 import {
   createProjectUseCase,
@@ -6,43 +16,58 @@ import {
   updateProjectUseCase,
 } from "@projectflare/core/application/usecases/manage-projects";
 import {
+  createSavedViewUseCase,
+  deleteSavedViewUseCase,
+  listSavedViewsUseCase,
+  reorderSavedViewsUseCase,
+  type SavedViewInput,
+  updateSavedViewUseCase,
+  type ViewAccess,
+} from "@projectflare/core/application/usecases/manage-saved-views";
+import {
+  createTaskCategoryUseCase,
+  deleteTaskCategoryUseCase,
+  listTaskCategoriesUseCase,
+  updateTaskCategoryUseCase,
+} from "@projectflare/core/application/usecases/manage-task-categories";
+import {
+  createTaskTemplateUseCase,
+  deleteTaskTemplateUseCase,
+  listTaskTemplatesUseCase,
+  reorderTaskTemplatesUseCase,
+  type TaskTemplateInput,
+  updateTaskTemplateUseCase,
+} from "@projectflare/core/application/usecases/manage-task-templates";
+import {
   createTaskStatusUseCase,
   listTaskStatusesUseCase,
   updateTaskStatusUseCase,
 } from "@projectflare/core/application/usecases/manage-tasks";
 import {
+  createD1ProjectExportRepository,
+  createMilestoneUseCasePorts,
   createProjectReadPorts,
   createProjectUseCasePorts,
+  createSavedViewUseCasePorts,
+  createTaskCategoryUseCasePorts,
+  createTaskTemplateUseCasePorts,
   createTaskUseCasePorts,
   createUserUseCasePorts,
 } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
+import { createSchemaStatus } from "../../infrastructure/database/schema-status";
+import { getProject, listProjects } from "../actions";
 import {
-  createMilestone,
-  createSavedView,
-  createTaskCategory,
-  createTaskTemplate,
-  deleteMilestone,
-  deleteSavedView,
-  deleteTaskCategory,
-  deleteTaskTemplate,
-  getProject,
-  listMilestones,
-  listProjects,
-  listSavedViews,
-  listTaskCategories,
-  listTaskTemplates,
-  projectExportManifest,
-  projectExportRows,
-  reorderSavedViews,
-  reorderTaskTemplates,
-  updateMilestone,
-  updateSavedView,
-  updateTaskCategory,
-  updateTaskTemplate,
-} from "../actions";
-import { presentProject, type ProjectJson } from "../project-presenter";
+  presentMilestone,
+  presentMilestones,
+  presentProject,
+  type ProjectJson,
+  presentTaskCategories,
+  presentTaskCategory,
+} from "../project-presenter";
+import { presentSavedView, presentSavedViews } from "../saved-view-presenter";
+import { presentTaskTemplate, presentTaskTemplates } from "../task-template-presenter";
 import { presentTaskStatus, presentTaskStatuses } from "../task-presenter";
 import { presentUserWorkspaces, presentWorkspace } from "../workspace-presenter";
 import type { RequestAccess } from "./access-control";
@@ -273,4 +298,189 @@ async function updateTaskStatus(request: Request, env: Env, projectId: string, s
     createTaskUseCasePorts(env),
   );
   return presentTaskStatus(status);
+}
+
+/** The project's milestones, by due date, with how many of their tasks are done. */
+async function listMilestones(env: Env, projectId: string) {
+  return presentMilestones(await listMilestonesUseCase(projectId, createMilestoneUseCasePorts(env)));
+}
+
+type MilestoneBody = { name?: string | null; dueOn?: string | null; due_on?: string | null };
+const dueOf = (body: MilestoneBody) => ("dueOn" in body ? body.dueOn : "due_on" in body ? body.due_on : undefined);
+
+async function createMilestone(env: Env, projectId: string, input: unknown) {
+  const body = (input ?? {}) as MilestoneBody;
+  return presentMilestone(
+    await createMilestoneUseCase({ projectId, name: body.name, dueOn: dueOf(body) }, createMilestoneUseCasePorts(env)),
+  );
+}
+
+async function updateMilestone(env: Env, projectId: string, milestoneId: string, input: unknown) {
+  const body = (input ?? {}) as MilestoneBody;
+  return presentMilestone(
+    await updateMilestoneUseCase(
+      { projectId, milestoneId, name: "name" in body ? body.name : undefined, dueOn: dueOf(body) },
+      createMilestoneUseCasePorts(env),
+    ),
+  );
+}
+
+async function deleteMilestone(env: Env, projectId: string, milestoneId: string) {
+  await deleteMilestoneUseCase({ projectId, milestoneId }, createMilestoneUseCasePorts(env));
+}
+
+/** The project's task categories, by name, with how many tasks each has. */
+async function listTaskCategories(env: Env, projectId: string) {
+  return presentTaskCategories(await listTaskCategoriesUseCase(projectId, createTaskCategoryUseCasePorts(env)));
+}
+
+type CategoryBody = { name?: string | null; color?: string | null };
+
+async function createTaskCategory(env: Env, projectId: string, input: unknown) {
+  const body = (input ?? {}) as CategoryBody;
+  return presentTaskCategory(
+    await createTaskCategoryUseCase(
+      { projectId, name: body.name, color: body.color },
+      createTaskCategoryUseCasePorts(env),
+    ),
+  );
+}
+
+async function updateTaskCategory(env: Env, projectId: string, categoryId: string, input: unknown) {
+  const body = (input ?? {}) as CategoryBody;
+  return presentTaskCategory(
+    await updateTaskCategoryUseCase(
+      {
+        projectId,
+        categoryId,
+        name: "name" in body ? body.name : undefined,
+        color: "color" in body ? body.color : undefined,
+      },
+      createTaskCategoryUseCasePorts(env),
+    ),
+  );
+}
+
+async function deleteTaskCategory(env: Env, projectId: string, categoryId: string) {
+  await deleteTaskCategoryUseCase({ projectId, categoryId }, createTaskCategoryUseCasePorts(env));
+}
+
+/** The project's task templates, in their order. */
+async function listTaskTemplates(env: Env, projectId: string) {
+  return presentTaskTemplates(await listTaskTemplatesUseCase(projectId, createTaskTemplateUseCasePorts(env)));
+}
+
+function templateInput(input: unknown): TaskTemplateInput {
+  const body = (input ?? {}) as Record<string, unknown>;
+  const pick = (...keys: string[]) => {
+    const key = keys.find((name) => Object.hasOwn(body, name));
+    return key ? body[key] : undefined;
+  };
+  return {
+    name: pick("name"),
+    title: pick("title"),
+    description: pick("description"),
+    priority: pick("priority"),
+    categoryId: pick("categoryId", "category_id"),
+    tags: pick("tags"),
+  };
+}
+
+async function createTaskTemplate(env: Env, user: { id: string } | null, projectId: string, input: unknown) {
+  return presentTaskTemplate(
+    await createTaskTemplateUseCase(
+      { projectId, userId: user?.id ?? null, ...templateInput(input) },
+      createTaskTemplateUseCasePorts(env),
+    ),
+  );
+}
+
+async function updateTaskTemplate(env: Env, projectId: string, templateId: string, input: unknown) {
+  return presentTaskTemplate(
+    await updateTaskTemplateUseCase(
+      { projectId, templateId, ...templateInput(input) },
+      createTaskTemplateUseCasePorts(env),
+    ),
+  );
+}
+
+async function deleteTaskTemplate(env: Env, projectId: string, templateId: string) {
+  await deleteTaskTemplateUseCase({ projectId, templateId }, createTaskTemplateUseCasePorts(env));
+}
+
+async function reorderTaskTemplates(env: Env, projectId: string, input: unknown) {
+  return presentTaskTemplates(
+    await reorderTaskTemplatesUseCase(
+      { projectId, ids: ((input ?? {}) as { ids?: unknown }).ids },
+      createTaskTemplateUseCasePorts(env),
+    ),
+  );
+}
+
+function viewInput(input: unknown): SavedViewInput {
+  const body = (input ?? {}) as Record<string, unknown>;
+  return { name: body.name, layout: body.layout, state: body.state, shared: body.shared };
+}
+
+async function listSavedViews(env: Env, access: ViewAccess, projectId: string) {
+  return presentSavedViews(await listSavedViewsUseCase({ projectId, actor: access }, createSavedViewUseCasePorts(env)));
+}
+
+async function createSavedView(env: Env, access: ViewAccess, projectId: string, input: unknown) {
+  return presentSavedView(
+    await createSavedViewUseCase({ projectId, actor: access, ...viewInput(input) }, createSavedViewUseCasePorts(env)),
+  );
+}
+
+async function updateSavedView(env: Env, access: ViewAccess, projectId: string, viewId: string, input: unknown) {
+  return presentSavedView(
+    await updateSavedViewUseCase(
+      { projectId, viewId, actor: access, ...viewInput(input) },
+      createSavedViewUseCasePorts(env),
+    ),
+  );
+}
+
+async function deleteSavedView(env: Env, access: ViewAccess, projectId: string, viewId: string) {
+  await deleteSavedViewUseCase({ projectId, viewId, actor: access }, createSavedViewUseCasePorts(env));
+}
+
+async function reorderSavedViews(env: Env, access: ViewAccess, projectId: string, input: unknown) {
+  const body = (input ?? {}) as { shared?: unknown; ids?: unknown };
+  return presentSavedViews(
+    await reorderSavedViewsUseCase(
+      { projectId, actor: access, shared: body.shared, ids: body.ids },
+      createSavedViewUseCasePorts(env),
+    ),
+  );
+}
+
+/** The project export's manifest: its format, the app and schema it comes from, and the counts. */
+async function projectExportManifest(env: Env, projectId: string) {
+  return projectExportManifestUseCase(
+    {
+      projectId,
+      appVersion: env.APP_VERSION ?? "dev",
+      // Recorded by the migration tools: a database set up otherwise (e.g. in tests) has no record.
+      // Recorded by the migration tools: none without a database (the demo).
+      schemaMigration: await createSchemaStatus(env)
+        .latest()
+        .catch(() => null),
+      now: new Date().toISOString(),
+    },
+    createD1ProjectExportRepository(env),
+  );
+}
+
+/** One page of the project export's rows of a kind (`?kind=&after=&limit=`). */
+async function projectExportRows(env: Env, projectId: string, url: URL) {
+  return projectExportRowsUseCase(
+    {
+      projectId,
+      kind: url.searchParams.get("kind"),
+      after: url.searchParams.get("after"),
+      limit: Number(url.searchParams.get("limit")),
+    },
+    createD1ProjectExportRepository(env),
+  );
 }

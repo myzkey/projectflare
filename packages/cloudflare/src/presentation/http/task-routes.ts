@@ -1,22 +1,56 @@
+import { currentProjectMemberIdsUseCase } from "@projectflare/core/application/usecases/manage-members";
+import {
+  createTaskDependencyUseCase,
+  updateTaskCommentUseCase,
+} from "@projectflare/core/application/usecases/manage-task-collaboration";
+import {
+  getTaskRelativesUseCase,
+  getTaskUseCase,
+  listProjectTaskChangesUseCase,
+  listProjectTasksUseCase,
+  listWorkspaceTasksUseCase,
+  projectTaskFiguresUseCase,
+} from "@projectflare/core/application/usecases/manage-tasks";
+import { bulkUpdateTasksUseCase } from "@projectflare/core/application/usecases/task-flow";
+import { taskTimelineUseCase } from "@projectflare/core/application/usecases/task-history";
+import type { Task } from "@projectflare/core/domain/task";
 import { taskCursorHeader } from "@projectflare/core/domain/task-changes";
+import type { ChangeContext } from "@projectflare/core/domain/task-history";
+import {
+  createBulkTaskUpdatePorts,
+  createMemberUseCasePorts,
+  createTaskCollaborationReadPorts,
+  createTaskCollaborationUseCasePorts,
+  createTaskReadPorts,
+  createTaskTimelinePorts,
+} from "../../infrastructure/adapters";
+import type { Env } from "../../infrastructure/cloudflare/env";
+import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import {
   createTask,
   createTaskComment,
-  createTaskDependency,
-  getTask,
-  getTaskRelatives,
   listProjectDependencies,
-  listTaskChanges,
+  listProjects,
   listTaskComments,
   listTaskDependencies,
-  listTasks,
-  listTaskTimeline,
-  listWorkspaceTasks,
-  projectTaskFigures,
+  type TaskUpdateBody,
+  taskUpdateRequestOf,
   updateTask,
-  updateTaskComment,
-  updateTasks,
 } from "../actions";
+import { taskFlowPorts } from "../automation/task-flow";
+import {
+  presentTaskComment,
+  presentTaskDependency,
+  presentTaskTimeline,
+  type TaskCommentJson,
+} from "../task-collaboration-presenter";
+import {
+  presentProjectTasks,
+  presentTask,
+  presentTaskRelatives,
+  presentTasks,
+  withPresentedTask,
+} from "../task-presenter";
 import type { RequestAccess } from "./access-control";
 import type { RouteHandlers } from "./api-route";
 import { readJsonObject } from "./request-body";
@@ -94,4 +128,120 @@ export function cursorFrom(request: Request) {
   const createdAt = params.get("before");
   const id = params.get("beforeId");
   return createdAt && id ? { createdAt, id } : null;
+}
+
+/**
+ * The project's tasks without their descriptions or links, and by the ids of what they refer to (see
+ * presentProjectTasks); getTask has one whole. Whether their assignees are members is read for them only, to know
+ * whose names clients cannot look up.
+ */
+async function listTasks(env: Env, projectId: string) {
+  const list = await listProjectTasksUseCase(projectId, createTaskReadPorts(env));
+  return { tasks: await presentTasksOfProject(env, projectId, list.tasks), cursor: list.cursor };
+}
+
+/**
+ * The project's tasks written since `changedSince` (a cursor the list gave), as the list gives them, and the next
+ * cursor; `{ reset: true }` when the client must read the list whole (see listProjectTaskChangesUseCase).
+ */
+async function listTaskChanges(env: Env, projectId: string, changedSince: string) {
+  const changes = await listProjectTaskChangesUseCase(projectId, changedSince, createTaskReadPorts(env));
+  if (changes.reset) return { reset: true };
+  return { reset: false, cursor: changes.cursor, tasks: await presentTasksOfProject(env, projectId, changes.tasks) };
+}
+
+/** Tasks as the project's list gives them, with the membership of their assignees (and no one else's) read. */
+async function presentTasksOfProject(env: Env, projectId: string, tasks: Task[]) {
+  const assignees = tasks.flatMap((task) => (task.assigneeUserId ? [task.assigneeUserId] : []));
+  const memberIds = await currentProjectMemberIdsUseCase(projectId, assignees, createMemberUseCasePorts(env));
+  return presentProjectTasks(tasks, memberIds);
+}
+
+async function getTask(env: Env, taskId: string) {
+  return presentTask(await getTaskUseCase(taskId, createTaskReadPorts(env)));
+}
+
+/** The tasks around a task, for its page opened without the project's list (see presentTaskRelatives). */
+async function getTaskRelatives(env: Env, taskId: string) {
+  const relatives = await getTaskRelativesUseCase(taskId, {
+    tasks: createTaskReadPorts(env).tasks,
+    dependencies: createTaskCollaborationReadPorts(env).collaboration,
+  });
+  return presentTaskRelatives(relatives);
+}
+
+/**
+ * Tasks across the organization's projects that the caller can see. `assignee`: "me" (default), "any", or a
+ * person's id; `status`: "open" (default) or "all"; `limit` up to 1000.
+ */
+async function listWorkspaceTasks(request: Request, env: Env, access: RequestAccess, workspaceId: string) {
+  const params = new URL(request.url).searchParams;
+  const projects = await listProjects(env, access, workspaceId);
+  const assignee = params.get("assignee") || "me";
+  const { tasks, truncated } = await listWorkspaceTasksUseCase(
+    {
+      projectIds: projects.map((project) => project.id),
+      assigneeUserId: assignee === "any" ? null : assignee === "me" ? access.user.id : assignee,
+      openOnly: params.get("status") !== "all",
+      limit: params.get("limit"),
+    },
+    // The lists across projects (my tasks, the roadmap, ⌘K) show no descriptions, which can be long: not read.
+    createTaskReadPorts(env),
+  );
+  return { tasks: presentTasks(tasks), truncated };
+}
+
+/** Open and overdue tasks of each project the person can open (`?today=YYYY-MM-DD`, their date). */
+export async function projectTaskFigures(request: Request, env: Env, access: RequestAccess, workspaceId: string) {
+  const today = new URL(request.url).searchParams.get("today");
+  const projects = await listProjects(env, access, workspaceId);
+  const projectIds = projects.map((project) => project.id);
+  return projectTaskFiguresUseCase({ projectIds, today }, createTaskReadPorts(env));
+}
+
+/**
+ * Applies one change to several tasks of a project: `{ taskIds, patch }`, the patch as for one task
+ * (`bulkUpdateTasksUseCase`), with one operation id for all of them.
+ */
+async function updateTasks(env: Env, projectId: string, input: unknown, context?: ChangeContext) {
+  const body = (input ?? {}) as { taskIds?: unknown; patch?: unknown };
+  const patch =
+    body.patch && typeof body.patch === "object" && !Array.isArray(body.patch)
+      ? taskUpdateRequestOf(body.patch as TaskUpdateBody)
+      : null;
+  const ports = createBulkTaskUpdatePorts(env, () => ({ flow: taskFlowPorts(env), present: presentTask }));
+  try {
+    return await bulkUpdateTasksUseCase({ projectId, taskIds: body.taskIds, patch }, ports, context);
+  } catch (error) {
+    // 409 task_version_conflict carries the task as it is now: as JSON, as the answer is.
+    throw withPresentedTask(error);
+  }
+}
+
+/** A task's comments and changes in one list, newest first (the demo records no changes: its comments only). */
+async function listTaskTimeline(env: Env, taskId: string, limit: number) {
+  return presentTaskTimeline(await taskTimelineUseCase({ taskId, limit }, createTaskTimelinePorts(env)));
+}
+
+/** Changes the text of a comment the user wrote. */
+async function updateTaskComment(env: Env, user: AccessUser, taskId: string, commentId: string, input: unknown) {
+  const body = (input as Partial<TaskCommentJson> | null)?.body;
+  return presentTaskComment(
+    await updateTaskCommentUseCase(
+      { taskId, commentId, userId: user.id, body },
+      createTaskCollaborationUseCasePorts(env),
+    ),
+  );
+}
+
+async function createTaskDependency(env: Env, taskId: string, input: unknown) {
+  const body = input as { dependsOnTaskId?: string; depends_on_task_id?: string };
+  const dependency = await createTaskDependencyUseCase(
+    {
+      taskId,
+      dependsOnTaskId: body.dependsOnTaskId ?? body.depends_on_task_id,
+    },
+    createTaskCollaborationUseCasePorts(env),
+  );
+  return presentTaskDependency(dependency);
 }
