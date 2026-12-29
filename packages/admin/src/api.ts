@@ -39,6 +39,15 @@ import type {
   TaskChanges,
   TaskTemplate,
   TaskTemplateBody,
+  TaskBody,
+  TaskUpdateBody,
+  TaskStatusBody,
+  ProjectBody,
+  WikiPageBody,
+  GitHubRepositoryBody,
+  WebhookEndpointBody,
+  NotificationChannelBody,
+  InstallPluginBody,
   Recurrence,
   RecurrenceBody,
   RecurrenceRule,
@@ -247,7 +256,7 @@ export const api = {
   removeProjectMember: (projectId: string, userId: string) =>
     deleteJson<ProjectMember[]>(`/api/projects/${projectId}/members/${encodeURIComponent(userId)}`),
   projects: (workspaceId: string) => requestJson<Project[]>(`/api/workspaces/${workspaceId}/projects`),
-  createProject: (workspaceId: string, body: unknown) =>
+  createProject: (workspaceId: string, body: ProjectBody & { name: string }) =>
     postJson<Project>(`/api/workspaces/${workspaceId}/projects`, body),
   /**
    * The project's tasks without their descriptions (null), and the cursor their changes can be read from with
@@ -264,10 +273,10 @@ export const api = {
   task: (taskId: string) => requestJson<Task>(`/api/tasks/${taskId}`),
   /** The tasks around a task: what its page shows of the others without reading the project's list. */
   taskRelatives: (taskId: string) => requestJson<TaskRelatives>(`/api/tasks/${taskId}/relatives`),
-  createTask: (projectId: string, body: unknown) => postJson<Task>(`/api/projects/${projectId}/tasks`, body),
-  updateTask: (taskId: string, body: unknown) => patchJson<Task>(`/api/tasks/${taskId}`, body),
+  createTask: (projectId: string, body: TaskBody) => postJson<Task>(`/api/projects/${projectId}/tasks`, body),
+  updateTask: (taskId: string, body: TaskUpdateBody) => patchJson<Task>(`/api/tasks/${taskId}`, body),
   /** One change to several tasks of a project (at most 100). */
-  updateTasks: (projectId: string, taskIds: string[], patch: unknown) =>
+  updateTasks: (projectId: string, taskIds: string[], patch: TaskBody) =>
     patchJson<Task[]>(`/api/projects/${projectId}/tasks`, { taskIds, patch }),
   /** The project's milestones, by due date (undated last), with their tasks counted. */
   milestones: (projectId: string) => requestJson<Milestone[]>(`/api/projects/${projectId}/milestones`),
@@ -386,9 +395,9 @@ export const api = {
     },
   ) => postJson<{ created: number }>(`/api/projects/${projectId}/tasks/import/finish`, body),
   taskStatuses: (projectId: string) => requestJson<TaskStatusDefinition[]>(`/api/projects/${projectId}/statuses`),
-  createTaskStatus: (projectId: string, body: unknown) =>
+  createTaskStatus: (projectId: string, body: TaskStatusBody & { name: string }) =>
     postJson<TaskStatusDefinition>(`/api/projects/${projectId}/statuses`, body),
-  updateTaskStatus: (projectId: string, statusId: string, body: unknown) =>
+  updateTaskStatus: (projectId: string, statusId: string, body: TaskStatusBody) =>
     patchJson<TaskStatusDefinition>(`/api/projects/${projectId}/statuses/${encodeURIComponent(statusId)}`, body),
   /** The project's dependencies, without the tasks' titles: the app shows those from its list of the tasks. */
   projectDependencies: (projectId: string) =>
@@ -408,7 +417,7 @@ export const api = {
   wikiPageSummaries: (projectId: string) =>
     requestJson<WikiPageSummary[]>(`/api/projects/${projectId}/wiki?fields=summary`),
   wikiPage: (pageId: string) => requestJson<WikiPage>(`/api/wiki/${pageId}`),
-  saveWikiPage: (projectId: string, pageId: string | null, body: unknown) =>
+  saveWikiPage: (projectId: string, pageId: string | null, body: WikiPageBody) =>
     pageId
       ? patchJson<WikiPage>(`/api/wiki/${pageId}`, body)
       : postJson<WikiPage>(`/api/projects/${projectId}/wiki`, body),
@@ -428,7 +437,7 @@ export const api = {
     postForm<Attachment>(`/api/wiki/${pageId}/attachments`, body),
   githubRepositories: (workspaceId: string) =>
     requestJson<GitHubRepository[]>(`/api/workspaces/${workspaceId}/github/repositories`),
-  createGitHubRepository: (workspaceId: string, body: unknown) =>
+  createGitHubRepository: (workspaceId: string, body: GitHubRepositoryBody) =>
     postJson<GitHubRepository>(`/api/workspaces/${workspaceId}/github/repositories`, body),
   /** Releases the organization's record of a repository: another organization may then link it. */
   deleteGitHubRepository: (workspaceId: string, repositoryId: string) =>
@@ -442,13 +451,13 @@ export const api = {
   githubEvents: (projectId: string) => requestJson<GitHubEvent[]>(`/api/projects/${projectId}/github/events`),
   webhookEndpoints: (projectId: string) =>
     requestJson<WebhookEndpoint[]>(`/api/projects/${projectId}/webhook-endpoints`),
-  createWebhookEndpoint: (projectId: string, body: unknown) =>
+  createWebhookEndpoint: (projectId: string, body: WebhookEndpointBody) =>
     postJson<WebhookEndpoint>(`/api/projects/${projectId}/webhook-endpoints`, body),
   deleteWebhookEndpoint: (projectId: string, endpointId: string) =>
     deleteJson<{ ok: true }>(`/api/projects/${projectId}/webhook-endpoints/${endpointId}`),
   notificationChannels: (projectId: string) =>
     requestJson<NotificationChannel[]>(`/api/projects/${projectId}/notification-channels`),
-  createNotificationChannel: (projectId: string, body: unknown) =>
+  createNotificationChannel: (projectId: string, body: NotificationChannelBody) =>
     postJson<NotificationChannel>(`/api/projects/${projectId}/notification-channels`, body),
   deleteNotificationChannel: (projectId: string, channelId: string) =>
     deleteJson<{ ok: true }>(`/api/projects/${projectId}/notification-channels/${channelId}`),
@@ -479,7 +488,7 @@ export const api = {
     requestJson<Task>(`/api/workspaces/${workspaceId}/tasks/${encodeURIComponent(key)}`),
   pluginCatalog: () => requestJson<PluginDescriptor[]>("/api/plugins/catalog"),
   installedPlugins: (workspaceId: string) => requestJson<InstalledPlugin[]>(`/api/workspaces/${workspaceId}/plugins`),
-  installPlugin: (workspaceId: string, body: unknown) =>
+  installPlugin: (workspaceId: string, body: InstallPluginBody) =>
     postJson<InstalledPlugin>(`/api/workspaces/${workspaceId}/plugins`, body),
   setPluginEnabled: (workspaceId: string, pluginId: string, enabled: boolean) =>
     patchJson<InstalledPlugin>(`/api/workspaces/${workspaceId}/plugins/${encodeURIComponent(pluginId)}`, { enabled }),
@@ -502,6 +511,7 @@ export const api = {
   systemUpdate: () => requestJson<SystemUpdateOverview>("/api/system/update"),
   checkSystemUpdate: () => postJson<SystemUpdateOverview>("/api/system/update/check", {}),
   requestSystemUpdate: (tag: string) => postJson<SystemUpdateOverview>("/api/system/update", { tag }),
+  /** A plugin's own route: its body is the plugin's, not typed here. */
   invokePluginRoute: (workspaceId: string, pluginId: string, routeName: string, body: unknown) =>
     postJson<unknown>(
       `/api/workspaces/${workspaceId}/plugins/${encodeURIComponent(pluginId)}/routes/${encodeURIComponent(routeName)}`,

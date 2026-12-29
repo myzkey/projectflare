@@ -432,6 +432,69 @@ export type TaskTemplate = {
   position: number;
 };
 
+/**
+ * What a write sends (camelCase: the server reads these names; docs/api-cli.md lists which also take snake_case). A
+ * field left out keeps its value, null clears it.
+ */
+export type ProjectBody = {
+  name?: string;
+  slug?: string;
+  description?: string;
+  startsOn?: string | null;
+  dueOn?: string | null;
+  members?: { userId: string; role: string }[];
+};
+
+/** A new task, or a change of one: the same fields. */
+export type TaskBody = {
+  title?: string;
+  description?: string | null;
+  status?: string;
+  priority?: string;
+  /** A project member's id, or null for unassigned. */
+  assigneeUserId?: string | null;
+  startsOn?: string | null;
+  dueOn?: string | null;
+  progress?: number;
+  parentTaskId?: string | null;
+  categoryId?: string | null;
+  /** A category by name: made when the project has none by that name (categoryId wins when both are sent). */
+  categoryName?: string | null;
+  milestoneId?: string | null;
+  milestoneName?: string | null;
+  tags?: string | string[];
+};
+
+/** A change of a task, refused (409 task_version_conflict) when the task is no longer at `expectedVersion`. */
+export type TaskUpdateBody = TaskBody & { expectedVersion?: number };
+
+/** A status's flags take true or false, or 0 or 1 as the API gives them. */
+export type TaskStatusBody = {
+  name?: string;
+  color?: string;
+  position?: number;
+  isDone?: boolean | number;
+  isArchived?: boolean | number;
+};
+
+/** A new wiki page, or a new revision of one (`expectedRevision`: the revision it was edited from). */
+export type WikiPageBody = {
+  title?: string;
+  slug?: string;
+  bodyMarkdown?: string;
+  /** "" puts the page at the top; left out (a change) keeps it where it is. */
+  parentPageId?: string | null;
+  expectedRevision?: number;
+};
+
+export type GitHubRepositoryBody = { projectId: string; owner: string; name: string; repositoryUrl: string };
+
+export type WebhookEndpointBody = { name: string; source?: string; defaultPriority?: string };
+
+export type NotificationChannelBody = { name: string; channelType: string; targetUrl: string };
+
+export type InstallPluginBody = { pluginId: string; approvedCapabilities: PluginCapability[] };
+
 export type TaskTemplateBody = {
   name?: string;
   title?: string;

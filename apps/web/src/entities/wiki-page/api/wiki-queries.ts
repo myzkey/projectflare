@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type WikiPageSummary, type WikiRevision, projectQueryKey, projectSegment } from "@/shared/api";
+import {
+  api,
+  type WikiPageBody,
+  type WikiPageSummary,
+  type WikiRevision,
+  projectQueryKey,
+  projectSegment,
+} from "@/shared/api";
 
 const noPages: WikiPageSummary[] = [];
 const noRevisions: WikiRevision[] = [];
@@ -50,7 +57,7 @@ export function useWikiRevision(pageId: string | null, revisionId: string | null
 export function useSaveWikiPage(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ pageId, body }: { pageId: string | null; body: Record<string, unknown> }) =>
+    mutationFn: ({ pageId, body }: { pageId: string | null; body: WikiPageBody }) =>
       api.saveWikiPage(projectId ?? "", pageId, body),
     onSuccess: (page) =>
       Promise.all([

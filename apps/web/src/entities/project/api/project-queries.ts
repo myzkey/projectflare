@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
-import { api, ApiError, type Project } from "@/shared/api";
+import { api, ApiError, type Project, type ProjectBody } from "@/shared/api";
 import { applyOrder, moveId, parseIdList, usePersonalSetting } from "@/shared/lib";
 import { registerProjectSlugs, useProjectId } from "@/shared/routing";
 
@@ -107,7 +107,7 @@ export function useCreateProject() {
   const queryClient = useQueryClient();
   const { workspace } = useSession();
   return useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.createProject(workspace?.id ?? "", body),
+    mutationFn: (body: ProjectBody & { name: string }) => api.createProject(workspace?.id ?? "", body),
     // The form explains a taken or invalid URL itself.
     meta: { handlesError: true },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: projectListKey(workspace?.id ?? null) }),

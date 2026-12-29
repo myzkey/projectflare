@@ -1,11 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { forgetTaskListCursor } from "@/entities/task";
-import { api, type TaskStatusDefinition, projectKey } from "@/shared/api";
+import { api, type TaskStatusBody, type TaskStatusDefinition, projectKey } from "@/shared/api";
 
 export function useCreateTaskStatus(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.createTaskStatus(projectId ?? "", body),
+    mutationFn: (body: TaskStatusBody & { name: string }) => api.createTaskStatus(projectId ?? "", body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKey(projectId) }),
   });
 }
@@ -18,10 +18,21 @@ export function useUpdateTaskStatus(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ status, patch }: { status: TaskStatusDefinition; patch: Partial<TaskStatusDefinition> }) =>
-      api.updateTaskStatus(projectId ?? "", status.id, patch),
+      api.updateTaskStatus(projectId ?? "", status.id, taskStatusBodyOf(patch)),
     onSuccess: () => {
       forgetTaskListCursor(queryClient, projectId);
       return queryClient.invalidateQueries({ queryKey: projectKey(projectId) });
     },
   });
+}
+
+/** A change of a status as the dialog holds it (the status's own fields) as the API takes it. */
+function taskStatusBodyOf(patch: Partial<TaskStatusDefinition>): TaskStatusBody {
+  return {
+    name: patch.name,
+    color: patch.color,
+    position: patch.position,
+    isDone: patch.is_done,
+    isArchived: patch.is_archived,
+  };
 }

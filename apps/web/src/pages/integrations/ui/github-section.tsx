@@ -50,7 +50,12 @@ export function GitHubSection({ projectId }: { projectId: string }) {
           layout="row"
           align="end"
           aria-label={t("linkRepository")}
-          onSubmit={submit((body, options) => linkRepository.mutate({ ...body, project_id: projectId }, options))}
+          onSubmit={submit((text, options) =>
+            linkRepository.mutate(
+              { owner: text("owner"), name: text("name"), repositoryUrl: text("repositoryUrl"), projectId },
+              options,
+            ),
+          )}
         >
           <Field label={t("owner")}>
             <Input name="owner" required />

@@ -15,6 +15,7 @@ import {
   projectSegmentOf,
   type ProjectSegment,
   type Task,
+  type TaskBody,
   type TaskRelatives,
   type TaskStatusDefinition,
 } from "@/shared/api";
@@ -61,11 +62,11 @@ const projectTotals = new Set<unknown>([
   projectSegment.automationRuns,
 ] satisfies ProjectSegment[]);
 
-/** Fields (as the board and the form send them) that can move a task in or out of "my open tasks" or the counts. */
-const listedFields = ["status", "assignee_user_id", "assigneeUserId", "due_on", "dueOn"];
+/** Fields of a change (as the API takes it: TaskBody) that can move a task in or out of "my open tasks" or the counts. */
+const listedFields = ["status", "assigneeUserId", "dueOn"] satisfies (keyof TaskBody)[];
 
 /** Fields that name a category or milestone, which the server makes when the project has none by that name. */
-const namingFields = ["categoryName", "milestoneName"];
+const namingFields = ["categoryName", "milestoneName"] satisfies (keyof TaskBody)[];
 
 /**
  * The saved task as the project's list holds it: without its description, which the list leaves out (null). What the
@@ -174,7 +175,7 @@ export function withSavedRelatives(data: TaskRelatives | undefined, saved: Saved
 }
 
 /** What a change sent, for which keys to refresh: the fields, and whether it made the tasks. */
-export type TaskChange = { fields: Record<string, unknown>; created?: boolean };
+export type TaskChange = { fields: TaskBody; created?: boolean };
 
 const sends = (change: TaskChange, keys: string[]) =>
   Boolean(change.created) || keys.some((key) => Object.hasOwn(change.fields, key));
@@ -219,7 +220,7 @@ function takeIn(queryClient: QueryClient, projectId: string | null, saved: Task[
   // which tasks are where, so those reads (each a few rows) are read again.
   const relativesKey = projectQueryKey(projectId, projectSegment.taskRelatives);
   queryClient.setQueriesData<TaskRelatives>({ queryKey: relativesKey }, (data) => withSavedRelatives(data, saved));
-  if (sends(change, ["parentTaskId", "parent_task_id"])) void queryClient.invalidateQueries({ queryKey: relativesKey });
+  if (sends(change, ["parentTaskId"])) void queryClient.invalidateQueries({ queryKey: relativesKey });
 
   // A list that never loaded (its read was cancelled when the change started) is read now, as before.
   if (queryClient.getQueryState(listKey) && queryClient.getQueryData(listKey) === undefined) {

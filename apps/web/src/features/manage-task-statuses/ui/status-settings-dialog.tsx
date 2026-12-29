@@ -134,8 +134,8 @@ export function StatusSettings(props: { projectId: string | null }) {
           const data = new FormData(form);
           createStatus.mutate(
             {
-              name: data.get("name"),
-              color: data.get("color"),
+              name: String(data.get("name") ?? ""),
+              color: String(data.get("color") ?? ""),
               isDone: data.get("isDone") === "on",
               isArchived: data.get("isArchived") === "on",
             },

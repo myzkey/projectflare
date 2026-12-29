@@ -23,7 +23,7 @@ import { useQueryState } from "nuqs";
 import { useRef, useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments, useUploadAttachments } from "@/entities/attachment";
 import { stripLeadingTitle, useSaveWikiPage, wikiNs } from "@/entities/wiki-page";
-import { ApiError, type WikiPage } from "@/shared/api";
+import { ApiError, type WikiPage, type WikiPageBody } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import {
   type DiffLine,
@@ -153,8 +153,12 @@ export function WikiPageForm(props: {
         onSubmit={(event) => {
           event.preventDefault();
           formRef.current = event.currentTarget;
-          const body: Record<string, unknown> = Object.fromEntries(new FormData(event.currentTarget).entries());
-          if (page && baseRevision.current !== null) body.expected_revision = baseRevision.current;
+          const data = new FormData(event.currentTarget);
+          const text = (name: string) => String(data.get(name) ?? "");
+          const body: WikiPageBody = { title: text("title"), slug: text("slug"), bodyMarkdown: text(editorName) };
+          // Without the parent select (no other pages), a change keeps the page where it is.
+          if (data.has("parent_page_id")) body.parentPageId = text("parent_page_id");
+          if (page && baseRevision.current !== null) body.expectedRevision = baseRevision.current;
           savePage.mutate(
             { pageId: page?.id ?? null, body },
             {
