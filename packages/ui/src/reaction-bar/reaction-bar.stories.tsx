@@ -14,19 +14,36 @@ const choices: ReactionChoice[] = [
   { key: "eyes", emoji: "👀", label: "Eyes" },
 ];
 
+/** A few emoji beyond the set, as a search over a catalog finds them. */
+const catalog: ReactionChoice[] = [
+  { key: "🐱", emoji: "🐱", label: "Cat face" },
+  { key: "🐈", emoji: "🐈", label: "Cat" },
+  { key: "🍣", emoji: "🍣", label: "Sushi" },
+];
+
 const given: Reaction[] = [
   { key: "+1", emoji: "👍", count: 2, mine: true, label: "You and Eve reacted with 👍" },
   { key: "heart", emoji: "❤️", count: 1, mine: false, label: "Bo reacted with ❤️" },
 ];
 
 /** As a comment holds it: a toggle answers with the new reactions. */
-function Reactions({ onToggle, readOnly }: { onToggle(key: string, give: boolean): void; readOnly: boolean }) {
+function Reactions({
+  onToggle,
+  readOnly,
+  searchable = false,
+}: {
+  onToggle(key: string, give: boolean): void;
+  readOnly: boolean;
+  searchable?: boolean;
+}) {
   const [reactions, setReactions] = useState(given);
+  const [query, setQuery] = useState("");
+  const results = catalog.filter((choice) => choice.label.toLowerCase().includes(query.trim().toLowerCase()));
   const toggle = (key: string, give: boolean) => {
     onToggle(key, give);
     setReactions((current) => {
       const found = current.find((reaction) => reaction.key === key);
-      const choice = choices.find((each) => each.key === key);
+      const choice = [...choices, ...catalog].find((each) => each.key === key);
       if (!give) {
         return current.flatMap((reaction) =>
           reaction.key !== key
@@ -53,6 +70,17 @@ function Reactions({ onToggle, readOnly }: { onToggle(key: string, give: boolean
       choices={readOnly ? undefined : choices}
       addLabel="Add reaction"
       onToggle={readOnly ? undefined : toggle}
+      search={
+        searchable
+          ? {
+              label: "Search emoji",
+              query,
+              onQueryChange: setQuery,
+              results,
+              status: results.length ? undefined : "No emoji found",
+            }
+          : undefined
+      }
     />
   );
 }
@@ -97,5 +125,33 @@ export const ReadOnly: Story = {
     await expect(canvas.getByTitle("Bo reacted with ❤️")).toBeVisible();
     await expect(canvas.getByText("Bo reacted with ❤️ (1)")).toHaveClass("sr-only");
     await expect(canvas.queryByRole("button")).toBeNull();
+  },
+};
+
+/** With a search: typing finds emoji beyond the set, Down goes to the first, and closing clears the search. */
+export const WithSearch: Story = {
+  args: { searchable: true },
+  play: async ({ args, canvas }) => {
+    await userEvent.click(canvas.getByRole("button", { name: "Add reaction" }));
+    const box = canvas.getByRole("searchbox", { name: "Search emoji" });
+    await expect(box).toHaveFocus();
+    await expect(canvas.getByRole("button", { name: "Rocket" })).toBeVisible();
+
+    await userEvent.type(box, "cat");
+    await expect(canvas.queryByRole("button", { name: "Rocket" })).toBeNull();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect(canvas.getByRole("button", { name: "Cat face" })).toHaveFocus();
+    await userEvent.keyboard("{ArrowRight}");
+    await expect(canvas.getByRole("button", { name: "Cat" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect(args.onToggle).toHaveBeenCalledWith("🐈", true);
+    await expect(canvas.queryByRole("dialog")).toBeNull();
+
+    await userEvent.click(canvas.getByRole("button", { name: "Add reaction" }));
+    await expect(canvas.getByRole("searchbox", { name: "Search emoji" })).toHaveValue("");
+    await userEvent.type(canvas.getByRole("searchbox", { name: "Search emoji" }), "zzz");
+    await expect(canvas.getByRole("status")).toHaveTextContent("No emoji found");
+    await userEvent.keyboard("{Escape}");
+    await expect(canvas.queryByRole("dialog")).toBeNull();
   },
 };

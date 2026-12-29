@@ -536,6 +536,10 @@ migrations/0048_task_comment_reactions.sql                           # (comment_
 - Comments are read with `reactions: [{ content, count, users: [{ id, name }] }]` (REST, MCP and the timeline): the
   quick ones first in their order, then the others in the order they were first given; who reacted in the order they
   did. Backups keep them; a project export and GitHub sync do not.
+- The web picker shows the quick set and searches every other emoji by its English and Japanese names and tags
+  (`features/react-to-comment/model/emoji-search.ts`, kana and width folded). The names come from `emojibase-data`
+  (MIT), loaded on the first search only (about 175 KB compressed, in chunks of their own); only emoji that
+  `parseCommentReaction` takes are offered.
 
 ## Custom Emoji (Stamps)
 

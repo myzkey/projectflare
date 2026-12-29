@@ -7,6 +7,10 @@ export const commentJa = {
   edited: "編集済み",
   reactions: "リアクション",
   addReaction: "リアクションを付ける",
+  searchEmoji: "絵文字を検索",
+  emojiLoading: "絵文字を読み込み中…",
+  noEmojiFound: "見つかりませんでした",
+  emojiSearchFailed: "絵文字を読み込めませんでした",
   reactedBy: "{{names}} が {{emoji}} でリアクション",
   you: "あなた",
   reaction: {

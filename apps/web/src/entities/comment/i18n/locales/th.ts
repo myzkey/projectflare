@@ -10,6 +10,10 @@ export default {
   edited: "แก้ไขแล้ว",
   reactions: "รีแอคชัน",
   addReaction: "เพิ่มรีแอคชัน",
+  searchEmoji: "ค้นหาอีโมจิ",
+  emojiLoading: "กำลังโหลดอีโมจิ…",
+  noEmojiFound: "ไม่พบอีโมจิ",
+  emojiSearchFailed: "โหลดอีโมจิไม่สำเร็จ",
   reactedBy: "{{names}} แสดงความรู้สึกด้วย {{emoji}}",
   you: "คุณ",
   reaction: {

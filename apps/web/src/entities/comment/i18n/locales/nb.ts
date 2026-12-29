@@ -10,6 +10,10 @@ export default {
   edited: "redigert",
   reactions: "Reaksjoner",
   addReaction: "Legg til reaksjon",
+  searchEmoji: "Søk etter emoji",
+  emojiLoading: "Laster inn emojier…",
+  noEmojiFound: "Fant ingen emojier",
+  emojiSearchFailed: "Kunne ikke laste inn emojier",
   reactedBy: "{{names}} reagerte med {{emoji}}",
   you: "Du",
   reaction: {

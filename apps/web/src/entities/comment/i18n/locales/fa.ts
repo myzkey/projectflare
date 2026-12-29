@@ -10,6 +10,10 @@ export default {
   edited: "ویرایش‌شده",
   reactions: "واکنش‌ها",
   addReaction: "افزودن واکنش",
+  searchEmoji: "جستجوی ایموجی",
+  emojiLoading: "در حال بارگذاری ایموجی‌ها…",
+  noEmojiFound: "ایموجی‌ای پیدا نشد",
+  emojiSearchFailed: "بارگذاری ایموجی‌ها ممکن نشد",
   reactedBy: "{{names}} با {{emoji}} واکنش نشان داد",
   you: "شما",
   reaction: {
