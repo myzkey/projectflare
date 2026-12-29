@@ -163,6 +163,16 @@ async function main() {
   const viewed = json(["task", "view", task.taskKey]);
   check(viewed.code === 0 && viewed.envelope.data.id === task.id, `task view exited ${viewed.code}`);
 
+  step("task create and task update with a write token");
+  const writer = await createToken({ accessLevel: "write" });
+  check(login(writer.token, "--profile", "writer").code === 0, "login --profile writer");
+  const made = json(["task", "create", "--profile", "writer", "--project", extra.id, "Made", "by", "the", "CLI"]);
+  check(made.code === 0 && made.envelope.data.title === "Made by the CLI", `task create exited ${made.code}`);
+  const key = made.envelope.data.taskKey as string;
+  const updated = json(["task", "update", key, "--profile", "writer", "--priority", "high"]);
+  check(updated.code === 0 && updated.envelope.data.priority === "high", `task update exited ${updated.code}`);
+  check(cli(["logout", "--profile", "writer"]).code === 0, "logout --profile writer");
+
   step("a token limited to one project lists only it");
   const scoped = await createToken({ accessLevel: "read", projectIds: [extra.id] });
   check(login(scoped.token, "--profile", "scoped").code === 0, "login --profile scoped");

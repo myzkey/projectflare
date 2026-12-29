@@ -1,5 +1,6 @@
 import { CliError } from "../application/errors.ts";
 import {
+  createTask,
   listStatuses,
   readMe,
   readProject,
@@ -8,9 +9,10 @@ import {
   readTaskList,
   type Task,
   type TaskStatus,
+  updateTask,
 } from "../application/server-data.ts";
 import { parseTaskArgument } from "../application/values.ts";
-import type { Command } from "./command.ts";
+import type { Command, CommandContext, OptionDefinition } from "./command.ts";
 import {
   profileOption,
   projectOption,
@@ -168,4 +170,115 @@ const taskViewCommand: Command = {
   },
 };
 
-export const taskCommands: readonly Command[] = [taskListCommand, taskViewCommand];
+/** The fields `task create` and `task update` share; `none` clears one where the server allows it. */
+const fieldOptions = {
+  description: {
+    type: "string",
+    valueName: "text",
+    description: "The description (Markdown); '-' reads it from stdin",
+  },
+  status: { type: "string", valueName: "status", description: "The status, by id or name" },
+  priority: { type: "string", valueName: "priority", description: "low, medium, high or urgent" },
+  assignee: { type: "string", valueName: "user", description: "'me', 'none' or a project member's user id" },
+  starts: { type: "string", valueName: "date", description: "The start date, YYYY-MM-DD, or 'none'" },
+  due: { type: "string", valueName: "date", description: "The due date, YYYY-MM-DD, or 'none'" },
+  tags: { type: "string", valueName: "tags", description: "The tags, separated by commas ('' for none)" },
+  parent: { type: "string", valueName: "task", description: "The parent task (key, number or id), or 'none'" },
+} as const satisfies Record<string, OptionDefinition>;
+
+const orNull = (value: string) => (value === "none" ? null : value);
+
+/**
+ * The request body from the options given: only those, so an update changes nothing else. Names are turned into
+ * what the server takes (a status name into its id, `me` into the user, a parent task into its id); the values
+ * themselves are the server's to check.
+ */
+async function taskBody(
+  context: CommandContext,
+  session: ServerSession,
+  projectId: () => Promise<string>,
+): Promise<Record<string, unknown>> {
+  const { signal } = context;
+  const body: Record<string, unknown> = {};
+  const title = stringOption(context, "title");
+  if (title !== undefined) body.title = title;
+  const description = stringOption(context, "description");
+  if (description !== undefined) {
+    body.description = description === "-" ? await context.ports.input.readStdin(signal) : description;
+  }
+  const status = stringOption(context, "status");
+  if (status !== undefined)
+    body.status = selectStatus(await listStatuses(session.api, await projectId(), signal), status).id;
+  const priority = stringOption(context, "priority");
+  if (priority !== undefined) body.priority = priority;
+  const assignee = stringOption(context, "assignee");
+  if (assignee !== undefined) {
+    body.assigneeUserId = assignee === "me" ? (await readMe(session.api, signal)).user.id : orNull(assignee);
+  }
+  const starts = stringOption(context, "starts");
+  if (starts !== undefined) body.startsOn = orNull(starts);
+  const due = stringOption(context, "due");
+  if (due !== undefined) body.dueOn = orNull(due);
+  const tags = stringOption(context, "tags");
+  if (tags !== undefined) {
+    body.tags = tags
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean);
+  }
+  const parent = stringOption(context, "parent");
+  if (parent !== undefined) body.parentTaskId = parent === "none" ? null : (await findTask(session, parent, signal)).id;
+  return body;
+}
+
+const taskCreateCommand: Command = {
+  name: "task create",
+  summary: "Create a task in the project",
+  positionals: [{ name: "title", description: "The task's title", required: true, variadic: true }],
+  options: { profile: profileOption, project: projectOption, ...fieldOptions },
+  async run(context) {
+    const session = serverSession(context);
+    const projectId = await sessionProject(session);
+    const body = await taskBody(context, session, async () => projectId);
+    body.title = context.args.title ?? "";
+    const task = await createTask(session.api, projectId, body, context.signal);
+    return { data: task, text: `Created ${plain(task.taskKey ?? task.id)}: ${plain(task.title)}` };
+  },
+};
+
+const taskUpdateCommand: Command = {
+  name: "task update",
+  summary: "Change a task's fields; only the options given are changed",
+  positionals: [taskOption],
+  options: {
+    profile: profileOption,
+    project: projectOption,
+    title: { type: "string", valueName: "title", description: "The new title" },
+    ...fieldOptions,
+    progress: { type: "string", valueName: "percent", description: "The progress, 0 to 100" },
+  },
+  async run(context) {
+    const session = serverSession(context);
+    const { signal } = context;
+    const task = await findTask(session, context.args.task ?? "", signal);
+    const body = await taskBody(context, session, async () => task.projectId);
+    const progress = stringOption(context, "progress");
+    if (progress !== undefined) {
+      if (!/^[0-9]{1,3}$/.test(progress))
+        throw new CliError("invalid_argument", "--progress: a whole number, 0 to 100.");
+      body.progress = Number(progress);
+    }
+    if (!Object.keys(body).length) {
+      throw new CliError("missing_argument", "Nothing to change: give at least one option, for example --status.");
+    }
+    const changed = await updateTask(session.api, task.id, { ...body, expectedVersion: task.version }, signal);
+    return { data: changed, text: `Updated ${plain(changed.taskKey ?? changed.id)}: ${plain(changed.title)}` };
+  },
+};
+
+export const taskCommands: readonly Command[] = [
+  taskListCommand,
+  taskViewCommand,
+  taskCreateCommand,
+  taskUpdateCommand,
+];

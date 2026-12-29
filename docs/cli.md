@@ -469,8 +469,8 @@ instead of following it.
 
 ## Commands
 
-The commands that talk to the server. Each is one or a few `GET`s under `/api/cli/`; the server decides what the token
-may see, and its refusals come back with the exit codes of [Errors of the Server](#errors-of-the-server).
+The commands that talk to the server. Each is a few requests under `/api/cli/`, at most one of them a change; the
+server decides what the token may see and do, and its refusals come back with the exit codes of [Errors of the Server](#errors-of-the-server).
 
 ### `login`
 
@@ -568,6 +568,42 @@ Priority:  high
 `--json` gives `data` the task as the server answers it, with `description`. The description is printed line by line
 with control characters replaced.
 
+### `task create`
+
+A new task in the command's project (`POST /api/cli/projects/:id/tasks`), its title the arguments joined by spaces.
+Only the options given are sent; the server fills in the rest as for a task made in the app.
+
+| Option                  | Sends                                                                 |
+| ----------------------- | --------------------------------------------------------------------- |
+| `--description <text>`  | `description`; `-` reads it from stdin (`--description - < notes.md`) |
+| `--status <status>`     | `status`, the id of the status named by id or by name in any case     |
+| `--priority <priority>` | `priority`: `low`, `medium`, `high` or `urgent`                       |
+| `--assignee <user>`     | `assigneeUserId`: `me`, `none` or a project member's user id          |
+| `--starts`, `--due`     | `startsOn`, `dueOn`: `YYYY-MM-DD`, or `none`                          |
+| `--tags <a,b>`          | `tags`, split at commas; `''` for none                                |
+| `--parent <task>`       | `parentTaskId`, the task named by key, number or id; `none`           |
+
+```sh
+$ projectflare task create Write the release notes --priority high --due 2027-01-15
+Created CNM-4: Write the release notes
+```
+
+`--json` gives `data` the new task as the server answers it. A value the server refuses is `invalid_request` (exit 6)
+and nothing is made; a read-only token is `permission_denied` (exit 4).
+
+### `task update`
+
+A change of one task (`PATCH /api/cli/tasks/:id`): the task named as for `task view`, then the options of `task create`
+plus `--title` and `--progress <0-100>`. Only the fields given change; with none the command fails with exit 2 before
+writing. The task is read first and the change is sent with its `expectedVersion`, once: when someone changed the task
+in between, the server refuses it (`conflict`, exit 6, `task_version_conflict`) and nothing is overwritten; read it
+again and retry.
+
+```sh
+$ projectflare task update CNM-4 --status done
+Updated CNM-4: Write the release notes
+```
+
 ### Scripts and CI
 
 ```sh
@@ -627,12 +663,12 @@ Later commands (#224) follow `project list` (`presentation/project-commands.ts`)
 
 ## Tests
 
-| What                                                                                                                                 | Where                                                         | Runs                         |
-| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | ---------------------------- |
-| Conventions, profiles, the HTTP client, the built bin                                                                                | `test/cli-{conventions,profiles,http-client,package}.test.ts` | `check` job (`pnpm test`)    |
-| The commands against the Worker (D1, PostgreSQL), read-only, expired, revoked and viewer tokens                                      | `test/cli-commands.test.ts`                                   | `check` and `postgres` jobs  |
-| Pack, install the tarball offline into a fresh prefix, run, uninstall                                                                | `pnpm test:cli:pack` (`scripts/cli/pack-smoke.ts`)            | `cli` job of static-analysis |
-| The built CLI against `wrangler dev` (login, status --check, project list, task list and view, a scoped and a revoked token, logout) | `pnpm test:e2e:cli` (`scripts/e2e/cli.ts`)                    | `playwright` job of e2e      |
+| What                                                                                                                                                 | Where                                                         | Runs                         |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------- |
+| Conventions, profiles, the HTTP client, the built bin                                                                                                | `test/cli-{conventions,profiles,http-client,package}.test.ts` | `check` job (`pnpm test`)    |
+| The commands against the Worker (D1, PostgreSQL), read-only, expired, revoked and viewer tokens                                                      | `test/cli-commands.test.ts`                                   | `check` and `postgres` jobs  |
+| Pack, install the tarball offline into a fresh prefix, run, uninstall                                                                                | `pnpm test:cli:pack` (`scripts/cli/pack-smoke.ts`)            | `cli` job of static-analysis |
+| The built CLI against `wrangler dev` (login, status --check, project list, task list, view, create and update, a scoped and a revoked token, logout) | `pnpm test:e2e:cli` (`scripts/e2e/cli.ts`)                    | `playwright` job of e2e      |
 
 `pnpm test:e2e:cli` starts its own Worker on port 8841 (`CLI_E2E_PORT`) with a fresh database in `.wrangler/e2e-8841`
 (never `pnpm dev`'s 8787 or `.wrangler/state`), creates the tokens through the REST API as the development user, runs
