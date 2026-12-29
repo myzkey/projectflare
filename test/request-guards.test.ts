@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
+import { bearerSecret } from "../packages/cloudflare/src/presentation/http/token-auth";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
 const signedIn = { "CF-Access-Authenticated-User-Email": "owner@example.com" };
@@ -118,4 +119,15 @@ it("serves the app with a policy that runs only its own scripts and cannot be fr
   expect(policy).toContain("script-src 'self';");
   expect(policy).toContain("frame-ancestors 'none'");
   expect(readFileSync("apps/web/index.html", "utf8")).not.toMatch(/<script(?![^>]*\ssrc=)|\son\w+=/);
+});
+
+it("reads a bearer token in one way for every way in that takes one", () => {
+  const secret = (authorization?: string) =>
+    bearerSecret(new Request("https://pf.test/", { headers: authorization ? { authorization } : {} }));
+  expect(secret("Bearer pft_a")).toBe("pft_a");
+  expect(secret("bearer   pft_a  ")).toBe("pft_a");
+  // Headers drop the trailing space: a scheme with no token is no Bearer header.
+  expect(secret("Bearer ")).toBeNull();
+  expect(secret("Basic pft_a")).toBeNull();
+  expect(secret()).toBeNull();
 });

@@ -158,6 +158,7 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
     // A command-line client with an API token: never Cloudflare Access (cli-routes.ts, docs/api-cli.md).
     if (cliRestPath(path) !== null) return await handleCliRequest(request, env, url, apiHandlers);
 
+    // The checks in the order of every way in (docs/security.md "Order of the Checks").
     refuseCrossSite(request);
     const user = await getOrCreateAccessUser(request, env);
     await limitRate(request, env, `user:${user.id}`);

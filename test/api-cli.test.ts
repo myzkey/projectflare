@@ -271,6 +271,19 @@ describe.each(testDialects)("/api/cli/ on %s", (dialect) => {
     expect(await db.all("SELECT id FROM audit_logs WHERE source = 'cli' AND action LIKE '%list%'")).toEqual([]);
   });
 
+  it("refuses another site's change first, before the token is looked up, and records nothing", async () => {
+    const { token } = await createToken({ accessLevel: "write" });
+    const crossSite = { "sec-fetch-site": "cross-site" };
+    for (const sent of [token, "pft_nope", null]) {
+      expect(await cli(sent, "POST", "/projects/prj_a/tasks", { title: "No" }, crossSite)).toMatchObject({
+        status: 403,
+        body: { error: "cross_site_request" },
+      });
+    }
+    expect(await db.get("SELECT COUNT(*) AS n FROM tasks WHERE title = 'No'")).toEqual({ n: 0 });
+    expect(await db.all("SELECT id FROM audit_logs WHERE source = 'cli'")).toEqual([]);
+  });
+
   it("only reads while the instance is read-only, and records nothing", async () => {
     const { token } = await createToken({ accessLevel: "write" });
     await db.exec("INSERT INTO instance_settings (id, limits_json, state) VALUES ('instance', '{}', 'read_only')");

@@ -1,11 +1,11 @@
 import { currentProjectMemberIdsUseCase } from "@projectflare/core/application/usecases/manage-members";
 import {
   createTaskDependencyUseCase,
+  listTaskCommentsUseCase,
   updateTaskCommentUseCase,
 } from "@projectflare/core/application/usecases/manage-task-collaboration";
 import {
   getTaskRelativesUseCase,
-  getTaskUseCase,
   listProjectTaskChangesUseCase,
   listProjectTasksUseCase,
   listWorkspaceTasksUseCase,
@@ -14,6 +14,7 @@ import {
 import { bulkUpdateTasksUseCase } from "@projectflare/core/application/usecases/task-flow";
 import { taskTimelineUseCase } from "@projectflare/core/application/usecases/task-history";
 import type { Task } from "@projectflare/core/domain/task";
+import type { Cursor } from "@projectflare/core/ports/pagination";
 import { taskCursorHeader } from "@projectflare/core/domain/task-changes";
 import type { ChangeContext } from "@projectflare/core/domain/task-history";
 import {
@@ -29,9 +30,9 @@ import type { AccessUser } from "../../infrastructure/cloudflare/identity/access
 import {
   createTask,
   createTaskComment,
+  getTask,
   listProjectDependencies,
   listProjects,
-  listTaskComments,
   listTaskDependencies,
   type TaskUpdateBody,
   taskUpdateRequestOf,
@@ -40,6 +41,7 @@ import {
 import { taskFlowPorts } from "../jobs/task-flow";
 import {
   presentTaskComment,
+  presentTaskComments,
   presentTaskDependency,
   presentTaskTimeline,
   type TaskCommentJson,
@@ -157,8 +159,9 @@ async function presentTasksOfProject(env: Env, projectId: string, tasks: Task[])
   return presentProjectTasks(tasks, memberIds);
 }
 
-async function getTask(env: Env, taskId: string) {
-  return presentTask(await getTaskUseCase(taskId, createTaskReadPorts(env)));
+/** A page of a task's comments, newest first (`?limit=`, `?before=&beforeId=`; MCP pages by a cursor instead). */
+async function listTaskComments(env: Env, taskId: string, page: { limit: number; before: Cursor | null }) {
+  return presentTaskComments(await listTaskCommentsUseCase({ taskId, ...page }, createTaskCollaborationReadPorts(env)));
 }
 
 /** The tasks around a task, for its page opened without the project's list (see presentTaskRelatives). */

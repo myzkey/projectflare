@@ -16,6 +16,7 @@ curl -H "Authorization: Bearer pft_..." https://pm.example.com/api/cli/me
 
 - Only `Authorization: Bearer <API token>` is read. A Cloudflare Access cookie, an Access JWT (`Cf-Access-Jwt-Assertion`), the Access email headers and `x-projectflare-token` are ignored under `/api/cli/`: a request without the header is `401` even from a signed-in browser.
 - The token is checked as at `/mcp`: it must be known, not expired, not revoked, and its user must still belong to the token's organization.
+- A change that another site's page makes a browser send (`Sec-Fetch-Site`, or `Origin` without it) is `403 cross_site_request` before the token is looked up, and is not audited. The checks run in the same order as for the app's routes and `/mcp` ([security.md](security.md#order-of-the-checks)).
 - Every refusal is `401` with `WWW-Authenticate: Bearer realm="ProjectFlare CLI"`: `token_required` when no token was sent, `invalid_token` for every other reason (unknown, expired, revoked, user removed). Which one it was is written to the Worker's log, never the token.
 
 ## What a Token Can Do

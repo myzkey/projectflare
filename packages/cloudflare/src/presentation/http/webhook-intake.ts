@@ -34,6 +34,7 @@ import { createTaskFrom, notifyProject, updateTask } from "../actions";
 import { presentTask } from "../task-presenter";
 import { readJsonObject } from "./request-body";
 import { jsonError } from "./responses";
+import { bearerSecret } from "./token-auth";
 
 /**
  * A GitHub delivery: to the installation-wide URL (signed with GITHUB_WEBHOOK_SECRET; the organization that recorded
@@ -167,7 +168,8 @@ export async function handleGenericWebhook(request: Request, env: Env, projectId
     const result = await handleGenericWebhookUseCase(
       {
         endpointOrProjectId: projectId,
-        token: bearerTokenFromRequest(request),
+        // `Authorization: Bearer <token>`, else the `x-projectflare-token` header.
+        token: bearerSecret(request) ?? request.headers.get("x-projectflare-token"),
         // Read once the token is checked: the body of a sender without a valid token is never parsed.
         payload: () => readJsonObject<Record<string, unknown>>(request),
         idempotencyKey: request.headers.get("idempotency-key"),
@@ -202,10 +204,4 @@ function presentWebhookTask(task: Task | TaskReceipt) {
   return task.createdAt === undefined
     ? { id: task.id }
     : { id: task.id, task_key: task.taskKey ?? null, created_at: task.createdAt };
-}
-
-function bearerTokenFromRequest(request: Request): string | null {
-  const auth = request.headers.get("authorization");
-  if (auth?.toLowerCase().startsWith("bearer ")) return auth.slice(7).trim();
-  return request.headers.get("x-projectflare-token");
 }

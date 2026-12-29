@@ -17,12 +17,27 @@ What ProjectFlare checks, where, and what it leaves to whoever runs it. To repor
 - The rate limit is 600 requests a minute for each user, and for each address that calls webhooks, `/mcp` or `/api/cli/`. Cloudflare counts it per location and approximately: it stops floods, it is not a quota. Change it under `[[ratelimits]]` in `wrangler.toml`; without that table nothing is limited.
 - The app's files get their headers, with a Content-Security-Policy, from `apps/web/public/_headers`. Scripts of other sites do not run, Cloudflare Web Analytics' automatic script included; add its host to `script-src` and `connect-src` to use it.
 
+### Order of the Checks
+
+The app's routes (`/api/`, `presentation/http/worker.ts`), `/api/cli/` (`cli-routes.ts`) and `/mcp` (`mcp/mcp-route.ts`) check a request in the same order, after its body size:
+
+1. **Another site's change** (`403 cross_site_request`; `/mcp`: any other `Origin`). First, so that nothing is counted, looked up or recorded for it. `/mcp` also checks its `Content-Type` and `Accept` here: it reads nothing but a JSON-RPC message.
+2. **Who is calling, and the rate limit.** The app's routes sign the person in through Cloudflare Access, then count their requests; `/api/cli/` and `/mcp` count the caller's address first, so that guessing tokens is limited too, then check the token (`authenticateTokenRequest`, `presentation/http/token-auth.ts`; `503 database_required` without a database).
+3. **What is asked for**: the route (`404 not_found` off the table, or off `cliRoutes` under `/api/cli/`), or the MCP tool and its arguments.
+4. **The audit log starts** for a write it records (`auditedWrites`, see [Audit Log](#audit-log)): every check below that refuses the write is recorded as a failure.
+5. **A read-only token** (`403 token_read_only`).
+6. **Who may do it**: core's access policy for the route's operation (`403`, or `404` for what is out of reach).
+7. **A read-only instance** (`503 instance_read_only`, [limits.md](limits.md#read-only)).
+8. **The body's `Content-Type`** (`415 unsupported_media_type`), then the route's handler.
+
+At `/mcp`, steps 5 and 7 are one and come before 6: a write tool that the token or the instance does not allow is not offered, and calling it is `token_read_only`. Then the tool's arguments are checked against its schema. Both refusals are recorded as failed writes, as step 4 says (while the instance is read-only nothing is recorded).
+
 ## API Tokens Outside Access (`/mcp`, `/api/cli/`)
 
 API tokens are the only way in that does not pass Cloudflare Access, at two paths the operator bypasses in Access: `POST /mcp` ([mcp.md](mcp.md)) and the REST routes under `/api/cli/` ([api-cli.md](api-cli.md)). Nothing else accepts a token.
 
 - Under `/api/cli/` the Worker reads only `Authorization: Bearer <token>`. Access cookies, the Access JWT and the Access headers are never read there, so a Bypass for `/api/cli/` does not let a browser session or a forged Access header in, and a browser on another site cannot make a request with a token (it would have to set the header itself). A change also passes the cross-site and `Content-Type` checks above.
-- The token is checked as at `/mcp` (`authenticateTokenCallerUseCase`): known by its SHA-256 hash, not expired, not revoked, and its user still a member of the token's organization; every failure is the same `401 invalid_token` (`token_required` without one). The reason goes to the Worker's log, the token never does.
+- The token is checked as at `/mcp`, by the same function (`authenticateTokenRequest` in `presentation/http/token-auth.ts`, which calls core's `authenticateTokenCallerUseCase`): known by its SHA-256 hash, not expired, not revoked, and its user still a member of the token's organization; every failure is the same `401 invalid_token` (`token_required` without one). The reason goes to the Worker's log, the token never does.
 - `/api/cli/` serves an allow-list of twelve routes (`cliRoutes` in `presentation/http/cli-routes.ts`): the token's profile, projects, statuses, tasks, comments and wiki pages. Every other path under it is `404`, valid token or not: members, invitations, tokens, settings, integrations, webhooks, exports, backups, the system and deleting are never reachable with a token. Adding a route there makes it reachable without Access, so it needs a review.
 - Each route is authorized by core's access policy as its `/api` twin, narrowed by the token: reading only for a read-only token (`403 token_read_only` for any other method), only the token's organization and projects (others `404`), never more than the user's roles.
 - Every change through `/api/cli/`, done or refused, is in the audit log (`source = 'cli'`, the token id, field names only).
@@ -84,7 +99,7 @@ Organization admins read it at `GET /api/workspaces/:id/audit-logs`. It records,
 
 Starting a project export is `POST /api/projects/:projectId/export` (not GET), so an image or link in Markdown cannot make a member's browser start one and write a `project.export` entry in their name: an `<img>` sends only GETs, and a POST from another site is refused as cross-site.
 
-It holds ids and roles, never tokens, URLs or addresses. Reading is not recorded. Refused sign-ins and API tokens are only in the Worker's log, because anyone can cause them. A refused change is recorded only for members of the organization; a refused MCP write (a read-only token, or arguments that do not fit the tool's schema) is recorded for the token's organization, keeping only the argument names the tool knows. While the instance is read-only nothing is written to the log, refusals included ([limits.md](limits.md#read-only)). The routes are listed in `presentation/http/route-audit.ts`.
+It holds ids and roles, never tokens, URLs or addresses. Reading is not recorded. Refused sign-ins and API tokens are only in the Worker's log, because anyone can cause them. A refused change is recorded only for members of the organization; a refused MCP write (a read-only token, or arguments that do not fit the tool's schema) is recorded for the token's organization, keeping only the argument names the tool knows. While the instance is read-only nothing is written to the log, refusals included ([limits.md](limits.md#read-only)). The writes are listed once for every way in, in `auditedWrites` (`presentation/http/route-audit.ts`): the app's routes, `/api/cli/` and MCP (each write tool is recorded with its REST route's entry, named after the tool) record them through the same `auditing` function.
 
 ## Left to You
 

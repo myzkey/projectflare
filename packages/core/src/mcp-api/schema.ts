@@ -138,10 +138,18 @@ export const projectFlareMcpTools: McpToolDescriptor[] = [
   {
     name: "projectflare.comments.list",
     title: "List comments",
-    description: "List a task's comments, newest first.",
+    description:
+      "List a task's comments, newest first. At most `limit` comments (default 20, at most 50): when `hasMore` is true, pass `nextCursor` as `cursor` for the next page.",
     access: "read",
     requiredCapabilities: ["comments:read"],
-    inputSchema: object({ taskId: id, limit: { type: "integer", minimum: 1, maximum: 50 } }, ["taskId"]),
+    inputSchema: object(
+      {
+        taskId: id,
+        limit: { type: "integer", minimum: 1, maximum: 50 },
+        cursor: { type: "string", description: "nextCursor from the previous page" },
+      },
+      ["taskId"],
+    ),
   },
   {
     name: "projectflare.comments.create",

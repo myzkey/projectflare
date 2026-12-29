@@ -6,6 +6,7 @@ import {
   type TaskDependency,
   type TaskDependencyEdge,
 } from "../../domain/task-collaboration";
+import { encodeCursor, newestFirstCursorKey, type SearchPage } from "../../domain/task-query";
 import type { Cursor } from "../../ports/pagination";
 import type { TaskCollaborationUseCasePorts, TaskNotificationTarget } from "../../ports/task-collaboration";
 
@@ -118,6 +119,24 @@ export async function listTaskCommentsUseCase(
 ): Promise<TaskComment[]> {
   const limit = normalizeCommentLimit(input.limit);
   return ports.collaboration.listComments(input.taskId, { limit, before: input.before ?? null });
+}
+
+/**
+ * A page of a task's comments, newest first, for a client that pages by an opaque cursor (MCP): at most `limit`
+ * (default 20, at most 50), after the comment `cursor` names, with the cursor of the next page when there are more.
+ * The same comments, in the same order, as `listTaskCommentsUseCase` with `before`.
+ */
+export async function pageTaskCommentsUseCase(
+  input: { taskId: string; limit?: unknown; cursor?: unknown },
+  ports: TaskCollaborationUseCasePorts,
+): Promise<SearchPage<TaskComment>> {
+  const limit = normalizeCommentLimit(input.limit == null ? null : Number(input.limit));
+  const before = newestFirstCursorKey(input.cursor);
+  const found = await ports.collaboration.listComments(input.taskId, { limit: limit + 1, before });
+  const items = found.slice(0, limit);
+  const last = items.at(-1);
+  const hasMore = found.length > limit && last !== undefined;
+  return { items, hasMore, nextCursor: hasMore ? encodeCursor({ createdAt: last.createdAt, id: last.id }) : null };
 }
 
 function normalizeCommentLimit(limit?: number | null) {

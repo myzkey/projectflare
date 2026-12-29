@@ -210,6 +210,42 @@ describe.each(testDialects)("on %s", (dialect) => {
       );
     });
 
+    it("pages a task's comments by cursor, newest first, as REST pages them by before", async () => {
+      await db.exec(`
+      INSERT INTO task_comments (id, task_id, author_user_id, body, created_at, updated_at) VALUES
+        ('c1', 'tsk_a', NULL, 'one', '2026-12-01T00:00:01.000Z', '2026-12-01T00:00:01.000Z'),
+        ('c2', 'tsk_a', NULL, 'two', '2026-12-01T00:00:02.000Z', '2026-12-01T00:00:02.000Z'),
+        ('c3', 'tsk_a', NULL, 'three', '2026-12-01T00:00:02.000Z', '2026-12-01T00:00:02.000Z');
+    `);
+      const { token } = await createToken({ accessLevel: "read" });
+      const page = async (args: Record<string, unknown>) =>
+        (await call(token, "projectflare.comments.list", { taskId: "tsk_a", ...args })).body.result;
+      const first = await page({ limit: 2 });
+      expect(first.structuredContent).toMatchObject({ hasMore: true, nextCursor: expect.any(String) });
+      expect(first.structuredContent.items.map((comment: { id: string }) => comment.id)).toEqual(["c3", "c2"]);
+      expect(JSON.parse(first.content[0].text)).toEqual(first.structuredContent.items);
+      const second = await page({ limit: 2, cursor: first.structuredContent.nextCursor });
+      expect(second.structuredContent).toMatchObject({ hasMore: false, nextCursor: null });
+      expect(second.structuredContent.items.map((comment: { id: string }) => comment.id)).toEqual(["c1"]);
+      expect((await page({})).structuredContent.items).toHaveLength(3);
+      expect((await page({ cursor: "nope" })).structuredContent.error).toMatchObject({ code: "invalid_cursor" });
+    });
+
+    it("gets a task through the same use case as GET /api/tasks/:taskId", async () => {
+      const { token } = await createToken({ accessLevel: "read" });
+      const got = await call(token, "projectflare.tasks.get", { taskId: "tsk_a" });
+      // The same task, in MCP's snake_case keys (REST answers camelCase).
+      const rest = (await api("GET", "/api/tasks/tsk_a")).body;
+      expect(got.body.result.structuredContent).toMatchObject({
+        id: rest.id,
+        title: rest.title,
+        project_id: rest.projectId,
+        created_at: rest.createdAt,
+      });
+      const missing = await call(token, "projectflare.tasks.get", { taskId: "tsk_missing" });
+      expect(missing.body.result.structuredContent.error).toMatchObject({ status: 404 });
+    });
+
     it("audits write calls refused before they run, but not reads or unknown tools", async () => {
       const read = await createToken({ accessLevel: "read" });
       const write = await createToken({ accessLevel: "write" });

@@ -6,7 +6,8 @@ import { instanceWritableUseCase } from "@projectflare/core/application/usecases
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { ApiRoute, RequestAccess } from "./access-control";
 
-type AuditedRoute = {
+/** How a write is named in the audit log. */
+export type AuditedWrite = {
   action: string;
   targetType: string;
   /** The route parameter that names the target; without it, the id in the answer. */
@@ -16,14 +17,21 @@ type AuditedRoute = {
    * the name recorded and the snake_case spelling the route's handler also accepts (`body.projectId ?? body.project_id`).
    */
   fields?: (string | [name: string, alias: string])[];
+  /**
+   * Everyday work, recorded only when an API token makes it (`/api/cli/`, MCP): the app's own changes of it are in the
+   * tasks' and pages' history instead.
+   */
+  tokenOnly?: true;
 };
 
 /**
- * The changes that go into the organization's audit log: who may do what, what is connected, and what leaves in
- * bulk. Everyday work is in the tasks' own history, and reading is not recorded. API tokens, announcements,
- * onboarding, system updates and MCP writes record themselves.
+ * The one table of the writes that go into the organization's audit log, for every way in: who may do what, what is
+ * connected, and what leaves in bulk, plus the everyday work an API token does. Reading is not recorded. The app's
+ * routes record their entries (`withAudit`), `/api/cli/` its routes' (`withTokenAudit`), and an MCP write tool the
+ * entry of its REST route (mcp-executor.ts), named after the tool. API tokens, announcements, onboarding and system
+ * updates record themselves, in their use cases.
  */
-const audited: Partial<Record<ApiRoute, AuditedRoute>> = {
+export const auditedWrites: Partial<Record<ApiRoute, AuditedWrite>> = {
   "POST /api/workspaces": { action: "workspace.create", targetType: "workspace" },
   "PATCH /api/workspaces/:workspaceId": {
     action: "workspace.update",
@@ -160,6 +168,23 @@ const audited: Partial<Record<ApiRoute, AuditedRoute>> = {
   // The first request of an export; its rows come in many more, which are not recorded. A POST, so that a page or
   // an image in Markdown cannot make a member's browser start one (and write this entry in their name).
   "POST /api/projects/:projectId/export": { action: "project.export", targetType: "project", target: "projectId" },
+  // With an API token only. The CLI names each as the MCP tool that makes the same change.
+  "POST /api/projects/:projectId/tasks": { action: "tasks.create", targetType: "task", tokenOnly: true },
+  "PATCH /api/tasks/:taskId": { action: "tasks.update", targetType: "task", target: "taskId", tokenOnly: true },
+  "POST /api/tasks/:taskId/comments": {
+    action: "comments.create",
+    targetType: "task",
+    target: "taskId",
+    tokenOnly: true,
+  },
+  "POST /api/projects/:projectId/wiki": { action: "wiki.create", targetType: "wiki_page", tokenOnly: true },
+  "PATCH /api/wiki/:pageId": { action: "wiki.update", targetType: "wiki_page", target: "pageId", tokenOnly: true },
+  "POST /api/projects/:projectId/notifications": {
+    action: "notifications.send",
+    targetType: "project",
+    target: "projectId",
+    tokenOnly: true,
+  },
 };
 
 type Call = {
@@ -176,15 +201,15 @@ type Call = {
  * while the instance is read-only (docs/limits.md): changes are refused then, and a backup's counts must not move.
  */
 export async function withAudit(call: Call, run: () => Promise<Response>): Promise<Response> {
-  const rule = audited[call.route];
+  const rule = auditedWrites[call.route];
   // The demo (no database) keeps no audit log.
-  const scopes = rule ? createAuditScopesRepository(call.env) : null;
+  const scopes = rule && !rule.tokenOnly ? createAuditScopesRepository(call.env) : null;
   if (!rule || !scopes) return run();
   const input = rule.fields ? await jsonOf(call.request) : {};
   // Looked up first: what is being deleted is gone afterwards.
   const workspaceId = await auditedWorkspaceUseCase(call.params, scopes);
-  const record = async (outcome: "success" | "failure", result: Record<string, unknown>, error?: string) => {
-    const workspace = workspaceId ?? text(result.id);
+  return auditing(run, async ({ outcome, result, error }) => {
+    const workspace = workspaceId ?? short(result.id);
     if (!workspace || !(await instanceWritableUseCase(instanceStatePorts(call.env)))) return;
     if (outcome === "failure" && !(await call.access.workspaceRole(workspace))) return;
     const invitation = result.invitation as { id?: unknown } | null | undefined;
@@ -199,35 +224,104 @@ export async function withAudit(call: Call, run: () => Promise<Response>): Promi
       targetType: rule.targetType,
       targetId: rule.target
         ? call.params[rule.target]
-        : (text(result.id) ?? text(invitation?.id) ?? text(input.userId)),
+        : (short(result.id) ?? short(invitation?.id) ?? short(input.userId)),
       outcome,
       metadata: {
         ...Object.fromEntries((rule.fields ?? []).flatMap((field) => fieldOf(input, field))),
         ...(error ? { error } : {}),
       },
     });
-  };
+  });
+}
+
+/**
+ * Runs a `/api/cli/` route and records it when it is a write of the table, refused or not, with the token that made
+ * it (as MCP writes are): only the names of the body's fields, never their values. While the instance is read-only
+ * the audit log takes nothing (createD1AuditLog).
+ */
+export async function withTokenAudit(
+  call: Call & { operationId: string },
+  run: () => Promise<Response>,
+): Promise<Response> {
+  const write = auditedWrites[call.route];
+  if (!write) return run();
+  const fields = await bodyFields(call.request);
+  return auditing(run, ({ outcome, result, error }) =>
+    createD1AuditLog(call.env).record({
+      ...tokenActor(call.access, "cli", call.operationId),
+      projectId: short(call.params.projectId),
+      action: write.action,
+      targetType: write.targetType,
+      targetId: short(write.target ? call.params[write.target] : result.id),
+      outcome,
+      metadata: { fields, ...(error ? { error: short(error) } : {}) },
+    }),
+  );
+}
+
+/** How an audited write ended: its answer's JSON object (none when it threw), and the error code of a refusal. */
+export type AuditedOutcome = { outcome: "success" | "failure"; result: Record<string, unknown>; error?: string };
+
+/**
+ * Runs a write and records how it ended, refused or not, for every way in. A route's answer is a success when it is
+ * 2xx, with its `error` code otherwise; a thrown error is a failure with its code, a write the database refused (a
+ * unique key, ...) is audited and answered as a 409/400 (constraint-errors.ts), anything else is `internal_error`.
+ */
+export async function auditing<T>(run: () => Promise<T>, record: (ended: AuditedOutcome) => Promise<void>): Promise<T> {
   try {
-    const response = await run();
-    const result = await jsonOf(response);
-    await record(response.ok ? "success" : "failure", result, response.ok ? undefined : String(result.error));
-    return response;
+    const value = await run();
+    if (value instanceof Response) {
+      const result = await jsonOf(value);
+      await record(
+        value.ok ? { outcome: "success", result } : { outcome: "failure", result, error: String(result.error) },
+      );
+    } else {
+      await record({ outcome: "success", result: objectOf(value) });
+    }
+    return value;
   } catch (caught) {
-    // A write the database refused (a unique key, ...): audited and answered as a 409/400 (constraint-errors.ts).
     const error = asCallerError(caught);
-    await record("failure", {}, error instanceof ApplicationError ? error.code : "internal_error");
+    await record({
+      outcome: "failure",
+      result: {},
+      error: error instanceof ApplicationError ? error.code : "internal_error",
+    });
     throw error;
   }
 }
 
+/** Who made a change with an API token, as the audit log names them (`/api/cli/`, MCP). */
+export function tokenActor(access: RequestAccess, source: "cli" | "mcp", operationId: string) {
+  return {
+    workspaceId: access.token?.workspaceId ?? null,
+    actorUserId: access.user.id,
+    actorType: "token" as const,
+    tokenId: access.token?.tokenId ?? null,
+    source,
+    operationId,
+  };
+}
+
+/** The names of the body's fields, never their values: only plain names, at most 50 of them. */
+async function bodyFields(request: Request): Promise<string[]> {
+  const body = await jsonOf(request);
+  return Object.keys(body)
+    .filter((key) => /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(key))
+    .slice(0, 50);
+}
+
 /** The JSON object in a request or answer, which can still be read afterwards; anything else reads as no fields. */
 async function jsonOf(message: Request | Response): Promise<Record<string, unknown>> {
-  const value: unknown = await message
-    .clone()
-    .json()
-    .catch(() => null);
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  return objectOf(
+    await message
+      .clone()
+      .json()
+      .catch(() => null),
+  );
 }
+
+const objectOf = (value: unknown) =>
+  value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 
 /** A field as its handler reads it: the recorded name first, then the other spelling; nothing when neither is sent. */
 function fieldOf(input: Record<string, unknown>, field: string | [string, string]): [string, unknown][] {
@@ -236,5 +330,6 @@ function fieldOf(input: Record<string, unknown>, field: string | [string, string
   return [[name, scalar(input[name] ?? (alias === null ? undefined : input[alias]))]];
 }
 
-const text = (value: unknown) => (typeof value === "string" && value ? value.slice(0, 200) : null);
-const scalar = (value: unknown) => (typeof value === "boolean" ? value : text(value));
+/** A text value as the audit log keeps it: at most 200 characters; anything else, or an empty text, is null. */
+export const short = (value: unknown) => (typeof value === "string" && value ? value.slice(0, 200) : null);
+const scalar = (value: unknown) => (typeof value === "boolean" ? value : short(value));
