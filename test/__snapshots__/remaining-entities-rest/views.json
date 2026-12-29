@@ -1,0 +1,134 @@
+{
+  "POST views": {
+    "status": 201,
+    "shape": {
+      "createdAt": "string",
+      "createdByUserId": "string",
+      "id": "string",
+      "layout": "string",
+      "name": "string",
+      "ownerUserId": "string",
+      "position": "number",
+      "projectId": "string",
+      "state": {
+        "params": {
+          "filter": "string"
+        },
+        "version": "number"
+      },
+      "updatedAt": "string"
+    }
+  },
+  "PATCH views": {
+    "status": 200,
+    "shape": {
+      "createdAt": "string",
+      "createdByUserId": "string",
+      "id": "string",
+      "layout": "string",
+      "name": "string",
+      "ownerUserId": "string",
+      "position": "number",
+      "projectId": "string",
+      "state": {
+        "params": {
+          "filter": "string"
+        },
+        "version": "number"
+      },
+      "updatedAt": "string"
+    }
+  },
+  "POST shared views": {
+    "status": 201,
+    "shape": {
+      "createdAt": "string",
+      "createdByUserId": "string",
+      "id": "string",
+      "layout": "string",
+      "name": "string",
+      "ownerUserId": "null",
+      "position": "number",
+      "projectId": "string",
+      "state": {
+        "params": {},
+        "version": "number"
+      },
+      "updatedAt": "string"
+    }
+  },
+  "GET views": {
+    "status": 200,
+    "shape": [
+      {
+        "createdAt": "string",
+        "createdByUserId": "string",
+        "id": "string",
+        "layout": "string",
+        "name": "string",
+        "ownerUserId": "null",
+        "position": "number",
+        "projectId": "string",
+        "state": {
+          "params": {},
+          "version": "number"
+        },
+        "updatedAt": "string"
+      },
+      {
+        "createdAt": "string",
+        "createdByUserId": "string",
+        "id": "string",
+        "layout": "string",
+        "name": "string",
+        "ownerUserId": "string",
+        "position": "number",
+        "projectId": "string",
+        "state": {
+          "params": {
+            "filter": "string"
+          },
+          "version": "number"
+        },
+        "updatedAt": "string"
+      }
+    ]
+  },
+  "PUT views/order": {
+    "status": 200,
+    "shape": [
+      {
+        "createdAt": "string",
+        "createdByUserId": "string",
+        "id": "string",
+        "layout": "string",
+        "name": "string",
+        "ownerUserId": "null",
+        "position": "number",
+        "projectId": "string",
+        "state": {
+          "params": {},
+          "version": "number"
+        },
+        "updatedAt": "string"
+      },
+      {
+        "createdAt": "string",
+        "createdByUserId": "string",
+        "id": "string",
+        "layout": "string",
+        "name": "string",
+        "ownerUserId": "string",
+        "position": "number",
+        "projectId": "string",
+        "state": {
+          "params": {
+            "filter": "string"
+          },
+          "version": "number"
+        },
+        "updatedAt": "string"
+      }
+    ]
+  }
+}

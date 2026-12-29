@@ -1,0 +1,278 @@
+{
+  "POST task-templates": {
+    "status": 201,
+    "shape": {
+      "categoryId": "string",
+      "categoryName": "string",
+      "createdAt": "string",
+      "createdByUserId": "string",
+      "description": "string",
+      "id": "string",
+      "name": "string",
+      "position": "number",
+      "priority": "string",
+      "projectId": "string",
+      "tags": [
+        "string"
+      ],
+      "title": "string",
+      "updatedAt": "string"
+    }
+  },
+  "PATCH task-templates": {
+    "status": 200,
+    "shape": {
+      "categoryId": "string",
+      "categoryName": "string",
+      "createdAt": "string",
+      "createdByUserId": "string",
+      "description": "string",
+      "id": "string",
+      "name": "string",
+      "position": "number",
+      "priority": "string",
+      "projectId": "string",
+      "tags": [
+        "string"
+      ],
+      "title": "string",
+      "updatedAt": "string"
+    }
+  },
+  "GET task-templates": {
+    "status": 200,
+    "shape": [
+      {
+        "categoryId": "string",
+        "categoryName": "string",
+        "createdAt": "string",
+        "createdByUserId": "string",
+        "description": "string",
+        "id": "string",
+        "name": "string",
+        "position": "number",
+        "priority": "string",
+        "projectId": "string",
+        "tags": [
+          "string"
+        ],
+        "title": "string",
+        "updatedAt": "string"
+      }
+    ]
+  },
+  "PUT task-templates/order": {
+    "status": 200,
+    "shape": [
+      {
+        "categoryId": "string",
+        "categoryName": "string",
+        "createdAt": "string",
+        "createdByUserId": "string",
+        "description": "string",
+        "id": "string",
+        "name": "string",
+        "position": "number",
+        "priority": "string",
+        "projectId": "string",
+        "tags": [
+          "string"
+        ],
+        "title": "string",
+        "updatedAt": "string"
+      }
+    ]
+  },
+  "POST recurrences": {
+    "status": 201,
+    "shape": {
+      "assigneeUserId": "null",
+      "createdAt": "string",
+      "createdByUserId": "string",
+      "dueOffsetDays": "number",
+      "endsOn": "string",
+      "id": "string",
+      "milestoneId": "null",
+      "nextRunAt": "string",
+      "pausedAt": "null",
+      "pausedReason": "null",
+      "projectId": "string",
+      "rule": {
+        "freq": "string",
+        "interval": "number",
+        "version": "number",
+        "weekdays": [
+          "number"
+        ]
+      },
+      "skipIfOpen": "boolean",
+      "startOnOccurrence": "boolean",
+      "startsOn": "string",
+      "templateId": "string",
+      "templateName": "string",
+      "timezone": "string",
+      "updatedAt": "string"
+    }
+  },
+  "PATCH recurrences": {
+    "status": 200,
+    "shape": {
+      "assigneeUserId": "null",
+      "createdAt": "string",
+      "createdByUserId": "string",
+      "dueOffsetDays": "number",
+      "endsOn": "string",
+      "id": "string",
+      "milestoneId": "null",
+      "nextRunAt": "string",
+      "pausedAt": "null",
+      "pausedReason": "null",
+      "projectId": "string",
+      "rule": {
+        "freq": "string",
+        "interval": "number",
+        "version": "number",
+        "weekdays": [
+          "number"
+        ]
+      },
+      "skipIfOpen": "boolean",
+      "startOnOccurrence": "boolean",
+      "startsOn": "string",
+      "templateId": "string",
+      "templateName": "string",
+      "timezone": "string",
+      "updatedAt": "string"
+    }
+  },
+  "POST recurrences pause": {
+    "status": 200,
+    "shape": {
+      "assigneeUserId": "null",
+      "createdAt": "string",
+      "createdByUserId": "string",
+      "dueOffsetDays": "number",
+      "endsOn": "string",
+      "id": "string",
+      "milestoneId": "null",
+      "nextRunAt": "string",
+      "pausedAt": "string",
+      "pausedReason": "string",
+      "projectId": "string",
+      "rule": {
+        "freq": "string",
+        "interval": "number",
+        "version": "number",
+        "weekdays": [
+          "number"
+        ]
+      },
+      "skipIfOpen": "boolean",
+      "startOnOccurrence": "boolean",
+      "startsOn": "string",
+      "templateId": "string",
+      "templateName": "string",
+      "timezone": "string",
+      "updatedAt": "string"
+    }
+  },
+  "POST recurrences resume": {
+    "status": 200,
+    "shape": {
+      "assigneeUserId": "null",
+      "createdAt": "string",
+      "createdByUserId": "string",
+      "dueOffsetDays": "number",
+      "endsOn": "string",
+      "id": "string",
+      "milestoneId": "null",
+      "nextRunAt": "string",
+      "pausedAt": "null",
+      "pausedReason": "null",
+      "projectId": "string",
+      "rule": {
+        "freq": "string",
+        "interval": "number",
+        "version": "number",
+        "weekdays": [
+          "number"
+        ]
+      },
+      "skipIfOpen": "boolean",
+      "startOnOccurrence": "boolean",
+      "startsOn": "string",
+      "templateId": "string",
+      "templateName": "string",
+      "timezone": "string",
+      "updatedAt": "string"
+    }
+  },
+  "GET recurrences": {
+    "status": 200,
+    "shape": [
+      {
+        "assigneeUserId": "null",
+        "createdAt": "string",
+        "createdByUserId": "string",
+        "dueOffsetDays": "number",
+        "endsOn": "string",
+        "id": "string",
+        "lastRun": {
+          "attempts": "number",
+          "createdAt": "string",
+          "error": "null",
+          "id": "string",
+          "occurrenceDate": "string",
+          "recurrenceId": "string",
+          "status": "string",
+          "taskId": "string",
+          "updatedAt": "string"
+        },
+        "milestoneId": "null",
+        "nextRunAt": "string",
+        "pausedAt": "null",
+        "pausedReason": "null",
+        "projectId": "string",
+        "rule": {
+          "freq": "string",
+          "interval": "number",
+          "version": "number",
+          "weekdays": [
+            "number"
+          ]
+        },
+        "skipIfOpen": "boolean",
+        "startOnOccurrence": "boolean",
+        "startsOn": "string",
+        "templateId": "string",
+        "templateName": "string",
+        "timezone": "string",
+        "updatedAt": "string"
+      }
+    ]
+  },
+  "GET recurrence runs": {
+    "status": 200,
+    "shape": [
+      {
+        "attempts": "number",
+        "createdAt": "string",
+        "error": "null",
+        "id": "string",
+        "occurrenceDate": "string",
+        "recurrenceId": "string",
+        "status": "string",
+        "taskId": "string",
+        "updatedAt": "string"
+      }
+    ]
+  },
+  "GET task recurrence": {
+    "status": 200,
+    "shape": {
+      "id": "string",
+      "occurrenceDate": "string",
+      "templateName": "string"
+    }
+  }
+}

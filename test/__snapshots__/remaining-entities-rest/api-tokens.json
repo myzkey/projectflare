@@ -1,0 +1,43 @@
+{
+  "POST api-tokens": {
+    "status": 201,
+    "shape": {
+      "apiToken": {
+        "accessLevel": "string",
+        "createdAt": "string",
+        "expiresAt": "string",
+        "id": "string",
+        "lastUsedAt": "null",
+        "name": "string",
+        "projectIds": [
+          "string"
+        ],
+        "revokedAt": "null",
+        "tokenPrefix": "string",
+        "userId": "string",
+        "workspaceId": "string"
+      },
+      "token": "string"
+    }
+  },
+  "GET api-tokens": {
+    "status": 200,
+    "shape": [
+      {
+        "accessLevel": "string",
+        "createdAt": "string",
+        "expiresAt": "string",
+        "id": "string",
+        "lastUsedAt": "null",
+        "name": "string",
+        "projectIds": [
+          "string"
+        ],
+        "revokedAt": "null",
+        "tokenPrefix": "string",
+        "userId": "string",
+        "workspaceId": "string"
+      }
+    ]
+  }
+}
