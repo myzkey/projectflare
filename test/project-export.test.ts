@@ -1,28 +1,20 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { inFileOrder } from "../apps/web/src/features/export-project/model/build-project-export";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi, ownerEmail, signIn } from "./support/api";
 
 describe.each(testDialects)("project export on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(path: string, email = "owner@example.com", method = "GET", headers: Record<string, string> = {}) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: { "CF-Access-Authenticated-User-Email": email, ...headers },
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (path: string, email = ownerEmail, method = "GET", headers: Record<string, string> = {}) =>
+    callApi(env, path, { email, method, headers });
 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
     INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a'), ('prj_b', 'ws_demo', 'B', 'b');
     INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES

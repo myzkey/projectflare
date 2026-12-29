@@ -1,25 +1,19 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi, signIn } from "./support/api";
 
 describe.each(testDialects)("member profile on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(email: string, path: string) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, { headers: { "CF-Access-Authenticated-User-Email": email } }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (email: string, path: string) => callApi(env, path, { email });
 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
     // The first person to sign in owns the organization.
-    if ((await api("owner@example.com", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
     INSERT INTO users (id, email, name) VALUES ('usr_t_dev', 'dev@example.com', 'Dev'), ('usr_t_pm', 'pm@example.com', 'PM');
     INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_t_dev', 'member'), ('ws_demo', 'usr_t_pm', 'member');

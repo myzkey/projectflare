@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import worker from "../packages/cloudflare/src";
 import {
   evaluateQueuedAutomations,
   resumeStalledAutomations,
@@ -7,6 +6,7 @@ import {
 } from "../packages/cloudflare/src/presentation/jobs/automation-runner";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { createApi, signIn } from "./support/api";
 
 describe.each(testDialects)("automation runs on %s", (dialect) => {
   let env: Env;
@@ -15,20 +15,7 @@ describe.each(testDialects)("automation runs on %s", (dialect) => {
   let hooks: { url: string; key: string | null; body: any }[];
   let webhookFails: (url: string) => boolean;
 
-  async function api(method: string, path: string, body?: unknown) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: {
-          "CF-Access-Authenticated-User-Email": "owner@example.com",
-          ...(body ? { "content-type": "application/json" } : {}),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = createApi(() => env);
 
   const rule = async (body: Record<string, unknown>) => {
     const created = await api("POST", "/api/projects/prj_a/automations", body);
@@ -77,7 +64,7 @@ describe.each(testDialects)("automation runs on %s", (dialect) => {
         return new Response(null, { status: webhookFails(url) ? 503 : 200 });
       }),
     );
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
     INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a');
     INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES

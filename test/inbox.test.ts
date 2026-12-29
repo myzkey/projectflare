@@ -1,23 +1,14 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi, signIn } from "./support/api";
 
 describe.each(testDialects)("inbox on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(email: string, path: string, init: { method?: string; body?: unknown } = {}) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method: init.method ?? "GET",
-        headers: { "CF-Access-Authenticated-User-Email": email, "content-type": "application/json" },
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (email: string, path: string, init: { method?: string; body?: unknown } = {}) =>
+    callApi(env, path, { ...init, email });
   const inbox = async (email: string, query = "") => (await api(email, `/api/workspaces/ws_demo/inbox${query}`)).body;
   const comment = (email: string, taskId: string, body: string) =>
     api(email, `/api/tasks/${taskId}/comments`, { method: "POST", body: { body } });
@@ -25,7 +16,7 @@ describe.each(testDialects)("inbox on %s", (dialect) => {
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("owner@example.com", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     // Dev and Mia are in Alpha; QA is in the organization but not in Alpha.
     await db.exec(`
     INSERT INTO users (id, email, name) VALUES

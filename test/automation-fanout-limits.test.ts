@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import worker from "../packages/cloudflare/src";
 import { automationBudget, automationRuleLimits, type AutomationRule } from "../packages/core/src/domain/automation";
 import { deleteOldAutomationBudgets } from "../packages/cloudflare/src/presentation/jobs/automation-runner";
 import { saveAutomationRule } from "../packages/core/src/application/usecases/manage-automations";
@@ -7,26 +6,14 @@ import { createD1AutomationRepository } from "../packages/cloudflare/src/infrast
 import { createD1AutomationRuleRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { createApi, signIn } from "./support/api";
 
 /** docs/limits.md "Automation limits": rules a project may have, and the work one change may cause through them. */
 describe.each(testDialects)("automation fan-out limits on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(method: string, path: string, body?: unknown) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: {
-          "CF-Access-Authenticated-User-Email": "owner@example.com",
-          ...(body ? { "content-type": "application/json" } : {}),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = createApi(() => env);
 
   const dueRule = (index: number, extra: Record<string, unknown> = {}) => ({
     name: `Due ${index}`,
@@ -44,7 +31,7 @@ describe.each(testDialects)("automation fan-out limits on %s", (dialect) => {
       "fetch",
       vi.fn(async () => new Response(null, { status: 200 })),
     );
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
     INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a');
     INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES

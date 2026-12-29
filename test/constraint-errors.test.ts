@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { constraintError } from "../packages/cloudflare/src/infrastructure/database/constraint-errors";
 import { ApplicationError } from "../packages/core/src/domain/errors";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi } from "./support/api";
 
 const pgError = (code: string, constraint?: string) =>
   Object.assign(new Error(`violates constraint "${constraint}" (Key (email)=(ann@example.com))`), { code, constraint });
@@ -71,17 +71,7 @@ describe.each(testDialects)("a write the database refuses, on %s", (dialect) => 
   let env: Env;
   let db: TestDatabase;
 
-  async function api(path: string, body: unknown) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method: "POST",
-        headers: { "CF-Access-Authenticated-User-Email": "owner@example.com", "content-type": "application/json" },
-        body: JSON.stringify(body),
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (path: string, body: unknown) => callApi(env, path, { method: "POST", body });
 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
