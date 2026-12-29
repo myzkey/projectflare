@@ -54,8 +54,11 @@ export function textQueryOf(value: unknown): TextQuery | null {
   return searchText(value) as TextQuery | null;
 }
 
+/** Where an item stands in a list newest first (a task's comments): when it was made, its id. */
+export type NewestFirstKey = { createdAt: string; id: string };
+
 /** The cursor for the results after this key. */
-export function encodeCursor(key: TaskSearchKey | WikiSearchKey): string {
+export function encodeCursor(key: TaskSearchKey | WikiSearchKey | NewestFirstKey): string {
   const bytes = new TextEncoder().encode(JSON.stringify(key));
   return btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, "-")
@@ -98,6 +101,15 @@ export function wikiCursorKey(cursor: unknown): WikiSearchKey | null {
     throw new ApplicationError("invalid_cursor", 400);
   }
   return { position, updatedAt, id };
+}
+
+/** The key of an opaque cursor of a list newest first (MCP's comments): items older than that one come next. */
+export function newestFirstCursorKey(cursor: unknown): NewestFirstKey | null {
+  const key = decodeCursor(cursor);
+  if (!key) return null;
+  const { createdAt, id } = key;
+  if (typeof createdAt !== "string" || typeof id !== "string") throw new ApplicationError("invalid_cursor", 400);
+  return { createdAt, id };
 }
 
 /**

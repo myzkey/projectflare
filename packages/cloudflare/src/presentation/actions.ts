@@ -11,7 +11,6 @@ import { getProjectUseCase, listVisibleProjectsUseCase } from "@projectflare/cor
 import {
   listProjectDependenciesUseCase,
   listProjectDependencyEdgesUseCase,
-  listTaskCommentsUseCase,
   listTaskDependenciesUseCase,
 } from "@projectflare/core/application/usecases/manage-task-collaboration";
 import { getTaskUseCase } from "@projectflare/core/application/usecases/manage-tasks";
@@ -47,7 +46,6 @@ import { presentTask, type TaskJson, withPresentedTask } from "./task-presenter"
 import { presentProject, presentProjects } from "./project-presenter";
 import {
   presentTaskComment,
-  presentTaskComments,
   presentTaskDependencies,
   presentTaskDependencyEdges,
   type TaskCommentJson,
@@ -185,17 +183,6 @@ export function taskUpdateRequestOf(body: TaskUpdateBody): TaskUpdateRequest {
 /** A task, whole (404 task_not_found when there is none): `GET /api/tasks/:taskId` and `projectflare.tasks.get`. */
 export async function getTask(env: Env, taskId: string) {
   return presentTask(await getTaskUseCase(taskId, createTaskReadPorts(env)));
-}
-
-export async function listTaskComments(
-  env: Env,
-  taskId: string,
-  options: { limit: number; before: { createdAt: string; id: string } | null },
-) {
-  const { limit, before } = options;
-  return presentTaskComments(
-    await listTaskCommentsUseCase({ taskId, limit, before }, createTaskCollaborationReadPorts(env)),
-  );
 }
 
 export async function createTaskComment(env: Env, user: AccessUser, taskId: string, input: unknown) {

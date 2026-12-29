@@ -6,11 +6,16 @@ import {
   listTaskStatusesUseCase,
   searchProjectTasksUseCase,
 } from "@projectflare/core/application/usecases/manage-tasks";
+import { pageTaskCommentsUseCase } from "@projectflare/core/application/usecases/manage-task-collaboration";
 import { searchWikiPagesUseCase } from "@projectflare/core/application/usecases/manage-wiki";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { type McpToolDescriptor, mcpPage } from "@projectflare/core/mcp-api";
 import type { AuditLog } from "@projectflare/core/ports/audit";
-import { createTaskUseCasePorts, createWikiUseCasePorts } from "../../infrastructure/adapters";
+import {
+  createTaskCollaborationReadPorts,
+  createTaskUseCasePorts,
+  createWikiUseCasePorts,
+} from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessOperation } from "@projectflare/core/domain/access-policy";
 import { type ApiRoute, authorizeOperation, type RequestAccess } from "../http/access-control";
@@ -25,12 +30,12 @@ import {
   getWikiPage,
   listProjectDependencies,
   listProjects,
-  listTaskComments,
   listTaskDependencies,
   notifyProject,
   updateTask,
   updateWikiPage,
 } from "../actions";
+import { presentTaskComments } from "../task-collaboration-presenter";
 import { presentTasks, presentTaskStatuses } from "../task-presenter";
 
 type Args = Record<string, unknown>;
@@ -86,7 +91,11 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
       case "projectflare.comments.list": {
         const taskId = str(args, "taskId");
         await authorize("task.read", taskId);
-        return listTaskComments(env, taskId, { limit: Number(args.limit ?? 20), before: null });
+        const page = await pageTaskCommentsUseCase(
+          { taskId, limit: args.limit, cursor: args.cursor },
+          createTaskCollaborationReadPorts(env),
+        );
+        return mcpPage({ ...page, items: presentTaskComments(page.items) });
       }
       case "projectflare.comments.create": {
         const taskId = str(args, "taskId");
