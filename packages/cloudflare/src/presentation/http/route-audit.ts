@@ -14,7 +14,7 @@ export type AuditedWrite = {
   target?: string;
   /**
    * Fields of the request's body worth keeping: roles and switches, never names, addresses, URLs or tokens. A pair is
-   * the name recorded and the snake_case spelling the route's handler also accepts (`body.projectId ?? body.project_id`).
+   * the name recorded and the snake_case spelling the route's handler also accepts (read with `field`, as it is).
    */
   fields?: (string | [name: string, alias: string])[];
   /**
@@ -323,11 +323,14 @@ async function jsonOf(message: Request | Response): Promise<Record<string, unkno
 const objectOf = (value: unknown) =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 
-/** A field as its handler reads it: the recorded name first, then the other spelling; nothing when neither is sent. */
+/**
+ * A field as its handler reads it (`field` in request-body.ts): the recorded name when it is sent, else the other
+ * spelling; nothing when neither is sent.
+ */
 function fieldOf(input: Record<string, unknown>, field: string | [string, string]): [string, unknown][] {
   const [name, alias] = typeof field === "string" ? [field, null] : field;
-  if (!(name in input) && !(alias !== null && alias in input)) return [];
-  return [[name, scalar(input[name] ?? (alias === null ? undefined : input[alias]))]];
+  const sent = Object.hasOwn(input, name) ? name : alias !== null && Object.hasOwn(input, alias) ? alias : null;
+  return sent === null ? [] : [[name, scalar(input[sent])]];
 }
 
 /** A text value as the audit log keeps it: at most 200 characters; anything else, or an empty text, is null. */

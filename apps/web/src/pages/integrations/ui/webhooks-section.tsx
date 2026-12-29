@@ -38,18 +38,21 @@ export function WebhooksSection({ projectId }: { projectId: string }) {
         layout="row"
         align="end"
         aria-label={t("createEndpoint")}
-        onSubmit={submit((body, options) =>
-          createEndpoint.mutate(body, {
-            onSuccess: (endpoint) => {
-              options.onSuccess();
-              notify.success(
-                t("newToken", {
-                  token: endpoint.token ?? t("hidden"),
-                  endpoint: endpoint.endpoint_url ?? `/api/webhooks/generic/${endpoint.id}`,
-                }),
-              );
+        onSubmit={submit((text, options) =>
+          createEndpoint.mutate(
+            { name: text("name"), source: text("source"), defaultPriority: text("defaultPriority") },
+            {
+              onSuccess: (endpoint) => {
+                options.onSuccess();
+                notify.success(
+                  t("newToken", {
+                    token: endpoint.token ?? t("hidden"),
+                    endpoint: endpoint.endpoint_url ?? `/api/webhooks/generic/${endpoint.id}`,
+                  }),
+                );
+              },
             },
-          }),
+          ),
         )}
       >
         <Field label={t("endpointName")}>

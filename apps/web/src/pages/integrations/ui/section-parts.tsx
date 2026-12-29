@@ -2,12 +2,13 @@ import { ListSkeleton } from "@projectflare/ui";
 import type { FormEvent } from "react";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 
-/** Submits a form's fields; the form is cleared once saved. */
-export function submit(mutate: (body: Record<string, unknown>, options: { onSuccess(): void }) => void) {
+/** Submits a form: `text(name)` reads one of its fields; the form is cleared once saved. */
+export function submit(mutate: (text: (name: string) => string, options: { onSuccess(): void }) => void) {
   return (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
-    mutate(Object.fromEntries(new FormData(form).entries()), { onSuccess: () => form.reset() });
+    const data = new FormData(form);
+    mutate((name) => String(data.get(name) ?? ""), { onSuccess: () => form.reset() });
   };
 }
 

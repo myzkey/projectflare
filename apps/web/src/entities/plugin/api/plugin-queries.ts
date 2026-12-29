@@ -24,7 +24,7 @@ export function useInstallPlugin(workspaceId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (plugin: PluginDescriptor) =>
-      api.installPlugin(workspaceId ?? "", { plugin_id: plugin.id, approved_capabilities: plugin.capabilities }),
+      api.installPlugin(workspaceId ?? "", { pluginId: plugin.id, approvedCapabilities: plugin.capabilities }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: installedKey(workspaceId) }),
   });
 }

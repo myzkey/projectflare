@@ -5,8 +5,9 @@ import { applySavedTasks, taskKeys } from "./task-cache";
 import { forgetTaskListCursor, readTaskList } from "./task-list-changes";
 import { statusesQuery, useTaskReferences } from "./task-references";
 import { useProjects } from "@/entities/project/@x/task";
-import { ApiError, api, type Task, type TaskStatusDefinition } from "@/shared/api";
+import { ApiError, api, type Task, type TaskBody, type TaskStatusDefinition } from "@/shared/api";
 import { registerTaskKeys } from "@/shared/routing";
+import { taskBodyOf } from "../model/task-body";
 import { createTaskClassifier } from "../model/task-filters";
 
 const none: never[] = [];
@@ -183,7 +184,7 @@ export function useUpdateTask(projectId: string | null) {
   const queryClient = useQueryClient();
   const key = taskKeys.list(projectId);
   return useMutation({
-    mutationFn: ({ task, patch }: { task: Task; patch: Partial<Task> }) => api.updateTask(task.id, patch),
+    mutationFn: ({ task, patch }: { task: Task; patch: Partial<Task> }) => api.updateTask(task.id, taskBodyOf(patch)),
     onMutate: async ({ task, patch }) => {
       await queryClient.cancelQueries({ queryKey: key });
       const previous = queryClient.getQueryData<Task[]>(key);
@@ -198,7 +199,7 @@ export function useUpdateTask(projectId: string | null) {
       forgetTaskListCursor(queryClient, projectId);
       return queryClient.invalidateQueries({ queryKey: key, exact: true });
     },
-    onSuccess: (saved, { patch }) => applySavedTasks(queryClient, projectId, [saved], { fields: patch }),
+    onSuccess: (saved, { patch }) => applySavedTasks(queryClient, projectId, [saved], { fields: taskBodyOf(patch) }),
   });
 }
 
@@ -214,7 +215,10 @@ export function useUpdateTasks(projectId: string | null) {
       const byProject = new Map<string, string[]>();
       for (const task of tasks) byProject.set(task.project_id, [...(byProject.get(task.project_id) ?? []), task.id]);
       return Promise.all(
-        [...byProject].map(async ([project, ids]) => ({ project, saved: await api.updateTasks(project, ids, patch) })),
+        [...byProject].map(async ([project, ids]) => ({
+          project,
+          saved: await api.updateTasks(project, ids, taskBodyOf(patch)),
+        })),
       );
     },
     onMutate: async ({ tasks, patch }) => {
@@ -233,14 +237,18 @@ export function useUpdateTasks(projectId: string | null) {
       return queryClient.invalidateQueries({ queryKey: key, exact: true });
     },
     onSuccess: (results, { patch }) =>
-      Promise.all(results.map(({ project, saved }) => applySavedTasks(queryClient, project, saved, { fields: patch }))),
+      Promise.all(
+        results.map(({ project, saved }) =>
+          applySavedTasks(queryClient, project, saved, { fields: taskBodyOf(patch) }),
+        ),
+      ),
   });
 }
 
 /** What saving a task sends: a new task's fields, or an existing task's changed fields. */
 export type SaveTaskVariables = {
   taskId: string | null;
-  values: Record<string, unknown>;
+  values: TaskBody;
   /** The version the change was made against: a task changed since is not changed (409 task_version_conflict)… */
   expectedVersion?: number;
   /** …unless this says the change made since leaves this one's fields alone: it is then saved on the current task. */

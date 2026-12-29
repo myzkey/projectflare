@@ -72,7 +72,7 @@ import { presentTaskStatus, presentTaskStatuses } from "../task-presenter";
 import { presentUserWorkspaces, presentWorkspace } from "../workspace-presenter";
 import type { RequestAccess } from "./access-control";
 import type { RouteHandlers } from "./api-route";
-import { readJsonObject } from "./request-body";
+import { field, readJsonObject } from "./request-body";
 import { requireStored } from "./request-guards";
 import { json } from "./responses";
 import { limitParam } from "./paging";
@@ -220,9 +220,9 @@ async function createProject(request: Request, env: Env, user: AccessUser, works
       members: body.members,
       description: body.description,
       status: body.status,
-      startsOn: body.startsOn ?? body.starts_on,
-      dueOn: body.dueOn ?? body.due_on,
-      githubRepositoryUrl: body.githubRepositoryUrl ?? body.github_repository_url,
+      startsOn: field(body, "startsOn"),
+      dueOn: field(body, "dueOn"),
+      githubRepositoryUrl: field(body, "githubRepositoryUrl"),
     },
     createProjectUseCasePorts(env),
   );
@@ -248,9 +248,9 @@ async function updateProject(request: Request, env: Env, projectId: string) {
       description: body.description,
       status: body.status,
       // null clears a date, so a key that is there counts even when null.
-      startsOn: "startsOn" in body ? body.startsOn : body.starts_on,
-      dueOn: "dueOn" in body ? body.dueOn : body.due_on,
-      githubRepositoryUrl: body.githubRepositoryUrl ?? body.github_repository_url,
+      startsOn: field(body, "startsOn"),
+      dueOn: field(body, "dueOn"),
+      githubRepositoryUrl: field(body, "githubRepositoryUrl"),
     },
     createProjectUseCasePorts(env),
   );
@@ -276,8 +276,8 @@ async function createTaskStatus(request: Request, env: Env, projectId: string) {
       projectId,
       name: body.name,
       color: typeof body.color === "string" ? body.color : null,
-      isDone: statusFlag(body.isDone ?? body.is_done),
-      isArchived: statusFlag(body.isArchived ?? body.is_archived),
+      isDone: statusFlag(field(body, "isDone")),
+      isArchived: statusFlag(field(body, "isArchived")),
     },
     createTaskUseCasePorts(env),
   );
@@ -293,8 +293,8 @@ async function updateTaskStatus(request: Request, env: Env, projectId: string, s
       name: body.name,
       color: typeof body.color === "string" ? body.color : null,
       position: body.position,
-      isDone: statusFlag(body.isDone ?? body.is_done),
-      isArchived: statusFlag(body.isArchived ?? body.is_archived),
+      isDone: statusFlag(field(body, "isDone")),
+      isArchived: statusFlag(field(body, "isArchived")),
     },
     createTaskUseCasePorts(env),
   );
@@ -306,8 +306,8 @@ async function listMilestones(env: Env, projectId: string) {
   return presentMilestones(await listMilestonesUseCase(projectId, createMilestoneUseCasePorts(env)));
 }
 
-type MilestoneBody = { name?: string | null; dueOn?: string | null; due_on?: string | null };
-const dueOf = (body: MilestoneBody) => ("dueOn" in body ? body.dueOn : "due_on" in body ? body.due_on : undefined);
+type MilestoneBody = { name?: string | null; dueOn?: string | null };
+const dueOf = (body: MilestoneBody) => field(body, "dueOn");
 
 async function createMilestone(env: Env, projectId: string, input: unknown) {
   const body = (input ?? {}) as MilestoneBody;

@@ -39,6 +39,15 @@ import type {
   TaskChanges,
   TaskTemplate,
   TaskTemplateBody,
+  TaskBody,
+  TaskUpdateBody,
+  TaskStatusBody,
+  ProjectBody,
+  WikiPageBody,
+  GitHubRepositoryBody,
+  WebhookEndpointBody,
+  NotificationChannelBody,
+  InstallPluginBody,
   Recurrence,
   RecurrenceBody,
   RecurrenceRule,
@@ -130,10 +139,29 @@ function camelCaseKeys(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).map(([key, child]) => [toCamelCase(key), camelCaseKeys(child)]));
 }
 
+/**
+ * Renames camelCase keys to snake_case, deeply: every answer goes through it (a project's list can hold 10,000 tasks),
+ * so it uses plain loops and remembers converted keys, as the server's rename does (presentation/http/responses.ts).
+ */
 function snakeCaseKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(snakeCaseKeys);
+  if (Array.isArray(value)) {
+    const out: unknown[] = [];
+    for (let index = 0; index < value.length; index++) out.push(snakeCaseKeys(value[index]));
+    return out;
+  }
   if (!isPlainObject(value)) return value;
-  return Object.fromEntries(Object.entries(value).map(([key, child]) => [toSnakeCase(key), snakeCaseKeys(child)]));
+  const out: Record<string, unknown> = {};
+  const keys = Object.keys(value);
+  for (let index = 0; index < keys.length; index++) {
+    const key = keys[index]!;
+    const renamed = toSnakeCase(key);
+    const child = snakeCaseKeys(value[key]);
+    // "__proto__" has no capital to rename: it stays a key of its own, as JSON.parse made it, not the prototype.
+    if (renamed === "__proto__")
+      Object.defineProperty(out, renamed, { value: child, enumerable: true, writable: true, configurable: true });
+    else out[renamed] = child;
+  }
+  return out;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -144,8 +172,28 @@ function toCamelCase(key: string): string {
   return key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
 }
 
+// Keys come mostly from field names, but nested JSON (a view's state, a plugin's settings) can carry any key: bound
+// the cache.
+const snakeCaseCacheLimit = 4096;
+const snakeCaseCache = new Map<string, string>();
+
+/** Same result as key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`): A–Z only, each after an underscore. */
 function toSnakeCase(key: string): string {
-  return key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+  const cached = snakeCaseCache.get(key);
+  if (cached !== undefined) return cached;
+  let result = "";
+  let start = 0;
+  for (let index = 0; index < key.length; index++) {
+    const code = key.charCodeAt(index);
+    if (code >= 65 && code <= 90) {
+      result += `${key.slice(start, index)}_${String.fromCharCode(code + 32)}`;
+      start = index + 1;
+    }
+  }
+  result = start === 0 ? key : result + key.slice(start);
+  if (snakeCaseCache.size >= snakeCaseCacheLimit) snakeCaseCache.clear();
+  snakeCaseCache.set(key, result);
+  return result;
 }
 
 /** Identifies the last item already shown; the server returns items older than it. */
@@ -247,7 +295,7 @@ export const api = {
   removeProjectMember: (projectId: string, userId: string) =>
     deleteJson<ProjectMember[]>(`/api/projects/${projectId}/members/${encodeURIComponent(userId)}`),
   projects: (workspaceId: string) => requestJson<Project[]>(`/api/workspaces/${workspaceId}/projects`),
-  createProject: (workspaceId: string, body: unknown) =>
+  createProject: (workspaceId: string, body: ProjectBody & { name: string }) =>
     postJson<Project>(`/api/workspaces/${workspaceId}/projects`, body),
   /**
    * The project's tasks without their descriptions (null), and the cursor their changes can be read from with
@@ -264,10 +312,10 @@ export const api = {
   task: (taskId: string) => requestJson<Task>(`/api/tasks/${taskId}`),
   /** The tasks around a task: what its page shows of the others without reading the project's list. */
   taskRelatives: (taskId: string) => requestJson<TaskRelatives>(`/api/tasks/${taskId}/relatives`),
-  createTask: (projectId: string, body: unknown) => postJson<Task>(`/api/projects/${projectId}/tasks`, body),
-  updateTask: (taskId: string, body: unknown) => patchJson<Task>(`/api/tasks/${taskId}`, body),
+  createTask: (projectId: string, body: TaskBody) => postJson<Task>(`/api/projects/${projectId}/tasks`, body),
+  updateTask: (taskId: string, body: TaskUpdateBody) => patchJson<Task>(`/api/tasks/${taskId}`, body),
   /** One change to several tasks of a project (at most 100). */
-  updateTasks: (projectId: string, taskIds: string[], patch: unknown) =>
+  updateTasks: (projectId: string, taskIds: string[], patch: TaskBody) =>
     patchJson<Task[]>(`/api/projects/${projectId}/tasks`, { taskIds, patch }),
   /** The project's milestones, by due date (undated last), with their tasks counted. */
   milestones: (projectId: string) => requestJson<Milestone[]>(`/api/projects/${projectId}/milestones`),
@@ -386,9 +434,9 @@ export const api = {
     },
   ) => postJson<{ created: number }>(`/api/projects/${projectId}/tasks/import/finish`, body),
   taskStatuses: (projectId: string) => requestJson<TaskStatusDefinition[]>(`/api/projects/${projectId}/statuses`),
-  createTaskStatus: (projectId: string, body: unknown) =>
+  createTaskStatus: (projectId: string, body: TaskStatusBody & { name: string }) =>
     postJson<TaskStatusDefinition>(`/api/projects/${projectId}/statuses`, body),
-  updateTaskStatus: (projectId: string, statusId: string, body: unknown) =>
+  updateTaskStatus: (projectId: string, statusId: string, body: TaskStatusBody) =>
     patchJson<TaskStatusDefinition>(`/api/projects/${projectId}/statuses/${encodeURIComponent(statusId)}`, body),
   /** The project's dependencies, without the tasks' titles: the app shows those from its list of the tasks. */
   projectDependencies: (projectId: string) =>
@@ -408,7 +456,7 @@ export const api = {
   wikiPageSummaries: (projectId: string) =>
     requestJson<WikiPageSummary[]>(`/api/projects/${projectId}/wiki?fields=summary`),
   wikiPage: (pageId: string) => requestJson<WikiPage>(`/api/wiki/${pageId}`),
-  saveWikiPage: (projectId: string, pageId: string | null, body: unknown) =>
+  saveWikiPage: (projectId: string, pageId: string | null, body: WikiPageBody) =>
     pageId
       ? patchJson<WikiPage>(`/api/wiki/${pageId}`, body)
       : postJson<WikiPage>(`/api/projects/${projectId}/wiki`, body),
@@ -428,7 +476,7 @@ export const api = {
     postForm<Attachment>(`/api/wiki/${pageId}/attachments`, body),
   githubRepositories: (workspaceId: string) =>
     requestJson<GitHubRepository[]>(`/api/workspaces/${workspaceId}/github/repositories`),
-  createGitHubRepository: (workspaceId: string, body: unknown) =>
+  createGitHubRepository: (workspaceId: string, body: GitHubRepositoryBody) =>
     postJson<GitHubRepository>(`/api/workspaces/${workspaceId}/github/repositories`, body),
   /** Releases the organization's record of a repository: another organization may then link it. */
   deleteGitHubRepository: (workspaceId: string, repositoryId: string) =>
@@ -442,13 +490,13 @@ export const api = {
   githubEvents: (projectId: string) => requestJson<GitHubEvent[]>(`/api/projects/${projectId}/github/events`),
   webhookEndpoints: (projectId: string) =>
     requestJson<WebhookEndpoint[]>(`/api/projects/${projectId}/webhook-endpoints`),
-  createWebhookEndpoint: (projectId: string, body: unknown) =>
+  createWebhookEndpoint: (projectId: string, body: WebhookEndpointBody) =>
     postJson<WebhookEndpoint>(`/api/projects/${projectId}/webhook-endpoints`, body),
   deleteWebhookEndpoint: (projectId: string, endpointId: string) =>
     deleteJson<{ ok: true }>(`/api/projects/${projectId}/webhook-endpoints/${endpointId}`),
   notificationChannels: (projectId: string) =>
     requestJson<NotificationChannel[]>(`/api/projects/${projectId}/notification-channels`),
-  createNotificationChannel: (projectId: string, body: unknown) =>
+  createNotificationChannel: (projectId: string, body: NotificationChannelBody) =>
     postJson<NotificationChannel>(`/api/projects/${projectId}/notification-channels`, body),
   deleteNotificationChannel: (projectId: string, channelId: string) =>
     deleteJson<{ ok: true }>(`/api/projects/${projectId}/notification-channels/${channelId}`),
@@ -479,7 +527,7 @@ export const api = {
     requestJson<Task>(`/api/workspaces/${workspaceId}/tasks/${encodeURIComponent(key)}`),
   pluginCatalog: () => requestJson<PluginDescriptor[]>("/api/plugins/catalog"),
   installedPlugins: (workspaceId: string) => requestJson<InstalledPlugin[]>(`/api/workspaces/${workspaceId}/plugins`),
-  installPlugin: (workspaceId: string, body: unknown) =>
+  installPlugin: (workspaceId: string, body: InstallPluginBody) =>
     postJson<InstalledPlugin>(`/api/workspaces/${workspaceId}/plugins`, body),
   setPluginEnabled: (workspaceId: string, pluginId: string, enabled: boolean) =>
     patchJson<InstalledPlugin>(`/api/workspaces/${workspaceId}/plugins/${encodeURIComponent(pluginId)}`, { enabled }),
@@ -502,6 +550,7 @@ export const api = {
   systemUpdate: () => requestJson<SystemUpdateOverview>("/api/system/update"),
   checkSystemUpdate: () => postJson<SystemUpdateOverview>("/api/system/update/check", {}),
   requestSystemUpdate: (tag: string) => postJson<SystemUpdateOverview>("/api/system/update", { tag }),
+  /** A plugin's own route: its body is the plugin's, not typed here. */
   invokePluginRoute: (workspaceId: string, pluginId: string, routeName: string, body: unknown) =>
     postJson<unknown>(
       `/api/workspaces/${workspaceId}/plugins/${encodeURIComponent(pluginId)}/routes/${encodeURIComponent(routeName)}`,

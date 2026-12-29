@@ -42,7 +42,12 @@ export function NotificationsSection({ projectId }: { projectId: string }) {
           layout="row"
           align="end"
           aria-label={t("addChannel")}
-          onSubmit={submit((body, options) => createChannel.mutate(body, options))}
+          onSubmit={submit((text, options) =>
+            createChannel.mutate(
+              { name: text("name"), channelType: text("channel_type"), targetUrl: text("target_url") },
+              options,
+            ),
+          )}
         >
           <Field label={t("channelName")}>
             <Input name="name" required />

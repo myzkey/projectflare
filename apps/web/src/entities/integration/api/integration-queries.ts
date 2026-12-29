@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, projectQueryKey, projectSegment } from "@/shared/api";
+import {
+  api,
+  type GitHubRepositoryBody,
+  type NotificationChannelBody,
+  projectQueryKey,
+  projectSegment,
+  type WebhookEndpointBody,
+} from "@/shared/api";
 
 const repositoryKey = (workspaceId: string | null) => ["workspaces", workspaceId, "github-repositories"] as const;
 const webhookKey = (workspaceId: string | null) => ["workspaces", workspaceId, "github-webhook"] as const;
@@ -43,7 +50,7 @@ export function useNotificationChannels(projectId: string | null) {
 export function useLinkRepository(workspaceId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.createGitHubRepository(workspaceId ?? "", body),
+    mutationFn: (body: GitHubRepositoryBody) => api.createGitHubRepository(workspaceId ?? "", body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: repositoryKey(workspaceId) }),
   });
 }
@@ -77,7 +84,7 @@ export function useRotateGitHubWebhookSecret(workspaceId: string | null) {
 export function useCreateWebhookEndpoint(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.createWebhookEndpoint(projectId ?? "", body),
+    mutationFn: (body: WebhookEndpointBody) => api.createWebhookEndpoint(projectId ?? "", body),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: projectQueryKey(projectId, projectSegment.webhookEndpoints) }),
   });
@@ -86,7 +93,7 @@ export function useCreateWebhookEndpoint(projectId: string | null) {
 export function useCreateNotificationChannel(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (body: Record<string, unknown>) => api.createNotificationChannel(projectId ?? "", body),
+    mutationFn: (body: NotificationChannelBody) => api.createNotificationChannel(projectId ?? "", body),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: projectQueryKey(projectId, projectSegment.notificationChannels) }),
   });

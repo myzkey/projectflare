@@ -58,16 +58,19 @@ export function CreateProjectForm(props: { onCancel(): void }) {
         event.preventDefault();
         if (slugError) return;
         const data = new FormData(event.currentTarget);
+        const text = (field: string) => String(data.get(field) ?? "");
         const chosen = [...data.entries()].flatMap(([key, role]) =>
-          key.startsWith(memberField) && role ? [{ userId: key.slice(memberField.length), role }] : [],
+          key.startsWith(memberField) && typeof role === "string" && role
+            ? [{ userId: key.slice(memberField.length), role }]
+            : [],
         );
         createProject.mutate(
           {
-            name: data.get("name"),
-            slug: data.get("slug"),
-            description: data.get("description"),
-            startsOn: data.get("startsOn") || null,
-            dueOn: data.get("dueOn") || null,
+            name: text("name"),
+            slug: text("slug"),
+            description: text("description"),
+            startsOn: text("startsOn") || null,
+            dueOn: text("dueOn") || null,
             members: chosen,
           },
           {
