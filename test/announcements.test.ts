@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { signIn } from "./support/api";
 
 const sha = (digit: string) => digit.repeat(40);
 
@@ -27,20 +28,12 @@ describe.each(testDialects)("announcements API on %s", (dialect) => {
     return (await response.json()) as { items: Array<Record<string, any>>; unreadCount: number };
   };
 
-  const signIn = async (email: string) => {
-    const response = await worker.fetch(
-      new Request("http://pf.test/api/me", { headers: { "CF-Access-Authenticated-User-Email": email } }),
-      env,
-    );
-    if (response.status !== 200) throw new Error("sign-in failed");
-  };
-
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = { ...db.env, RELEASE_TAG: "v0.0.2", SOURCE_COMMIT: sha("2") } as Env;
     // The first sign-in owns the fresh installation; the member joins later, as through an invitation.
-    await signIn("owner@example.com");
-    await signIn("member@example.com");
+    await signIn(env);
+    await signIn(env, "member@example.com");
     await db.exec(
       "INSERT INTO workspace_members (workspace_id, user_id, role) SELECT 'ws_demo', id, 'member' FROM users WHERE email = 'member@example.com'",
     );

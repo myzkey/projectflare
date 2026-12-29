@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import worker from "../packages/cloudflare/src";
 import { isOpenTask, isOpenTaskIn } from "../packages/core/src/domain/task";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createD1MemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
 import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { signIn } from "./support/api";
 
 /** One definition of an open task (core `isOpenTask`), kept by every query that lists or counts open tasks. */
 describe("isOpenTask", () => {
@@ -35,11 +35,7 @@ describe.each(testDialects)("open tasks in the database on %s", (dialect) => {
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    const me = await worker.fetch(
-      new Request("http://pf.test/api/me", { headers: { "CF-Access-Authenticated-User-Email": "owner@example.com" } }),
-      env,
-    );
-    if (me.status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
       INSERT INTO users (id, email, name) VALUES ('usr_t_dev', 'dev@example.com', 'Dev');
       INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_t_dev', 'member');

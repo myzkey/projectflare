@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import worker from "../packages/cloudflare/src";
 import { type AutomationRule, isOverdueCandidate, overdueInTurns } from "../packages/core/src/domain/automation";
 import { createD1AutomationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-repository";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { signIn } from "./support/api";
 
 /** The automation repository keeps the contract of core's ports (`ports/automation`) on every database. */
 const now = "2026-01-01T00:00:00.000Z";
@@ -27,11 +27,7 @@ describe.each(testDialects)("automation repository on %s", (dialect) => {
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    const me = await worker.fetch(
-      new Request("http://pf.test/api/me", { headers: { "CF-Access-Authenticated-User-Email": "owner@example.com" } }),
-      env,
-    );
-    if (me.status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
       INSERT INTO projects (id, workspace_id, name, slug) VALUES
         ('prj_a', 'ws_demo', 'A', 'a'), ('prj_b', 'ws_demo', 'B', 'b'), ('prj_c', 'ws_demo', 'C', 'c');

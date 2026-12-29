@@ -10,6 +10,7 @@ import { tableColumns } from "../packages/cloudflare/src/infrastructure/database
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
+import { signIn } from "./support/api";
 
 const secret = "backup-secret-value";
 
@@ -80,11 +81,7 @@ const call = async (env: Env, method: string, path: string, body?: unknown, key 
 };
 
 async function seed(source: Instance) {
-  const signIn = await worker.fetch(
-    new Request("http://pf.test/api/me", { headers: { "CF-Access-Authenticated-User-Email": "owner@example.com" } }),
-    source.env,
-  );
-  if (signIn.status !== 200) throw new Error("sign-in failed");
+  await signIn(source.env);
   await source.db.exec(`
     INSERT INTO projects (id, workspace_id, name, slug) VALUES ('p1', 'ws_demo', 'Plan', 'plan');
     INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES ('todo', 'p1', 'Todo', '#64748b', 1, 0, 0);

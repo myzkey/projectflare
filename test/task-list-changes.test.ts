@@ -13,6 +13,7 @@ import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/e
 import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { postgresRowsRead, recordingD1, explainOnD1 } from "./support/reads";
+import { signIn } from "./support/api";
 
 describe("a cursor of the task list's changes", () => {
   const state = { changeSeq: 10, resetSeq: 4, lastTaskNumber: 100 };
@@ -85,7 +86,7 @@ describe.each(testDialects)("the changes of a project's task list, on %s", (dial
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
       INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_c', 'ws_demo', 'C', 'c', 'CST');
       INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES

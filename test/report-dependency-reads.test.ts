@@ -13,6 +13,7 @@ import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/e
 import { createD1TaskHistoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
 import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { signIn } from "./support/api";
 
 /**
  * The report as it was worked out before it read only the tasks it can name: from the project's whole list of tasks
@@ -128,7 +129,7 @@ describe.each(testDialects)("what the report and the dependencies read, on %s", 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
       INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_r', 'ws_demo', 'R', 'r', 'RPT'),
         ('prj_x', 'ws_demo', 'X', 'x', 'OTH');
