@@ -1,3 +1,4 @@
+import { projectSlugMaxLength, projectSlugPatternSource, suggestProjectSlug } from "@projectflare/core/domain/project";
 import {
   Badge,
   Button,
@@ -22,7 +23,6 @@ import { ApiError } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
-import { projectSlugPattern, suggestProjectSlug } from "../model/project-slug";
 
 const memberField = "member:";
 
@@ -45,7 +45,7 @@ export function CreateProjectForm(props: { onCancel(): void }) {
   // Told at the field: the rule while typing (once something is typed), "taken" after the server says so.
   const [takenSlug, setTakenSlug] = useState<string | null>(null);
   const slugError =
-    shownSlug && !new RegExp(`^${projectSlugPattern}$`).test(shownSlug)
+    shownSlug && !new RegExp(`^${projectSlugPatternSource}$`).test(shownSlug)
       ? t("slugRule")
       : takenSlug !== null && takenSlug === shownSlug
         ? t("slugTaken")
@@ -93,9 +93,9 @@ export function CreateProjectForm(props: { onCancel(): void }) {
             <Input
               name="slug"
               required={true}
-              pattern={projectSlugPattern}
+              pattern={projectSlugPatternSource}
               title={t("slugRule")}
-              maxLength={50}
+              maxLength={projectSlugMaxLength}
               autoCapitalize="off"
               spellCheck={false}
               aria-invalid={slugError ? true : undefined}

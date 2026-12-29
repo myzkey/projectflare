@@ -1,3 +1,4 @@
+import { automationTextLimits } from "@projectflare/core/domain/automation";
 import {
   Button,
   CheckboxField,
@@ -82,7 +83,7 @@ export function AutomationDialog(props: { projectId: string | null; rule: Automa
         <Field label={t("name")}>
           <Input
             name="automation-name"
-            maxLength={120}
+            maxLength={automationTextLimits.name}
             placeholder={t("namePlaceholder")}
             value={draft.name}
             onChange={(event) => update({ name: event.currentTarget.value })}

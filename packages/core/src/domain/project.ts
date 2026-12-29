@@ -62,8 +62,19 @@ export type Project = {
   taskTreeVersion?: number;
 };
 
-/** Lowercase letters, digits and inner hyphens; "new" is the new-project page. */
-const projectSlugPattern = /^[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?$/;
+/** The longest project name, in characters. */
+export const projectNameMaxLength = 200;
+
+/** The longest project slug, in characters. */
+export const projectSlugMaxLength = 50;
+
+/**
+ * Lowercase letters, digits and inner hyphens, at most `projectSlugMaxLength`; "new" is the new-project page. As a
+ * pattern's source without anchors, written so an HTML `pattern` attribute (which compiles with the `v` flag) takes
+ * it as it is.
+ */
+export const projectSlugPatternSource = String.raw`[a-z0-9](?:[a-z0-9\-]{0,${projectSlugMaxLength - 2}}[a-z0-9])?`;
+const projectSlugPattern = new RegExp(`^${projectSlugPatternSource}$`);
 const reservedProjectSlugs = new Set(["new"]);
 
 export function isProjectSlug(value: string): boolean {
@@ -77,12 +88,15 @@ export function suggestProjectSlug(name: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
-    .slice(0, 50)
+    .slice(0, projectSlugMaxLength)
     .replace(/-+$/, "");
 }
 
+/** The longest project key, in characters. */
+export const projectKeyMaxLength = 6;
+
 /** 2 to 6 uppercase letters or digits, starting with a letter (PF, WEB2). */
-const projectKeyPattern = /^[A-Z][A-Z0-9]{1,5}$/;
+const projectKeyPattern = new RegExp(`^[A-Z][A-Z0-9]{1,${projectKeyMaxLength - 1}}$`);
 
 export function isProjectKey(value: string): boolean {
   return projectKeyPattern.test(value);
@@ -121,9 +135,12 @@ export function isProjectColor(value: string): value is ProjectColorName {
   return (projectColorNames as readonly string[]).includes(value);
 }
 
+/** The longest project icon, in UTF-16 code units: room for one emoji built of several (a family, a flag). */
+export const projectIconMaxLength = 32;
+
 /** A project's icon: exactly one emoji (a flag, a person with a skin tone or a family counts as one). */
 export function isProjectIcon(value: string): boolean {
-  if (!value || value.length > 32) return false;
+  if (!value || value.length > projectIconMaxLength) return false;
   const graphemes = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(value)];
   return graphemes.length === 1 && /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(value);
 }

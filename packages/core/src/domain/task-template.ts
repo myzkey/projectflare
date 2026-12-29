@@ -28,7 +28,8 @@ export type TaskTemplateFields = Pick<
   "name" | "title" | "description" | "priority" | "categoryId" | "tags"
 >;
 
-const maxTags = 20;
+/** The longest name and title, and the most tags, a template takes. */
+export const taskTemplateLimits = { name: 60, title: 200, tags: 20 } as const;
 
 /** The most templates a project has. */
 export const maxTemplatesPerProject = 100;
@@ -36,7 +37,7 @@ export const maxTemplatesPerProject = 100;
 export function checkTemplateName(value: unknown) {
   return parseName(value, {
     field: "name",
-    max: 60,
+    max: taskTemplateLimits.name,
     codes: { type: "template_name_required", required: "template_name_required", tooLong: "template_name_too_long" },
   });
 }
@@ -44,7 +45,11 @@ export function checkTemplateName(value: unknown) {
 /** Kept as typed, so a prefix such as "Bug: " leaves its space for what follows; only blank becomes empty. */
 export function checkTemplateTitle(value: unknown) {
   const title = typeof value === "string" && value.trim() ? value.trimStart() : "";
-  return parseText(title, { field: "title", max: 200, codes: { tooLong: "template_title_too_long" } });
+  return parseText(title, {
+    field: "title",
+    max: taskTemplateLimits.title,
+    codes: { tooLong: "template_title_too_long" },
+  });
 }
 
 export function checkTemplateDescription(value: unknown) {
@@ -68,7 +73,7 @@ export function checkTemplatePriority(value: unknown): TaskPriority | null {
  */
 export function checkTemplateTags(value: unknown): string[] {
   const tags = [...new Set(splitTags(value))];
-  if (tags.length > maxTags) throw new ApplicationError("template_too_many_tags", 400);
+  if (tags.length > taskTemplateLimits.tags) throw new ApplicationError("template_too_many_tags", 400);
   if (tags.some((tag) => tag.length > taskTagLimits.length)) throw new ApplicationError("template_tag_too_long", 400);
   for (const tag of tags) parseText(tag, { field: "tags", max: taskTagLimits.length });
   return tags;

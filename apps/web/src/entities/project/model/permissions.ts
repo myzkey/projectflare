@@ -1,15 +1,7 @@
-import type { ProjectRole, WorkspaceRole } from "@/shared/api";
+import { hasProjectRole, isWorkspaceAdmin } from "@projectflare/core/domain/access";
 import { useProjects, useSession } from "../api/project-queries";
 
-const projectRank: Record<ProjectRole, number> = { viewer: 1, editor: 2, admin: 3 };
-
-export function isWorkspaceAdmin(role: WorkspaceRole | null | undefined) {
-  return role === "owner" || role === "admin";
-}
-
-export function hasProjectRole(role: ProjectRole | null | undefined, required: ProjectRole) {
-  return Boolean(role) && projectRank[role as ProjectRole] >= projectRank[required];
-}
+export { hasProjectRole, isWorkspaceAdmin };
 
 /**
  * What the signed-in user may do, to hide what the server would refuse.

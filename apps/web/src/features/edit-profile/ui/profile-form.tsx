@@ -1,3 +1,4 @@
+import { personNameMaxLength } from "@projectflare/core/domain/access";
 import { Avatar, Button, Field, Form, Inline, Input, Panel, Stack, StaticField, Text } from "@projectflare/ui";
 import { UserRound } from "lucide-react";
 import { useState } from "react";
@@ -52,7 +53,7 @@ export function ProfileForm() {
           <Input
             name="name"
             required={true}
-            maxLength={80}
+            maxLength={personNameMaxLength}
             aria-invalid={nameError ? true : undefined}
             value={name}
             onChange={(event) => {

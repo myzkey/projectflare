@@ -53,10 +53,13 @@ export function isViewVisibleTo(view: Pick<SavedView, "ownerUserId">, userId: st
   return view.ownerUserId === null || view.ownerUserId === userId;
 }
 
+/** The longest name a saved view takes. */
+export const savedViewNameMaxLength = 60;
+
 export function checkViewName(value: unknown): Name {
   return parseName(value, {
     field: "name",
-    max: 60,
+    max: savedViewNameMaxLength,
     codes: { type: "view_name_required", required: "view_name_required", tooLong: "view_name_too_long" },
   });
 }

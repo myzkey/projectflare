@@ -9,6 +9,7 @@ import {
   isProjectIcon,
   normalizeProjectKey,
   type Project,
+  projectNameMaxLength,
   suggestProjectKey,
   suggestProjectSlug,
   type Workspace,
@@ -85,7 +86,7 @@ export async function getProjectUseCase(projectId: string, ports: ProjectUseCase
 
 /** A project's text fields and their longest lengths. */
 const projectTextFields = {
-  name: 200,
+  name: projectNameMaxLength,
   slug: 100,
   key: 20,
   description: 10_000,

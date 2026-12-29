@@ -1,3 +1,4 @@
+import { savedViewNameMaxLength } from "@projectflare/core/domain/saved-view";
 import { Button, CheckboxField, Dialog, Field, Form, Inline, Input, Stack, Text } from "@projectflare/ui";
 import { useState } from "react";
 import { usePermissions } from "@/entities/project";
@@ -65,7 +66,7 @@ export function SavedViewDialog(props: {
             <Input
               name="name"
               required={true}
-              maxLength={60}
+              maxLength={savedViewNameMaxLength}
               defaultValue={props.view?.name ?? ""}
               placeholder={t("namePlaceholder")}
             />

@@ -65,7 +65,9 @@ Text that every task list repeats is bounded on every way in, so one editor cann
   (docs/database.md, "Identity and integrity").
 - **Attachment filenames.** At most 255 characters, with control characters removed. A longer name is not refused:
   it is cut at the end of its name, keeping an extension of up to 15 characters (`a…a.png`).
-- The web forms hold their inputs to the same lengths (the tags field to room for the tags a task or template keeps).
+- The web forms hold their inputs to the same lengths (the tags field to room for the tags a task or template keeps):
+  each form's `maxLength` is the constant core checks with, imported from `packages/core/src/domain`, never a number
+  of its own (`test/domain-constants.test.ts` fails on one).
 - **Sign-in names.** The name a new person gets from their identity (the `name` claim of a managed instance's ID
   token, Cloudflare Access's name) is a person's name like any other (`personNameFromIdentity` in
   `domain/access.ts`, applied by `sign-in.ts` on both ways in), but a sign-in is never refused for it: the person

@@ -1,3 +1,4 @@
+import { recurrenceDueOffsetMaxDays, recurrenceIntervalLimits } from "@projectflare/core/domain/recurrence";
 import {
   Button,
   CheckboxField,
@@ -52,7 +53,6 @@ export function recurrenceErrorMessage(failure: unknown): `errors.${(typeof erro
   return `errors.${(errorKeys as readonly string[]).includes(code) ? (code as (typeof errorKeys)[number]) : "failed"}`;
 }
 
-const intervalMax = { daily: 365, weekly: 52, monthly: 12 } as const;
 const todayIn = (timezone: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(
     new Date(),
@@ -101,7 +101,7 @@ function draftOf(recurrence: Recurrence | null, templateId: string): Draft {
 }
 
 function ruleOf(draft: Draft): RecurrenceRule {
-  const interval = Math.min(Math.max(1, Math.round(draft.interval) || 1), intervalMax[draft.freq]);
+  const interval = Math.min(Math.max(1, Math.round(draft.interval) || 1), recurrenceIntervalLimits[draft.freq]);
   if (draft.freq === "daily") return { freq: "daily", interval };
   if (draft.freq === "weekly") return { freq: "weekly", interval, weekdays: [...draft.weekdays].sort() };
   if (draft.monthlyBy === "day") return { freq: "monthly", interval, day: draft.day };
@@ -194,7 +194,7 @@ export function RecurrenceDialog(props: { projectId: string; recurrence: Recurre
             <Input
               type="number"
               min={1}
-              max={intervalMax[draft.freq]}
+              max={recurrenceIntervalLimits[draft.freq]}
               value={String(draft.interval)}
               onChange={(event) => set("interval", Number(event.currentTarget.value))}
             />
@@ -300,7 +300,7 @@ export function RecurrenceDialog(props: { projectId: string; recurrence: Recurre
             <Input
               type="number"
               min={0}
-              max={365}
+              max={recurrenceDueOffsetMaxDays}
               value={String(draft.dueOffsetDays)}
               onChange={(event) =>
                 set("dueOffsetDays", Math.max(0, Math.round(Number(event.currentTarget.value)) || 0))
