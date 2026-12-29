@@ -69,16 +69,6 @@ describe("backend imports", () => {
     expect(dynamic).toEqual([]);
   });
 
-  it("keep core free of the Worker and of the presentation layer", () => {
-    const core = sources.filter((file) => file.includes("packages/core/src/"));
-    const outside = core.flatMap((file) =>
-      (imports.get(file) ?? [])
-        .filter((target) => !target.includes("packages/core/src/"))
-        .map((target) => `${name(file)} -> ${name(target)}`),
-    );
-    expect(outside).toEqual([]);
-  });
-
   it("keep MCP and automations off the HTTP routes", () => {
     const callers = sources.filter((file) => /presentation\/(mcp|automation)\//.test(file));
     const intoHttp = callers.flatMap((file) =>
@@ -153,375 +143,106 @@ describe("the demo's adapters", () => {
   });
 });
 
-// The task aggregate in core is the domain's, not the database's: its entities (the task, its project's statuses,
-// its comments and dependencies, its recorded changes and the read models built from them, the inbox's
-// notifications) and the ports that carry them import nothing from outside core (not even a type: no
-// schema, row type or Kysely), and their fields are named as the domain names them, not after columns (snake_case,
-// which the repositories' mappers and the presenters translate).
-const taskAggregate = [
-  "packages/core/src/domain/task.ts",
-  "packages/core/src/domain/task-status.ts",
-  "packages/core/src/domain/task-tree.ts",
-  "packages/core/src/domain/task-history.ts",
-  "packages/core/src/domain/task-edit-conflict.ts",
-  "packages/core/src/domain/task-collaboration.ts",
-  "packages/core/src/domain/task-timeline.ts",
-  "packages/core/src/domain/task-metrics.ts",
-  "packages/core/src/domain/project-report.ts",
-  "packages/core/src/domain/automation.ts",
-  "packages/core/src/domain/inbox.ts",
-  "packages/core/src/ports/tasks.ts",
-  "packages/core/src/ports/task-history.ts",
-  "packages/core/src/ports/queue.ts",
-  "packages/core/src/ports/recurrences.ts",
-  "packages/core/src/ports/task-flow.ts",
-  "packages/core/src/ports/task-import.ts",
-  "packages/core/src/ports/task-collaboration.ts",
-  "packages/core/src/ports/projects.ts",
-  "packages/core/src/ports/inbox.ts",
-  "packages/core/src/ports/automation.ts",
-  "packages/core/src/ports/generic-webhook.ts",
-  "packages/core/src/application/usecases/manage-tasks.ts",
-  "packages/core/src/application/usecases/manage-task-collaboration.ts",
-  "packages/core/src/application/usecases/task-flow.ts",
-  "packages/core/src/application/usecases/task-follow-ups.ts",
-  "packages/core/src/application/usecases/task-history.ts",
-  "packages/core/src/application/usecases/manage-inbox.ts",
-  "packages/core/src/application/usecases/import-tasks.ts",
-].map((file) => join(repo, file));
+// Core is the domain and its use cases, for the Worker and the browser alike: it imports nothing from outside
+// packages/core/src, not even a type (no package, no Node.js module, no Workers type, no schema or row type), and its
+// domain imports nothing from the ports or the application above it. Every import counts: value or type, static,
+// dynamic or for its side effects.
+const coreRoot = join(repo, "packages/core/src");
+const coreSources = sources.filter((file) => file.startsWith(`${coreRoot}/`));
 
-/**
- * The field names of an object type declared as `export type <name> = { ... };` in the text, over several lines or
- * on one (`export type <name> = { a: string; b: number };`).
- */
-function fieldsOf(text: string, type: string): string[] {
-  const start = text.indexOf(`export type ${type} = {`);
-  if (start < 0) throw new Error(`${type} not found`);
-  const line = text.slice(start, text.indexOf("\n", start));
-  if (line.trimEnd().endsWith("};")) {
-    const body = line.slice(line.indexOf("{") + 1, line.lastIndexOf("}"));
-    return [...body.matchAll(/(?:^|;)\s*(\w+)\??:/g)].map((match) => match[1] as string);
-  }
-  const body = text.slice(start, text.indexOf("\n};", start));
-  return [...body.matchAll(/^ {2}(\w+)\??:/gm)].map((match) => match[1] as string);
+/** Every module a text names: `import` / `export ... from` (types included), `import "..."` and `import("...")`. */
+function importsIn(text: string): string[] {
+  return [
+    ...text.matchAll(
+      /(?:^|[\n;])\s*(?:(?:import|export)\b[^;]*?\bfrom\s*"([^"]+)"|import\s*"([^"]+)")|\bimport\(\s*"([^"]+)"/g,
+    ),
+  ].map((match) => (match[1] ?? match[2] ?? match[3]) as string);
+}
+const allImports = (file: string) => importsIn(readFileSync(file, "utf8"));
+
+/** The imports of the files that resolve outside `root`, as `file -> target`; a package never resolves. */
+function importsOutside(files: string[], root: string): string[] {
+  return files.flatMap((file) =>
+    allImports(file)
+      .filter((target) => !resolveImport(file, target)?.startsWith(`${root}/`))
+      .map((target) => `${name(file)} -> ${target}`),
+  );
 }
 
-describe("the task aggregate in core", () => {
-  it("imports nothing from outside core, not even a type", () => {
-    const outside = taskAggregate.flatMap((file) =>
-      [...readFileSync(file, "utf8").matchAll(/(?:^|\n)\s*(?:import|export)[^;]*?from\s+"([^"]+)"/g)]
-        .map((match) => match[1] as string)
-        .filter((target) => {
-          const resolved = resolveImport(file, target);
-          return resolved ? !resolved.includes("packages/core/src/") : !target.startsWith("node:");
-        })
-        .map((target) => `${name(file)} -> ${target}`),
-    );
-    expect(outside).toEqual([]);
+// Web APIs core must not lean on: the transport is presentation's, the page is the browser's. The Workers' own
+// globals (D1, R2, KV, queues, `ExecutionContext`, `caches.default`, ...) and Node.js's are not even declared for
+// core: packages/core/tsconfig.json typechecks it with the standard library and the DOM's types only.
+const forbiddenGlobals = [
+  "Request",
+  "Response",
+  "Headers",
+  "fetch",
+  "FormData",
+  "WebSocket",
+  "window",
+  "document",
+  "localStorage",
+  "sessionStorage",
+  "navigator",
+  "location",
+];
+
+/** The forbidden globals a file's code names, outside comments, strings, property accesses and object keys. */
+function globalsUsed(text: string): string[] {
+  const code = codeOnly(text);
+  const pattern = new RegExp(`(?<![\\w$.])(${forbiddenGlobals.join("|")})(?![\\w$])(?!\\s*\\??:)`, "g");
+  return [...new Set([...code.matchAll(pattern)].map((match) => match[1] as string))];
+}
+
+describe("core", () => {
+  it("imports nothing from outside core, not even a type or a package", () => {
+    expect(coreSources.length).toBeGreaterThan(100);
+    expect(importsOutside(coreSources, coreRoot)).toEqual([]);
   });
 
-  it("names the task's fields as the domain does, not after columns", () => {
-    const types: Record<string, string[]> = {
-      "packages/core/src/domain/task.ts": ["Task", "TaskStatusFlags"],
-      "packages/core/src/domain/task-status.ts": ["TaskStatusDefinition"],
-      "packages/core/src/ports/tasks.ts": ["TaskUpdatePatch", "TaskStatusUpdatePatch"],
-      "packages/core/src/domain/task-collaboration.ts": ["TaskComment", "TaskDependency"],
-      "packages/core/src/ports/task-collaboration.ts": ["TaskNotificationTarget"],
-      "packages/core/src/domain/task-metrics.ts": ["MetricsStatus", "StatusChange", "MetricsTask"],
-      "packages/core/src/domain/task-history.ts": ["TaskEvent"],
-      "packages/core/src/domain/project-report.ts": ["ReportTask", "ProjectReport"],
-      "packages/core/src/domain/inbox.ts": ["InboxNotification"],
-      "packages/core/src/domain/automation.ts": ["OverdueTask"],
-      "packages/core/src/ports/inbox.ts": ["InboxTaskContext"],
-    };
-    const fields = Object.entries(types).flatMap(([file, names]) => {
-      const text = readFileSync(join(repo, file), "utf8");
-      return names.flatMap((type) => fieldsOf(text, type).map((field) => `${type}.${field}`));
-    });
-    expect(fields).toContain("Task.projectId");
-    expect(fields).toContain("TaskStatusDefinition.isDone");
-    expect(fields).toContain("TaskStatusFlags.isArchived");
-    expect(fields).toContain("TaskComment.authorUserId");
-    expect(fields).toContain("OverdueTask.dueOn");
-    expect(fields).toContain("TaskEvent.oldValue");
-    expect(fields).toContain("StatusChange.taskId");
-    expect(fields).toContain("MetricsTask.createdAt");
-    expect(fields).toContain("ReportTask.assigneeName");
-    expect(fields).toContain("ProjectReport.openWithDueDate");
-    expect(fields).toContain("InboxNotification.readAt");
-    expect(fields.filter((field) => field.includes("_"))).toEqual([]);
+  it("keeps the domain below the ports and the application", () => {
+    const domain = join(coreRoot, "domain");
+    const domainFiles = coreSources.filter((file) => file.startsWith(`${domain}/`));
+    expect(importsOutside(domainFiles, domain)).toEqual([]);
+  });
+
+  it("uses no transport or browser global", () => {
+    const used = coreSources.flatMap((file) =>
+      globalsUsed(readFileSync(file, "utf8")).map((global) => `${name(file)}: ${global}`),
+    );
+    expect(used).toEqual([]);
+  });
+
+  it("is typechecked without the Workers' or Node.js's types", () => {
+    const config = JSON.parse(readFileSync(join(repo, "packages/core/tsconfig.json"), "utf8"));
+    expect(config.compilerOptions.types).toEqual([]);
+    expect(config.compilerOptions.lib).toEqual(["ES2022", "DOM"]);
+    const scripts = JSON.parse(readFileSync(join(repo, "package.json"), "utf8")).scripts;
+    expect(scripts.typecheck).toContain("tsc --noEmit -p packages/core/tsconfig.json");
+  });
+
+  it("finds every kind of import and the globals in code only", () => {
+    const sample = `import type { A } from "kysely";\nexport { b } from "./b";\nimport "./c";\nconst s = "an import ";\nconst d = await import("./d");\nimport {\n  e,\n} from "node:fs";`;
+    expect(importsIn(sample)).toEqual(["kysely", "./b", "./c", "./d", "node:fs"]);
+    expect(
+      globalsUsed(`// fetch it\nconst a = "Response";\nconst b = { fetch: 1, document: 2 };\nb.window;\nfetch(url);`),
+    ).toEqual(["fetch"]);
   });
 });
 
-// The project aggregate in core follows the same rule: the project, its milestones and task categories and its member
-// list (the project-member read model), the ports that carry them and their use cases import nothing from outside
-// core, and their fields are named as the domain names them (project-mapper.ts, milestone-mapper.ts and
-// task-category-mapper.ts know the columns; presentation/project-presenter.ts gives today's JSON).
-const projectAggregate = [
-  "packages/core/src/domain/project.ts",
-  "packages/core/src/domain/milestone.ts",
-  "packages/core/src/domain/task-category.ts",
-  "packages/core/src/domain/access.ts",
-  "packages/core/src/ports/projects.ts",
-  "packages/core/src/ports/milestones.ts",
-  "packages/core/src/ports/task-categories.ts",
-  "packages/core/src/ports/members.ts",
-  "packages/core/src/application/usecases/manage-projects.ts",
-  "packages/core/src/application/usecases/manage-milestones.ts",
-  "packages/core/src/application/usecases/manage-task-categories.ts",
-  "packages/core/src/application/usecases/manage-members.ts",
-].map((file) => join(repo, file));
+const infrastructureRoot = join(repo, "packages/cloudflare/src/infrastructure");
+const presentationRoot = join(repo, "packages/cloudflare/src/presentation");
 
-describe("the project aggregate in core", () => {
-  it("imports nothing from outside core, not even a type", () => {
-    const outside = projectAggregate.flatMap((file) =>
-      [...readFileSync(file, "utf8").matchAll(/(?:^|\n)\s*(?:import|export)[^;]*?from\s+"([^"]+)"/g)]
-        .map((match) => match[1] as string)
-        .filter((target) => {
-          const resolved = resolveImport(file, target);
-          return resolved ? !resolved.includes("packages/core/src/") : !target.startsWith("node:");
-        })
-        .map((target) => `${name(file)} -> ${target}`),
-    );
-    expect(outside).toEqual([]);
-  });
-
-  it("names the project's fields as the domain does, not after columns", () => {
-    const types: Record<string, string[]> = {
-      "packages/core/src/domain/project.ts": ["Project"],
-      "packages/core/src/domain/milestone.ts": ["Milestone"],
-      "packages/core/src/domain/task-category.ts": ["TaskCategory"],
-      "packages/core/src/ports/projects.ts": ["ProjectUpdatePatch", "ProjectMemberInput"],
-      "packages/core/src/ports/milestones.ts": ["MilestoneUpdatePatch"],
-      "packages/core/src/ports/task-categories.ts": ["TaskCategoryUpdatePatch"],
-      "packages/core/src/ports/members.ts": ["ProjectMember", "ProjectMembership"],
-    };
-    const fields = Object.entries(types).flatMap(([file, names]) => {
-      const text = readFileSync(join(repo, file), "utf8");
-      return names.flatMap((type) => fieldsOf(text, type).map((field) => `${type}.${field}`));
-    });
-    expect(fields).toContain("Project.workspaceId");
-    expect(fields).toContain("Project.githubRepositoryUrl");
-    expect(fields).toContain("Milestone.dueOn");
-    expect(fields).toContain("TaskCategory.taskCount");
-    expect(fields).toContain("ProjectMembership.projectRole");
-    expect(fields).toContain("MilestoneUpdatePatch.updatedAt");
-    expect(fields.filter((field) => field.includes("_"))).toEqual([]);
-  });
-});
-
-// The wiki aggregate in core follows the same rule: its pages, revisions and attachments, the ports that carry them
-// and their use cases import nothing from outside core, and their fields are named as the domain names them
-// (wiki-mapper.ts and attachment-mapper.ts know the columns; presentation/wiki-presenter.ts and
-// presentation/attachment-presenter.ts give today's JSON).
-const wikiAggregate = [
-  "packages/core/src/domain/wiki.ts",
-  "packages/core/src/domain/attachment.ts",
-  "packages/core/src/ports/wiki.ts",
-  "packages/core/src/ports/attachments.ts",
-  "packages/core/src/application/usecases/manage-wiki.ts",
-  "packages/core/src/application/usecases/manage-attachments.ts",
-].map((file) => join(repo, file));
-
-describe("the wiki aggregate in core", () => {
-  it("imports nothing from outside core, not even a type", () => {
-    const outside = wikiAggregate.flatMap((file) =>
-      [...readFileSync(file, "utf8").matchAll(/(?:^|\n)\s*(?:import|export)[^;]*?from\s+"([^"]+)"/g)]
-        .map((match) => match[1] as string)
-        .filter((target) => {
-          const resolved = resolveImport(file, target);
-          return resolved ? !resolved.includes("packages/core/src/") : !target.startsWith("node:");
-        })
-        .map((target) => `${name(file)} -> ${target}`),
-    );
-    expect(outside).toEqual([]);
-  });
-
-  it("names the wiki's fields as the domain does, not after columns", () => {
-    const types: Record<string, string[]> = {
-      "packages/core/src/domain/wiki.ts": ["WikiPage", "WikiRevision"],
-      "packages/core/src/domain/attachment.ts": ["Attachment"],
-      "packages/core/src/ports/wiki.ts": ["WikiPageUpdatePatch"],
-      "packages/core/src/ports/attachments.ts": ["AttachmentOwner"],
-    };
-    const fields = Object.entries(types).flatMap(([file, names]) => {
-      const text = readFileSync(join(repo, file), "utf8");
-      return names.flatMap((type) => fieldsOf(text, type).map((field) => `${type}.${field}`));
-    });
-    expect(fields).toContain("WikiPage.parentPageId");
-    expect(fields).toContain("WikiPage.bodyMarkdown");
-    expect(fields).toContain("WikiRevision.revisionNumber");
-    expect(fields).toContain("Attachment.ownerType");
-    expect(fields).toContain("AttachmentOwner.workspaceId");
-    expect(fields).toContain("WikiPageUpdatePatch.updatedAt");
-    expect(fields.filter((field) => field.includes("_"))).toEqual([]);
-  });
-});
-
-// The organization aggregate in core follows the same rule: the organization, its members and invitations, a member's
-// projects, the user's roles and the inbox's mention candidates, the ports that carry them and their use cases import
-// nothing from outside core, and their fields are named as the domain names them (workspace-mapper.ts and
-// invitation-mapper.ts know the columns; presentation/workspace-presenter.ts gives today's JSON).
-const workspaceAggregate = [
-  "packages/core/src/domain/project.ts",
-  "packages/core/src/domain/access.ts",
-  "packages/core/src/domain/inbox.ts",
-  "packages/core/src/ports/members.ts",
-  "packages/core/src/ports/projects.ts",
-  "packages/core/src/ports/users.ts",
-  "packages/core/src/application/usecases/manage-members.ts",
-  "packages/core/src/application/usecases/manage-projects.ts",
-].map((file) => join(repo, file));
-
-describe("the organization aggregate in core", () => {
-  it("imports nothing from outside core, not even a type", () => {
-    const outside = workspaceAggregate.flatMap((file) =>
-      [...readFileSync(file, "utf8").matchAll(/(?:^|\n)\s*(?:import|export)[^;]*?from\s+"([^"]+)"/g)]
-        .map((match) => match[1] as string)
-        .filter((target) => {
-          const resolved = resolveImport(file, target);
-          return resolved ? !resolved.includes("packages/core/src/") : !target.startsWith("node:");
-        })
-        .map((target) => `${name(file)} -> ${target}`),
-    );
-    expect(outside).toEqual([]);
-  });
-
-  it("names the organization's fields as the domain does, not after columns", () => {
-    const types: Record<string, string[]> = {
-      "packages/core/src/domain/project.ts": ["Workspace"],
-      "packages/core/src/domain/inbox.ts": ["MentionCandidate"],
-      "packages/core/src/ports/members.ts": [
-        "WorkspaceMember",
-        "UserWorkspaceRole",
-        "UserProjectRole",
-        "KnownUser",
-        "Invitation",
-        "MemberProject",
-        "MemberProfileProject",
-        "MemberProfile",
-      ],
-      "packages/core/src/ports/users.ts": ["UserProfile"],
-    };
-    const fields = Object.entries(types).flatMap(([file, names]) => {
-      const text = readFileSync(join(repo, file), "utf8");
-      return names.flatMap((type) => fieldsOf(text, type).map((field) => `${type}.${field}`));
-    });
-    expect(fields).toContain("Workspace.createdAt");
-    expect(fields).toContain("Workspace.checklistDismissedAt");
-    expect(fields).toContain("MentionCandidate.userId");
-    expect(fields).toContain("WorkspaceMember.userId");
-    expect(fields).toContain("UserWorkspaceRole.workspaceId");
-    expect(fields).toContain("Invitation.invitedByUserId");
-    expect(fields).toContain("MemberProfileProject.viaWorkspace");
-    expect(fields).toContain("MemberProject.openTaskCount");
-    expect(fields.filter((field) => field.includes("_"))).toEqual([]);
-  });
-});
-
-// The rest of core follows the same rule: automation rules and runs, webhook endpoints, webhook events and
-// notification channels, API tokens, saved views, task templates, recurrences, linked GitHub repositories, installed
-// plugins and the audit log's page. Their files import nothing from outside core, and their fields are named as the
-// domain names them (the *-mapper.ts files in infrastructure know the columns; the presenters in presentation give
-// today's JSON).
-const remainingAggregates = [
-  "packages/core/src/domain/automation.ts",
-  "packages/core/src/domain/webhook.ts",
-  "packages/core/src/domain/notification.ts",
-  "packages/core/src/domain/api-token.ts",
-  "packages/core/src/domain/saved-view.ts",
-  "packages/core/src/domain/task-template.ts",
-  "packages/core/src/domain/recurrence.ts",
-  "packages/core/src/domain/github.ts",
-  "packages/core/src/domain/plugin.ts",
-  "packages/core/src/ports/automation.ts",
-  "packages/core/src/ports/webhook-endpoints.ts",
-  "packages/core/src/ports/webhook-events.ts",
-  "packages/core/src/ports/generic-webhook.ts",
-  "packages/core/src/ports/github-sync.ts",
-  "packages/core/src/ports/github-repositories.ts",
-  "packages/core/src/ports/notifications.ts",
-  "packages/core/src/ports/api-tokens.ts",
-  "packages/core/src/ports/saved-views.ts",
-  "packages/core/src/ports/task-templates.ts",
-  "packages/core/src/ports/recurrences.ts",
-  "packages/core/src/ports/plugins.ts",
-  "packages/core/src/ports/audit.ts",
-  "packages/core/src/application/usecases/manage-automations.ts",
-  "packages/core/src/application/usecases/run-automations.ts",
-  "packages/core/src/application/usecases/manage-webhook-endpoints.ts",
-  "packages/core/src/application/usecases/webhook-events.ts",
-  "packages/core/src/application/usecases/handle-generic-webhook.ts",
-  "packages/core/src/application/usecases/process-github-webhook.ts",
-  "packages/core/src/application/usecases/manage-github-repositories.ts",
-  "packages/core/src/application/usecases/manage-notifications.ts",
-  "packages/core/src/application/usecases/manage-api-tokens.ts",
-  "packages/core/src/application/usecases/manage-saved-views.ts",
-  "packages/core/src/application/usecases/manage-task-templates.ts",
-  "packages/core/src/application/usecases/manage-recurrences.ts",
-  "packages/core/src/application/usecases/manage-plugins.ts",
-  "packages/core/src/application/usecases/audit-log.ts",
-].map((file) => join(repo, file));
-
-describe("the remaining aggregates in core", () => {
-  it("import nothing from outside core, not even a type", () => {
-    const outside = remainingAggregates.flatMap((file) =>
-      [...readFileSync(file, "utf8").matchAll(/(?:^|\n)\s*(?:import|export)[^;]*?from\s+"([^"]+)"/g)]
-        .map((match) => match[1] as string)
-        .filter((target) => {
-          const resolved = resolveImport(file, target);
-          return resolved ? !resolved.includes("packages/core/src/") : !target.startsWith("node:");
-        })
-        .map((target) => `${name(file)} -> ${target}`),
-    );
-    expect(outside).toEqual([]);
-  });
-
-  it("name their fields as the domain does, with real booleans", () => {
-    const types: Record<string, string[]> = {
-      "packages/core/src/domain/automation.ts": ["AutomationRule"],
-      "packages/core/src/ports/automation.ts": ["AutomationRunSummary"],
-      "packages/core/src/domain/webhook.ts": ["WebhookEndpoint", "WebhookEvent"],
-      "packages/core/src/ports/generic-webhook.ts": ["WebhookEndpointRecord"],
-      "packages/core/src/ports/github-sync.ts": ["GitHubTaskRecord"],
-      "packages/core/src/domain/notification.ts": ["NotificationChannel", "Notification"],
-      "packages/core/src/domain/api-token.ts": ["ApiToken"],
-      "packages/core/src/domain/saved-view.ts": ["SavedView"],
-      "packages/core/src/domain/task-template.ts": ["TaskTemplate"],
-      "packages/core/src/domain/recurrence.ts": ["Recurrence", "RecurrenceRun"],
-      "packages/core/src/ports/recurrences.ts": ["TaskRecurrenceOrigin"],
-      "packages/core/src/domain/github.ts": ["GitHubRepository"],
-      "packages/core/src/domain/plugin.ts": ["InstalledPlugin"],
-      "packages/core/src/ports/audit.ts": ["AuditLogRecord"],
-    };
-    const fields = Object.entries(types).flatMap(([file, names]) => {
-      const text = readFileSync(join(repo, file), "utf8");
-      return names.flatMap((type) => fieldsOf(text, type).map((field) => `${type}.${field}`));
-    });
-    expect(fields).toContain("AutomationRule.projectId");
-    expect(fields).toContain("AutomationRunSummary.ruleName");
-    expect(fields).toContain("WebhookEndpoint.secretHash");
-    expect(fields).toContain("WebhookEvent.payloadJson");
-    expect(fields).toContain("NotificationChannel.channelType");
-    expect(fields).toContain("ApiToken.projectIds");
-    expect(fields).toContain("SavedView.ownerUserId");
-    expect(fields).toContain("TaskTemplate.categoryId");
-    expect(fields).toContain("Recurrence.skipIfOpen");
-    expect(fields).toContain("RecurrenceRun.occurrenceDate");
-    expect(fields).toContain("TaskRecurrenceOrigin.templateName");
-    expect(fields).toContain("GitHubRepository.githubIntegrationId");
-    expect(fields).toContain("InstalledPlugin.capabilitiesJson");
-    expect(fields).toContain("AuditLogRecord.actorName");
-    expect(fields.filter((field) => field.includes("_"))).toEqual([]);
-    // A flag is a boolean, not the 0/1 a column keeps it as.
-    const numberFlags = Object.keys(types).flatMap((file) =>
-      [
-        ...readFileSync(join(repo, file), "utf8").matchAll(
-          /^\s+(enabled|cascade|skipIfOpen|startOnOccurrence)\??: number/gm,
-        ),
-      ].map((match) => `${name(join(repo, file))}: ${match[1]}`),
-    );
-    expect(numberFlags).toEqual([]);
+describe("infrastructure", () => {
+  it("imports nothing from presentation, not even a type", () => {
+    const upward = sources
+      .filter((file) => file.startsWith(`${infrastructureRoot}/`))
+      .flatMap((file) =>
+        allImports(file)
+          .filter((target) => resolveImport(file, target)?.startsWith(`${presentationRoot}/`))
+          .map((target) => `${name(file)} -> ${target}`),
+      );
+    expect(upward).toEqual([]);
   });
 });
 
@@ -596,6 +317,18 @@ describe("core's types", () => {
         .map((field) => `${relative(repo, file)}: ${field}`);
     });
     expect([...new Set(unexpected)]).toEqual([]);
+  });
+
+  it("keep flags as booleans, not the 0/1 a column keeps them as", () => {
+    const coreTypes = ["packages/core/src/domain", "packages/core/src/ports"].flatMap((dir) => files(join(repo, dir)));
+    const numberFlags = coreTypes.flatMap((file) =>
+      [
+        ...readFileSync(file, "utf8").matchAll(
+          /^\s+(enabled|cascade|skipIfOpen|startOnOccurrence|is[A-Z]\w*)\??: number/gm,
+        ),
+      ].map((match) => `${name(file)}: ${match[1]}`),
+    );
+    expect(numberFlags).toEqual([]);
   });
 
   it("finds the fields it is meant to find", () => {

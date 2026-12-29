@@ -18,7 +18,9 @@ const sources = files(root).filter((file) => layers.some((layer) => relative(roo
 function violations(file: string) {
   const [layer, slice] = relative(root, file).split("/");
   const rank = layers.indexOf(layer as (typeof layers)[number]);
-  const imports = [...readFileSync(file, "utf8").matchAll(/from "@\/([^"]+)"/g)].map((match) => match[1]);
+  const imports = [...readFileSync(file, "utf8").matchAll(/(?:from |import\(\s*)"@\/([^"]+)"/g)].map(
+    (match) => match[1],
+  );
   return imports.flatMap((target) => {
     const [targetLayer, targetSlice, ...rest] = target.split("/");
     const targetRank = layers.indexOf(targetLayer as (typeof layers)[number]);
@@ -35,5 +37,25 @@ function violations(file: string) {
 describe("feature-sliced design", () => {
   it.each(sources.map((file) => [relative(root, file), file]))("%s follows the import rules", (_name, file) => {
     expect(violations(file)).toEqual([]);
+  });
+});
+
+// The browser's code takes from core only its domain (rules, limits, value types): use cases and ports are the
+// server's. The same holds for the packages it is built from.
+describe("the browser's code and core", () => {
+  const browserRoots = ["apps/web/src", "packages/admin/src", "packages/ui/src"].map((dir) =>
+    join(import.meta.dirname, "..", dir),
+  );
+  const browserFiles = browserRoots.flatMap(files);
+
+  it("imports core's domain only", () => {
+    const outside = browserFiles.flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(/(?:from |import\(\s*|import )"(@projectflare\/core(?:\/[^"]*)?)"/g)]
+        .map((match) => match[1] as string)
+        .filter((target) => !target.startsWith("@projectflare/core/domain/"))
+        .map((target) => `${relative(join(import.meta.dirname, ".."), file)} -> ${target}`),
+    );
+    expect(browserFiles.length).toBeGreaterThan(100);
+    expect(outside).toEqual([]);
   });
 });

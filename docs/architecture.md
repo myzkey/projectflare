@@ -31,6 +31,13 @@ packages/cli -> /api/cli/*          # an external client: imports no other packa
 ```
 
 Domain and application code must not depend on `Request`, `Response`, D1, R2, Queues, Wrangler, or Cloudflare-specific bindings.
+`test/backend-imports.test.ts` checks that every file in `packages/core/src` imports nothing from outside core, not
+even a type or a package (static, dynamic and side-effect imports alike), that the domain imports nothing from the
+ports or the application, that core names none of the transport's or the browser's globals (`Request`, `Response`,
+`fetch`, `window`, ...), and that infrastructure imports nothing from presentation. `packages/core/tsconfig.json`
+(part of `pnpm typecheck`) checks core with the standard library and the DOM's types only, so a Workers global (D1,
+R2, KV, queues, `ExecutionContext`) or a Node.js one does not compile there. `test/architecture.test.ts` checks that
+the browser's code (`apps/web`, `packages/admin`, `packages/ui`) takes only `@projectflare/core/domain/*` from core.
 
 Presentation code (`packages/cloudflare/src/presentation`) parses the transport and calls use cases; it runs no SQL.
 It takes a use case's ports from the composition root (`packages/cloudflare/src/infrastructure/adapters.ts`), and
@@ -112,8 +119,7 @@ packages/cloudflare/src/presentation/http/worker.ts
   REST, MCP and automation webhooks have always sent (snake_case keys, flags as 0/1; REST's `json()` then camelCases
   every key, as for every answer). History events, automation conditions and notification templates keep their
   stored field names (`due_on`, `assignee_user_id`, ...): `taskFieldKeys` maps them to the entity's properties.
-  `test/backend-imports.test.ts` checks that the task aggregate in core imports nothing from outside core and names
-  no field after a column.
+  `test/backend-imports.test.ts` checks that no type in core's domain or ports names a field after a column.
 - The rest of the aggregate follows the same pattern. A project's statuses (`TaskStatusDefinition`: `isDone` and
   `isArchived` as booleans; `NewTaskStatus`, `TaskStatusFlags`, `TaskStatusUpdatePatch`, the metrics' `MetricsStatus`)
   are mapped by `task-status-mapper.ts` (flags as 0/1 columns) and shown by `presentTaskStatus` in
@@ -163,7 +169,6 @@ packages/cloudflare/src/presentation/http/worker.ts, member-routes.ts, presentat
   always read: REST projects (with `my_role`), milestones, categories and project members, and MCP's
   `projectflare.projects.list` / `projectflare.projects.get` with their snake_case keys. The demo's sample project is
   an entity. The project export still sends the tables' rows as they are (its file format).
-- `test/backend-imports.test.ts` checks the project aggregate in core as it does the task's.
 
 Wiki pages, their revisions and attachments:
 
@@ -192,7 +197,6 @@ packages/cloudflare/src/presentation/http/worker.ts, presentation/actions.ts, mc
   snake_case keys; `presentation/attachment-presenter.ts` gives the attachments REST lists and returns from an upload
   (with `url` and `markdown`). The demo's sample page, revision and in-memory attachments are entities. The project
   export and backups still send the tables' rows as they are.
-- `test/backend-imports.test.ts` checks the wiki aggregate in core as it does the task's.
 
 Organizations, their members and invitations:
 
@@ -220,7 +224,6 @@ packages/cloudflare/src/presentation/http/worker.ts, member-routes.ts (REST)
   always read: organizations (with `my_role` when listed, and the onboarding fields when read), members, a member's
   profile, invitations and what inviting answers, and the invitation page's preview and acceptance; `GET /api/me`
   lists the user's organizations as `{ id, role }` as before. The demo's sample organization is an entity.
-- `test/backend-imports.test.ts` checks the organization aggregate in core as it does the project's.
 
 The rest of core (automations, webhooks and notifications, API tokens, saved views, task templates, recurrences,
 GitHub repositories, plugins and the audit log's page):
@@ -251,10 +254,9 @@ packages/cloudflare/src/presentation/http/*.ts, presentation/actions.ts (REST)
   queue and outbox bodies, MCP answers and the persisted rule JSON keep their shape; GitHub's webhook payload keeps
   GitHub's names. The demo's webhook endpoints, GitHub repositories and plugins are entities. The project export and
   backups still send the tables' rows as they are. `test/remaining-entities-rest.test.ts` pins the REST answers.
-- `test/backend-imports.test.ts` checks these aggregates in core as it does the task's, and checks every type in
-  `packages/core/src/domain` and `ports` for snake_case fields against an explicit list of what is still named after
-  columns or another format: GitHub's webhook payload (GitHub's names) and system updates and deployments (not
-  converted yet).
+- `test/backend-imports.test.ts` checks every type in `packages/core/src/domain` and `ports` for snake_case fields
+  against an explicit list of what is still named after columns or another format: GitHub's webhook payload (GitHub's
+  names) and system updates and deployments (not converted yet). It also checks that no flag there is a number.
 
 Task flows (creating, changing and commenting on tasks, and running automations):
 

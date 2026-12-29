@@ -6,7 +6,7 @@ This document collects contributor-facing setup, local development, quality chec
 
 - Node.js 26 (LTS), managed with asdf. The exact version is in `.tool-versions`.
 - pnpm, pinned by `packageManager` in `package.json`; pnpm (or Corepack) switches to that version by itself.
-- TypeScript 7 (the native compiler). `pnpm typecheck` checks the app code without Node types (`tsconfig.json`), then tests, scripts and config files with them (`tsconfig.node.json`), so Node-only APIs cannot slip into the Worker or the browser code, then the command-line client with Node types only (`packages/cli/tsconfig.json`).
+- TypeScript 7 (the native compiler). `pnpm typecheck` checks the app code without Node types (`tsconfig.json`), then tests, scripts and config files with them (`tsconfig.node.json`), so Node-only APIs cannot slip into the Worker or the browser code, then `packages/core` with the standard library and the DOM's types only (`packages/core/tsconfig.json`), so no Workers or Node.js global slips into the domain, then the command-line client with Node types only (`packages/cli/tsconfig.json`).
 - Wrangler is used for local Worker development, D1 migrations, and deployment.
 
 ## Local Setup
