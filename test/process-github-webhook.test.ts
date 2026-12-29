@@ -8,7 +8,7 @@ import type { TaskStatusDefinition } from "../packages/core/src/domain/task";
 import type { GitHubIssueLink, GitHubSyncPorts, GitHubTaskRecord } from "../packages/core/src/ports/github-sync";
 
 /** A project with its own statuses: none of them has the ids "todo" or "done". */
-const status = (id: string, position: number, flags: { done?: boolean; archived?: boolean } = {}) =>
+const status = (id: string, position: number, flags: { done?: boolean; archived?: boolean; review?: boolean } = {}) =>
   ({
     id,
     projectId: "project_1",
@@ -17,6 +17,7 @@ const status = (id: string, position: number, flags: { done?: boolean; archived?
     position,
     isDone: Boolean(flags.done),
     isArchived: Boolean(flags.archived),
+    isReview: Boolean(flags.review),
   }) as TaskStatusDefinition;
 const customStatuses = [
   status("st_old_done", 0, { done: true, archived: true }),
@@ -184,9 +185,17 @@ describe("statusForGitHub", () => {
     // Open work stays where it is; a finished task goes back to the first open status.
     expect(statusForGitHub(customStatuses, "open", "st_doing")).toBe("st_doing");
     expect(statusForGitHub(customStatuses, "open", "st_shipped")).toBe("st_backlog");
-    // Without a "review" status, review is open work.
+    // Without a status flagged as review, review is open work, even if one has the id "review".
     expect(statusForGitHub(customStatuses, "review", "st_doing")).toBe("st_doing");
-    expect(statusForGitHub([...customStatuses, status("review", 4)], "review", "st_doing")).toBe("review");
+    expect(statusForGitHub([...customStatuses, status("review", 4)], "review", "st_doing")).toBe("st_doing");
+    // The first open status flagged as review, whatever its id; archived or done ones are skipped.
+    const flagged = [
+      ...customStatuses,
+      status("st_old_review", 4, { review: true, archived: true }),
+      status("st_qa", 6, { review: true }),
+      status("st_pruefung", 5, { review: true }),
+    ];
+    expect(statusForGitHub(flagged, "review", "st_doing")).toBe("st_pruefung");
     expect(statusForGitHub([status("st_backlog", 1)], "done", "st_backlog")).toBeUndefined();
   });
 });
@@ -270,7 +279,7 @@ describe("processGitHubWebhookUseCase", () => {
   it("moves linked tasks to review while a pull request is open, when the project has a review status", async () => {
     const { ports, updatedTasks, notifications } = createPorts({
       task: { id: "task_1", projectId: "project_1", title: "Linked task", status: "st_doing" },
-      statuses: [...customStatuses, status("review", 4)],
+      statuses: [...customStatuses, status("review", 4, { review: true })],
     });
 
     await processGitHubWebhookUseCase(pullRequestEvent({ state: "open" }), ports);
@@ -305,7 +314,7 @@ describe("processGitHubWebhookUseCase", () => {
     async (author) => {
       const { ports, updatedTasks, notifications, processedEvents } = createPorts({
         task: doingTask,
-        statuses: [...customStatuses, status("review", 4)],
+        statuses: [...customStatuses, status("review", 4, { review: true })],
       });
       // An outsider's merged pull request: the text may have changed after the review (auto-merge) or hide links.
       await processGitHubWebhookUseCase(mergedEvent({ author_association: author }), ports);
@@ -368,7 +377,7 @@ describe("processGitHubWebhookUseCase", () => {
   });
 
   it("never moves a finished task back because of an open pull request", async () => {
-    for (const statuses of [customStatuses, [...customStatuses, status("review", 4)]]) {
+    for (const statuses of [customStatuses, [...customStatuses, status("review", 4, { review: true })]]) {
       const { ports, updatedTasks, notifications } = createPorts({
         task: { ...doingTask, status: "st_shipped" },
         statuses,
@@ -384,7 +393,7 @@ describe("processGitHubWebhookUseCase", () => {
   it("waits for a draft to be ready for review", async () => {
     const { ports, updatedTasks } = createPorts({
       task: doingTask,
-      statuses: [...customStatuses, status("review", 4)],
+      statuses: [...customStatuses, status("review", 4, { review: true })],
     });
     await processGitHubWebhookUseCase(pullRequestEvent({ state: "open", draft: true }), ports);
     expect(updatedTasks).toEqual([]);

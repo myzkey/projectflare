@@ -7,7 +7,7 @@ import {
 } from "../../domain/github";
 import type { Text } from "../../domain/values";
 import { finishWebhookEvent } from "../../domain/webhook";
-import type { TaskStatus, TaskStatusDefinition } from "../../domain/task";
+import { isReviewStatus, type TaskStatus, type TaskStatusDefinition } from "../../domain/task";
 import type { GitHubSyncPorts, ProcessGitHubWebhookInput } from "../../ports/github-sync";
 
 /** Where GitHub moves a task: done, back to open work, or to review (a pull request is open). */
@@ -79,8 +79,8 @@ const isOlder = (updatedAt: string | undefined, applied: string | null) =>
 
 /**
  * The project's status for a GitHub state; statuses are the project's own, so they are found by kind, not by id.
- * Done: the first done status. Open: the current status if it is open work, else the first open one. Review: a
- * status with the id "review" if the project has one, else as open. Undefined: leave the status as it is.
+ * Done: the first done status. Open: the current status if it is open work, else the first open one. Review: the
+ * first open status flagged as review (isReviewStatus), whatever its id or name, else as open. Undefined: leave the status as it is.
  */
 export function statusForGitHub(
   statuses: TaskStatusDefinition[],
@@ -90,7 +90,8 @@ export function statusForGitHub(
   const active = statuses.filter((status) => !status.isArchived).sort((a, b) => a.position - b.position);
   const open = active.filter((status) => !status.isDone);
   if (state === "done") return active.find((status) => status.isDone)?.id;
-  if (state === "review" && open.some((status) => status.id === "review")) return "review";
+  const review = state === "review" ? open.find(isReviewStatus) : undefined;
+  if (review) return review.id;
   if (current && open.some((status) => status.id === current)) return current;
   return open[0]?.id;
 }
