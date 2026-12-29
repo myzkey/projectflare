@@ -1,14 +1,16 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { cn } from "../lib/cn";
+import { lazyComponent } from "../lib/lazy-component";
 import type { MarkdownViewProps } from "./markdown-view";
 
 // The Markdown parser (react-markdown, remark-gfm) is a large part of the app: it loads with the first text shown.
-const load = () => import("./markdown-view");
-const MarkdownView = lazy(() => load().then((module) => ({ default: module.MarkdownView })));
+const { Component: MarkdownView, preload: preloadView } = lazyComponent(() =>
+  import("./markdown-view").then((module) => module.MarkdownView),
+);
 
 /** Starts loading the renderer's code now (tests load it ahead, so no test waits for it). */
 export function preloadMarkdownView(): Promise<unknown> {
-  return load();
+  return preloadView();
 }
 
 const fallbackClass = {

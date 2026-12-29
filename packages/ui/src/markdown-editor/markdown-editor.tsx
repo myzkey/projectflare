@@ -39,7 +39,7 @@ import { EditorToolbar, type MarkdownToolbarLabels } from "./editor-toolbar";
 import { INSERT_MARKDOWN_EVENT } from "./insert-markdown-snippet";
 import { $createRawMarkdownNode, markdownTransformers, RawMarkdownNode } from "./raw-markdown-node";
 
-export const INSERT_MARKDOWN_SNIPPET_COMMAND = createCommand<string>("INSERT_MARKDOWN_SNIPPET_COMMAND");
+const INSERT_MARKDOWN_SNIPPET_COMMAND = createCommand<string>("INSERT_MARKDOWN_SNIPPET_COMMAND");
 
 const autoLinkMatchers = [
   (text: string) => {
