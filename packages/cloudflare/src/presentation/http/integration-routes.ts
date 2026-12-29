@@ -56,7 +56,7 @@ import {
 } from "../webhook-presenter";
 import type { RequestAccess } from "./access-control";
 import type { RouteHandlers } from "./api-route";
-import { readJsonObject } from "./request-body";
+import { field, readJsonObject } from "./request-body";
 import { requireStored } from "./request-guards";
 import { json, jsonError } from "./responses";
 import { limitParam, pageParams } from "./paging";
@@ -156,8 +156,8 @@ async function installPlugin(request: Request, env: Env, workspaceId: string) {
   const installed = await installPluginUseCase(
     {
       workspaceId,
-      pluginId: body.pluginId ?? body.plugin_id,
-      approvedCapabilities: body.approvedCapabilities ?? body.approved_capabilities,
+      pluginId: field(body, "pluginId"),
+      approvedCapabilities: field(body, "approvedCapabilities"),
       settings: body.settings,
     },
     createPluginPorts(env),
@@ -211,10 +211,10 @@ async function createGitHubRepository(request: Request, env: Env, workspaceId: s
   const created = await createGitHubRepositoryUseCase(
     {
       workspaceId,
-      projectId: body.projectId ?? body.project_id,
+      projectId: field(body, "projectId"),
       owner: body.owner,
       name: body.name,
-      repositoryUrl: body.repositoryUrl ?? body.repository_url,
+      repositoryUrl: field(body, "repositoryUrl"),
     },
     createGitHubRepositoryUseCasePorts(env),
   );
@@ -233,7 +233,7 @@ async function createWebhookEndpoint(request: Request, env: Env, projectId: stri
       baseUrl: request.url,
       name: body.name,
       source: body.source,
-      defaultPriority: body.defaultPriority ?? body.default_priority,
+      defaultPriority: field(body, "defaultPriority"),
     },
     createWebhookEndpointUseCasePorts(env),
   );
@@ -252,8 +252,8 @@ async function createNotificationChannel(request: Request, env: Env, projectId: 
     {
       projectId,
       name: body.name,
-      channelType: body.channelType ?? body.channel_type,
-      targetUrl: body.targetUrl ?? body.target_url,
+      channelType: field(body, "channelType"),
+      targetUrl: field(body, "targetUrl"),
     },
     createNotificationUseCasePorts(env),
   );

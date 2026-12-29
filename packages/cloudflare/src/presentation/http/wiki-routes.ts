@@ -11,7 +11,7 @@ import type { AccessUser } from "../../infrastructure/cloudflare/identity/access
 import { createWikiPage, getWikiPage, updateWikiPage } from "../actions";
 import { presentWikiPage, presentWikiRevision, presentWikiRevisionSummaries, presentWikiTree } from "../wiki-presenter";
 import type { RouteHandlers } from "./api-route";
-import { readJsonObject, readOptionalJsonObject } from "./request-body";
+import { field, readJsonObject, readOptionalJsonObject } from "./request-body";
 import { json } from "./responses";
 
 /** Wiki pages, their tree and their revisions. */
@@ -45,7 +45,7 @@ async function moveWikiPage(env: Env, pageId: string, input: unknown) {
   const body = (input ?? {}) as { parentPageId?: string | null; beforePageId?: string | null };
   return presentWikiPage(
     await moveWikiPageUseCase(
-      { pageId, parentPageId: body.parentPageId ?? null, beforePageId: body.beforePageId ?? null },
+      { pageId, parentPageId: field(body, "parentPageId") ?? null, beforePageId: field(body, "beforePageId") ?? null },
       createWikiUseCasePorts(env),
     ),
   );
@@ -63,7 +63,7 @@ async function restoreWikiRevision(env: Env, user: AccessUser, pageId: string, r
   const body = (input ?? {}) as { expectedRevision?: number | null };
   return presentWikiPage(
     await restoreWikiRevisionUseCase(
-      { pageId, revisionId, authorUserId: user.id, expectedRevision: body.expectedRevision },
+      { pageId, revisionId, authorUserId: user.id, expectedRevision: field(body, "expectedRevision") },
       createWikiUseCasePorts(env),
     ),
   );

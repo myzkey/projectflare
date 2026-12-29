@@ -25,3 +25,25 @@ export async function readOptionalJsonObject<T = Record<string, unknown>>(reques
     return {};
   });
 }
+
+/**
+ * The fields a body may send in either spelling, camelCase or snake_case (docs/api-cli.md, "Field names"): read them
+ * with `field` and `hasField`, never as `body.x ?? body.x_y` by hand. A field is sent when the body has the key
+ * (`Object.hasOwn`), even as null; when both spellings are sent, the camelCase one is read. Every other field takes its
+ * camelCase name only, read as `body.x`.
+ */
+export function field<B extends object, K extends keyof B & string>(body: B, name: K): B[K] | undefined {
+  if (Object.hasOwn(body, name)) return body[name];
+  const snake = snakeCaseOf(name);
+  return Object.hasOwn(body, snake) ? ((body as Record<string, unknown>)[snake] as B[K]) : undefined;
+}
+
+/** Whether the body sends the field, in either spelling (see `field`). */
+export function hasField<B extends object>(body: B, name: keyof B & string): boolean {
+  return Object.hasOwn(body, name) || Object.hasOwn(body, snakeCaseOf(name));
+}
+
+/** dueOn → due_on. */
+function snakeCaseOf(name: string): string {
+  return name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+}
