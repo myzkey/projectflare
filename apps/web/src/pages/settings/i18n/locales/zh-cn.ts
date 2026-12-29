@@ -7,6 +7,7 @@ export default {
     members: "成员",
     invitations: "邀请中",
     system: "系统",
+    emoji: "自定义表情",
   },
   general: "组织信息",
   name: "组织名称",

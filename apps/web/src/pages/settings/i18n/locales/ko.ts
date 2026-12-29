@@ -7,6 +7,7 @@ export default {
     members: "멤버",
     invitations: "초대 중",
     system: "시스템",
+    emoji: "스탬프",
   },
   general: "조직 정보",
   name: "조직 이름",

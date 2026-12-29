@@ -7,6 +7,7 @@ export const settingsEn = {
     members: "Members",
     invitations: "Invitations",
     system: "System",
+    emoji: "Stamps",
   },
   general: "Organization",
   name: "Organization name",

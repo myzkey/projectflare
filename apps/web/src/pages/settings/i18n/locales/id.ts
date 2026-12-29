@@ -7,6 +7,7 @@ export default {
     members: "Anggota",
     invitations: "Undangan",
     system: "Sistem",
+    emoji: "Stempel",
   },
   general: "Organisasi",
   name: "Nama organisasi",

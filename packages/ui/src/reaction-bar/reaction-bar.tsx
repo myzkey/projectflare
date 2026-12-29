@@ -5,7 +5,10 @@ import { cn } from "../lib/cn";
 export type Reaction = {
   /** What the app calls it, e.g. "+1". */
   key: string;
+  /** The emoji, or for an image (`imageUrl`) its name, e.g. ":ship-it:". */
   emoji: string;
+  /** An organization's own emoji: shown as this image. */
+  imageUrl?: string;
   count: number;
   /** Whether the viewer gave it: shown pressed, and pressing takes it back. */
   mine: boolean;
@@ -13,7 +16,26 @@ export type Reaction = {
   label: string;
 };
 
-export type ReactionChoice = { key: string; emoji: string; label: string };
+export type ReactionChoice = { key: string; emoji: string; label: string; imageUrl?: string };
+
+/** An emoji that is an image (an organization's own), at the size of the text around it. */
+export function EmojiImage({ src, size = "md" }: { src: string; size?: "md" | "lg" }) {
+  return (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      className={cn("inline-block shrink-0 object-contain", size === "lg" ? "size-8" : "size-[1.25em]")}
+    />
+  );
+}
+
+/** A reaction's face: its image, or its emoji. */
+function Face({ emoji, imageUrl }: { emoji: string; imageUrl?: string }) {
+  return imageUrl ? <EmojiImage src={imageUrl} /> : <span aria-hidden>{emoji}</span>;
+}
 
 /** A search over more than the quick set, in the picker: what is typed, and what it found. */
 export type ReactionSearch = {
@@ -125,7 +147,7 @@ export function ReactionBar({ label, reactions, choices, addLabel, onToggle, bus
               )}
               onClick={() => onToggle?.(reaction.key, !reaction.mine)}
             >
-              <span aria-hidden>{reaction.emoji}</span>
+              <Face emoji={reaction.emoji} imageUrl={reaction.imageUrl} />
               <span aria-hidden>{reaction.count}</span>
             </button>
           ) : (
@@ -134,7 +156,7 @@ export function ReactionBar({ label, reactions, choices, addLabel, onToggle, bus
               title={reaction.label}
               className="inline-flex h-7 items-center gap-1 rounded-full border border-line bg-surface px-2 text-sm text-fg-muted tabular-nums"
             >
-              <span aria-hidden>{reaction.emoji}</span>
+              <Face emoji={reaction.emoji} imageUrl={reaction.imageUrl} />
               <span aria-hidden>{reaction.count}</span>
               <span className="sr-only">{`${reaction.label} (${reaction.count})`}</span>
             </span>
@@ -210,7 +232,7 @@ export function ReactionBar({ label, reactions, choices, addLabel, onToggle, bus
                           onToggle?.(choice.key, !given);
                         }}
                       >
-                        <span aria-hidden>{choice.emoji}</span>
+                        <Face emoji={choice.emoji} imageUrl={choice.imageUrl} />
                       </button>
                     );
                   })}

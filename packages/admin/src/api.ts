@@ -2,6 +2,7 @@ import type {
   AccessUser,
   AnnouncementList,
   ApiToken,
+  CustomEmoji,
   Attachment,
   AutomationRule,
   AutomationRun,
@@ -455,6 +456,14 @@ export const api = {
     const path = `/api/tasks/${taskId}/comments/${encodeURIComponent(commentId)}/reactions/${encodeURIComponent(content)}`;
     return give ? putJson<TaskComment>(path, {}) : deleteJson<TaskComment>(path);
   },
+  /** The organization's own emoji, by name. */
+  customEmojis: (workspaceId: string) => requestJson<CustomEmoji[]>(`/api/workspaces/${workspaceId}/custom-emojis`),
+  /** Adds one: `name` and `file` (PNG, GIF, WebP or JPEG, at most 256 KB). */
+  createCustomEmoji: (workspaceId: string, body: FormData) =>
+    postForm<CustomEmoji>(`/api/workspaces/${workspaceId}/custom-emojis`, body),
+  /** Its uploader or an admin; the reactions it was given go with it. */
+  deleteCustomEmoji: (workspaceId: string, emojiId: string) =>
+    deleteJson<CustomEmoji>(`/api/workspaces/${workspaceId}/custom-emojis/${encodeURIComponent(emojiId)}`),
   taskAttachments: (taskId: string) => requestJson<Attachment[]>(`/api/tasks/${taskId}/attachments`),
   uploadTaskAttachment: (taskId: string, body: FormData) =>
     postForm<Attachment>(`/api/tasks/${taskId}/attachments`, body),

@@ -4,6 +4,7 @@ export const settingsJa = {
     members: "メンバー",
     invitations: "招待中",
     system: "システム",
+    emoji: "スタンプ",
   },
   general: "組織の情報",
   name: "組織名",

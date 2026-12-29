@@ -228,6 +228,20 @@ export type TaskComment = {
 /** A reaction on a comment: how many gave it, and who, in the order they did. */
 export type CommentReaction = { content: string; count: number; users: { id: string; name: string | null }[] };
 
+/** An organization's own emoji (a stamp): given as a reaction by `reaction` (`custom:<id>`), shown by `image_url`. */
+export type CustomEmoji = {
+  id: string;
+  workspace_id: string;
+  name: string;
+  reaction: string;
+  image_url: string;
+  content_type: string;
+  byte_size: number;
+  created_by_user_id: string | null;
+  created_by_name: string | null;
+  created_at: string;
+};
+
 export type Attachment = {
   id: string;
   workspace_id: string;

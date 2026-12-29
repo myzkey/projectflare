@@ -7,6 +7,7 @@ export default {
     members: "Kideak",
     invitations: "Gonbidapenak",
     system: "Sistema",
+    emoji: "Zigiluak",
   },
   general: "Erakundea",
   name: "Erakundearen izena",
