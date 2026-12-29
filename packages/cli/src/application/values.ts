@@ -85,3 +85,19 @@ export function parseToken(input: string, source: string): string {
   }
   return token;
 }
+
+/** How a command line names a task: its key (`PRO-12`), its number in the command's project (`12`), or its id. */
+export type TaskArgument = { key: string } | { number: number } | { id: string };
+
+const taskKeyShape = /^[A-Za-z][A-Za-z0-9]*-[0-9]+$/;
+const taskNumberShape = /^[0-9]{1,9}$/;
+const taskIdShape = /^[A-Za-z0-9_-]{1,128}$/;
+
+/** What a task argument names; the server decides whether such a task exists (exit 6 when not). */
+export function parseTaskArgument(input: string, source: string): TaskArgument {
+  const value = input.trim();
+  if (taskKeyShape.test(value)) return { key: value.toUpperCase() };
+  if (taskNumberShape.test(value) && Number(value) > 0) return { number: Number(value) };
+  if (taskIdShape.test(value)) return { id: value };
+  throw new CliError("invalid_argument", `${source}: give the task's key (PRO-12), its number (12) or its id.`);
+}

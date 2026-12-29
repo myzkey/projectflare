@@ -525,6 +525,49 @@ prj_launch
 `name`, `key`, `slug`, and the rest of the project's fields, camelCase). Text from the server is printed with control
 characters replaced (`presentation/table.ts`), so a project name cannot move the cursor or fake lines.
 
+### `task list`
+
+The project's open tasks (`GET /api/cli/projects/:id/tasks` and its statuses), ordered by status, then number. The
+project is `--project`, `.projectflare.json` or the profile's; without one the command fails with exit 2
+(`missing_argument`) before contacting the server.
+
+| Option              | Lists                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------- |
+| (none)              | the tasks whose status is neither done nor archived                                            |
+| `--all`             | every task                                                                                     |
+| `--status <status>` | the tasks in that status, given by id or by name in any case (exit 2 if none or several match) |
+| `--assignee <user>` | the tasks assigned to `me`, to `none`, or to a user id                                         |
+
+```sh
+$ projectflare task list
+KEY    STATUS  PRIORITY  DUE         TITLE
+CNM-3  Todo    low       -           Write the release notes
+CNM-1  Doing   high      2027-01-15  Ship the CLI
+$ projectflare task list --assignee me --json | jq -r '.data[].taskKey'
+```
+
+`--json` gives `data` the tasks shown, in that order, as the server lists them (`id`, `taskKey`, `number`, `title`,
+`status` (the status id), `priority`, `assigneeUserId`, `dueOn`, ..., without descriptions). Columns are padded by
+what a terminal shows, two columns for a wide (CJK) character.
+
+### `task view`
+
+One task whole (`GET /api/cli/tasks/:id`), named by its key (`CNM-12`, any case, looked up in the token's
+organization through `GET /api/cli/workspaces/:id/tasks/:key`), by its number in the command's project (`12`), or by
+its id. A task the token cannot reach is `not_found` (exit 6), as one that does not exist.
+
+```sh
+$ projectflare task view cnm-1
+CNM-1  Ship the CLI
+
+Status:    Doing
+Priority:  high
+...
+```
+
+`--json` gives `data` the task as the server answers it, with `description`. The description is printed line by line
+with control characters replaced.
+
 ### Scripts and CI
 
 ```sh
@@ -584,12 +627,12 @@ Later commands (#224) follow `project list` (`presentation/project-commands.ts`)
 
 ## Tests
 
-| What                                                                                                             | Where                                                         | Runs                         |
-| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------- |
-| Conventions, profiles, the HTTP client, the built bin                                                            | `test/cli-{conventions,profiles,http-client,package}.test.ts` | `check` job (`pnpm test`)    |
-| The commands against the Worker (D1, PostgreSQL), read-only, expired, revoked and viewer tokens                  | `test/cli-commands.test.ts`                                   | `check` and `postgres` jobs  |
-| Pack, install the tarball offline into a fresh prefix, run, uninstall                                            | `pnpm test:cli:pack` (`scripts/cli/pack-smoke.ts`)            | `cli` job of static-analysis |
-| The built CLI against `wrangler dev` (login, status --check, project list, a scoped and a revoked token, logout) | `pnpm test:e2e:cli` (`scripts/e2e/cli.ts`)                    | `playwright` job of e2e      |
+| What                                                                                                                                 | Where                                                         | Runs                         |
+| ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- | ---------------------------- |
+| Conventions, profiles, the HTTP client, the built bin                                                                                | `test/cli-{conventions,profiles,http-client,package}.test.ts` | `check` job (`pnpm test`)    |
+| The commands against the Worker (D1, PostgreSQL), read-only, expired, revoked and viewer tokens                                      | `test/cli-commands.test.ts`                                   | `check` and `postgres` jobs  |
+| Pack, install the tarball offline into a fresh prefix, run, uninstall                                                                | `pnpm test:cli:pack` (`scripts/cli/pack-smoke.ts`)            | `cli` job of static-analysis |
+| The built CLI against `wrangler dev` (login, status --check, project list, task list and view, a scoped and a revoked token, logout) | `pnpm test:e2e:cli` (`scripts/e2e/cli.ts`)                    | `playwright` job of e2e      |
 
 `pnpm test:e2e:cli` starts its own Worker on port 8841 (`CLI_E2E_PORT`) with a fresh database in `.wrangler/e2e-8841`
 (never `pnpm dev`'s 8787 or `.wrangler/state`), creates the tokens through the REST API as the development user, runs

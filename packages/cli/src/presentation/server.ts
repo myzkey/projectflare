@@ -1,5 +1,6 @@
 import { resolveConnection } from "../application/connection.ts";
-import type { ApiClient } from "../application/ports.ts";
+import { CliError } from "../application/errors.ts";
+import type { ApiClient, Connection } from "../application/ports.ts";
 import type { CommandContext, OptionDefinition } from "./command.ts";
 
 /**
@@ -26,14 +27,37 @@ export function stringOption(context: CommandContext, name: string): string | un
   return typeof value === "string" ? value : undefined;
 }
 
+/** A command's API client and the connection it uses, resolved once for both. */
+export interface ServerSession {
+  api: ApiClient;
+  connection(): Promise<Connection>;
+}
+
 /**
- * The API client of this command: its connection (profile, origin, token, project) is resolved from `--profile`,
- * `--project` and the rules of docs/cli.md#precedence when the first request is sent, so a command fails with exit 3
- * or 4 before contacting the server when there is no usable profile or token.
+ * The API client of this command, and its connection: resolved from `--profile`, `--project` and the rules of
+ * docs/cli.md#precedence when first needed, so a command fails with exit 3 or 4 before contacting the server when
+ * there is no usable profile or token.
  */
-export function serverClient(context: CommandContext): ApiClient {
+export function serverSession(context: CommandContext): ServerSession {
   const { ports, signal } = context;
   const profile = stringOption(context, "profile");
   const project = stringOption(context, "project");
-  return context.api(() => resolveConnection(ports, { profile, project, signal }));
+  let resolved: Promise<Connection> | undefined;
+  const connection = () => (resolved ??= resolveConnection(ports, { profile, project, signal }));
+  return { api: context.api(connection), connection };
+}
+
+/** The API client of this command (see serverSession). */
+export function serverClient(context: CommandContext): ApiClient {
+  return serverSession(context).api;
+}
+
+/** The project of a command that works in one: `--project`, `.projectflare.json` or the profile's (exit 2 if none). */
+export async function sessionProject(session: ServerSession): Promise<string> {
+  const { projectId } = await session.connection();
+  if (projectId) return projectId;
+  throw new CliError(
+    "missing_argument",
+    "No project: pass --project <id> (see 'projectflare project list'), or run 'projectflare init --project <id>'.",
+  );
 }

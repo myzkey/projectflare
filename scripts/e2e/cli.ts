@@ -154,6 +154,15 @@ async function main() {
   const list = json(["project", "list"]);
   check(list.code === 0 && list.envelope.ok && Array.isArray(list.envelope.data), "project list --json");
 
+  step("task list and task view in a new project");
+  const task = await api<{ id: string; taskKey: string }>("POST", `/api/projects/${extra.id}/tasks`, {
+    title: "From the CLI e2e",
+  });
+  const tasks = cli(["task", "list", "--project", extra.id]);
+  check(tasks.code === 0 && tasks.stdout.includes(task.taskKey), `task list exited ${tasks.code}`);
+  const viewed = json(["task", "view", task.taskKey]);
+  check(viewed.code === 0 && viewed.envelope.data.id === task.id, `task view exited ${viewed.code}`);
+
   step("a token limited to one project lists only it");
   const scoped = await createToken({ accessLevel: "read", projectIds: [extra.id] });
   check(login(scoped.token, "--profile", "scoped").code === 0, "login --profile scoped");
