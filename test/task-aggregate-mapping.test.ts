@@ -136,7 +136,7 @@ describe.each(testDialects)("the task aggregate's mappers on %s", (dialect) => {
       author_user_id: "u1",
       created_at: "2026-06-01 09:30:00",
     });
-    const stored = { ...comment, createdAt: "2026-06-01 09:30:00", updatedAt: "2026-06-01 09:30:00" };
+    const stored = { ...comment, createdAt: "2026-06-01 09:30:00", updatedAt: "2026-06-01 09:30:00", reactions: [] };
     expect(await collaboration.findComment("c1")).toEqual({ ...stored, externalId: null });
     expect(await collaboration.listComments("t1", { limit: 10 })).toEqual([{ ...stored, externalId: null }]);
 

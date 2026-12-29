@@ -2,6 +2,7 @@ import { ApplicationError } from "../../domain/errors";
 import { listLimit, parseId } from "../../domain/values";
 import {
   parseCommentBody,
+  parseCommentReaction,
   type TaskComment,
   type TaskDependency,
   type TaskDependencyEdge,
@@ -159,6 +160,7 @@ export async function createTaskCommentUseCase(
     body,
     createdAt: now,
     updatedAt: now,
+    reactions: [],
   };
 
   await ports.collaboration.createComment(comment);
@@ -182,4 +184,22 @@ export async function updateTaskCommentUseCase(
   const updatedAt = ports.clock.now();
   await ports.collaboration.updateComment(comment.id, body, updatedAt);
   return { ...comment, body, updatedAt };
+}
+
+/**
+ * Gives (`react`) or takes back the user's reaction to a comment on the task, and answers the comment with its
+ * reactions as they are now. Giving one twice, or taking back one never given, changes nothing. Anyone who may
+ * comment may react (the route's rule); reactions notify no one.
+ */
+export async function reactToTaskCommentUseCase(
+  input: { taskId: string; commentId: string; userId: string; content?: unknown; react: boolean },
+  ports: TaskCollaborationUseCasePorts,
+): Promise<TaskComment> {
+  const content = parseCommentReaction(input.content);
+  const comment = await ports.collaboration.findComment(input.commentId);
+  if (!comment || comment.taskId !== input.taskId) throw new ApplicationError("comment_not_found", 404);
+  const reaction = { commentId: comment.id, userId: input.userId, content };
+  if (input.react) await ports.collaboration.addCommentReaction({ ...reaction, createdAt: ports.clock.now() });
+  else await ports.collaboration.removeCommentReaction(reaction);
+  return (await ports.collaboration.findComment(comment.id)) ?? comment;
 }

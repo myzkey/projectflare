@@ -33,6 +33,8 @@ function createPorts() {
       createComment: vi.fn(async () => undefined),
       findComment: vi.fn(async () => null),
       updateComment: vi.fn(async () => undefined),
+      addCommentReaction: vi.fn(async () => undefined),
+      removeCommentReaction: vi.fn(async () => undefined),
       findTaskNotificationTarget: vi.fn(async () => null),
     },
   };

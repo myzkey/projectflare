@@ -1,9 +1,10 @@
+import { summarizeCommentReactions, type TaskComment } from "@projectflare/core/domain/task-collaboration";
 import type {
   TaskCollaborationRepository,
   TaskCollaborationUseCasePorts,
 } from "@projectflare/core/ports/task-collaboration";
 import { sql as sqlQuery } from "kysely";
-import { codeUnitOrder, database } from "../database";
+import { codeUnitOrder, database, sqlIn, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 import {
@@ -23,6 +24,34 @@ export function createTaskCollaborationUseCasePorts(env: Env): TaskCollaboration
 
 export function createD1TaskCollaborationRepository(env: Env): TaskCollaborationRepository {
   const sql = () => database(env);
+  /** The comments with their reactions, read in one query for all of them, oldest reaction first. */
+  const withReactions = async (comments: TaskComment[]): Promise<TaskComment[]> => {
+    if (!comments.length) return comments;
+    const { db, dialect } = sql();
+    const rows = await db
+      .selectFrom("task_comment_reactions as r")
+      .leftJoin("users as u", "u.id", "r.user_id")
+      .select(["r.comment_id", "r.user_id", "r.content", "u.name as user_name"])
+      .where(
+        sqlIn(
+          dialect,
+          "r.comment_id",
+          comments.map((comment) => comment.id),
+        ),
+      )
+      .orderBy("r.created_at")
+      .orderBy(codeUnitOrder(dialect, "r.user_id"))
+      .execute();
+    const summaries = summarizeCommentReactions(
+      rows.map((row) => ({
+        commentId: row.comment_id,
+        userId: row.user_id,
+        userName: row.user_name,
+        content: row.content,
+      })),
+    );
+    return comments.map((comment) => ({ ...comment, reactions: summaries.get(comment.id) ?? [] }));
+  };
   const dependencies = () =>
     sql()
       .db.selectFrom("task_dependencies as d")
@@ -136,7 +165,7 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
         );
       }
       const rows = await query.orderBy("c.created_at", "desc").orderBy(id, "desc").limit(options.limit).execute();
-      return rows.map((row) => taskCommentFromRow(row));
+      return withReactions(rows.map((row) => taskCommentFromRow(row)));
     },
     createComment: async (comment) => {
       await sql().db.insertInto("task_comments").values(taskCommentToRow(comment)).execute();
@@ -149,7 +178,27 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
         .select("u.name as author_name")
         .where("c.id", "=", commentId)
         .executeTakeFirst();
-      return row ? taskCommentFromRow(row) : null;
+      return row ? ((await withReactions([taskCommentFromRow(row)]))[0] ?? null) : null;
+    },
+    addCommentReaction: async (reaction) => {
+      await sql()
+        .db.insertInto("task_comment_reactions")
+        .values({
+          comment_id: reaction.commentId,
+          user_id: reaction.userId,
+          content: reaction.content,
+          created_at: sqlTimestamp(reaction.createdAt),
+        })
+        .onConflict((oc) => oc.columns(["comment_id", "user_id", "content"]).doNothing())
+        .execute();
+    },
+    removeCommentReaction: async (reaction) => {
+      await sql()
+        .db.deleteFrom("task_comment_reactions")
+        .where("comment_id", "=", reaction.commentId)
+        .where("user_id", "=", reaction.userId)
+        .where("content", "=", reaction.content)
+        .execute();
     },
     updateComment: async (commentId, body, updatedAt) => {
       await sql()

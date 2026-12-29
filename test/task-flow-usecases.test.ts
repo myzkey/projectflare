@@ -201,6 +201,8 @@ describe("task flows", () => {
         createComment: async () => undefined,
         findComment: async () => null,
         updateComment: async () => undefined,
+        addCommentReaction: async () => undefined,
+        removeCommentReaction: async () => undefined,
         findTaskNotificationTarget: async () => ({ projectId: "prj", title: "Write docs" }),
       },
       notify: {

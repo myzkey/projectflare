@@ -1,4 +1,4 @@
-import type { TaskComment, TaskDependency, TaskDependencyEdge } from "../domain/task-collaboration";
+import type { CommentReaction, TaskComment, TaskDependency, TaskDependencyEdge } from "../domain/task-collaboration";
 import type { Cursor } from "./pagination";
 import type { Clock } from "./clock";
 
@@ -22,9 +22,20 @@ export type TaskCollaborationRepository = {
   createDependency(dependency: TaskDependency, guard?: { projectId: string; version: number }): Promise<boolean>;
   /** The project a task belongs to, or null when there is no such task. */
   findTaskProjectId(taskId: string): Promise<string | null>;
+  /** Newest first, each with its `reactions`. */
   listComments(taskId: string, options: { limit: number; before?: Cursor | null }): Promise<TaskComment[]>;
   createComment(comment: TaskComment): Promise<void>;
+  /** With its `reactions`. */
   findComment(commentId: string): Promise<TaskComment | null>;
+  /** Stores the user's reaction to the comment; nothing when they gave it already. */
+  addCommentReaction(reaction: {
+    commentId: string;
+    userId: string;
+    content: CommentReaction;
+    createdAt: string;
+  }): Promise<void>;
+  /** Removes the user's reaction from the comment; nothing when there is none. */
+  removeCommentReaction(reaction: { commentId: string; userId: string; content: CommentReaction }): Promise<void>;
   updateComment(commentId: string, body: string, updatedAt: string): Promise<void>;
   /** The task's project and title, for the project's notification of a new comment; null when there is no such task. */
   findTaskNotificationTarget(taskId: string): Promise<TaskNotificationTarget | null>;

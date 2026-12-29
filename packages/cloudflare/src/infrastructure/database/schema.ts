@@ -374,6 +374,13 @@ export type TaskCategoriesTable = {
   name_key: string | null;
 };
 
+export type TaskCommentReactionsTable = {
+  comment_id: string;
+  user_id: string;
+  content: string;
+  created_at: Generated<string>;
+};
+
 export type TaskCommentsTable = {
   id: string;
   task_id: string;
@@ -651,6 +658,7 @@ export type Database = {
   system_release_checks: SystemReleaseChecksTable;
   system_updates: SystemUpdatesTable;
   task_categories: TaskCategoriesTable;
+  task_comment_reactions: TaskCommentReactionsTable;
   task_comments: TaskCommentsTable;
   task_dependencies: TaskDependenciesTable;
   task_events: TaskEventsTable;
@@ -897,6 +905,7 @@ export const tableColumns = {
     "finished_at",
   ],
   task_categories: ["id", "project_id", "name", "color", "created_at", "updated_at", "name_key"],
+  task_comment_reactions: ["comment_id", "user_id", "content", "created_at"],
   task_comments: ["id", "task_id", "author_user_id", "body", "created_at", "updated_at", "external_id"],
   task_dependencies: ["task_id", "depends_on_task_id", "created_at"],
   task_events: [
@@ -1061,6 +1070,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0047_task_status_review.sql",
-  postgres: "0039_task_status_review.sql",
+  sqlite: "0048_task_comment_reactions.sql",
+  postgres: "0040_task_comment_reactions.sql",
 } as const;

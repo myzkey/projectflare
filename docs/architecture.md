@@ -516,6 +516,24 @@ apps/web/src/entities/inbox, widgets/mentions-panel, pages/inbox
   `GET /api/workspaces/:id/inbox/unread-count` → `{ count }`, `POST /api/workspaces/:id/inbox/read-all`,
   `PATCH /api/inbox/:id { read?: boolean }`. Read-only API tokens cannot change read state.
 
+## Comment Reactions
+
+```text
+packages/core/src/domain/task-collaboration.ts                       # commentReactions, parseCommentReaction, summarizeCommentReactions
+packages/core/src/application/usecases/manage-task-collaboration.ts  # reactToTaskCommentUseCase
+migrations/0048_task_comment_reactions.sql                           # (comment_id, user_id, content); PostgreSQL 0040
+```
+
+- A fixed set, as GitHub's: `+1` 👍, `-1` 👎, `laugh` 😄, `hooray` 🎉, `confused` 😕, `heart` ❤️, `rocket` 🚀, `eyes` 👀,
+  stored by name. Core checks the name (`invalid_reaction`); the table keeps only who reacted to which comment with
+  what, removed with the comment or the account.
+- `PUT /api/tasks/:taskId/comments/:commentId/reactions/:content` gives the caller's reaction and
+  `DELETE` (same path) takes it back; both answer the comment with its reactions. Giving one twice or taking back one
+  never given changes nothing. The rule is the comments' (`task.edit`): whoever may comment may react, so a viewer
+  may not. Reactions notify no one and are not recorded in the task's history.
+- Comments are read with `reactions: [{ content, count, users: [{ id, name }] }]` (REST, MCP and the timeline), in
+  the set's order, who reacted in the order they did. Backups keep them; a project export and GitHub sync do not.
+
 ## Refactoring Rule
 
 When adding or changing behavior:
