@@ -6,12 +6,13 @@ ProjectFlare follows a Clean Architecture style adapted for Cloudflare Workers.
 
 ```txt
 apps/
-  web/                             # Vite + React admin client
+  web/                             # Vite + React admin client (Feature-Sliced Design, below)
 packages/
-  admin/                           # shared admin API client, UI types, locale catalogs
+  admin/                           # the browser's API client and the types of its requests and answers
+  ui/                              # @projectflare/ui: every component, and the only place Tailwind is written
   cli/                             # the projectflare command-line client (Node.js), docs/cli.md
-  core/                            # domain, application use cases, ports
-  cloudflare/                      # Worker entrypoint, D1/R2/Queue adapters, HTTP presentation
+  core/                            # domain, application use cases, ports; the MCP protocol and tool schema (mcp-api)
+  cloudflare/                      # the Worker: entry points, presentation (HTTP, MCP, queue, cron), D1/PostgreSQL/R2/Queue adapters
   plugin-api/                      # definePlugin API and plugin author surface
   plugins/                         # first-party plugins
 ```
@@ -21,9 +22,14 @@ packages/
 ```txt
 apps/web -> /api/*
 apps/web -> packages/admin
+apps/web -> packages/ui
+apps/web -> packages/core/domain/*        # rules and limits only (below)
+packages/admin -> packages/core/domain/*  # types only: the unions and shapes its types share with core
 packages/cloudflare -> packages/core
 packages/cloudflare -> packages/plugin-api
 packages/cloudflare -> packages/plugins
+packages/plugins -> packages/plugin-api
+packages/plugin-api -> packages/core/domain/*
 packages/core/application -> packages/core/domain
 packages/core/application -> packages/core/ports
 packages/cloudflare/infrastructure -> packages/core/ports
@@ -38,6 +44,12 @@ ports or the application, that core names none of the transport's or the browser
 (part of `pnpm typecheck`) checks core with the standard library and the DOM's types only, so a Workers global (D1,
 R2, KV, queues, `ExecutionContext`) or a Node.js one does not compile there. `test/architecture.test.ts` checks that
 the browser's code (`apps/web`, `packages/admin`, `packages/ui`) takes only `@projectflare/core/domain/*` from core.
+What it takes is rules and limits, so that the screen and the server cannot disagree: the role checks
+(`hasProjectRole`, `isWorkspaceAdmin` in `entities/project/model/permissions.ts`), open and overdue tasks
+(`isOpenTask`, `isOverdue`), a status change's progress (`progressAfterStatusChange`), task keys and project keys,
+the CSV import's values, recurrences' next dates, and every field's maximum length (`taskTextLimits`,
+`projectNameMaxLength`, ...). `packages/admin/src/types.ts` takes core's closed unions and a few shared types (`ProjectRole`,
+`TaskPriority`, `AutomationCondition`, ...); the other object shapes there are the JSON the API answers and are kept by hand.
 
 Presentation code (`packages/cloudflare/src/presentation`) parses the transport and calls use cases; it runs no SQL.
 It takes a use case's ports from the composition root (`packages/cloudflare/src/infrastructure/adapters.ts`), and
@@ -78,186 +90,87 @@ ProjectFlare borrows EmDash's strongest architectural ideas for its project-mana
 - future third-party execution can swap the host runtime for Cloudflare Dynamic Worker isolation
 - agent/MCP tools are described in core with explicit required capabilities
 
-## Extracted Slices
-
-Generic Webhook intake:
+## The Worker
 
 ```txt
-packages/cloudflare/src/presentation/http/webhook-intake.ts
-  -> packages/core/src/application/usecases/handle-generic-webhook.ts
-    -> packages/core/src/domain/task.ts
-    -> packages/core/src/domain/webhook.ts
-    -> packages/core/src/ports/generic-webhook.ts
+packages/cloudflare/src/index.ts                       # the Worker's module: exports presentation/http/worker.ts
+packages/cloudflare/src/presentation/http/
+  worker.ts                  # fetch, queue and scheduled; the order of the checks; apiHandlers
+  access-control.ts          # the route table: every /api route and its operation, deny-by-default
+  <area>-routes.ts           # one area's handlers (projectRoutes, taskRoutes, ...), merged into apiHandlers
+  cli-routes.ts              # /api/cli/: the routes a token may call (cliRoutes)
+  token-auth.ts              # the one bearer-token reader and authenticator, for /api/cli/ and /mcp
+  route-audit.ts             # the audited writes (auditedWrites) and the one recorder, for REST, /api/cli/ and MCP
+  request-body.ts, request-guards.ts, request-limits.ts, paging.ts, responses.ts   # the transport's checks
+  webhook-intake.ts          # GitHub and generic webhooks, answered before sign-in
+  backup-routes.ts, health.ts, diagnostics.ts, instance-routes.ts
+  queue-consumer.ts          # the queue's messages
+  scheduled-work.ts          # the hourly cron's steps
+packages/cloudflare/src/presentation/mcp/              # /mcp: the JSON-RPC route and the tool executor
+packages/cloudflare/src/presentation/jobs/             # the task flows' ports, the automation and recurrence runners
+packages/cloudflare/src/presentation/actions.ts        # what REST shares with MCP and the background jobs
+packages/cloudflare/src/presentation/*-presenter.ts    # an entity -> the JSON clients read
+packages/cloudflare/src/infrastructure/adapters.ts     # the composition root: every use case's ports, SQL or demo
 ```
 
-The Worker adapter builds the port implementation using Cloudflare D1, Queues, and notification delivery. The use case owns the business flow:
+- `worker.ts` holds the entry points and the order a request is checked in (docs/security.md, "Order of the
+  Checks"), never a route's handler: a new route is a key in `access-control.ts` and a handler in its area's
+  `*-routes.ts`. `test/access-control.test.ts` checks that no route is handled by two modules and that every route
+  has exactly one handler; the compiler checks that none is missing (`satisfies Record<ApiRoute, RouteHandler>`).
+- MCP and the background jobs import no HTTP route module (`worker.ts`, `*-routes.ts`): what they share with REST is
+  in `actions.ts`, in `presentation/jobs/` or in core (`test/backend-imports.test.ts`).
 
-- resolve the endpoint (the legacy project URL only when `GENERIC_WEBHOOK_PROJECT_URLS=true`)
-- verify the token before the body is parsed
-- apply mapping
-- create task
-- record webhook event
-- enqueue or create notification
+## Backend Slices
 
-Task management:
+Every aggregate takes the same path:
 
 ```txt
-packages/cloudflare/src/presentation/http/task-routes.ts, project-routes.ts (statuses)
-  -> packages/cloudflare/src/presentation/task-presenter.ts   (Task, its statuses -> the JSON clients read)
-  -> packages/core/src/application/usecases/manage-tasks.ts
-    -> packages/core/src/domain/task.ts                       (the Task entity)
-    -> packages/core/src/ports/tasks.ts
-      <- packages/cloudflare/src/infrastructure/database/repositories/task-repository.ts
-        -> .../repositories/task-mapper.ts                      (rows <-> Task, D1 and PostgreSQL)
-        -> .../repositories/task-status-mapper.ts               (rows <-> TaskStatusDefinition)
-        -> .../repositories/task-event-mapper.ts                (rows <-> TaskEvent, StatusChange, MetricsTask)
+packages/cloudflare/src/presentation/http/<area>-routes.ts, presentation/actions.ts, presentation/mcp/mcp-executor.ts
+  -> packages/cloudflare/src/presentation/<aggregate>-presenter.ts   (entity -> the JSON clients read)
+  -> packages/core/src/application/usecases/*.ts                    (the flow, limits, who may see what)
+    -> packages/core/src/domain/*.ts                                 (entities, value objects, pure rules)
+    -> packages/core/src/ports/*.ts
+      <- packages/cloudflare/src/infrastructure/database/repositories/*-repository.ts   (one Kysely implementation, D1 and PostgreSQL)
+        -> .../repositories/*-mapper.ts                              (rows <-> entities)
+      <- packages/cloudflare/src/infrastructure/demo/                (the demo's adapters, the same ports)
 ```
 
-- The `Task` entity is the domain's: camelCase fields, real booleans for its status's flags, dates as
-  `CalendarDate`. The task ports speak it; the repository's mapper (`task-mapper.ts`) turns rows into tasks and tasks
-  into columns (tags as JSON text, flags as 0/1), and the presenter (`presentation/task-presenter.ts`) gives the JSON
-  REST, MCP and automation webhooks have always sent (snake_case keys, flags as 0/1; REST's `json()` then camelCases
-  every key, as for every answer). History events, automation conditions and notification templates keep their
-  stored field names (`due_on`, `assignee_user_id`, ...): `taskFieldKeys` maps them to the entity's properties.
-  `test/backend-imports.test.ts` checks that no type in core's domain or ports names a field after a column.
-- The rest of the aggregate follows the same pattern. A project's statuses (`TaskStatusDefinition`: `isDone` and
-  `isArchived` as booleans; `NewTaskStatus`, `TaskStatusFlags`, `TaskStatusUpdatePatch`, the metrics' `MetricsStatus`)
-  are mapped by `task-status-mapper.ts` (flags as 0/1 columns) and shown by `presentTaskStatus` in
-  `task-presenter.ts` (`GET/POST/PATCH /api/projects/:projectId/statuses` and MCP `projectflare.projects.get` send
-  `is_done` / `is_archived` as 0/1, as before). A task's comments and dependencies (`TaskComment`, `TaskDependency`)
-  are mapped by `task-collaboration-mapper.ts` and shown by `presentation/task-collaboration-presenter.ts` (comments,
-  dependencies and the timeline's comments, for REST and MCP). The overdue scan's `OverdueTask` is mapped by
-  `overdue-task-mapper.ts`, and the inbox's `InboxTaskContext` is read with the domain's names. The demo's sample
-  comments and dependencies are entities too.
-- A task's recorded changes (`TaskEvent`: `oldValue`, `newValue`, `operationId`, ...; `field` keeps its stored history
-  name) and the read models built from them (`StatusChange`, `MetricsTask`, `ReportTask` / `ProjectReport`) are camelCase
-  too. `task-event-mapper.ts` is the only place that knows `task_events`' columns (the values as JSON text) and reads
-  the read models; `infrastructure/task-event-json.ts` is the only place that knows the JSON an event travels in with
-  a change's follow-up work (the outbox's payload, an automation's queue message, and the message a run keeps to be
-  sent again), which keeps its snake_case names so that rows and messages written before and after a deploy read the
-  same. `presentation/task-history-presenter.ts` shows the history (`GET /api/tasks/:taskId/history`, the timeline's
-  changes) and the report (`GET /api/projects/:projectId/report`) as before. The inbox's notifications
-  (`InboxNotification`) are mapped by `inbox-mapper.ts` and shown by `presentation/inbox-presenter.ts`.
-- The inbox's mention candidates (`MentionCandidate`: `userId`, `name`, `email`) are camelCase too (see the
-  organization aggregate below).
+| Aggregate                                         | Presenter                                                                          | Mappers                                                                   |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Tasks and a project's statuses                    | `task-presenter.ts`                                                                | `task-mapper.ts`, `task-status-mapper.ts`, `overdue-task-mapper.ts`       |
+| Comments and dependencies                         | `task-collaboration-presenter.ts`                                                  | `task-collaboration-mapper.ts`                                            |
+| History, timeline, report                         | `task-history-presenter.ts`                                                        | `task-event-mapper.ts`                                                    |
+| Projects, milestones, categories, project members | `project-presenter.ts`                                                             | `project-mapper.ts`, `milestone-mapper.ts`, `task-category-mapper.ts`     |
+| Organizations, members, invitations               | `workspace-presenter.ts`                                                           | `workspace-mapper.ts`, `invitation-mapper.ts`                             |
+| Wiki pages, revisions; attachments                | `wiki-presenter.ts`, `attachment-presenter.ts`                                     | `wiki-mapper.ts`, `attachment-mapper.ts`                                  |
+| Inbox                                             | `inbox-presenter.ts`                                                               | `inbox-mapper.ts`                                                         |
+| Automations and their runs                        | `automation-presenter.ts`                                                          | `automation-mapper.ts`                                                    |
+| Webhook endpoints and events; notifications       | `webhook-presenter.ts`, `notification-presenter.ts`                                | `webhook-mapper.ts`, `notification-mapper.ts`                             |
+| API tokens; the audit log                         | `api-token-presenter.ts`, `audit-log-presenter.ts`                                 | `api-token-mapper.ts`, `audit-log-mapper.ts`                              |
+| Saved views, task templates, recurrences          | `saved-view-presenter.ts`, `task-template-presenter.ts`, `recurrence-presenter.ts` | `saved-view-mapper.ts`, `task-template-mapper.ts`, `recurrence-mapper.ts` |
+| GitHub repositories; plugins                      | `github-repository-presenter.ts`, `plugin-presenter.ts`                            | `github-repository-mapper.ts`, `plugin-mapper.ts`                         |
 
-Projects, their milestones, categories and members:
-
-```txt
-packages/cloudflare/src/presentation/http/project-routes.ts, member-routes.ts, presentation/actions.ts (REST and MCP)
-  -> packages/cloudflare/src/presentation/project-presenter.ts   (Project, Milestone, TaskCategory, ProjectMember -> JSON)
-  -> packages/core/src/application/usecases/manage-projects.ts, manage-milestones.ts, manage-task-categories.ts,
-     manage-members.ts
-    -> packages/core/src/domain/project.ts, milestone.ts, task-category.ts   (the entities)
-    -> packages/core/src/ports/projects.ts, milestones.ts, task-categories.ts, members.ts
-      <- .../repositories/project-repository.ts, milestone-repository.ts, task-category-repository.ts,
-         member-repository.ts
-        -> .../repositories/project-mapper.ts         (rows <-> Project; the member list's rows -> ProjectMembership)
-        -> .../repositories/milestone-mapper.ts       (rows <-> Milestone)
-        -> .../repositories/task-category-mapper.ts   (rows <-> TaskCategory)
-```
-
-- The project aggregate follows the task's pattern. `Project` is camelCase, with its dates as `CalendarDate` and its
-  repository link as an `HttpUrl`; what a read adds (its organization's name, `lastTaskNumber`, `taskTreeVersion`)
-  is left out of a project made and not yet read back. `Milestone` (`dueOn` as a `CalendarDate`) and `TaskCategory`
-  carry their task counts only as the list reads them. The update patches (`ProjectUpdatePatch`,
-  `MilestoneUpdatePatch`, `TaskCategoryUpdatePatch`) and the project's member list (`ProjectMembership` as read,
-  `ProjectMember` as `projectMembersOf` gives it) are camelCase too; the visible-project rule (`visibleProjects`,
-  `tokenProjectAccessError`) reads a project's `workspaceId`.
-- The mappers are the only places that know these columns, for D1 and PostgreSQL alike (counts and counters
-  PostgreSQL may give as text are read as numbers). `presentation/project-presenter.ts` gives the JSON clients have
-  always read: REST projects (with `my_role`), milestones, categories and project members, and MCP's
-  `projectflare.projects.list` / `projectflare.projects.get` with their snake_case keys. The demo's sample project is
-  an entity. The project export still sends the tables' rows as they are (its file format).
-
-Wiki pages, their revisions and attachments:
-
-```txt
-packages/cloudflare/src/presentation/http/wiki-routes.ts, attachment-routes.ts, presentation/actions.ts, mcp/mcp-executor.ts (REST and MCP)
-  -> packages/cloudflare/src/presentation/wiki-presenter.ts         (WikiPage, its summary, search results, revisions -> JSON)
-  -> packages/cloudflare/src/presentation/attachment-presenter.ts   (PublicAttachment -> JSON)
-  -> packages/core/src/application/usecases/manage-wiki.ts, manage-attachments.ts
-    -> packages/core/src/domain/wiki.ts, attachment.ts   (the entities)
-    -> packages/core/src/ports/wiki.ts, attachments.ts
-      <- .../repositories/wiki-repository.ts, attachment-repository.ts
-        -> .../repositories/wiki-mapper.ts         (rows <-> WikiPage, its summary and place, search results, WikiRevision)
-        -> .../repositories/attachment-mapper.ts   (rows <-> Attachment; a task's or page's organization and project)
-```
-
-- The wiki follows the same pattern. `WikiPage` is camelCase with its slug as a `WikiSlug` (one older rules made is
-  read back as stored); `WikiPageSummary` (no body), `WikiPagePlace` (id, parent, place) and `WikiSearchResult` (with
-  its excerpt) are cut from it. `WikiRevision` / `WikiRevisionSummary` carry `pageId`, `revisionNumber` and the
-  author's name as read; the update patch (`WikiPageUpdatePatch`) and the places `arrangePages` writes are camelCase
-  too. `Attachment` names its owner `ownerType` / `ownerId` (the columns' `attachable_type` / `attachable_id`), and
-  `AttachmentOwner` gives `workspaceId` / `projectId`.
-- `wiki-mapper.ts` and `attachment-mapper.ts` are the only places that know these columns, for D1 and PostgreSQL
-  alike; the revision a write records is numbered by the page's write (1, or the revision it started from + 1).
-  `presentation/wiki-presenter.ts` gives the JSON clients have always read: REST's pages (one with its body, lists without),
-  revisions (the list without bodies, one revision with its body) and MCP's `projectflare.wiki.*` with their
-  snake_case keys; `presentation/attachment-presenter.ts` gives the attachments REST lists and returns from an upload
-  (with `url` and `markdown`). The demo's sample page, revision and in-memory attachments are entities. The project
-  export and backups still send the tables' rows as they are.
-
-Organizations, their members and invitations:
-
-```txt
-packages/cloudflare/src/presentation/http/project-routes.ts, member-routes.ts (REST)
-  -> packages/cloudflare/src/presentation/workspace-presenter.ts (Workspace, WorkspaceMember, MemberProfile, Invitation -> JSON)
-  -> packages/core/src/application/usecases/manage-projects.ts, manage-members.ts
-    -> packages/core/src/domain/project.ts (Workspace), access.ts (isInvitationOpen), inbox.ts (MentionCandidate)
-    -> packages/core/src/ports/projects.ts (UserWorkspace), members.ts, users.ts
-      <- .../repositories/project-repository.ts, member-repository.ts, inbox-repository.ts
-        -> .../repositories/workspace-mapper.ts    (rows <-> Workspace; members, the user's roles, a member's projects)
-        -> .../repositories/invitation-mapper.ts   (rows <-> Invitation; the token's hash is a column, never a field)
-```
-
-- The organization aggregate follows the project's pattern. `Workspace` is camelCase; its onboarding fields
-  (`onboardedAt`, `checklistDismissedAt`) are what a read adds, so an organization made and not yet read back leaves
-  them out, and `UserWorkspace` adds the user's `myRole`. `WorkspaceMember`, the user's roles (`UserWorkspaceRole`,
-  `UserProjectRole`), a person found by email (`KnownUser`), a member's projects (`MemberProject` as read,
-  `MemberProfileProject` with `viaWorkspace` as `getWorkspaceMemberUseCase` gives it) and `Invitation` (its email an
-  `Email`; the organization's, project's and inviter's names only when read with it) are camelCase too, and
-  `isInvitationOpen` reads `acceptedAt`, `revokedAt` and `expiresAt`. `UserProfile` (`id`, `email`, `name`) already
-  had the domain's names.
-- The mappers are the only places that know these columns, for D1 and PostgreSQL alike (a member's open-task count
-  PostgreSQL may give as text is read as a number). `presentation/workspace-presenter.ts` gives the JSON clients have
-  always read: organizations (with `my_role` when listed, and the onboarding fields when read), members, a member's
-  profile, invitations and what inviting answers, and the invitation page's preview and acceptance; `GET /api/me`
-  lists the user's organizations as `{ id, role }` as before. The demo's sample organization is an entity.
-
-The rest of core (automations, webhooks and notifications, API tokens, saved views, task templates, recurrences,
-GitHub repositories, plugins and the audit log's page):
-
-```txt
-packages/cloudflare/src/presentation/http/*.ts (REST)
-  -> packages/cloudflare/src/presentation/<aggregate>-presenter.ts   (entity -> today's JSON)
-  -> packages/core/src/application/usecases/*.ts
-    -> packages/core/src/domain/automation.ts, webhook.ts, notification.ts, api-token.ts, saved-view.ts,
-       task-template.ts, recurrence.ts, github.ts, plugin.ts   (the entities)
-    -> packages/core/src/ports/*.ts   (AutomationRunSummary, WebhookEndpointRecord, TaskRecurrenceOrigin, AuditLogRecord, ...)
-      <- .../repositories/*-repository.ts
-        -> .../repositories/automation-mapper.ts, webhook-mapper.ts, notification-mapper.ts, api-token-mapper.ts,
-           saved-view-mapper.ts, task-template-mapper.ts, recurrence-mapper.ts, github-repository-mapper.ts,
-           plugin-mapper.ts, audit-log-mapper.ts   (rows <-> entities)
-```
-
-- They follow the same pattern: camelCase entities with real booleans (`AutomationRule.enabled` / `cascade`,
-  `WebhookEndpoint.enabled`, `NotificationChannel.enabled`, `Recurrence.startOnOccurrence` / `skipIfOpen`,
-  `InstalledPlugin.enabled`) and numbers read as numbers on PostgreSQL too. JSON that core only stores and hands on
-  stays the text it was saved as (`WebhookEndpoint.mappingJson`, `WebhookEvent.payloadJson`,
-  `InstalledPlugin.capabilitiesJson` / `settingsJson`, `AuditLogRecord.metadataJson`); a rule's trigger, conditions
-  and actions, a view's state, a template's tags, a recurrence's rule and a token's projects are parsed by the mapper
-  and saved in the same JSON format as before.
-- The mappers are the only places that know these columns, for D1 and PostgreSQL alike. The presenters give the JSON
-  clients have always read, snake_case before `json()` camelCases it: `enabled` stays 0 or 1 where it always was
-  (webhook endpoints, notification channels, plugins) and `true` / `false` where it was (automation rules). Webhook,
-  queue and outbox bodies, MCP answers and the persisted rule JSON keep their shape; GitHub's webhook payload keeps
-  GitHub's names. The demo's webhook endpoints, GitHub repositories and plugins are entities. The project export and
-  backups still send the tables' rows as they are. `test/remaining-entities-rest.test.ts` pins the REST answers
-  (file snapshots in `test/__snapshots__/remaining-entities-rest/`).
-- `test/backend-imports.test.ts` checks every type in `packages/core/src/domain` and `ports` for snake_case fields
-  against an explicit list of what is still named after columns or another format: GitHub's webhook payload (GitHub's
-  names) and system updates and deployments (not converted yet). It also checks that no flag there is a number.
+- **Entities are the domain's.** camelCase fields, real booleans (`isDone`, `enabled`, ...), dates as `CalendarDate`,
+  URLs as `HttpUrl`, slugs as `WikiSlug`; what only a read adds (an organization's name, counts, `myRole`) is
+  optional, left out of an entity made and not yet read back. The update patches and read models (`StatusChange`,
+  `MetricsTask`, `ProjectReport`, ...) are camelCase too. History events, automation conditions and notification
+  templates keep their stored field names (`due_on`, `assignee_user_id`, ...): `taskFieldKeys` maps them to the
+  entity's properties. `test/backend-imports.test.ts` checks every type in `packages/core/src/domain` and `ports`
+  for snake_case fields against an explicit list of what is still named after columns or another format (GitHub's
+  webhook payload, system updates and deployments), and that no flag there is a number.
+- **The mappers are the only places that know the columns**, for D1 and PostgreSQL alike (flags as 0/1, tags and
+  other lists as JSON text, counts PostgreSQL may give as text read as numbers). JSON that core only stores and hands
+  on stays the text it was saved as (`WebhookEndpoint.mappingJson`, `WebhookEvent.payloadJson`,
+  `InstalledPlugin.capabilitiesJson` / `settingsJson`, `AuditLogRecord.metadataJson`). `task-event-mapper.ts` is the
+  only place that knows `task_events`' columns; `infrastructure/task-event-json.ts` the only one that knows the JSON
+  an event travels in with its follow-up work (the outbox's payload, an automation's queue message, the message a run
+  keeps), which keeps snake_case names so that rows and messages written before and after a deploy read the same.
+- **The presenters give the JSON clients read**: snake_case keys and the flags as they always were (`enabled` 0 or 1
+  for webhook endpoints, notification channels and plugins, `true` / `false` for automation rules; `is_done` /
+  `is_archived` 0 or 1), then REST's `json()` camelCases every key. MCP answers, webhook, queue and outbox bodies and
+  the persisted rule JSON keep their shape; GitHub's webhook payload keeps GitHub's names. The project export and
+  backups send the tables' rows as they are (their file format). `test/remaining-entities-rest.test.ts` pins the
+  REST answers (file snapshots in `test/__snapshots__/remaining-entities-rest/`).
 
 Task flows (creating, changing and commenting on tasks, and running automations):
 
@@ -265,7 +178,7 @@ Task flows (creating, changing and commenting on tasks, and running automations)
 packages/cloudflare/src/presentation/http/task-routes.ts      (REST)
 packages/cloudflare/src/presentation/http/webhook-intake.ts   (webhooks; GitHub events from the queue too)
 packages/cloudflare/src/presentation/mcp/mcp-executor.ts     (MCP)
-  -> packages/cloudflare/src/presentation/actions.ts         (reads camelCase / snake_case bodies)
+  -> packages/cloudflare/src/presentation/actions.ts         (reads a body's fields, camelCase or snake_case, with `field`)
     -> packages/core/src/application/usecases/task-flow.ts   (save with history, then ask for the follow-ups)
 packages/core/src/application/usecases/task-follow-ups.ts    (notification, inbox, plugin hook, automations)
   -> packages/core/src/application/usecases/run-automations.ts
@@ -315,48 +228,16 @@ Lists and searches read what they show:
 - The board, Gantt chart and roadmap still load every task of a project: they need all of them, and saved views
   filter on the page.
 
-Task collaboration:
+Attachment use cases validate image and lightweight video uploads and keep ownership rules in core. The database stores metadata and R2 stores object content.
 
-```txt
-packages/cloudflare/src/presentation/http/task-routes.ts
-  -> packages/core/src/application/usecases/manage-task-collaboration.ts
-    -> packages/core/src/domain/task-collaboration.ts
-    -> packages/core/src/ports/task-collaboration.ts
-      <- packages/cloudflare/src/infrastructure/database/repositories/task-collaboration-repository.ts
-```
+Generic webhooks (`presentation/http/webhook-intake.ts` -> `handle-generic-webhook.ts` -> `ports/generic-webhook.ts`): the use case owns the flow:
 
-Project management:
-
-```txt
-packages/cloudflare/src/presentation/http/project-routes.ts
-  -> packages/core/src/application/usecases/manage-projects.ts
-    -> packages/core/src/domain/project.ts
-    -> packages/core/src/ports/projects.ts
-      <- packages/cloudflare/src/infrastructure/database/repositories/project-repository.ts
-```
-
-Wiki management:
-
-```txt
-packages/cloudflare/src/presentation/http/wiki-routes.ts
-  -> packages/core/src/application/usecases/manage-wiki.ts
-    -> packages/core/src/domain/wiki.ts
-    -> packages/core/src/ports/wiki.ts
-      <- packages/cloudflare/src/infrastructure/database/repositories/wiki-repository.ts
-```
-
-Attachments:
-
-```txt
-packages/cloudflare/src/presentation/http/attachment-routes.ts
-  -> packages/core/src/application/usecases/manage-attachments.ts
-    -> packages/core/src/domain/attachment.ts
-    -> packages/core/src/ports/attachments.ts
-      <- packages/cloudflare/src/infrastructure/database/repositories/attachment-repository.ts
-      <- Cloudflare R2 FILES binding
-```
-
-Attachment use cases validate image and lightweight video uploads and keep ownership rules in core. D1 stores metadata and R2 stores object content.
+- resolve the endpoint (the legacy project URL only when `GENERIC_WEBHOOK_PROJECT_URLS=true`)
+- verify the token before the body is parsed
+- apply mapping
+- create task
+- record webhook event
+- enqueue or create notification
 
 Webhook event lifecycle (GitHub deliveries and generic webhook events):
 
@@ -412,37 +293,6 @@ packages/cloudflare/src/presentation/http/webhook-intake.ts, queue-consumer.ts
 - Changes go through the app's task update (`updateTask`, source `webhook`), so they are in the task's history,
   set or clear the completion time and run automations.
 
-GitHub repository management:
-
-```txt
-packages/cloudflare/src/presentation/http/integration-routes.ts
-  -> packages/core/src/application/usecases/manage-github-repositories.ts
-    -> packages/core/src/domain/github.ts
-    -> packages/core/src/ports/github-repositories.ts
-      <- packages/cloudflare/src/infrastructure/database/repositories/github-repository.ts
-```
-
-Webhook endpoint management:
-
-```txt
-packages/cloudflare/src/presentation/http/integration-routes.ts
-  -> packages/core/src/application/usecases/manage-webhook-endpoints.ts
-    -> packages/core/src/domain/webhook.ts
-    -> packages/core/src/ports/webhook-endpoints.ts
-      <- packages/cloudflare/src/infrastructure/database/repositories/webhook-endpoint-repository.ts
-```
-
-Notifications:
-
-```txt
-packages/cloudflare/src/presentation/http/integration-routes.ts
-  -> packages/core/src/application/usecases/manage-notifications.ts
-    -> packages/core/src/domain/notification.ts
-    -> packages/core/src/ports/notifications.ts
-      <- packages/cloudflare/src/infrastructure/database/repositories/notification-repository.ts
-      <- packages/cloudflare/src/infrastructure/cloudflare/notifications/delivery.ts
-```
-
 Slack, generic webhook, and Lark-compatible outbound delivery are provider-shaped infrastructure concerns. Core use cases create app notifications and request delivery through ports, without knowing about `fetch` or Slack block payloads.
 
 Cloudflare Access user bootstrap and local demo data also live outside the Worker handler:
@@ -465,7 +315,9 @@ packages/cloudflare/src/infrastructure/cloudflare/plugins/builtin.ts
 MCP / agent schema:
 
 ```txt
-packages/core/src/mcp-api/schema.ts
+packages/core/src/mcp-api/schema.ts     # the tool descriptors: names, input schemas, required access
+packages/core/src/mcp-api/protocol.ts   # JSON-RPC over Streamable HTTP, stateless
+  <- packages/cloudflare/src/presentation/mcp/mcp-route.ts, mcp-executor.ts
 ```
 
 The MCP descriptors intentionally live in core because they are a product contract, not an implementation detail of the Cloudflare Worker.
@@ -474,13 +326,13 @@ React admin UI, laid out with [Feature-Sliced Design](https://feature-sliced.des
 
 ```txt
 apps/web/src/app/        # providers (TanStack Query, i18next, nuqs) and the router
-apps/web/src/pages/      # one slice per page: projects, overview, tasks (list + board), task, plan, wiki, integrations, plugins
-apps/web/src/widgets/    # composed blocks: app-layout, task-list, task-board, task-detail, activity-feed, gantt-chart
-apps/web/src/features/   # user actions: change-task-status, edit-task, add-comment, link-tasks, edit-wiki-page, ...
-apps/web/src/entities/   # business data: task, project, comment, attachment, notification, wiki-page, dependency, integration, plugin
+apps/web/src/pages/      # one slice per page, e.g. projects, overview, tasks (list + board), task, plan, wiki, integrations, plugins
+apps/web/src/widgets/    # composed blocks, e.g. app-layout, task-list, task-board, task-detail, activity-feed, gantt-chart
+apps/web/src/features/   # user actions, e.g. change-task-status, edit-task, add-comment, link-tasks, edit-wiki-page, ...
+apps/web/src/entities/   # business data, e.g. task, project, comment, attachment, notification, wiki-page, dependency, integration, plugin
 apps/web/src/shared/     # api (client + query client), i18n (typed adapter), routing, lib (dates, toast, pwa)
 packages/ui/src/<component>/  # The only place Tailwind is written: layout, typography, controls, shell, editor
-packages/admin/src/*          # API client and DTO types
+packages/admin/src/*          # API client and the types of its requests and answers
 ```
 
 - A layer imports only from the layers below it (`app → pages → widgets → features → entities → shared`), and another slice only through its `index.ts`. Entities that need each other use `entities/<slice>/@x/<consumer>.ts`. `test/architecture.test.ts` checks these rules.
@@ -525,9 +377,9 @@ Screen state lives in the URL so pages can be reloaded, shared and navigated wit
 
 Comments and notifications load in pages from newest to oldest. The client asks for one more item than it shows to know whether "Load more" is needed, and continues with `?before=<created_at>&beforeId=<id>` (a keyset cursor, so new items do not shift the pages).
 
-API responses are camelCase at the HTTP boundary. The admin client adapts them back into the current UI model (`snakeCaseKeys` in `packages/admin/src/api.ts`, plain loops and a bounded cache like the server's: about 7 ms instead of 45 ms for 10,000 tasks) while the D1 adapters keep snake_case close to SQL. Its requests are typed camelCase bodies (`TaskBody` and the others in `packages/admin/src/types.ts`). `json()` (`presentation/http/responses.ts`) renames keys with plain loops and a bounded cache of converted names, and sends compact JSON without indentation (`rawJson()` for backups and MCP's own responses are unchanged).
+API responses are camelCase at the HTTP boundary. The admin client adapts them back into the current UI model (`snakeCaseKeys` in `packages/admin/src/api.ts`, plain loops and a bounded cache like the server's: about 7 ms instead of 45 ms for 10,000 tasks) while the presenters give the snake_case JSON clients have always read (see Backend Slices). Its requests are typed camelCase bodies (`TaskBody` and the others in `packages/admin/src/types.ts`). `json()` (`presentation/http/responses.ts`) renames keys with plain loops and a bounded cache of converted names, and sends compact JSON without indentation (`rawJson()` for backups and MCP's own responses are unchanged).
 
-The editor UI uses Lexical for rich editing, Markdown shortcuts, history, links, lists, quotes, headings, and code blocks. Persistence stays Markdown-first so D1 records and webhook/API payloads remain portable text.
+The editor UI uses Lexical for rich editing, Markdown shortcuts, history, links, lists, quotes, headings, and code blocks. Persistence stays Markdown-first so stored records and webhook/API payloads remain portable text.
 Attachment cards dispatch Markdown snippets to the target Lexical editor through `INSERT_MARKDOWN_SNIPPET_COMMAND`, keeping uploaded media insertion as Markdown text rather than a storage-specific editor node.
 Comment and wiki editors also listen for pasted or dropped image/video files, upload them through the same attachment API, refresh the attachment list, and dispatch the returned Markdown snippets into the current editor.
 
@@ -542,14 +394,16 @@ packages/core/src/application/usecases/manage-members.ts # members, project memb
 packages/core/src/application/usecases/sign-in.ts        # what signing in may write (restore, read-only, invitations)
 packages/core/src/application/usecases/provision-instance.ts # managed mode: the one owner, and linking identities
 packages/core/src/ports/provisioning.ts                   # the provisioning record and identity link ports
-packages/cloudflare/src/infrastructure/database/repositories/member-repository.ts  # D1 adapter
+packages/cloudflare/src/infrastructure/database/repositories/member-repository.ts  # SQL adapter (D1 and PostgreSQL)
 packages/cloudflare/src/infrastructure/cloudflare/mail/invitation-mailer.ts # Email Service adapter
 packages/core/src/ports/users.ts                          # UserRepository: sign-in records, own profile
 packages/core/src/application/usecases/manage-profile.ts  # renaming yourself
-packages/cloudflare/src/infrastructure/database/repositories/user-repository.ts    # D1 adapter
+packages/cloudflare/src/infrastructure/database/repositories/user-repository.ts    # SQL adapter (D1 and PostgreSQL)
 packages/cloudflare/src/presentation/http/access-control.ts # every /api route and the operation it is
 packages/cloudflare/src/presentation/http/api-route.ts      # the handler types
 packages/cloudflare/src/presentation/http/member-routes.ts  # HTTP for members and invitations
+packages/core/src/application/usecases/manage-api-tokens.ts # API tokens, and authenticating a token's caller
+packages/cloudflare/src/presentation/http/token-auth.ts     # the one token authenticator, for /api/cli/ and /mcp
 ```
 
 - Who may do what is core's access policy: `accessRequirements` (`domain/access-policy.ts`) names every operation and what it requires (any signed-in user, a member or admin of the organization, the installation's admins, a project role, or a role in the project a task, wiki page or attachment belongs to), and `accessPolicy` applies it to a request's `RequestAccess`. The token rules are there too: a read-only token changes nothing, a token never administers an organization or the installation, never leaves an organization or makes one, and reaches only its organization and, when it names some, its projects.
@@ -619,7 +473,8 @@ When adding or changing behavior:
 - Put orchestration in `packages/core/src/application/usecases/`.
 - Define required IO as `packages/core/src/ports/`.
 - Implement Cloudflare-specific IO in `packages/cloudflare/src/infrastructure/`.
-- Keep `packages/cloudflare/src/index.ts` as a thin composition root.
+- Pick adapters only in the composition root (`packages/cloudflare/src/infrastructure/adapters.ts`); `packages/cloudflare/src/index.ts` only exports the Worker.
+- Add a route as a key in `access-control.ts` and a handler in its area's `*-routes.ts`, never in `worker.ts`.
 - Keep HTTP handlers responsible only for request parsing, response formatting, and adapter wiring.
 
 ## Next Extraction Targets
