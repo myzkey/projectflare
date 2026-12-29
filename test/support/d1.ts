@@ -23,6 +23,14 @@ export function createTestD1(): { db: D1Database; sqlite: DatabaseSync } {
     sqlite.exec("COMMIT;");
   }
 
+  // Each statement is compiled once per database, not on every call: the application runs the same few hundred
+  // statements over and over, and compiling them again took about half the time of the heaviest D1 tests.
+  const prepared = new Map<string, ReturnType<DatabaseSync["prepare"]>>();
+  const prepare = (sql: string) => {
+    let stmt = prepared.get(sql);
+    if (!stmt) prepared.set(sql, (stmt = sqlite.prepare(sql)));
+    return stmt;
+  };
   const statement = (sql: string, values: unknown[] = []) => {
     // As D1: at most 100 bound parameters a statement (also in a batch).
     if (values.length > d1MaxParameters) {
@@ -34,19 +42,19 @@ export function createTestD1(): { db: D1Database; sqlite: DatabaseSync } {
     const stmt = {
       bind: (...next: unknown[]) => statement(sql, next),
       first: async <T>(column?: string) => {
-        const row = sqlite.prepare(sql).get(...args) as Record<string, unknown> | undefined;
+        const row = prepare(sql).get(...args) as Record<string, unknown> | undefined;
         if (!row) return null;
         return (column ? row[column] : { ...row }) as T;
       },
       all: async <T>() => {
-        const results = (sqlite.prepare(sql).all(...args) as Record<string, unknown>[]).map((row) => ({ ...row }));
+        const results = (prepare(sql).all(...args) as Record<string, unknown>[]).map((row) => ({ ...row }));
         // As D1: a write's meta says how many rows it changed (Kysely's numUpdatedRows / numDeletedRows).
         const write = /^\s*(insert|update|delete|replace)\b/i.test(sql);
-        const changes = write ? Number((sqlite.prepare("SELECT changes() AS n").get() as { n: number }).n) : 0;
+        const changes = write ? Number((prepare("SELECT changes() AS n").get() as { n: number }).n) : 0;
         return { results: results as T[], success: true, meta: { changes } };
       },
       run: async () => {
-        const result = sqlite.prepare(sql).run(...args);
+        const result = prepare(sql).run(...args);
         return {
           success: true,
           meta: { changes: Number(result.changes), last_row_id: Number(result.lastInsertRowid) },
@@ -54,8 +62,7 @@ export function createTestD1(): { db: D1Database; sqlite: DatabaseSync } {
         };
       },
       raw: async () =>
-        sqlite
-          .prepare(sql)
+        prepare(sql)
           .all(...args)
           .map((row) => Object.values(row as object)),
     };
