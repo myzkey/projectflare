@@ -6,8 +6,15 @@
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { hasProvisioningSecret } from "../../infrastructure/cloudflare/identity/managed-user";
-import { createBackupRepository, instanceStatePorts } from "../../infrastructure/adapters";
+import { createBackupRepository, createRestorePorts, instanceStatePorts } from "../../infrastructure/adapters";
 import { requireBackupConsistentUseCase } from "@projectflare/core/application/usecases/manage-instance";
+import {
+  beginRestoreUseCase,
+  finishRestoreUseCase,
+  restoreFileUseCase,
+  restoreLinksUseCase,
+  restoreRowsUseCase,
+} from "@projectflare/core/application/usecases/restore-backup";
 import { callerAddress, limitRate } from "./request-guards";
 import { readJsonObject } from "./request-body";
 import { rawJson as json } from "./responses";
@@ -50,23 +57,23 @@ export async function backupRoute(request: Request, env: Env, url: URL): Promise
   }
   if (kind === "restore") {
     if (request.method === "PUT" && action === "file") {
+      const file = { contentType: request.headers.get("content-type"), read: () => request.arrayBuffer() };
       return json(
-        await createBackupRepository(env).restoreFile(
+        await restoreFileUseCase(
           url.searchParams.get("restoreId"),
           url.searchParams.get("key"),
-          request,
+          file,
+          createRestorePorts(env),
         ),
       );
     }
     if (request.method === "POST") {
       const body = await readJsonObject<RestoreBody>(request);
-      if (action === "begin")
-        return json(await createBackupRepository(env).beginRestore(body.restoreId, body.manifest));
-      if (action === "tables" && name)
-        return json(await createBackupRepository(env).restoreRows(body.restoreId, name, body.rows));
-      if (action === "links" && name)
-        return json(await createBackupRepository(env).restoreLinks(body.restoreId, name, body.rows));
-      if (action === "finish") return json(await createBackupRepository(env).finishRestore(body.restoreId));
+      const ports = createRestorePorts(env);
+      if (action === "begin") return json(await beginRestoreUseCase(body.restoreId, body.manifest, ports));
+      if (action === "tables" && name) return json(await restoreRowsUseCase(body.restoreId, name, body.rows, ports));
+      if (action === "links" && name) return json(await restoreLinksUseCase(body.restoreId, name, body.rows, ports));
+      if (action === "finish") return json(await finishRestoreUseCase(body.restoreId, ports));
     }
   }
   throw new ApplicationError("not_found", 404);

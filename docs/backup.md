@@ -74,6 +74,9 @@ node scripts/cloudflare/backup.ts restore --url https://new.example.com --in ./b
 5. **Finish**: compares every table's count and the number of files with the manifest and closes the restore;
    `restore_incomplete` lists the differences.
 
+What a restore accepts and when it is done (steps 2 to 5) is decided in core (`usecases/restore-backup.ts`,
+`domain/backup.ts`); the backup repository only reads and writes the rows and files.
+
 A restore that stopped is resumed by running the same command with the same `--restore-id`. The result JSON has the
 stages, the restore id and the counts; failed requests are retried, refusals are not.
 
