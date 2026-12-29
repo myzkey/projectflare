@@ -10,6 +10,10 @@ export default {
   edited: "معدَّل",
   reactions: "التفاعلات",
   addReaction: "إضافة تفاعل",
+  searchEmoji: "البحث عن رمز تعبيري",
+  emojiLoading: "جارٍ تحميل الرموز التعبيرية…",
+  noEmojiFound: "لم يُعثر على رموز تعبيرية",
+  emojiSearchFailed: "تعذّر تحميل الرموز التعبيرية",
   reactedBy: "تفاعل {{names}} بـ {{emoji}}",
   you: "أنت",
   reaction: {

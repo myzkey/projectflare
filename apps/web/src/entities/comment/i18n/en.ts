@@ -10,6 +10,10 @@ export const commentEn = {
   edited: "edited",
   reactions: "Reactions",
   addReaction: "Add reaction",
+  searchEmoji: "Search emoji",
+  emojiLoading: "Loading emoji…",
+  noEmojiFound: "No emoji found",
+  emojiSearchFailed: "Couldn't load emoji",
   reactedBy: "{{names}} reacted with {{emoji}}",
   you: "You",
   reaction: {

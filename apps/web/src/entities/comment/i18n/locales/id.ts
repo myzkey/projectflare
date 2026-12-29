@@ -10,6 +10,10 @@ export default {
   edited: "disunting",
   reactions: "Reaksi",
   addReaction: "Tambahkan reaksi",
+  searchEmoji: "Cari emoji",
+  emojiLoading: "Memuat emoji…",
+  noEmojiFound: "Emoji tidak ditemukan",
+  emojiSearchFailed: "Tidak dapat memuat emoji",
   reactedBy: "{{names}} bereaksi dengan {{emoji}}",
   you: "Anda",
   reaction: {

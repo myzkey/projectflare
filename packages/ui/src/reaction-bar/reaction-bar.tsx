@@ -15,6 +15,18 @@ export type Reaction = {
 
 export type ReactionChoice = { key: string; emoji: string; label: string };
 
+/** A search over more than the quick set, in the picker: what is typed, and what it found. */
+export type ReactionSearch = {
+  /** The box's name and placeholder, e.g. "Search emoji". */
+  label: string;
+  query: string;
+  onQueryChange(query: string): void;
+  /** What the query found, shown in place of the quick set while there is a query. */
+  results: ReactionChoice[];
+  /** Said in place of the results: while they load, or when there are none. */
+  status?: string;
+};
+
 type ReactionBarProps = {
   /** The group's name, e.g. "Reactions". */
   label: string;
@@ -27,19 +39,25 @@ type ReactionBarProps = {
   onToggle?(key: string, give: boolean): void;
   /** While a change is being saved. */
   busy?: boolean;
+  /** A search box in the picker; without it the picker holds only `choices`. */
+  search?: ReactionSearch;
 };
 
 /**
  * The reactions under a comment: one pill per reaction given, its emoji and count, pressed when the viewer gave it,
- * and a button that opens the set to choose from. Arrow keys move through the set, Escape closes it. With nothing
- * given and nothing to give, nothing is shown.
+ * and a button that opens the set to choose from, with a search box when `search` is given. Arrow keys move through
+ * the set (Down from the box to the first one), Escape closes it. With nothing given and nothing to give, nothing is
+ * shown.
  */
-export function ReactionBar({ label, reactions, choices, addLabel, onToggle, busy }: ReactionBarProps) {
+export function ReactionBar({ label, reactions, choices, addLabel, onToggle, busy, search }: ReactionBarProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
   const pickerId = useId();
+  const statusId = useId();
+  const searching = Boolean(search?.query.trim());
+  const shown = searching ? (search?.results ?? []) : (choices ?? []);
   const canReact = Boolean(choices?.length && onToggle);
 
   useEffect(() => {
@@ -48,7 +66,7 @@ export function ReactionBar({ label, reactions, choices, addLabel, onToggle, bus
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener("pointerdown", outside);
-    pickerRef.current?.querySelector<HTMLElement>("button")?.focus();
+    pickerRef.current?.querySelector<HTMLElement>("input, button")?.focus();
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
 
@@ -59,19 +77,31 @@ export function ReactionBar({ label, reactions, choices, addLabel, onToggle, bus
     if (event.key === "Escape") {
       // Closes the picker, not the panel around it.
       event.preventDefault();
-      setOpen(false);
-      buttonRef.current?.focus();
+      closePicker();
       return;
     }
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+    const buttons = [...(pickerRef.current?.querySelectorAll<HTMLElement>("[data-choice]") ?? [])];
+    // In the search box the arrows move the caret; Down goes to the first emoji.
+    if (event.target instanceof HTMLInputElement) {
+      if (event.key !== "ArrowDown") return;
+      event.preventDefault();
+      buttons[0]?.focus();
+      return;
+    }
     event.preventDefault();
-    const buttons = [...(pickerRef.current?.querySelectorAll<HTMLElement>("button") ?? [])];
     const index = buttons.indexOf(document.activeElement as HTMLElement);
     const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
     const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
     const move = event.key === "ArrowLeft" || event.key === "ArrowRight" ? (rtl ? -step : step) : step;
     buttons[(index + move + buttons.length) % buttons.length]?.focus();
   };
+
+  function closePicker() {
+    setOpen(false);
+    search?.onQueryChange("");
+    buttonRef.current?.focus();
+  }
 
   return (
     // Escape and the arrow keys move within the picker.
@@ -125,7 +155,7 @@ export function ReactionBar({ label, reactions, choices, addLabel, onToggle, bus
                 "inline-flex size-7 cursor-pointer items-center justify-center rounded-full text-fg-subtle transition hover:bg-hover hover:text-fg disabled:cursor-default max-lg:size-tap [&_svg]:size-4",
                 open && "bg-hover text-fg",
               )}
-              onClick={() => setOpen(!open)}
+              onClick={() => (open ? closePicker() : setOpen(true))}
             >
               <SmilePlus aria-hidden />
             </button>
@@ -133,33 +163,58 @@ export function ReactionBar({ label, reactions, choices, addLabel, onToggle, bus
               <div
                 ref={pickerRef}
                 id={pickerId}
-                role="toolbar"
+                role={search ? "dialog" : "toolbar"}
                 aria-label={addLabel}
-                className="absolute start-0 top-full z-40 mt-1 flex animate-reveal gap-0.5 rounded-lg border border-line bg-surface p-1 shadow-panel motion-reduce:animate-none"
+                className={cn(
+                  "absolute start-0 top-full z-40 mt-1 animate-reveal rounded-lg border border-line bg-surface p-1 shadow-panel motion-reduce:animate-none",
+                  search ? "w-72 max-w-[calc(100vw-2rem)]" : "flex gap-0.5",
+                )}
               >
-                {choices?.map((choice) => {
-                  const given = reactions.find((reaction) => reaction.key === choice.key)?.mine ?? false;
-                  return (
-                    <button
-                      key={choice.key}
-                      type="button"
-                      aria-label={choice.label}
-                      aria-pressed={given}
-                      title={choice.label}
-                      className={cn(
-                        "inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-lg transition hover:bg-hover focus-visible:bg-hover focus-visible:outline-none max-md:size-tap",
-                        given && "bg-accent-bg",
-                      )}
-                      onClick={() => {
-                        setOpen(false);
-                        buttonRef.current?.focus();
-                        onToggle?.(choice.key, !given);
-                      }}
-                    >
-                      <span aria-hidden>{choice.emoji}</span>
-                    </button>
-                  );
-                })}
+                {search && (
+                  <input
+                    type="search"
+                    value={search.query}
+                    aria-label={search.label}
+                    placeholder={search.label}
+                    aria-describedby={search.status ? statusId : undefined}
+                    className="mb-1 h-8 w-full rounded-md border border-line bg-surface px-2 text-sm text-fg outline-none placeholder:text-fg-subtle focus:border-accent max-md:h-tap"
+                    onChange={(event) => search.onQueryChange(event.target.value)}
+                  />
+                )}
+                {search && searching && search.status && (
+                  <output id={statusId} className="block px-1 py-2 text-sm text-fg-muted">
+                    {search.status}
+                  </output>
+                )}
+                <div
+                  role={search ? "toolbar" : undefined}
+                  aria-label={search ? addLabel : undefined}
+                  className={cn(search ? "grid max-h-56 grid-cols-8 gap-0.5 overflow-y-auto" : "contents")}
+                >
+                  {shown.map((choice) => {
+                    const given = reactions.find((reaction) => reaction.key === choice.key)?.mine ?? false;
+                    return (
+                      <button
+                        key={choice.key}
+                        type="button"
+                        data-choice
+                        aria-label={choice.label}
+                        aria-pressed={given}
+                        title={choice.label}
+                        className={cn(
+                          "inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-lg transition hover:bg-hover focus-visible:bg-hover focus-visible:outline-none max-md:size-tap",
+                          given && "bg-accent-bg",
+                        )}
+                        onClick={() => {
+                          closePicker();
+                          onToggle?.(choice.key, !given);
+                        }}
+                      >
+                        <span aria-hidden>{choice.emoji}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </>

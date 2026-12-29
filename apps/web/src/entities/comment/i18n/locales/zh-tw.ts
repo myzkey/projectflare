@@ -10,6 +10,10 @@ export default {
   edited: "已編輯",
   reactions: "表情回應",
   addReaction: "新增表情回應",
+  searchEmoji: "搜尋表情符號",
+  emojiLoading: "正在載入表情符號…",
+  noEmojiFound: "找不到表情符號",
+  emojiSearchFailed: "無法載入表情符號",
   reactedBy: "{{names}} 以 {{emoji}} 回應",
   you: "你",
   reaction: {

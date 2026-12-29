@@ -10,6 +10,10 @@ export default {
   edited: "bearbeitet",
   reactions: "Reaktionen",
   addReaction: "Reaktion hinzufügen",
+  searchEmoji: "Emoji suchen",
+  emojiLoading: "Emojis werden geladen…",
+  noEmojiFound: "Keine Emojis gefunden",
+  emojiSearchFailed: "Emojis konnten nicht geladen werden",
   reactedBy: "{{names}} hat mit {{emoji}} reagiert",
   you: "Du",
   reaction: {

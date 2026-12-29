@@ -10,6 +10,10 @@ export default {
   edited: "editatuta",
   reactions: "Erreakzioak",
   addReaction: "Gehitu erreakzioa",
+  searchEmoji: "Bilatu emojia",
+  emojiLoading: "Emojiak kargatzen…",
+  noEmojiFound: "Ez da emojirik aurkitu",
+  emojiSearchFailed: "Ezin izan dira emojiak kargatu",
   reactedBy: "{{names}}(e)k {{emoji}} erreakzioa eman du",
   you: "Zu",
   reaction: {
