@@ -407,9 +407,9 @@ its actions (task changes, notifications and webhooks alike) are counted against
 
 ## Scheduled work
 
-The hourly cron (`scheduled()` in `worker.ts`) does background work for every project of the instance at once, so
-each of its steps is bounded and projects take turns: one project, however many recurrences or overdue tasks it has,
-cannot hold up the others. The numbers are fixed, not settings.
+The hourly cron (`scheduled()` in `worker.ts`, its steps in `scheduled-work.ts`) does background work for every
+project of the instance at once, so each of its steps is bounded and projects take turns: one project, however many
+recurrences or overdue tasks it has, cannot hold up the others. The numbers are fixed, not settings.
 
 **Order.** Undelivered outbox and GitHub work, cleanup, due recurrences, stalled automation runs, then overdue
 tasks. A step that fails is logged and the next one still runs; recurrences come before the two automation steps,

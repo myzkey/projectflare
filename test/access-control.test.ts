@@ -5,11 +5,16 @@ import {
   matchApiRoute,
   type RequestAccess,
 } from "../packages/cloudflare/src/presentation/http/access-control";
+import { attachmentRoutes } from "../packages/cloudflare/src/presentation/http/attachment-routes";
 import { historyRoutes } from "../packages/cloudflare/src/presentation/http/history-routes";
 import { inboxRoutes } from "../packages/cloudflare/src/presentation/http/inbox-routes";
+import { integrationRoutes } from "../packages/cloudflare/src/presentation/http/integration-routes";
 import { memberRoutes } from "../packages/cloudflare/src/presentation/http/member-routes";
+import { projectRoutes } from "../packages/cloudflare/src/presentation/http/project-routes";
+import { taskRoutes } from "../packages/cloudflare/src/presentation/http/task-routes";
 import { tokenRoutes } from "../packages/cloudflare/src/presentation/http/token-routes";
-import { apiHandlers, coreRoutes } from "../packages/cloudflare/src/presentation/http/worker";
+import { apiHandlers } from "../packages/cloudflare/src/presentation/http/worker";
+import { wikiRoutes } from "../packages/cloudflare/src/presentation/http/wiki-routes";
 import type { ProjectRole, WorkspaceRole } from "../packages/core/src/domain/access";
 import { hasProjectRole, isWorkspaceAdmin } from "../packages/core/src/domain/access";
 import { ApplicationError } from "../packages/core/src/domain/errors";
@@ -105,7 +110,17 @@ describe("API authorization", () => {
   });
 
   it("gives every route in the table exactly one handler", () => {
-    const modules = [coreRoutes, memberRoutes, tokenRoutes, historyRoutes, inboxRoutes];
+    const modules = [
+      projectRoutes,
+      taskRoutes,
+      wikiRoutes,
+      attachmentRoutes,
+      integrationRoutes,
+      memberRoutes,
+      tokenRoutes,
+      historyRoutes,
+      inboxRoutes,
+    ];
     const fromModules = modules.flatMap((handlers) => Object.keys(handlers));
     // No route is handled twice (a later module would silently replace the earlier handler).
     expect(new Set(fromModules).size).toBe(fromModules.length);
