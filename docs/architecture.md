@@ -533,6 +533,8 @@ packages/core/src/application/usecases/access-policy.ts  # RequestAccess (the ac
 packages/core/src/ports/members.ts                       # MemberRepository and InvitationMailer ports
 packages/core/src/application/usecases/manage-members.ts # members, project members, invitations, sign-in admission
 packages/core/src/application/usecases/sign-in.ts        # what signing in may write (restore, read-only, invitations)
+packages/core/src/application/usecases/provision-instance.ts # managed mode: the one owner, and linking identities
+packages/core/src/ports/provisioning.ts                   # the provisioning record and identity link ports
 packages/cloudflare/src/infrastructure/database/repositories/member-repository.ts  # D1 adapter
 packages/cloudflare/src/infrastructure/cloudflare/mail/invitation-mailer.ts # Email Service adapter
 packages/core/src/ports/users.ts                          # UserRepository: sign-in records, own profile
