@@ -443,6 +443,51 @@ describe.each(testDialects)("backup and restore from %s", (dialect) => {
     });
   });
 
+  it("restores an older release's statuses with the review flag their migration gave, and a newer one's as sent", async () => {
+    const source = await instance(dialect);
+    await seed(source);
+    await source.db.exec(`
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_review) VALUES
+        ('st_rev', 'p1', 'Code review', '#d97706', 2, 0),
+        ('st_qa', 'p1', 'QA', '#d97706', 3, 1);
+    `);
+    await setReadOnly(source);
+    const backup = await exportAll(source.env);
+    const flags = "SELECT id, is_review FROM task_statuses WHERE project_id = 'p1' ORDER BY id";
+
+    // As a release before is_review wrote it: no such column in the manifest or the rows.
+    const older = {
+      ...backup,
+      manifest: {
+        ...backup.manifest,
+        tables: backup.manifest.tables.map((table: { name: string; columns: string[] }) =>
+          table.name === "task_statuses"
+            ? { ...table, columns: table.columns.filter((column) => column !== "is_review") }
+            : table,
+        ),
+      },
+      tables: {
+        ...backup.tables,
+        task_statuses: (backup.tables.task_statuses ?? []).map(({ is_review: _flag, ...row }) => row),
+      },
+    };
+    const fromOlder = await instance(dialect);
+    expect((await restoreAll(fromOlder.env, older)).body.status).toBe("done");
+    expect(await fromOlder.db.all(flags)).toEqual([
+      { id: "st_qa", is_review: 0 },
+      { id: "st_rev", is_review: 1 },
+      { id: "todo", is_review: 0 },
+    ]);
+
+    const fromSame = await instance(dialect);
+    expect((await restoreAll(fromSame.env, backup)).body.status).toBe("done");
+    expect(await fromSame.db.all(flags)).toEqual([
+      { id: "st_qa", is_review: 1 },
+      { id: "st_rev", is_review: 0 },
+      { id: "todo", is_review: 0 },
+    ]);
+  });
+
   it("refuses an instance someone stored a file in, and stores no file without a bucket", async () => {
     const source = await instance(dialect);
     await seed(source);

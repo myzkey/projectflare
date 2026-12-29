@@ -49,6 +49,7 @@ const status = (id: string, name: string, color: string, position: number, done 
   position,
   is_done: done ? 1 : 0,
   is_archived: id === "archived" ? 1 : 0,
+  is_review: id === "review" ? 1 : 0,
   created_at: createdAt,
   updated_at: createdAt,
 });

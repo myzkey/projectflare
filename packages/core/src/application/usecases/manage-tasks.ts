@@ -257,6 +257,7 @@ export async function createTaskStatusUseCase(
     color?: string | null;
     isDone?: unknown;
     isArchived?: unknown;
+    isReview?: unknown;
   },
   ports: TaskUseCasePorts,
 ): Promise<TaskStatusDefinition> {
@@ -266,6 +267,7 @@ export async function createTaskStatusUseCase(
       : parseTaskStatusName(input.name);
   const isDone = parseTaskStatusFlag(input.isDone, "isDone", false);
   const isArchived = parseTaskStatusFlag(input.isArchived, "isArchived", false);
+  const isReview = parseTaskStatusFlag(input.isReview, "isReview", false);
   const statuses = await listTaskStatusesUseCase(input.projectId, ports);
   if (statuses.length >= maxTaskStatusesPerProject) throw taskStatusLimitReached();
   const now = ports.clock.now();
@@ -277,6 +279,7 @@ export async function createTaskStatusUseCase(
     position: Math.min(statuses.length ? Math.max(...statuses.map((item) => item.position)) + 1 : 1, maxPosition),
     isDone,
     isArchived,
+    isReview,
     createdAt: now,
     updatedAt: now,
   };
@@ -296,6 +299,7 @@ export async function updateTaskStatusUseCase(
     position?: unknown;
     isDone?: unknown;
     isArchived?: unknown;
+    isReview?: unknown;
   },
   ports: TaskUseCasePorts,
 ): Promise<TaskStatusDefinition> {
@@ -320,6 +324,7 @@ export async function updateTaskStatusUseCase(
     position: sentPosition ?? storedValue<Position>(Math.max(1, Math.round(existing.position))),
     isDone: parseTaskStatusFlag(input.isDone, "isDone", existing.isDone),
     isArchived: parseTaskStatusFlag(input.isArchived, "isArchived", existing.isArchived),
+    isReview: parseTaskStatusFlag(input.isReview, "isReview", existing.isReview),
     updatedAt: ports.clock.now(),
   });
 

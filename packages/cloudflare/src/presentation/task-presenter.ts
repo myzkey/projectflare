@@ -199,6 +199,7 @@ export type TaskStatusJson = {
   position: number;
   is_done: 0 | 1;
   is_archived: 0 | 1;
+  is_review: 0 | 1;
   created_at: string;
   updated_at: string;
 };
@@ -212,6 +213,7 @@ export function presentTaskStatus(status: TaskStatusDefinition): TaskStatusJson 
     position: status.position,
     is_done: status.isDone ? 1 : 0,
     is_archived: status.isArchived ? 1 : 0,
+    is_review: status.isReview ? 1 : 0,
     created_at: status.createdAt,
     updated_at: status.updatedAt,
   };

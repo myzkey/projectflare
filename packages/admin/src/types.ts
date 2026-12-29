@@ -127,6 +127,8 @@ export type TaskStatusDefinition = {
   position: number;
   is_done: number;
   is_archived: number;
+  /** 1: a task in it waits for review (the task list's "Review" filter). */
+  is_review: number;
   created_at: string;
   updated_at: string;
 };
@@ -475,6 +477,7 @@ export type TaskStatusBody = {
   position?: number;
   isDone?: boolean | number;
   isArchived?: boolean | number;
+  isReview?: boolean | number;
 };
 
 /** A new wiki page, or a new revision of one (`expectedRevision`: the revision it was edited from). */

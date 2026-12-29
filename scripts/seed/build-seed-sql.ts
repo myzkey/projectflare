@@ -495,12 +495,13 @@ export function buildSeedSql(today = new Date()): string {
       `UPDATE OR IGNORE projects SET key = ${sql(project.key)} WHERE id = ${sql(project.id)} AND key IN ('PRJL', upper(substr(replace(slug, '-', ''), 1, 4)));`,
     );
     for (const status of statuses) {
-      const { isDone, isArchived, ...shown } = status;
+      const { isDone, isArchived, isReview, ...shown } = status;
       lines.push(
         insert("task_statuses", {
           ...shown,
           is_done: isDone ? 1 : 0,
           is_archived: isArchived ? 1 : 0,
+          is_review: isReview ? 1 : 0,
           project_id: project.id,
         }),
       );

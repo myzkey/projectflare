@@ -63,4 +63,24 @@ describe("open tasks in the web app", () => {
     );
     expect(figures).toEqual([{ projectId: "prj_launch", open: 2, overdue: 1 }]);
   });
+
+  it("filters review by the status's flag only, never by its name", () => {
+    const flagged = (id: string, name: string, is_review: number) =>
+      ({ id, name, is_done: 0, is_archived: 0, is_review }) as TaskStatusDefinition;
+    const { matches } = createTaskClassifier(
+      [
+        // The project's review status, renamed: still the review filter's.
+        flagged("review", "Prüfung", 1),
+        flagged("st_notes", "Review notes", 0),
+        flagged("st_qa", "QA", 1),
+      ],
+      new Date(2026, 11, 22),
+    );
+    const tasks = [
+      task("renamed", { status: "review" }),
+      task("notes", { status: "st_notes" }),
+      task("qa", { status: "st_qa" }),
+    ];
+    expect(tasks.filter(matches.review).map((one) => one.id)).toEqual(["renamed", "qa"]);
+  });
 });
