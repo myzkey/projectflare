@@ -113,13 +113,18 @@ export function postgresDatabase(pool: ConstructorParameters<typeof PostgresDial
   };
 }
 
-async function hyperdriveDatabase(hyperdrive: Hyperdrive): Promise<SqlDatabase> {
+/** The node-postgres pool a request uses, at Hyperdrive's connection string (in tests, a real server's). */
+export async function postgresPool(connectionString: string) {
   const { default: pg } = await import("pg");
   // COUNT(*) and other bigints come back as text by default; every count here fits a number.
   pg.types.setTypeParser(20, (value) => Number(value));
   pg.types.setTypeParser(1700, (value) => Number(value));
   // Hyperdrive pools the real connections: a few per request is enough.
-  return postgresDatabase(new pg.Pool({ connectionString: hyperdrive.connectionString, max: 3 }));
+  return new pg.Pool({ connectionString, max: 3 });
+}
+
+async function hyperdriveDatabase(hyperdrive: Hyperdrive): Promise<SqlDatabase> {
+  return postgresDatabase(await postgresPool(hyperdrive.connectionString));
 }
 
 export function usesPostgres(env: Env) {

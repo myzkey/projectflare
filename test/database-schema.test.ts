@@ -39,7 +39,9 @@ describe("database schema", () => {
         data_type: string;
         is_nullable: string;
       }>(
-        "SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns WHERE table_schema = 'public'",
+        // schema_migrations is the migrator's record (scripts/db/migrate-postgres.ts), as d1_migrations is wrangler's.
+        `SELECT table_name, column_name, data_type, is_nullable FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name <> 'schema_migrations'`,
       );
       const postgresColumns = new Map(
         rows.map((row) => [

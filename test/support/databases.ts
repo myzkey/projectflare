@@ -1,5 +1,6 @@
 /**
- * Runs a test file against every supported database: D1 (node:sqlite shim) and PostgreSQL (PGlite).
+ * Runs a test file against every supported database: D1 (node:sqlite shim) and PostgreSQL (PGlite, or a real server
+ * with TEST_POSTGRES_URL: test/support/postgres.ts).
  *   describe.each(testDialects)("on %s", (dialect) => { beforeEach(async () => { db = await createTestDatabase(dialect) }) })
  * Seed and inspect with db.exec / db.get / db.all (SQL with ? placeholders, valid on both). `db.statements` lists the
  * SQL the application ran (not the test's own exec/get/all), for tests that count what a request costs.
@@ -64,15 +65,10 @@ export async function createTestDatabase(dialect: TestDialect, env: Partial<Env>
       statements,
     };
   }
-  const { sql: database, pg } = await createTestPostgres();
-  // The application's queries reach PGlite through pg.query (test/support/postgres.ts); the test's own go around it.
-  const query = pg.query.bind(pg);
-  pg.query = ((sql: string, ...rest: never[]) => {
-    if (!/^\s*(begin|commit|rollback)\b/i.test(sql)) statements.push(sql);
-    return query(sql, ...rest);
-  }) as typeof pg.query;
+  // The application's statements are recorded on their way to the database; the test's own go through `pg`.
+  const { sql: database, pg } = await createTestPostgres(statements);
   const all = async <T>(sql: string, ...params: unknown[]) =>
-    (await query<T>(numbered(sql), params as unknown[])).rows.map((row) => ({ ...row })) as T[];
+    (await pg.query<T>(numbered(sql), params as unknown[])).rows.map((row) => ({ ...row })) as T[];
   return {
     dialect,
     env: { ...env, SQL: database },

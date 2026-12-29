@@ -73,7 +73,26 @@ pnpm build
 pnpm test:e2e
 ```
 
-In CI, every pull request and push to `main` runs the same gates: the Checks workflow (`pnpm typecheck`, `pnpm lint` and the whole `pnpm test` suite, both databases included), Static analysis (knip, the Storybook build, the CLI package), Translation validation (the strict i18n audits) and End-to-end tests.
+In CI, every pull request and push to `main` runs the same gates: the Checks workflow (`pnpm typecheck`, `pnpm lint` and the whole `pnpm test` suite, both databases included, plus the PostgreSQL tests on a real server, below), Static analysis (knip, the Storybook build, the CLI package), Translation validation (the strict i18n audits) and End-to-end tests.
+
+### PostgreSQL in tests: PGlite, or a real server
+
+The dialect-parametrised tests (`describe.each(testDialects)`, `test/support/databases.ts`) run PostgreSQL on PGlite by default: in process, nothing to install. PGlite has one connection, which `test/support/postgres.ts` lends like a pool of one, so transactions run one after another. A row lock is never waited for there, and the production pool (`postgresPool` in `infrastructure/database/database.ts`: node-postgres, three connections per request, the bigint and numeric parsers) is never used.
+
+With `TEST_POSTGRES_URL` set, the same tests run on that server instead:
+
+- The global setup (`test/support/postgres-template.ts`) creates a template database (`pf_test_<pid>_<time>`, `C` collation like D1 and PGlite whatever the server's locale) and applies `migrations-postgres/` with the production migrator (`scripts/db/migrate-postgres.ts`). Each test database is a copy of it (`CREATE DATABASE ... TEMPLATE`), reached through `postgresPool`, and dropped after the test; the setup drops the template and any copy a timed-out test left. The URL's own database is only used to create and drop them. On a database with a linguistic collation (the `postgres` image's default, `en_US.utf8`), `ORDER BY` on text differs from D1 and from core's code-unit order (`a_b` before `a1`): `test/automation-repository-contract.test.ts` (the overdue scan's order) fails there.
+- Requests made with `Promise.all` overlap, so the race tests (`test/name-races.test.ts`, `test/dependency-view-races.test.ts`, `test/instance-limits.test.ts`, `test/task-concurrency.test.ts`, `test/task-list-changes.test.ts`, …) contend for the row locks that `within-limit.ts` and `task-changes.ts` rely on.
+- Two tests run their writes one after another on PGlite and at once on a server (`postgresServer` from `test/support/postgres.ts`): `test/task-keys.test.ts` (task numbers) and `test/domain-integrity.test.ts` (C5, categories and milestones).
+- `test/postgres-server.test.ts` runs only there: a request through `DATABASE_DRIVER=postgres` and `HYPERDRIVE`, as in production (`withDatabase` opens the pool and closes it, counts come back as numbers).
+- Tests that use `new PGlite()` themselves stay on PGlite: they apply migrations by hand to check what one migration does (`test/migrations.test.ts`, `test/task-keys.test.ts`, `test/instance-updates.test.ts`).
+
+CI's `postgres` job (`.github/workflows/check.yml`) runs a `postgres:17` service: the migrator twice (the second run must find nothing to apply), then every test file that uses `test/support/databases.ts` or `postgres.ts`. To do the same locally against a server you run yourself (the user needs `CREATEDB`):
+
+```sh
+TEST_POSTGRES_URL=postgres://postgres:postgres@localhost:5432/postgres \
+  pnpm vitest run $(grep -rlE 'support/(databases|postgres)"' test --include='*.test.ts' --include='*.test.tsx')
+```
 
 Useful individual commands:
 
