@@ -18,6 +18,7 @@ const status = (id: string, name: string, position: number, isDone = 0): TaskSta
   position,
   is_done: isDone,
   is_archived: 0,
+  is_review: 0,
   created_at: "2026-12-01T00:00:00Z",
   updated_at: "2026-12-01T00:00:00Z",
 });

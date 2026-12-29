@@ -23,6 +23,7 @@ const status = (id: string, position: number, isDone = false) => ({
   position,
   isDone,
   isArchived: false,
+  isReview: false,
   createdAt: now,
   updatedAt: now,
 });

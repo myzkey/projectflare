@@ -34,5 +34,6 @@ function taskStatusBodyOf(patch: Partial<TaskStatusDefinition>): TaskStatusBody 
     position: patch.position,
     isDone: patch.is_done,
     isArchived: patch.is_archived,
+    isReview: patch.is_review,
   };
 }

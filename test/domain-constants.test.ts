@@ -132,15 +132,16 @@ describe.each(testDialects)("new projects and the task order on %s", (dialect) =
     expect(created.status).toBe(201);
     const projectId = created.body.id;
     const statuses = await db.all(
-      "SELECT id, name, color, position, is_done, is_archived FROM task_statuses WHERE project_id = ? ORDER BY position",
+      "SELECT id, name, color, position, is_done, is_archived, is_review FROM task_statuses WHERE project_id = ? ORDER BY position",
       projectId,
     );
     expect(statuses.map((status) => ({ ...status, position: Number(status.position) }))).toEqual(
       // Stored with their flags as 0/1.
-      defaultTaskStatuses().map(({ isDone, isArchived, ...status }) => ({
+      defaultTaskStatuses().map(({ isDone, isArchived, isReview, ...status }) => ({
         ...status,
         is_done: isDone ? 1 : 0,
         is_archived: isArchived ? 1 : 0,
+        is_review: isReview ? 1 : 0,
       })),
     );
     const members = await db.all(

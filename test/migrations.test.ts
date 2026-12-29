@@ -213,4 +213,60 @@ describe("migrations", () => {
       ),
     ).rejects.toThrow(/task_categories_name_key/);
   });
+
+  // Statuses stored before is_review: the ones the web filter guessed (id "review", or a name with "review" in any
+  // case) get the flag, so the Review filter shows the same tasks; no other status does.
+  const reviewStatuses = `
+    INSERT INTO workspaces (id, name) VALUES ('ws_r', 'R');
+    INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_r', 'ws_r', 'R', 'r');
+    INSERT INTO task_statuses (id, project_id, name, color, position) VALUES
+      ('review', 'prj_r', 'Prüfung', '#d97706', 1),
+      ('st_code', 'prj_r', 'Code Review', '#d97706', 2),
+      ('st_upper', 'prj_r', 'REVIEWING', '#d97706', 3),
+      ('todo', 'prj_r', 'Todo', '#64748b', 4),
+      ('done', 'prj_r', 'Done', '#16a34a', 5);
+  `;
+  const reviewFlags = "SELECT id, is_review FROM task_statuses WHERE project_id = 'prj_r' ORDER BY position";
+  const afterReviewFlags = [
+    { id: "review", is_review: 1 },
+    { id: "st_code", is_review: 1 },
+    { id: "st_upper", is_review: 1 },
+    { id: "todo", is_review: 0 },
+    { id: "done", is_review: 0 },
+  ];
+
+  it("flags the D1 statuses the Review filter guessed from their id or name", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON;");
+    const index = files.indexOf("0047_task_status_review.sql");
+    for (const file of files.slice(0, index)) {
+      db.exec("BEGIN;");
+      run(db, file);
+      db.exec("COMMIT;");
+    }
+    db.exec(reviewStatuses);
+    db.exec("BEGIN;");
+    run(db, files[index] ?? "");
+    db.exec("COMMIT;");
+    expect(
+      db
+        .prepare(reviewFlags)
+        .all()
+        .map((row) => ({ ...row })),
+    ).toEqual(afterReviewFlags);
+  });
+
+  it("flags the PostgreSQL statuses the same way", { timeout: 30_000 }, async () => {
+    const dir = new URL("../migrations-postgres/", import.meta.url);
+    const postgresFiles = readdirSync(dir)
+      .filter((name) => name.endsWith(".sql"))
+      .sort();
+    const index = postgresFiles.indexOf("0039_task_status_review.sql");
+    const pg = new PGlite();
+    closeWhenDone(pg);
+    for (const file of postgresFiles.slice(0, index)) await pg.exec(readFileSync(new URL(file, dir), "utf8"));
+    await pg.exec(reviewStatuses);
+    await pg.exec(readFileSync(new URL(postgresFiles[index] ?? "", dir), "utf8"));
+    expect((await pg.query(reviewFlags)).rows).toEqual(afterReviewFlags);
+  });
 });

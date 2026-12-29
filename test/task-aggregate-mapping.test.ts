@@ -36,6 +36,7 @@ const status = (overrides: Partial<TaskStatusDefinition> = {}): TaskStatusDefini
   position: 3,
   isDone: false,
   isArchived: true,
+  isReview: true,
   createdAt: now,
   updatedAt: now,
   ...overrides,
@@ -75,6 +76,7 @@ describe.each(testDialects)("the task aggregate's mappers on %s", (dialect) => {
       project_id: "p1",
       is_done: 0,
       is_archived: 1,
+      is_review: 1,
       created_at: "2026-06-01 09:30:00",
     });
     const read = (await tasks.listStatuses("p1")).find((one) => one.id === "st_review");
@@ -88,20 +90,25 @@ describe.each(testDialects)("the task aggregate's mappers on %s", (dialect) => {
       position: 4 as Position,
       isDone: true,
       isArchived: false,
+      isReview: false,
       updatedAt: "2026-06-02T00:00:00.000Z",
     });
     expect(
-      await db.get("SELECT name, position, is_done, is_archived, updated_at FROM task_statuses WHERE id = 'st_review'"),
+      await db.get(
+        "SELECT name, position, is_done, is_archived, is_review, updated_at FROM task_statuses WHERE id = 'st_review'",
+      ),
     ).toEqual({
       name: "Checked",
       position: 4,
       is_done: 1,
       is_archived: 0,
+      is_review: 0,
       updated_at: "2026-06-02 00:00:00",
     });
     expect((await tasks.listStatuses("p1")).find((one) => one.id === "st_review")).toMatchObject({
       isDone: true,
       isArchived: false,
+      isReview: false,
       position: 4,
     });
     // The metrics read the same flag.
@@ -184,10 +191,11 @@ describe("the task aggregate's row mappers", () => {
       position: "2",
       is_done: "1",
       is_archived: 0,
+      is_review: "1",
       created_at: now,
       updated_at: now,
     };
-    expect(taskStatusFromRow(row)).toMatchObject({ position: 2, isDone: true, isArchived: false });
+    expect(taskStatusFromRow(row)).toMatchObject({ position: 2, isDone: true, isArchived: false, isReview: true });
     expect(metricsStatusFromRow({ id: "s", position: 1, is_done: true })).toEqual({
       id: "s",
       position: 1,
@@ -223,12 +231,14 @@ describe("the task aggregate's presenters", () => {
       position: 3,
       is_done: 0,
       is_archived: 1,
+      is_review: 1,
       created_at: now,
       updated_at: now,
     });
-    expect(presentTaskStatuses(defaultTaskStatuses().map((one) => status(one))).map((one) => one.is_done)).toEqual([
-      0, 0, 0, 1, 0,
-    ]);
+    const shown = presentTaskStatuses(defaultTaskStatuses().map((one) => status(one)));
+    expect(shown.map((one) => one.is_done)).toEqual([0, 0, 0, 1, 0]);
+    // A new project's Review status is the one tasks wait for review in.
+    expect(shown.map((one) => one.is_review)).toEqual([0, 0, 1, 0, 0]);
   });
 
   it("show comments and dependencies with today's keys, leaving out what was not read", () => {

@@ -278,6 +278,7 @@ async function createTaskStatus(request: Request, env: Env, projectId: string) {
       color: typeof body.color === "string" ? body.color : null,
       isDone: statusFlag(field(body, "isDone")),
       isArchived: statusFlag(field(body, "isArchived")),
+      isReview: statusFlag(field(body, "isReview")),
     },
     createTaskUseCasePorts(env),
   );
@@ -295,6 +296,7 @@ async function updateTaskStatus(request: Request, env: Env, projectId: string, s
       position: body.position,
       isDone: statusFlag(field(body, "isDone")),
       isArchived: statusFlag(field(body, "isArchived")),
+      isReview: statusFlag(field(body, "isReview")),
     },
     createTaskUseCasePorts(env),
   );

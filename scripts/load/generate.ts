@@ -152,7 +152,7 @@ const projects = table(
   "projects",
   "id,workspace_id,name,slug,key,description,status,starts_on,due_on,last_task_number",
 );
-const statuses = table("task_statuses", "id,project_id,name,color,position,is_done,is_archived");
+const statuses = table("task_statuses", "id,project_id,name,color,position,is_done,is_archived,is_review");
 const projectMembers = table("project_members", "project_id,user_id,role");
 const categories = table("task_categories", "id,project_id,name,name_key,color");
 const milestones = table("task_milestones", "id,project_id,name,name_key,due_on");
@@ -209,6 +209,7 @@ for (let p = 1; p <= settings.projects; p += 1) {
       status.position,
       status.isDone ? 1 : 0,
       status.isArchived ? 1 : 0,
+      status.isReview ? 1 : 0,
     ]);
   }
   for (const member of memberIds) projectMembers.add([projectId, member, "editor"]);

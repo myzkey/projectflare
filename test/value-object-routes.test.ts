@@ -155,6 +155,8 @@ describe.each(testDialects)("value objects on the write paths on %s", (dialect) 
       ["POST", "/api/projects/prj_a/statuses", { name: "s".repeat(61) }, "value_too_long"],
       ["POST", "/api/projects/prj_a/statuses", { name: "Blocked", isDone: "false" }, "invalid_field"],
       ["POST", "/api/projects/prj_a/statuses", { name: "Blocked", is_archived: "true" }, "invalid_field"],
+      ["POST", "/api/projects/prj_a/statuses", { name: "Blocked", isReview: "yes" }, "invalid_field"],
+      ["PATCH", "/api/projects/prj_a/statuses/todo", { is_review: 2 }, "invalid_field"],
       ["PATCH", "/api/projects/prj_a/statuses/todo", { position: "abc" }, "invalid_field"],
       ["PATCH", "/api/projects/prj_a/statuses/todo", { position: 1e20 }, "invalid_field"],
       ["PATCH", "/api/projects/prj_a/statuses/todo", { position: 3e9 }, "invalid_field"],

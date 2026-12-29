@@ -19,6 +19,7 @@ export type TaskStatusRow = {
   position: number | string;
   is_done: number | string | boolean;
   is_archived: number | string | boolean;
+  is_review: number | string | boolean;
   created_at: string;
   updated_at: string;
 };
@@ -32,6 +33,7 @@ export const taskStatusColumns = [
   "position",
   "is_done",
   "is_archived",
+  "is_review",
   "created_at",
   "updated_at",
 ] as const;
@@ -55,6 +57,7 @@ export function taskStatusFromRow(row: TaskStatusRow): TaskStatusDefinition {
     position: Number(row.position),
     isDone: flag(row.is_done),
     isArchived: flag(row.is_archived),
+    isReview: flag(row.is_review),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -70,6 +73,7 @@ export function taskStatusToRow(status: TaskStatusDefinition): Insertable<TaskSt
     position: status.position,
     is_done: flagColumn(status.isDone),
     is_archived: flagColumn(status.isArchived),
+    is_review: flagColumn(status.isReview),
     created_at: sqlTimestamp(status.createdAt),
     updated_at: sqlTimestamp(status.updatedAt),
   };
@@ -92,6 +96,7 @@ export function taskStatusPatchToRow(patch: TaskStatusUpdatePatch): Updateable<T
     position: patch.position,
     is_done: flagColumn(patch.isDone),
     is_archived: flagColumn(patch.isArchived),
+    is_review: flagColumn(patch.isReview),
     updated_at: sqlTimestamp(patch.updatedAt),
   };
 }

@@ -470,6 +470,7 @@ export type TaskStatusesTable = {
   is_archived: Generated<number>;
   created_at: Generated<string>;
   updated_at: Generated<string>;
+  is_review: Generated<number>;
 };
 
 export type TaskTemplatesTable = {
@@ -956,6 +957,7 @@ export const tableColumns = {
     "is_archived",
     "created_at",
     "updated_at",
+    "is_review",
   ],
   task_templates: [
     "id",
@@ -1059,6 +1061,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0046_task_change_seq.sql",
-  postgres: "0038_task_change_seq.sql",
+  sqlite: "0047_task_status_review.sql",
+  postgres: "0039_task_status_review.sql",
 } as const;

@@ -145,6 +145,22 @@ describe.each(testDialects)("on %s", (dialect) => {
       expect(await db.get("SELECT COUNT(*) AS n FROM tasks WHERE title = 'No'")).toEqual({ n: 0 });
     });
 
+    it("shows a project's statuses with their flags in snake_case, the review flag among them", async () => {
+      await db.exec(
+        "INSERT INTO task_statuses (id, project_id, name, color, position, is_review) VALUES ('st_check', 'prj_a', 'Checking', '#d97706', 2, 1)",
+      );
+      const { token } = await createToken({ accessLevel: "read" });
+      const project = await call(token, "projectflare.projects.get", { projectId: "prj_a" });
+      const statuses = project.body.result.structuredContent.statuses as Record<string, unknown>[];
+      expect(
+        statuses.map(({ id, is_done, is_archived, is_review }) => ({ id, is_done, is_archived, is_review })),
+      ).toEqual([
+        { id: "todo", is_done: 0, is_archived: 0, is_review: 0 },
+        { id: "st_check", is_done: 0, is_archived: 0, is_review: 1 },
+        { id: "done", is_done: 1, is_archived: 0, is_review: 0 },
+      ]);
+    });
+
     it("keeps a token limited to one project out of the others", async () => {
       const { token } = await createToken({ accessLevel: "write", projectIds: ["prj_a"] });
       const projects = await call(token, "projectflare.projects.list", {});

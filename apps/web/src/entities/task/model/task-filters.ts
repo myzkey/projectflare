@@ -1,4 +1,4 @@
-import { isOpenTask, isOverdue } from "@projectflare/core/domain/task";
+import { isOpenTask, isOverdue, isReviewStatus } from "@projectflare/core/domain/task";
 import type { Task, TaskStatusDefinition } from "@/shared/api";
 import { dayValue, localDay } from "./calendar-day";
 import { statusFlagsOf } from "./open-task";
@@ -14,7 +14,10 @@ export type DueState = "overdue" | "soon" | "normal" | "none";
 
 export function createTaskClassifier(statuses: TaskStatusDefinition[], now = new Date()) {
   const doneStatuses = new Set(statuses.filter((status) => status.is_done).map((status) => status.id));
-  const reviewStatus = statuses.find((status) => status.id === "review" || /review/i.test(status.name));
+  // Core's rule: the statuses the project marked as review (never guessed from a name).
+  const reviewStatuses = new Set(
+    statuses.filter((status) => isReviewStatus({ isReview: Boolean(status.is_review) })).map((status) => status.id),
+  );
   const today = localDay(now);
   const lastSoonDay = dayValue(today) + dueSoonDays * dayMs;
 
@@ -36,7 +39,7 @@ export function createTaskClassifier(statuses: TaskStatusDefinition[], now = new
   const matches: Record<TaskFilter, (task: Task) => boolean> = {
     all: () => true,
     open: isOpen,
-    review: (task) => task.status === reviewStatus?.id,
+    review: (task) => reviewStatuses.has(task.status),
     dueSoon: (task) => dueState(task) === "soon",
     overdue: (task) => dueState(task) === "overdue",
     done: isDone,

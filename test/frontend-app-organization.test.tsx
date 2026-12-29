@@ -226,4 +226,28 @@ describe("React app: the organization's projects, members and roadmap", () => {
     expect(within(form).getByRole("combobox", { name: "Project to join (optional)" })).toHaveProperty("value", "prj_1");
     expect(within(form).getByRole("combobox", { name: "Project role" })).toHaveProperty("value", "editor");
   });
+
+  it("lets a project admin mark which statuses are review in the status settings", async () => {
+    const statuses = responses["/api/projects/prj_1/statuses"] as { id: string }[];
+    setOverrides({
+      "/api/projects/prj_1/statuses": statuses.map((status) => ({
+        ...status,
+        is_review: status.id === "done" ? 1 : 0,
+      })),
+    });
+    window.history.replaceState(null, "", "/projects/mvp/settings?tab=statuses");
+    render(<App />);
+
+    const boxes = await screen.findAllByRole("checkbox", { name: "Review" });
+    expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual(
+      statuses.map((status) => status.id === "done"),
+    );
+    fireEvent.click(boxes[0] as HTMLElement);
+    await waitFor(() =>
+      expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+        "/api/projects/prj_1/statuses/todo",
+        expect.objectContaining({ method: "PATCH", body: JSON.stringify({ isReview: 1 }) }),
+      ),
+    );
+  });
 });

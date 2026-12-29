@@ -193,6 +193,7 @@ export type TaskStatusUpdatePatch = {
   position: Position;
   isDone: boolean;
   isArchived: boolean;
+  isReview: boolean;
   /** The use case's clock time of the change. */
   updatedAt: string;
 };

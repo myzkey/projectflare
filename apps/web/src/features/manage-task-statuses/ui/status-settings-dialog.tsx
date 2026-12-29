@@ -71,7 +71,7 @@ export function StatusSettings(props: { projectId: string | null }) {
         {statuses.map((status, index) => (
           // Keyed by what the fields start from, so a saved change (or a move) shows in them.
           <ControlRow
-            key={`${status.id}:${status.name}:${status.color}:${status.is_done}`}
+            key={`${status.id}:${status.name}:${status.color}:${status.is_done}:${status.is_review}`}
             drag={drag.dragProps(status.id)}
             dropTarget={drag.isDropTarget(status.id)}
             dragLabel={t("drag", { name: status.name })}
@@ -120,6 +120,14 @@ export function StatusSettings(props: { projectId: string | null }) {
               onChange={(event) => {
                 const field = event.currentTarget;
                 save(status, { is_done: field.checked ? 1 : 0 }, () => (field.checked = Boolean(status.is_done)));
+              }}
+            />
+            <CheckboxField
+              label={t("review")}
+              defaultChecked={Boolean(status.is_review)}
+              onChange={(event) => {
+                const field = event.currentTarget;
+                save(status, { is_review: field.checked ? 1 : 0 }, () => (field.checked = Boolean(status.is_review)));
               }}
             />
           </ControlRow>

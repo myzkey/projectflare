@@ -167,7 +167,7 @@ packages/cloudflare/src/presentation/http/<area>-routes.ts, presentation/actions
   keeps), which keeps snake_case names so that rows and messages written before and after a deploy read the same.
 - **The presenters give the JSON clients read**: snake_case keys and the flags as they always were (`enabled` 0 or 1
   for webhook endpoints, notification channels and plugins, `true` / `false` for automation rules; `is_done` /
-  `is_archived` 0 or 1), then REST's `json()` camelCases every key. MCP answers, webhook, queue and outbox bodies and
+  `is_archived` / `is_review` 0 or 1), then REST's `json()` camelCases every key. MCP answers, webhook, queue and outbox bodies and
   the persisted rule JSON keep their shape; GitHub's webhook payload keeps GitHub's names. The project export and
   backups send the tables' rows as they are (their file format). `test/remaining-entities-rest.test.ts` pins the
   REST answers (file snapshots in `test/__snapshots__/remaining-entities-rest/`).
@@ -531,6 +531,14 @@ shows it.
   tasks only; the roadmap shows a project's archived tasks beside its progress ("50% · 1 archived"), so that a
   finished project below 100% reads as such. Demo mode (no database) counts the sample tasks' open ones the same way, and its sample tasks carry
   their status's `status_is_done` / `status_is_archived` like stored ones.
+- The "Review" filter of the task list shows the tasks whose status has the project's review flag (`is_review`, set
+  in the status settings; core's `isReviewStatus` in `domain/task-status.ts`), never a status guessed from its id or
+  name. A new project's "Review" status has it. Migrations `0047_task_status_review.sql` (D1) and
+  `migrations-postgres/0039_task_status_review.sql` gave it to every existing status the old guess matched (id
+  `review`, or a name containing "review" in any case), so the filter shows the same tasks after the upgrade; a
+  backup of an older release is restored the same way (`withNewerColumns` in `domain/backup.ts`). A renamed or
+  translated review status stays in the filter; a status merely named, say, "Review notes" is not in it unless the
+  project flags it. GitHub's pull-request sync still moves a task to the status with the id `review`.
 - Behaviour change in the web app: tasks in an archived status no longer count as overdue, at risk or open in "my
   tasks" (by due date or by project) or on the roadmap, and a project whose remaining tasks are all archived is no
   longer "late".

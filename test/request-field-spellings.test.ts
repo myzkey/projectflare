@@ -137,11 +137,22 @@ describe.each(testDialects)("every write route takes both spellings of its field
       { startsOn: null, dueOn: "2026-06-30" },
       ["startsOn", "dueOn"],
     );
-    await bothSpellings(
+    const status = await bothSpellings(
       (body) => api("POST", `/api/projects/${projectId}/statuses`, { name: `Status ${++n}`, ...body }),
-      { isDone: true, isArchived: false },
-      ["isDone", "isArchived"],
+      { isDone: false, isArchived: false, isReview: true },
+      ["isDone", "isArchived", "isReview"],
     );
+    expect(status).toMatchObject({ isDone: 0, isArchived: 0, isReview: 1 });
+    const unflagged = await bothSpellings(
+      (body) => api("PATCH", `/api/projects/${projectId}/statuses/${status.id}`, body),
+      { isReview: false },
+      ["isReview"],
+    );
+    expect(unflagged.isReview).toBe(0);
+    // A new project's Review status has the flag; its other statuses do not.
+    const listed = (await api("GET", `/api/projects/${projectId}/statuses`)).body as { id: string; isReview: number }[];
+    const flagOf = (id: string) => listed.find((one) => one.id === id)?.isReview;
+    expect(["todo", "in_progress", "review", "done", "archived", status.id].map(flagOf)).toEqual([0, 0, 1, 0, 0, 0]);
     const milestone = await bothSpellings(
       (body) => api("POST", `/api/projects/${projectId}/milestones`, { name: `M ${++n}`, ...body }),
       { dueOn: "2026-02-01" },
