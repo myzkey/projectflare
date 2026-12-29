@@ -161,6 +161,7 @@ describe("the demo's adapters", () => {
 const taskAggregate = [
   "packages/core/src/domain/task.ts",
   "packages/core/src/domain/task-status.ts",
+  "packages/core/src/domain/task-tree.ts",
   "packages/core/src/domain/task-history.ts",
   "packages/core/src/domain/task-edit-conflict.ts",
   "packages/core/src/domain/task-collaboration.ts",

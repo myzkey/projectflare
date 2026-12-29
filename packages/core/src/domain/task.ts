@@ -1,4 +1,6 @@
-import { type CalendarDate, type Integer, parseInteger } from "./values";
+import { ApplicationError } from "./errors";
+import type { TaskStatusDefinition } from "./task-status";
+import { type CalendarDate, type Integer, parseBoolean, parseInteger, parseName } from "./values";
 
 export { defaultTaskStatuses, type NewTaskStatus, type TaskStatusDefinition } from "./task-status";
 
@@ -29,6 +31,34 @@ export function isOpenTask(status: TaskStatusFlags | null | undefined): boolean 
 export function isOpenTaskIn(task: { status: TaskStatus }, statuses: readonly (TaskStatusFlags & { id: string })[]) {
   return isOpenTask(statuses.find((status) => status.id === task.status) ?? null);
 }
+
+/**
+ * A project's statuses have names of their own (the database keeps them unique): another status by the same name,
+ * whatever its case, is refused with an error the screen can explain, rather than failing as it is written.
+ */
+export function checkTaskStatusName(statuses: TaskStatusDefinition[], name: string, statusId: string | null) {
+  const taken = statuses.some(
+    (status) => status.id !== statusId && status.name.trim().toLowerCase() === name.trim().toLowerCase(),
+  );
+  if (taken) throw new ApplicationError("task_status_name_taken", 409);
+}
+
+/** The most statuses a project has (its board's columns). */
+export const maxTaskStatusesPerProject = 50;
+
+export const taskStatusLimitReached = () =>
+  new ApplicationError("task_status_limit_reached", 409, {
+    limit: "taskStatusesPerProject",
+    max: maxTaskStatusesPerProject,
+  });
+/** The longest status name, in characters. */
+export const taskStatusNameMaxLength = 60;
+
+export const parseTaskStatusName = (value: unknown) =>
+  parseName(value, { field: "name", max: taskStatusNameMaxLength });
+/** A flag sent as true or false; left out (or null) keeps `fallback`. */
+export const parseTaskStatusFlag = (value: unknown, field: string, fallback: boolean): boolean =>
+  value === undefined || value === null ? fallback : parseBoolean(value, { field });
 
 /**
  * Whether a task is overdue: open (`isOpenTask`, given its status's flags; null when no longer defined) and due

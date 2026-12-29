@@ -2,12 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createProjectTaskUseCase,
   createTaskStatusUseCase,
-  maxTaskStatusesPerProject,
   updateTaskStatusUseCase,
   updateTaskUseCase,
 } from "../packages/core/src/application/usecases/manage-tasks";
 import { ApplicationError } from "../packages/core/src/domain/errors";
-import type { Task } from "../packages/core/src/domain/task";
+import { maxTaskStatusesPerProject, type Task } from "../packages/core/src/domain/task";
 import type { TaskUpdatePatch, TaskUseCasePorts } from "../packages/core/src/ports/tasks";
 
 function createPorts(seedTasks: Task[] = []) {
