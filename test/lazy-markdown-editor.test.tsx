@@ -7,12 +7,12 @@ afterEach(cleanup);
 
 describe("MarkdownEditor while its code loads", () => {
   it("keeps the header, with what was typed and opened in it, when the editor arrives", async () => {
-    render(
+    const page = (placeholder: string) => (
       <form>
         <MarkdownEditor
           name="body"
           variant="document"
-          placeholder="Body"
+          placeholder={placeholder}
           ariaLabel="Body"
           header={
             <details>
@@ -21,8 +21,9 @@ describe("MarkdownEditor while its code loads", () => {
             </details>
           }
         />
-      </form>,
+      </form>
     );
+    const { rerender } = render(page("Body"));
     // The stand-in is drawn first (the editor's code loads lazily).
     expect(screen.queryByRole("button", { name: "Heading" })).toBeNull();
     const slug = screen.getByLabelText("slug") as HTMLInputElement;
@@ -39,5 +40,10 @@ describe("MarkdownEditor while its code loads", () => {
     // The header is in the editor's form, so it is still sent with it.
     expect(new FormData(slug.form as HTMLFormElement).get("slug")).toBe("typed-early");
     expect(document.querySelectorAll('input[name="slug"]')).toHaveLength(1);
+
+    // Drawn again by its page once the code is in, the editor shown stays: drawn anew, it would lose what was typed.
+    const editor = screen.getByRole("textbox", { name: "Body" });
+    rerender(page("Write"));
+    expect(screen.getByRole("textbox", { name: "Body" })).toBe(editor);
   });
 });

@@ -41,8 +41,6 @@ const sizeClass = {
   ),
 } as const;
 
-export type { MarkdownHeading };
-
 export type MarkdownViewProps = {
   markdown: string;
   /** sm: comments and descriptions, md: documents. */

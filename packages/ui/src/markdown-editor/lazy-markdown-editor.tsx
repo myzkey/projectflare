@@ -1,15 +1,17 @@
-import { lazy, type RefObject, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { type RefObject, Suspense, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../lib/cn";
+import { lazyComponent } from "../lib/lazy-component";
 import { editorInputClass, editorShellClass, editorToolbarClass } from "./editor-styles";
 import type { MarkdownEditorProps } from "./markdown-editor";
 
-const load = () => import("./markdown-editor");
-const MarkdownEditor = lazy(load);
+const { Component: MarkdownEditor, preload: preloadEditor } = lazyComponent(() =>
+  import("./markdown-editor").then((module) => module.default),
+);
 
 /** Starts loading the editor's code now (tests load it ahead, so no test waits for it). */
 export function preloadMarkdownEditor(): Promise<unknown> {
-  return load();
+  return preloadEditor();
 }
 
 export function LazyMarkdownEditor(props: MarkdownEditorProps) {
