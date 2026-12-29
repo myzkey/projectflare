@@ -8,4 +8,18 @@ export default {
   send: "ส่งความคิดเห็น",
   editComment: "แก้ไขความคิดเห็น",
   edited: "แก้ไขแล้ว",
+  reactions: "รีแอคชัน",
+  addReaction: "เพิ่มรีแอคชัน",
+  reactedBy: "{{names}} แสดงความรู้สึกด้วย {{emoji}}",
+  you: "คุณ",
+  reaction: {
+    "+1": "ถูกใจ",
+    "-1": "ไม่ถูกใจ",
+    laugh: "หัวเราะ",
+    hooray: "เย้",
+    confused: "สับสน",
+    heart: "หัวใจ",
+    rocket: "จรวด",
+    eyes: "ดวงตา",
+  },
 } satisfies LocaleTranslation<typeof commentJa, "th">;

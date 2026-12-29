@@ -147,6 +147,32 @@ const responses: Record<string, unknown> = {
   ],
 };
 
+/** A comment the signed-in user (usr_1) and Dev reacted to. */
+const reactedComment = {
+  kind: "comment",
+  at: "2026-06-12T09:00:00.000Z",
+  comment: {
+    id: "cmt_r",
+    task_id: "tsk_1",
+    author_user_id: "usr_2",
+    author_name: "Dev",
+    body: "Ready for review",
+    created_at: "2026-06-12 09:00:00",
+    updated_at: "2026-06-12 09:00:00",
+    reactions: [
+      {
+        content: "+1",
+        count: 2,
+        users: [
+          { id: "usr_1", name: "Local User" },
+          { id: "usr_2", name: "Dev" },
+        ],
+      },
+      { content: "eyes", count: 1, users: [{ id: "usr_2", name: "Dev" }] },
+    ],
+  },
+};
+
 let overrides: Record<string, unknown> = {};
 /** Paths whose answer never comes. */
 let hanging: string[] = [];
@@ -176,6 +202,12 @@ describe("task list, board and detail panel", () => {
             JSON.stringify({ id: "att_1", file_name: file.name, markdown: `![${file.name}](/files/att_1)` }),
             { headers: { "content-type": "application/json" } },
           );
+        }
+        // A reaction given or taken back: the comment as it was (the timeline is read again).
+        if (init?.method === "PUT" || init?.method === "DELETE") {
+          return new Response(JSON.stringify({ id: url.split("/")[5] }), {
+            headers: { "content-type": "application/json" },
+          });
         }
         if (init?.method === "PATCH" || init?.method === "POST") {
           const body = JSON.parse(String(init.body ?? "{}"));
@@ -278,6 +310,30 @@ describe("task list, board and detail panel", () => {
       expect(requests("PATCH", "/api/tasks/tsk_1/comments/cmt_mine")).toEqual([{ body: "Mine, corrected" }]),
     );
     await waitFor(() => expect(editForm()).toBeNull());
+  });
+
+  it("shows a comment's reactions, and gives or takes back the user's own", async () => {
+    overrides = { "/api/tasks/tsk_1/timeline": [reactedComment] };
+    window.history.replaceState(null, "", "/projects/mvp/tasks/PF-1");
+    render(<App />);
+
+    const activity = await screen.findByRole("region", { name: "Activity" });
+    const reactions = await within(activity).findByRole("group", { name: "Reactions" });
+    const mine = within(reactions).getByRole("button", { name: "You and Dev reacted with 👍 (2)" });
+    expect(mine.getAttribute("aria-pressed")).toBe("true");
+    const theirs = within(reactions).getByRole("button", { name: "Dev reacted with 👀 (1)" });
+    expect(theirs.getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.click(mine);
+    await waitFor(() => expect(requests("DELETE", "/api/tasks/tsk_1/comments/cmt_r/reactions/%2B1")).toHaveLength(1));
+    await waitFor(() => expect((mine as HTMLButtonElement).disabled).toBe(false));
+
+    fireEvent.click(within(reactions).getByRole("button", { name: "Add reaction" }));
+    const picker = within(reactions).getByRole("toolbar", { name: "Add reaction" });
+    expect(within(picker).getAllByRole("button")).toHaveLength(8);
+    fireEvent.click(within(picker).getByRole("button", { name: "Rocket" }));
+    await waitFor(() => expect(requests("PUT", "/api/tasks/tsk_1/comments/cmt_r/reactions/rocket")).toEqual([{}]));
+    expect(within(reactions).queryByRole("toolbar")).toBeNull();
   });
 
   it("opens an image of a comment larger over the page, and closes it again", async () => {
@@ -774,6 +830,7 @@ describe("task list, board and detail panel", () => {
       "/api/workspaces/ws_demo/projects": (responses["/api/workspaces/ws_demo/projects"] as object[]).map(
         (project) => ({ ...project, my_role: "viewer" }),
       ),
+      "/api/tasks/tsk_1/timeline": [reactedComment],
     };
     window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_1");
     render(<App />);
@@ -784,6 +841,10 @@ describe("task list, board and detail panel", () => {
     expect(within(panel).queryByRole("button", { name: "Edit" })).toBeNull();
     expect(within(panel).queryByRole("button", { name: "Send comment" })).toBeNull();
     expect((within(panel).getByRole("checkbox", { name: "Wire child tasks" }) as HTMLInputElement).disabled).toBe(true);
+    // Reactions are shown, with no way to give one.
+    const reactions = await within(panel).findByRole("group", { name: "Reactions" });
+    expect(within(reactions).getByTitle("You and Dev reacted with 👍").textContent).toContain("2");
+    expect(within(reactions).queryByRole("button")).toBeNull();
   });
 
   it("does not offer viewers the board's move menu", async () => {

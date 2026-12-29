@@ -450,6 +450,11 @@ export const api = {
   /** Changes the text of a comment the user wrote. */
   updateComment: (taskId: string, commentId: string, body: string) =>
     patchJson<TaskComment>(`/api/tasks/${taskId}/comments/${encodeURIComponent(commentId)}`, { body }),
+  /** Gives (`give`) or takes back the user's reaction to a comment; answers the comment with its reactions. */
+  reactToComment: (taskId: string, commentId: string, content: string, give: boolean) => {
+    const path = `/api/tasks/${taskId}/comments/${encodeURIComponent(commentId)}/reactions/${encodeURIComponent(content)}`;
+    return give ? putJson<TaskComment>(path, {}) : deleteJson<TaskComment>(path);
+  },
   taskAttachments: (taskId: string) => requestJson<Attachment[]>(`/api/tasks/${taskId}/attachments`),
   uploadTaskAttachment: (taskId: string, body: FormData) =>
     postForm<Attachment>(`/api/tasks/${taskId}/attachments`, body),

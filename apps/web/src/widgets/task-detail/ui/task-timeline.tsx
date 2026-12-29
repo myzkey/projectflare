@@ -14,6 +14,7 @@ import { useAssigneeName } from "@/entities/member";
 import { usePermissions, useSession } from "@/entities/project";
 import { describeTaskEvent, taskNs, useStatusLabel, useTaskStatuses } from "@/entities/task";
 import { EditCommentForm } from "@/features/edit-comment";
+import { CommentReactions } from "@/features/react-to-comment";
 import type { Task, TaskEvent, TaskTimelineItem } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatDate, formatShortDate } from "@/shared/lib";
@@ -147,6 +148,12 @@ export function TaskTimeline({ task, hideChanges = false }: { task: Task; hideCh
                       size="sm"
                       onClick={() => setEditing(comment.id)}
                     />
+                  )
+                }
+                footer={
+                  editing !== comment.id &&
+                  (canEdit || Boolean(comment.reactions?.length)) && (
+                    <CommentReactions task={task} comment={comment} meId={me?.id ?? null} canReact={canEdit} />
                   )
                 }
               >

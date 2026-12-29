@@ -34,11 +34,13 @@ export type ActivityCommentProps = {
   meta?: string;
   /** At the end of the header, e.g. an edit button. */
   actions?: ReactNode;
+  /** Under the text, e.g. the comment's reactions. */
+  footer?: ReactNode;
   children: ReactNode;
 };
 
 /** A comment: the author's avatar on the line, then a card with their name and the time above the text. */
-export function ActivityComment({ author, time, timeTitle, meta, actions, children }: ActivityCommentProps) {
+export function ActivityComment({ author, time, timeTitle, meta, actions, footer, children }: ActivityCommentProps) {
   return (
     <li className="relative grid min-w-0 grid-cols-[28px_minmax(0,1fr)] gap-x-3 py-1.5">
       <span className="relative mt-1 rounded-full ring-4 ring-surface">
@@ -56,6 +58,7 @@ export function ActivityComment({ author, time, timeTitle, meta, actions, childr
           {actions && <span className="ms-auto -me-1.5 flex shrink-0 items-center gap-1">{actions}</span>}
         </header>
         <div className="min-w-0 px-3 py-2.5 leading-[1.7] text-[#33332f]">{children}</div>
+        {footer && <div className="min-w-0 px-3 pb-2.5">{footer}</div>}
       </article>
     </li>
   );

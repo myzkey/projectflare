@@ -8,4 +8,18 @@ export default {
   send: "ارسال دیدگاه",
   editComment: "ویرایش دیدگاه",
   edited: "ویرایش‌شده",
+  reactions: "واکنش‌ها",
+  addReaction: "افزودن واکنش",
+  reactedBy: "{{names}} با {{emoji}} واکنش نشان داد",
+  you: "شما",
+  reaction: {
+    "+1": "پسندیدن",
+    "-1": "نپسندیدن",
+    laugh: "خنده",
+    hooray: "هورا",
+    confused: "گیج",
+    heart: "قلب",
+    rocket: "موشک",
+    eyes: "چشم‌ها",
+  },
 } satisfies LocaleTranslation<typeof commentJa, "fa">;

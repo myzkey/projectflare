@@ -8,4 +8,18 @@ export default {
   send: "Send kommentar",
   editComment: "Rediger kommentar",
   edited: "redigert",
+  reactions: "Reaksjoner",
+  addReaction: "Legg til reaksjon",
+  reactedBy: "{{names}} reagerte med {{emoji}}",
+  you: "Du",
+  reaction: {
+    "+1": "Tommel opp",
+    "-1": "Tommel ned",
+    laugh: "Latter",
+    hooray: "Hurra",
+    confused: "Forvirret",
+    heart: "Hjerte",
+    rocket: "Rakett",
+    eyes: "Øyne",
+  },
 } satisfies LocaleTranslation<typeof commentJa, "nb">;

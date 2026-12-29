@@ -8,4 +8,18 @@ export default {
   send: "Kirim komentar",
   editComment: "Sunting komentar",
   edited: "disunting",
+  reactions: "Reaksi",
+  addReaction: "Tambahkan reaksi",
+  reactedBy: "{{names}} bereaksi dengan {{emoji}}",
+  you: "Anda",
+  reaction: {
+    "+1": "Jempol ke atas",
+    "-1": "Jempol ke bawah",
+    laugh: "Tertawa",
+    hooray: "Hore",
+    confused: "Bingung",
+    heart: "Hati",
+    rocket: "Roket",
+    eyes: "Mata",
+  },
 } satisfies LocaleTranslation<typeof commentJa, "id">;

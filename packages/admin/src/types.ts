@@ -221,7 +221,12 @@ export type TaskComment = {
   created_at: string;
   /** Differs from created_at once the comment has been edited. */
   updated_at?: string;
+  /** Each reaction given, in the server's order (`+1`, `-1`, `laugh`, `hooray`, `confused`, `heart`, `rocket`, `eyes`). */
+  reactions?: CommentReaction[];
 };
+
+/** A reaction on a comment: how many gave it, and who, in the order they did. */
+export type CommentReaction = { content: string; count: number; users: { id: string; name: string | null }[] };
 
 export type Attachment = {
   id: string;
