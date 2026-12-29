@@ -3,6 +3,7 @@ import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 const hook = "https://api.cloudflare.com/client/v4/workers/builds/deploy_hooks/hook_123";
 
@@ -63,9 +64,7 @@ describe.each(testDialects)("onboarding API on %s", (dialect) => {
   });
 
   it("counts a project, a member or an invitation as the steps they are", async () => {
-    await db.exec(
-      `INSERT INTO projects (id, workspace_id, name, slug, "key") VALUES ('prj_mine', 'ws_demo', 'Mine', 'mine', 'MINE')`,
-    );
+    await seedProjects(db, { id: "prj_mine", name: "Mine", slug: "mine", key: "MINE" });
     await addMember();
     expect((await state(await owner("GET", "/onboarding"))).steps).toMatchObject({ project: true, invite: true });
   });
@@ -85,9 +84,7 @@ describe.each(testDialects)("onboarding API on %s", (dialect) => {
   });
 
   it.runIf(dialect === "d1")("removes the sample project with everything in it, and nothing else", async () => {
-    await db.exec(
-      `INSERT INTO projects (id, workspace_id, name, slug, "key") VALUES ('prj_mine', 'ws_demo', 'Mine', 'mine', 'MINE')`,
-    );
+    await seedProjects(db, { id: "prj_mine", name: "Mine", slug: "mine", key: "MINE" });
     expect(await rows("SELECT id FROM tasks WHERE project_id = 'prj_launch'")).not.toHaveLength(0);
 
     const removed = await state(await owner("DELETE", "/sample-project"));

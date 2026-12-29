@@ -17,6 +17,7 @@ import { createTaskReferencePorts } from "../packages/cloudflare/src/infrastruct
 import { createWikiUseCasePorts } from "../packages/cloudflare/src/infrastructure/database/repositories/wiki-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { createApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 /**
  * Two requests that make the same name at once: the use case's own check reads the project's names first, so a
@@ -33,9 +34,7 @@ describe.each(testDialects)("names made at the same time on %s", (dialect) => {
     db = await createTestDatabase(dialect);
     env = db.env;
     await signIn(env);
-    await db.exec(`
-      INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a'), ('prj_b', 'ws_demo', 'B', 'b');
-    `);
+    await seedProjects(db, { id: "prj_a", name: "A", slug: "a" }, { id: "prj_b", name: "B", slug: "b" });
   });
 
   describe("categories and milestones", () => {

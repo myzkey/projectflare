@@ -10,6 +10,7 @@ import { createRecurrenceUseCasePorts } from "../packages/cloudflare/src/infrast
 import { createTaskUseCasePorts } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { createApi, signIn } from "./support/api";
+import { seedMembers, seedProjects } from "./support/seed";
 
 describe.each(testDialects)("recurring tasks on %s", (dialect) => {
   let env: Env;
@@ -75,8 +76,8 @@ describe.each(testDialects)("recurring tasks on %s", (dialect) => {
     db = await createTestDatabase(dialect);
     env = db.env;
     await signIn(env);
+    await seedProjects(db, { id: "prj_r", name: "R", slug: "r" });
     await db.exec(`
-      INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_r', 'ws_demo', 'R', 'r');
       INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
         ('todo', 'prj_r', 'Todo', '#64748b', 1, 0, 0), ('done', 'prj_r', 'Done', '#16a34a', 2, 1, 0),
         ('archived', 'prj_r', 'Archived', '#6b7280', 3, 0, 1);
@@ -149,11 +150,7 @@ describe.each(testDialects)("recurring tasks on %s", (dialect) => {
       ).body.error,
     ).toBe("template_not_found");
     const recurrence = await createDaily();
-    await db.exec(`
-      INSERT INTO users (id, email, name) VALUES ('usr_v', 'viewer@example.com', 'Viewer');
-      INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_v', 'member');
-      INSERT INTO project_members (project_id, user_id, role) VALUES ('prj_r', 'usr_v', 'viewer');
-    `);
+    await seedMembers(db, { id: "usr_v", email: "viewer@example.com", name: "Viewer", projects: { prj_r: "viewer" } });
     expect((await api("GET", "/api/projects/prj_r/recurrences", undefined, "viewer@example.com")).status).toBe(200);
     expect(
       (await api("GET", `/api/projects/prj_r/recurrences/${recurrence.id}/runs`, undefined, "viewer@example.com"))
@@ -354,9 +351,7 @@ describe.each(testDialects)("recurring tasks on %s", (dialect) => {
   });
 
   it("lets projects take turns in a cron pass, so one project's many due recurrences cannot hold up others", async () => {
-    await db.exec(`
-      INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_s', 'ws_demo', 'S', 's');
-    `);
+    await seedProjects(db, { id: "prj_s", name: "S", slug: "s" });
     // Many in one project, due earlier than the other project's one.
     await insertRecurrences("prj_r", 30, "2026-03-01T00:00:00.000Z");
     await insertRecurrences("prj_s", 1, "2026-03-09T00:00:00.000Z");

@@ -5,6 +5,7 @@ import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/e
 import { processOutbox, redeliverOutbox } from "../packages/cloudflare/src/presentation/jobs/task-flow";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { callApi, signIn } from "./support/api";
+import { seedMembers, seedProjects } from "./support/seed";
 
 describe.each(testDialects)("the outbox of task changes on %s", (dialect) => {
   let env: Env;
@@ -58,16 +59,14 @@ describe.each(testDialects)("the outbox of task changes on %s", (dialect) => {
       }),
     );
     await signIn(env);
+    await seedProjects(db, { id: "prj_o", name: "Outbox", slug: "outbox", key: "OB" });
+    await seedMembers(db, { id: "usr_o_dev", email: "dev-o@example.com", name: "Dev", projects: { prj_o: "editor" } });
     await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_o', 'ws_demo', 'Outbox', 'outbox', 'OB');
-    INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
       ('todo', 'prj_o', 'Todo', '#64748b', 1, 0, 0),
       ('doing', 'prj_o', 'Doing', '#64748b', 2, 0, 0);
-    INSERT INTO tasks (id, project_id, title, status, version) VALUES ('tsk_o', 'prj_o', 'Ship', 'todo', 1);
-    INSERT INTO users (id, email, name) VALUES ('usr_o_dev', 'dev-o@example.com', 'Dev');
-    INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_o_dev', 'member');
-    INSERT INTO project_members (project_id, user_id, role) VALUES ('prj_o', 'usr_o_dev', 'editor');
-  `);
+      INSERT INTO tasks (id, project_id, title, status, version) VALUES ('tsk_o', 'prj_o', 'Ship', 'todo', 1);
+    `);
     const rule = await api("POST", "/api/projects/prj_o/automations", {
       name: "Escalate",
       trigger: { type: "task.status_changed", to: "doing" },

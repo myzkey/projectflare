@@ -5,6 +5,7 @@ import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/e
 import { createWebhookEventRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/webhook-event-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { callApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 describe.each(testDialects)("what a generic webhook can make the instance keep, on %s", (dialect) => {
   let env: Env;
@@ -27,11 +28,11 @@ describe.each(testDialects)("what a generic webhook can make the instance keep, 
     db = await createTestDatabase(dialect);
     env = { ...db.env, AUTH_MODE: "development" } as Env;
     await signIn(env);
+    await seedProjects(db, { id: "prj_in", name: "Intake", slug: "intake", key: "IN" });
     await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_in', 'ws_demo', 'Intake', 'intake', 'IN');
-    INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
       ('st_open', 'prj_in', 'Open', '#64748b', 1, 0, 0);
-  `);
+    `);
     const created = await api("POST", "/api/projects/prj_in/webhook-endpoints", { name: "Alerts" });
     endpoint = { id: created.body.id, token: created.body.token };
   });

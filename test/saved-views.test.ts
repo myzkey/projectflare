@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { createApi, signIn } from "./support/api";
+import { seedMembers, seedProjects } from "./support/seed";
 
 const state = (params: Record<string, string>) => ({ version: 1, params });
 
@@ -15,12 +16,12 @@ describe.each(testDialects)("saved views on %s", (dialect) => {
     db = await createTestDatabase(dialect);
     env = db.env;
     await signIn(env);
-    await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a'), ('prj_b', 'ws_demo', 'B', 'b');
-    INSERT INTO users (id, email, name) VALUES ('usr_e', 'editor@example.com', 'Editor'), ('usr_v', 'viewer@example.com', 'Viewer');
-    INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_e', 'member'), ('ws_demo', 'usr_v', 'member');
-    INSERT INTO project_members (project_id, user_id, role) VALUES ('prj_a', 'usr_e', 'editor'), ('prj_a', 'usr_v', 'viewer');
-  `);
+    await seedProjects(db, { id: "prj_a", name: "A", slug: "a" }, { id: "prj_b", name: "B", slug: "b" });
+    await seedMembers(
+      db,
+      { id: "usr_e", email: "editor@example.com", name: "Editor", projects: { prj_a: "editor" } },
+      { id: "usr_v", email: "viewer@example.com", name: "Viewer", projects: { prj_a: "viewer" } },
+    );
   });
 
   it("keeps a view's name, layout and query, and lists one's own and the shared ones in order", async () => {

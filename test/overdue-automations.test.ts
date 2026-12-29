@@ -3,6 +3,7 @@ import { runOverdueAutomations } from "../packages/cloudflare/src/presentation/j
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { createApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 describe.each(testDialects)("overdue automations on %s", (dialect) => {
   let env: Env;
@@ -33,11 +34,11 @@ describe.each(testDialects)("overdue automations on %s", (dialect) => {
     db = await createTestDatabase(dialect);
     env = db.env;
     await signIn(env);
+    await seedProjects(db, { id: "prj_a", name: "A", slug: "a" }, { id: "prj_b", name: "B", slug: "b" });
     await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a'), ('prj_b', 'ws_demo', 'B', 'b');
-    INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
       ('todo', 'prj_a', 'Todo', '#64748b', 1, 0, 0), ('todo', 'prj_b', 'Todo', '#64748b', 1, 0, 0);
-  `);
+    `);
     await overdueRule("prj_a");
     await overdueRule("prj_b");
   });

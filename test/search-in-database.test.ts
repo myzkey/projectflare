@@ -3,6 +3,7 @@ import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { createApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 /** The results each search should give, the same on both databases. */
 const titles = [
@@ -51,8 +52,8 @@ describe.each(testDialects)("searching in the database on %s", (dialect) => {
     db = await createTestDatabase(dialect);
     env = db.env;
     await signIn(env);
+    await seedProjects(db, { id: "prj_s", name: "S", slug: "s" });
     await db.exec(`
-      INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_s', 'ws_demo', 'S', 's');
       INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
         ('todo', 'prj_s', 'Todo', '#64748b', 1, 0, 0), ('done', 'prj_s', 'Done', '#16a34a', 2, 1, 0);
     `);

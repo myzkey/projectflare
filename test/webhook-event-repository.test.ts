@@ -12,6 +12,7 @@ import {
 import type { WebhookEventRepository } from "../packages/core/src/ports/webhook-events";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 /** The `WebhookEventRepository` contract, as core relies on it, on each database. */
 describe.each(testDialects)("webhook event repository on %s", (dialect) => {
@@ -42,10 +43,10 @@ describe.each(testDialects)("webhook event repository on %s", (dialect) => {
     db = await createTestDatabase(dialect);
     const env = { ...db.env, AUTH_MODE: "development" } as Env;
     await signIn(env, "o@example.com");
+    await seedProjects(db, { id: "prj_ev", name: "Events", slug: "events", key: "EV" });
     await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_ev', 'ws_demo', 'Events', 'events', 'EV');
-    INSERT INTO webhook_endpoints (id, project_id, name, secret_hash) VALUES ('ep_1', 'prj_ev', 'A', 'h');
-  `);
+      INSERT INTO webhook_endpoints (id, project_id, name, secret_hash) VALUES ('ep_1', 'prj_ev', 'A', 'h');
+    `);
     events = createWebhookEventRepository(env);
   });
 

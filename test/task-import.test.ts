@@ -3,6 +3,7 @@ import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { callApi, signIn } from "./support/api";
+import { seedMembers, seedProjects } from "./support/seed";
 
 describe.each(testDialects)("importing tasks on %s", (dialect) => {
   let env: Env;
@@ -22,14 +23,17 @@ describe.each(testDialects)("importing tasks on %s", (dialect) => {
     db = await createTestDatabase(dialect);
     env = db.env;
     await signIn(env);
+    await seedProjects(db, { id: "prj_i", name: "I", slug: "i", key: "IMP" });
+    await seedMembers(db, {
+      id: "usr_dev",
+      email: "dev@example.com",
+      name: "Dev Person",
+      projects: { prj_i: "editor" },
+    });
     await db.exec(`
-      INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_i', 'ws_demo', 'I', 'i', 'IMP');
       INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
         ('todo', 'prj_i', 'Todo', '#64748b', 1, 0, 0), ('done', 'prj_i', 'Done', '#16a34a', 2, 1, 0);
       INSERT INTO task_categories (id, project_id, name, color) VALUES ('cat_ops', 'prj_i', 'Ops', '#000000');
-      INSERT INTO users (id, email, name) VALUES ('usr_dev', 'dev@example.com', 'Dev Person');
-      INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_dev', 'member');
-      INSERT INTO project_members (project_id, user_id, role) VALUES ('prj_i', 'usr_dev', 'editor');
     `);
   });
 
@@ -271,11 +275,7 @@ describe.each(testDialects)("importing tasks on %s", (dialect) => {
   });
 
   it("refuses viewers, read-only tokens, too many rows and a bad import id, and audits an import once", async () => {
-    await db.exec(`
-      INSERT INTO users (id, email, name) VALUES ('usr_v', 'viewer@example.com', 'Viewer');
-      INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_v', 'member');
-      INSERT INTO project_members (project_id, user_id, role) VALUES ('prj_i', 'usr_v', 'viewer');
-    `);
+    await seedMembers(db, { id: "usr_v", email: "viewer@example.com", name: "Viewer", projects: { prj_i: "viewer" } });
     const row = { line: 2, title: "X" };
     expect((await send([row], { dryRun: true })).status).toBe(200);
     const viewer = await api(
