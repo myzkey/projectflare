@@ -9,7 +9,8 @@ import { type ApiClient, apiPath } from "./ports.ts";
 type ServerRecord = Readonly<Record<string, unknown>>;
 
 export type Project = ServerRecord & { id: string; workspaceId: string; name: string };
-type Task = ServerRecord & { id: string; projectId: string; title: string };
+export type Task = ServerRecord & { id: string; projectId: string; title: string };
+export type TaskStatus = ServerRecord & { id: string; name: string };
 type TaskComment = ServerRecord & { id: string; createdAt: string };
 
 function unexpected(what: string): CliError {
@@ -78,6 +79,35 @@ export async function readMe(api: ApiClient, signal: AbortSignal): Promise<Ident
 export async function listProjects(api: ApiClient, signal: AbortSignal): Promise<Project[]> {
   const { body } = await api.request({ method: "GET", path: "/projects", signal });
   return listOf<Project>(body, "the project list", ["id", "workspaceId", "name"], 10_000);
+}
+
+/** One project (`GET /projects/:id`): its key and organization name a task by its number. */
+export async function readProject(api: ApiClient, projectId: string, signal: AbortSignal): Promise<Project> {
+  const { body } = await api.request({ method: "GET", path: apiPath("projects", projectId), signal });
+  return recordWith<Project>(body, "the project", ["id", "workspaceId", "name"]);
+}
+
+/** A project's statuses (`GET /projects/:id/statuses`), in the server's order. */
+export async function listStatuses(api: ApiClient, projectId: string, signal: AbortSignal): Promise<TaskStatus[]> {
+  const { body } = await api.request({ method: "GET", path: apiPath("projects", projectId, "statuses"), signal });
+  return listOf<TaskStatus>(body, "the status list", ["id", "name"], 1_000);
+}
+
+/** One task whole, with its description (`GET /tasks/:id`). */
+export async function readTask(api: ApiClient, taskId: string, signal: AbortSignal): Promise<Task> {
+  const { body } = await api.request({ method: "GET", path: apiPath("tasks", taskId), signal });
+  return recordWith<Task>(body, "the task", taskFields);
+}
+
+/** One task by its key, `PRO-12` (`GET /workspaces/:id/tasks/:key`); the server reads the key. */
+export async function readTaskByKey(
+  api: ApiClient,
+  workspaceId: string,
+  key: string,
+  signal: AbortSignal,
+): Promise<Task> {
+  const { body } = await api.request({ method: "GET", path: apiPath("workspaces", workspaceId, "tasks", key), signal });
+  return recordWith<Task>(body, "the task", taskFields);
 }
 
 /** The server's own bound on a project's tasks (docs/limits.md); a longer list is not one the CLI trusts. */

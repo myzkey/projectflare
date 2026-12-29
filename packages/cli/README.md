@@ -29,6 +29,8 @@ projectflare login --url https://pm.example.com    # hidden prompt; asks the ser
 projectflare status --check                        # profile, instance, project, credential, and who the server says you are
 projectflare project list                          # ID, KEY, NAME, ORGANIZATION
 projectflare project list --json                   # {"ok":true,"data":[{...project}]}
+projectflare task list --project <projectId>       # KEY, STATUS, PRIORITY, DUE, TITLE of the open tasks
+projectflare task view PRO-12                      # one task with its description
 projectflare init --project <projectId>            # .projectflare.json: profile and project, nothing secret
 projectflare logout                                # delete the stored token
 ```

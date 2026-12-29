@@ -4,6 +4,7 @@ import type { Command } from "./command.ts";
 import { commandHelp, rootHelp } from "./help.ts";
 import { profileCommands } from "./profile-commands.ts";
 import { projectCommands } from "./project-commands.ts";
+import { taskCommands } from "./task-commands.ts";
 
 /** `projectflare version`, and `--version` anywhere on the command line. */
 export const versionCommand: Command = {
@@ -31,4 +32,10 @@ const helpCommand: Command = {
  * Every command of the CLI. A command is registered by adding it here; its name, arguments and options are then
  * validated, shown in the help and given `--json`, `--no-input` and Ctrl-C handling by `run`.
  */
-export const commands: readonly Command[] = [helpCommand, versionCommand, ...profileCommands, ...projectCommands];
+export const commands: readonly Command[] = [
+  helpCommand,
+  versionCommand,
+  ...profileCommands,
+  ...projectCommands,
+  ...taskCommands,
+];

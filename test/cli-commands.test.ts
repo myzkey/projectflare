@@ -12,7 +12,7 @@ import { commands as registered } from "../packages/cli/src/presentation/command
 import type { Envelope } from "../packages/cli/src/presentation/output.ts";
 import { run } from "../packages/cli/src/presentation/run.ts";
 import { serverClient } from "../packages/cli/src/presentation/server.ts";
-import { formatTable } from "../packages/cli/src/presentation/table.ts";
+import { displayWidth, formatTable } from "../packages/cli/src/presentation/table.ts";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
 // The first commands that talk to the server (docs/cli.md#commands): login's check, status --check and project list,
@@ -139,10 +139,16 @@ describe.each(testDialects)("cli commands against the Worker on %s", (dialect) =
     }
     await db.exec(`
       UPDATE workspaces SET name = 'Demo Org' WHERE id = 'ws_demo';
-      INSERT INTO projects (id, workspace_id, name, slug, key) VALUES
-        ('prj_a', 'ws_demo', 'Alpha', 'alpha', 'ALP'), ('prj_b', 'ws_demo', 'Beta', 'beta', 'BET');
-      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived)
-        VALUES ('todo', 'prj_a', 'Todo', '#64748b', 1, 0, 0);
+      INSERT INTO projects (id, workspace_id, name, slug, key, last_task_number) VALUES
+        ('prj_a', 'ws_demo', 'Alpha', 'alpha', 'ALP', 3), ('prj_b', 'ws_demo', 'Beta', 'beta', 'BET', 1);
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+        ('todo', 'prj_a', 'Todo', '#64748b', 1, 0, 0), ('doing', 'prj_a', '作業中', '#2563eb', 2, 0, 0),
+        ('done', 'prj_a', 'Done', '#16a34a', 3, 1, 0), ('todo', 'prj_b', 'Todo', '#64748b', 1, 0, 0);
+      INSERT INTO tasks (id, project_id, title, status, number, priority, description) VALUES
+        ('tsk_a1', 'prj_a', 'Write the spec', 'doing', 1, 'high', 'First line\n\u001b[2Jsecond'),
+        ('tsk_a2', 'prj_a', 'Ship it', 'done', 2, 'medium', NULL),
+        ('tsk_a3', 'prj_a', '仕様を書く', 'todo', 3, 'low', NULL),
+        ('tsk_b1', 'prj_b', 'Secret B', 'todo', 1, 'medium', NULL);
       INSERT INTO users (id, email, name) VALUES ('usr_v', 'viewer@example.com', 'Viewer');
       INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_v', 'member');
       INSERT INTO project_members (project_id, user_id, role) VALUES ('prj_a', 'usr_v', 'viewer');
@@ -315,6 +321,93 @@ describe.each(testDialects)("cli commands against the Worker on %s", (dialect) =
     expect(await json(["project", "list"], { env: {} })).toMatchObject({ code: 4 });
   });
 
+  it("task list shows the project's open tasks, filters them and fails without a project", async () => {
+    const { token } = await createToken({ accessLevel: "read" });
+    expect((await login(token)).code).toBe(0);
+    const table = await cli(["task", "list", "--project", "prj_a"]);
+    expect(table).toMatchObject({ code: 0, stderr: "" });
+    const rows = table.stdout
+      .trimEnd()
+      .split("\n")
+      .map((line) => line.split(/\s{2,}/));
+    expect(rows).toEqual([
+      ["KEY", "STATUS", "PRIORITY", "DUE", "TITLE"],
+      ["ALP-3", "Todo", "low", "-", "仕様を書く"],
+      ["ALP-1", "作業中", "high", "-", "Write the spec"],
+    ]);
+    // Wide characters take two columns: every TITLE starts in the same column.
+    const lines = table.stdout.trimEnd().split("\n");
+    const titleColumn = (line: string) => displayWidth(line.slice(0, line.lastIndexOf("  ") + 2));
+    expect(new Set(lines.map(titleColumn)).size).toBe(1);
+
+    const all = await json(["task", "list", "--project", "prj_a", "--all"]);
+    expect(all.envelope.data.map((task: { taskKey: string }) => task.taskKey)).toEqual(["ALP-3", "ALP-1", "ALP-2"]);
+    const done = await json(["task", "list", "--project", "prj_a", "--status", "done"]);
+    expect(done.envelope.data.map((task: { id: string }) => task.id)).toEqual(["tsk_a2"]);
+    const named = await json(["task", "list", "--project", "prj_a", "--status", "作業中"]);
+    expect(named.envelope.data.map((task: { id: string }) => task.id)).toEqual(["tsk_a1"]);
+    expect(await json(["task", "list", "--project", "prj_a", "--status", "nope"])).toMatchObject({
+      code: 2,
+      envelope: { error: { code: "invalid_argument" } },
+    });
+
+    const me = (await json(["status", "--check"])).envelope.data.server.identity.user.id;
+    await db.exec(`UPDATE tasks SET assignee_user_id = '${me}' WHERE id = 'tsk_a3'`);
+    const mine = await json(["task", "list", "--project", "prj_a", "--assignee", "me"]);
+    expect(mine.envelope.data.map((task: { id: string }) => task.id)).toEqual(["tsk_a3"]);
+    const nobody = await json(["task", "list", "--project", "prj_a", "--assignee", "none"]);
+    expect(nobody.envelope.data.map((task: { id: string }) => task.id)).toEqual(["tsk_a1"]);
+
+    expect(await json(["task", "list"])).toMatchObject({ code: 2, envelope: { error: { code: "missing_argument" } } });
+    const scoped = await createToken({ accessLevel: "read", projectIds: ["prj_b"] });
+    const env = { PROJECTFLARE_URL: origin, PROJECTFLARE_TOKEN: scoped.token };
+    expect(await json(["task", "list", "--project", "prj_a"], { env })).toMatchObject({
+      code: 6,
+      envelope: { error: { code: "not_found" } },
+    });
+  });
+
+  it("task view finds a task by key, number or id, and prints its description safely", async () => {
+    const { token } = await createToken({ accessLevel: "read" });
+    expect((await login(token)).code).toBe(0);
+    const text = await cli(["task", "view", "alp-1"]);
+    expect(text).toMatchObject({ code: 0, stderr: "" });
+    const lines = text.stdout.split("\n");
+    expect(lines[0]).toBe("ALP-1  Write the spec");
+    expect(lines).toContain("Status:    作業中");
+    expect(lines).toContain("Priority:  high");
+    expect(lines).toContain("ID:        tsk_a1");
+    expect(lines.slice(-3)).toEqual(["First line", "�[2Jsecond", ""]);
+
+    for (const argv of [["ALP-1"], ["1", "--project", "prj_a"], ["tsk_a1"]]) {
+      const found = await json(["task", "view", ...argv]);
+      expect(found.envelope).toMatchObject({ ok: true, data: { id: "tsk_a1", description: expect.any(String) } });
+    }
+    expect(await json(["task", "view", "1"])).toMatchObject({
+      code: 2,
+      envelope: { error: { code: "missing_argument" } },
+    });
+    expect(await json(["task", "view", "ALP-99"])).toMatchObject({
+      code: 6,
+      envelope: { error: { code: "not_found" } },
+    });
+    expect(await json(["task", "view", "no such/task"])).toMatchObject({
+      code: 2,
+      envelope: { error: { code: "invalid_argument" } },
+    });
+    expect(await json(["task", "view"])).toMatchObject({ code: 2 });
+
+    // A token limited to one project cannot see another project's task, by any name.
+    const scoped = await createToken({ accessLevel: "read", projectIds: ["prj_a"] });
+    const env = { PROJECTFLARE_URL: origin, PROJECTFLARE_TOKEN: scoped.token };
+    for (const name of ["BET-1", "tsk_b1"]) {
+      expect(await json(["task", "view", name], { env })).toMatchObject({
+        code: 6,
+        envelope: { error: { code: "not_found" } },
+      });
+    }
+  });
+
   it("reports what the server refuses with exit 4: a read-only token, and a role that does not allow it", async () => {
     const reader = await createToken({ accessLevel: "read" });
     const readOnly = await cli(["test", "create-task"], {
@@ -341,5 +434,18 @@ describe("cli text output of server data", () => {
   it("replaces control characters, so a name cannot rewrite the terminal", () => {
     const table = formatTable(["ID", "NAME"], [["prj_a", "Evil\u001b[2J\nline\u202e"]]);
     expect(table).toBe("ID     NAME\nprj_a  Evil�[2J�line�");
+  });
+
+  it("pads a column by the width a terminal gives it, two columns for a wide character", () => {
+    expect(displayWidth("Todo作業中")).toBe(10);
+    expect(
+      formatTable(
+        ["STATUS", "KEY"],
+        [
+          ["作業中", "A-1"],
+          ["Todo", "A-2"],
+        ],
+      ),
+    ).toBe("STATUS  KEY\n作業中  A-1\nTodo    A-2");
   });
 });
