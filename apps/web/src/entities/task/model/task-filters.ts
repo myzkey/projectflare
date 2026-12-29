@@ -1,5 +1,6 @@
-import { isOpenTaskIn } from "@projectflare/core/domain/task";
+import { isOpenTask, isOverdue } from "@projectflare/core/domain/task";
 import type { Task, TaskStatusDefinition } from "@/shared/api";
+import { dayValue, localDay } from "./calendar-day";
 import { statusFlagsOf } from "./open-task";
 
 export const taskFilters = ["all", "open", "review", "dueSoon", "overdue", "done"] as const;
@@ -11,31 +12,24 @@ export const dueSoonDays = 4;
 
 export type DueState = "overdue" | "soon" | "normal" | "none";
 
-function startOfToday(now = new Date()) {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-}
-
-function parseDueDate(value: string) {
-  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
-  return new Date(year, (month ?? 1) - 1, day ?? 1).getTime();
-}
-
 export function createTaskClassifier(statuses: TaskStatusDefinition[], now = new Date()) {
   const doneStatuses = new Set(statuses.filter((status) => status.is_done).map((status) => status.id));
   const reviewStatus = statuses.find((status) => status.id === "review" || /review/i.test(status.name));
-  const today = startOfToday(now);
+  const today = localDay(now);
+  const lastSoonDay = dayValue(today) + dueSoonDays * dayMs;
 
   const isDone = (task: Task) => doneStatuses.has(task.status);
   // Core's one definition: neither done nor archived; a status the project deleted is open.
-  const flags = statuses.map((status) => ({ id: status.id, ...statusFlagsOf(status) }));
-  const isOpen = (task: Task) => isOpenTaskIn(task, flags);
+  const flags = new Map(statuses.map((status) => [status.id, statusFlagsOf(status)]));
+  const statusOf = (task: Task) => flags.get(task.status) ?? null;
+  const isOpen = (task: Task) => isOpenTask(statusOf(task));
 
   const dueState = (task: Task): DueState => {
     if (!task.due_on) return "none";
     if (!isOpen(task)) return "normal";
-    const due = parseDueDate(task.due_on);
-    if (due < today) return "overdue";
-    if (due <= today + dueSoonDays * dayMs) return "soon";
+    const due = task.due_on.slice(0, 10);
+    if (isOverdue(due, today, statusOf(task))) return "overdue";
+    if (dayValue(due) <= lastSoonDay) return "soon";
     return "normal";
   };
 

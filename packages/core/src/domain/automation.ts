@@ -1,7 +1,7 @@
 import { ApplicationError } from "./errors";
 import { notificationLimits } from "./notification";
 import { checkOutboundUrl, maskedUrl } from "./outbound-url";
-import { isOpenTask, type Task, taskFieldKeys, type TaskStatusFlags, taskPriorities } from "./task";
+import { isOverdue, type Task, taskFieldKeys, type TaskStatusFlags, taskPriorities } from "./task";
 import type { TaskEvent } from "./task-history";
 import { invalid, parseBoolean, parseEnum, parseId, parseInteger, parseName, parseText } from "./values";
 
@@ -117,7 +117,7 @@ export function isOverdueCandidate(
   checked: { dueOn: string; taskUpdatedAt: string } | null,
   today: string,
 ): boolean {
-  if (task.dueOn === null || task.dueOn >= today || !isOpenTask(task.status)) return false;
+  if (!isOverdue(task.dueOn, today, task.status)) return false;
   return !(checked && checked.dueOn === task.dueOn && checked.taskUpdatedAt === task.updatedAt);
 }
 

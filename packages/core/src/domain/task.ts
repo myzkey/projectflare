@@ -31,6 +31,14 @@ export function isOpenTaskIn(task: { status: TaskStatus }, statuses: readonly (T
 }
 
 /**
+ * Whether a task is overdue: open (`isOpenTask`, given its status's flags; null when no longer defined) and due
+ * (a YYYY-MM-DD calendar day) before `today` (YYYY-MM-DD). Calendar days compare as strings, in no time zone.
+ */
+export function isOverdue(dueOn: string | null, today: string, status: TaskStatusFlags | null): boolean {
+  return dueOn !== null && dueOn < today && isOpenTask(status);
+}
+
+/**
  * The progress a status change gives a task, or null when it leaves the progress as it is: moving into a done status
  * completes the task (100), and moving out of one reopens it (a progress of 100 goes back to 0). An update that sets
  * the progress itself keeps its own.

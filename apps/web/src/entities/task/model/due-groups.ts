@@ -1,14 +1,14 @@
+import { isOverdue } from "@projectflare/core/domain/task";
 import type { Task } from "@/shared/api";
-import { isOpenTask } from "./open-task";
+import { dayValue, localDay } from "./calendar-day";
+import { isOpenTask, taskStatusFlagsOf } from "./open-task";
 
 const dueGroups = ["overdue", "today", "week", "later", "noDate", "done"] as const;
 export type DueGroup = (typeof dueGroups)[number];
 
 const dayMs = 86_400_000;
-/** Midnight (UTC) of a YYYY-MM-DD date, as the due dates are calendar days. */
-const day = (value: string) => Date.parse(`${value.slice(0, 10)}T00:00:00Z`);
 /** Today's calendar day (the person's own), as midnight UTC. */
-const todayOf = (now: Date) => Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+const todayOf = (now: Date) => dayValue(localDay(now));
 /** Sunday ending this week (weeks start on Monday), as midnight UTC. */
 const endOfWeek = (today: number) => today + ((7 - new Date(today).getUTCDay()) % 7) * dayMs;
 
@@ -16,9 +16,9 @@ const endOfWeek = (today: number) => today + ((7 - new Date(today).getUTCDay()) 
 export function dueGroupOf(task: Task, now = new Date()): DueGroup {
   if (!isOpenTask(task)) return "done";
   if (!task.due_on) return "noDate";
+  if (isOverdue(task.due_on.slice(0, 10), localDay(now), taskStatusFlagsOf(task))) return "overdue";
   const today = todayOf(now);
-  const due = day(task.due_on);
-  if (due < today) return "overdue";
+  const due = dayValue(task.due_on);
   if (due === today) return "today";
   if (due <= endOfWeek(today)) return "week";
   return "later";
@@ -67,7 +67,7 @@ export function dueThisWeek(tasks: Task[], now = new Date()): { date: string; co
   const counts = new Map<number, number>();
   for (const task of tasks) {
     if (!isOpenTask(task) || !task.due_on) continue;
-    const due = day(task.due_on);
+    const due = dayValue(task.due_on);
     counts.set(due, (counts.get(due) ?? 0) + 1);
   }
   return Array.from({ length: 7 }, (_, index) => {
