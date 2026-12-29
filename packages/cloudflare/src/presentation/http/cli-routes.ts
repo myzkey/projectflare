@@ -58,6 +58,9 @@ export async function handleCliRequest(
   url: URL,
   handlers: Record<ApiRoute, RouteHandler>,
 ): Promise<Response> {
+  // The checks in the order of every way in (docs/security.md "Order of the Checks"). Another site's change first,
+  // before anything is counted or looked up.
+  refuseCrossSite(request);
   // Tokens are kept in the database: the demo (no database) has none (503). Rate limited before the token is looked up.
   const authenticated = await authenticateTokenRequest(request, env, "CLI");
   if ("refused" in authenticated) {
@@ -75,7 +78,6 @@ export async function handleCliRequest(
   const reads = request.method === "GET";
   const operationId = crypto.randomUUID();
   const run = async () => {
-    refuseCrossSite(request);
     // A read-only token never changes anything, whatever the route (core's policy refuses it too).
     if (!reads && access.token?.accessLevel !== "write") throw new ApplicationError("token_read_only", 403);
     await matched.check(access, matched.values);

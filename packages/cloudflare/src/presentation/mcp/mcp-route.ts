@@ -27,6 +27,7 @@ function reply(status: number, body: unknown, headers: Record<string, string> = 
 export async function handleMcpRequest(request: Request, env: Env): Promise<Response> {
   if (request.method !== "POST") return reply(405, null, { allow: "POST" });
 
+  // The checks in the order of every way in (docs/security.md "Order of the Checks").
   // Browsers on other sites must not drive the endpoint (DNS rebinding and CSRF).
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) {
