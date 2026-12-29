@@ -2,27 +2,15 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi, signIn } from "./support/api";
 
 /** A task made in the app, by a generic webhook or from a GitHub issue goes the same way. */
 describe.each(testDialects)("task creation paths on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method: init.method ?? "GET",
-        headers: {
-          "CF-Access-Authenticated-User-Email": "owner@example.com",
-          "content-type": "application/json",
-          ...init.headers,
-        },
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}) =>
+    callApi(env, path, init);
 
   const taskByTitle = async (title: string) =>
     (await db.get("SELECT * FROM tasks WHERE title = ?", title)) as Record<string, any>;
@@ -38,7 +26,7 @@ describe.each(testDialects)("task creation paths on %s", (dialect) => {
     db = await createTestDatabase(dialect);
     // Development mode takes GitHub webhooks without a secret; without a queue everything runs at once.
     env = { ...db.env, AUTH_MODE: "development" } as Env;
-    if ((await api("/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     // No status has the id "todo": a task must still get one of the project's.
     await db.exec(`
     INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_x', 'ws_demo', 'X', 'x', 'X');

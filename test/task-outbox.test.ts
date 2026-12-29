@@ -4,6 +4,7 @@ import { createNotificationDelivery } from "../packages/cloudflare/src/infrastru
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { processOutbox, redeliverOutbox } from "../packages/cloudflare/src/presentation/jobs/task-flow";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi, signIn } from "./support/api";
 
 describe.each(testDialects)("the outbox of task changes on %s", (dialect) => {
   let env: Env;
@@ -19,17 +20,7 @@ describe.each(testDialects)("the outbox of task changes on %s", (dialect) => {
     },
   };
 
-  async function api(method: string, path: string, body?: unknown, on: Env = env) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: { "CF-Access-Authenticated-User-Email": "owner@example.com", "content-type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      }),
-      on,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (method: string, path: string, body?: unknown, on: Env = env) => callApi(on, path, { method, body });
   const outbox = () => db.all("SELECT * FROM outbox_messages ORDER BY created_at, id") as Promise<any[]>;
   const count = async (sql: string) => ((await db.all(sql)) as any[]).length;
   const priorityChanges = () =>
@@ -66,7 +57,7 @@ describe.each(testDialects)("the outbox of task changes on %s", (dialect) => {
         return new Response(null, { status: webhookStatus });
       }),
     );
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
     INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_o', 'ws_demo', 'Outbox', 'outbox', 'OB');
     INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES

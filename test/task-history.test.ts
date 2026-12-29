@@ -2,30 +2,19 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ruleMatches, validateAutomationRule } from "../packages/core/src/domain/automation";
 import type { Task } from "../packages/core/src/domain/task";
 import { taskFlow } from "../packages/core/src/domain/task-metrics";
-import worker from "../packages/cloudflare/src";
 import {
   evaluateQueuedAutomations,
   runOverdueAutomations,
 } from "../packages/cloudflare/src/presentation/jobs/automation-runner";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { createApi, signIn } from "./support/api";
 
 describe.each(testDialects)("on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
-  const owner = { "CF-Access-Authenticated-User-Email": "owner@example.com" };
 
-  async function api(method: string, path: string, body?: unknown) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: { ...owner, ...(body ? { "content-type": "application/json" } : {}) },
-        body: body ? JSON.stringify(body) : undefined,
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = createApi(() => env);
 
   const events = (taskId = "tsk_a") =>
     db.all("SELECT * FROM task_events WHERE task_id = ? ORDER BY occurred_at", taskId);
@@ -35,7 +24,7 @@ describe.each(testDialects)("on %s", (dialect) => {
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
     INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a');
     INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES

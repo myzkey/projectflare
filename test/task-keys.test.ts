@@ -6,27 +6,19 @@ import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { postgresServer } from "./support/postgres";
+import { callApi, signIn } from "./support/api";
 
 describe.each(testDialects)("task keys on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(email: string, path: string, init: { method?: string; body?: unknown } = {}) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method: init.method ?? "GET",
-        headers: { "CF-Access-Authenticated-User-Email": email, "content-type": "application/json" },
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (email: string, path: string, init: { method?: string; body?: unknown } = {}) =>
+    callApi(env, path, { ...init, email });
 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("owner@example.com", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
     INSERT INTO users (id, email, name) VALUES ('usr_k_dev', 'dev@example.com', 'Dev');
     INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_k_dev', 'member');

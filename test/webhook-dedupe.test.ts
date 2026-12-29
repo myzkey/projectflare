@@ -4,6 +4,7 @@ import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/e
 import { claimWebhookEvent, requeueWebhookEvent } from "../packages/core/src/domain/webhook";
 import { createWebhookEventRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/webhook-event-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi, signIn } from "./support/api";
 
 describe.each(testDialects)("webhook de-duplication and order on %s", (dialect) => {
   let env: Env;
@@ -33,21 +34,8 @@ describe.each(testDialects)("webhook de-duplication and order on %s", (dialect) 
     );
     return { status: response.status, body: (await response.json().catch(() => null)) as any };
   }
-  async function api(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: {
-          "CF-Access-Authenticated-User-Email": "owner@example.com",
-          "content-type": "application/json",
-          ...headers,
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) =>
+    callApi(env, path, { method, body, headers });
   const tasks = async () => (await db.all("SELECT * FROM tasks WHERE github_issue_url = ?", issueUrl)) as any[];
   const comments = async () => (await db.all("SELECT body FROM task_comments ORDER BY created_at, body")) as any[];
   const notifications = async (title: string) =>
@@ -56,7 +44,7 @@ describe.each(testDialects)("webhook de-duplication and order on %s", (dialect) 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = { ...db.env, AUTH_MODE: "development" } as Env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
     INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_gh', 'ws_demo', 'GitHub', 'github', 'GH');
     INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES

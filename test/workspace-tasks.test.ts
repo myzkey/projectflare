@@ -1,19 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi, signIn } from "./support/api";
 
 describe.each(testDialects)("tasks across projects on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(email: string, path: string) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, { headers: { "CF-Access-Authenticated-User-Email": email } }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (email: string, path: string) => callApi(env, path, { email });
   // The first D1 migration has sample tasks of its own: only this test's projects are compared.
   const ids = (body: { tasks: { id: string; projectId: string }[] }) =>
     body.tasks.filter((task) => task.projectId === "prj_a" || task.projectId === "prj_b").map((task) => task.id);
@@ -21,7 +15,7 @@ describe.each(testDialects)("tasks across projects on %s", (dialect) => {
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("owner@example.com", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     const owner = (await db.get("SELECT id FROM users WHERE email = 'owner@example.com'")) as { id: string };
     await db.exec(`
     INSERT INTO users (id, email, name) VALUES ('usr_t_dev', 'dev@example.com', 'Dev');

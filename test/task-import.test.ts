@@ -2,27 +2,15 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi, signIn } from "./support/api";
 
 describe.each(testDialects)("importing tasks on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
   const importId = "import_0001";
 
-  async function api(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: {
-          "CF-Access-Authenticated-User-Email": "owner@example.com",
-          ...(body ? { "content-type": "application/json" } : {}),
-          ...headers,
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) =>
+    callApi(env, path, { method, body, headers });
   const send = (rows: unknown[], extra: Record<string, unknown> = {}) =>
     api("POST", "/api/projects/prj_i/tasks/import", { importId, rows, ...extra });
   const tasks = () =>
@@ -33,8 +21,7 @@ describe.each(testDialects)("importing tasks on %s", (dialect) => {
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    const me = await api("GET", "/api/me");
-    if (me.status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
       INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_i', 'ws_demo', 'I', 'i', 'IMP');
       INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES

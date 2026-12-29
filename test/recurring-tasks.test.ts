@@ -5,31 +5,18 @@ import {
   runRecurrenceUseCase,
 } from "../packages/core/src/application/usecases/manage-recurrences";
 import type { RecurrenceRunPorts } from "../packages/core/src/ports/recurrences";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createRecurrenceUseCasePorts } from "../packages/cloudflare/src/infrastructure/database/repositories/recurrence-repository";
 import { createTaskUseCasePorts } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { createApi, signIn } from "./support/api";
 
 describe.each(testDialects)("recurring tasks on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
   let templateId = "";
 
-  async function api(method: string, path: string, body?: unknown, email = "owner@example.com") {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: {
-          "CF-Access-Authenticated-User-Email": email,
-          ...(body ? { "content-type": "application/json" } : {}),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = createApi(() => env);
 
   /** The ports a queue message uses, at a given time; `failCreate` makes that many task writes fail first. */
   function runPorts(now: string, failCreate = 0): RecurrenceRunPorts {
@@ -87,7 +74,7 @@ describe.each(testDialects)("recurring tasks on %s", (dialect) => {
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
       INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_r', 'ws_demo', 'R', 'r');
       INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
