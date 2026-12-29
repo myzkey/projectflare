@@ -2,25 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { createApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 describe.each(testDialects)("queue consumer on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(method: string, path: string, body?: unknown) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: {
-          "CF-Access-Authenticated-User-Email": "owner@example.com",
-          ...(body ? { "content-type": "application/json" } : {}),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = createApi(() => env);
 
   function message(id: string, body: unknown, attempts = 1) {
     return { id, body, attempts, timestamp: new Date(), ack: vi.fn(), retry: vi.fn() };
@@ -34,13 +23,13 @@ describe.each(testDialects)("queue consumer on %s", (dialect) => {
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
+    await seedProjects(db, { id: "prj_a", name: "A", slug: "a" });
     await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a');
-    INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
       ('todo', 'prj_a', 'Todo', '#64748b', 1, 0, 0), ('doing', 'prj_a', 'Doing', '#64748b', 2, 0, 0);
-    INSERT INTO tasks (id, project_id, title, status) VALUES ('tsk_a', 'prj_a', 'Write the spec', 'todo');
-  `);
+      INSERT INTO tasks (id, project_id, title, status) VALUES ('tsk_a', 'prj_a', 'Write the spec', 'todo');
+    `);
   });
 
   afterEach(() => {

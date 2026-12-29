@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { signIn } from "./support/api";
 
 /** Invalid values on the REST and MCP write paths: each is refused with 400 (or 409 at a limit), nothing is stored. */
 describe.each(testDialects)("value objects on the write paths on %s", (dialect) => {
@@ -39,7 +40,7 @@ describe.each(testDialects)("value objects on the write paths on %s", (dialect) 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
     INSERT INTO projects (id, workspace_id, name, slug, key, last_task_number) VALUES ('prj_a', 'ws_demo', 'A', 'a', 'A', 3);
     INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES

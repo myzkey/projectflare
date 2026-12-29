@@ -9,31 +9,18 @@ import {
   taskFlow,
 } from "../packages/core/src/domain/task-metrics";
 import type { StatusChangeBound, TaskHistoryRepository } from "../packages/core/src/ports/task-history";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createD1TaskHistoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
 import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { postgresRowsRead, rowCountingD1 } from "./support/reads";
+import { createApi, signIn } from "./support/api";
 
 describe.each(testDialects)("what a project's task list costs, on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(method: string, path: string, body?: unknown, email = "owner@example.com") {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: {
-          "CF-Access-Authenticated-User-Email": email,
-          ...(body ? { "content-type": "application/json" } : {}),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = createApi(() => env);
 
   /** `count` tasks of prj_c written straight to the database (numbered from `from`), and the counter left at `counter`. */
   async function fill(count: number, counter: number, from = 1) {
@@ -47,7 +34,7 @@ describe.each(testDialects)("what a project's task list costs, on %s", (dialect)
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
       INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_c', 'ws_demo', 'C', 'c', 'CST');
       INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES

@@ -253,7 +253,8 @@ packages/cloudflare/src/presentation/http/*.ts (REST)
   (webhook endpoints, notification channels, plugins) and `true` / `false` where it was (automation rules). Webhook,
   queue and outbox bodies, MCP answers and the persisted rule JSON keep their shape; GitHub's webhook payload keeps
   GitHub's names. The demo's webhook endpoints, GitHub repositories and plugins are entities. The project export and
-  backups still send the tables' rows as they are. `test/remaining-entities-rest.test.ts` pins the REST answers.
+  backups still send the tables' rows as they are. `test/remaining-entities-rest.test.ts` pins the REST answers
+  (file snapshots in `test/__snapshots__/remaining-entities-rest/`).
 - `test/backend-imports.test.ts` checks every type in `packages/core/src/domain` and `ports` for snake_case fields
   against an explicit list of what is still named after columns or another format: GitHub's webhook payload (GitHub's
   names) and system updates and deployments (not converted yet). It also checks that no flag there is a number.

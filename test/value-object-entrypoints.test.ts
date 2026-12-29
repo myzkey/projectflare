@@ -10,6 +10,7 @@ import {
 } from "../packages/core/src/domain/plugin";
 import type { Task } from "../packages/core/src/domain/task";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { signIn } from "./support/api";
 
 /**
  * The entry points besides the task and project routes (automations, notifications, integrations, plugins,
@@ -70,7 +71,7 @@ describe.each(testDialects)("value objects at the other entry points on %s", (di
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
     INSERT INTO projects (id, workspace_id, name, slug, key, last_task_number) VALUES ('prj_a', 'ws_demo', 'A', 'a', 'A', 1);
     INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES

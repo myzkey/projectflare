@@ -1,33 +1,24 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import worker from "../packages/cloudflare/src";
 import { runOverdueAutomations } from "../packages/cloudflare/src/presentation/jobs/automation-runner";
 import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi, signIn } from "./support/api";
 
 /** D1 binds at most 100 parameters to a statement (the test D1 does too): lists past that still work. */
 describe.each(testDialects)("lists past 100 parameters on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(email: string, path: string, init: { method?: string; body?: unknown } = {}) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method: init.method ?? "GET",
-        headers: { "CF-Access-Authenticated-User-Email": email, "content-type": "application/json" },
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (email: string, path: string, init: { method?: string; body?: unknown } = {}) =>
+    callApi(env, path, { ...init, email });
 
   const range = (count: number) => Array.from({ length: count }, (_, index) => String(index).padStart(3, "0"));
 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("owner@example.com", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
   });
 
   it("notifies all 50 people a comment mentions, once each", async () => {

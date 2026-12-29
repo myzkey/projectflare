@@ -19,6 +19,7 @@
     "dist",
     "storybook-static",
     ".storybook/public",
-    "pnpm-lock.yaml"
+    "pnpm-lock.yaml",
+    "test/__snapshots__"
   ]
 }

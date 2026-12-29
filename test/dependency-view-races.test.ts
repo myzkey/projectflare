@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import worker from "../packages/cloudflare/src";
 import { createTaskDependencyUseCase } from "../packages/core/src/application/usecases/manage-task-collaboration";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTaskCollaborationUseCasePorts } from "../packages/cloudflare/src/infrastructure/database/repositories/task-collaboration-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { createApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 /**
  * Dependencies and saved views made at the same time: the use case checks the project's list first (no loop, the
@@ -14,17 +15,7 @@ describe.each(testDialects)("dependencies and saved views made at the same time 
   let env: Env;
   let db: TestDatabase;
 
-  async function api(method: string, path: string, body?: unknown) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: { "CF-Access-Authenticated-User-Email": "owner@example.com", "content-type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = createApi(() => env);
 
   const rows = (n: number) => `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${n})`;
   const count = async (sql: string) => Number((await db.get<{ n: number }>(sql))?.n);
@@ -32,9 +23,9 @@ describe.each(testDialects)("dependencies and saved views made at the same time 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
+    await seedProjects(db, { id: "prj_a", name: "A", slug: "a" });
     await db.exec(`
-      INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a');
       INSERT INTO tasks (id, project_id, title, status) VALUES
         ('t_a', 'prj_a', 'A', 'todo'), ('t_b', 'prj_a', 'B', 'todo'), ('t_c', 'prj_a', 'C', 'todo');
     `);

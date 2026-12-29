@@ -6,31 +6,21 @@ import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { postgresServer } from "./support/postgres";
+import { callApi, signIn } from "./support/api";
+import { seedMembers } from "./support/seed";
 
 describe.each(testDialects)("task keys on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(email: string, path: string, init: { method?: string; body?: unknown } = {}) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method: init.method ?? "GET",
-        headers: { "CF-Access-Authenticated-User-Email": email, "content-type": "application/json" },
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (email: string, path: string, init: { method?: string; body?: unknown } = {}) =>
+    callApi(env, path, { ...init, email });
 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("owner@example.com", "/api/me")).status !== 200) throw new Error("sign-in failed");
-    await db.exec(`
-    INSERT INTO users (id, email, name) VALUES ('usr_k_dev', 'dev@example.com', 'Dev');
-    INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_k_dev', 'member');
-  `);
+    await signIn(env);
+    await seedMembers(db, { id: "usr_k_dev", email: "dev@example.com", name: "Dev" });
   });
 
   async function createProject(name: string, extra: Record<string, unknown> = {}) {
@@ -229,10 +219,7 @@ describe.each(testDialects)("task keys on %s", (dialect) => {
     expect((await api("dev@example.com", "/api/workspaces/ws_demo/tasks/not-a-key")).status).toBe(404);
 
     // Someone in the organization but not in the project is not told the task exists.
-    await db.exec(`
-    INSERT INTO users (id, email, name) VALUES ('usr_k_qa', 'qa@example.com', 'QA');
-    INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_k_qa', 'member');
-  `);
+    await seedMembers(db, { id: "usr_k_qa", email: "qa@example.com", name: "QA" });
     expect((await api("qa@example.com", "/api/workspaces/ws_demo/tasks/PF-1")).status).toBe(404);
     expect((await api("stranger@example.com", "/api/workspaces/ws_demo/tasks/PF-1")).status).toBe(404);
   });

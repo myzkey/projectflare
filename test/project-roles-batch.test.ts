@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { KyselyPlugin } from "kysely";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createD1MemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi, signIn } from "./support/api";
 
 /**
  * The projects someone can open, with their role in each, read for all the projects at once: the routes the sidebar
@@ -43,13 +43,7 @@ describe.each(testDialects)("project roles read together, on %s", (dialect) => {
     return { ...base, DB };
   }
 
-  async function api(email: string, path: string) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, { headers: { "CF-Access-Authenticated-User-Email": email } }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (email: string, path: string) => callApi(env, path, { email });
 
   /** The statements one request runs. */
   async function queriesOf(email: string, path: string) {
@@ -68,7 +62,7 @@ describe.each(testDialects)("project roles read together, on %s", (dialect) => {
     db = await createTestDatabase(dialect);
     env = counted(db.env);
     for (const email of ["owner@example.com", "dev@example.com", "stranger@example.com"]) {
-      if ((await api(email, "/api/me")).status !== 200) throw new Error("sign-in failed");
+      await signIn(env, email);
     }
     const dev = (await db.get("SELECT id FROM users WHERE email = 'dev@example.com'")) as { id: string };
     await db.exec(`

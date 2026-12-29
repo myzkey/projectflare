@@ -2,27 +2,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 /** A task made in the app, by a generic webhook or from a GitHub issue goes the same way. */
 describe.each(testDialects)("task creation paths on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method: init.method ?? "GET",
-        headers: {
-          "CF-Access-Authenticated-User-Email": "owner@example.com",
-          "content-type": "application/json",
-          ...init.headers,
-        },
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (path: string, init: { method?: string; body?: unknown; headers?: Record<string, string> } = {}) =>
+    callApi(env, path, init);
 
   const taskByTitle = async (title: string) =>
     (await db.get("SELECT * FROM tasks WHERE title = ?", title)) as Record<string, any>;
@@ -38,18 +27,18 @@ describe.each(testDialects)("task creation paths on %s", (dialect) => {
     db = await createTestDatabase(dialect);
     // Development mode takes GitHub webhooks without a secret; without a queue everything runs at once.
     env = { ...db.env, AUTH_MODE: "development" } as Env;
-    if ((await api("/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     // No status has the id "todo": a task must still get one of the project's.
+    await seedProjects(db, { id: "prj_x", name: "X", slug: "x", key: "X" });
     await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_x', 'ws_demo', 'X', 'x', 'X');
-    INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
       ('st_a', 'prj_x', 'A', '#64748b', 1, 0, 0),
       ('st_b', 'prj_x', 'B', '#64748b', 2, 0, 0),
       ('st_c', 'prj_x', 'C', '#64748b', 3, 1, 0);
-    INSERT INTO github_integrations (id, workspace_id) VALUES ('ghi_1', 'ws_demo');
-    INSERT INTO github_repositories (id, github_integration_id, project_id, owner, name, repository_url)
+      INSERT INTO github_integrations (id, workspace_id) VALUES ('ghi_1', 'ws_demo');
+      INSERT INTO github_repositories (id, github_integration_id, project_id, owner, name, repository_url)
       VALUES ('ghr_1', 'ghi_1', 'prj_x', 'acme', 'app', 'https://github.com/acme/app');
-  `);
+    `);
     const rule = await api("/api/projects/prj_x/automations", {
       method: "POST",
       body: {

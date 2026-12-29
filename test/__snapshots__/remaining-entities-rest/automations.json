@@ -1,0 +1,119 @@
+{
+  "POST automations": {
+    "status": 201,
+    "shape": {
+      "actions": [
+        {
+          "body": "string",
+          "title": "string",
+          "type": "string"
+        }
+      ],
+      "cascade": "boolean",
+      "conditions": [
+        {
+          "field": "string",
+          "op": "string",
+          "value": "string"
+        }
+      ],
+      "enabled": "boolean",
+      "id": "string",
+      "name": "string",
+      "projectId": "string",
+      "trigger": {
+        "to": "string",
+        "type": "string"
+      }
+    }
+  },
+  "PATCH automations": {
+    "status": 200,
+    "shape": {
+      "actions": [
+        {
+          "body": "string",
+          "title": "string",
+          "type": "string"
+        }
+      ],
+      "cascade": "boolean",
+      "conditions": [
+        {
+          "field": "string",
+          "op": "string",
+          "value": "string"
+        }
+      ],
+      "enabled": "boolean",
+      "id": "string",
+      "name": "string",
+      "projectId": "string",
+      "trigger": {
+        "to": "string",
+        "type": "string"
+      }
+    }
+  },
+  "GET automations": {
+    "status": 200,
+    "shape": [
+      {
+        "actions": [
+          {
+            "body": "string",
+            "title": "string",
+            "type": "string"
+          }
+        ],
+        "cascade": "boolean",
+        "conditions": [
+          {
+            "field": "string",
+            "op": "string",
+            "value": "string"
+          }
+        ],
+        "enabled": "boolean",
+        "id": "string",
+        "name": "string",
+        "projectId": "string",
+        "trigger": {
+          "to": "string",
+          "type": "string"
+        }
+      }
+    ]
+  },
+  "GET automation-runs": {
+    "status": 200,
+    "shape": [
+      {
+        "attempts": "number",
+        "error": "null",
+        "finishedAt": "string",
+        "id": "string",
+        "ruleId": "string",
+        "ruleName": "string",
+        "startedAt": "string",
+        "status": "string",
+        "taskId": "string",
+        "triggerKey": "string"
+      }
+    ]
+  },
+  "GET notifications": {
+    "status": 200,
+    "shape": [
+      {
+        "body": "string",
+        "createdAt": "string",
+        "id": "string",
+        "projectId": "string",
+        "readAt": "null",
+        "source": "string",
+        "title": "string"
+      }
+    ]
+  }
+}

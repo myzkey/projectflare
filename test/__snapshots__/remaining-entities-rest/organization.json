@@ -1,0 +1,141 @@
+{
+  "GET plugins catalog": {
+    "status": 200,
+    "shape": [
+      {
+        "author": "string",
+        "capabilities": [
+          "string"
+        ],
+        "description": "string",
+        "entrypoint": "string",
+        "hooks": [
+          "string"
+        ],
+        "id": "string",
+        "name": "string",
+        "routes": [
+          {
+            "description": "string",
+            "method": "string",
+            "name": "string"
+          }
+        ],
+        "storage": [
+          {
+            "indexes": [
+              "string"
+            ],
+            "name": "string"
+          }
+        ],
+        "version": "string"
+      },
+      {
+        "author": "string",
+        "capabilities": [
+          "string"
+        ],
+        "description": "string",
+        "entrypoint": "string",
+        "hooks": [
+          "string"
+        ],
+        "id": "string",
+        "name": "string",
+        "storage": [
+          {
+            "indexes": [
+              "string"
+            ],
+            "name": "string"
+          }
+        ],
+        "version": "string"
+      }
+    ]
+  },
+  "POST announcements": {
+    "status": 201,
+    "shape": {
+      "items": [
+        {
+          "authorName": "string",
+          "body": "string",
+          "createdAt": "string",
+          "id": "string",
+          "kind": "string",
+          "read": "boolean",
+          "title": "string",
+          "url": "null"
+        }
+      ],
+      "unreadCount": "number"
+    }
+  },
+  "GET announcements": {
+    "status": 200,
+    "shape": {
+      "items": [
+        {
+          "authorName": "string",
+          "body": "string",
+          "createdAt": "string",
+          "id": "string",
+          "kind": "string",
+          "read": "boolean",
+          "title": "string",
+          "url": "null"
+        }
+      ],
+      "unreadCount": "number"
+    }
+  },
+  "GET audit-logs": {
+    "status": 200,
+    "shape": [
+      {
+        "action": "string",
+        "actorName": "string",
+        "actorType": "string",
+        "actorUserId": "string",
+        "createdAt": "string",
+        "id": "string",
+        "metadataJson": "string",
+        "operationId": "string",
+        "outcome": "string",
+        "projectId": "null",
+        "source": "string",
+        "targetId": "string",
+        "targetType": "string",
+        "tokenId": "null",
+        "toolName": "null"
+      },
+      {
+        "action": "string",
+        "actorName": "string",
+        "actorType": "string",
+        "actorUserId": "string",
+        "createdAt": "string",
+        "id": "string",
+        "metadataJson": "string",
+        "operationId": "string",
+        "outcome": "string",
+        "projectId": "string",
+        "source": "string",
+        "targetId": "string",
+        "targetType": "string",
+        "tokenId": "null",
+        "toolName": "null"
+      }
+    ]
+  },
+  "GET system/instance": {
+    "status": 200,
+    "shape": {
+      "limits": {},
+      "state": "string",
+      "stateReason": "null"
+    }
+  }
+}

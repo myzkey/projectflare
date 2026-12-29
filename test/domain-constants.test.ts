@@ -1,7 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { containsPattern } from "../packages/cloudflare/src/infrastructure/database/text-match";
@@ -19,6 +18,8 @@ import {
   webhookEventStatuses,
 } from "../packages/core/src/domain/webhook";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { createApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 describe("domain constants and value objects in core", () => {
   it("starts a project with Todo, In Progress, Review, Done and Archived", () => {
@@ -117,24 +118,13 @@ describe("the web forms take their limits from core", () => {
 describe.each(testDialects)("new projects and the task order on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
-  const owner = { "CF-Access-Authenticated-User-Email": "owner@example.com" };
 
-  async function api(method: string, path: string, body?: unknown) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: { ...owner, ...(body ? { "content-type": "application/json" } : {}) },
-        body: body ? JSON.stringify(body) : undefined,
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = createApi(() => env);
 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
   });
 
   it("stores the default statuses core gives, its creator as admin", async () => {
@@ -161,8 +151,8 @@ describe.each(testDialects)("new projects and the task order on %s", (dialect) =
   });
 
   it("sorts a task without a defined status or a due date last, by core's sort defaults", async () => {
+    await seedProjects(db, { id: "prj_o", name: "O", slug: "o" });
     await db.exec(`
-      INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_o', 'ws_demo', 'O', 'o');
       INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
         ('todo', 'prj_o', 'Todo', '#64748b', 1, 0, 0);
       INSERT INTO tasks (id, project_id, title, status, due_on, created_at) VALUES

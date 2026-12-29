@@ -11,6 +11,7 @@ import { getOrCreateAccessUser } from "../packages/cloudflare/src/infrastructure
 import { createApiTokenUseCasePorts } from "../packages/cloudflare/src/infrastructure/adapters";
 import { createUserUseCasePorts } from "../packages/cloudflare/src/infrastructure/database/repositories/user-repository";
 import { createTestDatabase, isWrite, type TestDatabase, testDialects } from "./support/databases";
+import { signIn } from "./support/api";
 
 const owner = "owner@example.com";
 
@@ -52,7 +53,7 @@ describe.each(testDialects)("what signing in costs, on %s", (dialect) => {
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
   });
 
   it("runs one read and writes nothing for a member signing in through Access", async () => {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi, ownerEmail, signIn } from "./support/api";
 
 // A week in Japan (UTC+9): Monday 2026-12-21 00:00 to Monday 2026-12-28 00:00, local time.
 const from = "2026-12-20T15:00:00.000Z";
@@ -11,13 +11,7 @@ describe.each(testDialects)("project report on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(path: string, email = "owner@example.com") {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, { headers: { "CF-Access-Authenticated-User-Email": email } }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (path: string, email = ownerEmail) => callApi(env, path, { email });
 
   const event = (id: string, task: string, old: string, next: string, at: string) =>
     `('${id}', '${task}', 'prj_a', 'status', '"${old}"', '"${next}"', 'op_${id}', '${at}')`;
@@ -25,7 +19,7 @@ describe.each(testDialects)("project report on %s", (dialect) => {
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     await db.exec(`
     INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a');
     INSERT INTO users (id, email, name) VALUES ('usr_v', 'viewer@example.com', 'Viewer');

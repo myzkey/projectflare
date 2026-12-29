@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import {
   createTaskImportPorts,
@@ -10,22 +9,13 @@ import { createD1MemberRepository } from "../packages/cloudflare/src/infrastruct
 import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { explainOnD1, postgresRowsRead, recordingD1, rowCountingD1 } from "./support/reads";
+import { createApi, signIn } from "./support/api";
 
 describe.each(testDialects)("writes that check against the project's tasks, on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(method: string, path: string, body?: unknown) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: { "CF-Access-Authenticated-User-Email": "owner@example.com", "content-type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = createApi(() => env);
   const parentOf = async (id: string) =>
     (await db.get<{ parent_task_id: string | null }>(`SELECT parent_task_id FROM tasks WHERE id = '${id}'`))
       ?.parent_task_id;
@@ -42,7 +32,7 @@ describe.each(testDialects)("writes that check against the project's tasks, on %
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     // a > b > c (three levels), d alone with a child e, f in another project.
     await db.exec(`
       INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_w', 'ws_demo', 'W', 'w', 'WRT'),

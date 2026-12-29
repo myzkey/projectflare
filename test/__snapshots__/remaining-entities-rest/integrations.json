@@ -1,0 +1,168 @@
+{
+  "POST webhook-endpoints": {
+    "status": 201,
+    "shape": {
+      "createdAt": "string",
+      "enabled": "number",
+      "endpointUrl": "string",
+      "id": "string",
+      "mappingJson": "string",
+      "name": "string",
+      "projectId": "string",
+      "token": "string",
+      "updatedAt": "string"
+    }
+  },
+  "GET webhook-endpoints": {
+    "status": 200,
+    "shape": [
+      {
+        "createdAt": "string",
+        "enabled": "number",
+        "id": "string",
+        "mappingJson": "string",
+        "name": "string",
+        "projectId": "string",
+        "updatedAt": "string"
+      }
+    ]
+  },
+  "POST generic webhook": {
+    "status": 202,
+    "shape": {
+      "accepted": "boolean",
+      "duplicate": "boolean",
+      "task": {
+        "assigneeName": "null",
+        "assigneeUserId": "null",
+        "backlogIssueUrl": "null",
+        "categoryColor": "null",
+        "categoryId": "null",
+        "categoryName": "null",
+        "completedAt": "null",
+        "createdAt": "string",
+        "description": "null",
+        "dueOn": "null",
+        "externalUrl": "null",
+        "githubIssueUrl": "null",
+        "id": "string",
+        "milestoneDueOn": "null",
+        "milestoneId": "null",
+        "milestoneName": "null",
+        "number": "number",
+        "parentTaskId": "null",
+        "priority": "string",
+        "progress": "number",
+        "projectId": "string",
+        "source": "string",
+        "startsOn": "null",
+        "status": "string",
+        "statusColor": "string",
+        "statusIsArchived": "number",
+        "statusIsDone": "number",
+        "statusName": "string",
+        "statusPosition": "number",
+        "tags": [],
+        "taskKey": "string",
+        "title": "string",
+        "updatedAt": "string",
+        "version": "number"
+      }
+    }
+  },
+  "GET webhook-events": {
+    "status": 200,
+    "shape": [
+      {
+        "createdAt": "string",
+        "error": "null",
+        "eventType": "string",
+        "id": "string",
+        "processedAt": "string",
+        "source": "string",
+        "status": "string",
+        "taskId": "null"
+      },
+      {
+        "createdAt": "string",
+        "error": "null",
+        "eventType": "string",
+        "id": "string",
+        "processedAt": "string",
+        "source": "string",
+        "status": "string",
+        "taskId": "string"
+      }
+    ]
+  },
+  "GET github/events": {
+    "status": 200,
+    "shape": [
+      {
+        "createdAt": "string",
+        "eventType": "string",
+        "id": "string",
+        "processedAt": "string",
+        "projectId": "string",
+        "source": "string",
+        "status": "string"
+      }
+    ]
+  },
+  "POST notification-channels": {
+    "status": 201,
+    "shape": {
+      "channelType": "string",
+      "createdAt": "string",
+      "enabled": "number",
+      "id": "string",
+      "name": "string",
+      "projectId": "string",
+      "targetUrl": "string",
+      "updatedAt": "string"
+    }
+  },
+  "GET notification-channels": {
+    "status": 200,
+    "shape": [
+      {
+        "channelType": "string",
+        "createdAt": "string",
+        "enabled": "number",
+        "id": "string",
+        "name": "string",
+        "projectId": "string",
+        "targetUrl": "string",
+        "updatedAt": "string"
+      }
+    ]
+  },
+  "POST github/repositories": {
+    "status": 201,
+    "shape": {
+      "createdAt": "string",
+      "githubIntegrationId": "string",
+      "id": "string",
+      "name": "string",
+      "owner": "string",
+      "projectId": "string",
+      "repositoryUrl": "string",
+      "updatedAt": "string"
+    }
+  },
+  "GET github/repositories": {
+    "status": 200,
+    "shape": [
+      {
+        "createdAt": "string",
+        "githubIntegrationId": "string",
+        "id": "string",
+        "name": "string",
+        "owner": "string",
+        "projectId": "string",
+        "repositoryUrl": "string",
+        "updatedAt": "string"
+      }
+    ]
+  }
+}

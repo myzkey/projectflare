@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { createApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 /** The results each search should give, the same on both databases. */
 const titles = [
@@ -21,19 +23,8 @@ const titles = [
 describe.each(testDialects)("searching in the database on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
-  const owner = { "CF-Access-Authenticated-User-Email": "owner@example.com" };
 
-  async function api(method: string, path: string, body?: unknown) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: { ...owner, ...(body ? { "content-type": "application/json" } : {}) },
-        body: body ? JSON.stringify(body) : undefined,
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = createApi(() => env);
 
   let token = "";
   async function tool(name: string, args: Record<string, unknown>) {
@@ -60,9 +51,9 @@ describe.each(testDialects)("searching in the database on %s", (dialect) => {
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
+    await seedProjects(db, { id: "prj_s", name: "S", slug: "s" });
     await db.exec(`
-      INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_s', 'ws_demo', 'S', 's');
       INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
         ('todo', 'prj_s', 'Todo', '#64748b', 1, 0, 0), ('done', 'prj_s', 'Done', '#16a34a', 2, 1, 0);
     `);

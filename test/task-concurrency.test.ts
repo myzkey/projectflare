@@ -1,26 +1,17 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { updateTaskWithHistoryUseCase } from "../packages/core/src/application/usecases/manage-tasks";
 import type { TaskUseCasePorts } from "../packages/core/src/ports/tasks";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTaskUseCasePorts } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { createApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 describe.each(testDialects)("task updates at the same time on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
 
-  async function api(method: string, path: string, body?: unknown) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: { "CF-Access-Authenticated-User-Email": "owner@example.com", "content-type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = createApi(() => env);
 
   /**
    * The real ports, with `before` run once just before the first write: another change lands between this
@@ -49,16 +40,16 @@ describe.each(testDialects)("task updates at the same time on %s", (dialect) => 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
+    await seedProjects(db, { id: "prj_a", name: "A", slug: "a" });
     await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a');
-    INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
       ('todo', 'prj_a', 'Todo', '#64748b', 1, 0, 0), ('done', 'prj_a', 'Done', '#64748b', 2, 1, 0);
-    INSERT INTO tasks (id, project_id, title, status, priority) VALUES
+      INSERT INTO tasks (id, project_id, title, status, priority) VALUES
       ('tsk_t', 'prj_a', 'T', 'todo', 'medium'),
       ('tsk_a', 'prj_a', 'A', 'todo', 'medium'),
       ('tsk_b', 'prj_a', 'B', 'todo', 'medium');
-  `);
+    `);
   });
 
   it("keeps both changes when two fields are changed at once, with an event for each and no stale one", async () => {

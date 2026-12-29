@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createD1MemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
 import { createD1MilestoneRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/milestone-repository";
@@ -21,6 +20,7 @@ import { defaultTaskStatuses } from "../packages/core/src/domain/task";
 import type { TaskCategory } from "../packages/core/src/domain/task-category";
 import type { CalendarDate, HttpUrl, Name } from "../packages/core/src/domain/values";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { createApi, signIn } from "./support/api";
 
 const now = "2026-06-01T09:30:00.000Z";
 const stored = "2026-06-01 09:30:00";
@@ -322,24 +322,13 @@ describe("the project's mapper and presenter", () => {
 describe.each(testDialects)("the project's answers on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
-  const owner = { "CF-Access-Authenticated-User-Email": "owner@example.com" };
 
-  async function api(method: string, path: string, body?: unknown) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: { ...owner, ...(body ? { "content-type": "application/json" } : {}) },
-        body: body ? JSON.stringify(body) : undefined,
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = createApi(() => env);
 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
   });
 
   it("sends REST's camelCase keys for projects and members, as before", async () => {

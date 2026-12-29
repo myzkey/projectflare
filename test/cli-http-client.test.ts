@@ -10,6 +10,7 @@ import { listProjects, listTaskComments, readTaskList } from "../packages/cli/sr
 import type { Command } from "../packages/cli/src/presentation/command.ts";
 import { run } from "../packages/cli/src/presentation/run.ts";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { signIn } from "./support/api";
 
 // The CLI's HTTP client for /api/cli (docs/cli.md#transport): against a local mock server for every way a request
 // can fail, and against the real Worker for the contract of docs/api-cli.md.
@@ -430,8 +431,7 @@ describe.each(testDialects)("cli http client against the Worker on %s", (dialect
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    const me = await worker.fetch(new Request("http://pf.test/api/me", { headers: owner }), env);
-    if (me.status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     const comments = Array.from(
       { length: 55 },
       (_, index) =>

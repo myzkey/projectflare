@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createD1InboxRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/inbox-repository";
 import { invitationFromRow } from "../packages/cloudflare/src/infrastructure/database/repositories/invitation-mapper";
@@ -22,6 +21,7 @@ import type { Workspace } from "../packages/core/src/domain/project";
 import type { Email } from "../packages/core/src/domain/values";
 import type { Invitation } from "../packages/core/src/ports/members";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi, signIn } from "./support/api";
 
 const keys = (value: unknown) => Object.keys(value as object).sort();
 const now = "2026-06-01T09:30:00.000Z";
@@ -235,25 +235,13 @@ describe.each(testDialects)("the organization's answers on %s", (dialect) => {
   const owner = "owner@example.com";
   const bob = "bob@example.com";
 
-  async function api(email: string, method: string, path: string, body?: unknown) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: {
-          "CF-Access-Authenticated-User-Email": email,
-          ...(body ? { "content-type": "application/json" } : {}),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (email: string, method: string, path: string, body?: unknown) =>
+    callApi(env, path, { method, body, email });
 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api(owner, "GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
   });
 
   it("sends REST's camelCase keys for organizations, as before", async () => {

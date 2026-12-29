@@ -3,6 +3,7 @@ import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { forgetInstanceSettings } from "../packages/cloudflare/src/infrastructure/database/repositories/instance-settings-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { seedProjects } from "./support/seed";
 
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0, 0, 0, 0, 0]);
 const secret = "control-plane-secret";
@@ -61,8 +62,8 @@ describe.each(testDialects)("instance limits and read-only on %s", (dialect) => 
     db = await createTestDatabase(dialect, { FILES: bucket.binding });
     env = db.env;
     await call("GET", "/api/me");
+    await seedProjects(db, { id: "p1", name: "P", slug: "p1" });
     await db.exec(`
-      INSERT INTO projects (id, workspace_id, name, slug) VALUES ('p1', 'ws_demo', 'P', 'p1');
       INSERT INTO tasks (id, project_id, title, status) VALUES ('t1', 'p1', 'T', 'todo');
     `);
   });

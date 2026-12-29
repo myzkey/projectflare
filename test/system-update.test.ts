@@ -3,6 +3,7 @@ import { isNewerRelease, staleUpdateError } from "../packages/core/src/domain/sy
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { signIn } from "./support/api";
 
 const hook = "https://api.cloudflare.com/client/v4/workers/builds/deploy_hooks/hook_123";
 const shaOld = "1111111111111111111111111111111111111111";
@@ -107,7 +108,7 @@ describe.each(testDialects)("system update API on %s", (dialect) => {
     } as Env;
     // The first sign-in owns the installation; the second is a plain member.
     for (const email of ["owner@example.com", "member@example.com"]) {
-      if ((await call(email, "GET", "/api/me")).status !== 200) throw new Error(`sign-in failed for ${email}`);
+      await signIn(env, email);
     }
     await db.exec(
       "INSERT INTO workspace_members (workspace_id, user_id, role) SELECT 'ws_demo', id, 'member' FROM users WHERE email = 'member@example.com'",

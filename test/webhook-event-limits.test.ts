@@ -1,31 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import worker from "../packages/cloudflare/src";
 import { purgeWebhookEventsUseCase } from "../packages/core/src/application/usecases/webhook-events";
 import { genericWebhookLimits } from "../packages/core/src/domain/webhook";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createWebhookEventRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/webhook-event-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { callApi, signIn } from "./support/api";
+import { seedProjects } from "./support/seed";
 
 describe.each(testDialects)("what a generic webhook can make the instance keep, on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
   let endpoint: { id: string; token: string };
 
-  async function api(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: {
-          "CF-Access-Authenticated-User-Email": "owner@example.com",
-          "content-type": "application/json",
-          ...headers,
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) =>
+    callApi(env, path, { method, body, headers });
   const send = (body: Record<string, unknown>, key?: string, to = endpoint) =>
     api("POST", `/api/webhooks/generic/${to.id}`, body, {
       authorization: `Bearer ${to.token}`,
@@ -39,12 +27,12 @@ describe.each(testDialects)("what a generic webhook can make the instance keep, 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = { ...db.env, AUTH_MODE: "development" } as Env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
+    await seedProjects(db, { id: "prj_in", name: "Intake", slug: "intake", key: "IN" });
     await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug, key) VALUES ('prj_in', 'ws_demo', 'Intake', 'intake', 'IN');
-    INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
       ('st_open', 'prj_in', 'Open', '#64748b', 1, 0, 0);
-  `);
+    `);
     const created = await api("POST", "/api/projects/prj_in/webhook-endpoints", { name: "Alerts" });
     endpoint = { id: created.body.id, token: created.body.token };
   });

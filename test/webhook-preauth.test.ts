@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase } from "./support/databases";
+import { callApi, signIn } from "./support/api";
 
 /** A chunked body (no Content-Length) of `chunks` chunks of `size` bytes, which counts how many were read. */
 function chunkedBody(chunks: number, size: number, fill = 0x20) {
@@ -24,17 +25,8 @@ describe("webhooks before their sender is known", () => {
   let endpoint: { id: string; token: string };
   let projectId: string;
 
-  const api = async (path: string, body?: unknown) => {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method: body === undefined ? "GET" : "POST",
-        headers: { "CF-Access-Authenticated-User-Email": "owner@example.com", "content-type": "application/json" },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json()) as any };
-  };
+  const api = (path: string, body?: unknown) =>
+    callApi(env, path, { method: body === undefined ? "GET" : "POST", body });
   const hook = (path: string, body: BodyInit, headers: Record<string, string>, extra: Partial<Env> = {}) =>
     worker.fetch(
       new Request(`http://pf.test/api/webhooks/generic/${path}`, {
@@ -47,7 +39,7 @@ describe("webhooks before their sender is known", () => {
 
   beforeEach(async () => {
     env = (await createTestDatabase("d1")).env;
-    if ((await api("/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
     const project = await api("/api/workspaces/ws_demo/projects", { name: "Hooks" });
     projectId = project.body.id;
     endpoint = (await api(`/api/projects/${projectId}/webhook-endpoints`, { name: "Alerts" })).body;

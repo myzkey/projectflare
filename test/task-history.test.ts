@@ -2,30 +2,20 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { ruleMatches, validateAutomationRule } from "../packages/core/src/domain/automation";
 import type { Task } from "../packages/core/src/domain/task";
 import { taskFlow } from "../packages/core/src/domain/task-metrics";
-import worker from "../packages/cloudflare/src";
 import {
   evaluateQueuedAutomations,
   runOverdueAutomations,
 } from "../packages/cloudflare/src/presentation/jobs/automation-runner";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { createApi, signIn } from "./support/api";
+import { seedMembers, seedProjects } from "./support/seed";
 
 describe.each(testDialects)("on %s", (dialect) => {
   let env: Env;
   let db: TestDatabase;
-  const owner = { "CF-Access-Authenticated-User-Email": "owner@example.com" };
 
-  async function api(method: string, path: string, body?: unknown) {
-    const response = await worker.fetch(
-      new Request(`http://pf.test${path}`, {
-        method,
-        headers: { ...owner, ...(body ? { "content-type": "application/json" } : {}) },
-        body: body ? JSON.stringify(body) : undefined,
-      }),
-      env,
-    );
-    return { status: response.status, body: (await response.json().catch(() => null)) as any };
-  }
+  const api = createApi(() => env);
 
   const events = (taskId = "tsk_a") =>
     db.all("SELECT * FROM task_events WHERE task_id = ? ORDER BY occurred_at", taskId);
@@ -35,15 +25,15 @@ describe.each(testDialects)("on %s", (dialect) => {
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
+    await signIn(env);
+    await seedProjects(db, { id: "prj_a", name: "A", slug: "a" });
     await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a');
-    INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
+      INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
       ('todo', 'prj_a', 'Todo', '#64748b', 1, 0, 0),
       ('doing', 'prj_a', 'Doing', '#64748b', 2, 0, 0),
       ('done', 'prj_a', 'Done', '#64748b', 3, 1, 0);
-    INSERT INTO tasks (id, project_id, title, status) VALUES ('tsk_a', 'prj_a', 'Write the spec', 'todo');
-  `);
+      INSERT INTO tasks (id, project_id, title, status) VALUES ('tsk_a', 'prj_a', 'Write the spec', 'todo');
+    `);
   });
 
   describe("task history", () => {
@@ -232,11 +222,12 @@ describe.each(testDialects)("on %s", (dialect) => {
     });
 
     it("does not assign someone who left the organization after the rule was saved", async () => {
-      await db.exec(`
-      INSERT INTO users (id, email, name) VALUES ('usr_member', 'member@example.com', 'Member');
-      INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_member', 'member');
-      INSERT INTO project_members (project_id, user_id, role) VALUES ('prj_a', 'usr_member', 'editor');
-    `);
+      await seedMembers(db, {
+        id: "usr_member",
+        email: "member@example.com",
+        name: "Member",
+        projects: { prj_a: "editor" },
+      });
       const saved = await rule({
         name: "Doing goes to the member",
         trigger: { type: "task.status_changed", to: "doing" },
