@@ -83,7 +83,7 @@ ProjectFlare borrows EmDash's strongest architectural ideas for its project-mana
 Generic Webhook intake:
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts
+packages/cloudflare/src/presentation/http/webhook-intake.ts
   -> packages/core/src/application/usecases/handle-generic-webhook.ts
     -> packages/core/src/domain/task.ts
     -> packages/core/src/domain/webhook.ts
@@ -102,7 +102,7 @@ The Worker adapter builds the port implementation using Cloudflare D1, Queues, a
 Task management:
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts
+packages/cloudflare/src/presentation/http/task-routes.ts, project-routes.ts (statuses)
   -> packages/cloudflare/src/presentation/task-presenter.ts   (Task, its statuses -> the JSON clients read)
   -> packages/core/src/application/usecases/manage-tasks.ts
     -> packages/core/src/domain/task.ts                       (the Task entity)
@@ -144,7 +144,7 @@ packages/cloudflare/src/presentation/http/worker.ts
 Projects, their milestones, categories and members:
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts, member-routes.ts, presentation/actions.ts (REST and MCP)
+packages/cloudflare/src/presentation/http/project-routes.ts, member-routes.ts, presentation/actions.ts (REST and MCP)
   -> packages/cloudflare/src/presentation/project-presenter.ts   (Project, Milestone, TaskCategory, ProjectMember -> JSON)
   -> packages/core/src/application/usecases/manage-projects.ts, manage-milestones.ts, manage-task-categories.ts,
      manage-members.ts
@@ -173,7 +173,7 @@ packages/cloudflare/src/presentation/http/worker.ts, member-routes.ts, presentat
 Wiki pages, their revisions and attachments:
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts, presentation/actions.ts, mcp/mcp-executor.ts (REST and MCP)
+packages/cloudflare/src/presentation/http/wiki-routes.ts, attachment-routes.ts, presentation/actions.ts, mcp/mcp-executor.ts (REST and MCP)
   -> packages/cloudflare/src/presentation/wiki-presenter.ts         (WikiPage, its summary, search results, revisions -> JSON)
   -> packages/cloudflare/src/presentation/attachment-presenter.ts   (PublicAttachment -> JSON)
   -> packages/core/src/application/usecases/manage-wiki.ts, manage-attachments.ts
@@ -201,7 +201,7 @@ packages/cloudflare/src/presentation/http/worker.ts, presentation/actions.ts, mc
 Organizations, their members and invitations:
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts, member-routes.ts (REST)
+packages/cloudflare/src/presentation/http/project-routes.ts, member-routes.ts (REST)
   -> packages/cloudflare/src/presentation/workspace-presenter.ts (Workspace, WorkspaceMember, MemberProfile, Invitation -> JSON)
   -> packages/core/src/application/usecases/manage-projects.ts, manage-members.ts
     -> packages/core/src/domain/project.ts (Workspace), access.ts (isInvitationOpen), inbox.ts (MentionCandidate)
@@ -229,7 +229,7 @@ The rest of core (automations, webhooks and notifications, API tokens, saved vie
 GitHub repositories, plugins and the audit log's page):
 
 ```txt
-packages/cloudflare/src/presentation/http/*.ts, presentation/actions.ts (REST)
+packages/cloudflare/src/presentation/http/*.ts (REST)
   -> packages/cloudflare/src/presentation/<aggregate>-presenter.ts   (entity -> today's JSON)
   -> packages/core/src/application/usecases/*.ts
     -> packages/core/src/domain/automation.ts, webhook.ts, notification.ts, api-token.ts, saved-view.ts,
@@ -261,7 +261,8 @@ packages/cloudflare/src/presentation/http/*.ts, presentation/actions.ts (REST)
 Task flows (creating, changing and commenting on tasks, and running automations):
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts          (REST, the queue consumer, the cron, webhooks)
+packages/cloudflare/src/presentation/http/task-routes.ts      (REST)
+packages/cloudflare/src/presentation/http/webhook-intake.ts   (webhooks; GitHub events from the queue too)
 packages/cloudflare/src/presentation/mcp/mcp-executor.ts     (MCP)
   -> packages/cloudflare/src/presentation/actions.ts         (reads camelCase / snake_case bodies)
     -> packages/core/src/application/usecases/task-flow.ts   (save with history, then ask for the follow-ups)
@@ -276,6 +277,9 @@ packages/core/src/ports/task-flow.ts, packages/core/src/ports/outbox.ts
 
 - The flows decide the order of the side effects; the ways in only read their input. A new way in (a queue
   message, recurring tasks, an import) calls `actions.ts` or the flow, never an HTTP module.
+- `actions.ts` holds only what REST shares with MCP or the background jobs (projects, tasks, comments,
+  dependencies, wiki pages, project notifications). What only a REST route does is in that route's `*-routes.ts`
+  file, beside its handler.
 - `presentation/automation/task-flow.ts` is the one place that builds these ports, for HTTP, MCP, the queue and
   the cron. Nothing in the backend imports a module of its own dynamically, and its imports have no cycle
   (`test/backend-imports.test.ts`).
@@ -313,7 +317,7 @@ Lists and searches read what they show:
 Task collaboration:
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts
+packages/cloudflare/src/presentation/http/task-routes.ts
   -> packages/core/src/application/usecases/manage-task-collaboration.ts
     -> packages/core/src/domain/task-collaboration.ts
     -> packages/core/src/ports/task-collaboration.ts
@@ -323,7 +327,7 @@ packages/cloudflare/src/presentation/http/worker.ts
 Project management:
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts
+packages/cloudflare/src/presentation/http/project-routes.ts
   -> packages/core/src/application/usecases/manage-projects.ts
     -> packages/core/src/domain/project.ts
     -> packages/core/src/ports/projects.ts
@@ -333,7 +337,7 @@ packages/cloudflare/src/presentation/http/worker.ts
 Wiki management:
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts
+packages/cloudflare/src/presentation/http/wiki-routes.ts
   -> packages/core/src/application/usecases/manage-wiki.ts
     -> packages/core/src/domain/wiki.ts
     -> packages/core/src/ports/wiki.ts
@@ -343,7 +347,7 @@ packages/cloudflare/src/presentation/http/worker.ts
 Attachments:
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts
+packages/cloudflare/src/presentation/http/attachment-routes.ts
   -> packages/core/src/application/usecases/manage-attachments.ts
     -> packages/core/src/domain/attachment.ts
     -> packages/core/src/ports/attachments.ts
@@ -356,7 +360,7 @@ Attachment use cases validate image and lightweight video uploads and keep owner
 Webhook event lifecycle (GitHub deliveries and generic webhook events):
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts          (signature check, transport parsing)
+packages/cloudflare/src/presentation/http/webhook-intake.ts   (signature check, transport parsing)
   -> packages/core/src/application/usecases/webhook-events.ts
     -> packages/core/src/domain/webhook.ts                  (WebhookEvent state machine, retention, limits)
     -> packages/core/src/ports/webhook-events.ts
@@ -379,7 +383,7 @@ packages/cloudflare/src/presentation/http/worker.ts          (signature check, t
 GitHub webhook processing:
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts
+packages/cloudflare/src/presentation/http/webhook-intake.ts, queue-consumer.ts
   -> packages/core/src/application/usecases/webhook-events.ts
   -> packages/core/src/application/usecases/process-github-webhook.ts
     -> packages/core/src/domain/github.ts
@@ -410,7 +414,7 @@ packages/cloudflare/src/presentation/http/worker.ts
 GitHub repository management:
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts
+packages/cloudflare/src/presentation/http/integration-routes.ts
   -> packages/core/src/application/usecases/manage-github-repositories.ts
     -> packages/core/src/domain/github.ts
     -> packages/core/src/ports/github-repositories.ts
@@ -420,7 +424,7 @@ packages/cloudflare/src/presentation/http/worker.ts
 Webhook endpoint management:
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts
+packages/cloudflare/src/presentation/http/integration-routes.ts
   -> packages/core/src/application/usecases/manage-webhook-endpoints.ts
     -> packages/core/src/domain/webhook.ts
     -> packages/core/src/ports/webhook-endpoints.ts
@@ -430,7 +434,7 @@ packages/cloudflare/src/presentation/http/worker.ts
 Notifications:
 
 ```txt
-packages/cloudflare/src/presentation/http/worker.ts
+packages/cloudflare/src/presentation/http/integration-routes.ts
   -> packages/core/src/application/usecases/manage-notifications.ts
     -> packages/core/src/domain/notification.ts
     -> packages/core/src/ports/notifications.ts
@@ -548,7 +552,7 @@ packages/cloudflare/src/presentation/http/member-routes.ts  # HTTP for members a
 ```
 
 - Who may do what is core's access policy: `accessRequirements` (`domain/access-policy.ts`) names every operation and what it requires (any signed-in user, a member or admin of the organization, the installation's admins, a project role, or a role in the project a task, wiki page or attachment belongs to), and `accessPolicy` applies it to a request's `RequestAccess`. The token rules are there too: a read-only token changes nothing, a token never administers an organization or the installation, never leaves an organization or makes one, and reaches only its organization and, when it names some, its projects.
-- Every `/api` route is one key, `"METHOD /path/:param"`, in the route table (`access-control.ts`), with the operation it is; the operation applies to the route's first parameter. Handlers are maps under the same keys (`coreRoutes` in `worker.ts`, `memberRoutes`, `tokenRoutes`, `historyRoutes`, `inboxRoutes`), and the compiler checks that every route has a handler. Handlers get their parameters by name, decoded.
+- Every `/api` route is one key, `"METHOD /path/:param"`, in the route table (`access-control.ts`), with the operation it is; the operation applies to the route's first parameter. Handlers are maps under the same keys, one `*-routes.ts` file per area (`projectRoutes`, `taskRoutes`, `wikiRoutes`, `attachmentRoutes`, `integrationRoutes`, `memberRoutes`, `tokenRoutes`, ...), merged into `apiHandlers` in `worker.ts`, and the compiler checks that every route has a handler. Handlers get their parameters by name, decoded.
 - The router signs the user in, then matches the route and checks its operation before any handler runs (MCP tools check the operation of their REST route the same way, `authorizeOperation`). Routes are deny-by-default: a route without an operation answers 404. The health check and the GitHub and generic webhooks are answered before sign-in: they check a signature or token of their own.
 - Who can open a project is one rule, `effectiveProjectRole` (`domain/access.ts`): organization owners and admins are admins of every project; anyone else needs a project role and to be a member of the organization. The repositories return roles as facts (`findProjectAccess`, `listProjectAccess` for many projects in one query, `listUserProjectRoles`, `listProjectMemberships`); the project member list, the projects one sees, the projects a token may name and who may be assigned a task (by hand, by a recurrence or by an automation rule) all follow it.
 - Use cases that show only what the actor may see take the actor (`RequestAccess`): the projects listed (their roles read together with `projectRoles`, so the project list, my tasks, the roadmap and the sidebar's figures cost the same number of queries however many projects there are), an organization's tasks and figures, the inbox, a task by key, GitHub repositories linked to projects, automation rules (masked for non-admins), saved views (`isViewVisibleTo`: one's own and the shared ones; editors change the shared ones) and API tokens (never managed with a token).
