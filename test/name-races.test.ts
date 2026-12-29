@@ -90,10 +90,9 @@ describe.each(testDialects)("names made at the same time on %s", (dialect) => {
       await expect(
         updateMilestoneUseCase({ projectId: "prj_a", milestoneId: ga.id, name: "beta" }, stale),
       ).rejects.toMatchObject({ code: "milestone_name_taken", status: 409 });
-      expect(await db.all("SELECT name FROM task_milestones WHERE project_id = 'prj_a' ORDER BY name")).toEqual([
-        { name: "GA" },
-        { name: expect.stringMatching(/^beta$/i) },
-      ]);
+      // Sorted here, by code unit: a database with a linguistic collation puts "beta" before "GA".
+      const names = await db.all<{ name: string }>("SELECT name FROM task_milestones WHERE project_id = 'prj_a'");
+      expect(names.map((row) => row.name).sort()).toEqual(["GA", expect.stringMatching(/^beta$/i)]);
     });
 
     it("gives a task naming a new category or milestone the one made at the same time under another case", async () => {

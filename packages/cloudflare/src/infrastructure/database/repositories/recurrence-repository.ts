@@ -1,6 +1,6 @@
 import type { RecurrenceRepository, RecurrenceUseCasePorts } from "@projectflare/core/ports/recurrences";
 import { sql } from "kysely";
-import { database, sqlList } from "../database";
+import { codeUnitOrder, database, sqlList } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createD1MemberRepository } from "./member-repository";
 import { createTaskTemplateRepository } from "./task-template-repository";
@@ -151,13 +151,17 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
       return Number(row?.n ?? 0);
     },
     async listDue(now, limit, perProject) {
-      const { db } = sqlDb();
+      const { db, dialect } = sqlDb();
+      // Each project's turn by next run, then id, by code unit as on D1.
+      const byCodeUnit = (text: string) => codeUnitOrder(dialect, text);
       const due = db
         .selectFrom("task_recurrences")
         .select([
           "id",
           "next_run_at",
-          sql<number>`row_number() over (partition by project_id order by next_run_at, id)`.as("turn"),
+          sql<number>`row_number() over (partition by project_id order by ${byCodeUnit("next_run_at")}, ${byCodeUnit("id")})`.as(
+            "turn",
+          ),
         ])
         .where("paused_at", "is", null)
         .where("next_run_at", "is not", null)
@@ -166,8 +170,8 @@ export function createRecurrenceRepository(env: Env): RecurrenceRepository {
         .innerJoin(due.as("d"), "d.id", "r.id")
         .where("d.turn", "<=", perProject)
         .orderBy("d.turn")
-        .orderBy("r.next_run_at")
-        .orderBy("r.id")
+        .orderBy(byCodeUnit("r.next_run_at"))
+        .orderBy(byCodeUnit("r.id"))
         .limit(limit)
         .execute()) as RecurrenceRow[];
       return rows.map(recurrenceFromRow);

@@ -61,9 +61,9 @@ async function setupServer(project: TestProject, url: string) {
       await client.end();
     }
   };
-  // Text sorts by code unit, as on D1 (SQLite's BINARY) and PGlite, and as core compares ids, whatever locale the
-  // server was initialised with (the postgres image's is en_US.utf8, which orders "a_b" before "a1").
-  await run(`CREATE DATABASE "${name}" TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc LOCALE 'C'`);
+  // The server's default collation, as a production database gets it (the postgres image's is en_US.utf8, which
+  // orders "a_b" before "a1"): the orders core relies on say COLLATE "C" (codeUnitOrder in database.ts).
+  await run(`CREATE DATABASE "${name}" TEMPLATE template0 ENCODING 'UTF8'`);
   await migratePostgres(withDatabaseName(url, name), () => {});
   project.provide("postgresTemplate", name);
   return async () => {

@@ -13,7 +13,7 @@ import type {
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
 import { automationMessageFromJson, automationMessageToJson } from "../../task-event-json";
 import { sql as sqlQuery } from "kysely";
-import { database, sqlList, sqlRowChunks, sqlTimestamp } from "../database";
+import { codeUnitOrder, database, sqlList, sqlRowChunks, sqlTimestamp } from "../database";
 import { openTaskCondition } from "../open-task";
 import type { Env } from "../../cloudflare/env";
 import {
@@ -57,7 +57,12 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
     async listRules(projectId: string, onlyEnabled = false) {
       let query = db().selectFrom("automation_rules").select(ruleColumns).where("project_id", "=", projectId);
       if (onlyEnabled) query = query.where("enabled", "=", 1);
-      const results: AutomationRuleRow[] = await query.orderBy("created_at").orderBy("id").execute();
+      // The order rules run in: the same on every database.
+      const { dialect } = database(env);
+      const results: AutomationRuleRow[] = await query
+        .orderBy(codeUnitOrder(dialect, "created_at"))
+        .orderBy(codeUnitOrder(dialect, "id"))
+        .execute();
       return results.map(automationRuleFromRow).filter((rule): rule is AutomationRule => rule !== null);
     },
     async countRules(projectId: string) {
@@ -385,6 +390,8 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
         ),
       ];
       if (!projectIds.length) return [];
+      // In core's order (`overdueInTurns`): due date, then id, by code unit.
+      const byCodeUnit = (text: string) => codeUnitOrder(database(env).dialect, text);
       const ranked = db()
         .selectFrom("tasks as t")
         .leftJoin("task_statuses as s", (join) =>
@@ -395,7 +402,9 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
           "t.project_id",
           "t.due_on",
           "t.updated_at",
-          sqlQuery<number>`row_number() over (partition by t.project_id order by t.due_on, t.id)`.as("turn"),
+          sqlQuery<number>`row_number() over (partition by t.project_id order by ${byCodeUnit("t.due_on")}, ${byCodeUnit("t.id")})`.as(
+            "turn",
+          ),
         ])
         .where("t.due_on", "is not", null)
         .where("t.due_on", "<", today)
@@ -418,8 +427,8 @@ export function createD1AutomationRepository(env: Env): AutomationRepository {
         .select(["o.id", "o.project_id", "o.due_on", "o.updated_at"])
         .where("o.turn", "<=", scan.perProject)
         .orderBy("o.turn")
-        .orderBy("o.due_on")
-        .orderBy("o.id")
+        .orderBy(byCodeUnit("o.due_on"))
+        .orderBy(byCodeUnit("o.id"))
         .limit(scan.perPass)
         .execute();
       return rows.map(overdueTaskFromRow);
