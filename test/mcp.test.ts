@@ -210,6 +210,21 @@ describe.each(testDialects)("on %s", (dialect) => {
       );
     });
 
+    it("gets a task through the same use case as GET /api/tasks/:taskId", async () => {
+      const { token } = await createToken({ accessLevel: "read" });
+      const got = await call(token, "projectflare.tasks.get", { taskId: "tsk_a" });
+      // The same task, in MCP's snake_case keys (REST answers camelCase).
+      const rest = (await api("GET", "/api/tasks/tsk_a")).body;
+      expect(got.body.result.structuredContent).toMatchObject({
+        id: rest.id,
+        title: rest.title,
+        project_id: rest.projectId,
+        created_at: rest.createdAt,
+      });
+      const missing = await call(token, "projectflare.tasks.get", { taskId: "tsk_missing" });
+      expect(missing.body.result.structuredContent.error).toMatchObject({ status: 404 });
+    });
+
     it("audits write calls refused before they run, but not reads or unknown tools", async () => {
       const read = await createToken({ accessLevel: "read" });
       const write = await createToken({ accessLevel: "write" });

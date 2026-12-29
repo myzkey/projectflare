@@ -14,6 +14,7 @@ import {
   listTaskCommentsUseCase,
   listTaskDependenciesUseCase,
 } from "@projectflare/core/application/usecases/manage-task-collaboration";
+import { getTaskUseCase } from "@projectflare/core/application/usecases/manage-tasks";
 import {
   createTaskCommentFlowUseCase,
   createTaskFlowUseCase,
@@ -38,6 +39,7 @@ import {
   createProjectReadPorts,
   createTaskChangePorts,
   createTaskCollaborationReadPorts,
+  createTaskReadPorts,
   createWikiReadPorts,
   createWikiUseCasePorts,
 } from "../infrastructure/adapters";
@@ -178,6 +180,11 @@ export function taskUpdateRequestOf(body: TaskUpdateBody): TaskUpdateRequest {
   if (has("tags")) request.tags = body.tags;
   if (has("parentTaskId", "parent_task_id")) request.parentTaskId = body.parentTaskId ?? body.parent_task_id;
   return request;
+}
+
+/** A task, whole (404 task_not_found when there is none): `GET /api/tasks/:taskId` and `projectflare.tasks.get`. */
+export async function getTask(env: Env, taskId: string) {
+  return presentTask(await getTaskUseCase(taskId, createTaskReadPorts(env)));
 }
 
 export async function listTaskComments(

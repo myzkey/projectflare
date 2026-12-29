@@ -5,7 +5,6 @@ import {
 } from "@projectflare/core/application/usecases/manage-task-collaboration";
 import {
   getTaskRelativesUseCase,
-  getTaskUseCase,
   listProjectTaskChangesUseCase,
   listProjectTasksUseCase,
   listWorkspaceTasksUseCase,
@@ -29,6 +28,7 @@ import type { AccessUser } from "../../infrastructure/cloudflare/identity/access
 import {
   createTask,
   createTaskComment,
+  getTask,
   listProjectDependencies,
   listProjects,
   listTaskComments,
@@ -155,10 +155,6 @@ async function presentTasksOfProject(env: Env, projectId: string, tasks: Task[])
   const assignees = tasks.flatMap((task) => (task.assigneeUserId ? [task.assigneeUserId] : []));
   const memberIds = await currentProjectMemberIdsUseCase(projectId, assignees, createMemberUseCasePorts(env));
   return presentProjectTasks(tasks, memberIds);
-}
-
-async function getTask(env: Env, taskId: string) {
-  return presentTask(await getTaskUseCase(taskId, createTaskReadPorts(env)));
 }
 
 /** The tasks around a task, for its page opened without the project's list (see presentTaskRelatives). */

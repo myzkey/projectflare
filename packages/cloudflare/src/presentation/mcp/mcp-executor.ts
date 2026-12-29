@@ -21,6 +21,7 @@ import {
   createTaskComment,
   createWikiPage,
   getProject,
+  getTask,
   getWikiPage,
   listProjectDependencies,
   listProjects,
@@ -30,7 +31,7 @@ import {
   updateTask,
   updateWikiPage,
 } from "../actions";
-import { presentTask, presentTasks, presentTaskStatuses } from "../task-presenter";
+import { presentTasks, presentTaskStatuses } from "../task-presenter";
 
 type Args = Record<string, unknown>;
 
@@ -65,9 +66,7 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
       case "projectflare.tasks.get": {
         const taskId = str(args, "taskId");
         await authorize("task.read", taskId);
-        const task = await createTaskUseCasePorts(env).tasks.findById(taskId);
-        if (!task) throw new ApplicationError("task_not_found", 404);
-        return presentTask(task);
+        return getTask(env, taskId);
       }
       case "projectflare.tasks.create": {
         const projectId = str(args, "projectId");
