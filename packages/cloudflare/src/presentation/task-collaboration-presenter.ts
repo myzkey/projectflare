@@ -17,7 +17,11 @@ export type TaskCommentJson = {
   created_at: string;
   updated_at: string;
   external_id?: string | null;
+  /** Each reaction given, in the order of core's `commentReactions`, with who gave it. Left out when not read. */
+  reactions?: CommentReactionJson[];
 };
+
+type CommentReactionJson = { content: string; count: number; users: { id: string; name: string | null }[] };
 
 /** A dependency as JSON; the titles are there when it was read with them. */
 export type TaskDependencyJson = {
@@ -43,6 +47,11 @@ export function presentTaskComment(comment: TaskComment): TaskCommentJson {
     created_at: comment.createdAt,
     updated_at: comment.updatedAt,
     external_id: comment.externalId,
+    reactions: comment.reactions?.map((reaction): CommentReactionJson => ({
+      content: reaction.content,
+      count: reaction.count,
+      users: reaction.users.map((user) => ({ id: user.id, name: user.name })),
+    })),
   });
 }
 

@@ -169,6 +169,9 @@ const rules = {
   "GET /api/tasks/:taskId/comments": "task.read",
   "POST /api/tasks/:taskId/comments": "task.edit",
   "PATCH /api/tasks/:taskId/comments/:commentId": "task.edit",
+  // Anyone who may comment may react.
+  "PUT /api/tasks/:taskId/comments/:commentId/reactions/:content": "task.edit",
+  "DELETE /api/tasks/:taskId/comments/:commentId/reactions/:content": "task.edit",
   "GET /api/tasks/:taskId/attachments": "task.read",
   "POST /api/tasks/:taskId/attachments": "task.edit",
   "GET /api/wiki/:pageId": "wikiPage.read",

@@ -2,6 +2,7 @@ import { currentProjectMemberIdsUseCase } from "@projectflare/core/application/u
 import {
   createTaskDependencyUseCase,
   listTaskCommentsUseCase,
+  reactToTaskCommentUseCase,
   updateTaskCommentUseCase,
 } from "@projectflare/core/application/usecases/manage-task-collaboration";
 import {
@@ -103,7 +104,17 @@ export const taskRoutes = {
     json(await createTaskComment(env, access.user, params.taskId, await readJsonObject(request)), 201),
   "PATCH /api/tasks/:taskId/comments/:commentId": async ({ request, env, access, params }) =>
     json(await updateTaskComment(env, access.user, params.taskId, params.commentId, await readJsonObject(request))),
+  "PUT /api/tasks/:taskId/comments/:commentId/reactions/:content": async ({ env, access, params }) =>
+    json(await reactToTaskComment(env, access.user, params, true)),
+  "DELETE /api/tasks/:taskId/comments/:commentId/reactions/:content": async ({ env, access, params }) =>
+    json(await reactToTaskComment(env, access.user, params, false)),
 } satisfies RouteHandlers;
+
+/** The comment with its reactions once the user's reaction (`:content`, `+1`, `heart`, ...) is given or taken back. */
+async function reactToTaskComment(env: Env, user: AccessUser, params: Record<string, string>, react: boolean) {
+  const input = { taskId: params.taskId, commentId: params.commentId, content: params.content, userId: user.id, react };
+  return presentTaskComment(await reactToTaskCommentUseCase(input, createTaskCollaborationUseCasePorts(env)));
+}
 
 /**
  * A change made in the app (or by a script with Cloudflare Access), or with an API token at /api/cli/: that one is

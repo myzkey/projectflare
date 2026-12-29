@@ -47,6 +47,7 @@ export const backupTables: BackupTable[] = [
   { name: "task_label_assignments", key: ["task_id", "label_id"] },
   { name: "task_dependencies", key: ["task_id", "depends_on_task_id"] },
   { name: "task_comments", key: ["id"] },
+  { name: "task_comment_reactions", key: ["comment_id", "user_id", "content"] },
   { name: "task_events", key: ["id"] },
   { name: "task_templates", key: ["id"] },
   { name: "task_recurrences", key: ["id"] },
