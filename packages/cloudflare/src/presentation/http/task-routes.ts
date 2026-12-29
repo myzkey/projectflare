@@ -209,7 +209,7 @@ async function updateTasks(env: Env, projectId: string, input: unknown, context?
   }
 }
 
-/** A task's comments and changes in one list, newest first (the demo records no changes: its comments only). */
+/** A task's comments and changes in one list, newest first. */
 async function listTaskTimeline(env: Env, taskId: string, limit: string | null) {
   return presentTaskTimeline(await taskTimelineUseCase({ taskId, limit }, createTaskTimelinePorts(env)));
 }

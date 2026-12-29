@@ -1,11 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { notificationPayloadFor } from "../packages/cloudflare/src/infrastructure/cloudflare/notifications/delivery";
 import { createTestDatabase } from "./support/databases";
 
-// Tests run as `wrangler dev` does: AUTH_MODE "development" signs in a local user without Cloudflare Access.
-const env = { AUTH_MODE: "development" };
+// Tests run as `wrangler dev` does: AUTH_MODE "development" signs in a local user without Cloudflare Access, on a
+// fresh local D1.
+let env: Env;
+beforeEach(async () => {
+  env = { ...(await createTestDatabase("d1")).env, AUTH_MODE: "development" } as Env;
+});
 
 async function readJson(response: Response) {
   return response.json() as Promise<Record<string, unknown>>;
@@ -33,17 +37,29 @@ describe("ProjectFlare worker", () => {
     expect(html).toContain("pnpm build");
   });
 
-  it("returns demo workspace and project data without D1", async () => {
-    const workspaces = await readJson(await worker.fetch(new Request("http://localhost/api/workspaces"), env));
-    const projects = (await worker
-      .fetch(new Request("http://localhost/api/projects"), env)
-      .then((response) => response.json())) as Array<Record<string, unknown>>;
-
-    expect(workspaces).toMatchObject([{ id: "ws_demo", name: "ProjectFlare Demo" }]);
-    expect(projects).toContainEqual(expect.objectContaining({ id: "prj_launch" }));
+  it("answers 503 database_required without a database, and its health still answers", async () => {
+    const bare = { AUTH_MODE: "development" } as Env;
+    for (const path of ["/api/workspaces", "/api/projects", "/api/me"]) {
+      const response = await worker.fetch(new Request(`http://localhost${path}`), bare);
+      expect(response.status).toBe(503);
+      await expect(readJson(response)).resolves.toEqual({ error: "database_required" });
+    }
+    const webhook = await worker.fetch(
+      new Request("http://localhost/api/webhooks/generic/prj_launch", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ title: "Webhook smoke task" }),
+      }),
+      bare,
+    );
+    expect(webhook.status).toBe(503);
+    await expect(readJson(webhook)).resolves.toEqual({ error: "database_required" });
+    const health = await worker.fetch(new Request("http://localhost/api/health"), bare);
+    expect(health.status).toBe(200);
+    await expect(readJson(health)).resolves.toMatchObject({ ok: true, service: "projectflare" });
   });
 
-  it("exposes plugin catalog and installed plugins without D1", async () => {
+  it("exposes plugin catalog and installed plugins", async () => {
     const catalog = (await worker
       .fetch(new Request("http://localhost/api/plugins/catalog"), env)
       .then((response) => response.json())) as Array<Record<string, unknown>>;
@@ -60,7 +76,7 @@ describe("ProjectFlare worker", () => {
     );
   });
 
-  it("invokes installed plugin routes without D1", async () => {
+  it("invokes installed plugin routes", async () => {
     const response = await worker.fetch(
       new Request("http://localhost/api/workspaces/ws_demo/plugins/projectflare-demo-plugin/routes/status", {
         method: "POST",
@@ -82,7 +98,7 @@ describe("ProjectFlare worker", () => {
     });
   });
 
-  it("returns plugin route errors for missing routes without D1", async () => {
+  it("returns plugin route errors for missing routes", async () => {
     const response = await worker.fetch(
       new Request("http://localhost/api/workspaces/ws_demo/plugins/projectflare-demo-plugin/routes/missing", {
         method: "POST",
@@ -163,7 +179,7 @@ describe("ProjectFlare worker", () => {
     await expect(readJson(response)).resolves.toMatchObject({ error: "github_webhook_secret_not_configured" });
   });
 
-  it("uploads and serves task media without D1", async () => {
+  it("uploads and serves task media", async () => {
     const form = new FormData();
     form.set("file", new File([new Uint8Array([137, 80, 78, 71])], "diagram.png", { type: "image/png" }));
 
@@ -266,7 +282,7 @@ describe("ProjectFlare worker", () => {
         },
         body: JSON.stringify({ action: "opened" }),
       }),
-      { GITHUB_WEBHOOK_SECRET: "secret" },
+      { ...env, AUTH_MODE: undefined, GITHUB_WEBHOOK_SECRET: "secret" },
     );
 
     expect(response.status).toBe(401);

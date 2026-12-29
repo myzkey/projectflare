@@ -19,10 +19,6 @@ import {
   webhookEndpointFromRow,
   webhookEndpointRecordFromRow,
 } from "../packages/cloudflare/src/infrastructure/database/repositories/webhook-mapper";
-import {
-  demoGitHubRepositories,
-  demoWebhookEndpoints,
-} from "../packages/cloudflare/src/infrastructure/demo/sample-data";
 import { presentApiToken } from "../packages/cloudflare/src/presentation/api-token-presenter";
 import { presentAuditLogRecords } from "../packages/cloudflare/src/presentation/audit-log-presenter";
 import {
@@ -638,8 +634,6 @@ describe("the remaining aggregates' presenters", () => {
     expect(
       presentWebhookEndpoint({ ...webhookEndpointFromRow(row), token: "pfl_x", endpointUrl: "https://pf.test/x" }),
     ).toMatchObject({ token: "pfl_x", endpoint_url: "https://pf.test/x" });
-    const [demo] = demoWebhookEndpoints("prj_launch");
-    expect(presentWebhookEndpoint(demo as WebhookEndpoint).enabled).toBe(1);
     const channel = {
       id: "nc1",
       project_id: "p1",
@@ -857,8 +851,17 @@ describe("the remaining aggregates' presenters", () => {
       "last_used_at",
       "created_at",
     ]);
-    const [repository] = demoGitHubRepositories("ws_demo");
-    expect(Object.keys(presentGitHubRepository(repository!))).toEqual([
+    const repository = {
+      id: "gh_repo_1",
+      githubIntegrationId: "gh_int_1",
+      projectId: "p1",
+      owner: "example",
+      name: "projectflare",
+      repositoryUrl: "https://github.com/example/projectflare",
+      createdAt: now,
+      updatedAt: now,
+    };
+    expect(Object.keys(presentGitHubRepository(repository))).toEqual([
       "id",
       "github_integration_id",
       "project_id",

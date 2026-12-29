@@ -45,12 +45,6 @@ describe.each(testDialects)("the limits' ports on %s", (dialect) => {
     await expect(usage.countOwnedWorkspaces("u2")).resolves.toBe(0);
   });
 
-  it("counts nothing without a database", async () => {
-    const usage = createUsageRepository({});
-    await expect(usage.countProjects()).resolves.toBe(0);
-    await expect(usage.countOwnedWorkspaces("u1")).resolves.toBe(0);
-  });
-
   it("stores the settings and reads them back fresh", async () => {
     const settings = createInstanceSettingsRepository(db.env);
     await expect(settings.read()).resolves.toEqual({ limits: {}, state: "active", stateReason: null });
@@ -63,10 +57,6 @@ describe.each(testDialects)("the limits' ports on %s", (dialect) => {
     // A row with limits it does not know (written by hand) is read as no limits.
     await db.exec(`UPDATE instance_settings SET limits_json = '{"maxPlans": 1}' WHERE id = 'instance'`);
     await expect(settings.readFresh()).resolves.toMatchObject({ limits: {}, state: "read_only" });
-    await expect(createInstanceSettingsRepository({}).save(await settings.read())).rejects.toMatchObject({
-      code: "database_required",
-      status: 503,
-    });
   });
 
   it("answers a task write refused by the project's atomic guard as a limit, not an error", async () => {

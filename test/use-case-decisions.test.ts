@@ -12,7 +12,6 @@ import type { TaskTemplate } from "../packages/core/src/domain/task-template";
 import type { WebhookEndpoint } from "../packages/core/src/domain/webhook";
 import type { MilestoneUseCasePorts } from "../packages/core/src/ports/milestones";
 import type { TaskCategoryUseCasePorts } from "../packages/core/src/ports/task-categories";
-import type { TaskUpdateRequest } from "../packages/core/src/ports/task-flow";
 import type { TaskTemplateUseCasePorts } from "../packages/core/src/ports/task-templates";
 import type { WebhookEndpointUseCasePorts } from "../packages/core/src/ports/webhook-endpoints";
 
@@ -60,47 +59,36 @@ describe("deleting a task template", () => {
 });
 
 describe("bulk task update", () => {
-  /** Ports where nothing is stored: each change is echoed (the demo); or a store holding these tasks' projects. */
-  function ports(owners: Record<string, string> | null) {
-    const echoed: { taskId: string; request: TaskUpdateRequest }[] = [];
-    const store = owners && {
-      flow: {} as never,
-      tasks: {
-        findByIds: async (taskIds: string[]) =>
-          taskIds.flatMap((id) => (owners[id] ? [{ id, projectId: owners[id] } as never] : [])),
-        updateMany: async () => {
-          throw new Error("nothing is written");
-        },
-      },
-      present: (task: { id: string }) => task.id,
-    };
+  /** A store holding these tasks' projects; it records which tasks were read and writes nothing. */
+  function ports(owners: Record<string, string>) {
+    const read: string[][] = [];
     return {
-      echoed,
+      read,
       ports: {
-        store,
-        echo: async (taskId: string, request: TaskUpdateRequest) => {
-          echoed.push({ taskId, request });
-          return taskId;
+        flow: {} as never,
+        tasks: {
+          findByIds: async (taskIds: string[]) => {
+            read.push(taskIds);
+            return taskIds.flatMap((id) => (owners[id] ? [{ id, projectId: owners[id] } as never] : []));
+          },
+          updateMany: async () => {
+            throw new Error("nothing is written");
+          },
         },
+        present: (task: { id: string }) => task.id,
       },
     };
   }
 
-  it("changes each distinct task once, in the order given, without an expected version", async () => {
-    const { ports: value, echoed } = ports(null);
-    const result = await bulkUpdateTasksUseCase(
-      {
-        projectId: "prj_a",
-        taskIds: ["tsk_2", "tsk_1", "tsk_2", "", 3],
-        patch: { status: "doing", expectedVersion: 4 },
-      },
-      value,
-    );
-    expect(result).toEqual(["tsk_2", "tsk_1"]);
-    expect(echoed.map((call) => call.request)).toEqual([
-      { status: "doing", expectedVersion: null },
-      { status: "doing", expectedVersion: null },
-    ]);
+  it("reads each distinct task once, in the order given", async () => {
+    const { ports: value, read } = ports({});
+    await expect(
+      bulkUpdateTasksUseCase(
+        { projectId: "prj_a", taskIds: ["tsk_2", "tsk_1", "tsk_2", "", 3], patch: { status: "doing" } },
+        value,
+      ),
+    ).rejects.toMatchObject({ code: "task_not_found" });
+    expect(read).toEqual([["tsk_2", "tsk_1"]]);
   });
 
   it("changes nothing when a task is not the project's", async () => {
@@ -114,7 +102,7 @@ describe("bulk task update", () => {
   });
 
   it("refuses no tasks, too many tasks and a missing change", async () => {
-    const { ports: value } = ports(null);
+    const { ports: value } = ports({});
     await expect(bulkUpdateTasksUseCase({ projectId: "p", taskIds: "tsk_1", patch: {} }, value)).rejects.toMatchObject({
       code: "task_ids_required",
     });

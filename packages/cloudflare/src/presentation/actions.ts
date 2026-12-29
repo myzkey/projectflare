@@ -2,8 +2,7 @@
  * What the REST routes share with the MCP tools and the background jobs (webhooks, the queue), given parsed input
  * and an already authorized caller: projects, tasks, comments, dependencies, wiki pages and project notifications.
  * Each exists once, so the business flow (plugin hooks, notifications) is the same for every caller. What only a
- * REST route does is in its *-routes.ts file. The ports come from the composition root (infrastructure/adapters.ts):
- * the demo's adapters without a database, so nothing here asks.
+ * REST route does is in its *-routes.ts file. The ports come from the composition root (infrastructure/adapters.ts).
  * Authorization is not checked here: callers run `authorizeApiRoute` (REST) or the same rule via the MCP executor.
  */
 import { notifyProjectUseCase } from "@projectflare/core/application/usecases/manage-notifications";
@@ -37,7 +36,6 @@ import { field, hasField } from "./http/request-body";
 import {
   createProjectNotificationPorts,
   createProjectReadPorts,
-  createTaskChangePorts,
   createTaskCollaborationReadPorts,
   createTaskReadPorts,
   createWikiReadPorts,
@@ -137,32 +135,14 @@ export type TaskUpdateBody = Partial<
 
 export async function updateTask(env: Env, taskId: string, input: unknown, context?: ChangeContext) {
   const body = input as TaskUpdateBody;
-  const version = field(body, "expectedVersion");
-  // The version the change was made against is checked where it is saved (the demo saves nothing).
-  const changes = taskChangePorts(env, context, (request) => ({
-    ...request,
-    expectedVersion: parseTaskVersion(version),
-  }));
-  return changes.updateTask(taskId, taskUpdateRequestOf(body));
-}
-
-/**
- * How tasks are changed: through the task flow where they are saved (the composition root's demo answers a change by
- * echoing it). `withVersion` adds what the change was made against.
- */
-function taskChangePorts(
-  env: Env,
-  context: ChangeContext | undefined,
-  withVersion: (request: TaskUpdateRequest) => TaskUpdateRequest = (request) => request,
-) {
-  return createTaskChangePorts(env, async (taskId, request) => {
-    try {
-      return presentTask(await updateTaskFlowUseCase(taskId, withVersion(request), taskFlowPorts(env), context));
-    } catch (error) {
-      // 409 task_version_conflict carries the task as it is now: as JSON, as the answer is.
-      throw withPresentedTask(error);
-    }
-  });
+  // The version the change was made against is checked where it is saved.
+  const request = { ...taskUpdateRequestOf(body), expectedVersion: parseTaskVersion(field(body, "expectedVersion")) };
+  try {
+    return presentTask(await updateTaskFlowUseCase(taskId, request, taskFlowPorts(env), context));
+  } catch (error) {
+    // 409 task_version_conflict carries the task as it is now: as JSON, as the answer is.
+    throw withPresentedTask(error);
+  }
 }
 
 /** The fields of a task change; the version it was made against is read by the caller. */

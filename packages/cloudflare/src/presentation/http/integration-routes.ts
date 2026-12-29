@@ -37,7 +37,6 @@ import {
   createWebhookEndpointReadPorts,
   createWebhookEndpointUseCasePorts,
   createWebhookEventRepository,
-  refuseDemoOnDeployedWorker,
 } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { notifyProject } from "../actions";
@@ -91,8 +90,6 @@ export const integrationRoutes = {
       withWebhookUrl(await getGitHubWebhookUseCase(params.workspaceId, createGitHubRepositoryUseCasePorts(env)), url),
     ),
   "POST /api/workspaces/:workspaceId/github/webhook": async ({ env, params, url }) => {
-    refuseDemoOnDeployedWorker(env);
-    // The demo stores no webhook secret (503).
     const ports = requireStored(createGitHubWebhookSecretPorts(env));
     const created = await rotateGitHubWebhookSecretUseCase(params.workspaceId, ports);
     return json(withWebhookUrl(created, url), 201);

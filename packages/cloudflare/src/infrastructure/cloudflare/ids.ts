@@ -6,9 +6,3 @@
 export function newUserId(): string {
   return `usr_${crypto.randomUUID().replaceAll("-", "")}`;
 }
-
-/** Without a database nothing is stored, so the same email must give the same id on every request: a SHA-256 of it. */
-export async function emailUserId(email: string): Promise<string> {
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(email)));
-  return `usr_${Array.from(digest.subarray(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
-}

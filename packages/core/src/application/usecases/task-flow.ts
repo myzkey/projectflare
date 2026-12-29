@@ -145,13 +145,7 @@ export async function bulkUpdateTasksUseCase<T>(
   if (taskIds.length > bulkTaskLimit) throw new ApplicationError("too_many_tasks", 400, { limit: bulkTaskLimit });
   if (!input.patch) throw new ApplicationError("task_patch_required", 400);
   const request: TaskUpdateRequest = { ...input.patch, expectedVersion: null };
-  if (!ports.store) {
-    // Nothing is stored (the demo): every task is the project's, and each change is echoed.
-    const echoed: T[] = [];
-    for (const taskId of taskIds) echoed.push(await ports.echo(taskId, { ...request }));
-    return echoed;
-  }
-  const { flow, tasks: store, present } = ports.store;
+  const { flow, tasks: store, present } = ports;
   const { projectId } = input;
   const tasks = await projectTasksByIds(projectId, taskIds, store);
   const { categoryName: _category, milestoneName: _milestone, ...patch } = request;

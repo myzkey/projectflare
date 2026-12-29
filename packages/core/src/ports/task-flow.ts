@@ -62,12 +62,12 @@ export type TaskFlowPorts = TaskUseCasePorts & {
 
 /** A change to several tasks of a project. */
 export type BulkTaskUpdatePorts<T> = {
-  /**
-   * Where the tasks are stored: the task flow's ports, the tasks read and written together, and how a changed task
-   * is answered. Null where nothing is stored (the demo): each change is answered by `echo`.
-   */
-  store: { flow: TaskFlowPorts; tasks: BulkTaskRepository; present(task: Task): T } | null;
-  echo(taskId: string, request: TaskUpdateRequest): Promise<T>;
+  /** The task flow's ports. */
+  flow: TaskFlowPorts;
+  /** The tasks, read and written together. */
+  tasks: BulkTaskRepository;
+  /** How a changed task is answered. */
+  present(task: Task): T;
 };
 
 export type CommentFlowPorts = TaskCollaborationUseCasePorts & {
