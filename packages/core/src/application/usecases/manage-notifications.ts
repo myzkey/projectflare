@@ -1,3 +1,4 @@
+import { listLimit } from "../../domain/values";
 import { ApplicationError } from "../../domain/errors";
 import { checkOutboundUrl, maskedUrl } from "../../domain/outbound-url";
 import {
@@ -67,11 +68,10 @@ export async function deleteNotificationChannelUseCase(
 export async function listNotificationsUseCase(
   projectId: string,
   ports: NotificationUseCasePorts,
-  limit = 30,
+  limit?: unknown,
   before: Cursor | null = null,
 ): Promise<Notification[]> {
-  const pageSize = Number.isFinite(limit) ? Math.min(Math.max(Math.floor(limit), 1), 100) : 30;
-  return ports.notifications.listNotifications(projectId, pageSize, before);
+  return ports.notifications.listNotifications(projectId, listLimit(limit, 30, 100), before);
 }
 
 /**

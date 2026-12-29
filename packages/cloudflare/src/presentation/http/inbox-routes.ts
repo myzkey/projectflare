@@ -12,6 +12,7 @@ import { json } from "./responses";
 import { readOptionalJsonObject } from "./request-body";
 import { presentTask } from "../task-presenter";
 import { presentInboxNotification, presentInboxPage } from "../inbox-presenter";
+import { pageParams } from "./paging";
 
 /**
  * The signed-in person's inbox, and tasks found by key. Authorization is done by the route table before this;
@@ -25,15 +26,12 @@ import { presentInboxNotification, presentInboxPage } from "../inbox-presenter";
  */
 export const inboxRoutes = {
   "GET /api/workspaces/:workspaceId/inbox": async ({ env, access, url, params }) => {
-    const before = url.searchParams.get("before");
-    const beforeId = url.searchParams.get("beforeId");
     return json(
       presentInboxPage(
         await listInboxUseCase(
           {
             workspaceId: params.workspaceId,
-            limit: url.searchParams.get("limit"),
-            before: before && beforeId ? { createdAt: before, id: beforeId } : null,
+            ...pageParams(url),
             unreadOnly: url.searchParams.get("unread") === "1",
           },
           access,

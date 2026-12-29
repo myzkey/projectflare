@@ -1,5 +1,5 @@
 import { ApplicationError } from "../../domain/errors";
-import { parseId } from "../../domain/values";
+import { listLimit, parseId } from "../../domain/values";
 import {
   parseCommentBody,
   type TaskComment,
@@ -114,10 +114,10 @@ function dependsOnTask(dependencies: TaskDependency[], from: string, target: str
 }
 
 export async function listTaskCommentsUseCase(
-  input: { taskId: string; limit?: number | null; before?: Cursor | null },
+  input: { taskId: string; limit?: unknown; before?: Cursor | null },
   ports: TaskCollaborationUseCasePorts,
 ): Promise<TaskComment[]> {
-  const limit = normalizeCommentLimit(input.limit);
+  const limit = commentLimit(input.limit);
   return ports.collaboration.listComments(input.taskId, { limit, before: input.before ?? null });
 }
 
@@ -130,7 +130,7 @@ export async function pageTaskCommentsUseCase(
   input: { taskId: string; limit?: unknown; cursor?: unknown },
   ports: TaskCollaborationUseCasePorts,
 ): Promise<SearchPage<TaskComment>> {
-  const limit = normalizeCommentLimit(input.limit == null ? null : Number(input.limit));
+  const limit = commentLimit(input.limit);
   const before = newestFirstCursorKey(input.cursor);
   const found = await ports.collaboration.listComments(input.taskId, { limit: limit + 1, before });
   const items = found.slice(0, limit);
@@ -139,9 +139,9 @@ export async function pageTaskCommentsUseCase(
   return { items, hasMore, nextCursor: hasMore ? encodeCursor({ createdAt: last.createdAt, id: last.id }) : null };
 }
 
-function normalizeCommentLimit(limit?: number | null) {
-  if (!limit || Number.isNaN(limit)) return 20;
-  return Math.min(Math.max(Math.floor(limit), 1), 50);
+/** A page of comments: 20 unless `limit` asks for 1 to 50. */
+function commentLimit(limit: unknown) {
+  return listLimit(limit, 20, 50);
 }
 
 export async function createTaskCommentUseCase(

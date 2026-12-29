@@ -1,6 +1,14 @@
 import { ApplicationError } from "../../domain/errors";
 import { checkTaskValues, maxTasksPerProject, taskLimitReached } from "../../domain/task-input";
-import { maxPosition, type Name, parseDateRange, parsePosition, type Position, storedValue } from "../../domain/values";
+import {
+  listLimit,
+  maxPosition,
+  type Name,
+  parseDateRange,
+  parsePosition,
+  type Position,
+  storedValue,
+} from "../../domain/values";
 import { parseTaskKey } from "../../domain/project";
 import {
   changesCanFollow,
@@ -14,7 +22,7 @@ import {
   compareTasksInBoardOrder,
   encodeCursor,
   type SearchPage,
-  searchLimit,
+  searchLimits,
   searchText,
   textQueryOf,
   taskCursorKey,
@@ -158,7 +166,7 @@ export async function searchProjectTasksUseCase(
   },
   ports: TaskUseCasePorts,
 ): Promise<SearchPage<Task>> {
-  const limit = searchLimit(input.limit);
+  const limit = listLimit(input.limit, searchLimits.default, searchLimits.max);
   const found = await ports.tasks.search(projectId, {
     query: textQueryOf(input.query),
     status: searchText(input.status),
@@ -195,10 +203,7 @@ export async function listWorkspaceTasksUseCase(
   input: { projectIds: string[]; assigneeUserId: string | null; openOnly: boolean; limit?: unknown },
   ports: TaskUseCasePorts,
 ): Promise<{ tasks: Task[]; truncated: boolean }> {
-  const limit = Math.min(
-    Math.max(Math.trunc(Number(input.limit) || defaultWorkspaceTaskLimit), 1),
-    maxWorkspaceTaskLimit,
-  );
+  const limit = listLimit(input.limit, defaultWorkspaceTaskLimit, maxWorkspaceTaskLimit);
   if (!input.projectIds.length) return { tasks: [], truncated: false };
   const tasks = await ports.tasks.listByProjectIds(input.projectIds, {
     assigneeUserId: input.assigneeUserId,

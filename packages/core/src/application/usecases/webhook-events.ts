@@ -1,3 +1,4 @@
+import { listLimit } from "../../domain/values";
 import { type GitHubWebhookPayload, repositoryFullNameFromPayload } from "../../domain/github";
 import {
   checkWebhookEventRetry,
@@ -14,7 +15,6 @@ import {
   requeueWebhookEvent,
   webhookDeliveryAction,
   WebhookEventBusyError,
-  webhookEventListLimit,
   webhookEventPurgeCutoffs,
   finishedWebhookStatuses,
 } from "../../domain/webhook";
@@ -209,7 +209,7 @@ export async function listWebhookEventsUseCase(
   input: { projectId: string; status: string | null; limit: unknown },
   ports: { webhookEvents: Pick<WebhookEventRepository, "listByProject"> },
 ) {
-  return ports.webhookEvents.listByProject(input.projectId, input.status || null, webhookEventListLimit(input.limit));
+  return ports.webhookEvents.listByProject(input.projectId, input.status || null, listLimit(input.limit));
 }
 
 /**

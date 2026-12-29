@@ -1,3 +1,4 @@
+import { listLimit } from "../../domain/values";
 import { canOpenProject } from "../../domain/access";
 import { type AutomationRule, maskedActions, validateAutomationRule } from "../../domain/automation";
 import { ApplicationError } from "../../domain/errors";
@@ -22,10 +23,10 @@ import { saveAutomationRule } from "./manage-automations";
 const maxMetricsDays = 365;
 
 export async function listTaskHistoryUseCase(
-  input: { taskId: string; limit?: number; before?: string | null },
+  input: { taskId: string; limit?: unknown; before?: string | null },
   history: TaskHistoryRepository,
 ) {
-  const limit = Math.min(Math.max(Number(input.limit) || 50, 1), 200);
+  const limit = listLimit(input.limit);
   return history.listTaskEvents(input.taskId, { limit, before: input.before ?? null });
 }
 
@@ -160,13 +161,13 @@ export async function deleteAutomationRuleUseCase(
  * `history` is null where changes are not recorded (no database).
  */
 export async function taskTimelineUseCase(
-  input: { taskId: string; limit?: number },
+  input: { taskId: string; limit?: unknown },
   ports: {
     comments: Pick<TaskCollaborationRepository, "listComments">;
     history: Pick<TaskHistoryRepository, "listTaskEvents"> | null;
   },
 ): Promise<TaskTimelineItem[]> {
-  const limit = Math.min(Math.max(Number(input.limit) || 30, 1), 200);
+  const limit = listLimit(input.limit, 30);
   const [comments, events] = await Promise.all([
     ports.comments.listComments(input.taskId, { limit, before: null }),
     ports.history ? ports.history.listTaskEvents(input.taskId, { limit, before: null }) : [],

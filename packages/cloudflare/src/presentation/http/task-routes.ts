@@ -25,6 +25,7 @@ import {
   createTaskReadPorts,
   createTaskTimelinePorts,
 } from "../../infrastructure/adapters";
+import { limitParam, pageParams } from "./paging";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import {
@@ -95,10 +96,10 @@ export const taskRoutes = {
     json(await listTaskDependencies(env, params.taskId)),
   "POST /api/tasks/:taskId/dependencies": async ({ request, env, params }) =>
     json(await createTaskDependency(env, params.taskId, await readJsonObject(request)), 201),
-  "GET /api/tasks/:taskId/comments": async ({ request, env, params }) =>
-    json(await listTaskComments(env, params.taskId, commentPageFrom(request))),
+  "GET /api/tasks/:taskId/comments": async ({ env, url, params }) =>
+    json(await listTaskComments(env, params.taskId, pageParams(url))),
   "GET /api/tasks/:taskId/timeline": async ({ env, url, params }) =>
-    json(await listTaskTimeline(env, params.taskId, Number(url.searchParams.get("limit")))),
+    json(await listTaskTimeline(env, params.taskId, limitParam(url))),
   "POST /api/tasks/:taskId/comments": async ({ request, env, access, params }) =>
     json(await createTaskComment(env, access.user, params.taskId, await readJsonObject(request)), 201),
   "PATCH /api/tasks/:taskId/comments/:commentId": async ({ request, env, access, params }) =>
@@ -117,19 +118,6 @@ function restContext(access: RequestAccess, operationId: string = crypto.randomU
     operationId,
     automationDepth: 0,
   };
-}
-
-/** `?limit=` and the cursor of a page of comments. */
-function commentPageFrom(request: Request) {
-  return { limit: Number(new URL(request.url).searchParams.get("limit") ?? "20"), before: cursorFrom(request) };
-}
-
-/** `?before=<created_at>&beforeId=<id>` asks for items older than that one (newest first). */
-export function cursorFrom(request: Request) {
-  const params = new URL(request.url).searchParams;
-  const createdAt = params.get("before");
-  const id = params.get("beforeId");
-  return createdAt && id ? { createdAt, id } : null;
 }
 
 /**
@@ -160,7 +148,7 @@ async function presentTasksOfProject(env: Env, projectId: string, tasks: Task[])
 }
 
 /** A page of a task's comments, newest first (`?limit=`, `?before=&beforeId=`; MCP pages by a cursor instead). */
-async function listTaskComments(env: Env, taskId: string, page: { limit: number; before: Cursor | null }) {
+async function listTaskComments(env: Env, taskId: string, page: { limit: string | null; before: Cursor | null }) {
   return presentTaskComments(await listTaskCommentsUseCase({ taskId, ...page }, createTaskCollaborationReadPorts(env)));
 }
 
@@ -186,7 +174,7 @@ async function listWorkspaceTasks(request: Request, env: Env, access: RequestAcc
       projectIds: projects.map((project) => project.id),
       assigneeUserId: assignee === "any" ? null : assignee === "me" ? access.user.id : assignee,
       openOnly: params.get("status") !== "all",
-      limit: params.get("limit"),
+      limit: limitParam(new URL(request.url)),
     },
     // The lists across projects (my tasks, the roadmap, ⌘K) show no descriptions, which can be long: not read.
     createTaskReadPorts(env),
@@ -222,7 +210,7 @@ async function updateTasks(env: Env, projectId: string, input: unknown, context?
 }
 
 /** A task's comments and changes in one list, newest first (the demo records no changes: its comments only). */
-async function listTaskTimeline(env: Env, taskId: string, limit: number) {
+async function listTaskTimeline(env: Env, taskId: string, limit: string | null) {
   return presentTaskTimeline(await taskTimelineUseCase({ taskId, limit }, createTaskTimelinePorts(env)));
 }
 

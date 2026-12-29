@@ -75,6 +75,7 @@ import type { RouteHandlers } from "./api-route";
 import { readJsonObject } from "./request-body";
 import { requireStored } from "./request-guards";
 import { json } from "./responses";
+import { limitParam } from "./paging";
 
 /** The signed-in user, organizations, projects and their statuses, milestones, categories, views, templates and export. */
 export const projectRoutes = {
@@ -479,7 +480,7 @@ async function projectExportRows(env: Env, projectId: string, url: URL) {
       projectId,
       kind: url.searchParams.get("kind"),
       after: url.searchParams.get("after"),
-      limit: Number(url.searchParams.get("limit")),
+      limit: limitParam(url),
     },
     createD1ProjectExportRepository(env),
   );

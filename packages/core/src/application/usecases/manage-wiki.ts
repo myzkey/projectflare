@@ -1,6 +1,7 @@
+import { listLimit } from "../../domain/values";
 import { checkTextFields } from "../../domain/input-checks";
 import { ApplicationError } from "../../domain/errors";
-import { encodeCursor, type SearchPage, searchLimit, textQueryOf, wikiCursorKey } from "../../domain/task-query";
+import { encodeCursor, type SearchPage, searchLimits, textQueryOf, wikiCursorKey } from "../../domain/task-query";
 import {
   type WikiPage,
   type WikiPagePlace,
@@ -36,7 +37,7 @@ export async function searchWikiPagesUseCase(
   input: { query?: unknown; limit?: unknown; cursor?: unknown },
   ports: WikiUseCasePorts,
 ): Promise<SearchPage<WikiSearchResult>> {
-  const limit = searchLimit(input.limit);
+  const limit = listLimit(input.limit, searchLimits.default, searchLimits.max);
   const found = await ports.wiki.searchPages(projectId, {
     query: textQueryOf(input.query),
     limit: limit + 1,

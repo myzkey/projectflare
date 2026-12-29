@@ -17,6 +17,7 @@ import { presentApiToken, presentApiTokens } from "../api-token-presenter";
 import { presentAuditLogRecords } from "../audit-log-presenter";
 import { readJsonObject } from "./request-body";
 import { requireStored } from "./request-guards";
+import { limitParam } from "./paging";
 
 /** Only with Cloudflare Access, never with a token: a token caller is told the route does not exist. */
 function signedInOnly({ access }: RouteContext) {
@@ -91,7 +92,7 @@ export const tokenRoutes = {
             workspaceId: context.params.workspaceId,
             source: params.get("source"),
             before: params.get("before"),
-            limit: params.get("limit"),
+            limit: limitParam(context.url),
           },
           { auditLogs },
         ),
