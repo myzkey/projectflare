@@ -331,7 +331,11 @@ importers:
         specifier: ^18.0.3
         version: 18.0.3(@types/react@19.3.3)(i18next@27.2.11(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)
 
-  packages/admin: {}
+  packages/admin:
+    dependencies:
+      '@projectflare/core':
+        specifier: workspace:*
+        version: link:../core
 
   packages/cli: {}
 
