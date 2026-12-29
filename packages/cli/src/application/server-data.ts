@@ -110,6 +110,32 @@ export async function readTaskByKey(
   return recordWith<Task>(body, "the task", taskFields);
 }
 
+/** A new task in a project (`POST /projects/:id/tasks`): sent once, never retried; the server checks the fields. */
+export async function createTask(
+  api: ApiClient,
+  projectId: string,
+  body: Readonly<Record<string, unknown>>,
+  signal: AbortSignal,
+): Promise<Task> {
+  const path = apiPath("projects", projectId, "tasks");
+  const response = await api.request({ method: "POST", path, body, signal });
+  return recordWith<Task>(response.body, "the new task", taskFields);
+}
+
+/**
+ * A change of a task (`PATCH /tasks/:id`) made against `expectedVersion`, the version it was read at: when someone
+ * changed it since, the server refuses it (409 `task_version_conflict`, exit 6) and nothing is written.
+ */
+export async function updateTask(
+  api: ApiClient,
+  taskId: string,
+  body: Readonly<Record<string, unknown>>,
+  signal: AbortSignal,
+): Promise<Task> {
+  const response = await api.request({ method: "PATCH", path: apiPath("tasks", taskId), body, signal });
+  return recordWith<Task>(response.body, "the changed task", taskFields);
+}
+
 /** The server's own bound on a project's tasks (docs/limits.md); a longer list is not one the CLI trusts. */
 const maxTasks = 10_000;
 

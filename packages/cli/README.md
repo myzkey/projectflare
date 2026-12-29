@@ -31,6 +31,8 @@ projectflare project list                          # ID, KEY, NAME, ORGANIZATION
 projectflare project list --json                   # {"ok":true,"data":[{...project}]}
 projectflare task list --project <projectId>       # KEY, STATUS, PRIORITY, DUE, TITLE of the open tasks
 projectflare task view PRO-12                      # one task with its description
+projectflare task create Write the notes --due 2027-01-15   # a write token
+projectflare task update PRO-12 --status done      # only the options given change
 projectflare init --project <projectId>            # .projectflare.json: profile and project, nothing secret
 projectflare logout                                # delete the stored token
 ```

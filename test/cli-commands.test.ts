@@ -408,6 +408,103 @@ describe.each(testDialects)("cli commands against the Worker on %s", (dialect) =
     }
   });
 
+  it("task create makes a task from the options given, and a read-only token cannot", async () => {
+    const { token } = await createToken({ accessLevel: "write" });
+    expect((await login(token)).code).toBe(0);
+    const text = await cli(["task", "create", "--project", "prj_a", "Write", "the", "docs"]);
+    expect(text).toMatchObject({ code: 0, stderr: "", stdout: "Created ALP-4: Write the docs\n" });
+
+    const created = await json(
+      [
+        "task",
+        "create",
+        "--project",
+        "prj_a",
+        "Plan the release",
+        "--status",
+        "作業中",
+        "--priority",
+        "urgent",
+        "--assignee",
+        "me",
+        "--due",
+        "2027-01-15",
+        "--tags",
+        "cli, release",
+        "--parent",
+        "ALP-1",
+        "--description",
+        "-",
+      ],
+      { stdin: "From **stdin**\n" },
+    );
+    expect(created.envelope).toMatchObject({
+      ok: true,
+      data: {
+        taskKey: "ALP-5",
+        title: "Plan the release",
+        status: "doing",
+        priority: "urgent",
+        dueOn: "2027-01-15",
+        tags: ["cli", "release"],
+        parentTaskId: "tsk_a1",
+        description: "From **stdin**\n",
+      },
+    });
+    expect(created.envelope.data.assigneeUserId).toBeTruthy();
+
+    // The server checks the values: a bad one is refused with exit 6, and nothing is made.
+    expect(await json(["task", "create", "--project", "prj_a", "Bad", "--priority", "someday"])).toMatchObject({
+      code: 6,
+      envelope: { error: { code: "invalid_request" } },
+    });
+    expect(await db.get("SELECT COUNT(*) AS n FROM tasks WHERE title = 'Bad'")).toEqual({ n: 0 });
+
+    const reader = await createToken({ accessLevel: "read" });
+    const env = { PROJECTFLARE_URL: origin, PROJECTFLARE_TOKEN: reader.token };
+    expect(await json(["task", "create", "--project", "prj_a", "Nope"], { env })).toMatchObject({
+      code: 4,
+      envelope: { error: { code: "permission_denied" } },
+    });
+    expect(await json(["task", "create", "Nope"])).toMatchObject({ code: 2 });
+  });
+
+  it("task update changes only the options given, against the version it read", async () => {
+    const { token } = await createToken({ accessLevel: "write" });
+    expect((await login(token)).code).toBe(0);
+    const before = (await json(["task", "view", "ALP-1"])).envelope.data;
+    const text = await cli(["task", "update", "ALP-1", "--status", "done"]);
+    expect(text).toMatchObject({ code: 0, stdout: "Updated ALP-1: Write the spec\n" });
+    const after = (await json(["task", "view", "ALP-1"])).envelope.data;
+    expect(after).toMatchObject({ status: "done", priority: "high", description: before.description });
+    expect(after.version).toBeGreaterThan(before.version);
+
+    const cleared = await json(["task", "update", "ALP-1", "--title", "Renamed", "--due", "none", "--progress", "40"]);
+    expect(cleared.envelope.data).toMatchObject({ title: "Renamed", dueOn: null, progress: 40 });
+
+    expect(await json(["task", "update", "ALP-1"])).toMatchObject({
+      code: 2,
+      envelope: { error: { code: "missing_argument" } },
+    });
+    expect(await json(["task", "update", "ALP-1", "--progress", "half"])).toMatchObject({ code: 2 });
+    expect(await json(["task", "update", "ALP-1", "--status", "nope"])).toMatchObject({ code: 2 });
+
+    // Someone else's change between the read and the write: refused, nothing overwritten.
+    let changedMeanwhile = false;
+    const racing: HttpClientOptions["fetch"] = async (input, init) => {
+      if (init?.method === "PATCH" && !changedMeanwhile) {
+        changedMeanwhile = true;
+        await db.exec("UPDATE tasks SET title = 'Theirs', version = version + 1 WHERE id = 'tsk_a1'");
+      }
+      return workerFetch(input, init);
+    };
+    expect(await json(["task", "update", "ALP-1", "--title", "Mine"], { fetch: racing })).toMatchObject({
+      code: 6,
+      envelope: { error: { code: "conflict" } },
+    });
+    expect(await db.get("SELECT title FROM tasks WHERE id = 'tsk_a1'")).toEqual({ title: "Theirs" });
+  });
+
   it("reports what the server refuses with exit 4: a read-only token, and a role that does not allow it", async () => {
     const reader = await createToken({ accessLevel: "read" });
     const readOnly = await cli(["test", "create-task"], {
