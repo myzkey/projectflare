@@ -36,7 +36,6 @@ export type TaskReferences = {
    * The id of the project's category named exactly `name`, made if there is none, in one step: two requests that
    * make it at once both get the same one. Whether a new one is wanted, and its name, are decided by the use case;
    * this only stores. One that is made gets `now` (the use case's clock time) as its created_at / updated_at.
-   * Null where nothing is stored (the demo).
    */
   categoryIdByName(projectId: string, name: Name, now: string): Promise<string | null>;
   /** The same for a milestone; `dueOn` is only given to one that is made. */
@@ -54,8 +53,8 @@ export type TaskFollowUps = {
 };
 
 export type TaskFlowPorts = TaskUseCasePorts & {
-  /** Checks that an assignee is a member of the project; null where there are no members (the demo). */
-  members: Pick<MemberRepository, "findProjectAccess"> | null;
+  /** Checks that an assignee is a member of the project. */
+  members: Pick<MemberRepository, "findProjectAccess">;
   references: TaskReferences;
   followUps: TaskFollowUps;
 };
@@ -71,8 +70,8 @@ export type BulkTaskUpdatePorts<T> = {
 };
 
 export type CommentFlowPorts = TaskCollaborationUseCasePorts & {
-  /** Where a new comment is announced (inboxes, the project's channels); null where nothing is (the demo). */
-  notify: { inbox: InboxUseCasePorts; project: NotificationUseCasePorts } | null;
+  /** Where a new comment is announced (inboxes, the project's channels). */
+  notify: { inbox: InboxUseCasePorts; project: NotificationUseCasePorts };
   log: { error(error: unknown): void };
 };
 

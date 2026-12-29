@@ -16,7 +16,6 @@ import { json } from "./responses";
 import { presentApiToken, presentApiTokens } from "../api-token-presenter";
 import { presentAuditLogRecords } from "../audit-log-presenter";
 import { readJsonObject } from "./request-body";
-import { requireStored } from "./request-guards";
 import { limitParam } from "./paging";
 
 /** Only with Cloudflare Access, never with a token: a token caller is told the route does not exist. */
@@ -24,8 +23,8 @@ function signedInOnly({ access }: RouteContext) {
   if (access.token) throw new ApplicationError("not_found", 404);
 }
 
-/** API tokens are kept in the database: the demo has none (503). The token use cases refuse token callers themselves. */
-const tokenPorts = ({ env }: Pick<RouteContext, "env">) => requireStored(createApiTokenUseCasePorts(env));
+/** The API tokens' ports. The token use cases refuse token callers themselves. */
+const tokenPorts = ({ env }: Pick<RouteContext, "env">) => createApiTokenUseCasePorts(env);
 
 /** A change to an API token, for the organization's audit log. */
 function auditTokenChange(
@@ -82,8 +81,7 @@ export const tokenRoutes = {
   },
   "GET /api/workspaces/:workspaceId/audit-logs": async (context) => {
     signedInOnly(context);
-    // The audit log is kept in the database: the demo has none (503).
-    const auditLogs = requireStored(createAuditLogReaderRepository(context.env));
+    const auditLogs = createAuditLogReaderRepository(context.env);
     const params = context.url.searchParams;
     return json(
       presentAuditLogRecords(

@@ -5,7 +5,11 @@ import {
   markInboxNotificationUseCase,
 } from "@projectflare/core/application/usecases/manage-inbox";
 import { findTaskByKeyUseCase, findTasksByKeysUseCase } from "@projectflare/core/application/usecases/manage-tasks";
-import { createInboxUseCasePorts, createProjectUseCasePorts, createTaskReadPorts } from "../../infrastructure/adapters";
+import {
+  createInboxUseCasePorts,
+  createProjectUseCasePorts,
+  createTaskUseCasePorts,
+} from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { RouteHandlers } from "./api-route";
 import { json } from "./responses";
@@ -58,12 +62,12 @@ export const inboxRoutes = {
   },
   "GET /api/workspaces/:workspaceId/tasks/by-key": async ({ env, access, url, params }) => {
     const input = { workspaceId: params.workspaceId, keys: url.searchParams.get("keys") };
-    const tasks = await findTasksByKeysUseCase(input, access, createTaskReadPorts(env));
+    const tasks = await findTasksByKeysUseCase(input, access, createTaskUseCasePorts(env));
     return json({ tasks: tasks.map(presentTaskReference) });
   },
   "GET /api/workspaces/:workspaceId/tasks/:key": async ({ env, access, params }) => {
     const input = { workspaceId: params.workspaceId, key: params.key };
-    return json(presentTask(await findTaskByKeyUseCase(input, access, createTaskReadPorts(env))));
+    return json(presentTask(await findTaskByKeyUseCase(input, access, createTaskUseCasePorts(env))));
   },
 } satisfies RouteHandlers;
 

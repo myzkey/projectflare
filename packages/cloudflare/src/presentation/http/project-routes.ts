@@ -46,7 +46,6 @@ import {
 import {
   createD1ProjectExportRepository,
   createMilestoneUseCasePorts,
-  createProjectReadPorts,
   createProjectUseCasePorts,
   createSavedViewUseCasePorts,
   createTaskCategoryUseCasePorts,
@@ -73,7 +72,6 @@ import { presentUserWorkspaces, presentWorkspace } from "../workspace-presenter"
 import type { RequestAccess } from "./access-control";
 import type { RouteHandlers } from "./api-route";
 import { field, readJsonObject } from "./request-body";
-import { requireStored } from "./request-guards";
 import { json } from "./responses";
 import { limitParam } from "./paging";
 
@@ -155,7 +153,7 @@ export const projectRoutes = {
 
 /** The organizations the user belongs to, each with the user's role there (myRole). */
 async function listWorkspaces(env: Env, access: RequestAccess) {
-  return listWorkspacesUseCase(access, createProjectReadPorts(env));
+  return listWorkspacesUseCase(access, createProjectUseCasePorts(env));
 }
 
 async function createWorkspace(request: Request, env: Env, user: AccessUser) {
@@ -195,8 +193,7 @@ async function getMe(env: Env, access: RequestAccess) {
 
 /** Changes the signed-in user's own profile (only the name: the email belongs to Cloudflare Access). */
 async function updateMe(request: Request, env: Env, access: RequestAccess) {
-  // The demo keeps no users (503).
-  const ports = requireStored(createUserUseCasePorts(env));
+  const ports = createUserUseCasePorts(env);
   const { name } = await updateProfileUseCase(access.user.id, await readJsonObject<{ name?: unknown }>(request), ports);
   access.user.name = name;
 }
@@ -465,7 +462,6 @@ async function projectExportManifest(env: Env, projectId: string) {
       projectId,
       appVersion: env.APP_VERSION ?? "dev",
       // Recorded by the migration tools: a database set up otherwise (e.g. in tests) has no record.
-      // Recorded by the migration tools: none without a database (the demo).
       schemaMigration: await createSchemaStatus(env)
         .latest()
         .catch(() => null),

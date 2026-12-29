@@ -5,7 +5,7 @@ import {
   moveWikiPageUseCase,
   restoreWikiRevisionUseCase,
 } from "@projectflare/core/application/usecases/manage-wiki";
-import { createWikiReadPorts, createWikiUseCasePorts } from "../../infrastructure/adapters";
+import { createWikiUseCasePorts } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import { createWikiPage, getWikiPage, updateWikiPage } from "../actions";
@@ -37,7 +37,7 @@ export const wikiRoutes = {
 
 /** The project's pages as the tree lists them (id, parent, title, revision): the rest comes with getWikiPage. */
 async function listWikiPageTree(env: Env, projectId: string) {
-  return presentWikiTree(await listWikiPageTreeUseCase(projectId, createWikiReadPorts(env)));
+  return presentWikiTree(await listWikiPageTreeUseCase(projectId, createWikiUseCasePorts(env)));
 }
 
 /** Puts a wiki page under another page of its project, or at the top. */
@@ -52,11 +52,11 @@ async function moveWikiPage(env: Env, pageId: string, input: unknown) {
 }
 
 async function listWikiRevisions(env: Env, pageId: string) {
-  return presentWikiRevisionSummaries(await listWikiRevisionsUseCase(pageId, createWikiReadPorts(env)));
+  return presentWikiRevisionSummaries(await listWikiRevisionsUseCase(pageId, createWikiUseCasePorts(env)));
 }
 
 async function getWikiRevision(env: Env, pageId: string, revisionId: string) {
-  return presentWikiRevision(await getWikiRevisionUseCase(pageId, revisionId, createWikiReadPorts(env)));
+  return presentWikiRevision(await getWikiRevisionUseCase(pageId, revisionId, createWikiUseCasePorts(env)));
 }
 
 async function restoreWikiRevision(env: Env, user: AccessUser, pageId: string, revisionId: string, input: unknown) {

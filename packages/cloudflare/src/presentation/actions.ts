@@ -34,11 +34,10 @@ import { commentFlowPorts, taskFlowPorts } from "./jobs/task-flow";
 import type { RequestAccess } from "./http/access-control";
 import { field, hasField } from "./http/request-body";
 import {
-  createProjectNotificationPorts,
-  createProjectReadPorts,
-  createTaskCollaborationReadPorts,
-  createTaskReadPorts,
-  createWikiReadPorts,
+  createNotificationUseCasePorts,
+  createProjectUseCasePorts,
+  createTaskCollaborationUseCasePorts,
+  createTaskUseCasePorts,
   createWikiUseCasePorts,
 } from "../infrastructure/adapters";
 import { presentTask, type TaskJson, withPresentedTask } from "./task-presenter";
@@ -52,11 +51,11 @@ import {
 
 /** The projects the user can open as JSON, each with the user's role there (my_role). */
 export async function listProjects(env: Env, access: RequestAccess, workspaceId?: string) {
-  return presentProjects(await listVisibleProjectsUseCase({ workspaceId }, access, createProjectReadPorts(env)));
+  return presentProjects(await listVisibleProjectsUseCase({ workspaceId }, access, createProjectUseCasePorts(env)));
 }
 
 export async function getProject(env: Env, access: RequestAccess, projectId: string) {
-  const project = await getProjectUseCase(projectId, createProjectReadPorts(env));
+  const project = await getProjectUseCase(projectId, createProjectUseCasePorts(env));
   return project && presentProject({ ...project, myRole: await access.projectRole(projectId) });
 }
 
@@ -170,7 +169,7 @@ export function taskUpdateRequestOf(body: TaskUpdateBody): TaskUpdateRequest {
 
 /** A task, whole (404 task_not_found when there is none): `GET /api/tasks/:taskId` and `projectflare.tasks.get`. */
 export async function getTask(env: Env, taskId: string) {
-  return presentTask(await getTaskUseCase(taskId, createTaskReadPorts(env)));
+  return presentTask(await getTaskUseCase(taskId, createTaskUseCasePorts(env)));
 }
 
 export async function createTaskComment(env: Env, user: AccessUser, taskId: string, input: unknown) {
@@ -181,7 +180,7 @@ export async function createTaskComment(env: Env, user: AccessUser, taskId: stri
 }
 
 export async function getWikiPage(env: Env, pageId: string) {
-  const page = await getWikiPageUseCase(pageId, createWikiReadPorts(env));
+  const page = await getWikiPageUseCase(pageId, createWikiUseCasePorts(env));
   return page ? presentWikiPage(page) : null;
 }
 
@@ -227,18 +226,18 @@ export async function updateWikiPage(env: Env, user: AccessUser, pageId: string,
 }
 
 export async function listTaskDependencies(env: Env, taskId: string) {
-  return presentTaskDependencies(await listTaskDependenciesUseCase(taskId, createTaskCollaborationReadPorts(env)));
+  return presentTaskDependencies(await listTaskDependenciesUseCase(taskId, createTaskCollaborationUseCasePorts(env)));
 }
 
 /** The project's dependencies; `edges` leaves out the tasks' titles and the time (the chart has the tasks). */
 export async function listProjectDependencies(env: Env, projectId: string, fields: "all" | "edges" = "all") {
   if (fields === "edges") {
     return presentTaskDependencyEdges(
-      await listProjectDependencyEdgesUseCase(projectId, createTaskCollaborationReadPorts(env)),
+      await listProjectDependencyEdgesUseCase(projectId, createTaskCollaborationUseCasePorts(env)),
     );
   }
   return presentTaskDependencies(
-    await listProjectDependenciesUseCase(projectId, createTaskCollaborationReadPorts(env)),
+    await listProjectDependenciesUseCase(projectId, createTaskCollaborationUseCasePorts(env)),
   );
 }
 
@@ -248,8 +247,5 @@ export async function notifyProject(
   input: ProjectNotificationRequest,
   options: { id?: string } = {},
 ) {
-  // The demo sends no notifications.
-  const ports = createProjectNotificationPorts(env);
-  if (!ports) return;
-  await notifyProjectUseCase(projectId, input, ports, options);
+  await notifyProjectUseCase(projectId, input, createNotificationUseCasePorts(env), options);
 }

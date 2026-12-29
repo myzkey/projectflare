@@ -156,21 +156,18 @@ export async function deleteAutomationRuleUseCase(
   }
 }
 
-/**
- * A task's comments and recorded changes in one list, newest first: the newest `limit` (at most 200) of both.
- * `history` is null where changes are not recorded (no database).
- */
+/** A task's comments and recorded changes in one list, newest first: the newest `limit` (at most 200) of both. */
 export async function taskTimelineUseCase(
   input: { taskId: string; limit?: unknown },
   ports: {
     comments: Pick<TaskCollaborationRepository, "listComments">;
-    history: Pick<TaskHistoryRepository, "listTaskEvents"> | null;
+    history: Pick<TaskHistoryRepository, "listTaskEvents">;
   },
 ): Promise<TaskTimelineItem[]> {
   const limit = listLimit(input.limit, 30);
   const [comments, events] = await Promise.all([
     ports.comments.listComments(input.taskId, { limit, before: null }),
-    ports.history ? ports.history.listTaskEvents(input.taskId, { limit, before: null }) : [],
+    ports.history.listTaskEvents(input.taskId, { limit, before: null }),
   ]);
   return mergeTaskTimeline(comments, events, limit);
 }

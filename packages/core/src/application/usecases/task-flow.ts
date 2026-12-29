@@ -33,7 +33,6 @@ import {
 
 /** The assignee as given, if they are a member of the project (400 assignee_not_member otherwise); none: null. */
 async function assignee(projectId: string, userId: string | null | undefined, ports: TaskFlowPorts) {
-  if (!ports.members) return userId || null;
   return assignableUserIdUseCase(projectId, userId, { members: ports.members });
 }
 
@@ -187,7 +186,6 @@ export async function createTaskCommentFlowUseCase(
     { taskId: input.taskId, authorUserId: input.author.id, authorName: input.author.name, body: input.body },
     ports,
   );
-  if (!ports.notify) return comment;
   await notifyCommentUseCase(
     { taskId: input.taskId, commentId: comment.id, authorUserId: input.author.id, body: comment.body },
     ports.notify.inbox,

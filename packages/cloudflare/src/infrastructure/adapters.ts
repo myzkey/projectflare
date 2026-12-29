@@ -7,21 +7,11 @@
  */
 import type { AccessFacts } from "@projectflare/core/application/usecases/access-policy";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import type { GenericWebhookPorts, GenericWebhookTaskInput } from "@projectflare/core/ports/generic-webhook";
-import type { GitHubRepositoryUseCasePorts } from "@projectflare/core/ports/github-repositories";
-import type {
-  GitHubNotificationInput,
-  GitHubSyncPorts,
-  GitHubTaskCreateInput,
-  GitHubTaskPatch,
-} from "@projectflare/core/ports/github-sync";
-import type { Clock } from "@projectflare/core/ports/clock";
 import type { EmailSignInPorts } from "@projectflare/core/ports/sign-in";
 import type { BulkTaskUpdatePorts, TaskFlowPorts } from "@projectflare/core/ports/task-flow";
 import type { Task } from "@projectflare/core/domain/task";
 import type { TaskCollaborationRepository } from "@projectflare/core/ports/task-collaboration";
 import type { TaskHistoryRepository } from "@projectflare/core/ports/task-history";
-import type { WebhookEventRepository } from "@projectflare/core/ports/webhook-events";
 import type { Env } from "./cloudflare/env";
 import { newUserId } from "./cloudflare/ids";
 import { createPluginCatalog, createPluginRuntime as createBuiltInPluginRuntime } from "./cloudflare/plugins/builtin";
@@ -97,11 +87,6 @@ import { createWikiUseCasePorts as createSqlWikiUseCasePorts } from "./database/
 export { createBackupRepository, createRestorePorts } from "./database/repositories/backup-repository";
 export { createDiagnosticsRepository } from "./database/repositories/diagnostics-repository";
 
-/** A feature kept in the database: null without one, where its route answers 503 `database_required`. */
-function stored<T>(env: Env, sql: (env: Env) => T): T | null {
-  return hasDatabase(env) ? sql(env) : null;
-}
-
 /** 503 `database_required` on a Worker without its database (a lost binding, `wrangler dev` without D1). */
 export function requireDatabase(env: Env) {
   if (!hasDatabase(env)) throw new ApplicationError("database_required", 503);
@@ -116,11 +101,11 @@ export const instanceStatePorts = (env: Env) => ({ settings: createInstanceSetti
 
 export const createUsageRepository = createSqlUsageRepository;
 
-export const createD1AuditLog = (env: Env, clock?: Clock) => createSqlAuditLog(env, clock);
+export const createD1AuditLog = createSqlAuditLog;
 
 /** The audit log's pages and the organizations an audited route touches. */
-export const createAuditLogReaderRepository = (env: Env) => stored(env, createSqlAuditLogReaderRepository);
-export const createAuditScopesRepository = (env: Env) => stored(env, createSqlAuditScopesRepository);
+export const createAuditLogReaderRepository = createSqlAuditLogReaderRepository;
+export const createAuditScopesRepository = createSqlAuditScopesRepository;
 
 // ---- Sign-in, members, access ------------------------------------------------------------------
 
@@ -147,16 +132,14 @@ export const createMemberUseCasePorts = createSqlMemberUseCasePorts;
 export const createAccessFacts = (env: Env): AccessFacts => createSqlMemberRepository(env);
 
 /** Changing one's own profile. */
-export const createUserUseCasePorts = (env: Env) => stored(env, createSqlUserUseCasePorts);
+export const createUserUseCasePorts = createSqlUserUseCasePorts;
 
 // ---- Projects and tasks ------------------------------------------------------------------------
 
 export const createProjectUseCasePorts = createSqlProjectUseCasePorts;
-export const createProjectReadPorts = createSqlProjectUseCasePorts;
 export const createProjectScopeRepository = createSqlProjectScopeRepository;
 
 export const createTaskUseCasePorts = createSqlTaskUseCasePorts;
-export const createTaskReadPorts = createSqlTaskUseCasePorts;
 
 /**
  * How several tasks are changed at once (`BulkTaskUpdatePorts`): read and written together, through the task flow
@@ -173,12 +156,11 @@ export const createTaskReferencePorts = createSqlTaskReferencePorts;
 export const createTaskImportPorts = createSqlTaskImportPorts;
 
 export const createTaskCollaborationUseCasePorts = createSqlTaskCollaborationUseCasePorts;
-export const createTaskCollaborationReadPorts = createSqlTaskCollaborationUseCasePorts;
 
 /** A task's comments and recorded changes. */
 type TaskTimelinePorts = {
   comments: Pick<TaskCollaborationRepository, "listComments">;
-  history: TaskHistoryRepository | null;
+  history: TaskHistoryRepository;
 };
 export const createTaskTimelinePorts = (env: Env): TaskTimelinePorts => ({
   comments: createSqlTaskCollaborationRepository(env),
@@ -186,8 +168,8 @@ export const createTaskTimelinePorts = (env: Env): TaskTimelinePorts => ({
 });
 
 /** Task history, flow metrics and automation rules. */
-export const createTaskHistoryRepository = (env: Env) => stored(env, createSqlTaskHistoryRepository);
-export const createAutomationRuleRepository = (env: Env) => stored(env, createSqlAutomationRuleRepository);
+export const createTaskHistoryRepository = createSqlTaskHistoryRepository;
+export const createAutomationRuleRepository = createSqlAutomationRuleRepository;
 
 export const createMilestoneUseCasePorts = createSqlMilestoneUseCasePorts;
 export const createTaskCategoryUseCasePorts = createSqlTaskCategoryUseCasePorts;
@@ -200,7 +182,6 @@ export const createAttachmentUseCasePorts = createSqlAttachmentUseCasePorts;
 // ---- Wiki --------------------------------------------------------------------------------------
 
 export const createWikiUseCasePorts = createSqlWikiUseCasePorts;
-export const createWikiReadPorts = createSqlWikiUseCasePorts;
 
 // ---- Notifications, inbox, follow-up work ------------------------------------------------------
 
@@ -211,15 +192,14 @@ export const createOutboxRepository = createSqlOutboxRepository;
 export const createD1AutomationRepository = createSqlAutomationRepository;
 export const createQueueFailureRepository = createSqlQueueFailureRepository;
 
-/** Sending a notification to a project (its feed and channels). */
-export const createProjectNotificationPorts = (env: Env) => stored(env, createSqlNotificationUseCasePorts);
-
 /** Where a new comment is announced (inboxes, the project's channels). */
-export const createCommentNotifyPorts = (env: Env) =>
-  stored(env, (env) => ({ inbox: createSqlInboxUseCasePorts(env), project: createSqlNotificationUseCasePorts(env) }));
+export const createCommentNotifyPorts = (env: Env) => ({
+  inbox: createSqlInboxUseCasePorts(env),
+  project: createSqlNotificationUseCasePorts(env),
+});
 
-export const createAnnouncementPorts = (env: Env) => stored(env, createSqlAnnouncementPorts);
-export const createOnboardingPorts = (env: Env) => stored(env, createSqlOnboardingPorts);
+export const createAnnouncementPorts = createSqlAnnouncementPorts;
+export const createOnboardingPorts = createSqlOnboardingPorts;
 
 // ---- Plugins -----------------------------------------------------------------------------------
 
@@ -234,44 +214,19 @@ export function createPluginPorts(env: Env) {
 
 // ---- Webhooks and GitHub -----------------------------------------------------------------------
 
-export const createWebhookEventRepository = (env: Env): WebhookEventRepository => createSqlWebhookEventRepository(env);
+export const createWebhookEventRepository = createSqlWebhookEventRepository;
 export const createWebhookEndpointUseCasePorts = createSqlWebhookEndpointUseCasePorts;
-export const createWebhookEndpointReadPorts = createSqlWebhookEndpointUseCasePorts;
 
-export function createGenericWebhookPorts(
-  env: Env,
-  createTask: (input: GenericWebhookTaskInput) => Promise<Task>,
-  clock?: Clock,
-): GenericWebhookPorts {
-  return createSqlGenericWebhookPorts(env, createTask, clock);
-}
-
-export function createGitHubSyncPorts(
-  env: Env,
-  notifyProject: (projectId: string, input: GitHubNotificationInput) => Promise<void>,
-  updateTask: (taskId: string, patch: GitHubTaskPatch) => Promise<void>,
-  createTask: (input: GitHubTaskCreateInput) => Promise<string>,
-  clock?: Clock,
-): GitHubSyncPorts & { webhookEvents: WebhookEventRepository } {
-  return createSqlGitHubSyncPorts(env, notifyProject, updateTask, createTask, clock);
-}
-
-export const createGitHubRepositoryUseCasePorts = (env: Env): GitHubRepositoryUseCasePorts =>
-  createSqlGitHubRepositoryUseCasePorts(env);
-export const createGitHubRepositoryReadPorts = (env: Env): GitHubRepositoryUseCasePorts =>
-  createSqlGitHubRepositoryUseCasePorts(env);
-
-/** An organization's own webhook secret. */
-export const createGitHubWebhookSecretPorts = (env: Env) => stored(env, createSqlGitHubRepositoryUseCasePorts);
-
+export const createGenericWebhookPorts = createSqlGenericWebhookPorts;
+export const createGitHubSyncPorts = createSqlGitHubSyncPorts;
+export const createGitHubRepositoryUseCasePorts = createSqlGitHubRepositoryUseCasePorts;
 export const createGitHubWebhookTargetRepository = createSqlGitHubWebhookTargetRepository;
 export const createGitHubLinkedProjectRepository = createSqlGitHubLinkedProjectRepository;
 
 // ---- API tokens, system update -----------------------------------------------------------------
 
 /** API tokens (and so Remote MCP). */
-export const createApiTokenUseCasePorts = (env: Env) => stored(env, createSqlApiTokenUseCasePorts);
+export const createApiTokenUseCasePorts = createSqlApiTokenUseCasePorts;
 
 /** Updating the installation: the request is kept in the database for the build to read. */
-export const createSystemUpdatePorts = (env: Env, fetcher?: typeof fetch) =>
-  stored(env, (env) => createSqlSystemUpdatePorts(env, fetcher));
+export const createSystemUpdatePorts = createSqlSystemUpdatePorts;

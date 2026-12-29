@@ -81,10 +81,10 @@ describe("backend imports", () => {
 });
 
 // What presentation may take from the database side: nothing to compose use cases with (their ports come from the
-// composition root, infrastructure/adapters.ts, which picks the SQL or the demo's adapters), never Kysely, SQL
-// helpers, the schema's row types or a repository's query functions; a type a repository exports for its own
-// payloads only. Error translation (constraint-errors.ts), the per-request connection (`withDatabase`) and the
-// schema's status (health, diagnostics) are edge work. Whether a database is bound is never asked (`hasDatabase`).
+// composition root, infrastructure/adapters.ts), never Kysely, SQL helpers, the schema's row types or a repository's
+// query functions; a type a repository exports for its own payloads only. Error translation (constraint-errors.ts),
+// the per-request connection (`withDatabase`) and the schema's status (health, diagnostics) are edge work. Whether a
+// database is bound is never asked here (`hasDatabase`): the composition root's `requireDatabase` refuses without one.
 const databaseRoot = join(repo, "packages/cloudflare/src/infrastructure/database");
 const allowedFrom: Record<string, (name: string) => boolean> = {
   "database.ts": (symbol) => symbol === "withDatabase",
@@ -122,25 +122,6 @@ describe("presentation and the database", () => {
       expect(presentationDatabaseImports(file)).toEqual([]);
     },
   );
-});
-
-// The demo (no database) is the composition root's choice of adapters: nothing else asks whether a database is bound.
-// The schema's status reports it (health), and managed mode, which provisions its database, refuses to run without.
-const asksForDatabase = new Set([
-  "packages/cloudflare/src/infrastructure/adapters.ts",
-  "packages/cloudflare/src/infrastructure/database/schema-status.ts",
-  "packages/cloudflare/src/infrastructure/cloudflare/identity/managed-user.ts",
-]);
-
-describe("the demo's adapters", () => {
-  it("are chosen in the composition root only", () => {
-    const askers = sources
-      .filter((file) => !file.endsWith("infrastructure/database/database.ts"))
-      .filter((file) => /\bhasDatabase\b/.test(readFileSync(file, "utf8")))
-      .map(name)
-      .filter((file) => !asksForDatabase.has(file));
-    expect(askers).toEqual([]);
-  });
 });
 
 // Core is the domain and its use cases, for the Worker and the browser alike: it imports nothing from outside
