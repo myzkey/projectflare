@@ -7,6 +7,7 @@ export default {
     members: "Medlemmer",
     invitations: "Invitasjoner",
     system: "System",
+    emoji: "Stempler",
   },
   general: "Organisasjon",
   name: "Organisasjonsnavn",

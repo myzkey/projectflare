@@ -177,7 +177,13 @@ export { ToolbarButton } from "./toolbar/toolbar";
 export { StepList } from "./step-list/step-list";
 export { ArrangeBar, ArrangeFrame, type ArrangeLabels, type DragProps, useDragReorder } from "./arrange/arrange";
 export { ActionMenu, type ActionMenuItem } from "./action-menu/action-menu";
-export { type Reaction, ReactionBar, type ReactionChoice, type ReactionSearch } from "./reaction-bar/reaction-bar";
+export {
+  EmojiImage,
+  type Reaction,
+  ReactionBar,
+  type ReactionChoice,
+  type ReactionSearch,
+} from "./reaction-bar/reaction-bar";
 export { DateField, type DateFieldLabels, parseTypedDate } from "./date-field/date-field";
 export { CalendarGrid, type CalendarItem, calendarMonthDays, calendarWeekStart } from "./calendar-grid/calendar-grid";
 export { ProgressRing } from "./progress-ring/progress-ring";

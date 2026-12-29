@@ -562,6 +562,10 @@ migrations/0049_custom_emojis.sql                               # PostgreSQL 004
   organization (`invalid_reaction` otherwise). The comment's `reactions` carry that content; a client shows the image
   of the emoji with that id from the list. Deleting an emoji takes the reactions it was given with it.
 - Backups keep the table, and the images with the bucket's other files.
+- The web app manages them in the organization's settings, tab "Stamps" (`features/manage-custom-emojis`): a name
+  (the file's when none is typed) and an image; the delete button shows for one's own and, for admins, for all. The
+  reaction picker offers them after the quick set and first among what a search finds by name (`:ship` finds
+  `:ship-it:`); a reaction with one that is not in the list (deleted meanwhile) is not shown.
 
 ## Refactoring Rule
 

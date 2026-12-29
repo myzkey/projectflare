@@ -30,6 +30,7 @@ import {
 } from "@/entities/member";
 import { usePermissions, useSession, useUpdateWorkspace } from "@/entities/project";
 import { InviteButton } from "@/features/invite-member";
+import { CustomEmojiSettings } from "@/features/manage-custom-emojis";
 import { SystemUpdatePanel } from "@/features/manage-system-update";
 import type { WorkspaceRole } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
@@ -37,9 +38,12 @@ import { formatDate, notify } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { settingsNs } from "../i18n";
 
-const tabs = ["general", "members", "invitations", "system"] as const;
+const tabs = ["general", "members", "invitations", "emoji", "system"] as const;
 
-/** The organization: its name, its members and their roles, invitations, and updating the installation (?tab=). */
+/**
+ * The organization: its name, its members and their roles, invitations, its own emoji (stamps), and updating the
+ * installation (?tab=).
+ */
 export function SettingsPage() {
   const { t } = useAppTranslation(settingsNs);
   const { workspace } = useSession();
@@ -57,7 +61,8 @@ export function SettingsPage() {
           </TabItem>
         ))}
       </TabBar>
-      {!isWorkspaceAdmin && (
+      {/* Members add the organization's emoji themselves. */}
+      {!isWorkspaceAdmin && tab !== "emoji" && (
         <Text size="sm" tone="subtle">
           {t("readOnly")}
         </Text>
@@ -65,6 +70,7 @@ export function SettingsPage() {
       {tab === "general" && <GeneralSettings key={workspace?.name} />}
       {tab === "members" && <WorkspaceMembers workspaceId={workspaceId} />}
       {tab === "invitations" && isWorkspaceAdmin && <Invitations workspaceId={workspaceId} />}
+      {tab === "emoji" && <CustomEmojiSettings workspaceId={workspaceId} />}
       {tab === "system" && isWorkspaceAdmin && <SystemUpdatePanel />}
     </PageColumn>
   );

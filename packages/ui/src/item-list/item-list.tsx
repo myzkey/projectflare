@@ -21,16 +21,19 @@ export type ItemRowProps = {
   badges?: ReactNode;
   /** Controls at the end of the row. */
   actions?: ReactNode;
+  /** Before the title, e.g. an image. */
+  leading?: ReactNode;
   /** Shown faded, e.g. a disabled rule. */
   dimmed?: boolean;
 };
 
-export function ItemRow({ title, description, badges, actions, dimmed = false }: ItemRowProps) {
+export function ItemRow({ title, description, badges, actions, leading, dimmed = false }: ItemRowProps) {
   return (
     <li
       aria-label={title}
       className="flex min-h-12 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 sm:flex-nowrap"
     >
+      {leading && <div className="flex shrink-0 items-center">{leading}</div>}
       <div className={cn("grid min-w-0 flex-1 gap-0.5", dimmed && "opacity-60")}>
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <strong className="truncate text-base font-medium text-fg" title={title}>

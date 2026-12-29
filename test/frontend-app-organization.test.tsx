@@ -62,6 +62,60 @@ describe("React app: the organization's projects, members and roadmap", () => {
     expect(await screen.findByRole("heading", { name: "Launch Site", level: 1 })).toBeTruthy();
   });
 
+  it("adds and deletes the organization's stamps", async () => {
+    const stamp = (id: string, name: string, by: string | null) => ({
+      id,
+      workspace_id: "ws_demo",
+      name,
+      reaction: `custom:${id}`,
+      image_url: `/api/workspaces/ws_demo/custom-emojis/${id}/image`,
+      content_type: "image/png",
+      byte_size: 64,
+      created_by_user_id: by,
+      created_by_name: by ? "Dev" : null,
+      created_at: "2026-06-12 09:00:00",
+    });
+    setOverrides({
+      "/api/workspaces/ws_demo/custom-emojis": [stamp("emj_1", "ship-it", "usr_2")],
+      "POST /api/workspaces/ws_demo/custom-emojis": stamp("emj_2", "party-parrot", "usr_1"),
+      "DELETE /api/workspaces/ws_demo/custom-emojis/emj_1": stamp("emj_1", "ship-it", "usr_2"),
+    });
+    vi.stubGlobal(
+      "confirm",
+      vi.fn(() => true),
+    );
+    window.history.replaceState(null, "", "/settings?tab=emoji");
+    render(<App />);
+
+    const list = await screen.findByRole("list", { name: "Stamps" });
+    const row = await within(list).findByRole("listitem", { name: ":ship-it:" });
+    expect(within(row).getByText(/^Added by Dev on Jun 12/)).toBeTruthy();
+    // With no name typed, the file's name is used.
+    const file = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], "Party Parrot.png", { type: "image/png" });
+    fireEvent.change(
+      screen.getByLabelText("Upload image (PNG, GIF, WebP or JPEG, up to 256 KB)", { selector: "input" }),
+      {
+        target: { files: [file] },
+      },
+    );
+    await within(list).findByRole("listitem", { name: ":party-parrot:" });
+    const post = vi
+      .mocked(fetch)
+      .mock.calls.find(([url, init]) => url === "/api/workspaces/ws_demo/custom-emojis" && init?.method === "POST");
+    const sent = post?.[1]?.body as FormData;
+    expect(sent.get("name")).toBe("party-parrot");
+    expect((sent.get("file") as File).name).toBe("Party Parrot.png");
+
+    // The owner may delete any; the list is by name.
+    expect(
+      within(list)
+        .getAllByRole("listitem")
+        .map((item) => item.getAttribute("aria-label")),
+    ).toEqual([":party-parrot:", ":ship-it:"]);
+    fireEvent.click(within(row).getByRole("button", { name: "Delete: :ship-it:" }));
+    await waitFor(() => expect(within(list).queryByRole("listitem", { name: ":ship-it:" })).toBeNull());
+  });
+
   it("manages organization members and invitations", async () => {
     setOverrides(people);
     window.history.replaceState(null, "", "/settings?tab=members");

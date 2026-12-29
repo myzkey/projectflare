@@ -83,6 +83,7 @@ const listed = (task: (typeof tasks)[number]) => {
 const responses: Record<string, unknown> = {
   "/api/me": { id: "usr_1", name: "Local User", email: "local@example.com", group: null },
   "/api/workspaces": [{ id: "ws_demo", name: "Demo Workspace", my_role: "owner" }],
+  "/api/workspaces/ws_demo/custom-emojis": [],
   "/api/workspaces/ws_demo/projects": [
     {
       id: "prj_1",
@@ -334,6 +335,58 @@ describe("task list, board and detail panel", () => {
     fireEvent.click(within(picker).getByRole("button", { name: "Rocket" }));
     await waitFor(() => expect(requests("PUT", "/api/tasks/tsk_1/comments/cmt_r/reactions/rocket")).toEqual([{}]));
     expect(within(reactions).queryByRole("toolbar")).toBeNull();
+  });
+
+  it("shows the organization's stamps as reactions and offers them in the picker", async () => {
+    const stamp = {
+      id: "emj_1",
+      workspace_id: "ws_demo",
+      name: "ship-it",
+      reaction: "custom:emj_1",
+      image_url: "/api/workspaces/ws_demo/custom-emojis/emj_1/image",
+      content_type: "image/png",
+      byte_size: 64,
+      created_by_user_id: "usr_2",
+      created_by_name: "Dev",
+      created_at: "2026-06-12 09:00:00",
+    };
+    overrides = {
+      "/api/workspaces/ws_demo/custom-emojis": [stamp],
+      "/api/tasks/tsk_1/timeline": [
+        {
+          ...reactedComment,
+          comment: {
+            ...reactedComment.comment,
+            reactions: [
+              { content: "custom:emj_1", count: 1, users: [{ id: "usr_2", name: "Dev" }] },
+              // A stamp deleted meanwhile: its reactions went with it.
+              { content: "custom:emj_gone", count: 1, users: [{ id: "usr_2", name: "Dev" }] },
+            ],
+          },
+        },
+      ],
+    };
+    window.history.replaceState(null, "", "/projects/mvp/tasks/PF-1");
+    render(<App />);
+
+    const activity = await screen.findByRole("region", { name: "Activity" });
+    const reactions = await within(activity).findByRole("group", { name: "Reactions" });
+    const given = await within(reactions).findByRole("button", { name: "Dev reacted with :ship-it: (1)" });
+    expect(given.querySelector("img")?.getAttribute("src")).toBe(stamp.image_url);
+    expect(within(reactions).getAllByRole("button", { name: /reacted with/ })).toHaveLength(1);
+
+    fireEvent.click(within(reactions).getByRole("button", { name: "Add reaction" }));
+    const picker = within(reactions).getByRole("toolbar", { name: "Add reaction" });
+    expect(within(picker).getAllByRole("button")).toHaveLength(9);
+    fireEvent.change(within(reactions).getByRole("searchbox", { name: "Search emoji" }), {
+      target: { value: ":ship" },
+    });
+    const found = await within(picker).findByRole("button", { name: ":ship-it:" });
+    expect(within(picker).getAllByRole("button")[0]).toBe(found);
+    fireEvent.click(found);
+    await waitFor(() =>
+      expect(requests("PUT", "/api/tasks/tsk_1/comments/cmt_r/reactions/custom%3Aemj_1")).toEqual([{}]),
+    );
   });
 
   it("opens an image of a comment larger over the page, and closes it again", async () => {

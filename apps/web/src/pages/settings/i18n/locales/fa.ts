@@ -7,6 +7,7 @@ export default {
     members: "اعضا",
     invitations: "دعوت‌ها",
     system: "سیستم",
+    emoji: "استیکرها",
   },
   general: "سازمان",
   name: "نام سازمان",

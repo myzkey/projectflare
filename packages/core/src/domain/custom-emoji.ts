@@ -22,10 +22,13 @@ export type CustomEmoji = {
   createdAt: string;
 };
 
-/** How many an organization may have, and how large one image may be (small: it is shown at text size). */
-export const customEmojiLimits = { perWorkspace: 500, maxBytes: 256 * 1024 } as const;
+/**
+ * How many an organization may have, how large one image may be (small: it is shown at text size), and how long a
+ * name may be.
+ */
+export const customEmojiLimits = { perWorkspace: 500, maxBytes: 256 * 1024, nameLength: 32 } as const;
 
-const nameShape = /^[a-z0-9][a-z0-9_-]{0,31}$/;
+const nameShape = new RegExp(`^[a-z0-9][a-z0-9_-]{0,${customEmojiLimits.nameLength - 1}}$`);
 
 /**
  * A name as typed, with or without its colons (`:ship-it:`), any case: 1 to 32 lowercase letters, digits, `_` or
