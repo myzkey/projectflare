@@ -37,7 +37,7 @@ import {
   taskUpdateRequestOf,
   updateTask,
 } from "../actions";
-import { taskFlowPorts } from "../automation/task-flow";
+import { taskFlowPorts } from "../jobs/task-flow";
 import {
   presentTaskComment,
   presentTaskDependency,

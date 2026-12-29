@@ -7,13 +7,9 @@ import {
 import { createWebhookEventRepository, instanceStatePorts } from "../../infrastructure/adapters";
 import { systemClock } from "../../infrastructure/clock";
 import type { Env } from "../../infrastructure/cloudflare/env";
-import {
-  deleteOldAutomationBudgets,
-  resumeStalledAutomations,
-  runOverdueAutomations,
-} from "../automation/automation-runner";
-import { runDueRecurrences } from "../automation/recurrence-runner";
-import { redeliverOutbox } from "../automation/task-flow";
+import { deleteOldAutomationBudgets, resumeStalledAutomations, runOverdueAutomations } from "../jobs/automation-runner";
+import { runDueRecurrences } from "../jobs/recurrence-runner";
+import { redeliverOutbox } from "../jobs/task-flow";
 import { gitHubDeliveryPorts } from "./webhook-intake";
 
 /**

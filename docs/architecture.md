@@ -272,7 +272,7 @@ packages/core/src/application/usecases/task-follow-ups.ts    (notification, inbo
 packages/core/src/application/usecases/deliver-outbox.ts    (send on, do once, retry, redeliver the outbox)
   -> packages/core/src/application/usecases/task-follow-ups.ts
 packages/core/src/ports/task-flow.ts, packages/core/src/ports/outbox.ts
-  <- packages/cloudflare/src/presentation/automation/task-flow.ts (builds every port; queue or inline)
+  <- packages/cloudflare/src/presentation/jobs/task-flow.ts (builds every port; queue or inline)
 ```
 
 - The flows decide the order of the side effects; the ways in only read their input. A new way in (a queue
@@ -280,7 +280,7 @@ packages/core/src/ports/task-flow.ts, packages/core/src/ports/outbox.ts
 - `actions.ts` holds only what REST shares with MCP or the background jobs (projects, tasks, comments,
   dependencies, wiki pages, project notifications). What only a REST route does is in that route's `*-routes.ts`
   file, beside its handler.
-- `presentation/automation/task-flow.ts` is the one place that builds these ports, for HTTP, MCP, the queue and
+- `presentation/jobs/task-flow.ts` is the one place that builds these ports, for HTTP, MCP, the queue and
   the cron. Nothing in the backend imports a module of its own dynamically, and its imports have no cycle
   (`test/backend-imports.test.ts`).
 
@@ -635,7 +635,7 @@ Each rule and trigger has one row in `automation_runs`, taken under a 20-minute 
 - Rules are evaluated in the order they were made, each against the task as the rules before it left it. An action that runs after a task change in the same rule sees that change.
 - Each new run counts its actions against the budgets of the change that started the chain (`automationBudget`, docs/limits.md); automation changes carry that change's operation as `root_operation_id` in their events (in the outbox and the run's message, not in `task_events`). A run that does not fit is recorded as `skipped`, and no more runs start for that chain.
 - An `assign` action must name someone who can open the project (`effectiveProjectRole`, as assigning by hand): saving a rule that names anyone else is refused (`400 assignee_not_project_member`), and someone who left the organization after the rule was saved is not assigned when it runs (the run fails with `assignee_not_member`), even if their project role was left behind.
-- Where the decisions live: limits on saving a rule, how a stalled run that can never go on ends (rule turned off: `skipped`; stopped 10 times or an unreadable message: `failed`), which tasks the overdue scan takes (`overdueTaskCriteria`) and which run may be retried are in core (`domain/automation.ts`, `usecases/manage-automations.ts`), against the ports in `ports/automation.ts`. The database adapter only reads and writes (the overdue query implements the criteria in SQL); `presentation/automation/automation-runner.ts` only chooses the queue or inline delivery and its time budget.
+- Where the decisions live: limits on saving a rule, how a stalled run that can never go on ends (rule turned off: `skipped`; stopped 10 times or an unreadable message: `failed`), which tasks the overdue scan takes (`overdueTaskCriteria`) and which run may be retried are in core (`domain/automation.ts`, `usecases/manage-automations.ts`), against the ports in `ports/automation.ts`. The database adapter only reads and writes (the overdue query implements the criteria in SQL); `presentation/jobs/automation-runner.ts` only chooses the queue or inline delivery and its time budget.
 - External steps are at least once. A webhook's `Idempotency-Key` is `runId:actionIndex`: the same on every retry, and different for each webhook of a rule. The body also carries `runId` and `actionIndex`. An in-app notification is made once, whatever the retries; its channel deliveries (Slack, webhooks) may repeat.
 
 ## Open Tasks

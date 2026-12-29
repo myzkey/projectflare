@@ -8,9 +8,9 @@ import { WebhookEventBusyError } from "@projectflare/core/domain/webhook";
 import { createQueueFailureRepository, instanceStatePorts } from "../../infrastructure/adapters";
 import type { Env, QueuedMessage } from "../../infrastructure/cloudflare/env";
 import { notifyProject } from "../actions";
-import { evaluateQueuedAutomations } from "../automation/automation-runner";
-import { runRecurrence } from "../automation/recurrence-runner";
-import { processOutbox } from "../automation/task-flow";
+import { evaluateQueuedAutomations } from "../jobs/automation-runner";
+import { runRecurrence } from "../jobs/recurrence-runner";
+import { processOutbox } from "../jobs/task-flow";
 import { processGitHubQueueMessage } from "./webhook-intake";
 
 /**

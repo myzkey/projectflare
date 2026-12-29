@@ -4,7 +4,7 @@ import {
   evaluateQueuedAutomations,
   resumeStalledAutomations,
   stalledRunLimits,
-} from "../packages/cloudflare/src/presentation/automation/automation-runner";
+} from "../packages/cloudflare/src/presentation/jobs/automation-runner";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 

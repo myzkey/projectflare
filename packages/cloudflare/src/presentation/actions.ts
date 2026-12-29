@@ -31,7 +31,7 @@ import type { ChangeContext } from "@projectflare/core/domain/task-history";
 import { presentWikiPage, type WikiPageJson } from "./wiki-presenter";
 import type { Env } from "../infrastructure/cloudflare/env";
 import type { AccessUser } from "../infrastructure/cloudflare/identity/access-user";
-import { commentFlowPorts, taskFlowPorts } from "./automation/task-flow";
+import { commentFlowPorts, taskFlowPorts } from "./jobs/task-flow";
 import type { RequestAccess } from "./http/access-control";
 import {
   createProjectNotificationPorts,
