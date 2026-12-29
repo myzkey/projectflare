@@ -7,7 +7,7 @@ import {
   projectReportUseCase,
   saveAutomationRuleUseCase,
 } from "@projectflare/core/application/usecases/task-history";
-import { retryAutomationRun } from "../automation/automation-runner";
+import { retryAutomationRun } from "../jobs/automation-runner";
 import {
   createAutomationRuleRepository,
   createD1AutomationRepository,

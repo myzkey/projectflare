@@ -69,8 +69,8 @@ describe("backend imports", () => {
     expect(dynamic).toEqual([]);
   });
 
-  it("keep MCP and automations off the HTTP routes", () => {
-    const callers = sources.filter((file) => /presentation\/(mcp|automation)\//.test(file));
+  it("keep MCP and the background jobs off the HTTP routes", () => {
+    const callers = sources.filter((file) => /presentation\/(mcp|jobs)\//.test(file));
     const intoHttp = callers.flatMap((file) =>
       (imports.get(file) ?? [])
         .filter((target) => /presentation\/http\/(actions|worker|[a-z-]+-routes)\.ts$/.test(target))
