@@ -2,7 +2,9 @@ import { Button, Composer, FileButton, insertMarkdownSnippet, MarkdownEditor } f
 import { Paperclip } from "lucide-react";
 import { attachmentNs, useUploadAttachments } from "@/entities/attachment";
 import { commentNs, useCreateComment } from "@/entities/comment";
-import { usePermissions } from "@/entities/project";
+import { useMentionSuggestions } from "@/entities/member";
+import { usePermissions, useSession } from "@/entities/project";
+import { useTaskSuggestions } from "@/entities/task";
 import type { Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 
@@ -29,6 +31,9 @@ export function CommentForm({ task }: { task: Task }) {
   const { t: attachmentT } = useAppTranslation(attachmentNs);
   const createComment = useCreateComment(task.id, task.project_id);
   const upload = useUploadAttachments({ kind: "task", id: task.id });
+  const { me } = useSession();
+  // A new comment notifies the people it mentions (an edited one does not): @ is offered here only.
+  const suggestions = [useTaskSuggestions(task.project_id), useMentionSuggestions(task.project_id, me?.id ?? null)];
   // Viewers read comments but don't write them.
   if (!usePermissions(task.project_id).canEdit) return null;
 
@@ -72,6 +77,7 @@ export function CommentForm({ task }: { task: Task }) {
         size="sm"
         toolbar="focus"
         onUploadFiles={upload}
+        suggestions={suggestions}
       />
     </Composer>
   );

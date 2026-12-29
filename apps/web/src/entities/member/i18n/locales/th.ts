@@ -31,4 +31,8 @@ export default {
     invitation_email_mismatch: "เข้าสู่ระบบด้วยอีเมลที่ได้รับคำเชิญ",
     invitation_not_found: "ไม่พบคำเชิญหรือคำเชิญหมดอายุแล้ว",
   },
+  mention: {
+    label: "ผู้คน",
+    empty: "ไม่มีผู้ที่ตรงกัน",
+  },
 } satisfies LocaleTranslation<typeof memberJa, "th">;

@@ -51,7 +51,7 @@ ProjectFlare is not trying to replace Jira, Linear, Notion, Redmine, or OpenProj
 
 - Markdown wiki with a page tree, outline, revision history, drafts that survive a reload, and conflict protection (see [Wiki editing](./docs/editor-lossless.md))
 - A Markdown-backed rich editor for task descriptions, comments, and wiki pages
-- Task references in Markdown, as on GitHub: `#12` (a task of the same project) and `PF-12` (a task of any project you can see) become links named by the task's key, with its title and status on hover
+- Task references in Markdown, as on GitHub: `#12` (a task of the same project) and `PF-12` (a task of any project you can see) become links named by the task's key, with its title and status on hover; while writing, `#`, `PF-` and (in a new comment) `@` suggest tasks and people to insert
 - Images and lightweight videos uploaded to tasks and wiki pages, also by paste or drop
 
 **Members and access**

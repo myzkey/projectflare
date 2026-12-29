@@ -31,4 +31,8 @@ export default {
     invitation_email_mismatch: "Logg inn med e-postadressen som ble invitert.",
     invitation_not_found: "Invitasjonen ble ikke funnet eller er utløpt.",
   },
+  mention: {
+    label: "Personer",
+    empty: "Ingen samsvarende personer",
+  },
 } satisfies LocaleTranslation<typeof memberJa, "nb">;

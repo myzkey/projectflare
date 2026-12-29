@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { commentExcerpt, commentRecipients, findMentions } from "../packages/core/src/domain/inbox";
+import {
+  commentExcerpt,
+  commentRecipients,
+  findMentions,
+  mentionText,
+  typedMention,
+} from "../packages/core/src/domain/inbox";
 
 const people = [
   { userId: "mia", name: "Mia Chen", email: "mia.chen@example.com" },
@@ -55,6 +61,23 @@ describe("commentRecipients", () => {
     ]);
     expect(commentRecipients({ body: "done", authorUserId: "mi", assigneeUserId: "mi", audience })).toEqual([]);
     expect(commentRecipients({ body: "done", authorUserId: "mi", assigneeUserId: null, audience })).toEqual([]);
+  });
+});
+
+describe("mentionText and typedMention", () => {
+  it("writes a person's mention as findMentions reads it: their name, or their email's local part", () => {
+    for (const person of people) {
+      expect(findMentions(`ok ${mentionText(person)} `, people)).toEqual([person.userId]);
+    }
+    expect(mentionText({ userId: "x", name: null, email: "mia.chen@example.com" })).toBe("@mia.chen");
+    expect(mentionText({ userId: "x", name: "  ", email: "mia@example.com" })).toBe("@mia");
+  });
+
+  it("reads the mention being written before the caret, where findMentions takes one", () => {
+    expect(typedMention("Thanks @")).toEqual({ index: 7, query: "" });
+    expect(typedMention("確認@佐藤")).toEqual({ index: 2, query: "佐藤" });
+    expect(typedMention("@Mia")).toEqual({ index: 0, query: "Mia" });
+    for (const text of ["a@", "mail me@ex", "x.@", "@Mia ", "@a@"]) expect(typedMention(text), text).toBeNull();
   });
 });
 

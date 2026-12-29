@@ -56,4 +56,9 @@ export default {
   showSubtasks_many: "عرض المهام الفرعية ({{count}})",
   hideSubtasks: "إخفاء المهام الفرعية",
   resizeTitle: "تغيير عرض عمود العنوان (انقر نقرًا مزدوجًا لإعادة الضبط)",
+  suggestions: {
+    label: "المهام",
+    empty: "لا توجد مهام مطابقة",
+    searching: "جارٍ البحث…",
+  },
 } satisfies LocaleTranslation<typeof taskJa, "ar">;

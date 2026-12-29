@@ -22,10 +22,34 @@ export type TaskReference = {
  * Numbers start at 1 and have at most 9 digits; keys are uppercase, as projects' keys are (`isProjectKey`).
  * Code, links and URLs are not text: the Markdown renderer gives only plain text to `findTaskReferences`.
  */
+const referenceStart = String.raw`(?<![A-Za-z0-9_&#/.@-])`;
+const referenceKey = String.raw`([A-Z][A-Z0-9]{1,${projectKeyMaxLength - 1}})`;
 const referencePattern = new RegExp(
-  String.raw`(?<![A-Za-z0-9_&#/.@-])(?:#|([A-Z][A-Z0-9]{1,${projectKeyMaxLength - 1}})-)([1-9][0-9]{0,8})(?![A-Za-z0-9_]|[-.][A-Za-z0-9_])`,
+  String.raw`${referenceStart}(?:#|${referenceKey}-)([1-9][0-9]{0,8})(?![A-Za-z0-9_]|[-.][A-Za-z0-9_])`,
   "g",
 );
+
+/** The longest query `typedTaskReference` takes after `#` or `PF-`. */
+const typedQueryMaxLength = 50;
+
+/** A reference being written, up to the caret: see typedTaskReference. */
+const typedPattern = new RegExp(
+  String.raw`${referenceStart}(?:#|${referenceKey}-)([^\s#@]{0,${typedQueryMaxLength}})$`,
+);
+
+export type TypedTaskReference = { index: number; text: string; projectKey: string | null; query: string };
+
+/**
+ * A reference being written at the end of `text` (the text before the caret), standing where `findTaskReferences`
+ * takes one: `#`, `#12`, `#login`, `PF-`, `PF-12` or `PF-ログイン`. `query` is what follows `#` or `PF-`, up to the
+ * caret (no white space, no `#` or `@`, at most 50 characters); `projectKey` is null for `#`. For suggestions while
+ * writing: the reference a suggestion writes is one `findTaskReferences` finds.
+ */
+export function typedTaskReference(text: string): TypedTaskReference | null {
+  const match = typedPattern.exec(text);
+  if (!match) return null;
+  return { index: match.index, text: match[0], projectKey: match[1] ?? null, query: match[2] ?? "" };
+}
 
 /** The task references in a run of plain text, in order (see referencePattern for where one may stand). */
 export function findTaskReferences(text: string): TaskReference[] {

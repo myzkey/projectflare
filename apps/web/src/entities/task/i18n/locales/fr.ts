@@ -53,4 +53,9 @@ export default {
   showSubtasks_many: "Afficher les {{count}} sous-tâches",
   hideSubtasks: "Masquer les sous-tâches",
   resizeTitle: "Redimensionner la colonne du titre (double-cliquez pour réinitialiser)",
+  suggestions: {
+    label: "Tâches",
+    empty: "Aucune tâche correspondante",
+    searching: "Recherche…",
+  },
 } satisfies LocaleTranslation<typeof taskJa, "fr">;

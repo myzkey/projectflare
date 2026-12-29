@@ -31,4 +31,8 @@ export default {
     invitation_email_mismatch: "请使用受邀的邮箱地址登录。",
     invitation_not_found: "找不到邀请，或邀请已过期。",
   },
+  mention: {
+    label: "成员",
+    empty: "没有匹配的成员",
+  },
 } satisfies LocaleTranslation<typeof memberJa, "zh-CN">;

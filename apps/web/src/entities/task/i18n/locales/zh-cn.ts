@@ -51,4 +51,9 @@ export default {
   showSubtasks: "显示 {{count}} 个子任务",
   hideSubtasks: "隐藏子任务",
   resizeTitle: "调整标题列宽度（双击恢复）",
+  suggestions: {
+    label: "任务",
+    empty: "没有匹配的任务",
+    searching: "正在搜索…",
+  },
 } satisfies LocaleTranslation<typeof taskJa, "zh-CN">;

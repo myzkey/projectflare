@@ -28,4 +28,8 @@ export const memberJa = {
     invitation_email_mismatch: "招待されたメールアドレスでログインしてください。",
     invitation_not_found: "招待が見つからないか、期限が切れています。",
   },
+  mention: {
+    label: "メンバー",
+    empty: "一致するメンバーはいません",
+  },
 } as const;

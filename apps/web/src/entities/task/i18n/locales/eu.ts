@@ -52,4 +52,9 @@ export default {
   showSubtasks_one: "Erakutsi azpizeregin bat",
   hideSubtasks: "Ezkutatu azpizereginak",
   resizeTitle: "Aldatu izenburu-zutabearen zabalera (klik bikoitza berrezartzeko)",
+  suggestions: {
+    label: "Atazak",
+    empty: "Ez dago bat datorren atazarik",
+    searching: "Bilatzen…",
+  },
 } satisfies LocaleTranslation<typeof taskJa, "eu">;

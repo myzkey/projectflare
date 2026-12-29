@@ -32,6 +32,7 @@ export {
 } from "./model/task-tree";
 export { DueDate } from "./ui/due-date";
 export { TaskMarkdown } from "./ui/task-markdown";
+export { useTaskSuggestions } from "./ui/use-task-suggestions";
 export { useMilestoneMutations, useMilestones } from "./api/milestone-queries";
 export { useCategories, useCategoryMutations } from "./api/category-queries";
 export { useTaskTemplateMutations, useTaskTemplates } from "./api/template-queries";

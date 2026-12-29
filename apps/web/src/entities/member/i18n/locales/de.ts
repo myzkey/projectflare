@@ -31,4 +31,8 @@ export default {
     invitation_email_mismatch: "Melden Sie sich mit der eingeladenen E-Mail-Adresse an.",
     invitation_not_found: "Die Einladung wurde nicht gefunden oder ist abgelaufen.",
   },
+  mention: {
+    label: "Personen",
+    empty: "Keine passenden Personen",
+  },
 } satisfies LocaleTranslation<typeof memberJa, "de">;

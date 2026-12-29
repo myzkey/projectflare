@@ -51,4 +51,9 @@ export default {
   showSubtasks: "Tampilkan {{count}} subtugas",
   hideSubtasks: "Sembunyikan subtugas",
   resizeTitle: "Ubah lebar kolom judul (klik dua kali untuk mengatur ulang)",
+  suggestions: {
+    label: "Tugas",
+    empty: "Tidak ada tugas yang cocok",
+    searching: "Mencari…",
+  },
 } satisfies LocaleTranslation<typeof taskJa, "id">;

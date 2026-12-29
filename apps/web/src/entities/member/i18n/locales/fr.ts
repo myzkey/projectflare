@@ -31,4 +31,8 @@ export default {
     invitation_email_mismatch: "Connectez-vous avec l’adresse e-mail qui a été invitée.",
     invitation_not_found: "L’invitation est introuvable ou a expiré.",
   },
+  mention: {
+    label: "Personnes",
+    empty: "Aucune personne correspondante",
+  },
 } satisfies LocaleTranslation<typeof memberJa, "fr">;
