@@ -1,12 +1,12 @@
 import { runInstanceCommand } from "@projectflare/core/application/usecases/manage-instance";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import { createD1AuditLog, instanceStatePorts } from "../../infrastructure/adapters";
-import { asCallerError } from "../../infrastructure/database/constraint-errors";
+import { instanceStatePorts } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { type ApiRoute, matchApiRoute } from "./access-control";
 import type { RouteHandler } from "./api-route";
 import { refuseCrossSite, requireContentType } from "./request-guards";
 import { jsonError } from "./responses";
+import { withTokenAudit } from "./route-audit";
 import { authenticateTokenRequest } from "./token-auth";
 
 /** The prefix of the routes a command-line client calls with an API token (docs/api-cli.md). */
@@ -32,15 +32,6 @@ export const cliRoutes = [
   "GET /api/projects/:projectId/wiki",
   "GET /api/wiki/:pageId",
 ] as const satisfies readonly ApiRoute[];
-
-type CliRoute = (typeof cliRoutes)[number];
-
-/** How each write is named in the audit log: as the MCP tool that makes the same change, with source "cli". */
-const cliWrites: Partial<Record<CliRoute, { action: string; targetType: string; target?: string }>> = {
-  "POST /api/projects/:projectId/tasks": { action: "tasks.create", targetType: "task" },
-  "PATCH /api/tasks/:taskId": { action: "tasks.update", targetType: "task", target: "taskId" },
-  "POST /api/tasks/:taskId/comments": { action: "comments.create", targetType: "task", target: "taskId" },
-};
 
 /** `/api/cli/<rest>` as the REST path `/api/<rest>`; null for any other path. */
 export function cliRestPath(path: string): string | null {
@@ -80,7 +71,7 @@ export async function handleCliRequest(
 
   const matched = matchCliRoute(request.method, url.pathname);
   if (!matched) throw new ApplicationError("not_found", 404);
-  const route = matched.route as CliRoute;
+  const { route } = matched;
   const reads = request.method === "GET";
   const operationId = crypto.randomUUID();
   const run = async () => {
@@ -94,52 +85,6 @@ export async function handleCliRequest(
       return handlers[route]({ request, env, access, params: matched.params, url, operationId });
     });
   };
-  const write = cliWrites[route];
-  if (!write) return run();
-
-  // Every write is audited, refused or not, with the token that made it (as MCP writes are).
-  const fields = await bodyFields(request);
-  const record = (outcome: "success" | "failure", result: Record<string, unknown>, error?: string) =>
-    createD1AuditLog(env).record({
-      workspaceId: access.token?.workspaceId ?? null,
-      projectId: short(matched.params.projectId),
-      actorUserId: access.user.id,
-      actorType: "token",
-      tokenId: access.token?.tokenId ?? null,
-      source: "cli",
-      operationId,
-      action: write.action,
-      targetType: write.targetType,
-      targetId: short(write.target ? matched.params[write.target] : result.id),
-      outcome,
-      metadata: { fields, ...(error ? { error: short(error) } : {}) },
-    });
-  try {
-    const response = await run();
-    const result = await jsonOf(response);
-    await record(response.ok ? "success" : "failure", result, response.ok ? undefined : String(result.error));
-    return response;
-  } catch (caught) {
-    const error = asCallerError(caught);
-    await record("failure", {}, error instanceof ApplicationError ? error.code : "internal_error");
-    throw error;
-  }
-}
-
-const short = (value: unknown) => (typeof value === "string" && value ? value.slice(0, 200) : null);
-
-/** The names of the body's fields, never their values: only plain names, at most 50 of them. */
-async function bodyFields(request: Request): Promise<string[]> {
-  const body = await jsonOf(request);
-  return Object.keys(body)
-    .filter((key) => /^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(key))
-    .slice(0, 50);
-}
-
-async function jsonOf(message: Request | Response): Promise<Record<string, unknown>> {
-  const value: unknown = await message
-    .clone()
-    .json()
-    .catch(() => null);
-  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  // Every write is audited, refused or not, with the token that made it (route-audit.ts).
+  return withTokenAudit({ request, env, access, route, params: matched.params, operationId }, run);
 }

@@ -1,7 +1,20 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
+import { projectFlareMcpTools } from "../packages/core/src/mcp-api";
+import { cliRoutes } from "../packages/cloudflare/src/presentation/http/cli-routes";
+import { auditedWrites } from "../packages/cloudflare/src/presentation/http/route-audit";
+import { writeToolRoutes } from "../packages/cloudflare/src/presentation/mcp/mcp-executor";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+
+it("names every write of /api/cli/ and MCP once, in the one table", () => {
+  for (const route of cliRoutes.filter((route) => !route.startsWith("GET "))) {
+    expect(auditedWrites[route], route).toBeDefined();
+  }
+  const writeTools = projectFlareMcpTools.filter((tool) => tool.access === "write").map((tool) => tool.name);
+  expect(Object.keys(writeToolRoutes).sort()).toEqual(writeTools.sort());
+  for (const name of writeTools) expect(auditedWrites[writeToolRoutes[name]!], name).toBeDefined();
+});
 
 /**
  * The audit rows each way in writes, column by column: the app's REST routes (route-audit.ts), /api/cli/ and /mcp.

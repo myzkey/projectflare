@@ -13,7 +13,8 @@ import type { AuditLog } from "@projectflare/core/ports/audit";
 import { createTaskUseCasePorts, createWikiUseCasePorts } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessOperation } from "@projectflare/core/domain/access-policy";
-import { authorizeOperation, type RequestAccess } from "../http/access-control";
+import { type ApiRoute, authorizeOperation, type RequestAccess } from "../http/access-control";
+import { type AuditedOutcome, auditedWrites, auditing, short, tokenActor } from "../http/route-audit";
 import { presentWikiSearchResults } from "../wiki-presenter";
 import {
   createTask,
@@ -29,13 +30,11 @@ import {
   updateTask,
   updateWikiPage,
 } from "../actions";
-import { asCallerError } from "../../infrastructure/database/constraint-errors";
 import { presentTask, presentTasks, presentTaskStatuses } from "../task-presenter";
 
 type Args = Record<string, unknown>;
 
 const str = (args: Args, key: string) => (typeof args[key] === "string" ? (args[key] as string) : "");
-const short = (value: string | null) => (value ? value.slice(0, 200) : null);
 
 export type ToolCall = { env: Env; access: RequestAccess; audit: AuditLog; operationId: string };
 
@@ -142,16 +141,7 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
 
   if (tool.access === "read") return run();
   // Every write is audited, refused or not, with the token that made it (refusals before this: auditRefusedWrite).
-  try {
-    const result = await run();
-    await auditWrite(call, tool, args, "success", result);
-    return result;
-  } catch (caught) {
-    // A write the database refused (a unique key, ...) is a 409/400, as the REST routes answer it.
-    const error = asCallerError(caught);
-    await auditWrite(call, tool, args, "failure", null, error);
-    throw error;
-  }
+  return auditing(run, (ended) => auditWrite(call, tool, args, ended));
 }
 
 /**
@@ -159,53 +149,45 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
  * read-only) may not call, or arguments that do not fit its schema. Recorded as a failed write, as a refusal while
  * running is; while the instance is read-only the audit log takes nothing (createD1AuditLog).
  */
-export function auditRefusedWrite(
-  call: ToolCall,
-  tool: McpToolDescriptor,
-  args: Args,
-  code: string,
-  status: number,
-): Promise<void> {
-  return auditWrite(call, tool, args, "failure", null, new ApplicationError(code, status));
+export function auditRefusedWrite(call: ToolCall, tool: McpToolDescriptor, args: Args, code: string): Promise<void> {
+  return auditWrite(call, tool, args, { outcome: "failure", result: {}, error: code });
 }
 
-async function auditWrite(
-  call: ToolCall,
-  tool: McpToolDescriptor,
-  args: Args,
-  outcome: "success" | "failure",
-  result: unknown,
-  error?: unknown,
-) {
-  const target = targetOf(tool.name, args, result);
+/** Each write tool's REST route: the tool is audited with that route's entry (route-audit.ts), named as the tool. */
+export const writeToolRoutes: Record<string, ApiRoute> = {
+  "projectflare.tasks.create": "POST /api/projects/:projectId/tasks",
+  "projectflare.tasks.update": "PATCH /api/tasks/:taskId",
+  "projectflare.tasks.set_status": "PATCH /api/tasks/:taskId",
+  "projectflare.tasks.assign": "PATCH /api/tasks/:taskId",
+  "projectflare.tasks.set_due": "PATCH /api/tasks/:taskId",
+  "projectflare.comments.create": "POST /api/tasks/:taskId/comments",
+  "projectflare.wiki.create": "POST /api/projects/:projectId/wiki",
+  "projectflare.wiki.update": "PATCH /api/wiki/:pageId",
+  "projectflare.notifications.send": "POST /api/projects/:projectId/notifications",
+};
+
+function auditWrite(call: ToolCall, tool: McpToolDescriptor, args: Args, ended: AuditedOutcome) {
+  const route = writeToolRoutes[tool.name];
+  const write = route ? auditedWrites[route] : undefined;
+  if (!write) throw new Error(`MCP write tool without an audit entry: ${tool.name}`);
+  const { outcome, result, error } = ended;
+  // The tool's arguments name what its route's path names; a new one is the answer's id.
+  const resultId = "id" in result ? String(result.id) : null;
   // A refused call's arguments were never checked: only the schema's own names, and nothing long, are kept.
   const known = (tool.inputSchema as { properties?: Record<string, unknown> }).properties ?? {};
-  await call.audit.record({
-    workspaceId: call.access.token?.workspaceId ?? null,
+  return call.audit.record({
+    ...tokenActor(call.access, "mcp", call.operationId),
     projectId: short(str(args, "projectId")),
-    actorUserId: call.access.user.id,
-    actorType: "token",
-    tokenId: call.access.token?.tokenId ?? null,
-    source: "mcp",
-    operationId: call.operationId,
     action: tool.name.replace(/^projectflare\./, ""),
-    targetType: target.type,
-    targetId: short(target.id),
+    targetType: write.targetType,
+    targetId: short((write.target ? str(args, write.target) : "") || resultId),
     toolName: tool.name,
     outcome,
     metadata: {
       arguments: Object.keys(args).filter((key) => Object.hasOwn(known, key)),
-      ...(error instanceof ApplicationError ? { error: short(error.code) } : error ? { error: "internal_error" } : {}),
+      ...(error ? { error: short(error) } : {}),
     },
   });
-}
-
-function targetOf(name: string, args: Args, result: unknown): { type: string; id: string | null } {
-  const resultId = result && typeof result === "object" && "id" in result ? String(result.id) : null;
-  if (name.startsWith("projectflare.tasks.")) return { type: "task", id: str(args, "taskId") || resultId };
-  if (name.startsWith("projectflare.comments.")) return { type: "task", id: str(args, "taskId") };
-  if (name.startsWith("projectflare.wiki.")) return { type: "wiki_page", id: str(args, "pageId") || resultId };
-  return { type: "project", id: str(args, "projectId") || null };
 }
 
 /** Changes made by an agent: recorded under the token's user, with the MCP call's operation id. */

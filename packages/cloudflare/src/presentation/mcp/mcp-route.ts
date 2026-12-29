@@ -73,7 +73,7 @@ export async function handleMcpRequest(request: Request, env: Env): Promise<Resp
     serverVersion: env.APP_VERSION ?? "dev",
     tools,
     callTool: (tool, args) => executeMcpTool(tool, args, toolCall()),
-    writeRefused: (tool, args, code, status) => auditRefusedWrite(toolCall(), tool, args, code, status),
+    writeRefused: (tool, args, code) => auditRefusedWrite(toolCall(), tool, args, code),
   });
   return reply(result.status, result.body);
 }
