@@ -75,31 +75,31 @@
   },
   {
     "code": "hardcoded-ui",
-    "file": "apps/web/src/pages/integrations/ui/integrations-page.tsx",
+    "file": "apps/web/src/pages/integrations/ui/github-section.tsx",
     "value": "https://github.com/…",
     "reason": "Example repository URL, not prose."
   },
   {
     "code": "hardcoded-ui",
-    "file": "apps/web/src/pages/integrations/ui/integrations-page.tsx",
+    "file": "apps/web/src/pages/integrations/ui/webhooks-section.tsx",
     "value": "${…}/api/webhooks/generic/${…}",
     "reason": "Generated API endpoint URL, not prose."
   },
   {
     "code": "hardcoded-ui",
-    "file": "apps/web/src/pages/integrations/ui/integrations-page.tsx",
+    "file": "apps/web/src/pages/integrations/ui/notifications-section.tsx",
     "value": "Slack",
     "reason": "Product name."
   },
   {
     "code": "hardcoded-ui",
-    "file": "apps/web/src/pages/integrations/ui/integrations-page.tsx",
+    "file": "apps/web/src/pages/integrations/ui/notifications-section.tsx",
     "value": "Webhook",
     "reason": "Technical integration type name."
   },
   {
     "code": "hardcoded-ui",
-    "file": "apps/web/src/pages/integrations/ui/integrations-page.tsx",
+    "file": "apps/web/src/pages/integrations/ui/notifications-section.tsx",
     "value": "Lark",
     "reason": "Product name."
   },
