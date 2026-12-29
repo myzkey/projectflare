@@ -70,8 +70,9 @@ What a monitor or a control plane can read from an instance, without reading its
 | `GET /api/health`             | anyone                                                                                                               | Unchanged: build, version and latest migration, for `scripts/cloudflare/verify.ts`.                                                                                                                                                                                                                                                                                                                                    |
 | `GET /api/system/diagnostics` | the installation's admins; in managed mode also the control plane with `Authorization: Bearer <PROVISIONING_SECRET>` | Versions (version, build, release, commit, channel), auth mode and managed status, readiness, migration latest/expected, bindings, and counts of background work: outbox pending/retrying and the oldest pending time, automation runs running/stalled/failed in the last day, queue failures retrying/dead, failed webhook events and recurrence runs, audit failures in the last day by action, and the last update. |
 
-A managed instance that is not configured or not provisioned is never ready, and never falls back to demo data:
-without a database it reports `database: "missing"`.
+A managed instance that is not configured or not provisioned is never ready. Without a database no instance is ready,
+in development mode neither: it reports `database: "missing"`, and every request but the health is refused with
+`503 database_required`.
 
 Nothing here contains task titles, descriptions, comments, wiki text, emails, tokens, secrets or request bodies. No
 telemetry is sent anywhere: the diagnostics report says `"telemetry": "none"`, and there is no setting that turns

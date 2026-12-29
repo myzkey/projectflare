@@ -1,6 +1,6 @@
 import { signInByEmailUseCase } from "@projectflare/core/application/usecases/sign-in";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import { createEmailSignInPorts, findLearnedAccessConfig } from "../../adapters";
+import { createEmailSignInPorts, findLearnedAccessConfig, requireDatabase } from "../../adapters";
 import { accessHalfConfigured, accessMode, type Env, isDevelopmentMode, isManagedMode } from "../env";
 import { type AccessIdentity, accessJwtConfig, verifyAccessJwt } from "./access-jwt";
 import { signInManaged } from "./managed-user";
@@ -70,7 +70,6 @@ const identityOf = (verified: AccessIdentity | null): Identity | null =>
  * ACCESS_TEAM_DOMAIN and ACCESS_AUD are set, nobody can sign in (docs/deployment.md).
  */
 async function learnedIdentity(token: string | null, env: Env): Promise<Identity | null> {
-  // The demo (no database) has recorded none.
   if (!token || accessHalfConfigured(env)) return null;
   const learned = await findLearnedAccessConfig(env);
   return learned ? identityOf(await verifyAccessJwt(token, learned)) : null;
@@ -95,12 +94,13 @@ async function signIn(request: Request, env: Env): Promise<AccessUser> {
     console.warn(`sign-in refused: ${unconfigured ? "Access not configured" : sent}`);
     throw new ApplicationError(unconfigured ? "access_not_configured" : "unauthenticated", 401);
   }
+  // Someone is known: who they are is kept in the database (503 database_required without one).
+  requireDatabase(env);
   const accessEmail = identity?.email ?? null;
   const email = accessEmail ?? "local@example.com";
   const fallbackName = identity?.name ?? email.split("@")[0] ?? email;
   const group = identity?.group ?? null;
-  // Whether this may write anything (a restore, read-only) is core's decision (sign-in.ts). The demo (no database)
-  // records nobody: its users are known by their email's id.
+  // Whether this may write anything (a restore, read-only) is core's decision (sign-in.ts).
   const { user, invitationsWaiting } = await signInByEmailUseCase(
     { email, name: fallbackName, group },
     accessEmail

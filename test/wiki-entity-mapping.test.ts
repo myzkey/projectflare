@@ -6,7 +6,6 @@ import {
   wikiRevisionSummaryFromRow,
 } from "../packages/cloudflare/src/infrastructure/database/repositories/wiki-mapper";
 import { createD1WikiRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/wiki-repository";
-import { demoWikiPages, demoWikiRevisions } from "../packages/cloudflare/src/infrastructure/demo/sample-data";
 import { presentAttachment } from "../packages/cloudflare/src/presentation/attachment-presenter";
 import {
   presentWikiPage,
@@ -349,29 +348,6 @@ describe("the wiki's mappers and presenters", () => {
     const summary = wikiRevisionSummaryFromRow(summaryJson);
     expect(presentWikiRevisionSummary(summary)).toEqual(summaryJson);
     expect(presentWikiRevision({ ...summary, bodyMarkdown: "x" })).toEqual({ ...summaryJson, body_markdown: "x" });
-  });
-
-  it("leaves out what the demo's sample page and revision do not carry", () => {
-    const [sample] = demoWikiPages("prj_launch");
-    expect(Object.keys(presentWikiPage(sample as WikiPage)).sort()).toEqual(
-      [
-        "id",
-        "project_id",
-        "parent_page_id",
-        "title",
-        "slug",
-        "body_markdown",
-        "created_by_user_id",
-        "updated_by_user_id",
-        "created_at",
-        "updated_at",
-        "revision",
-      ].sort(),
-    );
-    const [demoRevision] = demoWikiRevisions("wiki_overview");
-    expect(Object.keys(presentWikiRevision(demoRevision as WikiRevision)).sort()).toEqual(
-      ["id", "wiki_page_id", "body_markdown", "author_user_id", "author_name", "created_at"].sort(),
-    );
   });
 
   it("shows an attachment with its columns' keys, its link and its Markdown", () => {

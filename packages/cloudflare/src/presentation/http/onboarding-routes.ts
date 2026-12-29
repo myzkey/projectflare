@@ -11,15 +11,6 @@ import { createOnboardingPorts } from "../../infrastructure/adapters";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
 
-/** The demo (no database) has nothing to set up: everything reads as done. */
-const settled = {
-  onboarded: true,
-  checklistDismissed: true,
-  welcomed: true,
-  sampleProjectId: null,
-  steps: { project: true, invite: true, updates: null },
-};
-
 async function actor({ access, params }: RouteContext) {
   const workspaceId = params.workspaceId;
   const role = await access.workspaceRole(workspaceId);
@@ -34,9 +25,7 @@ async function actor({ access, params }: RouteContext) {
 const handle =
   (run: typeof onboardingStateUseCase) =>
   async (context: RouteContext): Promise<Response> => {
-    const ports = createOnboardingPorts(context.env);
-    if (!ports) return json(settled);
-    return json(await run(await actor(context), ports));
+    return json(await run(await actor(context), createOnboardingPorts(context.env)));
   };
 
 /**

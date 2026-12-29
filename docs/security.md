@@ -22,7 +22,7 @@ What ProjectFlare checks, where, and what it leaves to whoever runs it. To repor
 The app's routes (`/api/`, `presentation/http/worker.ts`), `/api/cli/` (`cli-routes.ts`) and `/mcp` (`mcp/mcp-route.ts`) check a request in the same order, after its body size:
 
 1. **Another site's change** (`403 cross_site_request`; `/mcp`: any other `Origin`). First, so that nothing is counted, looked up or recorded for it. `/mcp` also checks its `Content-Type` and `Accept` here: it reads nothing but a JSON-RPC message.
-2. **Who is calling, and the rate limit.** The app's routes sign the person in through Cloudflare Access, then count their requests; `/api/cli/` and `/mcp` count the caller's address first, so that guessing tokens is limited too, then check the token (`authenticateTokenRequest`, `presentation/http/token-auth.ts`; `503 database_required` without a database).
+2. **Who is calling, and the rate limit.** The app's routes sign the person in through Cloudflare Access (`503 database_required` without a database, once the caller is known), then count their requests; `/api/cli/` and `/mcp` count the caller's address first, so that guessing tokens is limited too, then check the token (`authenticateTokenRequest`, `presentation/http/token-auth.ts`; `503 database_required` without a database).
 3. **What is asked for**: the route (`404 not_found` off the table, or off `cliRoutes` under `/api/cli/`), or the MCP tool and its arguments.
 4. **The audit log starts** for a write it records (`auditedWrites`, see [Audit Log](#audit-log)): every check below that refuses the write is recorded as a failure.
 5. **A read-only token** (`403 token_read_only`).

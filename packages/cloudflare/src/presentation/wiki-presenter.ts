@@ -13,7 +13,7 @@ import type {
   WikiTreePage,
 } from "@projectflare/core/domain/wiki";
 
-/** A page without its body as JSON. A field the page does not carry (its place, in the demo) is left out. */
+/** A page without its body as JSON. A field the read did not give (its place) is left out. */
 export type WikiPageSummaryJson = {
   id: string;
   project_id: string;
@@ -35,7 +35,7 @@ export type WikiPageJson = WikiPageSummaryJson & { body_markdown: string };
 
 export type WikiSearchResultJson = WikiPageSummaryJson & { excerpt: string };
 
-/** A revision without its body as JSON; what a read did not give (in the demo) is left out. */
+/** A revision without its body as JSON; what a read did not give is left out. */
 export type WikiRevisionSummaryJson = {
   id: string;
   wiki_page_id: string;

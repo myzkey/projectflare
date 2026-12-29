@@ -36,7 +36,6 @@ export type TaskReferences = {
    * The id of the project's category named exactly `name`, made if there is none, in one step: two requests that
    * make it at once both get the same one. Whether a new one is wanted, and its name, are decided by the use case;
    * this only stores. One that is made gets `now` (the use case's clock time) as its created_at / updated_at.
-   * Null where nothing is stored (the demo).
    */
   categoryIdByName(projectId: string, name: Name, now: string): Promise<string | null>;
   /** The same for a milestone; `dueOn` is only given to one that is made. */
@@ -54,25 +53,25 @@ export type TaskFollowUps = {
 };
 
 export type TaskFlowPorts = TaskUseCasePorts & {
-  /** Checks that an assignee is a member of the project; null where there are no members (the demo). */
-  members: Pick<MemberRepository, "findProjectAccess"> | null;
+  /** Checks that an assignee is a member of the project. */
+  members: Pick<MemberRepository, "findProjectAccess">;
   references: TaskReferences;
   followUps: TaskFollowUps;
 };
 
 /** A change to several tasks of a project. */
 export type BulkTaskUpdatePorts<T> = {
-  /**
-   * Where the tasks are stored: the task flow's ports, the tasks read and written together, and how a changed task
-   * is answered. Null where nothing is stored (the demo): each change is answered by `echo`.
-   */
-  store: { flow: TaskFlowPorts; tasks: BulkTaskRepository; present(task: Task): T } | null;
-  echo(taskId: string, request: TaskUpdateRequest): Promise<T>;
+  /** The task flow's ports. */
+  flow: TaskFlowPorts;
+  /** The tasks, read and written together. */
+  tasks: BulkTaskRepository;
+  /** How a changed task is answered. */
+  present(task: Task): T;
 };
 
 export type CommentFlowPorts = TaskCollaborationUseCasePorts & {
-  /** Where a new comment is announced (inboxes, the project's channels); null where nothing is (the demo). */
-  notify: { inbox: InboxUseCasePorts; project: NotificationUseCasePorts } | null;
+  /** Where a new comment is announced (inboxes, the project's channels). */
+  notify: { inbox: InboxUseCasePorts; project: NotificationUseCasePorts };
   log: { error(error: unknown): void };
 };
 

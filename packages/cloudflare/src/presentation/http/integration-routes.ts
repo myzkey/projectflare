@@ -29,15 +29,11 @@ import {
   retryWebhookEventUseCase,
 } from "@projectflare/core/application/usecases/webhook-events";
 import {
-  createGitHubRepositoryReadPorts,
   createGitHubRepositoryUseCasePorts,
-  createGitHubWebhookSecretPorts,
   createNotificationUseCasePorts,
   createPluginPorts,
-  createWebhookEndpointReadPorts,
   createWebhookEndpointUseCasePorts,
   createWebhookEventRepository,
-  refuseDemoOnDeployedWorker,
 } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { notifyProject } from "../actions";
@@ -57,7 +53,6 @@ import {
 import type { RequestAccess } from "./access-control";
 import type { RouteHandlers } from "./api-route";
 import { field, readJsonObject } from "./request-body";
-import { requireStored } from "./request-guards";
 import { json, jsonError } from "./responses";
 import { limitParam, pageParams } from "./paging";
 import { gitHubDeliveryPorts } from "./webhook-intake";
@@ -91,9 +86,7 @@ export const integrationRoutes = {
       withWebhookUrl(await getGitHubWebhookUseCase(params.workspaceId, createGitHubRepositoryUseCasePorts(env)), url),
     ),
   "POST /api/workspaces/:workspaceId/github/webhook": async ({ env, params, url }) => {
-    refuseDemoOnDeployedWorker(env);
-    // The demo stores no webhook secret (503).
-    const ports = requireStored(createGitHubWebhookSecretPorts(env));
+    const ports = createGitHubRepositoryUseCasePorts(env);
     const created = await rotateGitHubWebhookSecretUseCase(params.workspaceId, ports);
     return json(withWebhookUrl(created, url), 201);
   },
@@ -202,7 +195,7 @@ function withWebhookUrl<T extends { path: string | null }>(webhook: T, url: URL)
 /** The organization's repositories, but those linked to a project only to people who can open the project. */
 async function listGitHubRepositories(env: Env, access: RequestAccess, workspaceId: string) {
   return presentGitHubRepositories(
-    await listGitHubRepositoriesUseCase(workspaceId, access, createGitHubRepositoryReadPorts(env)),
+    await listGitHubRepositoriesUseCase(workspaceId, access, createGitHubRepositoryUseCasePorts(env)),
   );
 }
 
@@ -222,7 +215,7 @@ async function createGitHubRepository(request: Request, env: Env, workspaceId: s
 }
 
 async function listWebhookEndpoints(env: Env, projectId: string) {
-  return presentWebhookEndpoints(await listWebhookEndpointsUseCase(projectId, createWebhookEndpointReadPorts(env)));
+  return presentWebhookEndpoints(await listWebhookEndpointsUseCase(projectId, createWebhookEndpointUseCasePorts(env)));
 }
 
 async function createWebhookEndpoint(request: Request, env: Env, projectId: string) {

@@ -66,7 +66,7 @@ The Access application is never learned from a sign-in: a Worker reachable witho
 
 Until Access is set, nobody can sign in: the API answers `401 access_not_configured`, the app shows how to set Access up, and `/api/health` reports `"access": "unconfigured"`. A Worker fresh from the deploy button is reachable on its `workers.dev` hostname without Access, where anyone could send the `CF-Access-Authenticated-User-Email` header, so it is not trusted by default. Only if the Worker can be reached solely through Access may you set `ACCESS_TRUST_HEADERS=true` to trust that header without verifying the JWT (deployments made before this change relied on it and need the variable, or better the two above).
 
-`AUTH_MODE` must stay unset on a deployed Worker. `AUTH_MODE=development` signs in every request without Access as the owner, and is meant only for `wrangler dev` and tests. As a safeguard, a Worker deployed by the deploy script (it has a `BUILD_ID`) ignores it. A deployed Worker whose database binding is missing answers `503 database_required` instead of showing demo data.
+`AUTH_MODE` must stay unset on a deployed Worker. `AUTH_MODE=development` signs in every request without Access as the owner, and is meant only for `wrangler dev` and tests. As a safeguard, a Worker deployed by the deploy script (it has a `BUILD_ID`) ignores it. A Worker whose database binding is missing answers `503 database_required` to every request but its health.
 
 ### Members And Invitations
 

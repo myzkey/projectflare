@@ -1,7 +1,7 @@
 import { runInstanceCommand } from "@projectflare/core/application/usecases/manage-instance";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import type { InstanceOperation } from "@projectflare/core/domain/instance";
-import { instanceStatePorts, refuseDemoOnDeployedWorker } from "../../infrastructure/adapters";
+import { instanceStatePorts, requireDatabase } from "../../infrastructure/adapters";
 import { type Env, isDevelopmentMode, isManagedMode, type QueuedMessage } from "../../infrastructure/cloudflare/env";
 import { getOrCreateAccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import {
@@ -124,6 +124,7 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
       if (!env.GITHUB_WEBHOOK_SECRET && !isDevelopmentMode(env)) {
         return jsonError("github_webhook_secret_not_configured", 503);
       }
+      requireDatabase(env);
       // Read-only: refused with 503, so the sender delivers it again later (docs/limits.md).
       return json(
         await runInstanceCommand("write", instanceStatePorts(env), () => handleGitHubWebhook(request, env)),
@@ -137,6 +138,7 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
       if (!env.GITHUB_WEBHOOK_SECRET && !isDevelopmentMode(env)) {
         return jsonError("github_webhook_secret_not_configured", 503);
       }
+      requireDatabase(env);
       return json(
         await runInstanceCommand("write", instanceStatePorts(env), () =>
           handleGitHubWebhook(request, env, decodePathPart(githubOrganization[1] as string)),
@@ -147,6 +149,7 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
     const generic = request.method === "POST" ? path.match(/^\/api\/webhooks\/generic\/([^/]+)$/) : null;
     if (generic) {
       await limitRate(request, env, `webhook:${callerAddress(request)}`);
+      requireDatabase(env);
       return json(
         await runInstanceCommand("write", instanceStatePorts(env), () =>
           handleGenericWebhook(request, env, decodePathPart(generic[1] as string)),
@@ -162,7 +165,6 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
     refuseCrossSite(request);
     const user = await getOrCreateAccessUser(request, env);
     await limitRate(request, env, `user:${user.id}`);
-    refuseDemoOnDeployedWorker(env);
     const access = createRequestAccess(env, user);
     const matched = matchApiRoute(request.method, path);
     if (!matched) throw new ApplicationError("not_found", 404);

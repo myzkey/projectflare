@@ -202,9 +202,8 @@ type Call = {
  */
 export async function withAudit(call: Call, run: () => Promise<Response>): Promise<Response> {
   const rule = auditedWrites[call.route];
-  // The demo (no database) keeps no audit log.
-  const scopes = rule && !rule.tokenOnly ? createAuditScopesRepository(call.env) : null;
-  if (!rule || !scopes) return run();
+  if (!rule || rule.tokenOnly) return run();
+  const scopes = createAuditScopesRepository(call.env);
   const input = rule.fields ? await jsonOf(call.request) : {};
   // Looked up first: what is being deleted is gone afterwards.
   const workspaceId = await auditedWorkspaceUseCase(call.params, scopes);

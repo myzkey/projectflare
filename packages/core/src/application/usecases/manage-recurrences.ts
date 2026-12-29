@@ -277,7 +277,7 @@ async function lastTaskIsOpen(recurrenceId: string, projectId: string, ports: Re
 
 /** The recurrence's assignee, while they still have access to the project; otherwise the task has none. */
 async function assigneeFor(recurrence: Recurrence, ports: RecurrenceRunPorts) {
-  if (!recurrence.assigneeUserId || !ports.members) return null;
+  if (!recurrence.assigneeUserId) return null;
   try {
     return await assignableUserIdUseCase(recurrence.projectId, recurrence.assigneeUserId, {
       members: ports.members,
@@ -337,7 +337,7 @@ async function checkFields(
   let assigneeUserId = current?.assigneeUserId ?? null;
   if (input.assigneeUserId !== undefined) {
     const id = typeof input.assigneeUserId === "string" && input.assigneeUserId ? input.assigneeUserId : null;
-    assigneeUserId = ports.members ? await assignableUserIdUseCase(projectId, id, { members: ports.members }) : id;
+    assigneeUserId = await assignableUserIdUseCase(projectId, id, { members: ports.members });
   }
   let milestoneId = current?.milestoneId ?? null;
   if (input.milestoneId !== undefined) {

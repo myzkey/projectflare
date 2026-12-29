@@ -1,7 +1,7 @@
 /**
  * The flows that change tasks for every way in (REST, MCP, webhooks, automations): save the change with its
- * history, then ask for the work that follows it. Reading a request's body (camelCase or snake_case, demo data)
- * is the caller's; who may make the change is checked before these run.
+ * history, then ask for the work that follows it. Reading a request's body (camelCase or snake_case) is the
+ * caller's; who may make the change is checked before these run.
  */
 import { type ChangeContext, defaultChangeContext } from "../../domain/task-history";
 import type { Task } from "../../domain/task";
@@ -33,7 +33,6 @@ import {
 
 /** The assignee as given, if they are a member of the project (400 assignee_not_member otherwise); none: null. */
 async function assignee(projectId: string, userId: string | null | undefined, ports: TaskFlowPorts) {
-  if (!ports.members) return userId || null;
   return assignableUserIdUseCase(projectId, userId, { members: ports.members });
 }
 
@@ -145,13 +144,7 @@ export async function bulkUpdateTasksUseCase<T>(
   if (taskIds.length > bulkTaskLimit) throw new ApplicationError("too_many_tasks", 400, { limit: bulkTaskLimit });
   if (!input.patch) throw new ApplicationError("task_patch_required", 400);
   const request: TaskUpdateRequest = { ...input.patch, expectedVersion: null };
-  if (!ports.store) {
-    // Nothing is stored (the demo): every task is the project's, and each change is echoed.
-    const echoed: T[] = [];
-    for (const taskId of taskIds) echoed.push(await ports.echo(taskId, { ...request }));
-    return echoed;
-  }
-  const { flow, tasks: store, present } = ports.store;
+  const { flow, tasks: store, present } = ports;
   const { projectId } = input;
   const tasks = await projectTasksByIds(projectId, taskIds, store);
   const { categoryName: _category, milestoneName: _milestone, ...patch } = request;
@@ -193,7 +186,6 @@ export async function createTaskCommentFlowUseCase(
     { taskId: input.taskId, authorUserId: input.author.id, authorName: input.author.name, body: input.body },
     ports,
   );
-  if (!ports.notify) return comment;
   await notifyCommentUseCase(
     { taskId: input.taskId, commentId: comment.id, authorUserId: input.author.id, body: comment.body },
     ports.notify.inbox,

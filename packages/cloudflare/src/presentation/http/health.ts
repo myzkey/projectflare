@@ -59,7 +59,7 @@ const migrationNumber = (name: string | null) => (name ? Number.parseInt(name, 1
 /**
  * Whether this instance can serve its users: its database answers and has this build's migrations, its required
  * bindings are there and sign-in is set up (in managed mode: configured and provisioned). Only states, never ids,
- * names or counts. A managed instance needs its files and queue too; demo data never counts as ready there.
+ * names or counts. A managed instance needs its files and queue too.
  */
 export async function readiness(env: Env): Promise<Readiness> {
   const managed = isManagedMode(env);
@@ -68,9 +68,9 @@ export async function readiness(env: Env): Promise<Readiness> {
 
   const schema = createSchemaStatus(env);
   if (schema.dialect === null) {
-    // Demo data (no database) is a valid local setup, never a deployed or managed one.
-    checks.database = development && !managed ? "ok" : "missing";
-    checks.schema = development && !managed ? "ok" : "unknown";
+    // Without a database every request but the health is refused (503 database_required).
+    checks.database = "missing";
+    checks.schema = "unknown";
   } else {
     const latest = await schema.latest().catch(() => undefined);
     if (latest === undefined) {

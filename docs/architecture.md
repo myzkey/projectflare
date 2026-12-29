@@ -60,22 +60,12 @@ case (the audit log page, a project's GitHub events and automation runs, the rec
 organization an audited route belongs to, a token caller's user) are thin core query use cases, so their limits and
 visibility rules live in core. `test/backend-imports.test.ts` enforces this.
 
-Demo mode (no database bound, as in `wrangler dev` without D1) is a choice of adapters, not a branch in the routes.
-The composition root asks `hasDatabase` once per factory and hands the use cases either the SQL repositories or the
-demo's in-memory adapters (`infrastructure/demo/`), which implement the same core ports:
-
-- a store keeps nothing: a write is accepted and forgotten, a read finds nothing, and everyone is an owner of the
-  sample organization (`demoAccessFacts`); a method the demo has no answer for fails as a missing database does;
-- the pages that show sample data (projects, tasks, comments, dependencies, the wiki, GitHub repositories, webhook
-  endpoints, organizations) read it through `create...ReadPorts`, so the demo's writes still find nothing;
-- a feature the demo lacks (API tokens and MCP, task history and automation rules, the audit log, announcements,
-  onboarding, profile changes, system updates, a GitHub webhook secret) has a `null` factory, and its route answers
-  as before (an empty answer or `503 database_required`).
-
-A deployed Worker without its database refuses the demo (`refuseDemoOnDeployedWorker`, `503 database_required`). Only
-the composition root, the schema status (health reports whether a database is configured) and managed mode (which
-requires its database) read `hasDatabase`; `test/backend-imports.test.ts` checks this and `test/demo-adapters.test.ts`
-the demo's ports.
+Every factory of the composition root is the SQL repository's: there is one implementation of each port. A Worker
+without a database (a lost binding, `wrangler dev` without D1) answers every request that needs one with
+`503 database_required` (`requireDatabase` in `adapters.ts`): at sign-in once the caller is known, before the GitHub
+and generic webhooks, and when a token is checked (`/api/cli/`, `/mcp`). `/api/health` still answers, and
+`/api/health/ready` reports the database `missing`. Only the composition root, the schema status (health reports
+whether a database is configured) and managed mode (which requires its database) read `hasDatabase`.
 
 The React client is built by Vite into `dist/client` and served through the Worker assets binding. API routes remain under `/api/*`.
 
@@ -110,7 +100,7 @@ packages/cloudflare/src/presentation/mcp/              # /mcp: the JSON-RPC rout
 packages/cloudflare/src/presentation/jobs/             # the task flows' ports, the automation and recurrence runners
 packages/cloudflare/src/presentation/actions.ts        # what REST shares with MCP and the background jobs
 packages/cloudflare/src/presentation/*-presenter.ts    # an entity -> the JSON clients read
-packages/cloudflare/src/infrastructure/adapters.ts     # the composition root: every use case's ports, SQL or demo
+packages/cloudflare/src/infrastructure/adapters.ts     # the composition root: every use case's ports
 ```
 
 - `worker.ts` holds the entry points and the order a request is checked in (docs/security.md, "Order of the
@@ -132,7 +122,6 @@ packages/cloudflare/src/presentation/http/<area>-routes.ts, presentation/actions
     -> packages/core/src/ports/*.ts
       <- packages/cloudflare/src/infrastructure/database/repositories/*-repository.ts   (one Kysely implementation, D1 and PostgreSQL)
         -> .../repositories/*-mapper.ts                              (rows <-> entities)
-      <- packages/cloudflare/src/infrastructure/demo/                (the demo's adapters, the same ports)
 ```
 
 | Aggregate                                         | Presenter                                                                          | Mappers                                                                   |
@@ -295,11 +284,10 @@ packages/cloudflare/src/presentation/http/webhook-intake.ts, queue-consumer.ts
 
 Slack, generic webhook, and Lark-compatible outbound delivery are provider-shaped infrastructure concerns. Core use cases create app notifications and request delivery through ports, without knowing about `fetch` or Slack block payloads.
 
-Cloudflare Access user bootstrap and local demo data also live outside the Worker handler:
+Cloudflare Access user bootstrap also lives outside the Worker handler:
 
 ```txt
 packages/cloudflare/src/infrastructure/cloudflare/identity/access-user.ts
-packages/cloudflare/src/infrastructure/demo/sample-data.ts
 ```
 
 Plugin runtime:
@@ -336,7 +324,7 @@ packages/admin/src/*          # API client and the types of its requests and ans
 ```
 
 - A layer imports only from the layers below it (`app → pages → widgets → features → entities → shared`), and another slice only through its `index.ts`. Entities that need each other use `entities/<slice>/@x/<consumer>.ts`. `test/architecture.test.ts` checks these rules.
-- Each slice owns its server state as TanStack Query hooks in `api/` (`useTasks`, `useUpdateTask`, ...). Everything loaded for a project has a key starting with `["projects", projectId]`, so a mutation can reload the project with one invalidation. The third element names the kind of data (`"tasks"`, `"task-timeline"`, `"metrics"`, ...): those names are in one table, `shared/api/query-keys.ts` (`projectSegment`, `projectQueryKey`), because a slice invalidates keys other slices own; no slice types one by hand (`test/query-keys.test.ts`). Task changes do not: the answer to a change carries the saved task, and `entities/task/api/task-cache.ts` puts it into the project's task list (where the list's order puts it now), the task's own read and the lists across projects, so the project's whole list (up to 10,000 tasks) is not read again. The list names each task's status, category, milestone and assignee by id only; `useTasks` names them from the project's statuses, categories, milestones and members, read with it (`entities/task/api/task-references.ts`, `model/task-references.ts`), joins each task once while those stay the same, and gives no task before they have come, so views read the same fields as on a task read on its own. The cache keeps the list as the server sent it; the order a saved task takes in it comes from the cached statuses. What the saved task cannot tell is refreshed: the task's timeline, the categories or milestones a name may have made, and the sidebar's counts and "my open tasks" when a status, assignee or due date changes (or a task is made). Totals (metrics, the report, milestone and category counts, notifications, automation runs) are marked stale and read again when next shown. The list is read again only after a failed change (a bulk change can fail halfway), or when the answer is not a whole task (the demo echoes only the change): the project is then reloaded as before. Changes made by automations after the answer show when the list is next read. Once the list has been read whole, a read of it is a read of its changes (`entities/task/api/task-list-changes.ts`, docs/limits.md "Changes of the task list"): the list's answer gives a cursor (`x-task-cursor`), and each later read (an invalidation after an import, a category or milestone change, another person's or an automation's change shown on the next read, a reconnect, the list going stale) asks for `?changedSince=<cursor>` and takes the tasks written since into the cached list: each replaced unless the cache holds a newer version (`listedTask`), new ones added, the whole sorted again by the list's order with the cached statuses. Unchanged tasks keep their objects. It reads the list whole when there is no cached list or cursor, when the server answers `reset`, when the changes would make the list longer than 10,000 tasks, after a failed change put the list back to its copy from before (`forgetTaskListCursor`), and after a status is changed (the list's order starts with the status place, which no task's change tells). The cursors are kept per query client and project, and a read cancelled on its way (a change that starts cancels the list's reads) leaves its cursor as it was. Failed requests show in the app's toast (`shared/lib/notify.ts`). Some changes show before the server has them (a task's new status, a card moved on the board): while any change is on its way, leaving the page (reload, close, another site) asks first, since the browser would cancel the request and lose the change (`shared/api/query-client.ts`). The reload of what the change touched that follows does not count.
+- Each slice owns its server state as TanStack Query hooks in `api/` (`useTasks`, `useUpdateTask`, ...). Everything loaded for a project has a key starting with `["projects", projectId]`, so a mutation can reload the project with one invalidation. The third element names the kind of data (`"tasks"`, `"task-timeline"`, `"metrics"`, ...): those names are in one table, `shared/api/query-keys.ts` (`projectSegment`, `projectQueryKey`), because a slice invalidates keys other slices own; no slice types one by hand (`test/query-keys.test.ts`). Task changes do not: the answer to a change carries the saved task, and `entities/task/api/task-cache.ts` puts it into the project's task list (where the list's order puts it now), the task's own read and the lists across projects, so the project's whole list (up to 10,000 tasks) is not read again. The list names each task's status, category, milestone and assignee by id only; `useTasks` names them from the project's statuses, categories, milestones and members, read with it (`entities/task/api/task-references.ts`, `model/task-references.ts`), joins each task once while those stay the same, and gives no task before they have come, so views read the same fields as on a task read on its own. The cache keeps the list as the server sent it; the order a saved task takes in it comes from the cached statuses. What the saved task cannot tell is refreshed: the task's timeline, the categories or milestones a name may have made, and the sidebar's counts and "my open tasks" when a status, assignee or due date changes (or a task is made). Totals (metrics, the report, milestone and category counts, notifications, automation runs) are marked stale and read again when next shown. The list is read again only after a failed change (a bulk change can fail halfway), or when an answer is not a whole task: the project is then reloaded as before. Changes made by automations after the answer show when the list is next read. Once the list has been read whole, a read of it is a read of its changes (`entities/task/api/task-list-changes.ts`, docs/limits.md "Changes of the task list"): the list's answer gives a cursor (`x-task-cursor`), and each later read (an invalidation after an import, a category or milestone change, another person's or an automation's change shown on the next read, a reconnect, the list going stale) asks for `?changedSince=<cursor>` and takes the tasks written since into the cached list: each replaced unless the cache holds a newer version (`listedTask`), new ones added, the whole sorted again by the list's order with the cached statuses. Unchanged tasks keep their objects. It reads the list whole when there is no cached list or cursor, when the server answers `reset`, when the changes would make the list longer than 10,000 tasks, after a failed change put the list back to its copy from before (`forgetTaskListCursor`), and after a status is changed (the list's order starts with the status place, which no task's change tells). The cursors are kept per query client and project, and a read cancelled on its way (a change that starts cancels the list's reads) leaves its cursor as it was. Failed requests show in the app's toast (`shared/lib/notify.ts`). Some changes show before the server has them (a task's new status, a card moved on the board): while any change is on its way, leaving the page (reload, close, another site) asks first, since the browser would cancel the request and lose the change (`shared/api/query-client.ts`). The reload of what the change touched that follows does not count.
 - Moving a task (status, priority, dates, board drag) updates the cache first and rolls back if the request fails.
 - The first screen loads only what it needs. Pages opened less often (settings, wiki, plan, roadmap, integrations, ...) are `lazyPage`s (`shared/lib/lazy-page.ts`) in `app/router.tsx`, and so are the task page and the task panel beside the list and board: they load when first shown, and all of them once the browser is idle. Code a lazy page alone uses stays out of the first chunk only if nothing the first screen loads imports its slice; `@projectflare/ui` declares `sideEffects` (only its stylesheet has any), so the components no first-screen page uses (the Gantt chart) go to the chunks that use them. The Markdown renderer and editor load with the first text or editor shown. The sidebar's task counts come from `GET /api/workspaces/:id/task-figures` (counted in the database), not from the tasks; the cross-project task list leaves out descriptions. A task opened by its link (its page, or its panel before the list has come) reads the task and the tasks around it (`GET /api/tasks/:taskId/relatives`) instead of the project's list, unless the list is already in the cache (`useTaskFamily` in `widgets/task-detail/model`; docs/limits.md, "Task lists").
 
@@ -561,8 +549,7 @@ shows it.
   days (`entities/task/model/calendar-day.ts`), so a daylight-saving change cannot drop the fourth day ahead.
   Done counts and progress (done tasks out of all) still count done
   tasks only; the roadmap shows a project's archived tasks beside its progress ("50% · 1 archived"), so that a
-  finished project below 100% reads as such. Demo mode (no database) counts the sample tasks' open ones the same way, and its sample tasks carry
-  their status's `status_is_done` / `status_is_archived` like stored ones.
+  finished project below 100% reads as such.
 - The "Review" filter of the task list shows the tasks whose status has the project's review flag (`is_review`, set
   in the status settings; core's `isReviewStatus` in `domain/task-status.ts`), never a status guessed from its id or
   name. A new project's "Review" status has it. Migrations `0047_task_status_review.sql` (D1) and

@@ -12,7 +12,7 @@ import { ApplicationError } from "@projectflare/core/domain/errors";
 import { type McpToolDescriptor, mcpPage } from "@projectflare/core/mcp-api";
 import type { AuditLog } from "@projectflare/core/ports/audit";
 import {
-  createTaskCollaborationReadPorts,
+  createTaskCollaborationUseCasePorts,
   createTaskUseCasePorts,
   createWikiUseCasePorts,
 } from "../../infrastructure/adapters";
@@ -93,7 +93,7 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
         await authorize("task.read", taskId);
         const page = await pageTaskCommentsUseCase(
           { taskId, limit: args.limit, cursor: args.cursor },
-          createTaskCollaborationReadPorts(env),
+          createTaskCollaborationUseCasePorts(env),
         );
         return mcpPage({ ...page, items: presentTaskComments(page.items) });
       }

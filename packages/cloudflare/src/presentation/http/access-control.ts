@@ -14,7 +14,6 @@ import { type AccessUser, bootstrapWorkspaceId } from "../../infrastructure/clou
 export type RequestAccess = CoreRequestAccess<AccessUser>;
 
 export function createRequestAccess(env: Env, user: AccessUser, token: TokenRestriction | null = null): RequestAccess {
-  // The demo's facts (no database) open everything to everyone: see demoAccessFacts.
   return createCoreRequestAccess(user, token, { members: createAccessFacts(env) });
 }
 

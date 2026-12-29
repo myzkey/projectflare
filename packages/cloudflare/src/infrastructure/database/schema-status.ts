@@ -23,8 +23,7 @@ export async function latestMigration(env: Env): Promise<string | null> {
 }
 
 /**
- * The configured database's schema state, for health checks and diagnostics: its dialect (null without one: the
- * demo), the last migration applied and the last one this build ships. Nothing about the data.
+ * The configured database's schema state, for health checks and diagnostics: its dialect (null without one), the last migration applied and the last one this build ships. Nothing about the data.
  */
 export function createSchemaStatus(env: Env) {
   return {

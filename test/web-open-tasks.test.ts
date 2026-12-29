@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import { isOpenTask } from "../apps/web/src/entities/task/model/open-task";
 import { countTasks, createTaskClassifier } from "../apps/web/src/entities/task/model/task-filters";
 import { memberLoad } from "../apps/web/src/pages/overview/model/overview-figures";
-import { projectTaskFigures } from "../packages/cloudflare/src/presentation/http/task-routes";
-import { createRequestAccess } from "../packages/cloudflare/src/presentation/http/access-control";
 import type { Task, TaskStatusDefinition } from "../packages/admin/src/types";
 
 // The web app counts open, overdue and at-risk tasks by core's one definition (`isOpenTask`): a task is open when
@@ -51,17 +49,6 @@ describe("open tasks in the web app", () => {
       matches.overdue,
     );
     expect(load).toMatchObject([{ userId: "u1", open: 2, overdue: 1, share: 100 }]);
-  });
-
-  it("counts only open sample tasks in demo mode (no database)", async () => {
-    // The samples: one done (due 06-05), one in progress (due 06-20) and one to do (due 06-28).
-    const figures = await projectTaskFigures(
-      new Request("http://pf.test/api/workspaces/ws_demo/task-figures?today=2026-06-25"),
-      {} as never,
-      createRequestAccess({} as never, { id: "usr_demo", email: "local@example.com", name: "local", group: null }),
-      "ws_demo",
-    );
-    expect(figures).toEqual([{ projectId: "prj_launch", open: 2, overdue: 1 }]);
   });
 
   it("filters review by the status's flag only, never by its name", () => {

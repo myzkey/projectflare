@@ -19,15 +19,14 @@ import type { RouteHandlers } from "./api-route";
 import { json } from "./responses";
 import { systemClock } from "../../infrastructure/clock";
 import { readJsonObject } from "./request-body";
-import { requireStored } from "./request-guards";
 import { presentProjectReport, presentTaskEvents } from "../task-history-presenter";
 import { presentAutomationRule, presentAutomationRules, presentAutomationRuns } from "../automation-presenter";
 import { limitParam } from "./paging";
 
-/** The recorded changes: none in the demo (503). */
-const history = (env: Env) => requireStored(createTaskHistoryRepository(env));
-/** The automation rules (and their runs): none in the demo (503). */
-const rules = (env: Env) => requireStored(createAutomationRuleRepository(env));
+/** The recorded changes. */
+const history = (env: Env) => createTaskHistoryRepository(env);
+/** The automation rules (and their runs). */
+const rules = (env: Env) => createAutomationRuleRepository(env);
 
 function automationPorts(env: Env) {
   return { rules: rules(env), ids: { create: () => crypto.randomUUID() }, clock: systemClock };

@@ -42,7 +42,7 @@ describe("listedTask", () => {
     expect(listed.version).toBe(2);
   });
 
-  it("keeps what an answer leaves out (the demo echoes only the change)", () => {
+  it("keeps what an answer leaves out", () => {
     const held = task("a", { title: "Held", tags: ["kept"] });
     const listed = listedTask({ id: "a", status: "done", progress: 100 }, held);
     expect(listed).toMatchObject({ title: "Held", status: "done", progress: 100, tags: ["kept"] });
@@ -188,7 +188,7 @@ describe("applySavedTasks", () => {
     expect(workspaceRefetch()).toBe("active");
   });
 
-  it("reloads the project as before when the answer is not a whole task (the demo echoes the change)", async () => {
+  it("reloads the project as before when the answer is not a whole task", async () => {
     const { queryClient, invalidated } = arrange();
     const reload = applySavedTasks(queryClient, "prj_1", [{ id: "a", status: "done" }], { fields: { status: "done" } });
     expect(reload).toBeInstanceOf(Promise);

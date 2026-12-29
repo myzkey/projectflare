@@ -26,7 +26,6 @@ import {
   createGitHubSyncPorts,
   createGitHubWebhookTargetRepository,
   createWebhookEventRepository,
-  refuseDemoOnDeployedWorker,
 } from "../../infrastructure/adapters";
 import { systemClock } from "../../infrastructure/clock";
 import { type Env, isDevelopmentMode } from "../../infrastructure/cloudflare/env";
@@ -62,7 +61,6 @@ export async function handleGitHubWebhook(request: Request, env: Env, integratio
     return jsonError("github_webhook_secret_not_configured", 503);
   }
 
-  refuseDemoOnDeployedWorker(env);
   let payload: GitHubWebhookPayload;
   try {
     payload = JSON.parse(rawBody) as GitHubWebhookPayload;

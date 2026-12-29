@@ -81,7 +81,7 @@ export type TaskRecurrenceOrigin = { id: string; templateName: string | null; oc
 export type RecurrenceUseCasePorts = {
   recurrences: RecurrenceRepository;
   templates: Pick<TaskTemplateRepository, "list">;
-  members: Pick<MemberUseCasePorts["members"], "findProjectAccess"> | null;
+  members: Pick<MemberUseCasePorts["members"], "findProjectAccess">;
   ids: { create(): string };
   clock: Clock;
 };

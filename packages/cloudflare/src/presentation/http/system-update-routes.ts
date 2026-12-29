@@ -10,11 +10,10 @@ import type { RouteContext, RouteHandlers } from "./api-route";
 import { diagnostics } from "./diagnostics";
 import { json } from "./responses";
 import { readOptionalJsonObject } from "./request-body";
-import { requireStored } from "./request-guards";
 
 function ports({ env }: RouteContext) {
-  // The request is kept in the database for the build to read: no update in the demo (503).
-  return requireStored(createSystemUpdatePorts(env));
+  // The request is kept in the database for the build to read.
+  return createSystemUpdatePorts(env);
 }
 
 /** A managed instance is updated by its control plane (docs/provisioning.md), never from the app. */

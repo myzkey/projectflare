@@ -91,9 +91,14 @@ describe.each(testDialects)("readiness and diagnostics on %s", (dialect) => {
       "INSERT INTO system_provisioning (id, instance_id, owner_issuer, owner_subject, owner_user_id) VALUES ('initial', 'inst_a', 'https://idp.example.com/', 'sub', 'usr_x')",
     );
     expect(await ready(configured)).toMatchObject({ status: 200, body: { ready: true } });
-    // Without a database a managed instance is never "ready" on demo data.
+    // Without a database an instance is never "ready", in development mode neither.
     const { DB: _db, SQL: _sql, ...withoutDatabase } = configured;
     expect((await ready(withoutDatabase as Env)).body.checks.database).toBe("missing");
+    const local = { AUTH_MODE: "development" } as Env;
+    expect(await ready(local)).toMatchObject({
+      status: 503,
+      body: { ready: false, checks: { database: "missing", schema: "unknown" } },
+    });
   });
 
   it("shows diagnostics to the installation's admins and the control plane only, without content", async () => {

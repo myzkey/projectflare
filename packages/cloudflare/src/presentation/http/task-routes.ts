@@ -20,9 +20,8 @@ import type { ChangeContext } from "@projectflare/core/domain/task-history";
 import {
   createBulkTaskUpdatePorts,
   createMemberUseCasePorts,
-  createTaskCollaborationReadPorts,
   createTaskCollaborationUseCasePorts,
-  createTaskReadPorts,
+  createTaskUseCasePorts,
   createTaskTimelinePorts,
 } from "../../infrastructure/adapters";
 import { limitParam, pageParams } from "./paging";
@@ -126,7 +125,7 @@ function restContext(access: RequestAccess, operationId: string = crypto.randomU
  * whose names clients cannot look up.
  */
 async function listTasks(env: Env, projectId: string) {
-  const list = await listProjectTasksUseCase(projectId, createTaskReadPorts(env));
+  const list = await listProjectTasksUseCase(projectId, createTaskUseCasePorts(env));
   return { tasks: await presentTasksOfProject(env, projectId, list.tasks), cursor: list.cursor };
 }
 
@@ -135,7 +134,7 @@ async function listTasks(env: Env, projectId: string) {
  * cursor; `{ reset: true }` when the client must read the list whole (see listProjectTaskChangesUseCase).
  */
 async function listTaskChanges(env: Env, projectId: string, changedSince: string) {
-  const changes = await listProjectTaskChangesUseCase(projectId, changedSince, createTaskReadPorts(env));
+  const changes = await listProjectTaskChangesUseCase(projectId, changedSince, createTaskUseCasePorts(env));
   if (changes.reset) return { reset: true };
   return { reset: false, cursor: changes.cursor, tasks: await presentTasksOfProject(env, projectId, changes.tasks) };
 }
@@ -149,14 +148,16 @@ async function presentTasksOfProject(env: Env, projectId: string, tasks: Task[])
 
 /** A page of a task's comments, newest first (`?limit=`, `?before=&beforeId=`; MCP pages by a cursor instead). */
 async function listTaskComments(env: Env, taskId: string, page: { limit: string | null; before: Cursor | null }) {
-  return presentTaskComments(await listTaskCommentsUseCase({ taskId, ...page }, createTaskCollaborationReadPorts(env)));
+  return presentTaskComments(
+    await listTaskCommentsUseCase({ taskId, ...page }, createTaskCollaborationUseCasePorts(env)),
+  );
 }
 
 /** The tasks around a task, for its page opened without the project's list (see presentTaskRelatives). */
 async function getTaskRelatives(env: Env, taskId: string) {
   const relatives = await getTaskRelativesUseCase(taskId, {
-    tasks: createTaskReadPorts(env).tasks,
-    dependencies: createTaskCollaborationReadPorts(env).collaboration,
+    tasks: createTaskUseCasePorts(env).tasks,
+    dependencies: createTaskCollaborationUseCasePorts(env).collaboration,
   });
   return presentTaskRelatives(relatives);
 }
@@ -177,7 +178,7 @@ async function listWorkspaceTasks(request: Request, env: Env, access: RequestAcc
       limit: limitParam(new URL(request.url)),
     },
     // The lists across projects (my tasks, the roadmap, ⌘K) show no descriptions, which can be long: not read.
-    createTaskReadPorts(env),
+    createTaskUseCasePorts(env),
   );
   return { tasks: presentTasks(tasks), truncated };
 }
@@ -187,7 +188,7 @@ export async function projectTaskFigures(request: Request, env: Env, access: Req
   const today = new URL(request.url).searchParams.get("today");
   const projects = await listProjects(env, access, workspaceId);
   const projectIds = projects.map((project) => project.id);
-  return projectTaskFiguresUseCase({ projectIds, today }, createTaskReadPorts(env));
+  return projectTaskFiguresUseCase({ projectIds, today }, createTaskUseCasePorts(env));
 }
 
 /**
@@ -209,7 +210,7 @@ async function updateTasks(env: Env, projectId: string, input: unknown, context?
   }
 }
 
-/** A task's comments and changes in one list, newest first (the demo records no changes: its comments only). */
+/** A task's comments and changes in one list, newest first. */
 async function listTaskTimeline(env: Env, taskId: string, limit: string | null) {
   return presentTaskTimeline(await taskTimelineUseCase({ taskId, limit }, createTaskTimelinePorts(env)));
 }
