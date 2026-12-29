@@ -59,7 +59,7 @@ import type { RouteHandlers } from "./api-route";
 import { readJsonObject } from "./request-body";
 import { requireStored } from "./request-guards";
 import { json, jsonError } from "./responses";
-import { cursorFrom } from "./task-routes";
+import { limitParam, pageParams } from "./paging";
 import { gitHubDeliveryPorts } from "./webhook-intake";
 
 /** Plugins, GitHub repositories and webhook, webhook endpoints and events, notification channels and notifications. */
@@ -110,7 +110,7 @@ export const integrationRoutes = {
           {
             projectId: params.projectId,
             status: url.searchParams.get("status"),
-            limit: url.searchParams.get("limit"),
+            limit: limitParam(url),
           },
           { webhookEvents: createWebhookEventRepository(env) },
         ),
@@ -268,8 +268,8 @@ async function sendNotification(request: Request, env: Env, projectId: string) {
 }
 
 async function listNotifications(request: Request, env: Env, projectId: string) {
-  const limit = Number(new URL(request.url).searchParams.get("limit") ?? "30");
+  const { limit, before } = pageParams(new URL(request.url));
   return presentNotifications(
-    await listNotificationsUseCase(projectId, createNotificationUseCasePorts(env), limit, cursorFrom(request)),
+    await listNotificationsUseCase(projectId, createNotificationUseCasePorts(env), limit, before),
   );
 }

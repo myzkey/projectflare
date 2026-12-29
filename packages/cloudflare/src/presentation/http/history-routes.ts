@@ -22,6 +22,7 @@ import { readJsonObject } from "./request-body";
 import { requireStored } from "./request-guards";
 import { presentProjectReport, presentTaskEvents } from "../task-history-presenter";
 import { presentAutomationRule, presentAutomationRules, presentAutomationRuns } from "../automation-presenter";
+import { limitParam } from "./paging";
 
 /** The recorded changes: none in the demo (503). */
 const history = (env: Env) => requireStored(createTaskHistoryRepository(env));
@@ -36,7 +37,7 @@ function automationPorts(env: Env) {
 export const historyRoutes = {
   "GET /api/tasks/:taskId/history": async ({ env, url, params }) => {
     const recorded = history(env);
-    const query = { limit: Number(url.searchParams.get("limit")), before: url.searchParams.get("before") };
+    const query = { limit: limitParam(url), before: url.searchParams.get("before") };
     return json(presentTaskEvents(await listTaskHistoryUseCase({ taskId: params.taskId, ...query }, recorded)));
   },
   "GET /api/projects/:projectId/metrics": async ({ env, url, params }) => {
@@ -91,7 +92,7 @@ export const historyRoutes = {
   },
   "GET /api/projects/:projectId/automation-runs": async ({ env, url, params }) => {
     rules(env);
-    const input = { projectId: params.projectId, limit: url.searchParams.get("limit") };
+    const input = { projectId: params.projectId, limit: limitParam(url) };
     return json(presentAutomationRuns(await listAutomationRunsUseCase(input, createD1AutomationRepository(env))));
   },
   "POST /api/projects/:projectId/automation-runs/:runId/retry": async ({ env, params }) => {

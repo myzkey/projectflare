@@ -1,3 +1,4 @@
+import { listLimit } from "../../domain/values";
 import { ApplicationError } from "../../domain/errors";
 import {
   isProjectExportKind,
@@ -32,12 +33,12 @@ export async function projectExportManifestUseCase(
  * as `after` as it is. Kinds that are not paged come whole, with no next.
  */
 export async function projectExportRowsUseCase(
-  input: { projectId: string; kind?: string | null; after?: string | null; limit?: number | null },
+  input: { projectId: string; kind?: string | null; after?: string | null; limit?: unknown },
   exports: ProjectExportRepository,
 ): Promise<{ rows: ProjectExportRow[]; next: string | null }> {
   if (!isProjectExportKind(input.kind)) throw new ApplicationError("invalid_export_kind", 400);
   const paged = pagedExportKinds.has(input.kind);
-  const limit = Math.min(Math.max(Math.floor(Number(input.limit)) || 500, 1), 1000);
+  const limit = listLimit(input.limit, 500, 1000);
   const after = paged && input.after ? parseProjectExportCursor(input.kind, input.after) : null;
   if (paged && input.after && !after) throw new ApplicationError("invalid_export_cursor", 400);
   const rows = await exports.rows(input.projectId, input.kind, {

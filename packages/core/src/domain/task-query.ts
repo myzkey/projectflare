@@ -32,11 +32,6 @@ export type SearchPage<T> = { items: T[]; hasMore: boolean; nextCursor: string |
 /** The fewest and most results one search returns, and how many without a limit. */
 export const searchLimits = { min: 1, max: 200, default: 50 } as const;
 
-export function searchLimit(value: unknown): number {
-  const limit = Math.trunc(Number(value ?? searchLimits.default)) || searchLimits.default;
-  return Math.min(Math.max(limit, searchLimits.min), searchLimits.max);
-}
-
 /** The text sought, or null for none. */
 export function searchText(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;

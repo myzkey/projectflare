@@ -349,8 +349,3 @@ export class WebhookEventBusyError extends Error {
     super(`webhook event ${eventId} is being processed`);
   }
 }
-
-/** How many events a project's list shows: `?limit=` between 1 and 200, else 50. */
-export function webhookEventListLimit(value: unknown): number {
-  return Math.min(Math.max(Number(value) || 50, 1), 200);
-}

@@ -772,3 +772,21 @@ SELECT id, starts_on, due_on FROM tasks
 WHERE (starts_on IS NOT NULL AND (length(starts_on) <> 10 OR starts_on NOT LIKE '____-__-__'))
    OR (due_on IS NOT NULL AND (length(due_on) <> 10 OR due_on NOT LIKE '____-__-__'));
 ```
+
+## Lists and pages
+
+- **Limits**: every list that takes a `limit` (REST `?limit=`, an MCP tool's `limit`) reads it in its use case with `listLimit(value, default, max)` (`core/src/domain/values/scalars.ts`). The number asked for has its fraction cut off and is kept from 1 to the list's maximum; none, `0`, or not a number gives the list's default. It never answers an error: a list is only read. Each list's default and maximum are the use case's, never the route's: a REST route passes `?limit=` on as sent (`limitParam` in `presentation/http/paging.ts`).
+
+  | List                                                     | Default | Most |
+  | -------------------------------------------------------- | ------- | ---- |
+  | task comments (REST and MCP)                             | 20      | 50   |
+  | task timeline                                            | 30      | 200  |
+  | task history, audit log, webhook events, automation runs | 50      | 200  |
+  | MCP task and wiki search                                 | 50      | 200  |
+  | inbox, project notifications                             | 30      | 100  |
+  | tasks across projects                                    | 300     | 1000 |
+  | project export rows                                      | 500     | 1000 |
+
+  Until this version a limit with a fraction (`?limit=2.5`) reached the database as it was, and the task history, timeline, audit log, webhook events and automation runs answered it with an error; a project's notifications read `?limit=0` as 1 where every other list gives its default.
+
+- **Cursors**: the forms that exist stay as they are, since clients use them: `?before=<createdAt>&beforeId=<id>` (comments, notifications, inbox: `pageParams` in `presentation/http/paging.ts`); `?before=<createdAt>` alone (task history, audit log); `?after=<next>` (export rows); `?offset=` (backup rows); an opaque `cursor` (MCP lists, backup files); `?changedSince=` with the `x-task-cursor` header (a project's task list). A new list pages newest first with `before` + `beforeId`, or by an opaque cursor when its order is not by time.

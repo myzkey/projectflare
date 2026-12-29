@@ -20,10 +20,10 @@ import {
   requeueWebhookEvent,
   webhookDeliveryAction,
   WebhookEventBusyError,
-  webhookEventListLimit,
   webhookEventStatuses,
   type WebhookEvent,
 } from "../packages/core/src/domain/webhook";
+import { listLimit } from "../packages/core/src/domain/values";
 import type { GitHubSyncPorts } from "../packages/core/src/ports/github-sync";
 import type { GitHubQueueMessage } from "../packages/core/src/ports/queue";
 import type { GitHubDeliveryPorts } from "../packages/core/src/ports/webhook-events";
@@ -123,7 +123,9 @@ describe("the webhook event state machine", () => {
   });
 
   it("bounds a list's limit and decides what a read-only instance does with a message", () => {
-    expect([null, "", "0", "x", "-5", "7", "500"].map(webhookEventListLimit)).toEqual([50, 50, 50, 50, 1, 7, 200]);
+    expect([null, "", "0", "x", "-5", "7", "500"].map((value) => listLimit(value))).toEqual([
+      50, 50, 50, 50, 1, 7, 200,
+    ]);
     expect(readOnlyQueueAction("outbox.dispatch")).toEqual({ ack: true });
     expect(readOnlyQueueAction("recurrence.run")).toEqual({ ack: true });
     expect(readOnlyQueueAction("automation.overdue_scan")).toEqual({ ack: true });

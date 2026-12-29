@@ -1,3 +1,4 @@
+import { listLimit } from "../../domain/values";
 import { ApplicationError } from "../../domain/errors";
 import { commentExcerpt, commentRecipients, type InboxNotification } from "../../domain/inbox";
 import type { InboxTaskContext, InboxUseCasePorts } from "../../ports/inbox";
@@ -64,7 +65,7 @@ export async function listInboxUseCase(
   actor: Actor<"user" | "visibleProjects">,
   ports: InboxReadPorts,
 ): Promise<{ items: InboxNotification[]; unreadCount: number; hasMore: boolean }> {
-  const limit = Math.min(Math.max(Math.trunc(Number(input.limit) || defaultPageSize), 1), maxPageSize);
+  const limit = listLimit(input.limit, defaultPageSize, maxPageSize);
   const projectIds = await visibleProjectIdsUseCase(input.workspaceId, actor, ports);
   if (!projectIds.length) return { items: [], unreadCount: 0, hasMore: false };
   const userId = actor.user.id;

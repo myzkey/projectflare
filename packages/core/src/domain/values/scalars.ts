@@ -23,11 +23,13 @@ export function parseInteger(
 }
 
 /**
- * How many rows a list request gets: the number asked for (`?limit=`), from 1 to `max`; `fallback` when none, or
- * not a number, is given. Lenient on purpose: a list is only read, so a bad limit gives the default, never an error.
+ * How many rows a list request gets: the number asked for (`?limit=`, or an MCP tool's `limit`), its fraction cut
+ * off, from 1 to `max`; `fallback` when none, 0 or not a number is given. Lenient on purpose: a list is only read,
+ * so a bad limit gives the default, never an error. Every list's limit is read here, with the list's own default and
+ * maximum (docs/architecture.md, "Lists and pages").
  */
 export function listLimit(value: unknown, fallback = 50, max = 200): number {
-  return Math.min(Math.max(Number(value) || fallback, 1), max);
+  return Math.min(Math.max(Math.trunc(Number(value)) || fallback, 1), max);
 }
 
 /** The highest position any ordered list takes (statuses, templates, saved views): far below an int4's limit. */

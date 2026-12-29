@@ -32,6 +32,14 @@ describe("list limits", () => {
     expect(listLimit(undefined, 30, 100)).toBe(30);
     expect(listLimit(500, 30, 100)).toBe(100);
   });
+
+  it("cut a fraction off, so a list never asks the database for 2.5 rows", () => {
+    expect(listLimit("2.5")).toBe(2);
+    expect(listLimit("0.5")).toBe(50);
+    expect(listLimit("-0.5")).toBe(50);
+    expect(listLimit("Infinity")).toBe(200);
+    expect(listLimit("0", 30, 100)).toBe(30);
+  });
 });
 
 describe("audit log use cases", () => {
