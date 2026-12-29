@@ -10,6 +10,7 @@ import {
   storedValue,
 } from "../../domain/values";
 import { parseTaskKey } from "../../domain/project";
+import { parseTaskKeyList } from "../../domain/task-reference";
 import {
   changesCanFollow,
   cursorOfFullRead,
@@ -229,8 +230,7 @@ export async function projectTaskFiguresUseCase(
   return ports.tasks.figuresByProject(input.projectIds, today);
 }
 
-/** The organization's task with this key (PF-142, case ignored); the caller checks the person may see its project. */
-/** A task by its key (PF-142); someone outside the task's project does not learn that it exists. */
+/** A task by its key (PF-142, case ignored); someone outside the task's project does not learn that it exists. */
 export async function findTaskByKeyUseCase(
   input: { workspaceId: string; key: string },
   actor: Actor<"projectRole">,
@@ -240,6 +240,23 @@ export async function findTaskByKeyUseCase(
   const task = parsed && (await ports.tasks.findByKey(input.workspaceId, parsed.key, parsed.number));
   if (!task || !(await actor.projectRole(task.projectId))) throw new ApplicationError("task_not_found", 404);
   return task;
+}
+
+/**
+ * The organization's tasks with these keys (`?keys=PF-1,WEB-2`, see parseTaskKeyList), without their descriptions:
+ * what a document's task references show. Only tasks of projects the actor can open (as reading a task) are given;
+ * a key that names no task, or one they cannot see, is left out, so the answer does not tell them apart.
+ */
+export async function findTasksByKeysUseCase(
+  input: { workspaceId: string; keys: unknown },
+  actor: Actor<"projectRoles">,
+  ports: TaskUseCasePorts,
+): Promise<Task[]> {
+  const keys = parseTaskKeyList(input.keys);
+  if (!keys.length) return [];
+  const tasks = await ports.tasks.findByKeys(input.workspaceId, keys);
+  const roles = await actor.projectRoles(tasks.map((task) => task.projectId));
+  return tasks.filter((task) => roles.get(task.projectId));
 }
 
 export async function listTaskStatusesUseCase(

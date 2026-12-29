@@ -82,6 +82,8 @@ export { LoadingScreen } from "./loading-screen/loading-screen";
 export { insertMarkdownSnippet } from "./markdown-editor/insert-markdown-snippet";
 export { LazyMarkdownEditor as MarkdownEditor, preloadMarkdownEditor } from "./markdown-editor/lazy-markdown-editor";
 export { LazyMarkdownView as MarkdownView, preloadMarkdownView } from "./markdown-view/lazy-markdown-view";
+export type { MarkdownReferences } from "./markdown-view/markdown-view";
+export { ReferenceLink } from "./markdown-view/reference-link";
 export { MediaCard } from "./media-card/media-card";
 export { MetaItem } from "./meta-item/meta-item";
 export { ProjectHeader } from "./page-header/page-header";

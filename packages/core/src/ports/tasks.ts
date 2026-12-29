@@ -112,6 +112,11 @@ export type TaskRepository = {
   findById(id: string): Promise<Task | null>;
   /** The task of the organization with this key (PF-142), given as the project's key and the number. */
   findByKey(workspaceId: string, projectKey: string, number: number): Promise<Task | null>;
+  /**
+   * The organization's tasks with these keys (project key and number), as listByProjectId gives them (without their
+   * descriptions), in any order; a key that names no task is left out. At most `maxTaskKeyLookup` keys.
+   */
+  findByKeys(workspaceId: string, keys: readonly { key: string; number: number }[]): Promise<Task[]>;
   /** How many tasks the project holds (for `maxTasksPerProject`). */
   count(projectId: string): Promise<number>;
   /**

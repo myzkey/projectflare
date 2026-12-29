@@ -82,6 +82,8 @@ const rules = {
   "GET /api/workspaces/:workspaceId/projects": "workspace.projects.read",
   "GET /api/workspaces/:workspaceId/tasks": "workspace.tasks.read",
   "GET /api/workspaces/:workspaceId/task-figures": "workspace.tasks.read",
+  // Before tasks/:key, which "by-key" (no task key) would otherwise match.
+  "GET /api/workspaces/:workspaceId/tasks/by-key": "workspace.tasks.read",
   "GET /api/workspaces/:workspaceId/tasks/:key": "workspace.tasks.read",
   "GET /api/workspaces/:workspaceId/inbox": "inbox.read",
   "GET /api/workspaces/:workspaceId/inbox/unread-count": "inbox.read",

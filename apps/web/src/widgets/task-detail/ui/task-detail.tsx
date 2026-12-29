@@ -12,7 +12,6 @@ import {
   IdLabel,
   Inline,
   ItemTitle,
-  MarkdownView,
   PageColumn,
   Section,
   ShowOn,
@@ -41,7 +40,7 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments, useUploadAttachments } from "@/entities/attachment";
 import { usePermissions } from "@/entities/project";
-import { flattenTasks, taskNs, useLoadTasks, useTasks, useTaskWithDescription } from "@/entities/task";
+import { flattenTasks, TaskMarkdown, taskNs, useLoadTasks, useTasks, useTaskWithDescription } from "@/entities/task";
 import { CommentForm, useDropIntoComment } from "@/features/add-comment";
 import { manageTaskTemplatesNs, TaskTemplateDialog } from "@/features/manage-task-templates";
 import type { Task } from "@/shared/api";
@@ -207,7 +206,7 @@ function TaskSections({
     <>
       {description ? (
         <Section ruled={true} title={taskT("field.description")}>
-          <MarkdownView markdown={description} />
+          <TaskMarkdown projectId={task.project_id} markdown={description} />
         </Section>
       ) : (
         loadingDescription && (

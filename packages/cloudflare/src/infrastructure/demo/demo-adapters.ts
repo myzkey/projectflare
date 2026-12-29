@@ -67,6 +67,7 @@ export const demoTaskRepository = unstored<TaskRepository>({
   figuresByProject: async () => [],
   findById: async () => null,
   findByKey: async () => null,
+  findByKeys: async () => [],
   count: async () => 0,
   treeAround: async () => [],
   listAround: async () => [],
@@ -471,6 +472,12 @@ export const sampleTaskRepository = unstored<TaskRepository>({
   findById: async (id) => demoTasks().find((task) => task.id === id) ?? null,
   findByKey: async (_workspaceId, projectKey, number) =>
     demoTasks().find((task) => task.taskKey?.toUpperCase() === `${projectKey}-${number}`.toUpperCase()) ?? null,
+  findByKeys: async (_workspaceId, keys) => {
+    const wanted = new Set(keys.map(({ key, number }) => `${key}-${number}`));
+    return demoTasks()
+      .filter((task) => task.taskKey && wanted.has(task.taskKey.toUpperCase()))
+      .map((task) => ({ ...task, description: null }));
+  },
 });
 
 export const sampleTaskCollaborationRepository = unstored<TaskCollaborationRepository>({

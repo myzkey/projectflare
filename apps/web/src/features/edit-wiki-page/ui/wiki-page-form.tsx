@@ -10,7 +10,6 @@ import {
   Input,
   insertMarkdownSnippet,
   MarkdownEditor,
-  MarkdownView,
   Section,
   Select,
   Stack,
@@ -22,6 +21,7 @@ import { Eye, ImagePlus } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useRef, useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments, useUploadAttachments } from "@/entities/attachment";
+import { TaskMarkdown } from "@/entities/task";
 import { stripLeadingTitle, useSaveWikiPage, wikiNs } from "@/entities/wiki-page";
 import { ApiError, type WikiPage, type WikiPageBody } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
@@ -239,7 +239,7 @@ export function WikiPageForm(props: {
           }
           preview={
             preview === null ? null : preview.trim() ? (
-              <MarkdownView markdown={preview} size="md" />
+              <TaskMarkdown projectId={props.projectId} markdown={preview} size="md" />
             ) : (
               <Text tone="subtle">{t("previewEmpty")}</Text>
             )

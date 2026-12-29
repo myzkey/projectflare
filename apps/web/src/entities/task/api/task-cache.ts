@@ -18,9 +18,9 @@ import {
   type TaskBody,
   type TaskRelatives,
   type TaskStatusDefinition,
+  workspaceTasksKey,
 } from "@/shared/api";
 import { registerTaskKeys } from "@/shared/routing";
-import { workspaceTasksKey } from "./workspace-task-queries";
 
 export const taskKeys = {
   list: (projectId: string | null) => projectQueryKey(projectId, projectSegment.tasks),

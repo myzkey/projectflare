@@ -55,6 +55,7 @@ function createPorts(seedTasks: Task[] = []) {
       ),
       findById: vi.fn(async (id) => tasks.get(id) ?? null),
       findByKey: vi.fn(async () => null),
+      findByKeys: vi.fn(async () => []),
       count: vi.fn(async (projectId) => [...tasks.values()].filter((task) => task.projectId === projectId).length),
       create: vi.fn(async (task) => {
         tasks.set(task.id, task);

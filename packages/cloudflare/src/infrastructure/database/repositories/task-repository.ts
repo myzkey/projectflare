@@ -254,6 +254,24 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
         .executeTakeFirst()) as TaskRow | undefined;
       return row ? taskFromRow(row) : null;
     },
+    findByKeys: async (workspaceId, keys) => {
+      if (!keys.length) return [];
+      const { dialect } = sql();
+      // One condition per project key, its numbers looked up together through (project_id, number).
+      const numbers = new Map<string, number[]>();
+      for (const { key, number } of keys) numbers.set(key, [...(numbers.get(key) ?? []), number]);
+      const rows = (await withoutDescriptions()
+        .where("p.workspace_id", "=", workspaceId)
+        .where((eb) =>
+          eb.or(
+            [...numbers].map(([key, list]) =>
+              eb.and([eb("p.key", "=", key), sqlIn(dialect, "t.number", list, "integer")]),
+            ),
+          ),
+        )
+        .execute()) as TaskRow[];
+      return rows.map(taskFromRow);
+    },
     count: async (projectId) => {
       return taskCount(sql().db, projectId);
     },

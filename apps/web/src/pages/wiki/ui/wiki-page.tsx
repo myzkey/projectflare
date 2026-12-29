@@ -9,7 +9,6 @@ import {
   EmptyState,
   IconButton,
   type MarkdownHeading,
-  MarkdownView,
   Section,
   Text,
   type TreeDropTarget,
@@ -21,6 +20,7 @@ import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { useMemo, useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments } from "@/entities/attachment";
 import { usePermissions } from "@/entities/project";
+import { TaskMarkdown } from "@/entities/task";
 import {
   pageAncestors,
   pageAndDescendants,
@@ -308,8 +308,9 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
         }
       >
         {!detail ? null : body.trim() ? (
-          <MarkdownView
+          <TaskMarkdown
             key={page.id}
+            projectId={projectId}
             markdown={body}
             size="md"
             onHeadings={(found) => setOutline({ pageId: page.id, headings: found })}

@@ -177,6 +177,12 @@ export type Task = {
   task_key?: string | null;
 };
 
+/** A task as a reference to it in a document shows it (GET /api/workspaces/:id/tasks/by-key). */
+export type ReferencedTask = Pick<
+  Task,
+  "id" | "project_id" | "task_key" | "title" | "status" | "status_name" | "status_is_done"
+>;
+
 /** What changed in a project's task list since a cursor (GET /api/projects/:projectId/tasks?changedSince=). */
 export type TaskChanges = { reset: true } | { reset: false; cursor: string; tasks: Task[] };
 

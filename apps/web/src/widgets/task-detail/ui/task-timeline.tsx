@@ -153,7 +153,7 @@ export function TaskTimeline({ task, hideChanges = false }: { task: Task; hideCh
                 {editing === comment.id ? (
                   <EditCommentForm task={task} comment={comment} onDone={() => setEditing(null)} />
                 ) : (
-                  <CommentBody body={comment.body} />
+                  <CommentBody body={comment.body} projectId={task.project_id} />
                 )}
               </ActivityComment>
             );

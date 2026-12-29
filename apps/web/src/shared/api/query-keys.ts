@@ -45,3 +45,13 @@ export const projectQueryKey = <S extends ProjectSegment>(projectId: string | nu
 /** The segment of a project query key (undefined: not a project's key). */
 export const projectSegmentOf = (queryKey: readonly unknown[]) =>
   queryKey[0] === projectsKey[0] ? queryKey[2] : undefined;
+
+/**
+ * Every read of tasks across projects: the lists, the sidebar's figures and the tasks a document's references name.
+ * A task change takes the saved task into them and marks them stale (entities/task/api/task-cache.ts).
+ */
+export const workspaceTasksKey = ["workspace-tasks"] as const;
+
+/** The tasks a document's references (PF-12) name, by their keys in the organization (sorted, each once). */
+export const referencedTasksKey = (workspaceId: string | null, keys: readonly string[]) =>
+  [...workspaceTasksKey, workspaceId, "by-key", keys.join(",")] as const;
