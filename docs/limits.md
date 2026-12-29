@@ -8,7 +8,7 @@ offering (its control plane), outside this repository.
 
 | What                                     | Limit                                                                                                                 | Where                                                                   |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Request body                             | 4 MiB; 33 MiB for attachment uploads; 2 MiB for webhooks                                                              | ProjectFlare (`request-limits.ts`), always                              |
+| Request body                             | 4 MiB; 33 MiB for attachment uploads; 2 MiB for webhooks; restores: 16 MiB a page of rows, 33 MiB a file              | ProjectFlare (`request-limits.ts`), always                              |
 | One attachment                           | 8 MiB for images, 32 MiB for videos; only checked types                                                               | ProjectFlare (`domain/attachment.ts`), always                           |
 | Task text                                | title 500, description 100,000 characters                                                                             | ProjectFlare (`domain/task-input.ts`), always                           |
 | Tasks in a project, task lists           | **task lists** below (409 `limit_reached`, `tasksPerProject`)                                                         | ProjectFlare (`domain/task-input.ts`), always                           |
@@ -311,7 +311,7 @@ out, nothing is limited: existing installations behave as before.
 | `maxStorageBytes`    | the size of all attachments                     | an attachment is uploaded                                                            |
 | `maxAttachmentBytes` | one attachment (below the built-in limits only) | an attachment is uploaded                                                            |
 
-- Each is checked by the use case that writes (core `LimitPolicy`, `application/usecases/limit-policy.ts`, reading
+- Each is checked by the use case that writes (core `limitPolicy`, `application/usecases/limit-policy.ts`, reading
   the settings and counts through the `InstanceSettingsRepository` and `UsagePort` ports in `ports/instance.ts`), so
   every way in (REST, MCP, invitations at sign-in) gets the same check whatever the database. A write is refused
   before it starts when the limit is already used up, and counted again after it: if concurrent writes passed

@@ -26,18 +26,18 @@ EdgeEver から引き継がない点（調査で分かった落とし穴）:
 
 「計画時点の状況」は計画を立てたときのもので、今の実装は「実装」列のとおり。
 
-| #   | 項目                               | 計画時点の状況                                                                 | 段階                    | 依存                     | 実装   |
-| --- | ---------------------------------- | ------------------------------------------------------------------------------ | ----------------------- | ------------------------ | ------ |
-| 9   | セキュリティ                       | 本番で開発ユーザーにフォールバック、旧形式 Webhook は無認証、GitHub 署名は任意 | **フェーズ1**           | なし                     | 済み   |
-| 1   | デプロイ・自動更新                 | `wrangler.toml` 手編集、手順は CLI 前提                                        | **フェーズ2**           | 9（`AUTH_MODE`）         | 済み   |
-| 2   | Remote MCP                         | `mcp-api/schema.ts` に 4 ツールの記述のみ                                      | **フェーズ3**           | 9、監査ログ              | 済み   |
-| 6   | Wiki 競合・データ保護              | 楽観排他なし（後勝ち）、下書き保存なし                                         | フェーズ4               | なし                     | 済み   |
-| 4   | 変更履歴・自動化                   | `audit_logs` はあるが未使用、履歴なし                                          | フェーズ4               | 2（変更元 `mcp`）        | 済み   |
-| 3   | カスタムフィールド・保存済みビュー | なし                                                                           | フェーズ5               | 4（値変更も履歴へ）      | 未着手 |
-| 7   | バックアップ・移行                 | なし                                                                           | フェーズ5               | 3・4（対象テーブル）     | 未着手 |
-| 5   | Connector SDK                      | GitHub・汎用 Webhook・通知が個別実装                                           | フェーズ6               | 4（変更元 `webhook`）、9 | 未着手 |
-| 8   | プラグイン SDK 拡張                | `definePlugin`・ホスト内実行の first-party のみ                                | フェーズ6               | 4（Hook）、9             | 未着手 |
-| —   | DB 抽象化（D1 / PostgreSQL）       | リポジトリが D1 の生 SQL                                                       | フェーズ4.5（追加要望） | 4                        | 済み   |
+| #   | 項目                               | 計画時点の状況                                                                 | 段階                    | 依存                     | 実装                             |
+| --- | ---------------------------------- | ------------------------------------------------------------------------------ | ----------------------- | ------------------------ | -------------------------------- |
+| 9   | セキュリティ                       | 本番で開発ユーザーにフォールバック、旧形式 Webhook は無認証、GitHub 署名は任意 | **フェーズ1**           | なし                     | 済み                             |
+| 1   | デプロイ・自動更新                 | `wrangler.toml` 手編集、手順は CLI 前提                                        | **フェーズ2**           | 9（`AUTH_MODE`）         | 済み                             |
+| 2   | Remote MCP                         | `mcp-api/schema.ts` に 4 ツールの記述のみ                                      | **フェーズ3**           | 9、監査ログ              | 済み                             |
+| 6   | Wiki 競合・データ保護              | 楽観排他なし（後勝ち）、下書き保存なし                                         | フェーズ4               | なし                     | 済み                             |
+| 4   | 変更履歴・自動化                   | `audit_logs` はあるが未使用、履歴なし                                          | フェーズ4               | 2（変更元 `mcp`）        | 済み                             |
+| 3   | カスタムフィールド・保存済みビュー | なし                                                                           | フェーズ5               | 4（値変更も履歴へ）      | 一部（保存済みビューのみ）       |
+| 7   | バックアップ・移行                 | なし                                                                           | フェーズ5               | 3・4（対象テーブル）     | 済み（[backup.md](./backup.md)） |
+| 5   | Connector SDK                      | GitHub・汎用 Webhook・通知が個別実装                                           | フェーズ6               | 4（変更元 `webhook`）、9 | 未着手                           |
+| 8   | プラグイン SDK 拡張                | `definePlugin`・ホスト内実行の first-party のみ                                | フェーズ6               | 4（Hook）、9             | 未着手                           |
+| —   | DB 抽象化（D1 / PostgreSQL）       | リポジトリが D1 の生 SQL                                                       | フェーズ4.5（追加要望） | 4                        | 済み                             |
 
 追加要望（2026-12-22）: D1 以外に PostgreSQL も使えるようにする。Kysely で 1 つのクエリ実装を両 DB で動かし、Workers + Hyperdrive で接続する（Cloudflare Native は維持）。詳細は [database.md](./database.md)。
 
@@ -70,7 +70,7 @@ EdgeEver から引き継がない点（調査で分かった落とし穴）:
 
 ### 設計
 
-- `wrangler.toml` は**コミットされたテンプレート**のまま変えない。`scripts/cloudflare/deploy.mjs` がテンプレートと環境変数から `.wrangler/generated.toml` を生成し（gitignore 対象）、以後の wrangler はすべて `--config` でこれを読む。EdgeEver の「`wrangler` パッケージを差し替える」方式は脆いので採らず、Workers Builds の**デプロイコマンドに `pnpm deploy:cloudflare` を指定する**手順を文書化する。
+- `wrangler.toml` は**コミットされたテンプレート**のまま変えない。`scripts/cloudflare/deploy.ts` がテンプレートと環境変数から `.wrangler/generated.toml` を生成し（gitignore 対象）、以後の wrangler はすべて `--config` でこれを読む。EdgeEver の「`wrangler` パッケージを差し替える」方式は脆いので採らず、Workers Builds の**デプロイコマンドに `pnpm deploy:cloudflare` を指定する**手順を文書化する。
 - リソースの検出と作成（冪等）
   - D1: `wrangler d1 list --json` で名前一致を探して `uuid` を使う。無ければ `d1 create`。プレースホルダー ID のままなら名前で解決する。
   - R2: `r2 bucket list` で確認し、無ければ作成する（`already exists` も成功扱い）。
@@ -79,7 +79,7 @@ EdgeEver から引き継がない点（調査で分かった落とし穴）:
 - 実行順序: `ensure resources → generate config → d1 migrations apply --remote → wrangler deploy → verify`。マイグレーションはデプロイより先に実行するため、**追加型・後方互換**に限る（この計画のマイグレーションはすべて追加のみ）。
 - バージョン情報: 生成時に `APP_VERSION`（`git describe` か package.json の version とコミット）と `BUILD_ID`、`UPDATE_CHANNEL` を `[vars]` に入れる。`[version_metadata]` バインディングも追加。
 - `/api/health` を拡張する: `{ ok, service, version, build, channel, deployedAt, migration: { latest }, bindings: { db, files, queue }, authMode }`。D1 が使えない場合は `503`。
-- `scripts/cloudflare/verify.mjs`: デプロイ URL の `/api/health` を最大 5 回（指数バックオフ）呼ぶ。`ok`、**`build` が今回の値と一致すること**、`migration.latest` がリポジトリの最新マイグレーションと一致することを確認する（EdgeEver は `ok` しか見ていない）。失敗したら非ゼロで終了し、Workers Build を失敗扱いにする。
+- `scripts/cloudflare/verify.ts`: デプロイ URL の `/api/health` を最大 5 回（指数バックオフ）呼ぶ。`ok`、**`build` が今回の値と一致すること**、`migration.latest` がリポジトリの最新マイグレーションと一致することを確認する（EdgeEver は `ok` しか見ていない）。失敗したら非ゼロで終了し、Workers Build を失敗扱いにする。
 - 失敗時の方針: 自動ロールバックはしない（マイグレーションが先に走るため、コードだけ戻すと不整合になりうる）。失敗を検出したら、ビルドの失敗と GitHub Issue で知らせる。`docs/operations.md` に `wrangler rollback` と前方修正の手順を書く。
 - フォークの自動更新 `.github/workflows/sync-upstream.yml`
   - 毎日の cron と手動実行。チャンネルは `stable`（上流の最新 Release タグ）と `edge`（上流 `main`）。リポジトリ変数 `PROJECTFLARE_UPDATE_CHANNEL` で選ぶ。
@@ -104,7 +104,7 @@ EdgeEver から引き継がない点（調査で分かった落とし穴）:
 - `api_tokens` テーブル（0006）: `id, workspace_id, user_id（発行者=実行主体）, name, token_hash UNIQUE, token_prefix, scopes_json, project_ids_json（NULL=ワークスペース全体）, access_level（read|write）, expires_at, revoked_at, last_used_at, created_at`。平文は保存しない。
 - 権限の考え方: トークンは**発行者の権限を超えない**。実効権限は「発行者の現在のロール」と「トークンのスコープ・プロジェクト制限・read/write」の両方を満たす範囲。発行者がメンバーから外れたらトークンも使えなくなる。
   - `RequestAccess` に `tokenRestriction` を足し、`requireProject` で次を検査する: プロジェクト制限外は 404、read トークンで viewer より上の操作は 403。REST と MCP がこの 1 か所を共有する。
-- ツール実行: `core/src/mcp-api/tools.ts` にツール定義（名前、説明、入力スキーマ、必要スコープ、必要ロール）。`cloudflare/presentation/mcp/` の executor は入力を検証し、REST と同じ use case を呼ぶ。HTTP ハンドラーにある処理（タスク作成後のプラグイン Hook や通知など）は `application/` 側の関数に移し、REST と MCP で共有する。
+- ツール実行: `core/src/mcp-api/schema.ts` にツール定義（プロトコルは `protocol.ts`）（名前、説明、入力スキーマ、必要スコープ、必要ロール）。`cloudflare/presentation/mcp/` の executor は入力を検証し、REST と同じ use case を呼ぶ。HTTP ハンドラーにある処理（タスク作成後のプラグイン Hook や通知など）は `application/` 側の関数に移し、REST と MCP で共有する。
 - 公開ツール: `projects.list/get`、`tasks.search/get/create/update/set_status/assign/set_due`、`comments.list/create`、`wiki.search/get/create/update`、`dependencies.list`、`notifications.send`。
 - 監査ログ: 既存の `audit_logs` に列を足す（`actor_type user|token|system|automation`、`token_id`、`source ui|api|mcp|webhook|automation`、`operation_id`、`tool_name`、`project_id`）。MCP では書き込みは成功・失敗の両方を記録し、読み取りはツール名だけを記録する。
 - トークン管理 API: `GET/POST /api/workspaces/:id/api-tokens`、`DELETE /api/api-tokens/:id`（論理失効）。発行は本人のみ（トークンからは発行できない）。UI は設定画面にトークン一覧・発行・失効を置く。

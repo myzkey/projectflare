@@ -5,16 +5,7 @@ import {
   matchApiRoute,
   type RequestAccess,
 } from "../packages/cloudflare/src/presentation/http/access-control";
-import { attachmentRoutes } from "../packages/cloudflare/src/presentation/http/attachment-routes";
-import { historyRoutes } from "../packages/cloudflare/src/presentation/http/history-routes";
-import { inboxRoutes } from "../packages/cloudflare/src/presentation/http/inbox-routes";
-import { integrationRoutes } from "../packages/cloudflare/src/presentation/http/integration-routes";
-import { memberRoutes } from "../packages/cloudflare/src/presentation/http/member-routes";
-import { projectRoutes } from "../packages/cloudflare/src/presentation/http/project-routes";
-import { taskRoutes } from "../packages/cloudflare/src/presentation/http/task-routes";
-import { tokenRoutes } from "../packages/cloudflare/src/presentation/http/token-routes";
 import { apiHandlers } from "../packages/cloudflare/src/presentation/http/worker";
-import { wikiRoutes } from "../packages/cloudflare/src/presentation/http/wiki-routes";
 import type { ProjectRole, WorkspaceRole } from "../packages/core/src/domain/access";
 import { hasProjectRole, isWorkspaceAdmin } from "../packages/core/src/domain/access";
 import { ApplicationError } from "../packages/core/src/domain/errors";
@@ -110,20 +101,23 @@ describe("API authorization", () => {
   });
 
   it("gives every route in the table exactly one handler", () => {
-    const modules = [
-      projectRoutes,
-      taskRoutes,
-      wikiRoutes,
-      attachmentRoutes,
-      integrationRoutes,
-      memberRoutes,
-      tokenRoutes,
-      historyRoutes,
-      inboxRoutes,
-    ];
-    const fromModules = modules.flatMap((handlers) => Object.keys(handlers));
+    // Every handler map of every *-routes.ts module, so a module added later is covered without editing this test.
+    const routeModules = import.meta.glob<Record<string, unknown>>(
+      "../packages/cloudflare/src/presentation/http/*-routes.ts",
+      { eager: true },
+    );
+    const handlerMaps = Object.values(routeModules).flatMap((exports) =>
+      Object.values(exports).filter(
+        (value): value is Record<string, unknown> =>
+          typeof value === "object" && value !== null && !Array.isArray(value),
+      ),
+    );
+    expect(handlerMaps.length).toBeGreaterThanOrEqual(15);
+    const fromModules = handlerMaps.flatMap((handlers) => Object.keys(handlers));
     // No route is handled twice (a later module would silently replace the earlier handler).
     expect(new Set(fromModules).size).toBe(fromModules.length);
+    // And every module's routes are merged into apiHandlers, which has a handler for each route and no other.
+    expect([...fromModules].sort()).toEqual(Object.keys(apiHandlers).sort());
     expect(Object.keys(apiHandlers).sort()).toEqual([...apiRoutes].sort());
   });
 

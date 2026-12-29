@@ -45,8 +45,8 @@ packages/cloudflare/src/infrastructure/
    `migrations-postgres/`, binds `HYPERDRIVE` instead of `DB`, deploys, and checks `/api/health`
    (`"database": "postgres"`).
 
-Moving existing data from D1 to PostgreSQL is done with the export and import of the backup feature (planned), not
-by copying tables.
+Moving existing data from D1 to PostgreSQL is done with a backup and its restore ([backup.md](./backup.md): a D1
+instance's backup restores into PostgreSQL), not by copying tables.
 
 ## Identity And Integrity
 

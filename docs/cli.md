@@ -586,9 +586,9 @@ Later commands (#224) follow `project list` (`presentation/project-commands.ts`)
 
 | What                                                                                                             | Where                                                         | Runs                         |
 | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------- |
-| Conventions, profiles, the HTTP client, the built bin                                                            | `test/cli-{conventions,profiles,http-client,package}.test.ts` | `cli` job of static-analysis |
-| The commands against the Worker (D1, PostgreSQL), read-only, expired, revoked and viewer tokens                  | `test/cli-commands.test.ts`                                   | `cli` job                    |
-| Pack, install the tarball offline into a fresh prefix, run, uninstall                                            | `pnpm test:cli:pack` (`scripts/cli/pack-smoke.ts`)            | `cli` job                    |
+| Conventions, profiles, the HTTP client, the built bin                                                            | `test/cli-{conventions,profiles,http-client,package}.test.ts` | `check` job (`pnpm test`)    |
+| The commands against the Worker (D1, PostgreSQL), read-only, expired, revoked and viewer tokens                  | `test/cli-commands.test.ts`                                   | `check` and `postgres` jobs  |
+| Pack, install the tarball offline into a fresh prefix, run, uninstall                                            | `pnpm test:cli:pack` (`scripts/cli/pack-smoke.ts`)            | `cli` job of static-analysis |
 | The built CLI against `wrangler dev` (login, status --check, project list, a scoped and a revoked token, logout) | `pnpm test:e2e:cli` (`scripts/e2e/cli.ts`)                    | `playwright` job of e2e      |
 
 `pnpm test:e2e:cli` starts its own Worker on port 8841 (`CLI_E2E_PORT`) with a fresh database in `.wrangler/e2e-8841`
