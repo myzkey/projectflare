@@ -18,6 +18,7 @@ import { type ApiRoute, createRequestAccess, decodePathPart, matchApiRoute } fro
 import type { RouteHandler } from "./api-route";
 import { announcementRoutes } from "./announcement-routes";
 import { attachmentRoutes } from "./attachment-routes";
+import { customEmojiRoutes } from "./custom-emoji-routes";
 import { backupRoute, isBackupPath } from "./backup-routes";
 import { cliRestPath, handleCliRequest } from "./cli-routes";
 import { diagnostics } from "./diagnostics";
@@ -228,6 +229,7 @@ export const apiHandlers = {
   ...taskRoutes,
   ...wikiRoutes,
   ...attachmentRoutes,
+  ...customEmojiRoutes,
   ...integrationRoutes,
   ...memberRoutes,
   ...tokenRoutes,

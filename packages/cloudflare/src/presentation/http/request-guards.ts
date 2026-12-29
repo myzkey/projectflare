@@ -21,7 +21,8 @@ export function requireContentType(request: Request, path: string) {
   // In Workers an empty body is not null, so its length tells (withLimitedBody drops an empty one without a length).
   if (!changes(request.method) || !request.body || request.headers.get("content-length") === "0") return;
   const type = request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
-  const expected = path.endsWith("/attachments") ? "multipart/form-data" : "application/json";
+  const upload = path.endsWith("/attachments") || /^\/api\/workspaces\/[^/]+\/custom-emojis$/.test(path);
+  const expected = upload ? "multipart/form-data" : "application/json";
   if (type !== expected) throw new ApplicationError("unsupported_media_type", 415, { expected });
 }
 

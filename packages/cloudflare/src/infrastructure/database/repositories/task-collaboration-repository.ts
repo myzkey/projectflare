@@ -7,6 +7,7 @@ import { sql as sqlQuery } from "kysely";
 import { codeUnitOrder, database, sqlIn, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
+import { createD1CustomEmojiRepository } from "./custom-emoji-repository";
 import {
   taskCommentFromRow,
   taskCommentToRow,
@@ -19,6 +20,7 @@ export function createTaskCollaborationUseCasePorts(env: Env): TaskCollaboration
     ids: { create: () => crypto.randomUUID() },
     clock: systemClock,
     collaboration: createD1TaskCollaborationRepository(env),
+    customEmojis: createD1CustomEmojiRepository(env),
   };
 }
 
@@ -187,6 +189,7 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
           comment_id: reaction.commentId,
           user_id: reaction.userId,
           content: reaction.content,
+          custom_emoji_id: reaction.customEmojiId,
           created_at: sqlTimestamp(reaction.createdAt),
         })
         .onConflict((oc) => oc.columns(["comment_id", "user_id", "content"]).doNothing())
@@ -206,6 +209,15 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
         .set({ body, updated_at: updatedAt })
         .where("id", "=", commentId)
         .execute();
+    },
+    findTaskWorkspaceId: async (taskId) => {
+      const row = await sql()
+        .db.selectFrom("tasks as t")
+        .innerJoin("projects as p", "p.id", "t.project_id")
+        .select("p.workspace_id")
+        .where("t.id", "=", taskId)
+        .executeTakeFirst();
+      return row?.workspace_id ?? null;
     },
     findTaskNotificationTarget: async (taskId) => {
       const row = await sql()

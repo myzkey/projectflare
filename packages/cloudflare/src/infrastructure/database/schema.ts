@@ -124,6 +124,17 @@ export type AutomationRunsTable = {
   actions_json: string | null;
 };
 
+export type CustomEmojisTable = {
+  id: string;
+  workspace_id: string;
+  name: string;
+  object_key: string;
+  content_type: string;
+  byte_size: number;
+  created_by_user_id: string | null;
+  created_at: Generated<string>;
+};
+
 export type GithubIntegrationsTable = {
   id: string;
   workspace_id: string;
@@ -379,6 +390,7 @@ export type TaskCommentReactionsTable = {
   user_id: string;
   content: string;
   created_at: Generated<string>;
+  custom_emoji_id: string | null;
 };
 
 export type TaskCommentsTable = {
@@ -635,6 +647,7 @@ export type Database = {
   automation_overdue_checks: AutomationOverdueChecksTable;
   automation_rules: AutomationRulesTable;
   automation_runs: AutomationRunsTable;
+  custom_emojis: CustomEmojisTable;
   github_integrations: GithubIntegrationsTable;
   github_issue_links: GithubIssueLinksTable;
   github_repositories: GithubRepositoriesTable;
@@ -760,6 +773,16 @@ export const tableColumns = {
     "lease_expires_at",
     "message_json",
     "actions_json",
+  ],
+  custom_emojis: [
+    "id",
+    "workspace_id",
+    "name",
+    "object_key",
+    "content_type",
+    "byte_size",
+    "created_by_user_id",
+    "created_at",
   ],
   github_integrations: [
     "id",
@@ -905,7 +928,7 @@ export const tableColumns = {
     "finished_at",
   ],
   task_categories: ["id", "project_id", "name", "color", "created_at", "updated_at", "name_key"],
-  task_comment_reactions: ["comment_id", "user_id", "content", "created_at"],
+  task_comment_reactions: ["comment_id", "user_id", "content", "created_at", "custom_emoji_id"],
   task_comments: ["id", "task_id", "author_user_id", "body", "created_at", "updated_at", "external_id"],
   task_dependencies: ["task_id", "depends_on_task_id", "created_at"],
   task_events: [
@@ -1070,6 +1093,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0048_task_comment_reactions.sql",
-  postgres: "0040_task_comment_reactions.sql",
+  sqlite: "0049_custom_emojis.sql",
+  postgres: "0041_custom_emojis.sql",
 } as const;

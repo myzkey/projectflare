@@ -21,6 +21,7 @@ import { findLearnedAccessConfig as findSqlLearnedAccessConfig } from "./databas
 import { createAnnouncementPorts as createSqlAnnouncementPorts } from "./database/repositories/announcement-repository";
 import { createApiTokenUseCasePorts as createSqlApiTokenUseCasePorts } from "./database/repositories/api-token-repository";
 import { createAttachmentUseCasePorts as createSqlAttachmentUseCasePorts } from "./database/repositories/attachment-repository";
+import { createCustomEmojiUseCasePorts as createSqlCustomEmojiUseCasePorts } from "./database/repositories/custom-emoji-repository";
 import {
   createAuditLogReaderRepository as createSqlAuditLogReaderRepository,
   createAuditScopesRepository as createSqlAuditScopesRepository,
@@ -178,6 +179,7 @@ export const createSavedViewUseCasePorts = createSqlSavedViewUseCasePorts;
 export const createRecurrenceUseCasePorts = createSqlRecurrenceUseCasePorts;
 export const createD1ProjectExportRepository = createSqlProjectExportRepository;
 export const createAttachmentUseCasePorts = createSqlAttachmentUseCasePorts;
+export const createCustomEmojiUseCasePorts = createSqlCustomEmojiUseCasePorts;
 
 // ---- Wiki --------------------------------------------------------------------------------------
 

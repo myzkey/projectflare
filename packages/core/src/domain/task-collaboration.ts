@@ -1,3 +1,4 @@
+import { customEmojiIdOf } from "./custom-emoji";
 import { invalid, parseText, type Text } from "./values";
 
 /**
@@ -41,7 +42,10 @@ export const quickReactionEmoji: Record<QuickReaction, string> = {
   eyes: "👀",
 };
 
-/** A reaction as stored and sent back: a quick reaction's name, or one emoji (`👋`, `👍🏽`, `🇯🇵`). */
+/**
+ * A reaction as stored and sent back: a quick reaction's name, one emoji (`👋`, `👍🏽`, `🇯🇵`), or an organization's
+ * emoji (`custom:<id>`, see domain/custom-emoji.ts).
+ */
 export type CommentReaction = string;
 
 /** One reaction on a comment: how many people gave it, and who, in the order they reacted. */
@@ -58,14 +62,16 @@ const singleEmoji = new RegExp("^\\p{RGI_Emoji}$", "v");
 const variationSelector = /\uFE0F/g;
 
 /**
- * A reaction as sent: a quick reaction by name or by its emoji (stored by name, so 👍 and `+1` are one), or any
- * other single emoji, a text-style one taking its emoji form (❤ as ❤️). Anything else, text included, is
- * `invalid_reaction`.
+ * A reaction as sent: a quick reaction by name or by its emoji (stored by name, so 👍 and `+1` are one), any other
+ * single emoji, a text-style one taking its emoji form (❤ as ❤️), or an organization's emoji (`custom:<id>`).
+ * Anything else, text included, is `invalid_reaction`.
  */
 export function parseCommentReaction(value: unknown, field = "content"): CommentReaction {
   if (typeof value !== "string" || value.length > 64) invalid("invalid_reaction", field);
   const quick = commentReactions.find((name) => name === value);
   if (quick) return quick;
+  // An organization's emoji by its id; the use case checks that it is one of the comment's organization.
+  if (customEmojiIdOf(value)) return value;
   const emoji = singleEmoji.test(value) ? value : singleEmoji.test(`${value}\uFE0F`) ? `${value}\uFE0F` : null;
   if (!emoji) invalid("invalid_reaction", field);
   const bare = emoji.replace(variationSelector, "");

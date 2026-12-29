@@ -90,13 +90,17 @@ export function createUsageRepository(env: Env): UsagePort {
           .executeTakeFirst(),
       );
     },
+    // The files in the bucket: attachments and the organizations' emoji.
     storageBytes: async () => {
-      return number(
-        await db()
-          .selectFrom("attachments")
-          .select((eb) => eb.fn.coalesce(eb.fn.sum<number>("byte_size"), eb.lit(0)).as("n"))
-          .executeTakeFirst(),
+      const [attachments, emojis] = await Promise.all(
+        (["attachments", "custom_emojis"] as const).map((table) =>
+          db()
+            .selectFrom(table)
+            .select((eb) => eb.fn.coalesce(eb.fn.sum<number>("byte_size"), eb.lit(0)).as("n"))
+            .executeTakeFirst(),
+        ),
       );
+      return number(attachments) + number(emojis);
     },
     countOwnedWorkspaces: async (userId) => {
       return number(

@@ -79,7 +79,7 @@ export function createD1AttachmentRepository(env: Env): AttachmentRepository {
   };
 }
 
-function createR2AttachmentStorage(env: Env): AttachmentStorage {
+export function createR2AttachmentStorage(env: Env): AttachmentStorage {
   return {
     put: async (key, object) => {
       if (!env.FILES) {
