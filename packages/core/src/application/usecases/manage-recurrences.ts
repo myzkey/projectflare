@@ -11,6 +11,7 @@ import {
   occurrenceInstant,
   type Recurrence,
   type RecurrenceRun,
+  recurrenceDueOffsetMaxDays,
   templateDeletedPauseReason,
 } from "../../domain/recurrence";
 import { isOpenTaskIn, taskTagLimits } from "../../domain/task";
@@ -328,7 +329,7 @@ async function checkFields(
   let dueOffsetDays = current?.dueOffsetDays ?? 0;
   if (input.dueOffsetDays !== undefined) {
     const value = input.dueOffsetDays;
-    if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > 365) {
+    if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > recurrenceDueOffsetMaxDays) {
       throw new ApplicationError("recurrence_due_offset_invalid", 400);
     }
     dueOffsetDays = value as number;

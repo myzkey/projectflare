@@ -2,6 +2,7 @@ import type { Task, TaskStatusDefinition } from "../domain/task";
 import type { TaskChangeCursor, TaskChangeState } from "../domain/task-changes";
 import type { TaskEvent } from "../domain/task-history";
 import type { TaskSearch } from "../domain/task-query";
+import type { TaskTreeNode } from "../domain/task-tree";
 import type { CalendarDate, Name, Position } from "../domain/values";
 import type { Clock } from "./clock";
 
@@ -161,9 +162,6 @@ export type TaskRepository = {
   createStatus(status: TaskStatusDefinition, maxStatuses: number): Promise<boolean>;
   updateStatus(projectId: string, statusId: string, patch: TaskStatusUpdatePatch): Promise<void>;
 };
-
-/** A task's place in its project's tree. */
-export type TaskTreeNode = Pick<Task, "id" | "projectId" | "parentTaskId">;
 
 /** One task's change in a write of several: the fields that change, their events, and the version it was read at. */
 export type TaskBatchWrite = {

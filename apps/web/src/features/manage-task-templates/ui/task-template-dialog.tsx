@@ -1,3 +1,4 @@
+import { taskTemplateLimits } from "@projectflare/core/domain/task-template";
 import { taskTagLimits } from "@projectflare/core/domain/task";
 import { Button, Dialog, Field, FieldRow, Form, Inline, Input, MarkdownEditor, Select } from "@projectflare/ui";
 import { priorities, taskNs, useCategories, useTaskTemplateMutations } from "@/entities/task";
@@ -21,7 +22,7 @@ export function templateErrorMessage(failure: unknown): `errors.${(typeof errorK
 }
 
 /** The tags field ("a, b"): room for a template's 20 full-length tags with their separators. */
-const tagsInputMaxLength = 20 * (taskTagLimits.length + 2);
+const tagsInputMaxLength = taskTemplateLimits.tags * (taskTagLimits.length + 2);
 
 /**
  * A template's fields in a dialog: a new one (`initial` from a task, for "Save as template"), or `template` to change.
@@ -88,11 +89,11 @@ export function TaskTemplateDialog(props: {
             defaultValue={start.name ?? ""}
             placeholder={t("namePlaceholder")}
             required={true}
-            maxLength={60}
+            maxLength={taskTemplateLimits.name}
           />
         </Field>
         <Field label={t("taskTitle")}>
-          <Input name="title" defaultValue={start.title ?? ""} maxLength={200} />
+          <Input name="title" defaultValue={start.title ?? ""} maxLength={taskTemplateLimits.title} />
         </Field>
         <Field label={t("descriptionField")}>
           <MarkdownEditor

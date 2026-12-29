@@ -41,8 +41,11 @@ export type ApiTokenInput = {
   expiresInDays?: unknown;
 };
 
+/** The longest token name kept: a longer one is cut to it. */
+export const apiTokenNameMaxLength = 80;
+
 export function normalizeApiTokenInput(input: ApiTokenInput, now: Date) {
-  const name = typeof input.name === "string" ? input.name.trim().slice(0, 80) : "";
+  const name = typeof input.name === "string" ? input.name.trim().slice(0, apiTokenNameMaxLength) : "";
   if (!name) throw new ApplicationError("token_name_required", 400);
   const accessLevel = input.accessLevel ?? "read";
   if (!tokenAccessLevels.includes(accessLevel as TokenAccessLevel)) {

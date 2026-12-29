@@ -1,3 +1,4 @@
+import { taskTemplateLimits } from "@projectflare/core/domain/task-template";
 import {
   ActionMenu,
   AddLineButton,
@@ -457,7 +458,7 @@ function TaskMenu(props: { task: Task; canEdit: boolean; onEdit(): void; onOpenP
           onClose={() => setSavingTemplate(false)}
           heading={templateT("fromTaskTitle")}
           initial={{
-            name: task.title.slice(0, 60),
+            name: task.title.slice(0, taskTemplateLimits.name),
             title: task.title,
             description: task.description ?? "",
             priority: task.priority,

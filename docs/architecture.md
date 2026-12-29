@@ -656,13 +656,16 @@ shows it.
   taken by the overdue scan (they were left out of both before).
 - The web app follows it too. A project's task classifier (`entities/task/model/task-filters.ts`: the "open",
   "overdue" and "due soon" filters, the due-date colours, the overview's member load and its overdue list, the board,
-  list and Gantt) calls core's `isOpenTaskIn` with the project's statuses. Lists of tasks from several projects
+  list and Gantt) calls core's `isOpenTask` with the flags of the task's status in the project's statuses. Lists of tasks from several projects
   (`entities/task/model/open-task.ts`, `isOpenTask`) read the status flags joined onto each task (`status_is_done`,
   `status_is_archived`, both null when the status was deleted) and call core's `isOpenTask` (the API's 0/1 flags
   given to core as booleans by `statusFlagsOf`): "my tasks" by due date
   (an archived task is in the "done" group, never overdue), the week's open tasks, the order by project, and the
   roadmap (a project's work left, "late", "at risk", its alert and its tasks' overdue flag). A roadmap project is
-  "done" when it has a done task and no open one. Done counts and progress (done tasks out of all) still count done
+  "done" when it has a done task and no open one. "Overdue" is core's `isOverdue` in both (an open task due on a
+  calendar day before the person's own today, compared as YYYY-MM-DD), the scan included; "due soon" counts calendar
+  days (`entities/task/model/calendar-day.ts`), so a daylight-saving change cannot drop the fourth day ahead.
+  Done counts and progress (done tasks out of all) still count done
   tasks only; the roadmap shows a project's archived tasks beside its progress ("50% · 1 archived"), so that a
   finished project below 100% reads as such. Demo mode (no database) counts the sample tasks' open ones the same way, and its sample tasks carry
   their status's `status_is_done` / `status_is_archived` like stored ones.

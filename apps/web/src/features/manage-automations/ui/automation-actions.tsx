@@ -1,3 +1,4 @@
+import { automationTextLimits } from "@projectflare/core/domain/automation";
 import { Card, IconButton, Inline, Input, Select, Stack, Text } from "@projectflare/ui";
 import { X } from "lucide-react";
 import { AssigneeOptions } from "@/entities/member";
@@ -96,7 +97,7 @@ export function ActionRow(props: {
           <Input
             aria-label={t("notifyTitle")}
             placeholder={t("notifyTitle")}
-            maxLength={200}
+            maxLength={automationTextLimits.notifyTitle}
             value={action.title}
             onChange={(event) => props.onChange({ ...action, title: event.currentTarget.value })}
           />
@@ -108,7 +109,7 @@ export function ActionRow(props: {
           <Input
             aria-label={t("notifyBody")}
             placeholder={t("notifyBody")}
-            maxLength={1000}
+            maxLength={automationTextLimits.notifyBody}
             value={action.body}
             onChange={(event) => props.onChange({ ...action, body: event.currentTarget.value })}
           />

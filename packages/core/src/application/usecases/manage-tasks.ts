@@ -1,15 +1,6 @@
 import { ApplicationError } from "../../domain/errors";
 import { checkTaskValues, maxTasksPerProject, taskLimitReached } from "../../domain/task-input";
-import {
-  maxPosition,
-  type Name,
-  parseBoolean,
-  parseDateRange,
-  parseName,
-  parsePosition,
-  type Position,
-  storedValue,
-} from "../../domain/values";
+import { maxPosition, type Name, parseDateRange, parsePosition, type Position, storedValue } from "../../domain/values";
 import { parseTaskKey } from "../../domain/project";
 import {
   changesCanFollow,
@@ -37,27 +28,31 @@ import {
   taskEventsFor,
 } from "../../domain/task-history";
 import {
+  checkTaskStatusName,
   createTask,
   defaultTaskStatuses,
+  maxTaskStatusesPerProject,
   normalizePriority,
   normalizeTags,
+  parseTaskStatusFlag,
+  parseTaskStatusName,
+  progressAfterStatusChange,
   type Task,
   type TaskStatus,
   type TaskStatusDefinition,
+  taskStatusLimitReached,
 } from "../../domain/task";
+import { ancestorIdsOf, type TaskTreeNode, validateTaskParent } from "../../domain/task-tree";
 import type {
   BulkTaskRepository,
   ProjectTaskFigures,
   TaskCreateInput,
-  TaskTreeNode,
   TaskUpdateInput,
   TaskUpdatePatch,
   TaskUseCasePorts,
 } from "../../ports/tasks";
 import type { TaskCollaborationRepository } from "../../ports/task-collaboration";
 import type { Actor } from "./access-policy";
-
-const MAX_TASK_DEPTH = 3;
 
 /**
  * The project's tasks in the board's order, at most `maxTasksPerProject`, without their descriptions (null, not even
@@ -143,22 +138,6 @@ export async function getTaskRelativesUseCase(taskId: string, ports: TaskRelativ
     waitsFor: pick(waitsForIds),
     blocks: pick(blocksIds),
   };
-}
-
-/**
- * The ids of the tasks a task is inside, outermost first, from its part of the tree: at most `MAX_TASK_DEPTH` of
- * them, stopping at a task met before (a loop in the stored tree) or one the part does not hold.
- */
-function ancestorIdsOf(task: Pick<Task, "id" | "parentTaskId">, tree: readonly TaskTreeNode[]): string[] {
-  const parents = new Map(tree.map((node) => [node.id, node.parentTaskId]));
-  const chain: string[] = [];
-  const seen = new Set([task.id]);
-  for (let id = task.parentTaskId; id && !seen.has(id) && chain.length < MAX_TASK_DEPTH; id = parents.get(id) ?? null) {
-    if (!parents.has(id)) break;
-    seen.add(id);
-    chain.unshift(id);
-  }
-  return chain;
 }
 
 /**
@@ -266,33 +245,6 @@ export async function listTaskStatusesUseCase(
   return statuses.length ? statuses : startingStatuses(projectId, ports.clock.now());
 }
 
-/**
- * A project's statuses have names of their own (the database keeps them unique): another status by the same name,
- * whatever its case, is refused with an error the screen can explain, rather than failing as it is written.
- */
-function checkStatusName(statuses: TaskStatusDefinition[], name: string, statusId: string | null) {
-  const taken = statuses.some(
-    (status) => status.id !== statusId && status.name.trim().toLowerCase() === name.trim().toLowerCase(),
-  );
-  if (taken) throw new ApplicationError("task_status_name_taken", 409);
-}
-
-/** The most statuses a project has (its board's columns). */
-export const maxTaskStatusesPerProject = 50;
-
-const taskStatusLimitReached = () =>
-  new ApplicationError("task_status_limit_reached", 409, {
-    limit: "taskStatusesPerProject",
-    max: maxTaskStatusesPerProject,
-  });
-/** The longest status name, in characters. */
-export const taskStatusNameMaxLength = 60;
-
-const statusName = (value: unknown) => parseName(value, { field: "name", max: taskStatusNameMaxLength });
-/** A flag sent as true or false; left out (or null) keeps `fallback`. */
-const statusFlag = (value: unknown, field: string, fallback: boolean): boolean =>
-  value === undefined || value === null ? fallback : parseBoolean(value, { field });
-
 export async function createTaskStatusUseCase(
   input: {
     projectId: string;
@@ -306,9 +258,9 @@ export async function createTaskStatusUseCase(
   const name =
     input.name === undefined || input.name === null || (typeof input.name === "string" && !input.name.trim())
       ? ("New status" as Name)
-      : statusName(input.name);
-  const isDone = statusFlag(input.isDone, "isDone", false);
-  const isArchived = statusFlag(input.isArchived, "isArchived", false);
+      : parseTaskStatusName(input.name);
+  const isDone = parseTaskStatusFlag(input.isDone, "isDone", false);
+  const isArchived = parseTaskStatusFlag(input.isArchived, "isArchived", false);
   const statuses = await listTaskStatusesUseCase(input.projectId, ports);
   if (statuses.length >= maxTaskStatusesPerProject) throw taskStatusLimitReached();
   const now = ports.clock.now();
@@ -324,7 +276,7 @@ export async function createTaskStatusUseCase(
     updatedAt: now,
   };
 
-  checkStatusName(statuses, status.name, null);
+  checkTaskStatusName(statuses, status.name, null);
   // Statuses made at once can fill the project since it was counted above: the write counts again, atomically.
   if (!(await ports.tasks.createStatus(status, maxTaskStatusesPerProject))) throw taskStatusLimitReached();
   return status;
@@ -346,7 +298,7 @@ export async function updateTaskStatusUseCase(
   const sentName =
     input.name === undefined || input.name === null || (typeof input.name === "string" && !input.name.trim())
       ? null
-      : statusName(input.name);
+      : parseTaskStatusName(input.name);
   const sentPosition =
     input.position === undefined || input.position === null
       ? null
@@ -355,14 +307,14 @@ export async function updateTaskStatusUseCase(
   const existing = statuses.find((status) => status.id === input.statusId);
   if (!existing) throw new ApplicationError("task_status_not_found", 404);
   const name = sentName ?? storedValue<Name>(existing.name);
-  checkStatusName(statuses, name, existing.id);
+  checkTaskStatusName(statuses, name, existing.id);
 
   await ports.tasks.updateStatus(input.projectId, input.statusId, {
     name,
     color: normalizeColor(input.color ?? existing.color),
     position: sentPosition ?? storedValue<Position>(Math.max(1, Math.round(existing.position))),
-    isDone: statusFlag(input.isDone, "isDone", existing.isDone),
-    isArchived: statusFlag(input.isArchived, "isArchived", existing.isArchived),
+    isDone: parseTaskStatusFlag(input.isDone, "isDone", existing.isDone),
+    isArchived: parseTaskStatusFlag(input.isArchived, "isArchived", existing.isArchived),
     updatedAt: ports.clock.now(),
   });
 
@@ -621,12 +573,8 @@ async function planTaskUpdate(
 
   // An update without a status keeps the task's status (normalizeStatus would pick the first status).
   const status = input.status ? (normalizeStatus(input.status, statuses) ?? existing.status) : existing.status;
-  // Moving a task into a done status completes it (progress 100), and moving it out of one reopens it (progress
-  // back to 0 if it was 100), unless the update sets the progress itself.
   const isDoneStatus = (id: string) => Boolean(statuses.find((candidate) => candidate.id === id)?.isDone);
-  const becameDone = status !== existing.status && isDoneStatus(status);
-  const reopened = status !== existing.status && isDoneStatus(existing.status) && !isDoneStatus(status);
-  const progress = input.progress ?? (becameDone ? 100 : reopened && existing.progress === 100 ? 0 : existing.progress);
+  const progress = input.progress ?? progressAfterStatusChange(existing, status, statuses) ?? existing.progress;
 
   const next: TaskUpdatePatch = {
     title: input.title?.trim() || existing.title,
@@ -805,104 +753,4 @@ async function ownedTaxonomyId(
     throw new ApplicationError(`task_${kind}_not_found`, 404);
   }
   return id;
-}
-
-function validateTaskParent(input: {
-  taskId: string | null;
-  projectId: string;
-  parentTaskId: string | null;
-  projectTasks: TaskTreeNode[];
-}) {
-  if (!input.parentTaskId) {
-    ensureDescendantsFitDepth(input.taskId, null, input.projectTasks);
-    return;
-  }
-
-  if (input.taskId === input.parentTaskId) throw new ApplicationError("task_cannot_parent_itself", 400);
-
-  const parent = input.projectTasks.find((task) => task.id === input.parentTaskId);
-  if (!parent) throw new ApplicationError("parent_task_not_found", 404);
-  if (parent.projectId !== input.projectId) throw new ApplicationError("parent_task_project_mismatch", 400);
-
-  if (input.taskId && isDescendant(input.parentTaskId, input.taskId, input.projectTasks)) {
-    throw new ApplicationError("task_parent_cycle", 400);
-  }
-
-  ensureDescendantsFitDepth(input.taskId, input.parentTaskId, input.projectTasks);
-}
-
-function ensureDescendantsFitDepth(taskId: string | null, parentTaskId: string | null, tasks: TaskTreeNode[]) {
-  const parentDepth = parentTaskId ? depthOf(parentTaskId, tasks) : 0;
-  if (parentDepth >= MAX_TASK_DEPTH) throw new ApplicationError("task_nesting_limit_exceeded", 400);
-
-  if (!taskId) return;
-
-  const descendants = descendantTasks(taskId, tasks);
-  const deepestDescendantDistance = descendants.reduce(
-    (deepest, task) => Math.max(deepest, distanceFromAncestor(task.id, taskId, tasks)),
-    0,
-  );
-  if (parentDepth + 1 + deepestDescendantDistance > MAX_TASK_DEPTH) {
-    throw new ApplicationError("task_nesting_limit_exceeded", 400);
-  }
-}
-
-function depthOf(taskId: string, tasks: TaskTreeNode[]): number {
-  let depth = 0;
-  let currentId: string | null = taskId;
-  const seen = new Set<string>();
-
-  while (currentId) {
-    if (seen.has(currentId)) throw new ApplicationError("task_parent_cycle", 400);
-    seen.add(currentId);
-    const current = tasks.find((task) => task.id === currentId);
-    if (!current) throw new ApplicationError("parent_task_not_found", 404);
-    depth += 1;
-    currentId = current.parentTaskId;
-  }
-
-  return depth;
-}
-
-function isDescendant(taskId: string, ancestorId: string, tasks: TaskTreeNode[]): boolean {
-  let current = tasks.find((task) => task.id === taskId) ?? null;
-  const seen = new Set<string>();
-
-  while (current?.parentTaskId) {
-    if (current.parentTaskId === ancestorId) return true;
-    if (seen.has(current.parentTaskId)) throw new ApplicationError("task_parent_cycle", 400);
-    seen.add(current.parentTaskId);
-    current = tasks.find((task) => task.id === current?.parentTaskId) ?? null;
-  }
-
-  return false;
-}
-
-function descendantTasks(taskId: string, tasks: TaskTreeNode[]): TaskTreeNode[] {
-  const descendants: TaskTreeNode[] = [];
-  const queue = tasks.filter((task) => task.parentTaskId === taskId);
-
-  while (queue.length) {
-    const next = queue.shift();
-    if (!next) continue;
-    descendants.push(next);
-    queue.push(...tasks.filter((task) => task.parentTaskId === next.id));
-  }
-
-  return descendants;
-}
-
-function distanceFromAncestor(taskId: string, ancestorId: string, tasks: TaskTreeNode[]): number {
-  let distance = 0;
-  let current = tasks.find((task) => task.id === taskId) ?? null;
-  const seen = new Set<string>();
-
-  while (current && current.id !== ancestorId) {
-    if (seen.has(current.id)) throw new ApplicationError("task_parent_cycle", 400);
-    seen.add(current.id);
-    distance += 1;
-    current = tasks.find((task) => task.id === current?.parentTaskId) ?? null;
-  }
-
-  return distance;
 }

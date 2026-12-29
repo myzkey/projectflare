@@ -1,3 +1,4 @@
+import { announcementLimits } from "../../domain/announcement";
 import { ApplicationError } from "../../domain/errors";
 import { isNewerRelease, upstreamRepository } from "../../domain/system-update";
 import type { AnnouncementPorts } from "../../ports/announcements";
@@ -28,8 +29,6 @@ type Actor = { userId: string; workspaceId: string; installationAdmin: boolean }
 
 const listLimit = 50;
 const releaseLimit = 10;
-export const announcementTitleMax = 120;
-export const announcementBodyMax = 10_000;
 
 /** SQLite's CURRENT_TIMESTAMP ("2026-12-22 16:29:19", UTC) and ISO strings, as one clock. */
 function time(value: string) {
@@ -127,8 +126,8 @@ export async function createAnnouncementUseCase(
 ): Promise<AnnouncementList> {
   const title = typeof input.title === "string" ? input.title.trim() : "";
   const body = typeof input.body === "string" ? input.body.trim() : "";
-  if (!title || title.length > announcementTitleMax) throw new ApplicationError("invalid_title", 400);
-  if (body.length > announcementBodyMax) throw new ApplicationError("invalid_body", 400);
+  if (!title || title.length > announcementLimits.title) throw new ApplicationError("invalid_title", 400);
+  if (body.length > announcementLimits.body) throw new ApplicationError("invalid_body", 400);
   const id = ports.ids.next();
   const createdAt = ports.clock.now();
   await ports.announcements.create({

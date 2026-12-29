@@ -1,4 +1,6 @@
-import { type CalendarDate, type Integer, parseInteger } from "./values";
+import { ApplicationError } from "./errors";
+import type { TaskStatusDefinition } from "./task-status";
+import { type CalendarDate, type Integer, parseBoolean, parseInteger, parseName } from "./values";
 
 export { defaultTaskStatuses, type NewTaskStatus, type TaskStatusDefinition } from "./task-status";
 
@@ -28,6 +30,59 @@ export function isOpenTask(status: TaskStatusFlags | null | undefined): boolean 
 /** `isOpenTask` for a task given the project's statuses (a status not among them is no longer defined). */
 export function isOpenTaskIn(task: { status: TaskStatus }, statuses: readonly (TaskStatusFlags & { id: string })[]) {
   return isOpenTask(statuses.find((status) => status.id === task.status) ?? null);
+}
+
+/**
+ * A project's statuses have names of their own (the database keeps them unique): another status by the same name,
+ * whatever its case, is refused with an error the screen can explain, rather than failing as it is written.
+ */
+export function checkTaskStatusName(statuses: TaskStatusDefinition[], name: string, statusId: string | null) {
+  const taken = statuses.some(
+    (status) => status.id !== statusId && status.name.trim().toLowerCase() === name.trim().toLowerCase(),
+  );
+  if (taken) throw new ApplicationError("task_status_name_taken", 409);
+}
+
+/** The most statuses a project has (its board's columns). */
+export const maxTaskStatusesPerProject = 50;
+
+export const taskStatusLimitReached = () =>
+  new ApplicationError("task_status_limit_reached", 409, {
+    limit: "taskStatusesPerProject",
+    max: maxTaskStatusesPerProject,
+  });
+/** The longest status name, in characters. */
+export const taskStatusNameMaxLength = 60;
+
+export const parseTaskStatusName = (value: unknown) =>
+  parseName(value, { field: "name", max: taskStatusNameMaxLength });
+/** A flag sent as true or false; left out (or null) keeps `fallback`. */
+export const parseTaskStatusFlag = (value: unknown, field: string, fallback: boolean): boolean =>
+  value === undefined || value === null ? fallback : parseBoolean(value, { field });
+
+/**
+ * Whether a task is overdue: open (`isOpenTask`, given its status's flags; null when no longer defined) and due
+ * (a YYYY-MM-DD calendar day) before `today` (YYYY-MM-DD). Calendar days compare as strings, in no time zone.
+ */
+export function isOverdue(dueOn: string | null, today: string, status: TaskStatusFlags | null): boolean {
+  return dueOn !== null && dueOn < today && isOpenTask(status);
+}
+
+/**
+ * The progress a status change gives a task, or null when it leaves the progress as it is: moving into a done status
+ * completes the task (100), and moving out of one reopens it (a progress of 100 goes back to 0). An update that sets
+ * the progress itself keeps its own.
+ */
+export function progressAfterStatusChange(
+  task: { status: TaskStatus; progress: number },
+  nextStatus: TaskStatus,
+  statuses: readonly { id: string; isDone: boolean }[],
+): number | null {
+  if (nextStatus === task.status) return null;
+  const isDone = (id: string) => Boolean(statuses.find((status) => status.id === id)?.isDone);
+  if (isDone(nextStatus)) return 100;
+  if (isDone(task.status) && task.progress === 100) return 0;
+  return null;
 }
 
 /**

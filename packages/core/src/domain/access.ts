@@ -14,8 +14,8 @@ export type WorkspaceRole = (typeof workspaceRoles)[number];
 export const projectRoles = ["admin", "editor", "viewer"] as const;
 export type ProjectRole = (typeof projectRoles)[number];
 
-/** Roles an invitation can give: an owner is made by changing a member's role afterwards. */
-export const invitableWorkspaceRoles = ["admin", "member"] as const;
+/** Roles an invitation can give, the usual one first: an owner is made by changing a member's role afterwards. */
+export const invitableWorkspaceRoles = ["member", "admin"] as const;
 export type InvitableWorkspaceRole = (typeof invitableWorkspaceRoles)[number];
 
 export const invitationLifetimeDays = 7;

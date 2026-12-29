@@ -1,3 +1,5 @@
+import { personNameMaxLength } from "@projectflare/core/domain/access";
+import { projectNameMaxLength, workspaceNameMaxLength } from "@projectflare/core/domain/project";
 import { Brand, Button, ChoiceList, Field, FocusScreen, Form, Inline, Input, Select, Text } from "@projectflare/ui";
 import { useState } from "react";
 import { useCreateProject, useProjects, useSession, useUpdateProfile, useUpdateWorkspace } from "@/entities/project";
@@ -145,13 +147,13 @@ export function OnboardingPage() {
             <Input
               name="organization"
               required={true}
-              maxLength={80}
+              maxLength={workspaceNameMaxLength}
               placeholder={t("organizationPlaceholder")}
               defaultValue={workspace && !startingNames.has(workspace.name) ? workspace.name : ""}
             />
           </Field>
           <Field label={t("yourName")} hint={t("yourNameHelp")}>
-            <Input name="yourName" required={true} maxLength={80} defaultValue={me?.name ?? ""} />
+            <Input name="yourName" required={true} maxLength={personNameMaxLength} defaultValue={me?.name ?? ""} />
           </Field>
           {errorText}
           {navigation({ label: t("next"), submit: true })}
@@ -209,7 +211,7 @@ export function OnboardingPage() {
           }}
         >
           <Field label={t("projectName")}>
-            <Input name="name" required={true} maxLength={80} placeholder={t("projectPlaceholder")} />
+            <Input name="name" required={true} maxLength={projectNameMaxLength} placeholder={t("projectPlaceholder")} />
           </Field>
           {errorText}
           {/* A project made here already counts: going back and on does not make a second one. */}

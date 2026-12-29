@@ -60,7 +60,10 @@ export type RecurrenceRun = {
 
 /** The hour of the local day a task is made: the working day's start, clear of daylight-saving gaps. */
 export const occurrenceHour = 6;
-const intervalLimits = { daily: 365, weekly: 52, monthly: 12 } as const;
+/** The longest gap between occurrences for each frequency (every 365 days, 52 weeks or 12 months at most). */
+export const recurrenceIntervalLimits = { daily: 365, weekly: 52, monthly: 12 } as const;
+/** The most days after an occurrence its task may be due. */
+export const recurrenceDueOffsetMaxDays = 365;
 const dayMs = 24 * 60 * 60 * 1000;
 const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -130,7 +133,11 @@ export function checkRecurrenceRule(value: unknown): RecurrenceRule {
   const freq = rule.freq;
   if (freq !== "daily" && freq !== "weekly" && freq !== "monthly") throw invalid();
   const interval = rule.interval ?? 1;
-  if (!Number.isInteger(interval) || (interval as number) < 1 || (interval as number) > intervalLimits[freq]) {
+  if (
+    !Number.isInteger(interval) ||
+    (interval as number) < 1 ||
+    (interval as number) > recurrenceIntervalLimits[freq]
+  ) {
     throw invalid("recurrence_interval_invalid");
   }
   const isWeekday = (day: unknown): day is Weekday =>

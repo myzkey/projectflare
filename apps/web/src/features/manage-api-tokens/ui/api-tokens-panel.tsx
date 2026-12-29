@@ -1,3 +1,4 @@
+import { apiTokenNameMaxLength } from "@projectflare/core/domain/api-token";
 import {
   Badge,
   Button,
@@ -133,7 +134,7 @@ function CreateTokenForm({
       <Field label={t("name")}>
         <Input
           name="token-name"
-          maxLength={80}
+          maxLength={apiTokenNameMaxLength}
           placeholder={t("namePlaceholder")}
           value={name}
           onChange={(event) => setName(event.currentTarget.value)}

@@ -1,3 +1,4 @@
+import { isProjectKey, projectIconMaxLength, projectKeyMaxLength } from "@projectflare/core/domain/project";
 import {
   Button,
   Field,
@@ -63,8 +64,7 @@ export function EditProjectForm(props: { project: Project; onDone(): void }) {
   // Told at the field: the rule while typing, "taken" after the server says so.
   const [takenKey, setTakenKey] = useState<string | null>(null);
   // A project without a key yet (it gets one when saved) may leave it empty.
-  const keyError =
-    (key || savedKey) && !/^[A-Z][A-Z0-9]{1,5}$/.test(key) ? t("keyRule") : takenKey === key ? t("keyTaken") : null;
+  const keyError = (key || savedKey) && !isProjectKey(key) ? t("keyRule") : takenKey === key ? t("keyTaken") : null;
   const keyChanged = key !== savedKey;
   const [icon, setIcon] = useState(props.project.icon ?? "");
   const [color, setColor] = useState(props.project.color ?? "");
@@ -128,7 +128,7 @@ export function EditProjectForm(props: { project: Project; onDone(): void }) {
         <Field label={t("otherIcon")} hint={t("otherIconHelp")}>
           <Input
             width="date"
-            maxLength={16}
+            maxLength={projectIconMaxLength}
             spellCheck={false}
             value={projectEmojis.includes(icon) ? "" : icon}
             onChange={(event) => setIcon(event.currentTarget.value.trim())}
@@ -145,7 +145,7 @@ export function EditProjectForm(props: { project: Project; onDone(): void }) {
             name="key"
             required={Boolean(savedKey)}
             width="date"
-            maxLength={6}
+            maxLength={projectKeyMaxLength}
             autoCapitalize="characters"
             spellCheck={false}
             aria-invalid={keyError ? true : undefined}

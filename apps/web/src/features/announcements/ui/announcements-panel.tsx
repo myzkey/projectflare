@@ -1,3 +1,4 @@
+import { announcementLimits } from "@projectflare/core/domain/announcement";
 import {
   AnnouncementEntry,
   Button,
@@ -202,7 +203,12 @@ function ComposeDialog(props: { open: boolean; workspaceId: string | null; onClo
           {t("composeHelp")}
         </Text>
         <Field label={t("title")}>
-          <Input name="title" required={true} maxLength={120} placeholder={t("titlePlaceholder")} />
+          <Input
+            name="title"
+            required={true}
+            maxLength={announcementLimits.title}
+            placeholder={t("titlePlaceholder")}
+          />
         </Field>
         <Field label={t("body")}>
           <MarkdownEditor name="body" placeholder={t("body")} ariaLabel={t("body")} size="md" />

@@ -1,3 +1,4 @@
+import { taskTextLimits } from "@projectflare/core/domain/task-input";
 import {
   Button,
   CheckboxField,
@@ -102,7 +103,7 @@ export function QuickCreateTask(props: { open: boolean; onClose(): void; project
               value={title}
               onChange={(event) => setTitle(event.currentTarget.value)}
               required={true}
-              maxLength={200}
+              maxLength={taskTextLimits.title}
             />
           </Field>
           <Field label={t("project")}>

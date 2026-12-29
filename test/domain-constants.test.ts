@@ -1,9 +1,12 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { containsPattern } from "../packages/cloudflare/src/infrastructure/database/text-match";
 import { gitHubCommentBody, gitHubIssueClaimMs } from "../packages/core/src/domain/github";
+import { isProjectSlug, projectSlugPatternSource } from "../packages/core/src/domain/project";
 import { createApiToken, createSecretToken, secretTokenPrefixes } from "../packages/core/src/domain/security";
 import { defaultTaskStatuses } from "../packages/core/src/domain/task";
 import { taskSortDefaults, textQueryOf } from "../packages/core/src/domain/task-query";
@@ -78,6 +81,36 @@ describe("domain constants and value objects in core", () => {
     expect(query).toBe("100%_Done\\");
     expect(containsPattern(query!)).toBe("%100\\%\\_done\\\\%");
     expect(containsPattern("Café デプロイ")).toBe("%café デプロイ%");
+  });
+});
+
+const webRoot = join(import.meta.dirname, "../apps/web/src");
+
+function webSources(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return webSources(path);
+    return /\.tsx?$/.test(name) && !/\.(test|stories)\.tsx?$/.test(name) ? [path] : [];
+  });
+}
+
+describe("the web forms take their limits from core", () => {
+  it("writes no field length as a number literal", () => {
+    // A form's maxLength is core's limit (packages/core/src/domain), so the form and the server cannot drift apart.
+    const literals = webSources(webRoot).flatMap((file) =>
+      readFileSync(file, "utf8")
+        .split("\n")
+        .flatMap((line, index) => (/maxLength=\{\s*\d/.test(line) ? [`${relative(webRoot, file)}:${index + 1}`] : [])),
+    );
+    expect(literals).toEqual([]);
+  });
+
+  it("gives the slug form the server's rule as a pattern an HTML attribute takes", () => {
+    // Browsers compile the pattern attribute with the v flag, where a bare "-" in a class is a syntax error.
+    const asBrowsersDo = new RegExp(`^(?:${projectSlugPatternSource})$`, "v");
+    for (const slug of ["launch", "web-2", "a", "x".repeat(50), "-a", "a-", "A", "x".repeat(51), "new"]) {
+      expect(asBrowsersDo.test(slug) && slug !== "new").toBe(isProjectSlug(slug));
+    }
   });
 });
 
