@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/shared/api";
+import { api, projectQueryKey, projectSegment } from "@/shared/api";
 
-const projectKey = (projectId: string | null, name: string) => ["projects", projectId, name] as const;
 const repositoryKey = (workspaceId: string | null) => ["workspaces", workspaceId, "github-repositories"] as const;
 const webhookKey = (workspaceId: string | null) => ["workspaces", workspaceId, "github-webhook"] as const;
 
@@ -18,12 +17,16 @@ export function useGitHubRepositories(workspaceId: string | null) {
 }
 
 export function useGitHubEvents(projectId: string | null) {
-  return useList(projectKey(projectId, "github-events"), () => api.githubEvents(projectId ?? ""), Boolean(projectId));
+  return useList(
+    projectQueryKey(projectId, projectSegment.githubEvents),
+    () => api.githubEvents(projectId ?? ""),
+    Boolean(projectId),
+  );
 }
 
 export function useWebhookEndpoints(projectId: string | null) {
   return useList(
-    projectKey(projectId, "webhook-endpoints"),
+    projectQueryKey(projectId, projectSegment.webhookEndpoints),
     () => api.webhookEndpoints(projectId ?? ""),
     Boolean(projectId),
   );
@@ -31,7 +34,7 @@ export function useWebhookEndpoints(projectId: string | null) {
 
 export function useNotificationChannels(projectId: string | null) {
   return useList(
-    projectKey(projectId, "notification-channels"),
+    projectQueryKey(projectId, projectSegment.notificationChannels),
     () => api.notificationChannels(projectId ?? ""),
     Boolean(projectId),
   );
@@ -75,7 +78,8 @@ export function useCreateWebhookEndpoint(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: Record<string, unknown>) => api.createWebhookEndpoint(projectId ?? "", body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKey(projectId, "webhook-endpoints") }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: projectQueryKey(projectId, projectSegment.webhookEndpoints) }),
   });
 }
 
@@ -83,7 +87,8 @@ export function useCreateNotificationChannel(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: Record<string, unknown>) => api.createNotificationChannel(projectId ?? "", body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKey(projectId, "notification-channels") }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: projectQueryKey(projectId, projectSegment.notificationChannels) }),
   });
 }
 
@@ -91,7 +96,8 @@ export function useDeleteWebhookEndpoint(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (endpointId: string) => api.deleteWebhookEndpoint(projectId ?? "", endpointId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKey(projectId, "webhook-endpoints") }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: projectQueryKey(projectId, projectSegment.webhookEndpoints) }),
   });
 }
 
@@ -99,6 +105,7 @@ export function useDeleteNotificationChannel(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (channelId: string) => api.deleteNotificationChannel(projectId ?? "", channelId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKey(projectId, "notification-channels") }),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: projectQueryKey(projectId, projectSegment.notificationChannels) }),
   });
 }

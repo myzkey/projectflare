@@ -1,7 +1,7 @@
 import { parseTaskKey } from "@projectflare/core/domain/project";
 import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { applySavedTasks, projectKey, taskKeys } from "./task-cache";
+import { applySavedTasks, taskKeys } from "./task-cache";
 import { forgetTaskListCursor, readTaskList } from "./task-list-changes";
 import { statusesQuery, useTaskReferences } from "./task-references";
 import { useProjects } from "@/entities/project/@x/task";
@@ -23,7 +23,6 @@ function joinTaskList(listed: Task[], joiner: (task: Task) => Task): Task[] {
 }
 
 /** Everything loaded for a project starts with this key, so one invalidation refreshes the project. */
-export { projectKey };
 
 /**
  * The project's task list (up to 10,000 tasks, about 5 MB at the limit): read whole once, then kept in the cache and

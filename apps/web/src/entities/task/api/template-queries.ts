@@ -1,10 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { projectKey } from "./task-queries";
-import { api, type TaskTemplate, type TaskTemplateBody } from "@/shared/api";
+import { api, type TaskTemplate, type TaskTemplateBody, projectQueryKey, projectSegment } from "@/shared/api";
 
 const none: TaskTemplate[] = [];
 
-const taskTemplatesKey = (projectId: string | null) => [...projectKey(projectId), "task-templates"] as const;
+const taskTemplatesKey = (projectId: string | null) => projectQueryKey(projectId, projectSegment.taskTemplates);
 
 /** The project's task templates, in their order. */
 export function useTaskTemplates(projectId: string | null) {

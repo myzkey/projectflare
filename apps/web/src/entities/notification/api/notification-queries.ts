@@ -1,8 +1,8 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { api, loadPage, type Notification } from "@/shared/api";
+import { api, loadPage, type Notification, projectQueryKey, projectSegment } from "@/shared/api";
 
 const pageSize = 20;
-const notificationKey = (projectId: string | null) => ["projects", projectId, "notifications"] as const;
+const notificationKey = (projectId: string | null) => projectQueryKey(projectId, projectSegment.notifications);
 
 /** A project's notifications, newest first, a page at a time. */
 export function useNotifications(projectId: string | null) {

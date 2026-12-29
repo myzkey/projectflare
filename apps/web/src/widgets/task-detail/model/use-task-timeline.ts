@@ -1,16 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { api, type TaskTimelineItem } from "@/shared/api";
+import { api, type TaskTimelineItem, projectQueryKey, projectSegment } from "@/shared/api";
 
 const none: TaskTimelineItem[] = [];
 const pageSize = 30;
 
 /**
  * Under the project's key, so any task change (which invalidates the project) refreshes it; a new comment
- * refreshes ["projects", projectId, "task-timeline", taskId].
+ * refreshes the task's timeline key (taskKeys.timeline in entities/task) under it.
  */
 const taskTimelineKey = (projectId: string | null, taskId: string | null, limit: number) =>
-  ["projects", projectId, "task-timeline", taskId, limit] as const;
+  [...projectQueryKey(projectId, projectSegment.taskTimeline), taskId, limit] as const;
 
 /** A task's comments and changes, newest first; `loadMore` shows older ones. */
 export function useTaskTimeline(projectId: string | null, taskId: string | null) {

@@ -1,5 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/shared/api";
+import { api, projectQueryKey, projectSegment } from "@/shared/api";
+
+/** The task's timeline (comments and changes together), as entities/task keys it. */
+const timelineKey = (projectId: string | null, taskId: string | null) =>
+  [...projectQueryKey(projectId, projectSegment.taskTimeline), taskId] as const;
 
 /** Posts a comment; the task's timeline and the project's notifications are reloaded. */
 export function useCreateComment(taskId: string | null, projectId: string | null) {
@@ -8,9 +12,8 @@ export function useCreateComment(taskId: string | null, projectId: string | null
     mutationFn: (body: string) => api.createComment(taskId ?? "", body),
     onSuccess: () =>
       Promise.all([
-        // The task's timeline (comments and changes together).
-        queryClient.invalidateQueries({ queryKey: ["projects", projectId, "task-timeline", taskId] }),
-        queryClient.invalidateQueries({ queryKey: ["projects", projectId, "notifications"] }),
+        queryClient.invalidateQueries({ queryKey: timelineKey(projectId, taskId) }),
+        queryClient.invalidateQueries({ queryKey: projectQueryKey(projectId, projectSegment.notifications) }),
       ]),
   });
 }
@@ -21,6 +24,6 @@ export function useUpdateComment(taskId: string | null, projectId: string | null
   return useMutation({
     mutationFn: ({ commentId, body }: { commentId: string; body: string }) =>
       api.updateComment(taskId ?? "", commentId, body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["projects", projectId, "task-timeline", taskId] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: timelineKey(projectId, taskId) }),
   });
 }

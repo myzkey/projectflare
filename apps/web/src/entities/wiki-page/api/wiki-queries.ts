@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type WikiPageSummary, type WikiRevision } from "@/shared/api";
+import { api, type WikiPageSummary, type WikiRevision, projectQueryKey, projectSegment } from "@/shared/api";
 
 const noPages: WikiPageSummary[] = [];
 const noRevisions: WikiRevision[] = [];
-const wikiKey = (projectId: string | null) => ["projects", projectId, "wiki"] as const;
+const wikiKey = (projectId: string | null) => projectQueryKey(projectId, projectSegment.wiki);
 
 /** The project's pages without their bodies (the tree). */
 export function useWikiPages(projectId: string | null) {

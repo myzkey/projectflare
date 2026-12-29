@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { projectKey } from "@/entities/task";
-import { api } from "@/shared/api";
+import { api, projectQueryKey, projectSegment } from "@/shared/api";
 
 /**
  * The project's report of the period [from, to) (ISO times), with the open tasks due before the day `dueBefore`
@@ -8,7 +7,7 @@ import { api } from "@/shared/api";
  */
 export function useProjectReport(projectId: string | null, from: string, to: string, dueBefore: string) {
   const query = useQuery({
-    queryKey: [...projectKey(projectId), "report", from, to, dueBefore],
+    queryKey: [...projectQueryKey(projectId, projectSegment.report), from, to, dueBefore],
     queryFn: () => api.projectReport(projectId ?? "", from, to, dueBefore),
     enabled: Boolean(projectId),
   });
