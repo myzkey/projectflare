@@ -13,11 +13,20 @@ import { seedMembers, seedProjects } from "./support/seed";
 // with the comments and the timeline, and kept in backups.
 
 describe("comment reactions in core", () => {
-  it("takes only the fixed set", () => {
+  it("takes a quick reaction by name or emoji, and any other single emoji, but no text", () => {
     expect(commentReactions).toEqual(["+1", "-1", "laugh", "hooray", "confused", "heart", "rocket", "eyes"]);
     expect(parseCommentReaction("heart")).toBe("heart");
-    for (const value of ["❤️", "HEART", "", null, 1, "smile"]) {
-      expect(() => parseCommentReaction(value)).toThrow(expect.objectContaining({ code: "invalid_reaction" }));
+    // A quick one's emoji is stored by its name, with or without the emoji presentation selector.
+    expect(parseCommentReaction("👍")).toBe("+1");
+    expect(parseCommentReaction("❤️")).toBe("heart");
+    expect(parseCommentReaction("❤")).toBe("heart");
+    for (const emoji of ["👋", "👍🏽", "🇯🇵", "👨‍👩‍👧", "✅"]) expect(parseCommentReaction(emoji)).toBe(emoji);
+    // A text-style emoji takes its emoji form.
+    expect(parseCommentReaction("☺")).toBe("☺️");
+    for (const value of ["HEART", "", null, 1, "smile", "a", "👍👍", "👍 ", "<b>", "1", "#"]) {
+      expect(() => parseCommentReaction(value), String(value)).toThrow(
+        expect.objectContaining({ code: "invalid_reaction" }),
+      );
     }
   });
 
@@ -28,6 +37,9 @@ describe("comment reactions in core", () => {
       { commentId: "c2", userId: "u1", userName: null, content: "eyes" },
       { commentId: "c1", userId: "u3", content: "heart" },
       { commentId: "c1", userId: "u1", content: "unknown" },
+      { commentId: "c1", userId: "u2", content: "👋" },
+      { commentId: "c1", userId: "u1", content: "✅" },
+      { commentId: "c1", userId: "u3", content: "👋" },
     ]);
     expect(summaries.get("c1")).toEqual([
       { content: "+1", count: 1, users: [{ id: "u1", name: "Al" }] },
@@ -39,6 +51,16 @@ describe("comment reactions in core", () => {
           { id: "u3", name: null },
         ],
       },
+      // The others after the quick ones, in the order they were first given.
+      {
+        content: "👋",
+        count: 2,
+        users: [
+          { id: "u2", name: null },
+          { id: "u3", name: null },
+        ],
+      },
+      { content: "✅", count: 1, users: [{ id: "u1", name: null }] },
     ]);
     expect(summaries.get("c2")).toEqual([{ content: "eyes", count: 1, users: [{ id: "u1", name: null }] }]);
   });
@@ -102,6 +124,14 @@ describe.each(testDialects)("comment reactions on %s", (dialect) => {
       { content: "+1", count: 1, users: [expect.objectContaining({ name: "owner" })] },
       { content: "heart", count: 1, users: [{ id: "usr_e", name: "Eve" }] },
     ]);
+    // Any single emoji; a quick one's emoji is the same reaction as its name.
+    const waved = await api("PUT", reactions("👋"), undefined, "editor@example.com");
+    expect(waved.body.reactions.at(-1)).toMatchObject({ content: "👋", count: 1 });
+    const same = await api("PUT", reactions("❤️"), undefined, "editor@example.com");
+    expect(same.body.reactions.find((reaction: { content: string }) => reaction.content === "heart").count).toBe(1);
+    expect((await api("DELETE", reactions("👋"), undefined, "editor@example.com")).body.reactions.at(-1).content).toBe(
+      "heart",
+    );
     // Taking back one never given changes nothing.
     expect((await api("DELETE", reactions("rocket"), undefined, "editor@example.com")).status).toBe(200);
   });

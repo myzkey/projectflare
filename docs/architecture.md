@@ -519,20 +519,23 @@ apps/web/src/entities/inbox, widgets/mentions-panel, pages/inbox
 ## Comment Reactions
 
 ```text
-packages/core/src/domain/task-collaboration.ts                       # commentReactions, parseCommentReaction, summarizeCommentReactions
+packages/core/src/domain/task-collaboration.ts                       # commentReactions, quickReactionEmoji, parseCommentReaction, summarizeCommentReactions
 packages/core/src/application/usecases/manage-task-collaboration.ts  # reactToTaskCommentUseCase
 migrations/0048_task_comment_reactions.sql                           # (comment_id, user_id, content); PostgreSQL 0040
 ```
 
-- A fixed set, as GitHub's: `+1` 👍, `-1` 👎, `laugh` 😄, `hooray` 🎉, `confused` 😕, `heart` ❤️, `rocket` 🚀, `eyes` 👀,
-  stored by name. Core checks the name (`invalid_reaction`); the table keeps only who reacted to which comment with
-  what, removed with the comment or the account.
+- Eight quick reactions, as GitHub's, stored by name: `+1` 👍, `-1` 👎, `laugh` 😄, `hooray` 🎉, `confused` 😕,
+  `heart` ❤️, `rocket` 🚀, `eyes` 👀. Any other single emoji may be given too (Unicode's RGI emoji: a skin tone, a flag
+  and a joined sequence are one), stored as itself; a quick one's emoji is stored by its name (👍 and `+1` are one), a
+  text-style emoji in its emoji form (❤ as ❤️). Core checks it (`parseCommentReaction`, `invalid_reaction`); the
+  table keeps only who reacted to which comment with what, removed with the comment or the account.
 - `PUT /api/tasks/:taskId/comments/:commentId/reactions/:content` gives the caller's reaction and
   `DELETE` (same path) takes it back; both answer the comment with its reactions. Giving one twice or taking back one
   never given changes nothing. The rule is the comments' (`task.edit`): whoever may comment may react, so a viewer
   may not. Reactions notify no one and are not recorded in the task's history.
-- Comments are read with `reactions: [{ content, count, users: [{ id, name }] }]` (REST, MCP and the timeline), in
-  the set's order, who reacted in the order they did. Backups keep them; a project export and GitHub sync do not.
+- Comments are read with `reactions: [{ content, count, users: [{ id, name }] }]` (REST, MCP and the timeline): the
+  quick ones first in their order, then the others in the order they were first given; who reacted in the order they
+  did. Backups keep them; a project export and GitHub sync do not.
 
 ## Refactoring Rule
 

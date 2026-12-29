@@ -17,17 +17,32 @@ export type TaskComment = {
   updatedAt: string;
   /** Read with the comment: the GitHub comment it mirrors (null: written here). A comment just made leaves it out. */
   externalId?: string | null;
-  /** Read with the comment: its reactions, in the order of `commentReactions`; none given is left out. */
+  /** Read with the comment: its reactions (see summarizeCommentReactions); none given is left out. */
   reactions?: CommentReactionSummary[];
 };
 
 /**
- * The reactions a comment can get, by name, in the order they are offered and shown: 👍 👎 😄 🎉 😕 ❤️ 🚀 👀, as
- * GitHub names them. A fixed set, so every client shows the same ones and no text is stored as a reaction.
+ * The quick reactions, by name, in the order they are offered and shown first: 👍 👎 😄 🎉 😕 ❤️ 🚀 👀, as GitHub names
+ * them. Any other single emoji may be given too (`parseCommentReaction`); these eight are stored by name.
  */
 export const commentReactions = ["+1", "-1", "laugh", "hooray", "confused", "heart", "rocket", "eyes"] as const;
 
-export type CommentReaction = (typeof commentReactions)[number];
+type QuickReaction = (typeof commentReactions)[number];
+
+/** How each quick reaction is shown. */
+export const quickReactionEmoji: Record<QuickReaction, string> = {
+  "+1": "👍",
+  "-1": "👎",
+  laugh: "😄",
+  hooray: "🎉",
+  confused: "😕",
+  heart: "❤️",
+  rocket: "🚀",
+  eyes: "👀",
+};
+
+/** A reaction as stored and sent back: a quick reaction's name, or one emoji (`👋`, `👍🏽`, `🇯🇵`). */
+export type CommentReaction = string;
 
 /** One reaction on a comment: how many people gave it, and who, in the order they reacted. */
 export type CommentReactionSummary = {
@@ -37,24 +52,46 @@ export type CommentReactionSummary = {
   users: { id: string; name: string | null }[];
 };
 
-/** A reaction as sent: one of `commentReactions` (`invalid_reaction` otherwise). */
+// One emoji as Unicode recommends it for general interchange (RGI): a single picture, a skin tone, a flag, a
+// sequence joined into one (👨‍👩‍👧). A RegExp object, as the `v` flag is newer than the language level compiled to.
+const singleEmoji = new RegExp("^\\p{RGI_Emoji}$", "v");
+const variationSelector = /\uFE0F/g;
+
+/**
+ * A reaction as sent: a quick reaction by name or by its emoji (stored by name, so 👍 and `+1` are one), or any
+ * other single emoji, a text-style one taking its emoji form (❤ as ❤️). Anything else, text included, is
+ * `invalid_reaction`.
+ */
 export function parseCommentReaction(value: unknown, field = "content"): CommentReaction {
-  const found = commentReactions.find((reaction) => reaction === value);
-  if (!found) invalid("invalid_reaction", field);
-  return found;
+  if (typeof value !== "string" || value.length > 64) invalid("invalid_reaction", field);
+  const quick = commentReactions.find((name) => name === value);
+  if (quick) return quick;
+  const emoji = singleEmoji.test(value) ? value : singleEmoji.test(`${value}\uFE0F`) ? `${value}\uFE0F` : null;
+  if (!emoji) invalid("invalid_reaction", field);
+  const bare = emoji.replace(variationSelector, "");
+  return commentReactions.find((name) => quickReactionEmoji[name].replace(variationSelector, "") === bare) ?? emoji;
+}
+
+function storedReaction(content: string): CommentReaction | null {
+  try {
+    return parseCommentReaction(content);
+  } catch {
+    return null;
+  }
 }
 
 /** A stored reaction: who gave which, and when. */
 export type CommentReactionRecord = { commentId: string; userId: string; userName?: string | null; content: string };
 
 /**
- * The reactions of each comment from its stored ones, given oldest first: one summary per reaction given, in the
- * order of `commentReactions`. A stored value outside the set is left out.
+ * The reactions of each comment from its stored ones, given oldest first: one summary per reaction given, the quick
+ * ones first in their order, then the others in the order they were first given. A stored value that is no
+ * reaction is left out.
  */
 export function summarizeCommentReactions(records: readonly CommentReactionRecord[]) {
   const byComment = new Map<string, Map<CommentReaction, CommentReactionSummary>>();
   for (const record of records) {
-    const content = commentReactions.find((reaction) => reaction === record.content);
+    const content = storedReaction(record.content);
     if (!content) continue;
     const reactions = byComment.get(record.commentId) ?? new Map<CommentReaction, CommentReactionSummary>();
     byComment.set(record.commentId, reactions);
@@ -63,11 +100,16 @@ export function summarizeCommentReactions(records: readonly CommentReactionRecor
     summary.count++;
     summary.users.push({ id: record.userId, name: record.userName ?? null });
   }
+  const rank = (content: string) => {
+    const index = (commentReactions as readonly string[]).indexOf(content);
+    return index === -1 ? commentReactions.length : index;
+  };
   const summaries = new Map<string, CommentReactionSummary[]>();
   for (const [commentId, reactions] of byComment) {
+    // A stable sort: the others keep the order they were first given in.
     summaries.set(
       commentId,
-      commentReactions.flatMap((content) => reactions.get(content) ?? []),
+      [...reactions.values()].sort((a, b) => rank(a.content) - rank(b.content)),
     );
   }
   return summaries;
