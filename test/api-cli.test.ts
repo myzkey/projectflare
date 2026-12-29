@@ -60,13 +60,13 @@ describe.each(testDialects)("/api/cli/ on %s", (dialect) => {
     env = db.env;
     if ((await api("GET", "/api/me")).status !== 200) throw new Error("sign-in failed");
     await db.exec(`
-    INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a'), ('prj_b', 'ws_demo', 'B', 'b');
+    INSERT INTO projects (id, workspace_id, name, slug, key, last_task_number) VALUES ('prj_a', 'ws_demo', 'A', 'a', 'PA', 1), ('prj_b', 'ws_demo', 'B', 'b', 'PB', 1);
     INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived)
       SELECT s.id, p.id, s.name, '#64748b', s.position, s.is_done, 0
       FROM projects p, (SELECT 'todo' AS id, 'Todo' AS name, 1 AS position, 0 AS is_done
                         UNION ALL SELECT 'done', 'Done', 4, 1) s
       WHERE p.id IN ('prj_a', 'prj_b');
-    INSERT INTO tasks (id, project_id, title, status) VALUES ('tsk_a', 'prj_a', 'Write the spec', 'todo'), ('tsk_b', 'prj_b', 'Secret B', 'todo');
+    INSERT INTO tasks (id, project_id, title, status, number) VALUES ('tsk_a', 'prj_a', 'Write the spec', 'todo', 1), ('tsk_b', 'prj_b', 'Secret B', 'todo', 1);
     INSERT INTO wiki_pages (id, project_id, title, slug, body_markdown) VALUES ('wp_a', 'prj_a', 'Guide', 'guide', 'Hello'), ('wp_b', 'prj_b', 'Hidden', 'hidden', 'No');
   `);
   });
@@ -169,6 +169,8 @@ describe.each(testDialects)("/api/cli/ on %s", (dialect) => {
     const browserTask = await api("GET", "/api/tasks/tsk_a");
     const cliTask = await cli(token, "GET", "/tasks/tsk_a");
     expect(cliTask.text).toBe(browserTask.text);
+    const byKey = await cli(token, "GET", "/workspaces/ws_demo/tasks/PA-1");
+    expect(byKey.text).toBe((await api("GET", "/api/workspaces/ws_demo/tasks/PA-1")).text);
 
     expect((await cli(token, "GET", "/projects/prj_a")).body).toMatchObject({ id: "prj_a" });
     expect((await cli(token, "GET", "/projects/prj_a/statuses")).status).toBe(200);
@@ -202,6 +204,9 @@ describe.each(testDialects)("/api/cli/ on %s", (dialect) => {
     expect((await cli(token, "GET", "/projects/prj_b")).status).toBe(404);
     expect((await cli(token, "GET", "/projects/prj_b/tasks")).status).toBe(404);
     expect((await cli(token, "GET", "/tasks/tsk_b")).status).toBe(404);
+    expect((await cli(token, "GET", "/workspaces/ws_demo/tasks/PA-1")).body).toMatchObject({ id: "tsk_a" });
+    expect((await cli(token, "GET", "/workspaces/ws_demo/tasks/PB-1")).body).toMatchObject({ error: "task_not_found" });
+    expect((await cli(token, "GET", "/workspaces/ws_demo/tasks/by-key?keys=PB-1")).status).toBe(404);
     expect((await cli(token, "GET", "/wiki/wp_b")).status).toBe(404);
     expect((await cli(token, "PATCH", "/tasks/tsk_b", { title: "Owned" })).status).toBe(404);
     expect((await cli(token, "POST", "/projects/prj_b/tasks", { title: "Owned" })).status).toBe(404);

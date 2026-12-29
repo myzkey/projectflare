@@ -28,20 +28,21 @@ A token acts as the person who created it and never has more than that person's 
 
 ## Routes
 
-| Route under `/api/cli/`             | Same as                                 | Token |
-| ----------------------------------- | --------------------------------------- | ----- |
-| `GET /me`                           | `GET /api/me`, plus `token`             | read  |
-| `GET /projects`                     | `GET /api/projects`                     | read  |
-| `GET /projects/:projectId`          | `GET /api/projects/:projectId`          | read  |
-| `GET /projects/:projectId/statuses` | `GET /api/projects/:projectId/statuses` | read  |
-| `GET /projects/:projectId/tasks`    | `GET /api/projects/:projectId/tasks`    | read  |
-| `POST /projects/:projectId/tasks`   | `POST /api/projects/:projectId/tasks`   | write |
-| `GET /tasks/:taskId`                | `GET /api/tasks/:taskId`                | read  |
-| `PATCH /tasks/:taskId`              | `PATCH /api/tasks/:taskId`              | write |
-| `GET /tasks/:taskId/comments`       | `GET /api/tasks/:taskId/comments`       | read  |
-| `POST /tasks/:taskId/comments`      | `POST /api/tasks/:taskId/comments`      | write |
-| `GET /projects/:projectId/wiki`     | `GET /api/projects/:projectId/wiki`     | read  |
-| `GET /wiki/:pageId`                 | `GET /api/wiki/:pageId`                 | read  |
+| Route under `/api/cli/`                   | Same as                                       | Token |
+| ----------------------------------------- | --------------------------------------------- | ----- |
+| `GET /me`                                 | `GET /api/me`, plus `token`                   | read  |
+| `GET /projects`                           | `GET /api/projects`                           | read  |
+| `GET /projects/:projectId`                | `GET /api/projects/:projectId`                | read  |
+| `GET /projects/:projectId/statuses`       | `GET /api/projects/:projectId/statuses`       | read  |
+| `GET /projects/:projectId/tasks`          | `GET /api/projects/:projectId/tasks`          | read  |
+| `POST /projects/:projectId/tasks`         | `POST /api/projects/:projectId/tasks`         | write |
+| `GET /tasks/:taskId`                      | `GET /api/tasks/:taskId`                      | read  |
+| `GET /workspaces/:workspaceId/tasks/:key` | `GET /api/workspaces/:workspaceId/tasks/:key` | read  |
+| `PATCH /tasks/:taskId`                    | `PATCH /api/tasks/:taskId`                    | write |
+| `GET /tasks/:taskId/comments`             | `GET /api/tasks/:taskId/comments`             | read  |
+| `POST /tasks/:taskId/comments`            | `POST /api/tasks/:taskId/comments`            | write |
+| `GET /projects/:projectId/wiki`           | `GET /api/projects/:projectId/wiki`           | read  |
+| `GET /wiki/:pageId`                       | `GET /api/wiki/:pageId`                       | read  |
 
 Everything else under `/api/cli/` is `404 not_found`, whatever the token: members, invitations, tokens, settings, integrations, webhooks, exports and backups, the system, and deleting are only in the app. The list is `cliRoutes` in `packages/cloudflare/src/presentation/http/cli-routes.ts`; each route keeps the access rule of its `/api` route (core's access policy).
 
@@ -53,7 +54,7 @@ There is no wiki search route in REST; search the wiki with the MCP tool `projec
 
 - JSON, camelCase keys, exactly as the browser's routes answer. A change sends `Content-Type: application/json` (otherwise `415 unsupported_media_type`), at most 4 MB ([limits.md](limits.md)).
 - Errors are `{ "error": "<code>", ...details }`, as everywhere in `/api`. `401` no or bad token, `403` the token or the user's role does not allow it (`token_read_only`, `forbidden`), `404` a route off the list or something out of reach, `409` a conflict (`task_version_conflict`), `413`, `415`, `429 rate_limited` (with `Retry-After`), `503 instance_read_only` while the instance is read-only, `500 internal_error` with a `requestId`. Every answer carries `x-request-id`.
-- Task list paging works as in the app: `GET /projects/:projectId/tasks` gives the whole list (at most 10,000 tasks a project) without descriptions, and the header `x-task-cursor`. `?changedSince=<cursor>` then gives only the tasks written since, with the next cursor, or `{ "reset": true }` when the list must be read whole again ([limits.md](limits.md), "Changes of the task list"). `GET /tasks/:taskId` gives one task whole.
+- Task list paging works as in the app: `GET /projects/:projectId/tasks` gives the whole list (at most 10,000 tasks a project) without descriptions, and the header `x-task-cursor`. `?changedSince=<cursor>` then gives only the tasks written since, with the next cursor, or `{ "reset": true }` when the list must be read whole again ([limits.md](limits.md), "Changes of the task list"). `GET /tasks/:taskId` gives one task whole; `GET /workspaces/:workspaceId/tasks/:key` gives the same by its key (`PF-12`), `404 task_not_found` for a key that names no task or one out of the token's reach.
 - Comments come newest first: `?limit=` (default 20) and `?before=<createdAt>&beforeId=<id>` of the last one for the next page.
 - `PATCH /tasks/:taskId` takes `expectedVersion` like the app; a change made against an older version is `409 task_version_conflict` with the task as it is now.
 
