@@ -12,7 +12,7 @@ import type { Env } from "../../packages/cloudflare/src/infrastructure/cloudflar
 export const ownerEmail = "owner@example.com";
 
 /** The header Cloudflare Access adds to a request of someone it signed in. */
-export const signedInAs = (email: string) => ({ "CF-Access-Authenticated-User-Email": email });
+const signedInAs = (email: string) => ({ "CF-Access-Authenticated-User-Email": email });
 
 export type ApiInit = {
   method?: string;

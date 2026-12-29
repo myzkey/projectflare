@@ -75,6 +75,17 @@ pnpm test:e2e
 
 In CI, every pull request and push to `main` runs the same gates: the Checks workflow (`pnpm typecheck`, `pnpm lint` and the whole `pnpm test` suite, both databases included, plus the PostgreSQL tests on a real server, below), Static analysis (knip, the Storybook build, the CLI package), Translation validation (the strict i18n audits) and End-to-end tests.
 
+### Test helpers
+
+`test/support/` holds what test files share, so a change to signing in or to a table is made there once:
+
+- `databases.ts`: `createTestDatabase(dialect)` for `describe.each(testDialects)`, a new D1 (`node:sqlite`, every migration applied) or PostgreSQL database per test.
+- `api.ts`: `createApi(() => env)` gives `api(method, path, body?, email?)`, a request to the Worker as someone Cloudflare Access signed in (the owner by default); `callApi` takes other headers or nobody signed in; `signIn(env, email?)` signs someone in (the first owns the organization `ws_demo`).
+- `seed.ts`: `seedProjects` and `seedMembers` write projects and people with their roles through the repositories. The other rows of a test's data stay SQL (`db.exec`).
+- `app.tsx`: the React app against a mocked API for `test/frontend-app-*.test.tsx` (one file per area of the app): `stubAppApi`, `setOverrides`, `resetApp`, and `stubApi` for a test with an API of its own.
+
+`test/remaining-entities-rest.test.ts` compares the REST answers' shapes with file snapshots in `test/__snapshots__/`, which oxfmt leaves alone. After a deliberate change of an answer, rewrite them with `pnpm vitest run test/remaining-entities-rest.test.ts -u` and review the diff.
+
 ### PostgreSQL in tests: PGlite, or a real server
 
 The dialect-parametrised tests (`describe.each(testDialects)`, `test/support/databases.ts`) run PostgreSQL on PGlite by default: in process, nothing to install. PGlite has one connection, which `test/support/postgres.ts` lends like a pool of one, so transactions run one after another. A row lock is never waited for there, and the production pool (`postgresPool` in `infrastructure/database/database.ts`: node-postgres, three connections per request, the bigint and numeric parsers) is never used.

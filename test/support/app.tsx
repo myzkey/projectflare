@@ -266,7 +266,7 @@ export const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 /** The path a request goes to, without the origin or the query. */
-export function requestPath(input: RequestInfo | URL) {
+function requestPath(input: RequestInfo | URL) {
   const path = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
   return (path.startsWith("http") ? new URL(path).pathname : path).split("?")[0];
 }

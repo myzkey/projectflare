@@ -12,7 +12,7 @@ import { createD1ProjectRepository } from "../../packages/cloudflare/src/infrast
 import type { TestDatabase } from "./databases";
 
 /** The organization the first sign-in makes. */
-export const demoWorkspaceId = "ws_demo";
+const demoWorkspaceId = "ws_demo";
 
 export type SeedProject = { id: string; name: string; slug: string; key?: string; workspaceId?: string };
 
