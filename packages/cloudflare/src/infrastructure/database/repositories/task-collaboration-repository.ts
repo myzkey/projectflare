@@ -3,7 +3,7 @@ import type {
   TaskCollaborationUseCasePorts,
 } from "@projectflare/core/ports/task-collaboration";
 import { sql as sqlQuery } from "kysely";
-import { database } from "../database";
+import { codeUnitOrder, database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 import {
@@ -124,16 +124,18 @@ export function createD1TaskCollaborationRepository(env: Env): TaskCollaboration
         .selectAll("c")
         .select("u.name as author_name")
         .where("c.task_id", "=", taskId);
+      // Ties by id in code unit order, as core's timeline merges comments with changes (mergeTaskTimeline).
+      const id = codeUnitOrder(sql().dialect, "c.id");
       const before = options.before;
       if (before) {
         query = query.where((eb) =>
           eb.or([
             eb("c.created_at", "<", before.createdAt),
-            eb.and([eb("c.created_at", "=", before.createdAt), eb("c.id", "<", before.id)]),
+            eb.and([eb("c.created_at", "=", before.createdAt), eb(id, "<", before.id)]),
           ]),
         );
       }
-      const rows = await query.orderBy("c.created_at", "desc").orderBy("c.id", "desc").limit(options.limit).execute();
+      const rows = await query.orderBy("c.created_at", "desc").orderBy(id, "desc").limit(options.limit).execute();
       return rows.map((row) => taskCommentFromRow(row));
     },
     createComment: async (comment) => {

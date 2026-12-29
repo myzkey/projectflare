@@ -70,6 +70,17 @@ export function taskProjectIdUnindexed(dialect: SqlDialectName): RawBuilder<stri
   return dialect === "postgres" ? sql<string>`t.project_id` : sql<string>`+t.project_id`;
 }
 
+/**
+ * A text column or expression compared by code unit, as core compares text (`a < b`) and D1 does (SQLite's BINARY):
+ * on PostgreSQL `COLLATE "C"`, whatever collation the database was created with. Under a linguistic one (en_US.UTF-8,
+ * the server default) `ORDER BY id` puts "a_b" before "a1" and "a" before "B"; core's order puts them after. For the
+ * orders and keyset comparisons core relies on: its own sort of the same list, its turns, a merge of two lists.
+ */
+export function codeUnitOrder(dialect: SqlDialectName, text: string | RawBuilder<unknown>): RawBuilder<string> {
+  const expression = typeof text === "string" ? sql.ref(text) : text;
+  return dialect === "postgres" ? sql<string>`${expression} COLLATE "C"` : sql<string>`${expression}`;
+}
+
 /** Rows split so that each insert binds at most 100 parameters (a row binds one per column, plus `extra`). */
 export function sqlRowChunks<T extends object>(rows: readonly T[], extra = 0): T[][] {
   const columns = Math.max(1, ...rows.map((row) => Object.keys(row).length));

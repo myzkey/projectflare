@@ -135,6 +135,44 @@ were created with. No migration adds a business rule as a `CHECK` or a trigger.
   `users_email_lower` that holds two users whose emails differ only by case is refused at its users (409
   `conflict`): restore it into a release before 0037, or fix the emails in the backup first.
 
+## Text Order
+
+Core compares text by UTF-16 code unit (`a < b`), and D1 sorts it the same way (SQLite's `BINARY`). A PostgreSQL
+database sorts text by the collation it was created with, and a server's default is usually a linguistic one
+(`en_US.UTF-8`; `en_US.utf8` in the `postgres` image), where `a_b` comes before `a1` and `a` before `B`. ProjectFlare
+does not ask for a `C` database. Instead, the orders core relies on say `COLLATE "C"` on PostgreSQL
+(`codeUnitOrder` in `infrastructure/database/database.ts`; on D1 the column as it is):
+
+- a project's task list when the database sorts it (past `maxTasksPerProject`), the task search and its cursor
+  (`(status place, due date, created_at, id) > cursor`), and the tasks across projects (`listByProjectIds`): core
+  sorts the same tasks with `compareTasksInBoardOrder`;
+- the overdue scan and the recurrence scan, each project's turn (`row_number() over (... order by ...)`) and the
+  pass's order: core's `overdueInTurns` says the same in memory;
+- a task's comments (with their cursor) and its changes, newest first with ties by id: core's `mergeTaskTimeline`
+  merges the two lists;
+- the order a project's automation rules run in, and which of two tasks for one GitHub issue (or of a workspace's
+  GitHub integrations) is the one used.
+
+No index changes for this. Those orders were sorted already (on expressions, a joined column, or a window), or an
+index gives them up to the time and only the ties by id are sorted (an incremental sort): the same rows are read with
+`COLLATE "C"` as without (10,000 tasks: a page of the search reads 10,001 rows either way; the newest 50 of a task's
+10,000 comments read 51 rows, 50 before). The other orders are left in the database's collation:
+
+- lists for people (members, projects, categories and milestones by name, tokens, webhooks, notifications, the inbox,
+  wiki pages, audit logs): their order is only shown, and their cursors are compared in the database's collation on
+  both sides, so a page goes on where the last one stopped whatever it is;
+- the project export's and the backup's pages, by id: they read in index order (`tasks_project_id_idx` and the
+  primary keys, which have the database's collation). With `COLLATE "C"`, each page of 500 read the project's every
+  task (10,000 rows instead of 500), and keeping the index would take a `COLLATE "C"` copy of each of those indexes.
+  The pages' order is never compared with core's, and the ids the app makes (UUIDs: lowercase hex and hyphens in
+  fixed places, with a fixed prefix where there is one) sort alike under both collations;
+- times and dates (`created_at`, `due_on`, ...): ISO forms of digits with the same separators in the same places,
+  which a collation does not reorder.
+
+`test/code-unit-order.test.ts` checks each order above with ids such as `a_b`, `a1`, `B` and `a`. CI's real-server
+job runs it, and the other PostgreSQL tests, on a database with the server's default collation (`en_US.utf8`)
+([development.md](./development.md#postgresql-in-tests-pglite-or-a-real-server)).
+
 ## Changing The Schema
 
 Every change is an additive migration, written for **both** databases:

@@ -2,7 +2,7 @@ import type { AutomationRuleRepository } from "@projectflare/core/ports/automati
 import type { TaskHistoryRepository } from "@projectflare/core/ports/task-history";
 import { maxTasksPerProject } from "@projectflare/core/domain/task-input";
 import { sql as sqlQuery } from "kysely";
-import { database, sqlList } from "../database";
+import { codeUnitOrder, database, sqlList } from "../database";
 import { reportTaskFromRow, type ReportTaskRow } from "./task-mapper";
 import type { Env } from "../../cloudflare/env";
 import { createD1AutomationRepository } from "./automation-repository";
@@ -28,9 +28,10 @@ export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
         .select([...taskEventColumns.map((column) => `e.${column}` as const), "u.name as actor_name"])
         .where("e.task_id", "=", taskId);
       if (page.before !== null) query = query.where("e.occurred_at", "<", page.before);
+      // Ties by id in code unit order, as core's timeline merges changes with comments (mergeTaskTimeline).
       const results = (await query
         .orderBy("e.occurred_at", "desc")
-        .orderBy("e.id", "desc")
+        .orderBy(codeUnitOrder(database(env).dialect, "e.id"), "desc")
         .limit(page.limit)
         .execute()) as TaskEventRow[];
       return results.map(taskEventFromRow);

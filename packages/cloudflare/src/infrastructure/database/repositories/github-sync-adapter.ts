@@ -8,7 +8,7 @@ import type {
 } from "@projectflare/core/ports/github-sync";
 import type { Clock } from "@projectflare/core/ports/clock";
 import type { WebhookEventRepository } from "@projectflare/core/ports/webhook-events";
-import { database, sqlTimestamp } from "../database";
+import { codeUnitOrder, database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 import { findProjectIdForGitHubRepository } from "./github-repository";
@@ -165,9 +165,9 @@ async function listTasksByGitHubIssueUrl(env: Env, issueUrl: string, projectId: 
     .select(["t.id", "t.project_id", "t.title", "t.description", "t.status"])
     .where("source.id", "=", projectId)
     .where("t.github_issue_url", "=", issueUrl)
-    // Oldest first: of two tasks made for one issue before links, the first is the one linked.
-    .orderBy("t.created_at")
-    .orderBy("t.id")
+    // Oldest first: of two tasks made for one issue before links, the first is the one linked (on every database).
+    .orderBy(codeUnitOrder(database(env).dialect, "t.created_at"))
+    .orderBy(codeUnitOrder(database(env).dialect, "t.id"))
     .execute();
   // A task as the sync reads it (its status checked when it was written).
   return rows.map((row) => ({

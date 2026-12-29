@@ -3,6 +3,7 @@ import type { Task } from "@projectflare/core/domain/task";
 import type { BulkTaskRepository, TaskRepository, TaskUseCasePorts } from "@projectflare/core/ports/tasks";
 import { type Insertable, sql as sqlQuery } from "kysely";
 import {
+  codeUnitOrder,
   type Database,
   database,
   sqlIn,
@@ -108,9 +109,11 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
       : sqlQuery<string>`lower(COALESCE(${sqlQuery.ref(column)}, ''))`;
 
   // The list's order, a task without a status place or a due date sorting by core's `taskSortDefaults`: the same
-  // values a cursor carries. Inlined as literals, so the ORDER BY and the cursor's comparison read alike.
+  // values a cursor carries. Inlined as literals, so the ORDER BY and the cursor's comparison read alike. Text by
+  // code unit, as `compareTasksInBoardOrder` compares it (codeUnitOrder): no index serves this order either way.
   const statusPositionOrder = sqlQuery`COALESCE(s.position, ${sqlQuery.lit(taskSortDefaults.statusPosition)})`;
-  const dueOnOrder = sqlQuery`COALESCE(t.due_on, ${sqlQuery.lit(taskSortDefaults.dueOn)})`;
+  const byCodeUnit = (text: Parameters<typeof codeUnitOrder>[1]) => codeUnitOrder(sql().dialect, text);
+  const dueOnOrder = () => byCodeUnit(sqlQuery`COALESCE(t.due_on, ${sqlQuery.lit(taskSortDefaults.dueOn)})`);
 
   return {
     listByProjectId: async (projectId) => {
@@ -135,9 +138,9 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
       }
       const results = (await listed()
         .orderBy(statusPositionOrder, "asc")
-        .orderBy(dueOnOrder, "asc")
-        .orderBy("t.created_at", "asc")
-        .orderBy("t.id", "asc")
+        .orderBy(dueOnOrder(), "asc")
+        .orderBy(byCodeUnit("t.created_at"), "asc")
+        .orderBy(byCodeUnit("t.id"), "asc")
         .limit(maxTasksPerProject)
         .execute()) as TaskRow[];
 
@@ -183,14 +186,14 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
       if (search.after) {
         const { statusPosition, dueOn, createdAt, id } = search.after;
         query = query.where(
-          sqlQuery<boolean>`(${statusPositionOrder}, ${dueOnOrder}, t.created_at, t.id) > (${statusPosition}, ${dueOn}, ${createdAt}, ${id})`,
+          sqlQuery<boolean>`(${statusPositionOrder}, ${dueOnOrder()}, ${byCodeUnit("t.created_at")}, ${byCodeUnit("t.id")}) > (${statusPosition}, ${dueOn}, ${createdAt}, ${id})`,
         );
       }
       const results = (await query
         .orderBy(statusPositionOrder, "asc")
-        .orderBy(dueOnOrder, "asc")
-        .orderBy("t.created_at", "asc")
-        .orderBy("t.id", "asc")
+        .orderBy(dueOnOrder(), "asc")
+        .orderBy(byCodeUnit("t.created_at"), "asc")
+        .orderBy(byCodeUnit("t.id"), "asc")
         .limit(search.limit)
         .execute()) as TaskRow[];
       return results.map(taskFromRow);
@@ -202,11 +205,11 @@ export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepos
       // Open as core `isOpenTask` says: a status that is no longer defined counts as open, as on the board.
       if (filter.openOnly) query = query.where(openTaskCondition);
       const results = (await query
-        .orderBy(dueOnOrder, "asc")
-        .orderBy("t.project_id", "asc")
+        .orderBy(dueOnOrder(), "asc")
+        .orderBy(byCodeUnit("t.project_id"), "asc")
         .orderBy(statusPositionOrder, "asc")
-        .orderBy("t.created_at", "asc")
-        .orderBy("t.id", "asc")
+        .orderBy(byCodeUnit("t.created_at"), "asc")
+        .orderBy(byCodeUnit("t.id"), "asc")
         .limit(filter.limit)
         .execute()) as TaskRow[];
       return results.map(taskFromRow);

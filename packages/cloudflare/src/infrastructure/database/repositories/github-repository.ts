@@ -2,7 +2,7 @@ import { deriveGitHubWebhookSecret, randomHex } from "@projectflare/core/domain/
 import type { GitHubRepositoryStore, GitHubRepositoryUseCasePorts } from "@projectflare/core/ports/github-repositories";
 import type { GitHubDeliveryPorts } from "@projectflare/core/ports/webhook-events";
 import { sql as sqlQuery } from "kysely";
-import { database, sqlTimestamp } from "../database";
+import { codeUnitOrder, database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 import {
@@ -148,8 +148,9 @@ export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
         .selectFrom("github_integrations")
         .select(["id", "webhook_secret_nonce", "webhook_secret_created_at"])
         .where("workspace_id", "=", workspaceId)
-        .orderBy("created_at")
-        .orderBy("id")
+        // The first is the one used: the same on every database.
+        .orderBy(codeUnitOrder(database(env).dialect, "created_at"))
+        .orderBy(codeUnitOrder(database(env).dialect, "id"))
         .execute();
       const row = rows.find((candidate) => candidate.webhook_secret_nonce) ?? rows[0];
       if (!row) return null;
