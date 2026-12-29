@@ -99,6 +99,11 @@ async function onServer(url: string, statement: string) {
   }
 }
 
+/** Ignores only the server ending a connection because its test database is being dropped. */
+function ignoreShutdown(error: Error & { code?: string }) {
+  if (error.code !== "57P01") throw error;
+}
+
 async function serverPostgres(url: string, record: (sql: string) => void) {
   const templateName = inject("postgresTemplate");
   const name = `${templateName}_${randomBytes(6).toString("hex")}`;
@@ -115,6 +120,9 @@ async function serverPostgres(url: string, record: (sql: string) => void) {
   const sql = postgresDatabase(pool);
   // The test's own statements go through a connection of their own, outside the recorded pool.
   const own = new pg.Pool({ connectionString, max: 1 });
+  // DROP DATABASE ... WITH (FORCE) ends any connection still closing with 57P01 (admin_shutdown); a pool reports
+  // that as an "error" event, which would otherwise surface as an unhandled error after the test passed.
+  for (const each of [pool, own]) each.on("error", ignoreShutdown);
   closeWhenDone({
     close: async () => {
       await Promise.allSettled([sql.close(), own.end()]);
