@@ -537,6 +537,28 @@ migrations/0048_task_comment_reactions.sql                           # (comment_
   quick ones first in their order, then the others in the order they were first given; who reacted in the order they
   did. Backups keep them; a project export and GitHub sync do not.
 
+## Custom Emoji (Stamps)
+
+```text
+packages/core/src/domain/custom-emoji.ts                        # names, images, the custom:<id> reaction
+packages/core/src/application/usecases/manage-custom-emojis.ts  # list, add, delete, image
+packages/cloudflare/src/presentation/http/custom-emoji-routes.ts
+migrations/0049_custom_emojis.sql                               # PostgreSQL 0041
+```
+
+- An organization's own emoji: a name unique in it (1 to 32 of `a-z`, `0-9`, `_`, `-`, starting with a letter or a
+  digit; typed with or without colons, in any case) and an image of at most 256 KB, a PNG, GIF, WebP or JPEG by its
+  content (never SVG). An organization has up to 500. The image is kept in the file bucket (`FILES`) under
+  `<workspaceId>/custom-emojis/<id>` and counts towards the instance's storage limit, as attachments do.
+- `GET /api/workspaces/:workspaceId/custom-emojis` lists them by name (`id`, `name`, `reaction`, `imageUrl`,
+  `contentType`, `byteSize`, `createdByUserId`, `createdByName`, `createdAt`); `POST` (multipart: `name`, `file`) adds
+  one; `DELETE …/custom-emojis/:emojiId` deletes one; `GET …/custom-emojis/:emojiId/image` serves its image. Any
+  member may list, add and see them; only the uploader or an admin may delete one (`custom_emoji_not_yours`).
+- One is given as a reaction by `reaction`, `custom:<id>`, on the reactions' routes: only one of the comment's
+  organization (`invalid_reaction` otherwise). The comment's `reactions` carry that content; a client shows the image
+  of the emoji with that id from the list. Deleting an emoji takes the reactions it was given with it.
+- Backups keep the table, and the images with the bucket's other files.
+
 ## Refactoring Rule
 
 When adding or changing behavior:

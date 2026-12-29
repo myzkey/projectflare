@@ -203,8 +203,10 @@ describe("task flows", () => {
         updateComment: async () => undefined,
         addCommentReaction: async () => undefined,
         removeCommentReaction: async () => undefined,
+        findTaskWorkspaceId: async () => null,
         findTaskNotificationTarget: async () => ({ projectId: "prj", title: "Write docs" }),
       },
+      customEmojis: { findById: async () => null },
       notify: {
         inbox: {
           ids: { create: () => "inb_1" },

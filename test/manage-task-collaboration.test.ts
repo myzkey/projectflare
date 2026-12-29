@@ -35,8 +35,10 @@ function createPorts() {
       updateComment: vi.fn(async () => undefined),
       addCommentReaction: vi.fn(async () => undefined),
       removeCommentReaction: vi.fn(async () => undefined),
+      findTaskWorkspaceId: vi.fn(async () => null),
       findTaskNotificationTarget: vi.fn(async () => null),
     },
+    customEmojis: { findById: vi.fn(async () => null) },
   };
 
   return ports;

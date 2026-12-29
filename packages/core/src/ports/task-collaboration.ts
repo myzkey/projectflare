@@ -1,4 +1,5 @@
 import type { CommentReaction, TaskComment, TaskDependency, TaskDependencyEdge } from "../domain/task-collaboration";
+import type { CustomEmojiRepository } from "./custom-emojis";
 import type { Cursor } from "./pagination";
 import type { Clock } from "./clock";
 
@@ -32,11 +33,15 @@ export type TaskCollaborationRepository = {
     commentId: string;
     userId: string;
     content: CommentReaction;
+    /** The organization's emoji the reaction gives, if it gives one. */
+    customEmojiId: string | null;
     createdAt: string;
   }): Promise<void>;
   /** Removes the user's reaction from the comment; nothing when there is none. */
   removeCommentReaction(reaction: { commentId: string; userId: string; content: CommentReaction }): Promise<void>;
   updateComment(commentId: string, body: string, updatedAt: string): Promise<void>;
+  /** The organization a task's project belongs to; null when there is no such task. */
+  findTaskWorkspaceId(taskId: string): Promise<string | null>;
   /** The task's project and title, for the project's notification of a new comment; null when there is no such task. */
   findTaskNotificationTarget(taskId: string): Promise<TaskNotificationTarget | null>;
 };
@@ -50,4 +55,6 @@ export type TaskCollaborationUseCasePorts = {
   };
   clock: Clock;
   collaboration: TaskCollaborationRepository;
+  /** The organizations' emoji a reaction may give. */
+  customEmojis: Pick<CustomEmojiRepository, "findById">;
 };

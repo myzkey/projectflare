@@ -48,6 +48,9 @@ export const accessRequirements = {
   "announcements.read": workspaceMember,
   "announcements.markRead": workspaceMember,
   "announcements.manage": workspaceAdmin,
+  // Any member adds the organization's emoji; the use case lets only its uploader or an admin delete one.
+  "customEmojis.read": workspaceMember,
+  "customEmojis.manage": { on: "workspace", role: "member", writes: true },
   "onboarding.read": workspaceMember,
   "onboarding.welcome": workspaceMember,
   "onboarding.manage": workspaceAdmin,

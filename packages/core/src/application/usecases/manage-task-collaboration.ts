@@ -1,5 +1,6 @@
 import { ApplicationError } from "../../domain/errors";
-import { listLimit, parseId } from "../../domain/values";
+import { customEmojiIdOf } from "../../domain/custom-emoji";
+import { invalid, listLimit, parseId } from "../../domain/values";
 import {
   parseCommentBody,
   parseCommentReaction,
@@ -188,7 +189,7 @@ export async function updateTaskCommentUseCase(
 
 /**
  * Gives (`react`) or takes back the user's reaction to a comment on the task, and answers the comment with its
- * reactions as they are now. Giving one twice, or taking back one never given, changes nothing. Anyone who may
+ * reactions as they are now. An organization's emoji must be one of the task's organization (`invalid_reaction`). Giving one twice, or taking back one never given, changes nothing. Anyone who may
  * comment may react (the route's rule); reactions notify no one.
  */
 export async function reactToTaskCommentUseCase(
@@ -199,7 +200,19 @@ export async function reactToTaskCommentUseCase(
   const comment = await ports.collaboration.findComment(input.commentId);
   if (!comment || comment.taskId !== input.taskId) throw new ApplicationError("comment_not_found", 404);
   const reaction = { commentId: comment.id, userId: input.userId, content };
-  if (input.react) await ports.collaboration.addCommentReaction({ ...reaction, createdAt: ports.clock.now() });
-  else await ports.collaboration.removeCommentReaction(reaction);
+  if (input.react) {
+    // An organization's emoji: only one of the comment's organization.
+    const customEmojiId = customEmojiIdOf(content);
+    if (customEmojiId) {
+      const [emoji, workspaceId] = await Promise.all([
+        ports.customEmojis.findById(customEmojiId),
+        ports.collaboration.findTaskWorkspaceId(comment.taskId),
+      ]);
+      if (!emoji || emoji.workspaceId !== workspaceId) invalid("invalid_reaction", "content");
+    }
+    await ports.collaboration.addCommentReaction({ ...reaction, customEmojiId, createdAt: ports.clock.now() });
+  } else {
+    await ports.collaboration.removeCommentReaction(reaction);
+  }
   return (await ports.collaboration.findComment(comment.id)) ?? comment;
 }
