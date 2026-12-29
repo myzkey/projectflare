@@ -436,6 +436,38 @@ migrations/0010_task_keys.sql                # projects.key, projects.last_task_
   can see its project). Task URLs in the web app carry the key; a key the app has not learned from a task list yet
   (a task made after the list was loaded) is looked up there, in the project's organization.
 
+### Task references
+
+```txt
+packages/core/src/domain/task-reference.ts               # findTaskReferences, parseTaskKeyList (pure)
+packages/core/src/application/usecases/manage-tasks.ts   # findTasksByKeysUseCase
+packages/ui/src/markdown-view/text-references.ts         # the remark plugin (hand-written mdast traversal)
+packages/ui/src/markdown-view/reference-link.tsx         # ReferenceLink
+apps/web/src/entities/task/ui/task-markdown.tsx          # TaskMarkdown, api/referenced-task-queries.ts
+```
+
+- Markdown of a project (task descriptions, comments, wiki pages and the wiki editor's preview) names tasks as GitHub
+  names issues: `#12` is task 12 of the text's project, `PF-12` the task with that key in the organization. Where a
+  reference may stand is one rule, `findTaskReferences`: not after a Latin letter, a digit, `_` or one of
+  `& # / . @ -` (so `abc#12`, `x/#12`, `&#12;` are none; `タスク#12` and `(#12)` are), not running on into a Latin
+  letter, a digit or `_`, nor into `-` or `.` followed by one (`#12abc`, `PF-1-2`, `#1.5`); numbers from 1 with at
+  most 9 digits, keys uppercase as projects' keys are.
+- `MarkdownView` takes `references` (`find`, `render`) and reports what it found (`onReferences`); it knows nothing
+  of tasks. Its remark plugin runs after remark-gfm, only on plain text: code, inline code, links and their text
+  (autolinked URLs too), definitions, images and raw HTML are left alone. Each reference becomes a link node marked
+  `data-reference` whose text is the reference as written (a heading's id is made from that text), and the app's
+  `render` gives what it shows: a `ReferenceLink` to the task's page, named by its key, with its title and status as
+  the hover title and struck through when done; null (unknown, or not visible) leaves the text as written.
+- `TaskMarkdown` resolves `#12` from the project's task list when it is in the cache (no request). The others, and
+  the project's own when its list is not read, are one request per document,
+  `GET /api/workspaces/:id/tasks/by-key?keys=PF-1,WEB-2` (at most 50 keys, only keys of projects the reader can see),
+  cached under `referencedTasksKey` (`shared/api/query-keys.ts`, below the cross-project `workspaceTasksKey`, so a
+  task change takes the saved task in and marks it stale). The route answers `{ tasks: [{ id, projectId, taskKey,
+  title, status, statusName, statusIsDone }] }` with only the tasks of projects the caller can open, as reading a
+  task (a key that names no task and one they cannot see are both left out); `400 invalid_task_keys` (`field:
+  "keys"`) for anything that is not a list of task keys or more than 50 of them. It is not in `/api/cli` or MCP.
+- The editor keeps references as typed (`test/markdown-lossless.test.ts`); only the rendered view links them.
+
 ## Inbox And Mentions
 
 ```txt

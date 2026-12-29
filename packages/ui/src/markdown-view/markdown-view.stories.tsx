@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, waitFor } from "storybook/test";
 import { MarkdownView } from "./markdown-view";
+import { ReferenceLink } from "./reference-link";
 
 const checklist = `# Release checklist
 
@@ -80,5 +81,51 @@ export const RawHtmlIgnored: Story = {
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelector("script")).toBeNull();
     await expect(canvasElement.querySelector("b")).toBeNull();
+  },
+};
+
+/** The tasks the story's references name; the app looks them up instead (core's findTaskReferences finds them). */
+const referenced: Record<string, { key: string; title: string; done?: boolean }> = {
+  "#12": { key: "PF-12", title: "Write the release notes" },
+  "WEB-3": { key: "WEB-3", title: "Landing page", done: true },
+};
+
+/** A simple stand-in for the app's finder: `#123` and `KEY-123` after a space or at the start. */
+const findReferences = (text: string) =>
+  [...text.matchAll(/(?<=^|[\s(])(?:#|[A-Z][A-Z0-9]{1,5}-)[1-9][0-9]*/g)].map((match) => ({
+    index: match.index,
+    text: match[0],
+  }));
+
+/**
+ * Task references (#12, WEB-3) as links the app renders, named by the task's key with its title on hover; one the
+ * app knows no task for (#99), and those in code or links, stay as written.
+ */
+export const TaskReferences: Story = {
+  args: {
+    markdown:
+      "Blocked by #12 and WEB-3 (done); #99 is unknown.\n\nNot in code: `#12`, nor in [a link #12](https://example.com).",
+    references: {
+      find: findReferences,
+      render: (text) => {
+        const task = referenced[text];
+        return task ? (
+          <ReferenceLink href={`/tasks/${task.key}`} title={task.title} done={task.done}>
+            {task.key}
+          </ReferenceLink>
+        ) : null;
+      },
+    },
+    onReferences: fn(),
+  },
+  play: async ({ args, canvas }) => {
+    const link = canvas.getByRole("link", { name: "PF-12" });
+    await expect(link).toHaveAttribute("href", "/tasks/PF-12");
+    await expect(link).toHaveAttribute("title", "Write the release notes");
+    await expect(canvas.getByRole("link", { name: "WEB-3" })).toHaveAttribute("data-reference-done");
+    await expect(canvas.getByText(/#99 is unknown/)).toBeInTheDocument();
+    await expect(canvas.getByText("#12", { selector: "code" })).toBeInTheDocument();
+    await expect(canvas.getByRole("link", { name: "a link #12" })).toHaveAttribute("href", "https://example.com");
+    await waitFor(() => expect(args.onReferences).toHaveBeenLastCalledWith(["#12", "WEB-3", "#99"]));
   },
 };

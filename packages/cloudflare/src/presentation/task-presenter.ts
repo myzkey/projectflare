@@ -69,6 +69,26 @@ export function presentTask(task: Task): TaskJson {
   return defined(taskFields(task));
 }
 
+/** What a task reference in a document shows (GET /api/workspaces/:id/tasks/by-key): no more than that. */
+export type TaskReferenceJson = Pick<
+  TaskJson,
+  "id" | "project_id" | "title" | "status" | "status_name" | "status_is_done"
+> & {
+  task_key: string | null;
+};
+
+export function presentTaskReference(task: Task): TaskReferenceJson {
+  return {
+    id: task.id,
+    project_id: task.projectId,
+    task_key: task.taskKey ?? null,
+    title: task.title,
+    status: task.status,
+    status_name: task.statusName ?? null,
+    status_is_done: flag(task.statusIsDone) ?? null,
+  };
+}
+
 function taskFields(task: Task): TaskJson {
   return {
     id: task.id,

@@ -85,6 +85,8 @@ describe("API authorization", () => {
     expect(await status(stranger, "GET", "/api/invite/pfi_token")).toBe(200);
     expect(await status(stranger, "POST", "/api/invite/pfi_token/accept")).toBe(200);
     expect(await status(stranger, "POST", "/api/workspaces")).toBe(403);
+    expect(await status(stranger, "GET", "/api/workspaces/ws_1/tasks/by-key")).toBe(404);
+    expect(await status(outsider, "GET", "/api/workspaces/ws_1/tasks/by-key")).toBe(200);
   });
 
   it("lets every member, and only members, leave the organization, never with a token", async () => {
@@ -129,6 +131,11 @@ describe("API authorization", () => {
     expect(matchApiRoute("GET", "/api/workspaces/ws_1/tasks/PF-142")?.params).toEqual({
       workspaceId: "ws_1",
       key: "PF-142",
+    });
+    // The references' lookup is its own route, matched before tasks/:key.
+    expect(matchApiRoute("GET", "/api/workspaces/ws_1/tasks/by-key")).toMatchObject({
+      route: "GET /api/workspaces/:workspaceId/tasks/by-key",
+      params: { workspaceId: "ws_1" },
     });
     expect(matchApiRoute("PUT", "/api/projects/prj_1")).toBeNull();
   });

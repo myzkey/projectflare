@@ -47,6 +47,7 @@ function flowPorts(existing: { categories?: { id: string; name: string }[] } = {
       search: async () => [],
       findById: async (id) => tasks.get(id) ?? null,
       findByKey: async () => null,
+      findByKeys: async () => [],
       count: async () => tasks.size,
       create: async (task) => {
         tasks.set(task.id, task);

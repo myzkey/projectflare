@@ -26,6 +26,7 @@ import type {
   ProjectRole,
   ProjectTaskFigures,
   SystemUpdateOverview,
+  ReferencedTask,
   Task,
   TaskComment,
   TaskDependency,
@@ -525,6 +526,11 @@ export const api = {
   /** A task by its key (PF-142), when the caller can see its project. */
   taskByKey: (workspaceId: string, key: string) =>
     requestJson<Task>(`/api/workspaces/${workspaceId}/tasks/${encodeURIComponent(key)}`),
+  /** The tasks with these keys (at most 50) that the caller can see: what a document's task references show. */
+  tasksByKey: (workspaceId: string, keys: readonly string[]) =>
+    requestJson<{ tasks: ReferencedTask[] }>(
+      `/api/workspaces/${workspaceId}/tasks/by-key?keys=${encodeURIComponent(keys.join(","))}`,
+    ),
   pluginCatalog: () => requestJson<PluginDescriptor[]>("/api/plugins/catalog"),
   installedPlugins: (workspaceId: string) => requestJson<InstalledPlugin[]>(`/api/workspaces/${workspaceId}/plugins`),
   installPlugin: (workspaceId: string, body: InstallPluginBody) =>

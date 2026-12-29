@@ -8,4 +8,6 @@ export {
   projectSegment,
   projectSegmentOf,
   projectsKey,
+  referencedTasksKey,
+  workspaceTasksKey,
 } from "./query-keys";

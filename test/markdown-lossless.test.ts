@@ -36,6 +36,10 @@ const fixtures: Record<string, string> = {
   link: "[ProjectFlare](https://example.com/docs?a=1&b=2)",
   "attachment image": "![diagram.png](/api/attachments/att_1/content)",
   paragraphs: "First paragraph.\n\nSecond paragraph.",
+  // Task references stay as typed: the renderer makes them links, the editor keeps the text.
+  "task references": "See #12, PF-3 and (WEB2-40); タスク#5を参照。",
+  "task reference starting a line": "#12 needs a review\n\nPF-3",
+  "task references in a list and emphasis": "- #1 first\n- **PF-2** second",
 };
 
 /**

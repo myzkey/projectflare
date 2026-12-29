@@ -1,11 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { api, type ProjectTaskFigures, type Task } from "@/shared/api";
+import { api, type ProjectTaskFigures, type Task, workspaceTasksKey } from "@/shared/api";
 import { registerTaskKeys } from "@/shared/routing";
 
 const none: Task[] = [];
-
-/** Every cross-project task list; a task change takes the saved task into them (see applySavedTasks). */
-export const workspaceTasksKey = ["workspace-tasks"] as const;
 
 export type WorkspaceTaskFilter = { assignee: string; status: "open" | "all"; limit?: number };
 

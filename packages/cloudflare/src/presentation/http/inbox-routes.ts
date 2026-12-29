@@ -4,13 +4,13 @@ import {
   markAllInboxReadUseCase,
   markInboxNotificationUseCase,
 } from "@projectflare/core/application/usecases/manage-inbox";
-import { findTaskByKeyUseCase } from "@projectflare/core/application/usecases/manage-tasks";
+import { findTaskByKeyUseCase, findTasksByKeysUseCase } from "@projectflare/core/application/usecases/manage-tasks";
 import { createInboxUseCasePorts, createProjectUseCasePorts, createTaskReadPorts } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { RouteHandlers } from "./api-route";
 import { json } from "./responses";
 import { readOptionalJsonObject } from "./request-body";
-import { presentTask } from "../task-presenter";
+import { presentTask, presentTaskReference } from "../task-presenter";
 import { presentInboxNotification, presentInboxPage } from "../inbox-presenter";
 import { pageParams } from "./paging";
 
@@ -22,6 +22,7 @@ import { pageParams } from "./paging";
  *   GET   /api/workspaces/:id/inbox/unread-count                       { count }
  *   POST  /api/workspaces/:id/inbox/read-all                           { updated }
  *   PATCH /api/inbox/:id  { read?: boolean }                           the notification
+ *   GET   /api/workspaces/:id/tasks/by-key?keys=PF-1,WEB-2             { tasks } (those the caller can see)
  *   GET   /api/workspaces/:id/tasks/:key  (PF-142)                     the task
  */
 export const inboxRoutes = {
@@ -54,6 +55,11 @@ export const inboxRoutes = {
     return json(
       presentInboxNotification(await markInboxNotificationUseCase(input, access, createInboxUseCasePorts(env))),
     );
+  },
+  "GET /api/workspaces/:workspaceId/tasks/by-key": async ({ env, access, url, params }) => {
+    const input = { workspaceId: params.workspaceId, keys: url.searchParams.get("keys") };
+    const tasks = await findTasksByKeysUseCase(input, access, createTaskReadPorts(env));
+    return json({ tasks: tasks.map(presentTaskReference) });
   },
   "GET /api/workspaces/:workspaceId/tasks/:key": async ({ env, access, params }) => {
     const input = { workspaceId: params.workspaceId, key: params.key };

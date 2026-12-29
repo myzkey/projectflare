@@ -4,6 +4,7 @@ import Markdown, { type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { ExternalImage, isSameOriginUrl, ZoomableImage } from "../image-viewer/image-viewer";
 import { cn } from "../lib/cn";
+import { remarkTextReferences, type TextReferenceMatch } from "./text-references";
 
 const baseClass = cn(
   "min-w-0 break-words",
@@ -13,6 +14,8 @@ const baseClass = cn(
   "[&_pre]:scroll-fade [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-ink [&_pre]:px-4 [&_pre]:py-3.5 [&_pre]:font-mono [&_pre]:leading-[1.7] [&_pre]:text-line-soft [&_pre_code]:border-0 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-inherit",
   "[&_img]:max-h-[28rem] [&_img]:rounded-lg [&_img]:border [&_img]:border-line [&_video]:max-h-[28rem] [&_video]:rounded-lg",
   "[&_hr]:border-line",
+  // A reference to something finished (ReferenceLink's `done`).
+  "[&_a[data-reference-done]]:line-through [&_a[data-reference-done]]:decoration-fg-muted",
   "[&_blockquote]:border-s-2 [&_blockquote]:border-line-strong [&_blockquote]:ps-4 [&_blockquote]:text-fg-muted",
   // Tables: bordered, rounded, a tinted header row, rows ruled softly.
   "[&_table]:scroll-fade [&_table]:block [&_table]:w-fit [&_table]:max-w-full [&_table]:overflow-x-auto [&_table]:border-separate [&_table]:border-spacing-0 [&_table]:rounded-lg [&_table]:border [&_table]:border-line [&_table]:text-base",
@@ -49,6 +52,20 @@ export type MarkdownViewProps = {
    * e.g. for an outline.
    */
   onHeadings?(headings: MarkdownHeading[]): void;
+  /**
+   * References in plain text (not in code, links or URLs), such as the app's task references (#12, PF-3): `find`
+   * gives those in a run of text, and each is shown as `render` gives it (null: its text as written). This package
+   * knows nothing of what they refer to.
+   */
+  references?: MarkdownReferences;
+  /** The references found (their texts, each once, in document order), reported once rendered and when they change. */
+  onReferences?(references: string[]): void;
+};
+
+export type MarkdownReferences = {
+  find(text: string): TextReferenceMatch[];
+  /** What a reference shows, e.g. a ReferenceLink; null: its text as written. */
+  render(text: string): ReactNode;
 };
 
 type HastNode = { type: string; value?: string; children?: HastNode[] };
@@ -76,14 +93,19 @@ const markdownImage: Components["img"] = ({ src, alt }) =>
  * Renders Markdown (with GitHub tables, task lists and strikethrough) as read-only text.
  * Raw HTML in the source is not rendered.
  */
-export function MarkdownView({ markdown, size = "sm", onHeadings }: MarkdownViewProps) {
+export function MarkdownView({ markdown, size = "sm", onHeadings, references, onReferences }: MarkdownViewProps) {
   // Headings are collected while rendering (ids made unique in document order), then reported once rendered.
   const collected: MarkdownHeading[] = [];
   const used = new Map<string, number>();
   const onHeadingsRef = useRef(onHeadings);
   const reported = useRef<string | null>(null);
+  // References are found while the tree is transformed (each render), then reported once rendered.
+  const found: string[] = [];
+  const onReferencesRef = useRef(onReferences);
+  const reportedReferences = useRef<string | null>(null);
   useEffect(() => {
     onHeadingsRef.current = onHeadings;
+    onReferencesRef.current = onReferences;
   });
 
   const heading =
@@ -102,9 +124,15 @@ export function MarkdownView({ markdown, size = "sm", onHeadings }: MarkdownView
         </Tag>
       );
     };
+  const reference: Components["a"] = ({ node: _node, children, ...props }) => {
+    const text = (props as Record<string, unknown>)["data-reference"];
+    if (typeof text !== "string") return <a {...props}>{children}</a>;
+    return references?.render(text) ?? text;
+  };
   const components: Components = {
     img: markdownImage,
     ...(onHeadings ? { h1: heading(1), h2: heading(2), h3: heading(3) } : {}),
+    ...(references ? { a: reference } : {}),
   };
 
   useEffect(() => {
@@ -115,9 +143,21 @@ export function MarkdownView({ markdown, size = "sm", onHeadings }: MarkdownView
     onHeadingsRef.current([...collected]);
   });
 
+  useEffect(() => {
+    if (!onReferencesRef.current) return;
+    const unique = [...new Set(found)];
+    const key = JSON.stringify(unique);
+    if (key === reportedReferences.current) return;
+    reportedReferences.current = key;
+    onReferencesRef.current(unique);
+  });
+
   return (
     <div className={cn(baseClass, sizeClass[size])}>
-      <Markdown remarkPlugins={[remarkGfm]} components={components}>
+      <Markdown
+        remarkPlugins={references ? [remarkGfm, [remarkTextReferences, { find: references.find, found }]] : [remarkGfm]}
+        components={components}
+      >
         {markdown}
       </Markdown>
     </div>

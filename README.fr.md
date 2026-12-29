@@ -43,6 +43,7 @@ ProjectFlare ne cherche pas à remplacer Jira, Linear, Notion, Redmine ou OpenPr
 
 - Wiki Markdown avec arborescence de pages, plan, historique des révisions, brouillons qui survivent à un rechargement et protection contre les conflits (voir [Édition du wiki](./docs/editor-lossless.md))
 - Un éditeur riche adossé à Markdown pour les descriptions de tâches, les commentaires et les pages wiki
+- Références aux tâches dans le Markdown, comme sur GitHub : `#12` (une tâche du même projet) et `PF-12` (une tâche de tout projet que vous voyez) deviennent des liens nommés par la clé de la tâche, avec son titre et son statut au survol
 - Images et vidéos légères téléversées dans les tâches et les pages wiki, y compris par collage ou dépôt
 
 **Membres et accès**
