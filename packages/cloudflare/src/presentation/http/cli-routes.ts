@@ -26,6 +26,7 @@ export const cliRoutes = [
   "GET /api/projects/:projectId/tasks",
   "POST /api/projects/:projectId/tasks",
   "GET /api/tasks/:taskId",
+  "GET /api/workspaces/:workspaceId/tasks/:key",
   "PATCH /api/tasks/:taskId",
   "GET /api/tasks/:taskId/comments",
   "POST /api/tasks/:taskId/comments",
