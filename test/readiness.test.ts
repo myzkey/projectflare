@@ -26,11 +26,16 @@ describe.each(testDialects)("readiness and diagnostics on %s", (dialect) => {
       body: (await response.json()) as { ready: boolean; checks: Record<string, string> },
     };
   };
-  /** Records migrations as applied the way each database's migrator does (the PostgreSQL test schema has no table). */
+  /**
+   * Records migrations as applied the way each database's migrator does (PGlite's test schema has no table; a real
+   * server's test database was migrated by the migrator, so it has every row already).
+   */
   const recordMigration = async (name: string) => {
     if (dialect === "postgres") {
       await db.exec("CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)");
-      await db.exec(`INSERT INTO schema_migrations (name, applied_at) VALUES ('${name}', 'now')`);
+      await db.exec(
+        `INSERT INTO schema_migrations (name, applied_at) VALUES ('${name}', 'now') ON CONFLICT DO NOTHING`,
+      );
     } else {
       await db.exec(`INSERT INTO d1_migrations (name, applied_at) VALUES ('${name}', CURRENT_TIMESTAMP)`);
     }
@@ -61,7 +66,10 @@ describe.each(testDialects)("readiness and diagnostics on %s", (dialect) => {
 
     const fresh = await createTestDatabase(dialect);
     if (dialect === "postgres") {
-      await fresh.exec("CREATE TABLE schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)");
+      await fresh.exec(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)",
+      );
+      await fresh.exec("DELETE FROM schema_migrations");
       await fresh.exec("INSERT INTO schema_migrations (name, applied_at) VALUES ('0001_initial.sql', 'now')");
     } else {
       await fresh.exec(`DELETE FROM d1_migrations WHERE name = '${expectedMigrations.sqlite}'`);

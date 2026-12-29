@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { postgresServer } from "./support/postgres";
 
 describe.each(testDialects)("task keys on %s", (dialect) => {
   let env: Env;
@@ -69,12 +70,12 @@ describe.each(testDialects)("task keys on %s", (dialect) => {
     expect(first.body).toMatchObject({ number: 1, taskKey: "PF-1" });
 
     // Created together: every task still gets its own number. (PGlite has a single connection, on which
-    // transactions cannot overlap, so there they are created one after another; on a real server the counter's
-    // row lock makes the second transaction wait for the first.)
+    // transactions cannot overlap, so there they are created one after another; on a real server (TEST_POSTGRES_URL)
+    // they overlap, and the counter's row lock makes the second transaction wait for the first.)
     const create = (n: number) =>
       api("dev@example.com", `/api/projects/${project.id}/tasks`, { method: "POST", body: { title: `T${n}` } });
     const together =
-      dialect === "d1"
+      dialect === "d1" || postgresServer
         ? await Promise.all([2, 3, 4, 5, 6].map(create))
         : [await create(2), await create(3), await create(4), await create(5), await create(6)];
     expect(together.map((created) => created.status)).toEqual([201, 201, 201, 201, 201]);
