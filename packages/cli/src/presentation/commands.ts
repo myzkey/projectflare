@@ -1,6 +1,7 @@
 import { CliError } from "../application/errors.ts";
 import { describeVersion } from "../application/version.ts";
 import type { Command } from "./command.ts";
+import { commentCommands } from "./comment-commands.ts";
 import { commandHelp, rootHelp } from "./help.ts";
 import { profileCommands } from "./profile-commands.ts";
 import { projectCommands } from "./project-commands.ts";
@@ -38,4 +39,5 @@ export const commands: readonly Command[] = [
   ...profileCommands,
   ...projectCommands,
   ...taskCommands,
+  ...commentCommands,
 ];

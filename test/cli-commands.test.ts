@@ -505,6 +505,72 @@ describe.each(testDialects)("cli commands against the Worker on %s", (dialect) =
     expect(await db.get("SELECT title FROM tasks WHERE id = 'tsk_a1'")).toEqual({ title: "Theirs" });
   });
 
+  it("comment add posts the arguments or stdin, and comment list shows the latest oldest first", async () => {
+    const { token } = await createToken({ accessLevel: "write" });
+    expect((await login(token)).code).toBe(0);
+    expect(await cli(["comment", "list", "ALP-1"])).toMatchObject({ code: 0, stdout: "No comments on ALP-1.\n" });
+
+    expect(await cli(["comment", "add", "ALP-1", "Looks", "good"])).toMatchObject({
+      code: 0,
+      stdout: "Commented on ALP-1.\n",
+    });
+    const piped = await json(["comment", "add", "ALP-1"], { stdin: "From stdin\n\tsecond line" });
+    expect(piped.envelope).toMatchObject({ ok: true, data: { body: "From stdin\n\tsecond line" } });
+    // The server refuses control characters in a comment: exit 6, nothing posted.
+    expect(await json(["comment", "add", "ALP-1", "Evil\u001b[2J"])).toMatchObject({
+      code: 6,
+      envelope: { error: { code: "invalid_request", details: { serverError: "invalid_text" } } },
+    });
+    for (let index = 0; index < 3; index++) {
+      expect((await cli(["comment", "add", "ALP-1", `Note ${index}`])).code).toBe(0);
+    }
+
+    // Comments written in the same second: give them distinct times, so their order is the test's.
+    await db.exec(`
+      UPDATE task_comments SET created_at = CASE body
+        WHEN 'Looks good' THEN '2027-01-01 10:00:00' WHEN 'Note 0' THEN '2027-01-01 10:02:00'
+        WHEN 'Note 1' THEN '2027-01-01 10:03:00' WHEN 'Note 2' THEN '2027-01-01 10:04:00'
+        ELSE '2027-01-01 10:01:00' END
+      WHERE task_id = 'tsk_a1';
+      UPDATE task_comments SET updated_at = created_at WHERE task_id = 'tsk_a1';`);
+    const text = await cli(["comment", "list", "ALP-1", "--limit", "4"]);
+    expect(text.code).toBe(0);
+    const blocks = text.stdout.trimEnd().split("\n\n");
+    expect(blocks[0]).toBe("Older comments are not shown; --limit takes up to 1000.");
+    expect(blocks.slice(1).map((block) => block.split("\n").slice(1))).toEqual([
+      ["  From stdin", "      second line"],
+      ["  Note 0"],
+      ["  Note 1"],
+      ["  Note 2"],
+    ]);
+    expect(blocks[1]).toMatch(/^owner {2}2027-01-01 10:01:00$/m);
+
+    const all = await json(["comment", "list", "ALP-1"]);
+    expect(all.envelope.data).toMatchObject({ task: { id: "tsk_a1", taskKey: "ALP-1" }, truncated: false });
+    expect(all.envelope.data.comments.map((comment: { body: string }) => comment.body)).toEqual([
+      "Note 2",
+      "Note 1",
+      "Note 0",
+      "From stdin\n\tsecond line",
+      "Looks good",
+    ]);
+
+    expect(await json(["comment", "add", "ALP-1"], { stdin: "  \n" })).toMatchObject({
+      code: 2,
+      envelope: { error: { code: "missing_argument" } },
+    });
+    expect(await json(["comment", "list", "ALP-1", "--limit", "0"])).toMatchObject({ code: 2 });
+    expect(await json(["comment", "add", "ALP-99", "Hi"])).toMatchObject({ code: 6 });
+
+    const reader = await createToken({ accessLevel: "read" });
+    const env = { PROJECTFLARE_URL: origin, PROJECTFLARE_TOKEN: reader.token };
+    expect(await json(["comment", "add", "ALP-1", "Nope"], { env })).toMatchObject({
+      code: 4,
+      envelope: { error: { code: "permission_denied" } },
+    });
+    expect((await json(["comment", "list", "ALP-1"], { env })).envelope.data.comments).toHaveLength(5);
+  });
+
   it("reports what the server refuses with exit 4: a read-only token, and a role that does not allow it", async () => {
     const reader = await createToken({ accessLevel: "read" });
     const readOnly = await cli(["test", "create-task"], {

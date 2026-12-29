@@ -604,6 +604,34 @@ $ projectflare task update CNM-4 --status done
 Updated CNM-4: Write the release notes
 ```
 
+### `comment list`
+
+A task's latest comments (`GET /api/cli/tasks/:id/comments`, read newest first, 50 a page), the task named as for
+`task view`. `--limit <n>` (1 to 1000, default 20) says how many; the text shows them oldest first, each as its
+author, time (`(edited)` when changed since) and body, indented, with control characters replaced. When older ones
+were left out, a line before them says so.
+
+```sh
+$ projectflare comment list CNM-4 --limit 2
+Alice  2027-01-15 09:12:40
+  Drafted; needs a review.
+
+Bob  2027-01-15 10:03:11
+  Looks good.
+```
+
+`--json` gives `data` `{ task: { id, taskKey }, comments, truncated }`: `comments` newest first as the server answers
+them (`id`, `body`, `authorUserId`, `authorName`, `createdAt`, `updatedAt`), `truncated` true when older ones may
+follow.
+
+### `comment add`
+
+A new comment on a task (`POST /api/cli/tasks/:id/comments`), sent once. Its text is the arguments after the task,
+joined by spaces, or stdin when there are none or the text is `-` (`git log -1 --format=%B | projectflare comment add
+CNM-4`); with neither, or with only spaces, the command fails with exit 2. The server checks the text (control
+characters are `invalid_text`, exit 6); a read-only token is `permission_denied` (exit 4). `--json` gives `data` the
+new comment.
+
 ### Scripts and CI
 
 ```sh
@@ -663,12 +691,12 @@ Later commands (#224) follow `project list` (`presentation/project-commands.ts`)
 
 ## Tests
 
-| What                                                                                                                                                 | Where                                                         | Runs                         |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------- |
-| Conventions, profiles, the HTTP client, the built bin                                                                                                | `test/cli-{conventions,profiles,http-client,package}.test.ts` | `check` job (`pnpm test`)    |
-| The commands against the Worker (D1, PostgreSQL), read-only, expired, revoked and viewer tokens                                                      | `test/cli-commands.test.ts`                                   | `check` and `postgres` jobs  |
-| Pack, install the tarball offline into a fresh prefix, run, uninstall                                                                                | `pnpm test:cli:pack` (`scripts/cli/pack-smoke.ts`)            | `cli` job of static-analysis |
-| The built CLI against `wrangler dev` (login, status --check, project list, task list, view, create and update, a scoped and a revoked token, logout) | `pnpm test:e2e:cli` (`scripts/e2e/cli.ts`)                    | `playwright` job of e2e      |
+| What                                                                                                                                                           | Where                                                         | Runs                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------- |
+| Conventions, profiles, the HTTP client, the built bin                                                                                                          | `test/cli-{conventions,profiles,http-client,package}.test.ts` | `check` job (`pnpm test`)    |
+| The commands against the Worker (D1, PostgreSQL), read-only, expired, revoked and viewer tokens                                                                | `test/cli-commands.test.ts`                                   | `check` and `postgres` jobs  |
+| Pack, install the tarball offline into a fresh prefix, run, uninstall                                                                                          | `pnpm test:cli:pack` (`scripts/cli/pack-smoke.ts`)            | `cli` job of static-analysis |
+| The built CLI against `wrangler dev` (login, status --check, project list, task list, view, create and update, comments, a scoped and a revoked token, logout) | `pnpm test:e2e:cli` (`scripts/e2e/cli.ts`)                    | `playwright` job of e2e      |
 
 `pnpm test:e2e:cli` starts its own Worker on port 8841 (`CLI_E2E_PORT`) with a fresh database in `.wrangler/e2e-8841`
 (never `pnpm dev`'s 8787 or `.wrangler/state`), creates the tokens through the REST API as the development user, runs

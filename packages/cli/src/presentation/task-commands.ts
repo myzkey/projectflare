@@ -28,14 +28,14 @@ import { formatTable, plain } from "./table.ts";
  * are only how the list is shown; what a task is and who may see it is the server's.
  */
 
-const taskOption = {
+export const taskOption = {
   name: "task",
   description: "The task: its key (PRO-12), its number in the project (12) or its id",
   required: true,
 } as const;
 
 /** The task a command line names: by id, by key in the token's organization, or by number in the project. */
-async function findTask(session: ServerSession, input: string, signal: AbortSignal): Promise<Task> {
+export async function findTask(session: ServerSession, input: string, signal: AbortSignal): Promise<Task> {
   const target = parseTaskArgument(input, "task");
   const { api } = session;
   if ("id" in target) return readTask(api, target.id, signal);
