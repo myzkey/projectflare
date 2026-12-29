@@ -139,10 +139,29 @@ function camelCaseKeys(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).map(([key, child]) => [toCamelCase(key), camelCaseKeys(child)]));
 }
 
+/**
+ * Renames camelCase keys to snake_case, deeply: every answer goes through it (a project's list can hold 10,000 tasks),
+ * so it uses plain loops and remembers converted keys, as the server's rename does (presentation/http/responses.ts).
+ */
 function snakeCaseKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(snakeCaseKeys);
+  if (Array.isArray(value)) {
+    const out: unknown[] = [];
+    for (let index = 0; index < value.length; index++) out.push(snakeCaseKeys(value[index]));
+    return out;
+  }
   if (!isPlainObject(value)) return value;
-  return Object.fromEntries(Object.entries(value).map(([key, child]) => [toSnakeCase(key), snakeCaseKeys(child)]));
+  const out: Record<string, unknown> = {};
+  const keys = Object.keys(value);
+  for (let index = 0; index < keys.length; index++) {
+    const key = keys[index]!;
+    const renamed = toSnakeCase(key);
+    const child = snakeCaseKeys(value[key]);
+    // "__proto__" has no capital to rename: it stays a key of its own, as JSON.parse made it, not the prototype.
+    if (renamed === "__proto__")
+      Object.defineProperty(out, renamed, { value: child, enumerable: true, writable: true, configurable: true });
+    else out[renamed] = child;
+  }
+  return out;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -153,8 +172,28 @@ function toCamelCase(key: string): string {
   return key.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
 }
 
+// Keys come mostly from field names, but nested JSON (a view's state, a plugin's settings) can carry any key: bound
+// the cache.
+const snakeCaseCacheLimit = 4096;
+const snakeCaseCache = new Map<string, string>();
+
+/** Same result as key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`): A–Z only, each after an underscore. */
 function toSnakeCase(key: string): string {
-  return key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+  const cached = snakeCaseCache.get(key);
+  if (cached !== undefined) return cached;
+  let result = "";
+  let start = 0;
+  for (let index = 0; index < key.length; index++) {
+    const code = key.charCodeAt(index);
+    if (code >= 65 && code <= 90) {
+      result += `${key.slice(start, index)}_${String.fromCharCode(code + 32)}`;
+      start = index + 1;
+    }
+  }
+  result = start === 0 ? key : result + key.slice(start);
+  if (snakeCaseCache.size >= snakeCaseCacheLimit) snakeCaseCache.clear();
+  snakeCaseCache.set(key, result);
+  return result;
 }
 
 /** Identifies the last item already shown; the server returns items older than it. */
