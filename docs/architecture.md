@@ -264,7 +264,7 @@ packages/cloudflare/src/presentation/http/webhook-intake.ts, queue-consumer.ts
 
 - Statuses are each project's own, so GitHub finds them by kind: a closed issue or a merged pull request moves
   the task to the project's first done status; an open issue keeps open work where it is (else the first open
-  status); an open pull request moves it to a status with the id `review` if the project has one. A pull request
+  status); an open pull request moves it to the project's first open status flagged as review (`isReviewStatus`), whatever its id or name; without one, open work stays where it is. A pull request
   closed without merging changes nothing.
 - A pull request moves only the tasks of the issues it closes, read as GitHub reads closing keywords (`Fixes #12`,
   `Closes owner/repo#12`, `Resolves https://github.com/owner/repo/issues/12`; also close/closed, fix/fixed,
@@ -588,7 +588,7 @@ shows it.
   `review`, or a name containing "review" in any case), so the filter shows the same tasks after the upgrade; a
   backup of an older release is restored the same way (`withNewerColumns` in `domain/backup.ts`). A renamed or
   translated review status stays in the filter; a status merely named, say, "Review notes" is not in it unless the
-  project flags it. GitHub's pull-request sync still moves a task to the status with the id `review`.
+  project flags it. GitHub's pull-request sync moves a task to the first status with the flag too.
 - Behaviour change in the web app: tasks in an archived status no longer count as overdue, at risk or open in "my
   tasks" (by due date or by project) or on the roadmap, and a project whose remaining tasks are all archived is no
   longer "late".
