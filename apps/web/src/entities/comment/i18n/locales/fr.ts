@@ -8,4 +8,18 @@ export default {
   send: "Envoyer le commentaire",
   editComment: "Modifier le commentaire",
   edited: "modifié",
+  reactions: "Réactions",
+  addReaction: "Ajouter une réaction",
+  reactedBy: "{{names}} a réagi avec {{emoji}}",
+  you: "Vous",
+  reaction: {
+    "+1": "Pouce levé",
+    "-1": "Pouce baissé",
+    laugh: "Rire",
+    hooray: "Hourra",
+    confused: "Perplexe",
+    heart: "Cœur",
+    rocket: "Fusée",
+    eyes: "Yeux",
+  },
 } satisfies LocaleTranslation<typeof commentJa, "fr">;

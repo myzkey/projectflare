@@ -5,4 +5,18 @@ export const commentJa = {
   send: "コメントを送信",
   editComment: "コメントを編集",
   edited: "編集済み",
+  reactions: "リアクション",
+  addReaction: "リアクションを付ける",
+  reactedBy: "{{names}} が {{emoji}} でリアクション",
+  you: "あなた",
+  reaction: {
+    "+1": "いいね",
+    "-1": "よくないね",
+    laugh: "笑う",
+    hooray: "おめでとう",
+    confused: "困惑",
+    heart: "ハート",
+    rocket: "ロケット",
+    eyes: "見てる",
+  },
 } as const;

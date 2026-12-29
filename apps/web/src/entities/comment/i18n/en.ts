@@ -8,4 +8,18 @@ export const commentEn = {
   send: "Send comment",
   editComment: "Edit comment",
   edited: "edited",
+  reactions: "Reactions",
+  addReaction: "Add reaction",
+  reactedBy: "{{names}} reacted with {{emoji}}",
+  you: "You",
+  reaction: {
+    "+1": "Thumbs up",
+    "-1": "Thumbs down",
+    laugh: "Laugh",
+    hooray: "Hooray",
+    confused: "Confused",
+    heart: "Heart",
+    rocket: "Rocket",
+    eyes: "Eyes",
+  },
 } as const satisfies TranslationOf<typeof commentJa>;

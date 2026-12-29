@@ -8,4 +8,18 @@ export default {
   send: "댓글 보내기",
   editComment: "댓글 편집",
   edited: "편집됨",
+  reactions: "반응",
+  addReaction: "반응 추가",
+  reactedBy: "{{names}}님이 {{emoji}}(으)로 반응했습니다",
+  you: "나",
+  reaction: {
+    "+1": "좋아요",
+    "-1": "싫어요",
+    laugh: "웃음",
+    hooray: "축하",
+    confused: "혼란",
+    heart: "하트",
+    rocket: "로켓",
+    eyes: "눈",
+  },
 } satisfies LocaleTranslation<typeof commentJa, "ko">;

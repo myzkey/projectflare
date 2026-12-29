@@ -27,3 +27,13 @@ export function useUpdateComment(taskId: string | null, projectId: string | null
     onSuccess: () => queryClient.invalidateQueries({ queryKey: timelineKey(projectId, taskId) }),
   });
 }
+
+/** Gives or takes back the user's reaction to a comment, then reloads the task's timeline. */
+export function useReactToComment(taskId: string | null, projectId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ commentId, content, give }: { commentId: string; content: string; give: boolean }) =>
+      api.reactToComment(taskId ?? "", commentId, content, give),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: timelineKey(projectId, taskId) }),
+  });
+}
