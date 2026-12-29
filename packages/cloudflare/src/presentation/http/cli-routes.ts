@@ -1,19 +1,13 @@
-import { authenticateTokenCallerUseCase } from "@projectflare/core/application/usecases/manage-api-tokens";
 import { runInstanceCommand } from "@projectflare/core/application/usecases/manage-instance";
-import { tokenRestrictionOf } from "@projectflare/core/domain/api-token";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import {
-  createApiTokenUseCasePorts,
-  createD1AuditLog,
-  createUserUseCasePorts,
-  instanceStatePorts,
-} from "../../infrastructure/adapters";
+import { createD1AuditLog, instanceStatePorts } from "../../infrastructure/adapters";
 import { asCallerError } from "../../infrastructure/database/constraint-errors";
 import type { Env } from "../../infrastructure/cloudflare/env";
-import { type ApiRoute, createRequestAccess, matchApiRoute, type RequestAccess } from "./access-control";
+import { type ApiRoute, matchApiRoute } from "./access-control";
 import type { RouteHandler } from "./api-route";
-import { callerAddress, limitRate, refuseCrossSite, requireContentType } from "./request-guards";
+import { refuseCrossSite, requireContentType } from "./request-guards";
 import { jsonError } from "./responses";
+import { authenticateTokenRequest } from "./token-auth";
 
 /** The prefix of the routes a command-line client calls with an API token (docs/api-cli.md). */
 const cliPrefix = "/api/cli";
@@ -73,29 +67,16 @@ export async function handleCliRequest(
   url: URL,
   handlers: Record<ApiRoute, RouteHandler>,
 ): Promise<Response> {
-  // Tokens are kept in the database: the demo (no database) has none.
-  const ports = createApiTokenUseCasePorts(env);
-  const users = createUserUseCasePorts(env);
-  if (!ports || !users) throw new ApplicationError("database_required", 503);
-  // Before the token is looked up, so guessing tokens is limited too (as at /mcp).
-  await limitRate(request, env, `cli:${callerAddress(request)}`);
-
-  const secret = bearer(request);
-  let access: RequestAccess;
-  try {
-    const caller = await authenticateTokenCallerUseCase(secret, { ...ports, users: users.users });
-    access = createRequestAccess(env, { ...caller.user, group: null }, tokenRestrictionOf(caller.token));
-  } catch (error) {
-    if (!(error instanceof ApplicationError)) throw error;
-    // Which check failed (unknown, expired, revoked, its user gone) is only in the log, never the token itself.
-    if (secret) console.warn(`CLI token refused: ${error.code}`);
-    const response = jsonError(secret ? "invalid_token" : "token_required", 401);
-    response.headers.set(
-      "www-authenticate",
-      `Bearer realm="ProjectFlare CLI"${secret ? `, error="invalid_token"` : ""}`,
-    );
+  // Tokens are kept in the database: the demo (no database) has none (503). Rate limited before the token is looked up.
+  const authenticated = await authenticateTokenRequest(request, env, "CLI");
+  if ("refused" in authenticated) {
+    // The same answer whatever check failed (unknown, expired, revoked, its user gone).
+    const { sent, wwwAuthenticate } = authenticated.refused;
+    const response = jsonError(sent ? "invalid_token" : "token_required", 401);
+    response.headers.set("www-authenticate", wwwAuthenticate);
     return response;
   }
+  const { access } = authenticated;
 
   const matched = matchCliRoute(request.method, url.pathname);
   if (!matched) throw new ApplicationError("not_found", 404);
@@ -143,11 +124,6 @@ export async function handleCliRequest(
     await record("failure", {}, error instanceof ApplicationError ? error.code : "internal_error");
     throw error;
   }
-}
-
-function bearer(request: Request): string | null {
-  const header = request.headers.get("authorization");
-  return header?.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() || null : null;
 }
 
 const short = (value: unknown) => (typeof value === "string" && value ? value.slice(0, 200) : null);
