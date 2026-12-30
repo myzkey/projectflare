@@ -25,8 +25,9 @@ export function editorToolbarClass(variant: EditorVariant = "field") {
 }
 
 const inputSizeClass: Record<EditorSize, string> = {
-  // A comment box: one line until it is written in, then room for a few paragraphs (it keeps its text's height).
-  sm: "min-h-10 max-h-32 overflow-auto px-3 py-2 leading-relaxed outline-none transition-[min-height] duration-150 focus:min-h-32 focus:max-h-[40vh] motion-reduce:transition-none",
+  // A comment box: one line until it is written in, then room for a few paragraphs (it keeps its text's height), also
+  // when the focus leaves it with something written (see MarkdownEditor).
+  sm: "min-h-10 max-h-32 overflow-auto px-3 py-2 leading-relaxed outline-none transition-[min-height] duration-150 focus:min-h-32 focus:max-h-[40vh] group-data-written/editor:min-h-32 group-data-written/editor:max-h-[40vh] motion-reduce:transition-none",
   md: "min-h-20 max-h-44 overflow-auto px-3 py-2 leading-relaxed outline-none",
   lg: "min-h-80 px-3 py-2.5 leading-relaxed outline-none",
 };

@@ -77,7 +77,10 @@ export type MarkdownEditorProps = {
   /** Under the text, e.g. the document's attachments. */
   footer?: ReactNode;
   onUploadFiles?: (files: File[]) => Promise<string[]>;
-  /** focus: the formatting buttons show only while writing, so an idle box is one line (e.g. a comment bar). */
+  /**
+   * focus: the formatting buttons show only while writing or once something is written, so an idle, empty box is one
+   * line (e.g. a comment bar).
+   */
   toolbar?: "always" | "focus";
   /** Called with the Markdown after each change (for drafts); the form still submits the hidden input. */
   onMarkdownChange?: (markdown: string) => void;
@@ -131,9 +134,14 @@ function MarkdownEditor(props: MarkdownEditorProps) {
 
   return (
     <div
+      // Written in: the box keeps its toolbar and its room when the focus leaves it. Pressing a button next to it
+      // (a comment's Send) takes the focus first: were the box to shrink then, the button would move from under the
+      // pointer before the click ends, and the click would be lost.
+      data-written={markdown.trim() ? "" : undefined}
       className={cn(
+        "group/editor",
         editorShellClass(variant),
-        props.toolbar === "focus" && "[&:not(:focus-within)>div:first-of-type]:hidden",
+        props.toolbar === "focus" && "[&:not(:focus-within):not([data-written])>div:first-of-type]:hidden",
       )}
     >
       <input type="hidden" name={props.name} value={markdown} />

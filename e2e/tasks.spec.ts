@@ -163,3 +163,42 @@ test("keeps what was typed in the new task form before the statuses arrived", as
   await page.getByRole("button", { name: "Add task" }).click();
   await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
 });
+
+test("a written comment keeps its box when Send takes the focus, so the first click sends it", async ({
+  page,
+  app,
+  api,
+  unique,
+}) => {
+  const project = await api.createProject({ name: unique("E2E comment box") });
+  const task = await api.createTask(project.id, { title: unique("E2E comment box") });
+  // Without the box's growing animation, its size is read where it ends.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await app.gotoProjectPage(project, `tasks/${task.taskKey}`);
+  const form = page.getByRole("form", { name: "Write a comment" });
+  const box = form.getByRole("textbox", { name: "Write a comment" });
+  const send = form.getByRole("button", { name: "Send comment" });
+  const bold = form.getByRole("button", { name: "Bold" });
+
+  // Idle and empty: one line, without the formatting buttons.
+  await expect(bold).toBeHidden();
+  await box.click();
+  await expect(bold).toBeVisible();
+  const text = unique("E2E sent at once");
+  await box.pressSequentially(text);
+  const minHeight = () => box.evaluate((element) => getComputedStyle(element).minHeight);
+  const roomWhileWriting = await minHeight();
+
+  // Pressing Send moves the focus to it before the click ends: the box must not shrink under the pointer then.
+  await send.focus();
+  await expect(bold).toBeVisible();
+  expect(await minHeight()).toBe(roomWhileWriting);
+  await send.click();
+  await expect(
+    page.getByRole("region", { name: "Activity" }).getByRole("article").filter({ hasText: text }),
+  ).toBeVisible();
+  // Sent, the box is empty again and folds back to one line once left.
+  await expect(box).toHaveText("");
+  await page.getByRole("heading", { name: task.title, exact: true }).click();
+  await expect(bold).toBeHidden();
+});
