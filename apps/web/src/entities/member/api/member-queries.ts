@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ApiError,
   api,
   type ProjectRole,
   type WorkspaceRole,
@@ -27,10 +28,18 @@ const memberKeys = {
 };
 
 /** One person of the organization, with the projects they are in. */
+/**
+ * One person of the organization, with their projects. Null when they are not a member (a link to someone who left):
+ * the page says so itself, so that answer is no error for the toast.
+ */
 export function useMemberProfile(workspaceId: string | null, userId: string | null) {
   const query = useQuery({
     queryKey: memberKeys.profile(workspaceId, userId),
-    queryFn: () => api.workspaceMember(workspaceId ?? "", userId ?? ""),
+    queryFn: () =>
+      api.workspaceMember(workspaceId ?? "", userId ?? "").catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }),
     enabled: Boolean(workspaceId && userId),
     retry: false,
   });
