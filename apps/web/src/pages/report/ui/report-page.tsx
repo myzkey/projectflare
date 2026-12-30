@@ -48,7 +48,7 @@ import {
 } from "@/features/project-report";
 import type { ReportTask } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
-import { formatLongDate, notify } from "@/shared/lib";
+import { formatLongDate, notify, serverTime } from "@/shared/lib";
 import { durationParts, flowMetricsNs } from "@/widgets/flow-metrics";
 
 /**
@@ -148,7 +148,7 @@ export function ReportPage({ projectId }: { projectId: string | null }) {
             description={[
               task.assignee_name,
               task.completed_at
-                ? t("completedOn", { date: day(dayKey(new Date(task.completed_at))) })
+                ? t("completedOn", { date: day(dayKey(serverTime(task.completed_at))) })
                 : task.due_on
                   ? t("due", { date: day(task.due_on) })
                   : null,
