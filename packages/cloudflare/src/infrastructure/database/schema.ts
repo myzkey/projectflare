@@ -23,6 +23,13 @@ export type AiActivitiesTable = {
   created_at: Generated<string>;
 };
 
+export type AiActivityTaskLinksTable = {
+  activity_id: string;
+  task_id: string;
+  linked_by_user_id: string | null;
+  created_at: Generated<string>;
+};
+
 export type AiSessionDeletionsTable = {
   project_id: string;
   actor_user_id: string;
@@ -682,6 +689,7 @@ export type WorkspacesTable = {
 export type Database = {
   access_settings: AccessSettingsTable;
   ai_activities: AiActivitiesTable;
+  ai_activity_task_links: AiActivityTaskLinksTable;
   ai_session_deletions: AiSessionDeletionsTable;
   ai_sessions: AiSessionsTable;
   announcement_reads: AnnouncementReadsTable;
@@ -757,6 +765,7 @@ export const tableColumns = {
     "kind",
     "created_at",
   ],
+  ai_activity_task_links: ["activity_id", "task_id", "linked_by_user_id", "created_at"],
   ai_session_deletions: ["project_id", "actor_user_id", "client_session_id", "deleted_at"],
   ai_sessions: [
     "id",
@@ -1171,6 +1180,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0053_ai_activity_retention.sql",
-  postgres: "0045_ai_activity_retention.sql",
+  sqlite: "0054_ai_activity_task_links.sql",
+  postgres: "0046_ai_activity_task_links.sql",
 } as const;

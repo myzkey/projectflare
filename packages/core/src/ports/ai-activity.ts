@@ -1,4 +1,11 @@
-import type { AiActivity, AiActivitySettings, AiSession, AiSessionFilter } from "../domain/ai-activity";
+import type {
+  AiActivity,
+  AiActivitySettings,
+  AiActivityTaskLink,
+  AiLinkedTask,
+  AiSession,
+  AiSessionFilter,
+} from "../domain/ai-activity";
 import type { Clock } from "./clock";
 
 /** How a session is known: its project, the person who runs it and the client's id for it. */
@@ -55,6 +62,23 @@ export type AiActivityRepository = {
     options: { limit: number; before?: { endedAt: string; id: string } | null },
   ): Promise<AiActivity[]>;
 };
+
+/** Links between activities and tasks (#99). */
+export type AiActivityTaskLinkRepository = {
+  /** An activity with the project of its session, or null. */
+  findActivity(activityId: string): Promise<{ activity: AiActivity; projectId: string } | null>;
+  findTask(taskId: string): Promise<AiLinkedTask | null>;
+  /** Stores the link unless it is there: whether it was new. */
+  link(link: AiActivityTaskLink): Promise<boolean>;
+  /** Removes the link: whether it was there. */
+  unlink(activityId: string, taskId: string): Promise<boolean>;
+  /** The tasks linked to each of these activities. */
+  tasksOf(activityIds: readonly string[]): Promise<{ activityId: string; task: AiLinkedTask }[]>;
+  /** A task's linked activities with their sessions, the latest ended first, at most `limit`. */
+  activitiesOf(taskId: string, limit: number): Promise<{ activity: AiActivity; session: AiSession }[]>;
+};
+
+export type AiActivityLinkPorts = { clock: Clock; links: AiActivityTaskLinkRepository };
 
 export type AiActivitySettingsRepository = {
   /** The project's settings, or null when it never set them. */

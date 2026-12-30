@@ -370,3 +370,31 @@ export function aiSessionDeleted(): never {
 export function requireAiSessionDeletable(session: AiSession, actorUserId: string, projectAdmin: boolean): void {
   if (session.actorUserId !== actorUserId && !projectAdmin) throw new ApplicationError("ai_session_not_yours", 403);
 }
+
+/**
+ * Links between activities and tasks (#99): made and removed by hand, never by the server. An activity needs none and
+ * may have many; a task may have many. A link joins an activity and a task of the same project, and is all it does:
+ * it changes nothing of the task (its status, its time) and nothing of the activity. It goes with either.
+ */
+export type AiActivityTaskLink = {
+  activityId: string;
+  taskId: string;
+  linkedByUserId: string | null;
+  createdAt: string;
+};
+
+/** A task as a link shows it. */
+export type AiLinkedTask = { id: string; projectId: string; number: number | null; title: string };
+
+/**
+ * 404 unless the activity and the task are both the project's: a task elsewhere is out of sight here, whoever may see
+ * it in its own project.
+ */
+export function requireLinkableInProject(
+  projectId: string,
+  activityProjectId: string | null,
+  task: Pick<AiLinkedTask, "projectId"> | null,
+): void {
+  if (activityProjectId !== projectId) throw new ApplicationError("ai_activity_not_found", 404);
+  if (!task || task.projectId !== projectId) throw new ApplicationError("task_not_found", 404);
+}

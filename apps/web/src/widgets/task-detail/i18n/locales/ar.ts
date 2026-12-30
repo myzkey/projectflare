@@ -8,6 +8,8 @@ export default {
   keyCopied: "تم نسخ {{key}}",
   subtaskTitle: "عنوان المهمة الفرعية",
   links: "الروابط",
+  aiActivities: "أنشطة الذكاء الاصطناعي",
+  openAiActivity: "فتح أنشطة الذكاء الاصطناعي",
   attachments: "المرفقات",
   properties: "الخصائص",
   details: "التفاصيل",

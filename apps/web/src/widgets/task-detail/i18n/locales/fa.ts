@@ -8,6 +8,8 @@ export default {
   keyCopied: "{{key}} کپی شد",
   subtaskTitle: "عنوان زیروظیفه",
   links: "پیوندها",
+  aiActivities: "فعالیت هوش مصنوعی",
+  openAiActivity: "باز کردن فعالیت هوش مصنوعی",
   attachments: "پیوست‌ها",
   properties: "ویژگی‌ها",
   details: "جزئیات",

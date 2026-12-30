@@ -5,7 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { App } from "@/app/app";
 import { aiSessionDisplayState, aiSessionStaleMs } from "@/entities/ai-activity";
 import type { AiSession } from "@/shared/api";
-import { people, preloadApp, reply, resetApp, setOverrides, stubAppApi } from "./support/app";
+import { people, preloadApp, reply, resetApp, responses, setOverrides, stubAppApi } from "./support/app";
 
 beforeAll(preloadApp, 60_000);
 
@@ -302,6 +302,111 @@ describe("React app: AI activity", () => {
     expect(within(theirs).queryByRole("button", { name: "Delete" })).toBeNull();
     expect(screen.getByRole("button", { name: "Delete my AI activity" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Delete everyone's AI activity" })).toBeNull();
+  });
+
+  it("links an activity to tasks by hand, removes a link, and makes a task from the work", async () => {
+    const activity = {
+      id: "act_1",
+      session_id: "ais_live",
+      kind: "implementation",
+      title: "Login form",
+      summary: "Fixed validation.",
+      outcome: "Tests pass",
+      started_at: ago(20 * 60_000),
+      ended_at: ago(5 * 60_000),
+      tasks: [{ id: "tsk_1", number: 1, title: "Design React shell" }],
+    };
+    const linkPath = (taskId: string) => `/api/projects/prj_1/ai-activity/activities/act_1/tasks/${taskId}`;
+    setOverrides({
+      ...people,
+      [settingsPath]: { project_id: "prj_1", enabled: true, updated_by_user_id: null, updated_at: null },
+      [sessionsPath]: { items: [session({ id: "ais_live", title: "Fix login" })], has_more: false, next_cursor: null },
+      [`${sessionsPath}/ais_live/activities`]: {
+        session: session({ id: "ais_live" }),
+        items: [activity],
+        has_more: false,
+        next_cursor: null,
+      },
+      [`PUT ${linkPath("tsk_2")}`]: () => ({ linked: true }),
+      [`PUT ${linkPath("tsk_new")}`]: () => ({ linked: true }),
+      [`DELETE ${linkPath("tsk_1")}`]: () => ({}),
+      "POST /api/projects/prj_1/tasks": (init?: RequestInit) => ({
+        id: "tsk_new",
+        project_id: "prj_1",
+        status: "todo",
+        ...JSON.parse(String(init?.body ?? "{}")),
+      }),
+    });
+    openPage();
+    const calls = (method: string, path: string) =>
+      vi.mocked(fetch).mock.calls.filter(([url, init]) => String(url).endsWith(path) && init?.method === method);
+
+    const live = (await screen.findByText("Fix login")).closest("article") as HTMLElement;
+    fireEvent.click(within(live).getByRole("button", { name: "Show activities" }));
+    const entry = await within(live).findByRole("listitem", { name: "Login form" });
+    expect(within(entry).getByRole("button", { name: /^(\S+-\d+ )?Design React shell$/ })).toBeTruthy();
+
+    fireEvent.click(within(entry).getByRole("button", { name: "Unlink Design React shell" }));
+    await waitFor(() => expect(calls("DELETE", linkPath("tsk_1"))).toHaveLength(1));
+
+    fireEvent.click(within(entry).getByRole("button", { name: "Link a task" }));
+    const picker = await screen.findByRole("dialog", { name: "Link a task" });
+    // The task already linked is not offered again.
+    expect(within(picker).queryByRole("button", { name: /Link Design React shell/ })).toBeNull();
+    const tasks = responses["/api/projects/prj_1/tasks"] as { id: string; title: string }[];
+    const other = tasks.find((task) => task.id !== "tsk_1")!;
+    fireEvent.change(within(picker).getByRole("textbox", { name: "Search by key or title" }), {
+      target: { value: other.title.slice(0, 6) },
+    });
+    fireEvent.click(within(picker).getByRole("button", { name: `Link ${other.title}` }));
+    await waitFor(() => expect(calls("PUT", linkPath(other.id))).toHaveLength(1));
+
+    fireEvent.click(within(entry).getByRole("button", { name: "Create a task from this work" }));
+    const form = await screen.findByRole("form", { name: "Create a task from this work" });
+    // Filled in from the work, to check and change first.
+    expect(within(form).getByRole("textbox", { name: "Title" })).toHaveProperty("value", "Login form");
+    expect(within(form).getByRole("textbox", { name: "Description" })).toHaveProperty(
+      "value",
+      "Fixed validation.\n\nOutcome and what is left: Tests pass",
+    );
+    fireEvent.change(within(form).getByRole("textbox", { name: "Title" }), { target: { value: "Harden login" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Create and link" }));
+    await waitFor(() => expect(calls("PUT", linkPath("tsk_new"))).toHaveLength(1));
+    const created = calls("POST", "/api/projects/prj_1/tasks");
+    expect(created).toHaveLength(1);
+    expect(JSON.parse(String(created[0]?.[1]?.body))).toMatchObject({ title: "Harden login" });
+    // The dialog closed once the task was made: it cannot be made twice.
+    expect(screen.queryByRole("form", { name: "Create a task from this work" })).toBeNull();
+  });
+
+  it("shows a task's linked AI activity on its page", async () => {
+    setOverrides({
+      ...people,
+      "/api/tasks/tsk_1/ai-activities": {
+        items: [
+          {
+            id: "act_1",
+            session_id: "ais_1",
+            kind: "implementation",
+            title: "Shell layout",
+            summary: "Built the **shell**.",
+            outcome: null,
+            started_at: ago(60 * 60_000),
+            ended_at: ago(30 * 60_000),
+            session: session({ id: "ais_1" }),
+          },
+        ],
+      },
+    });
+    window.history.replaceState(null, "", "/projects/mvp/tasks/tsk_1");
+    render(<App />);
+
+    const list = await screen.findByRole("list", { name: "AI activity" });
+    expect(within(list).getByText("Shell layout")).toBeTruthy();
+    expect(within(list).getByText(/Claude Code ·/)).toBeTruthy();
+    expect(await within(list).findByText("shell")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open AI activity" }));
+    expect(window.location.pathname).toBe("/projects/mvp/ai-activity");
   });
 
   it("counts a session silent past 15 minutes as unknown, whatever it last reported", () => {

@@ -2,6 +2,8 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { type AiSessionQuery, ApiError, api, projectQueryKey, projectSegment } from "@/shared/api";
 
 const aiActivityKey = (projectId: string | null) => projectQueryKey(projectId, projectSegment.aiActivity);
+/** A task's linked activities: by task, since a task's page may not know its project's key yet. */
+const taskActivitiesKey = (taskId: string | null) => ["ai-activity", "task", taskId] as const;
 
 /** How often an open page reads the sessions again: reports come every few minutes, not every second. */
 const aiActivityPollMs = 60_000;
@@ -36,6 +38,33 @@ export function useDeleteAiActivity(projectId: string | null) {
           ? api.deleteAllAiActivity(projectId ?? "")
           : api.deleteAiSession(projectId ?? "", target.sessionId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: aiActivityKey(projectId) }),
+  });
+}
+
+/** The activities linked to a task, for its page; none when they cannot be read. */
+export function useTaskAiActivities(taskId: string | null) {
+  const query = useQuery({
+    queryKey: taskActivitiesKey(taskId),
+    queryFn: () => api.taskAiActivities(taskId ?? ""),
+    enabled: Boolean(taskId),
+    retry: false,
+  });
+  return { activities: query.data?.items ?? [] };
+}
+
+/** Links an activity to a task of its project, or removes the link (`unlink`). */
+export function useLinkAiActivityTask(projectId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { activityId: string; taskId: string; unlink?: boolean }): Promise<unknown> =>
+      input.unlink
+        ? api.unlinkAiActivityTask(projectId ?? "", input.activityId, input.taskId)
+        : api.linkAiActivityTask(projectId ?? "", input.activityId, input.taskId),
+    onSuccess: (_result, input) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: aiActivityKey(projectId) }),
+        queryClient.invalidateQueries({ queryKey: taskActivitiesKey(input.taskId) }),
+      ]),
   });
 }
 

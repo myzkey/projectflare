@@ -5,6 +5,8 @@ export const taskDetailJa = {
   keyCopied: "{{key}} をコピーしました",
   subtaskTitle: "子タスクの件名",
   links: "リンク",
+  aiActivities: "AI 作業",
+  openAiActivity: "AI 作業を開く",
   attachments: "添付",
   properties: "プロパティ",
   details: "詳細",

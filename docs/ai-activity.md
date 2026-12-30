@@ -6,7 +6,8 @@ no task: a project without any task records it the same (#91).
 
 This page is the data model and its rules (#93), who may report and read (#94), and the receiving contract and the
 lists (#95). The Claude Code client is [ai-activity-client.md](ai-activity-client.md) (#96), and the page is
-[below](#page) (#97), and retention, deletion and export are [their own section](#retention-and-deletion) (#98). What Claude Code can report is in
+[below](#page) (#97), retention, deletion and export are [their own section](#retention-and-deletion) (#98), and links to tasks
+[theirs](#links-to-tasks) (#99). What Claude Code can report is in
 [ai-activity-claude-code-poc.md](ai-activity-claude-code-poc.md).
 
 ## Data
@@ -34,6 +35,7 @@ lists (#95). The Claude Code client is [ai-activity-client.md](ai-activity-clien
 | A recording token, its user an editor | Report to a project the token names, while the project shares (`aiActivity.report`).                                        |
 | A project's members                   | Delete their own sessions there (**Retention and deletion** below).                                                         |
 | A project's admins, again             | Delete anyone's sessions there, and export what was shared with the project.                                                |
+| A project's editors                   | Link its activities to its tasks, and remove links (**Links to tasks** below).                                              |
 
 - **Sharing is off** until a project's admin turns it on: a project without a setting does not share. Off refuses
   new reports (`403 ai_activity_not_shared`) and keeps what was shared; deleting it is another operation (below).
@@ -225,3 +227,32 @@ Stopping and deleting are apart: turning sharing off refuses new reports and del
 Tests: `test/ai-activity-retention.test.ts` (deletion and who may, retries after a deletion, expiry, the cron's
 batches, export, the project's removal, and many long sessions with retries and stops, on D1 and PostgreSQL), and
 `test/frontend-app-ai-activity.test.tsx` (the delete buttons).
+
+## Links to tasks
+
+An activity needs no task. By hand, a project's editors link it to none, one or many of the project's tasks, and a
+task may have many activities (`ai_activity_task_links`, migration 0054 / PostgreSQL 0046, one row per pair).
+
+| Route                                                                | Who                    | Answer                                                 |
+| -------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------ |
+| `PUT /api/projects/:id/ai-activity/activities/:aid/tasks/:taskId`    | its editors            | `{ linked }`: false when it was linked                 |
+| `DELETE /api/projects/:id/ai-activity/activities/:aid/tasks/:taskId` | its editors            | 204; `404 ai_activity_link_not_found`                  |
+| `GET /api/tasks/:taskId/ai-activities`                               | whoever reads the task | `{ items: [{ ...activity, session }] }`, the latest 50 |
+
+- Both must be the project's: an activity of another project is `404 ai_activity_not_found`, a task of another
+  project (or none) `404 task_not_found`, whoever may see it there. Viewers and tokens do not link
+  (`aiActivity.link`: a project editor, never a read-only or recording token).
+- A session's list of activities gives each one's `tasks` (`id`, `number`, `title`).
+- **A link is all it does.** It changes nothing of the task (status, progress, version, history) or of the activity;
+  nothing is linked, completed or made by the server.
+- It goes with its activity (a deletion, the 90 days) or its task (with its project), and only it: neither takes the
+  other. A link is not audited, like the task's own edits in the app.
+- **A task from an activity** is made only when someone asks, on the AI Activity page: its title and summary fill in
+  the form, the person checks and changes them, and the project's own task creation makes it, then the link. The
+  dialog closes once the task is made, so it is not made twice; when the link fails after that, the page says the task
+  was made and asks to link it again.
+- A task's page lists its linked activities with their summaries, and opens the AI Activity page.
+
+Tests: `test/ai-activity-task-links.test.ts` (many to many, duplicates, other projects and roles, nothing changed on
+the task, links gone with either side, on D1 and PostgreSQL) and `test/frontend-app-ai-activity.test.tsx` (linking,
+unlinking, the task made from the work, the task's page).

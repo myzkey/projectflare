@@ -8,6 +8,8 @@ export default {
   keyCopied: "Kopierte {{key}}",
   subtaskTitle: "Tittel på deloppgave",
   links: "Lenker",
+  aiActivities: "KI-aktivitet",
+  openAiActivity: "Åpne KI-aktivitet",
   attachments: "Vedlegg",
   properties: "Egenskaper",
   details: "Detaljer",

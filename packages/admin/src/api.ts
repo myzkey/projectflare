@@ -5,6 +5,7 @@ import type {
   AiActivitySettings,
   AiSession,
   AiSessionQuery,
+  AiTaskActivity,
   ApiToken,
   CursorPage,
   CustomEmoji,
@@ -584,6 +585,18 @@ export const api = {
     deleteJson<{ deleted: number }>(`/api/projects/${projectId}/ai-activity/mine`),
   deleteAllAiActivity: (projectId: string) =>
     deleteJson<{ deleted: number }>(`/api/projects/${projectId}/ai-activity/sessions`),
+  /** Links between activities and tasks of a project (#99): made and removed by hand. */
+  linkAiActivityTask: (projectId: string, activityId: string, taskId: string) =>
+    putJson<{ linked: boolean }>(
+      `/api/projects/${projectId}/ai-activity/activities/${encodeURIComponent(activityId)}/tasks/${encodeURIComponent(taskId)}`,
+      {},
+    ),
+  unlinkAiActivityTask: (projectId: string, activityId: string, taskId: string) =>
+    deleteJson<void>(
+      `/api/projects/${projectId}/ai-activity/activities/${encodeURIComponent(activityId)}/tasks/${encodeURIComponent(taskId)}`,
+    ),
+  taskAiActivities: (taskId: string) =>
+    requestJson<{ items: AiTaskActivity[] }>(`/api/tasks/${encodeURIComponent(taskId)}/ai-activities`),
   aiActivities: (projectId: string, sessionId: string, cursor: string | null, limit = 20) => {
     const params = new URLSearchParams({ limit: String(limit) });
     if (cursor) params.set("cursor", cursor);

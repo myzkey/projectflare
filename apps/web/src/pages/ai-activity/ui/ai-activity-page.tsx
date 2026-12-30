@@ -41,6 +41,7 @@ import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatShortDate, formatTime, groupByDay, notify } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { aiActivityNs } from "../i18n";
+import { ActivityTaskLinks } from "./activity-task-links";
 
 const periods = ["all", "24h", "7d", "30d"] as const;
 const periodMs: Record<(typeof periods)[number], number | null> = {
@@ -401,7 +402,7 @@ function SessionActivities({ projectId, sessionId }: { projectId: string; sessio
     <Stack gap="sm">
       <ItemList label={t("activities")}>
         {activities.map((activity) => (
-          <ActivityEntry key={activity.id} activity={activity} />
+          <ActivityEntry key={activity.id} projectId={projectId} activity={activity} />
         ))}
       </ItemList>
       {hasMore && <TextButton onClick={loadMore}>{commonT("loadMore")}</TextButton>}
@@ -409,7 +410,7 @@ function SessionActivities({ projectId, sessionId }: { projectId: string; sessio
   );
 }
 
-function ActivityEntry({ activity }: { activity: AiActivity }) {
+function ActivityEntry({ projectId, activity }: { projectId: string; activity: AiActivity }) {
   const { t, locale } = useAppTranslation(aiActivityNs);
   const day = formatShortDate(activity.started_at, locale);
   return (
@@ -431,6 +432,7 @@ function ActivityEntry({ activity }: { activity: AiActivity }) {
               <MarkdownView markdown={activity.outcome} />
             </>
           )}
+          <ActivityTaskLinks projectId={projectId} activity={activity} />
         </Stack>
       }
     />
