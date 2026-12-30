@@ -255,4 +255,6 @@ task may have many activities (`ai_activity_task_links`, migration 0054 / Postgr
 
 Tests: `test/ai-activity-task-links.test.ts` (many to many, duplicates, other projects and roles, nothing changed on
 the task, links gone with either side, on D1 and PostgreSQL) and `test/frontend-app-ai-activity.test.tsx` (linking,
-unlinking, the task made from the work, the task's page).
+unlinking, the task made from the work, the task's page). `e2e/ai-activity.spec.ts` runs the whole way in a
+browser: sharing turned on, a recording token's report through `/mcp`, linking, a task made from the work and its page,
+then deleting the session.

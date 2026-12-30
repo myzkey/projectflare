@@ -375,8 +375,14 @@ describe("React app: AI activity", () => {
     const created = calls("POST", "/api/projects/prj_1/tasks");
     expect(created).toHaveLength(1);
     expect(JSON.parse(String(created[0]?.[1]?.body))).toMatchObject({ title: "Harden login" });
+    // Told once the link is made, after the dialog has gone.
+    expect(await screen.findByText("Task created and linked.")).toBeTruthy();
     // The dialog closed once the task was made: it cannot be made twice.
     expect(screen.queryByRole("form", { name: "Create a task from this work" })).toBeNull();
+
+    // A linked task opens its own page.
+    fireEvent.click(within(entry).getByRole("button", { name: /^(\S+-\d+ )?Design React shell$/ }));
+    expect(window.location.pathname).toMatch(/^\/projects\/mvp\/tasks\/[^/]+$/);
   });
 
   it("shows a task's linked AI activity on its page", async () => {
