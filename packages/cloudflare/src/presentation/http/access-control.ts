@@ -155,6 +155,8 @@ const rules = {
   "GET /api/projects/:projectId/metrics": "metrics.read",
   "GET /api/projects/:projectId/report": "metrics.read",
   "GET /api/projects/:projectId/ai-activity/settings": "aiActivity.settings.read",
+  "GET /api/projects/:projectId/ai-activity/sessions": "aiActivity.read",
+  "GET /api/projects/:projectId/ai-activity/sessions/:sessionId/activities": "aiActivity.read",
   "PUT /api/projects/:projectId/ai-activity/settings": "aiActivity.settings.manage",
   "GET /api/projects/:projectId/automations": "automations.read",
   "POST /api/projects/:projectId/automations": "automations.manage",

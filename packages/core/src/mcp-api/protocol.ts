@@ -30,7 +30,7 @@ export type McpContext = {
   /** The tools the caller may see (a read-only token does not list write tools). */
   tools: McpToolDescriptor[];
   /** The code a known tool the caller may not see is refused with: `token_read_only` unless said otherwise. */
-  withheldCode?: string;
+  withheldCode?(tool: McpToolDescriptor): string;
   /**
    * Told of a write tool's call that is refused before callTool runs (not among the caller's tools, or arguments
    * that do not fit its schema), so that it can be audited like a write refused by callTool itself.
@@ -145,7 +145,9 @@ async function callTool(params: Record<string, unknown>, context: McpContext) {
   const tool = context.tools.find((candidate) => candidate.name === name);
   if (!tool) {
     const known = projectFlareMcpTools.find((candidate) => candidate.name === name);
-    return known ? refuse(known, context.withheldCode ?? "token_read_only", 403) : toolError("unknown_tool", 404);
+    return known
+      ? refuse(known, context.withheldCode?.(known) ?? "token_read_only", 403)
+      : toolError("unknown_tool", 404);
   }
   const invalid = validateArguments(tool, args);
   if (invalid) return refuse(tool, invalid, 400);

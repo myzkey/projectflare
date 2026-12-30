@@ -11,7 +11,10 @@ import { searchWikiPagesUseCase } from "@projectflare/core/application/usecases/
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { type McpToolDescriptor, mcpPage } from "@projectflare/core/mcp-api";
 import type { AuditLog } from "@projectflare/core/ports/audit";
+import { publishAiActivityReportUseCase } from "@projectflare/core/application/usecases/record-ai-activity";
+import { limitRateFor } from "../http/request-guards";
 import {
+  createAiActivityPublishPorts,
   createTaskCollaborationUseCasePorts,
   createTaskUseCasePorts,
   createWikiUseCasePorts,
@@ -42,7 +45,7 @@ type Args = Record<string, unknown>;
 
 const str = (args: Args, key: string) => (typeof args[key] === "string" ? (args[key] as string) : "");
 
-export type ToolCall = { env: Env; access: RequestAccess; audit: AuditLog; operationId: string };
+export type ToolCall = { env: Env; access: RequestAccess; audit: AuditLog; host: string; operationId: string };
 
 export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: ToolCall): Promise<unknown> {
   const { env, access } = call;
@@ -142,12 +145,23 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
         await notifyProject(env, projectId, { title: args.title, body: args.body, source: "mcp" });
         return { sent: true };
       }
+      case "projectflare.ai_activity.publish": {
+        const projectId = str(args, "projectId");
+        await authorize("aiActivity.report", projectId);
+        // Past the caller's own limit, a project's clients together are limited too (docs/limits.md).
+        await limitRateFor(env, `${call.host}:ai_activity:${projectId}`);
+        return publishAiActivityReportUseCase(
+          { projectId, actorUserId: access.user.id, report: args },
+          createAiActivityPublishPorts(env),
+        );
+      }
       default:
         throw new ApplicationError("unknown_tool", 404);
     }
   };
 
-  if (tool.access === "read") return run();
+  // A report is no change an organization audits: clients send one every few minutes (docs/ai-activity.md).
+  if (tool.access !== "write") return run();
   // Every write is audited, refused or not, with the token that made it (refusals before this: auditRefusedWrite).
   return auditing(run, (ended) => auditWrite(call, tool, args, ended));
 }

@@ -32,8 +32,13 @@ export function requireContentType(request: Request, path: string) {
  * by every Worker of the account that uses the same namespace, so the host is part of the key.
  */
 export async function limitRate(request: Request, env: Env, caller: string) {
+  await limitRateFor(env, `${new URL(request.url).host}:${caller}`);
+}
+
+/** The same limit for any key that starts with the host: what several callers share, such as a project. */
+export async function limitRateFor(env: Env, key: string) {
   if (!env.RATE_LIMITER) return;
-  const { success } = await env.RATE_LIMITER.limit({ key: `${new URL(request.url).host}:${caller}` });
+  const { success } = await env.RATE_LIMITER.limit({ key });
   if (!success) throw new ApplicationError("rate_limited", 429);
 }
 

@@ -2,8 +2,12 @@ import {
   readAiActivitySettingsUseCase,
   updateAiActivitySettingsUseCase,
 } from "@projectflare/core/application/usecases/manage-ai-activity-settings";
-import type { AiActivitySettings } from "@projectflare/core/domain/ai-activity";
-import { createAiActivitySettingsPorts } from "../../infrastructure/adapters";
+import {
+  listAiActivitiesUseCase,
+  listAiSessionsUseCase,
+} from "@projectflare/core/application/usecases/read-ai-activity";
+import type { AiActivity, AiActivitySettings, AiSession } from "@projectflare/core/domain/ai-activity";
+import { createAiActivityPublishPorts, createAiActivitySettingsPorts } from "../../infrastructure/adapters";
 import type { RouteHandlers } from "./api-route";
 import { readJsonObject } from "./request-body";
 import { json } from "./responses";
@@ -16,8 +20,34 @@ const presentSettings = (settings: AiActivitySettings) => ({
   updated_at: settings.updatedAt,
 });
 
+/** A session as the page reads it: the client's own id stays with the client. */
+const presentSession = (session: AiSession) => ({
+  id: session.id,
+  project_id: session.projectId,
+  actor_user_id: session.actorUserId,
+  tool: session.tool,
+  title: session.title,
+  state: session.reportedState,
+  started_at: session.startedAt,
+  last_seen_at: session.lastSeenAt,
+  ended_at: session.endedAt,
+});
+
+const presentActivity = (activity: AiActivity) => ({
+  id: activity.id,
+  session_id: activity.sessionId,
+  kind: activity.kind,
+  title: activity.title,
+  summary: activity.summary,
+  outcome: activity.outcome,
+  started_at: activity.startedAt,
+  ended_at: activity.endedAt,
+});
+
 /**
  * AI Activity (docs/ai-activity.md):
+ *   GET /api/projects/:id/ai-activity/sessions                  ?userId&state&tool&from&to&limit&cursor: its members
+ *   GET /api/projects/:id/ai-activity/sessions/:sid/activities  ?limit&cursor; 404 unless the session is the project's
  *   GET /api/projects/:id/ai-activity/settings     { projectId, enabled, updatedByUserId, updatedAt }: its members
  *   PUT /api/projects/:id/ai-activity/settings     { enabled }: its admins; audited (route-audit.ts)
  */
@@ -31,5 +61,25 @@ export const aiActivityRoutes = {
       createAiActivitySettingsPorts(env),
     );
     return json(presentSettings(settings));
+  },
+  "GET /api/projects/:projectId/ai-activity/sessions": async ({ env, url, params }) => {
+    const page = await listAiSessionsUseCase(
+      params.projectId,
+      Object.fromEntries(url.searchParams),
+      createAiActivityPublishPorts(env),
+    );
+    return json({ ...page, items: page.items.map(presentSession) });
+  },
+  "GET /api/projects/:projectId/ai-activity/sessions/:sessionId/activities": async ({ env, url, params }) => {
+    const { session, page } = await listAiActivitiesUseCase(
+      {
+        projectId: params.projectId,
+        sessionId: params.sessionId,
+        limit: url.searchParams.get("limit"),
+        cursor: url.searchParams.get("cursor"),
+      },
+      createAiActivityPublishPorts(env),
+    );
+    return json({ session: presentSession(session), ...page, items: page.items.map(presentActivity) });
   },
 } satisfies RouteHandlers;

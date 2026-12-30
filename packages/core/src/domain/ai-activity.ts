@@ -46,7 +46,14 @@ export const aiActivityLimits = {
   clockSkewMs: 5 * 60_000,
   /** The longest stretch one activity may cover. */
   maxActivityMs: 24 * 60 * 60_000,
+  /** One report as JSON (UTF-8): the longest fields fit with room to spare (413 past it). */
+  reportBytes: 16_384,
+  /** Activities one session keeps (409 `ai_activity_limit_reached` past it): a day of work is a few dozen. */
+  activitiesPerSession: 1_000,
 } as const;
+
+/** The version of the report a client sends (docs/ai-activity.md "Reporting"); another is refused. */
+export const aiReportSchemaVersion = 1;
 
 export type AiSession = {
   id: string;
@@ -166,6 +173,80 @@ export function parseAiActivityReport(input: Record<string, unknown>, now: strin
     outcome,
     kind: parseEnum(input.kind, aiActivityKinds, { field: "activity.kind", code: "invalid_ai_activity_kind" }),
   };
+}
+
+/** A whole report, checked: the version, nothing unknown at any level, its size, then each part. */
+export type AiReport = { projectId: string; session: AiSessionReport; activity: AiActivityReport | null };
+
+const reportFields = ["schemaVersion", "projectId", "session", "activity"];
+const sessionFields = ["clientSessionId", "tool", "title", "state", "sequence", "startedAt"];
+const activityFields = ["clientActivityId", "startedAt", "endedAt", "title", "summary", "outcome", "kind"];
+
+function knownObject(value: unknown, field: string, fields: string[], prefix = ""): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) invalid("invalid_field", field);
+  const unknown = Object.keys(value).find((key) => !fields.includes(key));
+  if (unknown !== undefined) invalid("unknown_field", `${prefix}${unknown}`);
+  return value as Record<string, unknown>;
+}
+
+/** A report as a client sends it, `now` the server's clock. */
+export function parseAiReport(input: unknown, now: string): AiReport {
+  if (new TextEncoder().encode(JSON.stringify(input ?? null)).length > aiActivityLimits.reportBytes) {
+    throw new ApplicationError("ai_activity_report_too_large", 413, { max: aiActivityLimits.reportBytes });
+  }
+  const report = knownObject(input, "report", reportFields);
+  if (report.schemaVersion !== aiReportSchemaVersion) invalid("unsupported_ai_schema_version", "schemaVersion");
+  if (typeof report.projectId !== "string" || !report.projectId) invalid("invalid_field", "projectId");
+  const session = parseAiSessionReport(knownObject(report.session, "session", sessionFields, "session."), now);
+  const activity =
+    report.activity === undefined || report.activity === null
+      ? null
+      : parseAiActivityReport(knownObject(report.activity, "activity", activityFields, "activity."), now);
+  return { projectId: report.projectId, session, activity };
+}
+
+/** Which of a project's sessions to list: by person, state, tool and when they started ([from, to)). */
+export type AiSessionFilter = {
+  actorUserId?: string;
+  state?: AiSessionState;
+  tool?: string;
+  startedFrom?: string;
+  startedBefore?: string;
+};
+
+function filterInstant(value: unknown, field: string): string | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string" || !instantShape.test(value) || !Number.isFinite(Date.parse(value))) {
+    invalid("invalid_ai_time", field);
+  }
+  return new Date(Date.parse(value)).toISOString();
+}
+
+/** A session list's query (`?userId=&state=&tool=&from=&to=`); a blank value filters nothing. */
+export function parseAiSessionFilter(query: Record<string, unknown>): AiSessionFilter {
+  const given = (key: string) =>
+    query[key] === undefined || query[key] === null || query[key] === "" ? undefined : query[key];
+  const userId = given("userId");
+  const state = given("state");
+  const tool = given("tool");
+  const from = filterInstant(query.from, "from");
+  const to = filterInstant(query.to, "to");
+  return {
+    ...(userId === undefined ? {} : { actorUserId: String(userId) }),
+    ...(state === undefined
+      ? {}
+      : { state: parseEnum(state, aiSessionStates, { field: "state", code: "invalid_ai_state" }) }),
+    ...(tool === undefined ? {} : { tool: parseAiTool(tool) }),
+    ...(from === undefined ? {} : { startedFrom: from }),
+    ...(to === undefined ? {} : { startedBefore: to }),
+  };
+}
+
+/** 409 once a session keeps as many activities as it may. */
+export function requireAiActivityRoom(stored: number): void {
+  if (stored >= aiActivityLimits.activitiesPerSession) {
+    throw new ApplicationError("ai_activity_limit_reached", 409, { max: aiActivityLimits.activitiesPerSession });
+  }
 }
 
 /**

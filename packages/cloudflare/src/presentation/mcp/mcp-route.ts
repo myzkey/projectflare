@@ -67,15 +67,26 @@ export async function handleMcpRequest(request: Request, env: Env): Promise<Resp
   const audit = createD1AuditLog(env);
   // Read-only (docs/limits.md): only the reading tools, whatever the token may do.
   const writable = access.token?.accessLevel === "write" && (await instanceWritableUseCase(instanceStatePorts(env)));
-  // A recording token lists and runs none of them: it only reports AI Activity (docs/ai-activity.md).
+  // A recording token lists and runs only the report tool, which nothing else may (docs/ai-activity.md).
   const recording = access.token?.purpose === "ai_activity";
-  const tools = recording ? [] : projectFlareMcpTools.filter((tool) => tool.access === "read" || writable);
-  const toolCall = () => ({ env, access, audit, operationId: crypto.randomUUID() });
+  const tools = projectFlareMcpTools.filter((tool) =>
+    recording ? tool.access === "report" && writable : tool.access === "read" || (tool.access === "write" && writable),
+  );
+  const withheldCode = (tool: { access: string }) =>
+    tool.access === "report"
+      ? recording
+        ? "instance_read_only"
+        : "ai_activity_token_required"
+      : recording
+        ? "token_purpose"
+        : "token_read_only";
+  const host = new URL(request.url).host;
+  const toolCall = () => ({ env, access, audit, host, operationId: crypto.randomUUID() });
   const result = await handleMcpMessage(message, {
     protocolVersionHeader: request.headers.get("mcp-protocol-version"),
     serverVersion: env.APP_VERSION ?? "dev",
     tools,
-    ...(recording ? { withheldCode: "token_purpose" } : {}),
+    withheldCode,
     callTool: (tool, args) => executeMcpTool(tool, args, toolCall()),
     writeRefused: (tool, args, code) => auditRefusedWrite(toolCall(), tool, args, code),
   });

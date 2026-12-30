@@ -1,5 +1,6 @@
 import type { AiActivity, AiActivityKind, AiSession, AiSessionState } from "@projectflare/core/domain/ai-activity";
 import type {
+  AiActivityPublishPorts,
   AiActivityRepository,
   AiActivitySettingsPorts,
   AiActivitySettingsRepository,
@@ -113,6 +114,15 @@ export function createAiActivitySettingsPorts(env: Env): AiActivitySettingsPorts
   return { clock: systemClock, settings: createAiActivitySettingsRepository(env) };
 }
 
+export function createAiActivityPublishPorts(env: Env): AiActivityPublishPorts {
+  return {
+    ids: { create: () => crypto.randomUUID() },
+    clock: systemClock,
+    aiActivity: createAiActivityRepository(env),
+    settings: createAiActivitySettingsRepository(env),
+  };
+}
+
 export function createAiActivityRepository(env: Env): AiActivityRepository {
   const sql = () => database(env);
   return {
@@ -134,6 +144,21 @@ export function createAiActivityRepository(env: Env): AiActivityRepository {
         .where("client_activity_id", "=", clientActivityId)
         .executeTakeFirst();
       return row ? activityFromRow(row) : null;
+    },
+    getSession: async (id) => {
+      const row = await sql().db.selectFrom("ai_sessions").selectAll().where("id", "=", id).executeTakeFirst();
+      return row ? sessionFromRow(row) : null;
+    },
+    countActivities: async (key) => {
+      const row = await sql()
+        .db.selectFrom("ai_activities")
+        .innerJoin("ai_sessions", "ai_sessions.id", "ai_activities.session_id")
+        .select((eb) => eb.fn.countAll().as("count"))
+        .where("ai_sessions.project_id", "=", key.projectId)
+        .where("ai_sessions.actor_user_id", "=", key.actorUserId)
+        .where("ai_sessions.client_session_id", "=", key.clientSessionId)
+        .executeTakeFirst();
+      return Number(row?.count ?? 0);
     },
     saveReport: async (key, write, activity) => {
       const { db, batch } = sql();
@@ -226,15 +251,19 @@ export function createAiActivityRepository(env: Env): AiActivityRepository {
     },
     listSessions: async (projectId, options) => {
       let query = sql().db.selectFrom("ai_sessions").selectAll().where("project_id", "=", projectId);
+      if (options.actorUserId) query = query.where("actor_user_id", "=", options.actorUserId);
       if (options.state) query = query.where("reported_state", "=", options.state);
+      if (options.tool) query = query.where("tool", "=", options.tool);
+      if (options.startedFrom) query = query.where("started_at", ">=", sqlTimestamp(options.startedFrom));
+      if (options.startedBefore) query = query.where("started_at", "<", sqlTimestamp(options.startedBefore));
       const before = options.before;
       if (before) {
-        const at = sqlTimestamp(before.lastSeenAt);
+        const at = sqlTimestamp(before.startedAt);
         query = query.where((eb) =>
-          eb.or([eb("last_seen_at", "<", at), eb.and([eb("last_seen_at", "=", at), eb("id", "<", before.id)])]),
+          eb.or([eb("started_at", "<", at), eb.and([eb("started_at", "=", at), eb("id", "<", before.id)])]),
         );
       }
-      const rows = await query.orderBy("last_seen_at", "desc").orderBy("id", "desc").limit(options.limit).execute();
+      const rows = await query.orderBy("started_at", "desc").orderBy("id", "desc").limit(options.limit).execute();
       return rows.map(sessionFromRow);
     },
     listActivities: async (sessionId, options) => {
