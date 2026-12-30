@@ -61,7 +61,8 @@ export async function createCustomEmojiUseCase(
     await ports.storage.delete?.(emoji.objectKey).catch(() => undefined);
     throw error;
   }
-  return emoji;
+  // As listed, with its uploader's name, so the list it is added to shows who added it.
+  return (await ports.emojis.findById(emoji.id)) ?? emoji;
 }
 
 /** The organization's emoji, or 404 for one of another organization or none. */

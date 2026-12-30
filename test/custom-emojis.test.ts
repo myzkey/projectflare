@@ -99,7 +99,7 @@ describe.each(testDialects)("custom emoji on %s", (dialect) => {
     const made = await upload(":Ship-It:", png(), "member@example.com");
     expect(made).toMatchObject({
       status: 201,
-      body: { name: "ship-it", createdByUserId: "usr_m", contentType: "image/png", byteSize: 64 },
+      body: { name: "ship-it", createdByUserId: "usr_m", createdByName: "Mia", contentType: "image/png", byteSize: 64 },
     });
     expect(made.body.reaction).toBe(`custom:${made.body.id}`);
     expect(made.body).not.toHaveProperty("objectKey");
@@ -107,6 +107,8 @@ describe.each(testDialects)("custom emoji on %s", (dialect) => {
     const listed = await api("GET", base, undefined, "other@example.com");
     expect(listed.body.map((emoji: { name: string }) => emoji.name)).toEqual(["alpha", "ship-it"]);
     expect(listed.body[1]).toMatchObject({ createdByName: "Mia", imageUrl: `${base}/${made.body.id}/image` });
+    // What adding answers is the emoji as listed, so the list it goes into shows it the same (uploader, time).
+    expect(listed.body[1]).toEqual(made.body);
 
     const image = await worker.fetch(
       new Request(`http://pf.test${made.body.imageUrl}`, {
