@@ -57,7 +57,7 @@ export function ActivityTaskLinks({ projectId, activity }: { projectId: string; 
           </Text>
           {linked.map((task) => (
             <Inline key={task.id} gap="xs">
-              <Button variant="ghost" size="sm" onClick={() => navigate({ view: "tasks", projectId, taskId: task.id })}>
+              <Button variant="ghost" size="sm" onClick={() => navigate({ view: "task", projectId, taskId: task.id })}>
                 {name(task)}
               </Button>
               {canEdit && (
@@ -183,13 +183,12 @@ function CreateTaskDialog(props: { projectId: string; activity: AiActivity; onCl
             { taskId: null, values: { title: title.trim(), description: description.trim() || null } },
             {
               onSuccess: (task) => {
+                // The dialog closes now, so the task cannot be made twice; the link's outcome is told from the
+                // promise, which settles after the dialog is gone (mutate's own callbacks would not run then).
                 props.onClose();
-                link.mutate(
-                  { activityId: activity.id, taskId: task.id },
-                  {
-                    onSuccess: () => notify.success(t("taskCreated")),
-                    onError: () => notify.error(t("taskCreatedNotLinked")),
-                  },
+                link.mutateAsync({ activityId: activity.id, taskId: task.id }).then(
+                  () => notify.success(t("taskCreated")),
+                  () => notify.error(t("taskCreatedNotLinked")),
                 );
               },
               onError: (error) => notify.error(error),
