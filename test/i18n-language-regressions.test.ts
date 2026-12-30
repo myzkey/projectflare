@@ -87,4 +87,27 @@ describe("localized language regressions", () => {
       ),
     ).toBe(expected);
   });
+
+  it("writes a Polish recurrence's interval in the form its number takes", async () => {
+    const pl = await language("pl");
+    const unit = (key: string, count: number) => pl.t(`form.${key}`, { ns: "manageRecurrences", count });
+    // 1: singular; 2 to 4 (and 22 to 24): "few"; 5 and up, and 12 to 14: "many".
+    expect([1, 2, 4, 5, 12, 22].map((count) => unit("intervalWeekly", count))).toEqual([
+      "tydzień",
+      "tygodnie",
+      "tygodnie",
+      "tygodni",
+      "tygodni",
+      "tygodnie",
+    ]);
+    expect([1, 2, 4, 5, 12, 22].map((count) => unit("intervalMonthly", count))).toEqual([
+      "miesiąc",
+      "miesiące",
+      "miesiące",
+      "miesięcy",
+      "miesięcy",
+      "miesiące",
+    ]);
+    expect([1, 2, 5].map((count) => unit("intervalDaily", count))).toEqual(["dzień", "dni", "dni"]);
+  });
 });
