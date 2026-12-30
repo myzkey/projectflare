@@ -1,10 +1,15 @@
 /** The Worker's cron (worker.ts `scheduled`): undelivered work and cleanup, then the work that is due. */
+import { purgeAiActivityUseCase } from "@projectflare/core/application/usecases/delete-ai-activity";
 import { instanceWritableUseCase } from "@projectflare/core/application/usecases/manage-instance";
 import {
   purgeWebhookEventsUseCase,
   resendUnsentGitHubEventsUseCase,
 } from "@projectflare/core/application/usecases/webhook-events";
-import { createWebhookEventRepository, instanceStatePorts } from "../../infrastructure/adapters";
+import {
+  createAiActivityPublishPorts,
+  createWebhookEventRepository,
+  instanceStatePorts,
+} from "../../infrastructure/adapters";
 import { systemClock } from "../../infrastructure/clock";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { deleteOldAutomationBudgets, resumeStalledAutomations, runOverdueAutomations } from "../jobs/automation-runner";
@@ -28,6 +33,8 @@ export async function runScheduledWork(scoped: Env): Promise<void> {
     webhookEvents: createWebhookEventRepository(scoped),
   }).catch((error: unknown) => console.error(error));
   await deleteOldAutomationBudgets(scoped).catch((error: unknown) => console.error(error));
+  // AI Activity past keeping (90 days without a report), a batch per run (docs/ai-activity.md).
+  await purgeAiActivityUseCase(createAiActivityPublishPorts(scoped)).catch((error: unknown) => console.error(error));
   // Before the automation steps, which may wait on webhooks when there is no queue to send them to.
   await runDueRecurrences(scoped).catch((error: unknown) => console.error(error));
   await resumeStalledAutomations(scoped).catch((error: unknown) => console.error(error));

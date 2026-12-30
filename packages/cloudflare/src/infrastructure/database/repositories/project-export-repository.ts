@@ -115,6 +115,36 @@ const kinds: Record<
     query: (db, projectId) => db.selectFrom("attachments").selectAll().where("project_id", "=", projectId),
     id: "id",
   },
+  // AI Activity as the page shows it (ai_sessions (project_id, id), and a session's activities through their
+  // session): the clients' own ids and the report counter stay out.
+  ai_sessions: {
+    query: (db, projectId) =>
+      db
+        .selectFrom("ai_sessions")
+        .select([
+          "id",
+          "project_id",
+          "actor_user_id",
+          "tool",
+          "title",
+          "reported_state",
+          "started_at",
+          "last_seen_at",
+          "ended_at",
+        ])
+        .where("project_id", "=", projectId),
+    id: "id",
+  },
+  ai_activities: {
+    query: (db, projectId) =>
+      db
+        .selectFrom("ai_sessions as s")
+        .innerJoin("ai_activities as a", "a.session_id", "s.id")
+        .select(["a.id", "a.session_id", "a.kind", "a.title", "a.summary", "a.outcome", "a.started_at", "a.ended_at"])
+        .where("s.project_id", "=", projectId),
+    id: "a.id",
+    byParent: "s.id",
+  },
   automations: {
     query: (db, projectId) => db.selectFrom("automation_rules").selectAll().where("project_id", "=", projectId),
     id: "id",

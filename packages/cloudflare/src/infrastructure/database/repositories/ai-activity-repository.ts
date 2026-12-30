@@ -266,6 +266,87 @@ export function createAiActivityRepository(env: Env): AiActivityRepository {
       const rows = await query.orderBy("started_at", "desc").orderBy("id", "desc").limit(options.limit).execute();
       return rows.map(sessionFromRow);
     },
+    isDeleted: async (key) => {
+      const row = await sql()
+        .db.selectFrom("ai_session_deletions")
+        .select("deleted_at")
+        .where("project_id", "=", key.projectId)
+        .where("actor_user_id", "=", key.actorUserId)
+        .where("client_session_id", "=", key.clientSessionId)
+        .executeTakeFirst();
+      return Boolean(row);
+    },
+    deleteSessions: async (target, deletedAt) => {
+      const { db, batch } = sql();
+      // The sessions the target names, as a subquery: the same rows in each statement of the batch.
+      const targeted = () => {
+        let query = db.selectFrom("ai_sessions").where("project_id", "=", target.projectId);
+        if (target.sessionId) query = query.where("id", "=", target.sessionId);
+        if (target.actorUserId) query = query.where("actor_user_id", "=", target.actorUserId);
+        return query;
+      };
+      const at = sqlTimestamp(deletedAt);
+      const results = await batch([
+        db
+          .insertInto("ai_session_deletions")
+          .columns(["project_id", "actor_user_id", "client_session_id", "deleted_at"])
+          .expression((eb) =>
+            targeted().select(["project_id", "actor_user_id", "client_session_id", eb.val(at).as("deleted_at")]),
+          )
+          .onConflict((oc) =>
+            oc.columns(["project_id", "actor_user_id", "client_session_id"]).doUpdateSet({ deleted_at: at }),
+          ),
+        db.deleteFrom("ai_activities").where("session_id", "in", targeted().select("id")),
+        db.deleteFrom("ai_sessions").where("id", "in", targeted().select("id")),
+      ]);
+      return Number(results[2]?.numAffectedRows ?? 0);
+    },
+    purgeBefore: async (before, limit) => {
+      const { db, batch } = sql();
+      const cutoff = sqlTimestamp(before);
+      // The last of the oldest `limit` sessions past keeping bounds the batch, so no statement lists ids (D1 takes
+      // at most 100 parameters).
+      const edge = await db
+        .selectFrom("ai_sessions")
+        .select(["last_seen_at", "id"])
+        .where("last_seen_at", "<", cutoff)
+        .orderBy("last_seen_at")
+        .orderBy("id")
+        .offset(limit - 1)
+        .limit(1)
+        .executeTakeFirst();
+      const expired = () => {
+        let query = db.selectFrom("ai_sessions").select("id").where("last_seen_at", "<", cutoff);
+        if (edge) {
+          query = query.where((eb) =>
+            eb.or([
+              eb("last_seen_at", "<", edge.last_seen_at),
+              eb.and([eb("last_seen_at", "=", edge.last_seen_at), eb("id", "<=", edge.id)]),
+            ]),
+          );
+        }
+        return query;
+      };
+      const keptEdge = await db
+        .selectFrom("ai_session_deletions")
+        .select("deleted_at")
+        .where("deleted_at", "<", cutoff)
+        .orderBy("deleted_at")
+        .offset(limit - 1)
+        .limit(1)
+        .executeTakeFirst();
+      let kept = db.deleteFrom("ai_session_deletions").where("deleted_at", "<", cutoff);
+      if (keptEdge) kept = kept.where("deleted_at", "<=", keptEdge.deleted_at);
+      const results = await batch([
+        db.deleteFrom("ai_activities").where("session_id", "in", expired()),
+        db.deleteFrom("ai_sessions").where("id", "in", expired()),
+        kept,
+      ]);
+      return {
+        sessions: Number(results[1]?.numAffectedRows ?? 0),
+        deletions: Number(results[2]?.numAffectedRows ?? 0),
+      };
+    },
     listActivities: async (sessionId, options) => {
       let query = sql().db.selectFrom("ai_activities").selectAll().where("session_id", "=", sessionId);
       const before = options.before;

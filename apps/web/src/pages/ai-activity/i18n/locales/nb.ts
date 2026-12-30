@@ -54,5 +54,16 @@ export default {
   emptyFiltered: "Ingen økter samsvarer.",
   forbidden: "Du kan ikke se KI-aktiviteten i dette prosjektet.",
   loadFailed: "KI-aktiviteten kunne ikke lastes inn.",
+  deletion: "Sletting av det som er delt",
+  deletionHelp:
+    "Å slå av delingen sletter ingenting. Økter uten rapport på 90 dager slettes automatisk. En slettet økt kommer ikke tilbake når en klient sender den på nytt.",
+  deleteMine: "Slett min KI-aktivitet",
+  deleteMineConfirm: "Slette all KI-aktiviteten du har delt i dette prosjektet? Dette kan ikke angres.",
+  deleteAll: "Slett alles KI-aktivitet",
+  deleteAllConfirm: "Slette alles KI-aktivitet i dette prosjektet? Dette kan ikke angres.",
+  deleteSession: "Slett",
+  deleteSessionConfirm: "Slette denne økten og aktivitetene i den? Dette kan ikke angres.",
+  deleted: "Slettet {{count}} økter.",
+  deleted_one: "Slettet {{count}} økt.",
   retry: "Prøv igjen",
 } satisfies LocaleTranslation<typeof aiActivityJa, "nb">;

@@ -303,7 +303,8 @@ export function isSameAiActivity(stored: AiActivity, report: AiActivityReport): 
 
 /**
  * Whether a project shares AI Activity: off until a project admin turns it on (#94). Turning it off refuses new
- * reports and keeps what was shared; deleting that is another, explicit operation (#98).
+ * reports and keeps what was shared; deleting it is another, explicit operation (#98): one's own sessions, or a project
+ * admin's deletion of any.
  */
 export type AiActivitySettings = {
   projectId: string;
@@ -328,4 +329,44 @@ export function requireAiActivityShared(settings: AiActivitySettings): void {
 /** 409: the client sent an activity id it used before, with other content. */
 export function aiActivityConflict(clientActivityId: string): never {
   throw new ApplicationError("ai_activity_conflict", 409, { clientActivityId });
+}
+
+/**
+ * How long AI Activity is kept, and how it goes (#98, docs/ai-activity.md "Retention and deletion"):
+ * - A session not heard from for `days` goes with its activities, a batch at a time on the hourly cron: no exact
+ *   time of deletion is promised.
+ * - Nothing older than that is accepted either, so a late retry cannot bring back what the cron removed.
+ * - A session someone deleted leaves its key (project, person, client id) and nothing else, refused from then on; the
+ *   key goes after `days` too, by when its reports would be refused as too old anyway.
+ */
+export const aiActivityRetention = {
+  days: 90,
+  /** Sessions, and kept keys, one cron run removes at most. */
+  purgeBatch: 200,
+} as const;
+
+/** Before this instant, a session's last report is past keeping. */
+export function aiActivityCutoff(now: string): string {
+  return new Date(Date.parse(now) - aiActivityRetention.days * 86_400_000).toISOString();
+}
+
+/** 410 for a report about something older than AI Activity is kept: its session's start or its activity's end. */
+export function requireAiReportWithinRetention(report: AiReport, now: string): void {
+  const cutoff = Date.parse(aiActivityCutoff(now));
+  if (Date.parse(report.session.startedAt) < cutoff) {
+    throw new ApplicationError("ai_activity_report_expired", 410, { field: "session.startedAt" });
+  }
+  if (report.activity && Date.parse(report.activity.endedAt) < cutoff) {
+    throw new ApplicationError("ai_activity_report_expired", 410, { field: "activity.endedAt" });
+  }
+}
+
+/** 410: the report is for a session someone deleted. A client drops it. */
+export function aiSessionDeleted(): never {
+  throw new ApplicationError("ai_session_deleted", 410);
+}
+
+/** 403 unless the session is the caller's own or the caller administers its project. */
+export function requireAiSessionDeletable(session: AiSession, actorUserId: string, projectAdmin: boolean): void {
+  if (session.actorUserId !== actorUserId && !projectAdmin) throw new ApplicationError("ai_session_not_yours", 403);
 }

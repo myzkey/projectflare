@@ -55,5 +55,18 @@ export default {
   emptyFiltered: "Nenhuma sessão corresponde.",
   forbidden: "Você não pode ver a atividade de IA deste projeto.",
   loadFailed: "Não foi possível carregar a atividade de IA.",
+  deletion: "Excluir o que foi compartilhado",
+  deletionHelp:
+    "Desativar o compartilhamento não exclui nada. Sessões sem informes há 90 dias são excluídas automaticamente. Uma sessão excluída não volta quando um cliente a envia novamente.",
+  deleteMine: "Excluir minha atividade de IA",
+  deleteMineConfirm: "Excluir toda a atividade de IA que você compartilhou neste projeto? Não é possível desfazer.",
+  deleteAll: "Excluir a atividade de IA de todos",
+  deleteAllConfirm: "Excluir a atividade de IA de todos neste projeto? Não é possível desfazer.",
+  deleteSession: "Excluir",
+  deleteSessionConfirm: "Excluir esta sessão e as atividades dela? Não é possível desfazer.",
+  deleted: "{{count}} sessões excluídas.",
+  deleted_zero: "{{count}} sessões excluídas.",
+  deleted_one: "{{count}} sessão excluída.",
+  deleted_many: "{{count}} sessões excluídas.",
   retry: "Tentar novamente",
 } satisfies LocaleTranslation<typeof aiActivityJa, "pt-BR">;

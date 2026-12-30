@@ -1,4 +1,9 @@
 import {
+  deleteAiSessionUseCase,
+  deleteAllAiSessionsUseCase,
+  deleteMyAiSessionsUseCase,
+} from "@projectflare/core/application/usecases/delete-ai-activity";
+import {
   readAiActivitySettingsUseCase,
   updateAiActivitySettingsUseCase,
 } from "@projectflare/core/application/usecases/manage-ai-activity-settings";
@@ -50,6 +55,10 @@ const presentActivity = (activity: AiActivity) => ({
  *   GET /api/projects/:id/ai-activity/sessions/:sid/activities  ?limit&cursor; 404 unless the session is the project's
  *   GET /api/projects/:id/ai-activity/settings     { projectId, enabled, updatedByUserId, updatedAt }: its members
  *   PUT /api/projects/:id/ai-activity/settings     { enabled }: its admins; audited (route-audit.ts)
+ *   DELETE /api/projects/:id/ai-activity/sessions/:sid  { deleted }: one's own session, or any for its admins
+ *   DELETE /api/projects/:id/ai-activity/mine           { deleted }: all of one's own sessions there
+ *   DELETE /api/projects/:id/ai-activity/sessions       { deleted }: everyone's, its admins
+ * The deletions are audited (route-audit.ts) and take the sessions' activities with them.
  */
 export const aiActivityRoutes = {
   "GET /api/projects/:projectId/ai-activity/settings": async ({ env, params }) =>
@@ -82,4 +91,20 @@ export const aiActivityRoutes = {
     );
     return json({ session: presentSession(session), ...page, items: page.items.map(presentActivity) });
   },
+  "DELETE /api/projects/:projectId/ai-activity/sessions/:sessionId": async ({ env, access, params }) =>
+    json(
+      await deleteAiSessionUseCase(
+        { projectId: params.projectId, sessionId: params.sessionId, actor: access },
+        createAiActivityPublishPorts(env),
+      ),
+    ),
+  "DELETE /api/projects/:projectId/ai-activity/mine": async ({ env, access, params }) =>
+    json(
+      await deleteMyAiSessionsUseCase(
+        { projectId: params.projectId, actorUserId: access.user.id },
+        createAiActivityPublishPorts(env),
+      ),
+    ),
+  "DELETE /api/projects/:projectId/ai-activity/sessions": async ({ env, params }) =>
+    json(await deleteAllAiSessionsUseCase({ projectId: params.projectId }, createAiActivityPublishPorts(env))),
 } satisfies RouteHandlers;

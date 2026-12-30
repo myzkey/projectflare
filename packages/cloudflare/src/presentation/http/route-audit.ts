@@ -99,6 +99,22 @@ export const auditedWrites: Partial<Record<ApiRoute, AuditedWrite>> = {
     target: "projectId",
     fields: ["enabled"],
   },
+  // Deleting AI Activity: which session, or whose, never what it said.
+  "DELETE /api/projects/:projectId/ai-activity/sessions/:sessionId": {
+    action: "ai_activity.session.delete",
+    targetType: "ai_session",
+    target: "sessionId",
+  },
+  "DELETE /api/projects/:projectId/ai-activity/mine": {
+    action: "ai_activity.sessions.delete_own",
+    targetType: "project",
+    target: "projectId",
+  },
+  "DELETE /api/projects/:projectId/ai-activity/sessions": {
+    action: "ai_activity.sessions.delete_all",
+    targetType: "project",
+    target: "projectId",
+  },
   "POST /api/projects/:projectId/members": {
     action: "project_member.add",
     targetType: "user",

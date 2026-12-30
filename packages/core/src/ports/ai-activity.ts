@@ -34,6 +34,21 @@ export type AiActivityRepository = {
     projectId: string,
     options: AiSessionFilter & { limit: number; before?: { startedAt: string; id: string } | null },
   ): Promise<AiSession[]>;
+  /** Whether someone deleted the session with `key` (its key is kept, nothing else). */
+  isDeleted(key: AiSessionKey): Promise<boolean>;
+  /**
+   * Deletes a project's sessions with their activities, and keeps each one's key with `deletedAt`, all or nothing:
+   * the one with `sessionId`, or those of `actorUserId`, or all of them. How many sessions went back.
+   */
+  deleteSessions(
+    target: { projectId: string; sessionId?: string; actorUserId?: string },
+    deletedAt: string,
+  ): Promise<number>;
+  /**
+   * Removes up to `limit` sessions last seen before `before`, oldest first, with their activities, and up to `limit`
+   * kept keys of deleted sessions older than it. How many of each went back.
+   */
+  purgeBefore(before: string, limit: number): Promise<{ sessions: number; deletions: number }>;
   /** A session's activities, the latest ended first. */
   listActivities(
     sessionId: string,

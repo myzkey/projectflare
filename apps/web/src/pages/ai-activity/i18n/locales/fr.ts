@@ -56,5 +56,18 @@ export default {
   emptyFiltered: "Aucune session ne correspond.",
   forbidden: "Vous ne pouvez pas voir l’activité IA de ce projet.",
   loadFailed: "Impossible de charger l’activité IA.",
+  deletion: "Supprimer ce qui a été partagé",
+  deletionHelp:
+    "Désactiver le partage ne supprime rien. Les sessions sans déclaration depuis 90 jours sont supprimées automatiquement. Une session supprimée ne réapparaît pas lorsqu’un client la renvoie.",
+  deleteMine: "Supprimer mon activité IA",
+  deleteMineConfirm:
+    "Supprimer toute l’activité IA que vous avez partagée dans ce projet ? Cette action est irréversible.",
+  deleteAll: "Supprimer l’activité IA de tout le monde",
+  deleteAllConfirm: "Supprimer l’activité IA de tout le monde dans ce projet ? Cette action est irréversible.",
+  deleteSession: "Supprimer",
+  deleteSessionConfirm: "Supprimer cette session et ses activités ? Cette action est irréversible.",
+  deleted: "{{count}} sessions supprimées.",
+  deleted_one: "{{count}} session supprimée.",
+  deleted_many: "{{count}} sessions supprimées.",
   retry: "Réessayer",
 } satisfies LocaleTranslation<typeof aiActivityJa, "fr">;

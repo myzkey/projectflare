@@ -413,7 +413,7 @@ The hourly cron (`scheduled()` in `worker.ts`, its steps in `scheduled-work.ts`)
 project of the instance at once, so each of its steps is bounded and projects take turns: one project, however many
 recurrences or overdue tasks it has, cannot hold up the others. The numbers are fixed, not settings.
 
-**Order.** Undelivered outbox and GitHub work, cleanup, due recurrences, stalled automation runs, then overdue
+**Order.** Undelivered outbox and GitHub work, cleanup (AI Activity past keeping included), due recurrences, stalled automation runs, then overdue
 tasks. A step that fails is logged and the next one still runs; recurrences come before the two automation steps,
 which may wait on webhooks when there is no queue.
 
@@ -448,6 +448,10 @@ which may wait on webhooks when there is no queue.
   (`inlineCronBudgetMs`) and leaves the rest for the next pass.
 - The records are not in backups: after a restore, overdue tasks are sent once more, and their runs keep each rule's
   actions from happening twice.
+
+**AI Activity** (`aiActivityRetention` in `domain/ai-activity.ts`): sessions not heard from for 90 days go with their
+activities, at most 200 a pass, oldest first; kept keys of deleted sessions older than 90 days likewise. What a pass
+does not reach goes in the next one (docs/ai-activity.md "Retention and deletion").
 
 **Stalled automation runs** (`stalledRunLimits` in `domain/automation.ts`): a run left `running` by a worker that
 stopped is sent again once its lease runs out, at most 50 a pass, oldest first. Runs that can never go on are ended

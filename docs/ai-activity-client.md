@@ -85,7 +85,8 @@ projectflare activity discard   # drop the waiting summaries and the open stretc
   waits at most a second for the server.
 - **Retries** send a report as it was queued: the same session id, sequence and activity id, so the server stores it
   once. A failure that may pass (the network, a timeout, 429, 5xx) keeps the report for the next event or `flush`.
-  A refusal (400, 403, 404, 409, 413: sharing off, a token revoked, a project left) drops it, and
+  A refusal (400, 403, 404, 409, 410, 413: sharing off, a token revoked, a project left, a session deleted or
+  too old) drops it, and
   `activity status` shows the last refusal's code.
 - **Bounds**: at most 200 queued reports, none older than a day, and 100 waiting summaries; sessions not heard from for
   a week are forgotten.

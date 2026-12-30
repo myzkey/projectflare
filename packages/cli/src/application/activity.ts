@@ -354,7 +354,7 @@ const keyOf = (args: { session: { clientSessionId: string; sequence: number } })
 
 /**
  * Sends the queued reports, oldest first, each as it was queued (the same ids and sequence, so a retry stores
- * nothing twice). A refusal (400, 403, 404, 409, 413) drops the report: sending it again cannot help. A failure that
+ * nothing twice). A refusal (400, 403, 404, 409, 410, 413) drops the report: sending it again cannot help. A failure that
  * may pass (the network, a timeout, 429, 5xx) keeps it and stops: the rest waits for the next event or `flush`.
  */
 async function sendQueue(

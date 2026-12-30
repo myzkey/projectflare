@@ -25,6 +25,20 @@ export function useUpdateAiActivitySettings(projectId: string | null) {
   });
 }
 
+/** Deletes AI Activity: `{ sessionId }` one session, `"mine"` one's own, `"all"` everyone's (admins). */
+export function useDeleteAiActivity(projectId: string | null) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (target: { sessionId: string } | "mine" | "all") =>
+      target === "mine"
+        ? api.deleteMyAiActivity(projectId ?? "")
+        : target === "all"
+          ? api.deleteAllAiActivity(projectId ?? "")
+          : api.deleteAiSession(projectId ?? "", target.sessionId),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: aiActivityKey(projectId) }),
+  });
+}
+
 /** A project's sessions, the latest started first, a page at a time; read again every minute while shown. */
 export function useAiSessions(projectId: string | null, filter: AiSessionQuery) {
   const query = useInfiniteQuery({

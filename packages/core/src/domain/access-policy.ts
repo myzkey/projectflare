@@ -134,6 +134,10 @@ export const accessRequirements = {
   "aiActivity.read": project("viewer"),
   "aiActivity.settings.manage": project("admin"),
   "aiActivity.report": { on: "aiActivityReport" },
+  // One's own sessions (the use case lets the project's admins delete anyone's); never with a recording or read-only
+  // token. Deleting everyone's is for the project's admins.
+  "aiActivity.delete": { on: "project", role: "viewer", writes: true },
+  "aiActivity.deleteAll": { on: "project", role: "admin", writes: true },
 } as const satisfies Record<string, AccessRequirement>;
 
 export type AccessOperation = keyof typeof accessRequirements;

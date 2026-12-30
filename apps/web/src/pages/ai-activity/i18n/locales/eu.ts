@@ -55,5 +55,16 @@ export default {
   emptyFiltered: "Ez dago bat datorren saiorik.",
   forbidden: "Ezin duzu proiektu honen AA jarduera ikusi.",
   loadFailed: "Ezin izan da AA jarduera kargatu.",
+  deletion: "Partekatutakoa ezabatzea",
+  deletionHelp:
+    "Partekatzea desaktibatzeak ez du ezer ezabatzen. 90 egunez jakinarazpenik izan ez duten saioak automatikoki ezabatzen dira. Ezabatutako saioa ez da itzultzen bezero batek berriro bidaltzen duenean.",
+  deleteMine: "Ezabatu nire AA jarduera",
+  deleteMineConfirm: "Proiektu honetan partekatu duzun AA jarduera guztia ezabatu nahi duzu? Ezin da desegin.",
+  deleteAll: "Ezabatu denen AA jarduera",
+  deleteAllConfirm: "Proiektu honetako denen AA jarduera ezabatu nahi duzu? Ezin da desegin.",
+  deleteSession: "Ezabatu",
+  deleteSessionConfirm: "Saio hau eta bere jarduerak ezabatu nahi dituzu? Ezin da desegin.",
+  deleted: "{{count}} saio ezabatu dira.",
+  deleted_one: "Saio bat ezabatu da.",
   retry: "Saiatu berriro",
 } satisfies LocaleTranslation<typeof aiActivityJa, "eu">;
