@@ -22,6 +22,8 @@ export default {
   activityEmpty: "Nenhum comentário ou alteração ainda.",
   createdSummary: "criou a tarefa",
   changedSummary: "alterou {{fields}}",
+  createdByAutomation: "criou a tarefa",
+  changedByAutomation: "alterou {{fields}}",
   times: " ({{count}} vezes)",
   times_zero: " ({{count}} vezes)",
   times_one: " ({{count}} vez)",

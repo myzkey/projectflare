@@ -22,6 +22,8 @@ export default {
   activityEmpty: "Aún no hay comentarios ni cambios.",
   createdSummary: "creó la tarea",
   changedSummary: "cambió {{fields}}",
+  createdByAutomation: "creó la tarea",
+  changedByAutomation: "cambió {{fields}}",
   times_one: " ({{count}} vez)",
   times_many: " ({{count}} veces)",
   times: " ({{count}} veces)",

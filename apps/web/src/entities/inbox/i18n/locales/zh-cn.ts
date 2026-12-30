@@ -9,6 +9,7 @@ export default {
     mentioned: "{{actor}} 在 {{task}} 中提及了你",
   },
   someone: "自动化",
+  assignedByAutomation: "自动化 将 {{task}} 分配给了你",
   aTask: "任务",
   time: {
     justNow: "刚刚",

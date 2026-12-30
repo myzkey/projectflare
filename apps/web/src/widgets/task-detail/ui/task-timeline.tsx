@@ -167,6 +167,10 @@ export function TaskTimeline({ task, hideChanges = false }: { task: Task; hideCh
           }
           const first = entry.events[0] as TaskEvent;
           const Icon = fieldIcon[first.field] ?? Pencil;
+          // An automation's change is said apart: in some languages a person's phrase is not one (Korean's 님이).
+          const byAutomation = first.actor_type === "automation";
+          const changedSummary = (fields: string) =>
+            t(byAutomation ? "changedByAutomation" : "changedSummary", { fields });
           const common = {
             icon: <Icon />,
             tone: toneOf(entry.events.at(-1) ?? first),
@@ -176,7 +180,13 @@ export function TaskTimeline({ task, hideChanges = false }: { task: Task; hideCh
             meta: first.source === "ui" ? undefined : t(`source.${first.source}`),
           };
           if (first.field === "created")
-            return <ActivityChangeRow key={first.id} {...common} summary={t("createdSummary")} />;
+            return (
+              <ActivityChangeRow
+                key={first.id}
+                {...common}
+                summary={t(byAutomation ? "createdByAutomation" : "createdSummary")}
+              />
+            );
           const changes = netChanges(entry.events).map((event) => ({
             event,
             change: describeTaskEvent(event, labels),
@@ -201,7 +211,7 @@ export function TaskTimeline({ task, hideChanges = false }: { task: Task; hideCh
               <ActivityChangeRow
                 key={first.id}
                 {...common}
-                summary={`${t("changedSummary", { fields: names[0] })} · ${only.change.from ? `${only.change.from} → ` : ""}${only.change.to ?? t("none")}`}
+                summary={`${changedSummary(names[0] ?? "")} · ${only.change.from ? `${only.change.from} → ` : ""}${only.change.to ?? t("none")}`}
               />
             );
           }
@@ -209,7 +219,7 @@ export function TaskTimeline({ task, hideChanges = false }: { task: Task; hideCh
             <ActivityChangeRow
               key={first.id}
               {...common}
-              summary={`${t("changedSummary", { fields: names.join(t("listSeparator")) })}${times}`}
+              summary={`${changedSummary(names.join(t("listSeparator")))}${times}`}
               details={changes.map(line)}
               detailsLabel={t("showChanges")}
             />

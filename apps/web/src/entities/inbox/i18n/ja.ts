@@ -6,6 +6,7 @@ export const inboxJa = {
     mentioned: "{{actor}} が {{task}} であなたにメンションしました",
   },
   someone: "オートメーション",
+  assignedByAutomation: "オートメーション が {{task}} をあなたに割り当てました",
   aTask: "タスク",
   time: {
     justNow: "たった今",

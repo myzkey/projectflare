@@ -9,6 +9,7 @@ export default {
     mentioned: "إشارة إليك من {{actor}} في {{task}}",
   },
   someone: "أتمتة",
+  assignedByAutomation: "تم إسناد المهمة {{task}} إليك بواسطة أتمتة",
   aTask: "مهمة",
   time: {
     justNow: "الآن",

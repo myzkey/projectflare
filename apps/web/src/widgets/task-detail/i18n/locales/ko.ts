@@ -22,6 +22,8 @@ export default {
   activityEmpty: "아직 댓글이나 변경이 없습니다.",
   createdSummary: "님이 작업 생성",
   changedSummary: "님이 {{fields}} 변경",
+  createdByAutomation: "실행으로 작업 생성",
+  changedByAutomation: "실행으로 {{fields}} 변경",
   times: " ({{count}}회)",
   listSeparator: ", ",
   showChanges: "변경 내역",

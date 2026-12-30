@@ -22,6 +22,8 @@ export default {
   activityEmpty: "Aucun commentaire ni modification pour le moment.",
   createdSummary: "a créé la tâche",
   changedSummary: "a modifié {{fields}}",
+  createdByAutomation: "a créé la tâche",
+  changedByAutomation: "a modifié {{fields}}",
   times: " ({{count}} fois)",
   times_one: " ({{count}} fois)",
   times_many: " ({{count}} fois)",

@@ -22,6 +22,8 @@ export default {
   activityEmpty: "ยังไม่มีความคิดเห็นหรือการเปลี่ยนแปลง",
   createdSummary: "สร้างงาน",
   changedSummary: "เปลี่ยน{{fields}}",
+  createdByAutomation: "สร้างงาน",
+  changedByAutomation: "เปลี่ยน{{fields}}",
   times: " ({{count}} ครั้ง)",
   listSeparator: ", ",
   showChanges: "สิ่งที่เปลี่ยน",

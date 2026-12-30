@@ -22,6 +22,8 @@ export default {
   activityEmpty: "Noch keine Kommentare oder Änderungen.",
   createdSummary: "hat die Aufgabe erstellt",
   changedSummary: "hat {{fields}} geändert",
+  createdByAutomation: "hat die Aufgabe erstellt",
+  changedByAutomation: "hat {{fields}} geändert",
   times: " ({{count}}-mal)",
   times_one: " ({{count}}-mal)",
   listSeparator: ", ",
