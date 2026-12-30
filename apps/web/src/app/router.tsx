@@ -27,6 +27,7 @@ const ReportPage = lazyPage(() => import("@/pages/report").then((module) => modu
 const PluginsPage = lazyPage(() => import("@/pages/plugins").then((module) => module.PluginsPage));
 const ProjectsPage = lazyPage(() => import("@/pages/projects").then((module) => module.ProjectsPage));
 const SettingsPage = lazyPage(() => import("@/pages/settings").then((module) => module.SettingsPage));
+const AiActivityPage = lazyPage(() => import("@/pages/ai-activity").then((module) => module.AiActivityPage));
 const WikiPage = lazyPage(() => import("@/pages/wiki").then((module) => module.WikiPage));
 const TaskPage = lazyPage(() => import("@/pages/task").then((module) => module.TaskPage));
 const TaskFormPage = lazyPage(() => import("@/pages/task").then((module) => module.TaskFormPage));
@@ -140,6 +141,7 @@ export function AppRouter() {
             {route.view === "plan" && <PlanPage projectId={projectId} />}
             {route.view === "report" && <ReportPage projectId={projectId} />}
             {route.view === "wiki" && <WikiPage projectId={projectId} />}
+            {route.view === "aiActivity" && <AiActivityPage projectId={projectId} />}
             {route.view === "projectSettings" && (
               <ProjectSettingsPage
                 projectId={projectId}

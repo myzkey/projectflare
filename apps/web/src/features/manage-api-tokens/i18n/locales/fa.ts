@@ -7,6 +7,11 @@ export default {
   endpoint: "نقطهٔ پایانی MCP",
   name: "نام",
   namePlaceholder: "مثلاً: Claude روی لپ‌تاپ من",
+  purpose: "کاربرد",
+  purposeGeneral: "عمومی (MCP، CLI)",
+  purposeRecording: "ثبت فعالیت هوش مصنوعی",
+  purposeRecordingHelp:
+    "فقط کار هوش مصنوعی (Claude Code و دیگر ابزارها) را به پروژه‌های انتخاب‌شده گزارش می‌دهد. نمی‌تواند وظایف را بخواند یا تغییر دهد.",
   access: "دسترسی",
   accessRead: "فقط خواندن",
   accessWrite: "خواندن و نوشتن",

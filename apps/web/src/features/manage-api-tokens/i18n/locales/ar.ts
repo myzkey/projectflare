@@ -7,6 +7,11 @@ export default {
   endpoint: "نقطة نهاية MCP",
   name: "الاسم",
   namePlaceholder: "مثال: Claude على حاسوبي المحمول",
+  purpose: "الغرض",
+  purposeGeneral: "عام (MCP، CLI)",
+  purposeRecording: "تسجيل أنشطة الذكاء الاصطناعي",
+  purposeRecordingHelp:
+    "يقتصر على الإبلاغ عن عمل الذكاء الاصطناعي (Claude Code وغيرها) إلى المشاريع المختارة. لا يمكنه قراءة المهام أو تغييرها.",
   access: "الصلاحية",
   accessRead: "قراءة فقط",
   accessWrite: "قراءة وكتابة",

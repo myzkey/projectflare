@@ -28,6 +28,7 @@ export const projectSegment = {
   githubEvents: "github-events",
   webhookEndpoints: "webhook-endpoints",
   notificationChannels: "notification-channels",
+  aiActivity: "ai-activity",
 } as const;
 
 export type ProjectSegment = (typeof projectSegment)[keyof typeof projectSegment];

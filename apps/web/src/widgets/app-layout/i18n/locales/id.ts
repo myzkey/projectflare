@@ -36,6 +36,7 @@ export default {
     plan: "Diagram Gantt",
     report: "Laporan",
     wiki: "Wiki",
+    aiActivity: "Aktivitas AI",
     projectSettings: "Pengaturan",
     settings: "Organisasi",
   },

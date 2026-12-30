@@ -36,6 +36,7 @@ export default {
     plan: "간트 차트",
     report: "보고서",
     wiki: "위키",
+    aiActivity: "AI 작업",
     projectSettings: "설정",
     settings: "조직 설정",
   },

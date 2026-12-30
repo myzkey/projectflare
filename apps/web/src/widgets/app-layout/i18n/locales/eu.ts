@@ -36,6 +36,7 @@ export default {
     plan: "Gantt diagrama",
     report: "Txostena",
     wiki: "Wikia",
+    aiActivity: "AA jarduera",
     projectSettings: "Ezarpenak",
     settings: "Erakundea",
   },

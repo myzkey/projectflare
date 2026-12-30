@@ -36,6 +36,7 @@ export default {
     plan: "Gantt-Diagramm",
     report: "Bericht",
     wiki: "Wiki",
+    aiActivity: "KI-Aktivität",
     projectSettings: "Einstellungen",
     settings: "Organisation",
   },

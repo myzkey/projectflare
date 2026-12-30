@@ -1,7 +1,12 @@
 import type {
   AccessUser,
   AnnouncementList,
+  AiActivity,
+  AiActivitySettings,
+  AiSession,
+  AiSessionQuery,
   ApiToken,
+  CursorPage,
   CustomEmoji,
   Attachment,
   AutomationRule,
@@ -554,8 +559,31 @@ export const api = {
   apiTokens: (workspaceId: string) => requestJson<ApiToken[]>(`/api/workspaces/${workspaceId}/api-tokens`),
   createApiToken: (
     workspaceId: string,
-    body: { name: string; access_level: "read" | "write"; project_ids: string[] | null; expires_in_days: number },
+    body: {
+      name: string;
+      access_level: "read" | "write";
+      project_ids: string[] | null;
+      expires_in_days: number;
+      purpose?: "general" | "ai_activity";
+    },
   ) => postJson<CreatedApiToken>(`/api/workspaces/${workspaceId}/api-tokens`, body),
+  aiActivitySettings: (projectId: string) =>
+    requestJson<AiActivitySettings>(`/api/projects/${projectId}/ai-activity/settings`),
+  updateAiActivitySettings: (projectId: string, enabled: boolean) =>
+    putJson<AiActivitySettings>(`/api/projects/${projectId}/ai-activity/settings`, { enabled }),
+  aiSessions: (projectId: string, query: AiSessionQuery, cursor: string | null, limit = 30) => {
+    const params = new URLSearchParams({ limit: String(limit) });
+    for (const [key, value] of Object.entries(query)) if (value) params.set(key, value);
+    if (cursor) params.set("cursor", cursor);
+    return requestJson<CursorPage<AiSession>>(`/api/projects/${projectId}/ai-activity/sessions?${params}`);
+  },
+  aiActivities: (projectId: string, sessionId: string, cursor: string | null, limit = 20) => {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (cursor) params.set("cursor", cursor);
+    return requestJson<CursorPage<AiActivity> & { session: AiSession }>(
+      `/api/projects/${projectId}/ai-activity/sessions/${encodeURIComponent(sessionId)}/activities?${params}`,
+    );
+  },
   revokeApiToken: (tokenId: string) => deleteJson<ApiToken>(`/api/api-tokens/${encodeURIComponent(tokenId)}`),
   /** Updating the installation (admins of the organization it was set up with). */
   onboarding: (workspaceId: string) => requestJson<OnboardingState>(`/api/workspaces/${workspaceId}/onboarding`),

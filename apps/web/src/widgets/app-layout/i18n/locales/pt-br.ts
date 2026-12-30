@@ -40,6 +40,7 @@ export default {
     plan: "Gráfico de Gantt",
     report: "Relatório",
     wiki: "Wiki",
+    aiActivity: "Atividade de IA",
     projectSettings: "Configurações",
     settings: "Organização",
   },

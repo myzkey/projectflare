@@ -36,6 +36,7 @@ export default {
     plan: "Wykres Gantta",
     report: "Raport",
     wiki: "Wiki",
+    aiActivity: "Aktywność AI",
     projectSettings: "Ustawienia",
     settings: "Organizacja",
   },

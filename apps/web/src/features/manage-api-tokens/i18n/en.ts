@@ -7,6 +7,11 @@ export const manageApiTokensEn = {
   endpoint: "MCP endpoint",
   name: "Name",
   namePlaceholder: "e.g. Claude on my laptop",
+  purpose: "Purpose",
+  purposeGeneral: "General (MCP, CLI)",
+  purposeRecording: "AI activity recording",
+  purposeRecordingHelp:
+    "Only reports AI work (Claude Code and others) to the chosen projects. It cannot read or change tasks.",
   access: "Access",
   accessRead: "Read only",
   accessWrite: "Read and write",

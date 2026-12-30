@@ -36,6 +36,7 @@ export default {
     plan: "甘特圖",
     report: "報告",
     wiki: "Wiki",
+    aiActivity: "AI 活動",
     projectSettings: "設定",
     settings: "組織設定",
   },

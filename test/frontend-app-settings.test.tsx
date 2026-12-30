@@ -304,4 +304,50 @@ describe("React app: project, personal and organization settings", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByRole("form", { name: "Create token" })).toBeNull();
   });
+
+  it("creates an AI activity recording token for chosen projects, and labels it in the list", async () => {
+    setOverrides({
+      "/api/workspaces/ws_demo/api-tokens": [
+        {
+          id: "tok_1",
+          name: "Claude hooks",
+          token_prefix: "pf_abc",
+          access_level: "write",
+          purpose: "ai_activity",
+          project_ids: ["prj_1"],
+          expires_at: "2099-01-01T00:00:00.000Z",
+          last_used_at: null,
+          revoked_at: null,
+          created_at: "2026-12-01T00:00:00.000Z",
+        },
+      ],
+      "POST /api/workspaces/ws_demo/api-tokens": () => ({ token: "pf_new", api_token: { id: "tok_2" } }),
+    });
+    window.history.replaceState(null, "", "/account");
+    render(<App />);
+
+    const list = await screen.findByRole("list", { name: "API tokens (Remote MCP)" });
+    expect(within(list).getByText("AI activity recording")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Create token" }));
+    const form = screen.getByRole("form", { name: "Create token" });
+    fireEvent.change(within(form).getByRole("combobox", { name: "Purpose" }), { target: { value: "ai_activity" } });
+    // A recording token only reports: no access level, and no "every project".
+    expect(within(form).queryByRole("combobox", { name: "Access" })).toBeNull();
+    expect(within(form).queryByRole("checkbox", { name: "All projects" })).toBeNull();
+    fireEvent.change(within(form).getByRole("textbox", { name: "Name" }), { target: { value: "Hooks" } });
+    fireEvent.click(within(form).getByRole("checkbox", { name: "Cloudflare Native MVP" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Create token" }));
+    await waitFor(() => {
+      const post = vi
+        .mocked(fetch)
+        .mock.calls.find(([url, init]) => String(url).endsWith("/api-tokens") && init?.method === "POST");
+      expect(JSON.parse(String(post?.[1]?.body))).toEqual({
+        name: "Hooks",
+        purpose: "ai_activity",
+        accessLevel: "write",
+        projectIds: ["prj_1"],
+        expiresInDays: 90,
+      });
+    });
+  });
 });

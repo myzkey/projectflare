@@ -38,6 +38,7 @@ export default {
     plan: "Gantt",
     report: "Rapport",
     wiki: "Wiki",
+    aiActivity: "KI-aktivitet",
     projectSettings: "Innstillinger",
     settings: "Organisasjon",
   },

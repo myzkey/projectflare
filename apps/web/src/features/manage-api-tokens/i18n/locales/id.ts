@@ -7,6 +7,11 @@ export default {
   endpoint: "Endpoint MCP",
   name: "Nama",
   namePlaceholder: "mis. Claude di laptop saya",
+  purpose: "Tujuan",
+  purposeGeneral: "Umum (MCP, CLI)",
+  purposeRecording: "Pencatatan aktivitas AI",
+  purposeRecordingHelp:
+    "Hanya melaporkan pekerjaan AI (Claude Code dan lainnya) ke proyek yang dipilih. Tidak dapat membaca atau mengubah tugas.",
   access: "Akses",
   accessRead: "Hanya baca",
   accessWrite: "Baca dan tulis",

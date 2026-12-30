@@ -36,6 +36,7 @@ export const layoutEn = {
     plan: "Gantt",
     report: "Report",
     wiki: "Wiki",
+    aiActivity: "AI activity",
     projectSettings: "Settings",
     settings: "Organization",
   },

@@ -36,6 +36,7 @@ export default {
     plan: "مخطط جانت",
     report: "التقرير",
     wiki: "ويكي",
+    aiActivity: "أنشطة الذكاء الاصطناعي",
     projectSettings: "الإعدادات",
     settings: "المؤسسة",
   },

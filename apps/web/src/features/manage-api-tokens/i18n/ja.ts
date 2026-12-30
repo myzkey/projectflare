@@ -4,6 +4,11 @@ export const manageApiTokensJa = {
   endpoint: "MCP エンドポイント",
   name: "名前",
   namePlaceholder: "例: Claude（自分の PC）",
+  purpose: "用途",
+  purposeGeneral: "一般（MCP・CLI）",
+  purposeRecording: "AI 作業の記録専用",
+  purposeRecordingHelp:
+    "Claude Code などの AI 作業を、選んだプロジェクトへ報告することだけができるトークンです。タスクの閲覧や変更はできません。",
   access: "権限",
   accessRead: "読み取りのみ",
   accessWrite: "読み書き",

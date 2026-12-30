@@ -36,6 +36,7 @@ export default {
     plan: "แกนต์ชาร์ต",
     report: "รายงาน",
     wiki: "วิกิ",
+    aiActivity: "กิจกรรม AI",
     projectSettings: "การตั้งค่า",
     settings: "องค์กร",
   },

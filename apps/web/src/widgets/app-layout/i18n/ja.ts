@@ -33,6 +33,7 @@ export const layoutJa = {
     plan: "ガントチャート",
     report: "レポート",
     wiki: "Wiki",
+    aiActivity: "AI 作業",
     projectSettings: "設定",
     settings: "組織設定",
   },
