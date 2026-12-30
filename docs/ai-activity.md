@@ -4,8 +4,8 @@ What people do with AI tools in a project, shared by their own client: sessions 
 and summaries of their work. It is kept apart from tasks, task history, notifications and the audit log, and needs
 no task: a project without any task records it the same (#91).
 
-This page is the data model and its rules (#93), and who may report and read (#94). The receiving contract (#95), the
-client (#96), the page (#97) and retention (#98) build on it. What Claude Code can report is in
+This page is the data model and its rules (#93), who may report and read (#94), and the receiving contract and the
+lists (#95). The client (#96), the page (#97) and retention (#98) build on it. What Claude Code can report is in
 [ai-activity-claude-code-poc.md](ai-activity-claude-code-poc.md).
 
 ## Data
@@ -26,11 +26,11 @@ client (#96), the page (#97) and retention (#98) build on it. What Claude Code c
 
 ## Access
 
-| Who                                   | May                                                                                                                   |
-| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| A project's viewers and up            | Read whether it shares AI Activity (`GET /api/projects/:id/ai-activity/settings`), and what was shared (#95, #97).    |
-| A project's admins                    | Turn sharing on or off (`PUT …/ai-activity/settings` `{ "enabled": true }`), audited as `ai_activity.sharing.update`. |
-| A recording token, its user an editor | Report to a project the token names, while the project shares (`aiActivity.report`).                                  |
+| Who                                   | May                                                                                                                         |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| A project's viewers and up            | Read whether it shares AI Activity (`GET /api/projects/:id/ai-activity/settings`), and what was shared (**Reading** below). |
+| A project's admins                    | Turn sharing on or off (`PUT …/ai-activity/settings` `{ "enabled": true }`), audited as `ai_activity.sharing.update`.       |
+| A recording token, its user an editor | Report to a project the token names, while the project shares (`aiActivity.report`).                                        |
 
 - **Sharing is off** until a project's admin turns it on: a project without a setting does not share. Off refuses
   new reports (`403 ai_activity_not_shared`) and keeps what was shared; deleting it is another operation (#98).
@@ -38,8 +38,8 @@ client (#96), the page (#97) and retention (#98) build on it. What Claude Code c
   `"purpose": "ai_activity", "projectIds": [...]`). It is created, hashed, expired, revoked and tied to its user's
   membership like any token. It must name its projects, each one its user edits, and is always `write`.
 - **It does nothing else.** Core's access policy refuses it every operation but `aiActivity.report`
-  (`403 token_purpose`) and shows it no project and no organization; Remote MCP lists it no tool and `/api/cli/`
-  refuses it. Nothing else reports: a general token, or the signed-in app, gets `403 ai_activity_token_required`.
+  (`403 token_purpose`) and shows it no project and no organization; Remote MCP lists it only
+  `projectflare.ai_activity.publish` and `/api/cli/` refuses it. Nothing else reports: a general token, or the signed-in app, gets `403 ai_activity_token_required`.
 - **The reporter is the token's user**, as authentication found it; a report has no field to name another.
 - Out of reach answers as if the project did not exist (`404 project_not_found`): a project the token does not
   name, another organization's, or one the user left. A user who now only views it gets `403 forbidden`.
@@ -90,3 +90,79 @@ once the highest sequence wins and every activity is stored once. An activity is
 report's key, whichever report created it.
 
 Tests: `test/ai-activity.test.ts`, on D1 and PostgreSQL.
+
+## Reporting
+
+A client reports with the Remote MCP tool `projectflare.ai_activity.publish` and a recording token
+([mcp.md](mcp.md)). Version 1 of the report:
+
+```json
+{
+  "schemaVersion": 1,
+  "projectId": "prj_…",
+  "session": {
+    "clientSessionId": "a378b5fe-…",
+    "tool": "claude_code",
+    "title": "Paging for the session list",
+    "state": "idle",
+    "sequence": 7,
+    "startedAt": "2026-12-30T04:00:00Z"
+  },
+  "activity": {
+    "clientActivityId": "a378b5fe-…:3",
+    "startedAt": "2026-12-30T04:10:00Z",
+    "endedAt": "2026-12-30T04:40:00Z",
+    "title": "Keyset paging",
+    "summary": "Added keyset paging to the session list and its tests.",
+    "outcome": "Tests pass.",
+    "kind": "implementation"
+  }
+}
+```
+
+- `activity` is optional (`null` or left out): a state alone, sent now and then, stores no activity row.
+- The answer is `{ "sessionId", "state", "sequence", "applied", "activity": "stored" | "duplicate" | null }`:
+  `applied` is false when the sequence was not newer, and `state` and `sequence` are then the stored ones.
+- **Checked whole** (`parseAiReport`), before anything is stored: the version, every field of **Reports** above,
+  and no field it does not know at any level (`unknown_argument:<name>` at the top, `unknown_field` with `field`
+  such as `session.prompt` below). At most 16,384 bytes as JSON (`413 ai_activity_report_too_large`).
+- **In order**: the token is a recording token naming the project, its user an editor (#94); each caller's rate
+  limit, then the project's (below); the project shares AI Activity (`403 ai_activity_not_shared`); the report.
+- **Room**: a session keeps at most 1,000 activities (`409 ai_activity_limit_reached`, `max`); an activity sent again
+  is still answered `duplicate`.
+- **Rate**: past each token's own limit, the reports of one project together are limited by the same
+  `RATE_LIMITER` binding (`429 rate_limited`, key `<host>:ai_activity:<projectId>`); without the binding, neither
+  ([limits.md](limits.md)).
+- **Not audited**: clients report every few minutes; reports are what the page shows, not changes an organization
+  audits. Turning sharing on or off is audited.
+- Errors name the field, never echo what was sent; nothing of a report reaches a log.
+
+### Retrying
+
+Send the same report again, ids and `sequence` unchanged, after a timeout, a `429` or a `5xx`:
+
+| Sent again                                 | Answer                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------ |
+| The same report                            | `applied: false`, `activity: "duplicate"`: nothing more is stored. |
+| A newer state meanwhile (higher sequence)  | It applies; an older one arriving late changes nothing.            |
+| The same `clientActivityId`, other content | `409 ai_activity_conflict`: a client bug, not to retry.            |
+| A `400` or `413`                           | Not to retry: the report breaks the contract.                      |
+| `403 ai_activity_not_shared`               | Stop reporting to that project until it shares again.              |
+
+## Reading
+
+| Route                                                        | Answer                                                             |
+| ------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `GET /api/projects/:id/ai-activity/sessions`                 | `{ items, hasMore, nextCursor }`, the latest started first.        |
+| `GET /api/projects/:id/ai-activity/sessions/:sid/activities` | `{ session, items, hasMore, nextCursor }`, the latest ended first. |
+
+- The project's viewers and up read them (`aiActivity.read`); anyone else gets `404 project_not_found`. A session of
+  another project is `404 ai_session_not_found`. Reading stays open when sharing is off.
+- Sessions filter by `userId`, `state`, `tool`, and start: `from` (included) and `to` (excluded), ISO 8601 times.
+- Pages hold 50 (`limit` 1 to 200); `nextCursor` goes back as `cursor`. Sessions page by start and activities by
+  end, which never change, so a session reporting meanwhile does not move between pages.
+- A session shows `id`, `projectId`, `actorUserId`, `tool`, `title`, `state`, `startedAt`, `lastSeenAt` and
+  `endedAt`; the client's own ids stay with the client. An activity shows `id`, `sessionId`, `kind`, `title`,
+  `summary`, `outcome`, `startedAt` and `endedAt`.
+
+Tests: `test/ai-activity-publish.test.ts` (reports, refusals, room, rate, lists), on D1 and PostgreSQL.

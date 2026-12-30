@@ -126,9 +126,10 @@ describe.each(testDialects)("AI Activity access on %s", (dialect) => {
     expect((await createToken({ accessLevel: "write" })).apiToken).toMatchObject({ purpose: "general" });
   });
 
-  it("lists and runs no MCP tool and no CLI route with a recording token", async () => {
+  it("lists and runs only the report tool, and no CLI route, with a recording token", async () => {
     const { token } = await createToken({ purpose: "ai_activity", projectIds: ["prj_a"] });
-    expect((await mcp(token, "tools/list")).body.result.tools).toEqual([]);
+    const listed = (await mcp(token, "tools/list")).body.result.tools.map((tool: { name: string }) => tool.name);
+    expect(listed).toEqual(["projectflare.ai_activity.publish"]);
     const called = await mcp(token, "tools/call", { name: "projectflare.projects.list", arguments: {} });
     expect(called.body.result).toMatchObject({
       isError: true,
@@ -152,6 +153,7 @@ describe.each(testDialects)("AI Activity access on %s", (dialect) => {
       ["project.read", "prj_a"],
       ["tasks.edit", "prj_a"],
       ["aiActivity.settings.read", "prj_a"],
+      ["aiActivity.read", "prj_a"],
       ["workspace.read", "ws_demo"],
       ["projects.list", ""],
     ] as const) {

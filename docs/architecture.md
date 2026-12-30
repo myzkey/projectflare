@@ -762,6 +762,7 @@ WHERE (starts_on IS NOT NULL AND (length(starts_on) <> 10 OR starts_on NOT LIKE 
   | task history, audit log, webhook events, automation runs | 50      | 200  |
   | MCP task and wiki search                                 | 50      | 200  |
   | inbox, project notifications                             | 30      | 100  |
+  | AI sessions, a session's activities                      | 50      | 200  |
   | tasks across projects                                    | 300     | 1000 |
   | project export rows                                      | 500     | 1000 |
 

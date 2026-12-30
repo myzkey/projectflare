@@ -22,12 +22,12 @@ ProjectFlare serves a [Model Context Protocol](https://modelcontextprotocol.io) 
 
 ## Tokens
 
-| Setting  | Meaning                                                                                                                                                                                                                                                  |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Access   | **Read only** tokens do not even list the write tools. **Read and write** may change content.                                                                                                                                                            |
-| Projects | All projects you can open, or only the ones you choose. Others answer as if they did not exist.                                                                                                                                                          |
-| Expiry   | 30, 90 or 365 days. Revoke a token at any time; it stops working immediately.                                                                                                                                                                            |
-| Purpose  | `general` (every token above). `ai_activity`: a recording token, which only reports AI Activity to the projects it names; it lists and runs none of these tools (`token_purpose`) and no `/api/cli/` route. See [ai-activity.md](ai-activity.md#access). |
+| Setting  | Meaning                                                                                                                                                                                                                                                                                   |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Access   | **Read only** tokens do not even list the write tools. **Read and write** may change content.                                                                                                                                                                                             |
+| Projects | All projects you can open, or only the ones you choose. Others answer as if they did not exist.                                                                                                                                                                                           |
+| Expiry   | 30, 90 or 365 days. Revoke a token at any time; it stops working immediately.                                                                                                                                                                                                             |
+| Purpose  | `general` (every token above). `ai_activity`: a recording token, which only reports AI Activity to the projects it names; it lists and runs only `projectflare.ai_activity.publish` (other tools: `token_purpose`) and no `/api/cli/` route. See [ai-activity.md](ai-activity.md#access). |
 
 A token acts as the person who created it and never has more than that person's current roles: a viewer's write token still cannot edit, and a token stops working when its owner leaves the organization. Tokens cannot manage the organization (members, plugins, tokens). Only the token's SHA-256 hash is stored.
 
@@ -44,6 +44,7 @@ A token acts as the person who created it and never has more than that person's 
 | `projectflare.wiki.list` (search), `.get`, `.create`, `.update`   | r / w  | `/api/projects/:id/wiki`, `/api/wiki/:id`    |
 | `projectflare.dependencies.list`                                  | read   | `GET /api/{tasks,projects}/:id/dependencies` |
 | `projectflare.notifications.send`                                 | write  | `POST /api/projects/:id/notifications`       |
+| `projectflare.ai_activity.publish`                                | report | `aiActivity.report`: recording tokens only   |
 
 Each tool is authorized as the operation of its REST route, by the same access policy in core (`authorizeOperation`), and calls the same action as that route (`presentation/actions.ts`), so MCP has no business logic or permission rules of its own.
 
@@ -57,4 +58,4 @@ Arguments are checked against each tool's published schema before the tool runs:
 
 ## Audit
 
-Every write tool call, successful or refused, is recorded in `audit_logs` with `source = 'mcp'`, the token id, the tool name and an operation id. Refused includes calls stopped before the tool runs: a write tool called with a read-only token (`token_read_only`) or with arguments that do not fit its schema (`missing_argument:…`, `invalid_argument:…`). Only the argument names the tool knows are kept, never their values. Reading tools and unknown tools are not recorded, and while the instance is read-only nothing is ([limits.md](limits.md#read-only)). Organization admins can read the log at `GET /api/workspaces/:id/audit-logs?source=mcp`. Creating and revoking tokens is audited too, as are changes of members and integrations (see [security.md](security.md#audit-log)).
+Every write tool call, successful or refused, is recorded in `audit_logs` with `source = 'mcp'`, the token id, the tool name and an operation id. Refused includes calls stopped before the tool runs: a write tool called with a read-only token (`token_read_only`) or with arguments that do not fit its schema (`missing_argument:…`, `invalid_argument:…`). Only the argument names the tool knows are kept, never their values. Reading tools, `projectflare.ai_activity.publish` (see [ai-activity.md](ai-activity.md#reporting)) and unknown tools are not recorded, and while the instance is read-only nothing is ([limits.md](limits.md#read-only)). Organization admins can read the log at `GET /api/workspaces/:id/audit-logs?source=mcp`. Creating and revoking tokens is audited too, as are changes of members and integrations (see [security.md](security.md#audit-log)).

@@ -293,17 +293,20 @@ describe.each(testDialects)("AI activity on %s", (dialect) => {
     expect(await report({ state: "ended", sequence: 4 }, null, {}, ports(racing))).toMatchObject({ applied: true });
   });
 
-  it("pages a project's sessions by last seen, and a session's activities by end", async () => {
+  it("pages a project's sessions by start, and a session's activities by end", async () => {
     for (const [index, name] of ["s1", "s2", "s3"].entries()) {
       clock = later(index);
-      await report({ clientSessionId: name, state: index === 1 ? "idle" : "active" });
+      await report({ clientSessionId: name, state: index === 1 ? "idle" : "active", startedAt: later(index) });
     }
+    // A later report from the oldest session does not move it between pages.
+    clock = later(5);
+    await report({ clientSessionId: "s1", sequence: 2 });
     const first = await repository.listSessions("prj_a", { limit: 2 });
     expect(first.map((session) => session.clientSessionId)).toEqual(["s3", "s2"]);
     const last = first.at(-1)!;
     const next = await repository.listSessions("prj_a", {
       limit: 2,
-      before: { lastSeenAt: last.lastSeenAt, id: last.id },
+      before: { startedAt: last.startedAt, id: last.id },
     });
     expect(next.map((session) => session.clientSessionId)).toEqual(["s1"]);
     expect(
@@ -313,7 +316,7 @@ describe.each(testDialects)("AI activity on %s", (dialect) => {
     clock = later(60);
     for (const index of [1, 2, 3]) {
       await report(
-        { clientSessionId: "s1", sequence: 1 + index },
+        { clientSessionId: "s1", sequence: 2 + index },
         activityReport({ clientActivityId: `a${index}`, endedAt: later(index * 10) }),
       );
     }

@@ -131,6 +131,7 @@ export const accessRequirements = {
   // AI Activity (docs/ai-activity.md): whether the project shares it is read by its members and set by its admins;
   // reports come only from a recording token, whose user edits the project (the use case checks that it shares).
   "aiActivity.settings.read": project("viewer"),
+  "aiActivity.read": project("viewer"),
   "aiActivity.settings.manage": project("admin"),
   "aiActivity.report": { on: "aiActivityReport" },
 } as const satisfies Record<string, AccessRequirement>;

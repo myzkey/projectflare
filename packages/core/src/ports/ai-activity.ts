@@ -1,4 +1,4 @@
-import type { AiActivity, AiActivitySettings, AiSession, AiSessionState } from "../domain/ai-activity";
+import type { AiActivity, AiActivitySettings, AiSession, AiSessionFilter } from "../domain/ai-activity";
 import type { Clock } from "./clock";
 
 /** How a session is known: its project, the person who runs it and the client's id for it. */
@@ -15,6 +15,10 @@ export type AiSessionWrite =
 export type AiActivityRepository = {
   findSession(key: AiSessionKey): Promise<AiSession | null>;
   findActivity(sessionId: string, clientActivityId: string): Promise<AiActivity | null>;
+  /** A session by its own id, whatever its project. */
+  getSession(id: string): Promise<AiSession | null>;
+  /** How many activities the session with `key` keeps (0 without the session). */
+  countActivities(key: AiSessionKey): Promise<number>;
   /**
    * Writes the session and stores the activity for the session with `key`, all or nothing (a D1 batch, a Postgres
    * transaction). `sessionWritten` is false when the guard did not hold; `activityStored` false when the session has
@@ -25,10 +29,10 @@ export type AiActivityRepository = {
     session: AiSessionWrite | null,
     activity: AiActivity | null,
   ): Promise<{ sessionWritten: boolean; activityStored: boolean }>;
-  /** A project's sessions, last seen first, optionally in one state. */
+  /** A project's sessions, the latest started first: a start never changes, so pages are stable. */
   listSessions(
     projectId: string,
-    options: { state?: AiSessionState; limit: number; before?: { lastSeenAt: string; id: string } | null },
+    options: AiSessionFilter & { limit: number; before?: { startedAt: string; id: string } | null },
   ): Promise<AiSession[]>;
   /** A session's activities, the latest ended first. */
   listActivities(
@@ -53,3 +57,6 @@ export type AiActivityUseCasePorts = {
   clock: Clock;
   aiActivity: AiActivityRepository;
 };
+
+/** What a report needs: the project's sharing as well as the store. */
+export type AiActivityPublishPorts = AiActivityUseCasePorts & AiActivitySettingsPorts;

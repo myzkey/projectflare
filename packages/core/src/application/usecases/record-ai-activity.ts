@@ -4,11 +4,20 @@ import {
   type AiSession,
   type AiSessionReport,
   aiActivityConflict,
+  aiActivityLimits,
   isSameAiActivity,
+  parseAiReport,
+  requireAiActivityRoom,
   sessionAfterReport,
 } from "../../domain/ai-activity";
 import { ApplicationError } from "../../domain/errors";
-import type { AiActivityUseCasePorts, AiSessionKey, AiSessionWrite } from "../../ports/ai-activity";
+import type {
+  AiActivityPublishPorts,
+  AiActivityUseCasePorts,
+  AiSessionKey,
+  AiSessionWrite,
+} from "../../ports/ai-activity";
+import { requireAiActivitySharedUseCase } from "./manage-ai-activity-settings";
 
 /** How many times a report is decided again when another report for the same session wrote in between. */
 const attempts = 5;
@@ -74,4 +83,50 @@ export async function recordAiActivityReportUseCase(
     return { session: next ?? current!, applied: Boolean(write), activity: activityResult() };
   }
   throw new ApplicationError("ai_session_busy", 409);
+}
+
+export type AiPublishResult = {
+  sessionId: string;
+  state: AiSession["reportedState"];
+  sequence: number;
+  applied: boolean;
+  activity: "stored" | "duplicate" | null;
+};
+
+/**
+ * A report as a client sends it (docs/ai-activity.md "Reporting"), for a project whose access the caller has
+ * checked (`aiActivity.report`, #94): refused unless the project shares AI Activity, then checked whole, then
+ * recorded. A new activity past the session's room is refused; one sent again is not. It writes no audit entry: a
+ * client reports every few minutes, and the reports are what the page shows.
+ */
+export async function publishAiActivityReportUseCase(
+  input: { projectId: string; actorUserId: string; report: unknown },
+  ports: AiActivityPublishPorts,
+): Promise<AiPublishResult> {
+  await requireAiActivitySharedUseCase(input.projectId, ports);
+  const report = parseAiReport(input.report, ports.clock.now());
+  const key: AiSessionKey = {
+    projectId: input.projectId,
+    actorUserId: input.actorUserId,
+    clientSessionId: report.session.clientSessionId,
+  };
+  if (report.activity) {
+    const stored = await ports.aiActivity.countActivities(key);
+    if (stored >= aiActivityLimits.activitiesPerSession) {
+      const session = await ports.aiActivity.findSession(key);
+      const sent = session && (await ports.aiActivity.findActivity(session.id, report.activity.clientActivityId));
+      if (!sent) requireAiActivityRoom(stored);
+    }
+  }
+  const result = await recordAiActivityReportUseCase(
+    { projectId: input.projectId, actorUserId: input.actorUserId, session: report.session, activity: report.activity },
+    ports,
+  );
+  return {
+    sessionId: result.session.id,
+    state: result.session.reportedState,
+    sequence: result.session.lastStateSequence,
+    applied: result.applied,
+    activity: result.activity,
+  };
 }

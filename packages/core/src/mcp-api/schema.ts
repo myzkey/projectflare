@@ -1,3 +1,4 @@
+import { aiActivityKinds, aiActivityLimits, aiReportSchemaVersion, aiSessionStates } from "../domain/ai-activity";
 import { notificationLimits } from "../domain/notification";
 import { taskDescriptionExcerptLength } from "../domain/task-input";
 import { searchLimits } from "../domain/task-query";
@@ -5,13 +6,14 @@ import { searchLimits } from "../domain/task-query";
 /**
  * The tools ProjectFlare exposes to AI agents over Remote MCP (see ../../../cloudflare/src/presentation/mcp).
  * `access` says whether a read-only token may call the tool; the project role each tool needs is the role of the
- * equivalent REST route, so MCP and the REST API share one set of authorization rules.
+ * equivalent REST route, so MCP and the REST API share one set of authorization rules. A `report` tool is the one
+ * thing a recording token (purpose `ai_activity`) may call, and only such a token (docs/ai-activity.md).
  */
 export type McpToolDescriptor = {
   name: string;
   title: string;
   description: string;
-  access: "read" | "write";
+  access: "read" | "write" | "report";
   requiredCapabilities: string[];
   inputSchema: Record<string, unknown>;
 };
@@ -23,7 +25,52 @@ function object(properties: Record<string, unknown>, required: string[] = []) {
   return { type: "object", properties, required, additionalProperties: false };
 }
 
+const instant = { type: "string", description: "ISO 8601 with its zone, e.g. 2026-12-30T04:00:00Z" } as const;
+
 export const projectFlareMcpTools: McpToolDescriptor[] = [
+  {
+    name: "projectflare.ai_activity.publish",
+    title: "Report AI Activity",
+    description: `Report an AI tool session's state to a project that shares AI Activity, optionally with a summary of a stretch of its work. Recording tokens only. Keep \`clientSessionId\`, \`sequence\` and \`activity.clientActivityId\` when retrying: a report not newer than the last applied sequence changes nothing, an activity sent again is stored once. Never send prompts, conversations, commands, file contents, diffs or paths. At most ${aiActivityLimits.reportBytes} bytes as JSON.`,
+    access: "report",
+    requiredCapabilities: ["ai_activity:write"],
+    inputSchema: object(
+      {
+        schemaVersion: { type: "integer", enum: [aiReportSchemaVersion] },
+        projectId: id,
+        session: {
+          type: "object",
+          description: "clientSessionId, tool (e.g. claude_code), title?, state, sequence, startedAt",
+          properties: {
+            clientSessionId: { type: "string", maxLength: aiActivityLimits.clientIdLength },
+            tool: { type: "string", maxLength: aiActivityLimits.toolLength },
+            title: { type: ["string", "null"], maxLength: aiActivityLimits.sessionTitleLength },
+            state: { type: "string", enum: [...aiSessionStates] },
+            sequence: { type: "integer", minimum: 1, maximum: aiActivityLimits.maxSequence },
+            startedAt: instant,
+          },
+          required: ["clientSessionId", "tool", "state", "sequence", "startedAt"],
+          additionalProperties: false,
+        },
+        activity: {
+          type: ["object", "null"],
+          description: "clientActivityId, startedAt, endedAt, title, summary, outcome?, kind",
+          properties: {
+            clientActivityId: { type: "string", maxLength: aiActivityLimits.clientIdLength },
+            startedAt: instant,
+            endedAt: instant,
+            title: { type: "string", maxLength: aiActivityLimits.activityTitleLength },
+            summary: { type: "string", maxLength: aiActivityLimits.summaryLength },
+            outcome: { type: ["string", "null"], maxLength: aiActivityLimits.outcomeLength },
+            kind: { type: "string", enum: [...aiActivityKinds] },
+          },
+          required: ["clientActivityId", "startedAt", "endedAt", "title", "summary", "kind"],
+          additionalProperties: false,
+        },
+      },
+      ["schemaVersion", "projectId", "session"],
+    ),
+  },
   {
     name: "projectflare.projects.list",
     title: "List projects",
