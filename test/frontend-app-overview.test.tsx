@@ -182,7 +182,7 @@ describe("React app: the project overview and its report", () => {
             due_on: "2026-06-23",
           },
         ],
-        flow: { completed_count: 1, median_lead_time_hours: 30, median_cycle_time_hours: null, rework_count: 0 },
+        flow: { completed_count: 1, median_lead_time_hours: 24, median_cycle_time_hours: 48, rework_count: 0 },
       };
     };
     const fetchMock = vi.mocked(fetch);
@@ -208,6 +208,8 @@ describe("React app: the project overview and its report", () => {
     const markdown = String((writeText.mock.calls[0] as unknown[])[0]);
     expect(markdown).toContain("# Cloudflare Native MVP progress report");
     expect(markdown).toContain("- Completed: 1\n- Overdue: 1");
+    // Durations as the metrics card writes them: one day is singular.
+    expect(markdown).toContain("- Median lead time: 1 day\n- Median cycle time: 2 days");
     expect(markdown).toContain("- MVP-1 Design React shell — Platform Engineer");
     expect(markdown).toContain(
       "## Due in the next period (Mon, Jun 22 – Sun, Jun 28)\n\n- MVP-3 Next week — due Tue, Jun 23",

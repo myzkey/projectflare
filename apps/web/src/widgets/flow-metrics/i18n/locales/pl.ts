@@ -24,9 +24,4 @@ export default {
   empty:
     "Brak aktywności zadań w tym okresie. Metryki pochodzą z historii zmian statusu (zmiany sprzed rozpoczęcia zapisywania historii nie są uwzględniane).",
   loading: "Obliczanie…",
-  duration: {
-    minutes: "{{value}} min.",
-    hours: "{{value}} godz.",
-    days: "{{value}} dni",
-  },
 } satisfies LocaleTranslation<typeof flowMetricsJa, "pl">;

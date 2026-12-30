@@ -21,9 +21,4 @@ export default {
   empty:
     "이 기간에 움직임이 있었던 작업이 없습니다. 지표는 작업 상태 변경 이력에서 집계합니다(이력 기록을 시작하기 전의 변경은 포함하지 않습니다).",
   loading: "집계하는 중…",
-  duration: {
-    minutes: "{{value}}분",
-    hours: "{{value}}시간",
-    days: "{{value}}일",
-  },
 } satisfies LocaleTranslation<typeof flowMetricsJa, "ko">;

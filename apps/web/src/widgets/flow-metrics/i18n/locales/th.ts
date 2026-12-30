@@ -20,9 +20,4 @@ export default {
   unknownStatus: "สถานะที่ถูกลบ",
   empty: "ไม่มีความเคลื่อนไหวของงานในช่วงนี้ ตัวชี้วัดคำนวณจากประวัติการเปลี่ยนสถานะ (ไม่รวมการเปลี่ยนแปลงก่อนเริ่มบันทึกประวัติ)",
   loading: "กำลังคำนวณ…",
-  duration: {
-    minutes: "{{value}} นาที",
-    hours: "{{value}} ชม.",
-    days: "{{value}} วัน",
-  },
 } satisfies LocaleTranslation<typeof flowMetricsJa, "th">;

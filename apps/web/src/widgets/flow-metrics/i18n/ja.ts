@@ -18,9 +18,4 @@ export const flowMetricsJa = {
   empty:
     "この期間に動きのあったタスクはありません。メトリクスはタスクのステータス変更の履歴から集計します（履歴の記録を始める前の変更は含みません）。",
   loading: "集計しています…",
-  duration: {
-    minutes: "{{value}}分",
-    hours: "{{value}}時間",
-    days: "{{value}}日",
-  },
 } as const;

@@ -20,9 +20,4 @@ export default {
   unknownStatus: "已删除的状态",
   empty: "此周期内没有任务变动。指标根据任务状态变更历史统计（不包括开始记录历史之前的变更）。",
   loading: "正在统计…",
-  duration: {
-    minutes: "{{value}} 分钟",
-    hours: "{{value}} 小时",
-    days: "{{value}} 天",
-  },
 } satisfies LocaleTranslation<typeof flowMetricsJa, "zh-CN">;

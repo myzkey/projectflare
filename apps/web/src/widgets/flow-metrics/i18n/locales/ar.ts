@@ -26,9 +26,4 @@ export default {
   empty:
     "لا يوجد نشاط للمهام في هذه الفترة. تأتي المقاييس من سجل تغييرات الحالة (لا تُضمَّن التغييرات التي أُجريت قبل بدء تسجيل السجل).",
   loading: "جار الحساب…",
-  duration: {
-    minutes: "{{value}} دقيقة",
-    hours: "{{value}} ساعة",
-    days: "{{value}} يوم",
-  },
 } satisfies LocaleTranslation<typeof flowMetricsJa, "ar">;

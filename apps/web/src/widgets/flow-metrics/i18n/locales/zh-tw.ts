@@ -20,9 +20,4 @@ export default {
   unknownStatus: "已刪除的狀態",
   empty: "此期間內沒有任務異動。指標依據任務狀態變更記錄統計（不包括開始記錄之前的變更）。",
   loading: "統計中…",
-  duration: {
-    minutes: "{{value}} 分鐘",
-    hours: "{{value}} 小時",
-    days: "{{value}} 天",
-  },
 } satisfies LocaleTranslation<typeof flowMetricsJa, "zh-TW">;
