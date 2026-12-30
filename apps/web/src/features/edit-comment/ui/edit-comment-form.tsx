@@ -1,6 +1,8 @@
 import { Button, Composer, MarkdownEditor } from "@projectflare/ui";
 import { useUploadAttachments } from "@/entities/attachment";
 import { commentNs, useUpdateComment } from "@/entities/comment";
+import { useEmojiSuggestions } from "@/entities/custom-emoji";
+import { useSession } from "@/entities/project";
 import { useTaskSuggestions } from "@/entities/task";
 import type { Task, TaskComment } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
@@ -19,6 +21,7 @@ export function EditCommentForm(props: { task: Task; comment: TaskComment; onDon
   const upload = useUploadAttachments({ kind: "task", id: task.id });
   // Tasks only: an edited comment notifies nobody, so it offers no one to mention.
   const taskSuggestions = useTaskSuggestions(task.project_id);
+  const emojiSuggestions = useEmojiSuggestions(useSession().workspace?.id ?? null);
   const name = `comment-${comment.id}`;
 
   return (
@@ -58,7 +61,7 @@ export function EditCommentForm(props: { task: Task; comment: TaskComment; onDon
           ariaLabel={t("editComment")}
           size="sm"
           onUploadFiles={upload}
-          suggestions={[taskSuggestions]}
+          suggestions={[taskSuggestions, emojiSuggestions]}
         />
       </div>
     </Composer>

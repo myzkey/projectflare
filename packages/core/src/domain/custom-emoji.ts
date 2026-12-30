@@ -77,3 +77,41 @@ export function customEmojiIdOf(content: string): string | null {
   const id = content.slice(reactionPrefix.length);
   return idShape.test(id) ? id : null;
 }
+
+/**
+ * Where an emoji's name may stand in text, as `:ship-it:` (Slack's shortcodes): not right after a Latin letter, a
+ * digit or `_` (`10:30:45`, `a:b:c` are none), nor running on into one. Names are as stored, lowercase. Code, links
+ * and URLs are not text: the Markdown renderer gives only plain text to `findEmojiShortcodes`.
+ */
+const shortcodeEdge = { start: String.raw`(?<![A-Za-z0-9_])`, end: String.raw`(?![A-Za-z0-9_])` };
+const shortcodePattern = new RegExp(
+  String.raw`${shortcodeEdge.start}:([a-z0-9][a-z0-9_-]{0,${customEmojiLimits.nameLength - 1}}):${shortcodeEdge.end}`,
+  "g",
+);
+
+/** An emoji named in text: `text` as written (`:ship-it:`), `name` without its colons, `index` where it starts. */
+export type EmojiShortcode = { index: number; text: string; name: string };
+
+/** The emoji names in a run of plain text, in order (see shortcodePattern for where one may stand). */
+export function findEmojiShortcodes(text: string): EmojiShortcode[] {
+  if (!text.includes(":")) return [];
+  return [...text.matchAll(shortcodePattern)].map((match) => ({
+    index: match.index,
+    text: match[0],
+    name: match[1] ?? "",
+  }));
+}
+
+const typedShortcodePattern = new RegExp(
+  String.raw`${shortcodeEdge.start}:([A-Za-z0-9_-]{1,${customEmojiLimits.nameLength}})$`,
+);
+
+/**
+ * A name being written at the end of `text` (the text before the caret), standing where `findEmojiShortcodes` takes
+ * one: `:` and at least one letter, digit, `_` or `-` (`:sh`). `query` is what follows `:`, lowercase. For
+ * suggestions while writing.
+ */
+export function typedEmojiShortcode(text: string): { index: number; query: string } | null {
+  const match = typedShortcodePattern.exec(text);
+  return match ? { index: match.index, query: (match[1] ?? "").toLowerCase() } : null;
+}

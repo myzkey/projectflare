@@ -6,7 +6,7 @@ import { customEmojiLabel, useCustomEmojis } from "@/entities/custom-emoji";
 import { useSession } from "@/entities/project";
 import type { Task, TaskComment } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { loadEmojiCatalog, searchEmojiCatalog } from "../model/emoji-search";
+import { loadEmojiCatalog, searchEmojiCatalog } from "@/shared/lib";
 
 /**
  * The reactions under a comment. Who may comment may react (`canReact`); the others see them only. Hovering a

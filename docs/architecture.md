@@ -566,6 +566,12 @@ migrations/0049_custom_emojis.sql                               # PostgreSQL 004
   (the file's when none is typed) and an image; the delete button shows for one's own and, for admins, for all. The
   reaction picker offers them after the quick set and first among what a search finds by name (`:ship` finds
   `:ship-it:`); a reaction with one that is not in the list (deleted meanwhile) is not shown.
+- In text (a task's description, comments, wiki pages), `:ship-it:` stands for the emoji of that name: it is stored
+  as written, and the web shows the organization's emoji as its image (`TaskMarkdown`, with the task references); a
+  name of no emoji, or of one deleted meanwhile, stays as written. Where a name may stand is core's rule
+  (`findEmojiShortcodes`: not right after or before a Latin letter, a digit or `_`, so `10:30:45` is none; never in
+  code, links or URLs). While writing, `:` and a letter offer the organization's emoji whose names hold what is typed,
+  then other emoji found by name (`useEmojiSuggestions`; `typedEmojiShortcode`); another emoji is written as itself.
 
 ## Refactoring Rule
 
