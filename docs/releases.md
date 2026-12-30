@@ -28,3 +28,9 @@ updater does, and reads only these from it:
 3. Run `pnpm check` and `pnpm build`.
 4. Merge to `main`, then create the GitHub Release `vX.Y.Z` on that commit. The notes list user-visible changes, new
    migrations (D1 and PostgreSQL), changed contracts or environment variables, and any license change.
+   - When `.github/workflows` changed since the last release (`git diff --stat <last tag> -- .github/workflows`), the
+     notes also say that a fork kept up to date by `sync-upstream.yml` stops on this update, because the workflow
+     token cannot push workflow files: it opens an issue, and the fork's owner uses **Sync fork** on the repository
+     page once ([updates.md](./updates.md#forks-and-workflow-changes)). The first such release is the one after
+     v0.0.4, which adds the CI workflows (`check.yml`, `e2e.yml`, `static-analysis.yml`, `i18n-validation.yml`,
+     `security.yml`).
