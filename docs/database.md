@@ -175,7 +175,11 @@ job runs it, and the other PostgreSQL tests, on a database with the server's def
 
 ## Changing The Schema
 
-Every change is an additive migration, written for **both** databases:
+Every change is an additive migration, written for **both** databases. A release's migrations run while the previous
+release still serves, and going back keeps the new schema, so a migration never drops or renames a table, column or
+view, changes a column's type, drops a constraint or makes a column `NOT NULL` afterwards (on D1 that rules out
+rebuilding a table too); `test/migrations-additive.test.ts` fails on one, apart from three D1 migrations from before
+the first release. Dropping an index or a trigger and updating rows are allowed.
 
 1. `migrations/NNNN_name.sql` (SQLite) and `migrations-postgres/NNNN_name.sql` (PostgreSQL).
 2. `node scripts/db/schema-types.ts` to regenerate `schema.ts`.

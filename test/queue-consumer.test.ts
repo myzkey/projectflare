@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
+import { deliverQueue, queueMessage, type TestQueueMessage } from "./support/queue";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { createApi, signIn } from "./support/api";
 import { seedProjects } from "./support/seed";
@@ -11,12 +11,8 @@ describe.each(testDialects)("queue consumer on %s", (dialect) => {
 
   const api = createApi(() => env);
 
-  function message(id: string, body: unknown, attempts = 1) {
-    return { id, body, attempts, timestamp: new Date(), ack: vi.fn(), retry: vi.fn() };
-  }
-  async function consume(queue: string, messages: ReturnType<typeof message>[]) {
-    await worker.queue!({ queue, messages, ackAll: vi.fn(), retryAll: vi.fn() } as never, env);
-  }
+  const message = queueMessage;
+  const consume = (queue: string, messages: TestQueueMessage[]) => deliverQueue(env, messages, queue);
   const projectNotifications = async () =>
     ((await db.all("SELECT title FROM notifications WHERE project_id = 'prj_a'")) as any[]).length;
 
