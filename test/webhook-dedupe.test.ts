@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { claimWebhookEvent, requeueWebhookEvent } from "../packages/core/src/domain/webhook";
 import { createWebhookEventRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/webhook-event-repository";
+import { createTestQueue, deliverQueue, queueMessage } from "./support/queue";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { callApi, signIn } from "./support/api";
 import { seedProjects } from "./support/seed";
@@ -132,50 +133,34 @@ describe.each(testDialects)("webhook de-duplication and order on %s", (dialect) 
   });
 
   it("queues only the event's id, so a payload past 128 KB still goes through", async () => {
-    const sent: any[] = [];
-    env = { ...env, PROJECTFLARE_QUEUE: { send: async (body: unknown) => void sent.push(body) } as never };
+    const queue = createTestQueue();
+    const sent = queue.sent;
+    env = { ...env, PROJECTFLARE_QUEUE: queue.binding };
     // GitHub keeps an issue body to 65,536 characters: in Japanese, about 180 KB.
     const long = "あ".repeat(60_000);
     expect((await deliver("issues", { action: "opened", issue: issue({ body: long }) }, "d-big")).status).toBe(202);
     expect(sent).toHaveLength(1);
     expect(JSON.stringify(sent[0]).length).toBeLessThan(1000);
-    const message = { id: "m1", body: sent[0], attempts: 1, timestamp: new Date(), ack: vi.fn(), retry: vi.fn() };
-    await worker.queue!(
-      { queue: "projectflare-events", messages: [message], ackAll: vi.fn(), retryAll: vi.fn() } as never,
-      env,
-    );
+    const [message] = await deliverQueue(env, [queueMessage("m1", sent[0])]);
     expect(message.retry).not.toHaveBeenCalled();
     expect(message.ack).toHaveBeenCalledOnce();
     expect((await tasks())[0]?.description).toBe(long);
   });
 
   it("lets one consumer at a time handle a GitHub event redelivered while still queued", async () => {
-    const sent: any[] = [];
-    env = { ...env, PROJECTFLARE_QUEUE: { send: async (body: unknown) => void sent.push(body) } as never };
+    const queue = createTestQueue();
+    const sent = queue.sent;
+    env = { ...env, PROJECTFLARE_QUEUE: queue.binding };
     const payload = { action: "opened", issue: issue() };
     await deliver("issues", payload, "d-race");
     // GitHub's "Redeliver" before the first message was handled: a second message for the same event.
     expect((await deliver("issues", payload, "d-race")).body).toMatchObject({ duplicate: true });
     expect(sent).toHaveLength(2);
     expect(sent[0].eventId).toBe(sent[1].eventId);
-    const message = (id: string, body: unknown) => ({
-      id,
-      body,
-      attempts: 1,
-      timestamp: new Date(),
-      ack: vi.fn(),
-      retry: vi.fn(),
-    });
+    const message = queueMessage;
     // Only the two GitHub messages (a made task's follow-ups go to the queue too).
     const messages = [message("m1", sent[0]), message("m2", sent[1])];
-    await Promise.all(
-      messages.map((one) =>
-        worker.queue!(
-          { queue: "projectflare-events", messages: [one], ackAll: vi.fn(), retryAll: vi.fn() } as never,
-          env,
-        ),
-      ),
-    );
+    await Promise.all(messages.map((one) => deliverQueue(env, [one])));
     expect(await tasks()).toHaveLength(1);
     // The other found it taken (retried) or finished (acknowledged); none is recorded as failed.
     for (const one of messages) expect(one.ack.mock.calls.length + one.retry.mock.calls.length).toBe(1);
@@ -186,29 +171,22 @@ describe.each(testDialects)("webhook de-duplication and order on %s", (dialect) 
     ]);
     // A retried message, handled later, finds the event finished.
     for (const one of messages.filter((candidate) => candidate.retry.mock.calls.length)) {
-      const again = message("again", one.body);
-      await worker.queue!(
-        { queue: "projectflare-events", messages: [again], ackAll: vi.fn(), retryAll: vi.fn() } as never,
-        env,
-      );
+      const [again] = await deliverQueue(env, [message("again", one.body)]);
       expect(again.ack).toHaveBeenCalledOnce();
     }
     expect(await tasks()).toHaveLength(1);
   });
 
   it("retries a message whose event another consumer holds, without recording a failure", async () => {
-    const sent: any[] = [];
-    env = { ...env, PROJECTFLARE_QUEUE: { send: async (body: unknown) => void sent.push(body) } as never };
+    const queue = createTestQueue();
+    const sent = queue.sent;
+    env = { ...env, PROJECTFLARE_QUEUE: queue.binding };
     await deliver("issues", { action: "opened", issue: issue() }, "d-held");
     const events = createWebhookEventRepository(env);
     expect(await events.transition(sent[0].eventId, claimWebhookEvent(new Date().toISOString()))).toBe(true);
     // Queued again (a redelivery) does not take the event from its consumer.
     await events.transition(sent[0].eventId, requeueWebhookEvent());
-    const held = { id: "m1", body: sent[0], attempts: 1, timestamp: new Date(), ack: vi.fn(), retry: vi.fn() };
-    await worker.queue!(
-      { queue: "projectflare-events", messages: [held], ackAll: vi.fn(), retryAll: vi.fn() } as never,
-      env,
-    );
+    const [held] = await deliverQueue(env, [queueMessage("m1", sent[0])]);
     expect(held.ack).not.toHaveBeenCalled();
     expect(held.retry).toHaveBeenCalledWith({ delaySeconds: 30 });
     expect(await tasks()).toHaveLength(0);

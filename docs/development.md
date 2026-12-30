@@ -85,7 +85,12 @@ In CI, every pull request and push to `main` runs the same gates: the Checks wor
 - `databases.ts`: `createTestDatabase(dialect)` for `describe.each(testDialects)`, a new D1 (`node:sqlite`, every migration applied) or PostgreSQL database per test.
 - `api.ts`: `createApi(() => env)` gives `api(method, path, body?, email?)`, a request to the Worker as someone Cloudflare Access signed in (the owner by default); `callApi` takes other headers or nobody signed in; `signIn(env, email?)` signs someone in (the first owns the organization `ws_demo`).
 - `seed.ts`: `seedProjects` and `seedMembers` write projects and people with their roles through the repositories. The other rows of a test's data stay SQL (`db.exec`).
+- `queue.ts`: `createTestQueue()` is a queue binding that keeps what is sent (`sent`) or refuses every send while `failing` is set, as a queue that is down; `deliverQueue(env, messages)` hands bodies or `queueMessage(id, body, attempts?)` messages to the Worker's consumer as one batch and gives them back with their `ack` and `retry` recorded (`allAcked`).
 - `app.tsx`: the React app against a mocked API for `test/frontend-app-*.test.tsx` (one file per area of the app): `stubAppApi`, `setOverrides`, `resetApp`, and `stubApi` for a test with an API of its own.
+
+The test databases behave as production's where tests rely on it, and `test/test-databases.test.ts` checks that they do: the test D1 refuses a statement with more than 100 parameters (`D1_ERROR: too many SQL variables`), as D1 does, in a batch too; on PostgreSQL two batches at once stay apart, so one that fails rolls back only its own writes.
+
+Two more tests guard the whole backend rather than one feature: `test/entry-point-parity.test.ts` makes and changes the same task through REST, MCP and a generic webhook, with automations reacting, and expects the same task, history (`task_events`, only its actor and source differ) and automation runs on both databases; `test/migrations-additive.test.ts` fails on a migration that drops, renames or narrows (below the [schema rules](./database.md#changing-the-schema)).
 
 `test/remaining-entities-rest.test.ts` compares the REST answers' shapes with file snapshots in `test/__snapshots__/`, which oxfmt leaves alone. After a deliberate change of an answer, rewrite them with `pnpm vitest run test/remaining-entities-rest.test.ts -u` and review the diff.
 

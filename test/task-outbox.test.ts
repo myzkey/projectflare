@@ -3,6 +3,7 @@ import worker from "../packages/cloudflare/src";
 import { createNotificationDelivery } from "../packages/cloudflare/src/infrastructure/cloudflare/notifications/delivery";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { processOutbox, redeliverOutbox } from "../packages/cloudflare/src/presentation/jobs/task-flow";
+import { allAcked, createTestQueue, deliverQueue, type TestQueue } from "./support/queue";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { callApi, signIn } from "./support/api";
 import { seedMembers, seedProjects } from "./support/seed";
@@ -12,14 +13,7 @@ describe.each(testDialects)("the outbox of task changes on %s", (dialect) => {
   let db: TestDatabase;
   let webhookStatus: number;
   let hooks: number;
-  let sent: any[];
-  let queueFails: boolean;
-  const queue = {
-    send: async (body: unknown) => {
-      if (queueFails) throw new Error("queue unavailable");
-      sent.push(body);
-    },
-  };
+  let queue: TestQueue;
 
   const api = (method: string, path: string, body?: unknown, on: Env = env) => callApi(on, path, { method, body });
   const outbox = () => db.all("SELECT * FROM outbox_messages ORDER BY created_at, id") as Promise<any[]>;
@@ -27,28 +21,13 @@ describe.each(testDialects)("the outbox of task changes on %s", (dialect) => {
   const priorityChanges = () =>
     count("SELECT id FROM task_events WHERE field = 'priority' AND source = 'automation' AND project_id = 'prj_o'");
   /** Delivers the queued messages, as the queue would. */
-  async function consume(messages = sent.splice(0)) {
-    const batch = messages.map((body, index) => ({
-      id: `m${index}`,
-      body,
-      attempts: 1,
-      timestamp: new Date(),
-      ack: vi.fn(),
-      retry: vi.fn(),
-    }));
-    await worker.queue!(
-      { queue: "projectflare-events", messages: batch, ackAll: vi.fn(), retryAll: vi.fn() } as never,
-      env,
-    );
-    return batch;
-  }
+  const consume = (messages: unknown[] = queue.sent.splice(0)) => deliverQueue(env, messages);
   const later = () => new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
-    sent = [];
-    queueFails = false;
+    queue = createTestQueue();
     webhookStatus = 200;
     hooks = 0;
     vi.stubGlobal(
@@ -80,8 +59,8 @@ describe.each(testDialects)("the outbox of task changes on %s", (dialect) => {
   });
 
   it("answers a saved change as saved when the queue fails, and the cron sends its work later", async () => {
-    env = { ...env, PROJECTFLARE_QUEUE: queue as never };
-    queueFails = true;
+    env = { ...env, PROJECTFLARE_QUEUE: queue.binding };
+    queue.failing = true;
     const created = await api("POST", "/api/projects/prj_o/tasks", { title: "Once" });
     expect(created.status).toBe(201);
     const changed = await api("PATCH", "/api/tasks/tsk_o", { status: "doing" });
@@ -93,26 +72,26 @@ describe.each(testDialects)("the outbox of task changes on %s", (dialect) => {
     expect(await priorityChanges()).toBe(0);
 
     // The queue is back: the cron sends both, once they are due, and their work is done.
-    queueFails = false;
+    queue.failing = false;
     await redeliverOutbox(env, new Date());
-    expect(sent).toHaveLength(0);
+    expect(queue.sent).toHaveLength(0);
     await redeliverOutbox(env, later());
-    expect(sent).toEqual(rows.map((row) => ({ type: "outbox.dispatch", id: row.id })));
+    expect(queue.sent).toEqual(rows.map((row) => ({ type: "outbox.dispatch", id: row.id })));
     const delivered = await consume();
-    expect(delivered.every((message) => message.ack.mock.calls.length === 1)).toBe(true);
+    expect(allAcked(delivered)).toBe(true);
     expect(await priorityChanges()).toBe(1);
     expect(await count("SELECT id FROM notifications WHERE project_id = 'prj_o' AND title = 'Task created'")).toBe(1);
   });
 
   it("does the work once when a message comes twice (sent, but its sending not recorded)", async () => {
-    env = { ...env, PROJECTFLARE_QUEUE: queue as never };
+    env = { ...env, PROJECTFLARE_QUEUE: queue.binding };
     await api("POST", "/api/projects/prj_o/tasks", { title: "Twice", assigneeUserId: "usr_o_dev" });
     await api("PATCH", "/api/tasks/tsk_o", { status: "doing", assigneeUserId: "usr_o_dev" });
-    expect(sent).toHaveLength(2);
+    expect(queue.sent).toHaveLength(2);
     // As if the worker had stopped before writing dispatched_at: the cron sends them again.
     await db.exec("UPDATE outbox_messages SET dispatched_at = NULL");
     await redeliverOutbox(env, new Date());
-    expect(sent).toHaveLength(4);
+    expect(queue.sent).toHaveLength(4);
     await consume();
     for (const row of await outbox()) await processOutbox(env, row.id);
 
@@ -177,13 +156,13 @@ describe.each(testDialects)("the outbox of task changes on %s", (dialect) => {
   });
 
   it("answers a GitHub delivery the queue refused as received, and the cron sends it", async () => {
-    env = { ...env, PROJECTFLARE_QUEUE: queue as never };
+    env = { ...env, PROJECTFLARE_QUEUE: queue.binding };
     await db.exec(`
     INSERT INTO github_integrations (id, workspace_id) VALUES ('ghi_o', 'ws_demo');
     INSERT INTO github_repositories (id, github_integration_id, project_id, owner, name, repository_url)
       VALUES ('ghr_o', 'ghi_o', 'prj_o', 'acme', 'app', 'https://github.com/acme/app');
   `);
-    queueFails = true;
+    queue.failing = true;
     const response = await worker.fetch(
       new Request("http://pf.test/api/github/webhook", {
         method: "POST",
@@ -202,13 +181,13 @@ describe.each(testDialects)("the outbox of task changes on %s", (dialect) => {
       error: "queue_send_failed",
     });
 
-    queueFails = false;
+    queue.failing = false;
     const pending: Promise<unknown>[] = [];
     await worker.scheduled!({ cron: "0 * * * *", scheduledTime: Date.now() } as never, env, {
       waitUntil: (promise: Promise<unknown>) => void pending.push(promise),
     } as never);
     await Promise.all(pending);
-    const github = sent.filter((message) => message.type === "github.webhook");
+    const github = queue.sent.filter((message) => message.type === "github.webhook");
     expect(github).toHaveLength(1);
     await consume(github);
     expect(await count("SELECT id FROM tasks WHERE github_issue_url = 'https://github.com/acme/app/issues/1'")).toBe(1);
