@@ -5,8 +5,8 @@ and summaries of their work. It is kept apart from tasks, task history, notifica
 no task: a project without any task records it the same (#91).
 
 This page is the data model and its rules (#93), who may report and read (#94), and the receiving contract and the
-lists (#95). The Claude Code client is [ai-activity-client.md](ai-activity-client.md) (#96); the page (#97) and
-retention (#98) build on it. What Claude Code can report is in
+lists (#95). The Claude Code client is [ai-activity-client.md](ai-activity-client.md) (#96), and the page is
+[below](#page) (#97); retention (#98) builds on them. What Claude Code can report is in
 [ai-activity-claude-code-poc.md](ai-activity-claude-code-poc.md).
 
 ## Data
@@ -167,3 +167,26 @@ Send the same report again, ids and `sequence` unchanged, after a timeout, a `42
   `summary`, `outcome`, `startedAt` and `endedAt`.
 
 Tests: `test/ai-activity-publish.test.ts` (reports, refusals, room, rate, lists), on D1 and PostgreSQL.
+
+## Page
+
+A project's **AI activity** page (`/projects/:slug/ai-activity`, in its navigation) is for its viewers and up.
+
+- Its first panel says whether the project shares AI Activity. Project admins turn sharing on or off there; others
+  read it. The setup steps (a recording token, the CLI's commands) open below it, and say what is never sent.
+- The sessions are grouped by the day they started, the latest first, each with its title, period, member (by
+  display name, or "Former member"), tool, state and last report. Opening one reads its activities: kind, period,
+  summary and outcome.
+- The state is what the client reported, not a guarantee: a session not ended and not heard from for 15 minutes is
+  shown as **unknown**, whatever it last reported, since a killed session sends no end and a long tool call sends
+  nothing.
+- Filters (period, member, tool, state) are in the address (`?period=7d&member=…&tool=…&state=…`) and go to the API
+  as its own filters; pages follow `nextCursor`.
+- The list is read again every minute while the page is shown, and with Refresh.
+- Summaries and outcomes are Markdown without HTML: raw HTML is shown as text and unsafe links are dropped, so what a
+  client wrote is never run. Nothing on the page posts to tasks or notifications.
+- In account settings, a token's purpose is **General** or **AI activity recording**. A recording token names its
+  projects (never all of them), takes no access level, and is labelled in the list.
+
+Tests: `test/frontend-app-ai-activity.test.tsx` (states, activities, filters, paging, sharing, refusals) and
+`test/frontend-app-settings.test.tsx` (the recording token).

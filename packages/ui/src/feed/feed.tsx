@@ -36,9 +36,11 @@ export type FeedItemProps = {
   tone?: keyof typeof toneClass;
   /** Show the event as not yet seen. */
   unread?: boolean;
+  /** More below the text, not clamped: e.g. what opens under the event. */
+  details?: ReactNode;
 };
 
-export function FeedItem({ icon, title, meta, children, tone = "neutral", unread = false }: FeedItemProps) {
+export function FeedItem({ icon, title, meta, children, tone = "neutral", unread = false, details }: FeedItemProps) {
   return (
     <li className="group relative grid min-w-0 grid-cols-[22px_minmax(0,1fr)] gap-x-2.5 border-t border-line-soft py-2.5 first:border-t-0">
       <span
@@ -56,6 +58,7 @@ export function FeedItem({ icon, title, meta, children, tone = "neutral", unread
           {meta && <small className="shrink-0 text-xs text-fg-subtle tabular-nums">{meta}</small>}
         </header>
         {children && <p className="line-clamp-2 text-sm text-fg-muted">{children}</p>}
+        {details && <div className="grid min-w-0 gap-2 pt-1">{details}</div>}
       </article>
     </li>
   );

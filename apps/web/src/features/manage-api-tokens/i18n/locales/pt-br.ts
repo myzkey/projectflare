@@ -7,6 +7,11 @@ export default {
   endpoint: "Endpoint MCP",
   name: "Nome",
   namePlaceholder: "ex.: Claude no meu notebook",
+  purpose: "Finalidade",
+  purposeGeneral: "Geral (MCP, CLI)",
+  purposeRecording: "Registro de atividade de IA",
+  purposeRecordingHelp:
+    "Apenas informa o trabalho de IA (Claude Code e outras) aos projetos escolhidos. Não pode ler nem alterar tarefas.",
   access: "Acesso",
   accessRead: "Somente leitura",
   accessWrite: "Leitura e escrita",

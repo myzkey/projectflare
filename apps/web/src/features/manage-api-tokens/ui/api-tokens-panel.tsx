@@ -107,7 +107,10 @@ function CreateTokenForm({
   const { projects } = useProjects();
   const create = useCreateApiToken(workspaceId);
   const [name, setName] = useState("");
+  const [purpose, setPurpose] = useState<"general" | "ai_activity">("general");
   const [access, setAccess] = useState<"read" | "write">("read");
+  // A recording token reports to the projects it names, and nothing else (docs/ai-activity.md).
+  const recording = purpose === "ai_activity";
   const [allProjects, setAllProjects] = useState(true);
   const [chosen, setChosen] = useState<string[]>([]);
   const [days, setDays] = useState<number>(90);
@@ -118,9 +121,16 @@ function CreateTokenForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (!name.trim()) return notify.error(t("invalidName"));
-        if (!allProjects && !chosen.length) return notify.error(t("selectProjects"));
+        const everyProject = allProjects && !recording;
+        if (!everyProject && !chosen.length) return notify.error(t("selectProjects"));
         create.mutate(
-          { name: name.trim(), access_level: access, project_ids: allProjects ? null : chosen, expires_in_days: days },
+          {
+            name: name.trim(),
+            purpose,
+            access_level: recording ? "write" : access,
+            project_ids: everyProject ? null : chosen,
+            expires_in_days: days,
+          },
           {
             onSuccess: (result) => {
               setName("");
@@ -140,13 +150,24 @@ function CreateTokenForm({
           onChange={(event) => setName(event.currentTarget.value)}
         />
       </Field>
+      <Field label={t("purpose")} hint={recording ? t("purposeRecordingHelp") : undefined}>
+        <Select
+          value={purpose}
+          onChange={(event) => setPurpose(event.currentTarget.value as "general" | "ai_activity")}
+        >
+          <option value="general">{t("purposeGeneral")}</option>
+          <option value="ai_activity">{t("purposeRecording")}</option>
+        </Select>
+      </Field>
       <FieldRow>
-        <Field label={t("access")}>
-          <Select value={access} onChange={(event) => setAccess(event.currentTarget.value as "read" | "write")}>
-            <option value="read">{t("accessRead")}</option>
-            <option value="write">{t("accessWrite")}</option>
-          </Select>
-        </Field>
+        {!recording && (
+          <Field label={t("access")}>
+            <Select value={access} onChange={(event) => setAccess(event.currentTarget.value as "read" | "write")}>
+              <option value="read">{t("accessRead")}</option>
+              <option value="write">{t("accessWrite")}</option>
+            </Select>
+          </Field>
+        )}
         <Field label={t("expiresIn")}>
           <Select value={String(days)} onChange={(event) => setDays(Number(event.currentTarget.value))}>
             {lifetimes.map((count) => (
@@ -158,12 +179,14 @@ function CreateTokenForm({
         </Field>
       </FieldRow>
       <Fieldset legend={t("projects")}>
-        <CheckboxField
-          label={t("allProjects")}
-          checked={allProjects}
-          onChange={(event) => setAllProjects(event.currentTarget.checked)}
-        />
-        {!allProjects &&
+        {!recording && (
+          <CheckboxField
+            label={t("allProjects")}
+            checked={allProjects}
+            onChange={(event) => setAllProjects(event.currentTarget.checked)}
+          />
+        )}
+        {(!allProjects || recording) &&
           projects.map((project) => (
             <CheckboxField
               key={project.id}
@@ -240,7 +263,11 @@ function TokenList({ workspaceId, tokens }: { workspaceId: string | null; tokens
             }`}
             badges={
               <>
-                <Badge>{token.access_level === "write" ? t("accessWrite") : t("accessRead")}</Badge>
+                {token.purpose === "ai_activity" ? (
+                  <Badge tone="brand">{t("purposeRecording")}</Badge>
+                ) : (
+                  <Badge>{token.access_level === "write" ? t("accessWrite") : t("accessRead")}</Badge>
+                )}
                 {token.revoked_at && <Badge>{t("revoked")}</Badge>}
                 {!token.revoked_at && expired && <Badge>{t("expired")}</Badge>}
               </>

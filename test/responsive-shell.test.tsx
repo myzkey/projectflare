@@ -158,6 +158,7 @@ describe("responsive shell", () => {
       "Gantt",
       "Report",
       "Wiki",
+      "AI activity",
       "Settings",
     ]);
     expect(pages[0]?.getAttribute("aria-current")).toBe("page");
@@ -178,7 +179,7 @@ describe("responsive shell", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((item) => item.textContent),
-    ).toEqual(["Report", "Wiki", "Settings"]);
+    ).toEqual(["Report", "Wiki", "AI activity", "Settings"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Settings" }));
     expect(window.location.pathname).toBe("/projects/mvp/settings");
     expect(screen.queryByRole("menu", { name: "More" })).toBeNull();

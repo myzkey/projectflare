@@ -427,6 +427,46 @@ export type ApiToken = {
 
 export type CreatedApiToken = { token: string; api_token: ApiToken };
 
+/** Whether a project shares AI Activity: off until a project admin turns it on. */
+export type AiActivitySettings = {
+  project_id: string;
+  enabled: boolean;
+  updated_by_user_id: string | null;
+  updated_at: string | null;
+};
+
+/** One run of an AI tool in a project, as its client reported it (docs/ai-activity.md). */
+export type AiSession = {
+  id: string;
+  project_id: string;
+  actor_user_id: string;
+  tool: string;
+  title: string | null;
+  state: "active" | "idle" | "ended";
+  started_at: string;
+  /** When the server took the session's last newer report. */
+  last_seen_at: string;
+  ended_at: string | null;
+};
+
+/** A summary of a stretch of an AI session's work. */
+export type AiActivity = {
+  id: string;
+  session_id: string;
+  kind: "implementation" | "investigation" | "review" | "testing" | "documentation" | "other";
+  title: string;
+  summary: string;
+  outcome: string | null;
+  started_at: string;
+  ended_at: string;
+};
+
+/** A page of a keyset list: `next_cursor` goes back as `cursor`. */
+export type CursorPage<T> = { items: T[]; has_more: boolean; next_cursor: string | null };
+
+/** What a project's sessions are filtered by: a blank value filters nothing. */
+export type AiSessionQuery = { userId?: string; state?: string; tool?: string; from?: string; to?: string };
+
 /** One recorded change of a task field ("created" for the creation). */
 /** A point the project works toward, with its due date (YYYY-MM-DD or null) and how far its tasks are. */
 export type Milestone = {

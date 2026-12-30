@@ -1,5 +1,6 @@
 import {
   BookOpenText,
+  Bot,
   ChartColumn,
   CalendarDays,
   Columns3,
@@ -19,6 +20,7 @@ const icons: Record<NavigationView, typeof LayoutDashboard> = {
   plan: GanttChart,
   report: ChartColumn,
   wiki: BookOpenText,
+  aiActivity: Bot,
   projectSettings: SlidersHorizontal,
   settings: Settings,
 };

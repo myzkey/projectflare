@@ -7,6 +7,11 @@ export default {
   endpoint: "MCP 엔드포인트",
   name: "이름",
   namePlaceholder: "예: Claude(내 노트북)",
+  purpose: "용도",
+  purposeGeneral: "일반(MCP·CLI)",
+  purposeRecording: "AI 작업 기록 전용",
+  purposeRecordingHelp:
+    "Claude Code 등의 AI 작업을 선택한 프로젝트에 보고하는 것만 할 수 있습니다. 작업을 조회하거나 변경할 수 없습니다.",
   access: "권한",
   accessRead: "읽기 전용",
   accessWrite: "읽기 및 쓰기",

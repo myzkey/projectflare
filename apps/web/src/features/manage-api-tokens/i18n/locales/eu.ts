@@ -7,6 +7,11 @@ export default {
   endpoint: "MCP endpointa",
   name: "Izena",
   namePlaceholder: "adib. Claude nire ordenagailu eramangarrian",
+  purpose: "Helburua",
+  purposeGeneral: "Orokorra (MCP, CLI)",
+  purposeRecording: "AA jarduera erregistratzea",
+  purposeRecordingHelp:
+    "AA lana (Claude Code eta beste batzuk) aukeratutako proiektuetara jakinaraztea baino ez du egiten. Ezin du zereginik irakurri edo aldatu.",
   access: "Sarbidea",
   accessRead: "Irakurtzeko soilik",
   accessWrite: "Irakurri eta idatzi",

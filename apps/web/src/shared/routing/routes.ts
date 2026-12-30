@@ -10,6 +10,8 @@ export const navigationViews = [
   "plan",
   "report",
   "wiki",
+  /** What people's AI tools did in the project (AI Activity), apart from its tasks. */
+  "aiActivity",
   /** The project's settings: general, members, roles, integrations, plugins. */
   "projectSettings",
   "settings",
@@ -78,6 +80,7 @@ const segments: Record<
   plan: "gantt",
   report: "report",
   wiki: "wiki",
+  aiActivity: "ai-activity",
   integrations: "integrations",
   plugins: "plugins",
 };

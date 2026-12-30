@@ -7,6 +7,11 @@ export default {
   endpoint: "MCP-Endpunkt",
   name: "Name",
   namePlaceholder: "z. B. Claude auf meinem Laptop",
+  purpose: "Verwendungszweck",
+  purposeGeneral: "Allgemein (MCP, CLI)",
+  purposeRecording: "Aufzeichnung von KI-Aktivität",
+  purposeRecordingHelp:
+    "Meldet nur KI-Arbeit (Claude Code und andere) an die ausgewählten Projekte. Kann keine Aufgaben lesen oder ändern.",
   access: "Zugriff",
   accessRead: "Nur lesen",
   accessWrite: "Lesen und schreiben",

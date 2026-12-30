@@ -36,6 +36,7 @@ export default {
     plan: "نمودار گانت",
     report: "گزارش",
     wiki: "ویکی",
+    aiActivity: "فعالیت هوش مصنوعی",
     projectSettings: "تنظیمات",
     settings: "سازمان",
   },
