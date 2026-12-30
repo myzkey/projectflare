@@ -319,6 +319,9 @@ business rules.
 - `readTaskList(projectId, { since })`: the whole list (`GET /projects/:id/tasks`) and its `x-task-cursor`; with
   `since`, only the tasks written since (`?changedSince=`) and the next cursor; on `{ "reset": true }` the list is
   read whole again. At most 10,000 tasks (the server's own bound); each has `id`, `projectId`, `title`.
+- `searchWiki(projectId, { query, limit, cursor })`: one page (`GET /projects/:id/wiki/search`), at most 200 items,
+  each with `id`, `projectId`, `title`; `hasMore` a boolean, and a `nextCursor` when it is true. A cursor that comes
+  back unchanged is `invalid_response`. The caller asks for the next page.
 - `listTaskComments(taskId, { maxItems })`: newest first, pages of 50 (`?limit=50&before=<createdAt>&beforeId=<id>`
   of the last one) until a short page or `maxItems` (default 200, at most 1,000), with `truncated` when it stopped
   there. A page that does not move the cursor is `invalid_response`, never an endless loop.
@@ -635,6 +638,44 @@ joined by spaces, or stdin when there are none or the text is `-` (`git log -1 -
 CNM-4`); with neither, or with only spaces, the command fails with exit 2. The server checks the text (control
 characters are `invalid_text`, exit 6); a read-only token is `permission_denied` (exit 4). `--json` gives `data` the
 new comment.
+
+### `wiki search`
+
+The command's project's wiki pages whose title or Markdown holds the words given (`GET
+/api/cli/projects/:id/wiki/search`; A–Z in any case, as the MCP tool `projectflare.wiki.list`), or every page with no
+words: one page of results a request, `--limit <n>` (1 to 200, default 20) of them, never the whole wiki at once. When
+more follow, the text ends with `More: --cursor <cursor>`, which gives the next page; the cursor is the server's, and
+one it did not make is `invalid_cursor` (exit 6). A project the token cannot reach is `not_found` (exit 6).
+
+```sh
+$ projectflare wiki search setup --limit 2
+ID       UPDATED              TITLE
+wpg_12   2027-01-15 09:12:40  Setup guide
+wpg_31   2027-01-14 18:03:11  Release notes
+
+More: --cursor eyJ...
+```
+
+`--json` gives `data` `{ items, hasMore, nextCursor }` as the server answers it: each item with `excerpt`, the first 200
+characters of its Markdown, and no `bodyMarkdown`.
+
+```sh
+cursor=
+while :; do
+  page=$(projectflare wiki search --project prj_a --limit 200 ${cursor:+--cursor "$cursor"} --json) || exit $?
+  jq -r '.data.items[] | "\(.id)\t\(.title)"' <<<"$page"
+  cursor=$(jq -r '.data.nextCursor // empty' <<<"$page"); [ -n "$cursor" ] || break
+done
+```
+
+### `wiki view`
+
+One wiki page whole (`GET /api/cli/wiki/:id`), by its id as `wiki search` gives it: its title, revision, last change,
+parent page and id, then its Markdown line by line with control characters replaced. A page the token cannot reach is
+`not_found` (exit 6), as one that does not exist. `--json` gives `data` the page as the server answers it, with
+`bodyMarkdown`.
+
+The CLI only reads the wiki: pages are created and changed in the app or with the MCP tools.
 
 ### Scripts and CI
 

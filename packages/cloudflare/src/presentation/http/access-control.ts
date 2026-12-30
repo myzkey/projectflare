@@ -172,6 +172,7 @@ const rules = {
   "GET /api/projects/:projectId/automation-runs": "automations.manage",
   "POST /api/projects/:projectId/automation-runs/:runId/retry": "automations.manage",
   "GET /api/projects/:projectId/wiki": "wiki.read",
+  "GET /api/projects/:projectId/wiki/search": "wiki.read",
   "POST /api/projects/:projectId/wiki": "wiki.create",
   "GET /api/tasks/:taskId": "task.read",
   "PATCH /api/tasks/:taskId": "task.edit",

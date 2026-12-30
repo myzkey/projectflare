@@ -226,3 +226,46 @@ export async function createTaskComment(
   const response = await api.request({ method: "POST", path, body: { body }, signal });
   return recordWith<TaskComment>(response.body, "the new comment", ["id", "createdAt"]);
 }
+
+export type WikiPage = ServerRecord & { id: string; projectId: string; title: string };
+
+/** A page of wiki search results: `nextCursor` goes back as `cursor` while `hasMore`. */
+export interface WikiSearchPage {
+  items: WikiPage[];
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
+/** The server's largest search page (docs/api-cli.md). */
+export const wikiSearchMax = 200;
+
+/**
+ * One page of the project's wiki pages whose title or body holds `query` (`GET /projects/:id/wiki/search`), each
+ * with an `excerpt` of its body; every page without a query. One request: the next page is the caller's to ask for.
+ */
+export async function searchWiki(
+  api: ApiClient,
+  projectId: string,
+  options: { query?: string; limit: number; cursor?: string; signal: AbortSignal },
+): Promise<WikiSearchPage> {
+  const query = {
+    limit: options.limit,
+    ...(options.query ? { query: options.query } : {}),
+    ...(options.cursor ? { cursor: options.cursor } : {}),
+  };
+  const path = apiPath("projects", projectId, "wiki", "search");
+  const { body } = await api.request({ method: "GET", path, query, signal: options.signal });
+  if (!isRecord(body)) throw unexpected("the wiki search is not an object");
+  const items = listOf<WikiPage>(body.items, "the wiki search", ["id", "projectId", "title"], wikiSearchMax);
+  if (typeof body.hasMore !== "boolean") throw unexpected("the wiki search has no hasMore");
+  const nextCursor = typeof body.nextCursor === "string" && body.nextCursor ? body.nextCursor : null;
+  if (body.hasMore && !nextCursor) throw unexpected("the wiki search has more but no cursor");
+  if (nextCursor !== null && nextCursor === options.cursor) throw unexpected("the wiki search does not advance");
+  return { items, hasMore: body.hasMore, nextCursor };
+}
+
+/** One wiki page whole, with `bodyMarkdown` (`GET /wiki/:id`). */
+export async function readWikiPage(api: ApiClient, pageId: string, signal: AbortSignal): Promise<WikiPage> {
+  const { body } = await api.request({ method: "GET", path: apiPath("wiki", pageId), signal });
+  return recordWith<WikiPage>(body, "the wiki page", ["id", "projectId", "title"]);
+}

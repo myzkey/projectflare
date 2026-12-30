@@ -7,6 +7,7 @@ import { commandHelp, rootHelp } from "./help.ts";
 import { profileCommands } from "./profile-commands.ts";
 import { projectCommands } from "./project-commands.ts";
 import { taskCommands } from "./task-commands.ts";
+import { wikiCommands } from "./wiki-commands.ts";
 
 /** `projectflare version`, and `--version` anywhere on the command line. */
 export const versionCommand: Command = {
@@ -41,5 +42,6 @@ export const commands: readonly Command[] = [
   ...projectCommands,
   ...taskCommands,
   ...commentCommands,
+  ...wikiCommands,
   ...activityCommands,
 ];

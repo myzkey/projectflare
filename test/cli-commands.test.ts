@@ -571,6 +571,83 @@ describe.each(testDialects)("cli commands against the Worker on %s", (dialect) =
     expect((await json(["comment", "list", "ALP-1"], { env })).envelope.data.comments).toHaveLength(5);
   });
 
+  it("wiki search finds pages a page of results at a time, and wiki view shows one, only in the token's projects", async () => {
+    async function page(projectId: string, title: string, bodyMarkdown: string) {
+      const response = await worker.fetch(
+        new Request(`${origin}/api/projects/${projectId}/wiki`, {
+          method: "POST",
+          headers: { ...owner, "content-type": "application/json" },
+          body: JSON.stringify({ title, bodyMarkdown }),
+        }),
+        env,
+      );
+      if (response.status !== 201) throw new Error(`page not created: ${await response.text()}`);
+      return ((await response.json()) as { id: string }).id;
+    }
+    const setup = await page("prj_a", "Setup guide", "Install with pnpm.");
+    // The app refuses control characters; one already stored is still shown safely.
+    await db.exec(
+      `UPDATE wiki_pages SET body_markdown = 'Install with pnpm.\n\u001b[2Jcleared\tthen run.' WHERE id = '${setup}'`,
+    );
+    await page("prj_a", "Release notes", "Mentions setup once.");
+    await page("prj_a", "Glossary", "Words.");
+    const secret = await page("prj_b", "Setup B", "Secret setup.");
+    const { token } = await createToken({ accessLevel: "read", projectIds: ["prj_a"] });
+    const vars = { PROJECTFLARE_URL: origin, PROJECTFLARE_TOKEN: token };
+
+    // The server searches: title or body, any case; another project's page is not found.
+    const found = await json(["wiki", "search", "SETUP", "--project", "prj_a"], { env: vars });
+    expect(found.code).toBe(0);
+    expect(found.envelope.data).toMatchObject({ hasMore: false, nextCursor: null });
+    expect(found.envelope.data.items.map((item: { title: string }) => item.title).sort()).toEqual([
+      "Release notes",
+      "Setup guide",
+    ]);
+    expect(found.envelope.data.items[0]).toMatchObject({ excerpt: expect.any(String) });
+    expect(found.envelope.data.items[0].bodyMarkdown).toBeUndefined();
+
+    // One page at a time: the text says how to ask for the next, and the cursor gets it.
+    const first = await cli(["wiki", "search", "--project", "prj_a", "--limit", "2"], { env: vars });
+    expect(first).toMatchObject({ code: 0, stderr: "" });
+    expect(first.stdout.split("\n")[0]).toMatch(/^ID\s+UPDATED\s+TITLE$/);
+    const cursor = /More: --cursor (\S+)/.exec(first.stdout)?.[1];
+    expect(cursor).toBeTruthy();
+    const rest = await json(["wiki", "search", "--project", "prj_a", "--limit", "2", "--cursor", cursor!], {
+      env: vars,
+    });
+    expect(rest.envelope.data).toMatchObject({ hasMore: false, items: [expect.anything()] });
+    expect((await cli(["wiki", "search", "nothing-like-this", "--project", "prj_a"], { env: vars })).stdout).toBe(
+      'No wiki pages hold "nothing-like-this".\n',
+    );
+    for (const limit of ["0", "201", "x"]) {
+      expect(await json(["wiki", "search", "--project", "prj_a", "--limit", limit], { env: vars })).toMatchObject({
+        code: 2,
+        envelope: { error: { code: "invalid_argument" } },
+      });
+    }
+    expect(await json(["wiki", "search", "setup", "--project", "prj_b"], { env: vars })).toMatchObject({
+      code: 6,
+      envelope: { error: { code: "not_found" } },
+    });
+
+    // The whole page, its Markdown line by line with control characters replaced.
+    const shown = await cli(["wiki", "view", setup], { env: vars });
+    expect(shown).toMatchObject({ code: 0, stderr: "" });
+    const lines = shown.stdout.split("\n");
+    expect(lines[0]).toBe("Setup guide");
+    expect(lines).toContain(`ID:       ${setup}`);
+    expect(lines.slice(-3)).toEqual(["Install with pnpm.", "�[2Jcleared    then run.", ""]);
+    expect(await json(["wiki", "view", setup], { env: vars })).toMatchObject({
+      code: 0,
+      envelope: { data: { id: setup, bodyMarkdown: expect.stringContaining("pnpm") } },
+    });
+    expect(await json(["wiki", "view", secret], { env: vars })).toMatchObject({
+      code: 6,
+      envelope: { error: { code: "not_found" } },
+    });
+    expect(await json(["wiki", "view"], { env: vars })).toMatchObject({ code: 2 });
+  });
+
   it("reports what the server refuses with exit 4: a read-only token, and a role that does not allow it", async () => {
     const reader = await createToken({ accessLevel: "read" });
     const readOnly = await cli(["test", "create-task"], {
