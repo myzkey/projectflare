@@ -72,6 +72,44 @@ export interface CliPorts {
   readonly input: Input;
   readonly config: ConfigFiles;
   readonly secrets: SecretStores;
+  /** AI Activity's own files and transport (`projectflare activity`); the other commands never use them. */
+  readonly activity?: ActivityPorts;
+}
+
+/**
+ * AI Activity's files, apart from the CLI's profiles (docs/ai-activity-client.md): `activity.json` (instance,
+ * project, on or off) and the client's record (`activity-state.json`), both readable by the user only.
+ */
+export interface ActivityFiles {
+  readonly settingsPath: string;
+  readSettings(): Promise<string | undefined>;
+  writeSettings(text: string): Promise<void>;
+  removeSettings(): Promise<void>;
+  /**
+   * Reads the record under an exclusive lock (hooks run at once) and writes what `change` returns, or removes it for
+   * undefined. Throws when the lock is not had within `waitMs`.
+   */
+  withState<T>(
+    change: (text: string | undefined) => Promise<{ text: string | undefined; result: T }>,
+    waitMs: number,
+  ): Promise<T>;
+}
+
+/** What the server answered a call: its data, or why not and whether the same call may be sent again. */
+export type ActivityAnswer = { ok: true; data: unknown } | { ok: false; retry: boolean; code: string; status?: number };
+
+/** Remote MCP (`POST <origin>/mcp`), as a recording token uses it: listing its tools, and the one report tool. */
+export interface ActivityTransport {
+  call(
+    request: { origin: string; token: string; method: "tools/list" | "tools/call"; params: unknown },
+    options: { signal: AbortSignal; timeoutMs: number },
+  ): Promise<ActivityAnswer>;
+}
+
+export interface ActivityPorts {
+  readonly files: ActivityFiles;
+  readonly transport: ActivityTransport;
+  now(): Date;
 }
 
 /**
