@@ -8,6 +8,8 @@ export default {
   keyCopied: "已复制 {{key}}",
   subtaskTitle: "子任务标题",
   links: "链接",
+  aiActivities: "AI 活动",
+  openAiActivity: "打开 AI 活动",
   attachments: "附件",
   properties: "属性",
   details: "详情",

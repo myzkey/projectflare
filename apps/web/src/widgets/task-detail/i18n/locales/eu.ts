@@ -8,6 +8,8 @@ export default {
   keyCopied: "{{key}} kopiatu da",
   subtaskTitle: "Azpizereginaren izenburua",
   links: "Estekak",
+  aiActivities: "AA jarduera",
+  openAiActivity: "Ireki AA jarduera",
   attachments: "Eranskinak",
   properties: "Propietateak",
   details: "Xehetasunak",

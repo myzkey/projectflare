@@ -281,6 +281,8 @@ describe.each(testDialects)("AI Activity reports and lists on %s", (dialect) => 
       outcome: null,
       startedAt: at(-30),
       endedAt: at(-14),
+      // Linked by hand only (#99): none yet.
+      tasks: [],
     });
     const rest = await get(`${path}?limit=2&cursor=${first.body.nextCursor}`);
     expect(rest.body).toMatchObject({ hasMore: false, items: [{ endedAt: at(-20) }] });

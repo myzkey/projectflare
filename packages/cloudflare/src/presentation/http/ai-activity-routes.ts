@@ -11,8 +11,18 @@ import {
   listAiActivitiesUseCase,
   listAiSessionsUseCase,
 } from "@projectflare/core/application/usecases/read-ai-activity";
-import type { AiActivity, AiActivitySettings, AiSession } from "@projectflare/core/domain/ai-activity";
-import { createAiActivityPublishPorts, createAiActivitySettingsPorts } from "../../infrastructure/adapters";
+import type { AiActivity, AiActivitySettings, AiLinkedTask, AiSession } from "@projectflare/core/domain/ai-activity";
+import {
+  linkAiActivityTaskUseCase,
+  linkedTasksUseCase,
+  taskAiActivitiesUseCase,
+  unlinkAiActivityTaskUseCase,
+} from "@projectflare/core/application/usecases/link-ai-activity";
+import {
+  createAiActivityLinkPorts,
+  createAiActivityPublishPorts,
+  createAiActivitySettingsPorts,
+} from "../../infrastructure/adapters";
 import type { RouteHandlers } from "./api-route";
 import { readJsonObject } from "./request-body";
 import { json } from "./responses";
@@ -38,7 +48,11 @@ const presentSession = (session: AiSession) => ({
   ended_at: session.endedAt,
 });
 
-const presentActivity = (activity: AiActivity) => ({
+const presentLinkedTask = (task: AiLinkedTask) => ({ id: task.id, number: task.number, title: task.title });
+
+/** An activity, with the tasks linked to it when the answer lists them. */
+const presentActivity = (activity: AiActivity, tasks?: AiLinkedTask[]) => ({
+  ...(tasks ? { tasks: tasks.map(presentLinkedTask) } : {}),
   id: activity.id,
   session_id: activity.sessionId,
   kind: activity.kind,
@@ -59,6 +73,9 @@ const presentActivity = (activity: AiActivity) => ({
  *   DELETE /api/projects/:id/ai-activity/mine           { deleted }: all of one's own sessions there
  *   DELETE /api/projects/:id/ai-activity/sessions       { deleted }: everyone's, its admins
  * The deletions are audited (route-audit.ts) and take the sessions' activities with them.
+ *   PUT    /api/projects/:id/ai-activity/activities/:aid/tasks/:taskId  { linked }: its editors link a task of it
+ *   DELETE /api/projects/:id/ai-activity/activities/:aid/tasks/:taskId  204: and remove the link
+ *   GET    /api/tasks/:taskId/ai-activities  { items: [{ ...activity, session }] }: who reads the task
  */
 export const aiActivityRoutes = {
   "GET /api/projects/:projectId/ai-activity/settings": async ({ env, params }) =>
@@ -89,7 +106,15 @@ export const aiActivityRoutes = {
       },
       createAiActivityPublishPorts(env),
     );
-    return json({ session: presentSession(session), ...page, items: page.items.map(presentActivity) });
+    const tasks = await linkedTasksUseCase(
+      page.items.map((activity) => activity.id),
+      createAiActivityLinkPorts(env),
+    );
+    return json({
+      session: presentSession(session),
+      ...page,
+      items: page.items.map((activity) => presentActivity(activity, tasks.get(activity.id) ?? [])),
+    });
   },
   "DELETE /api/projects/:projectId/ai-activity/sessions/:sessionId": async ({ env, access, params }) =>
     json(
@@ -107,4 +132,29 @@ export const aiActivityRoutes = {
     ),
   "DELETE /api/projects/:projectId/ai-activity/sessions": async ({ env, params }) =>
     json(await deleteAllAiSessionsUseCase({ projectId: params.projectId }, createAiActivityPublishPorts(env))),
+  "PUT /api/projects/:projectId/ai-activity/activities/:activityId/tasks/:taskId": async ({ env, access, params }) =>
+    json(
+      await linkAiActivityTaskUseCase(
+        {
+          projectId: params.projectId,
+          activityId: params.activityId,
+          taskId: params.taskId,
+          actorUserId: access.user.id,
+        },
+        createAiActivityLinkPorts(env),
+      ),
+    ),
+  "DELETE /api/projects/:projectId/ai-activity/activities/:activityId/tasks/:taskId": async ({ env, params }) => {
+    await unlinkAiActivityTaskUseCase(
+      { projectId: params.projectId, activityId: params.activityId, taskId: params.taskId },
+      createAiActivityLinkPorts(env),
+    );
+    return new Response(null, { status: 204 });
+  },
+  "GET /api/tasks/:taskId/ai-activities": async ({ env, params }) => {
+    const found = await taskAiActivitiesUseCase(params.taskId, createAiActivityLinkPorts(env));
+    return json({
+      items: found.map(({ activity, session }) => ({ ...presentActivity(activity), session: presentSession(session) })),
+    });
+  },
 } satisfies RouteHandlers;

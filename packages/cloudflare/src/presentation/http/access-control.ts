@@ -161,6 +161,10 @@ const rules = {
   "DELETE /api/projects/:projectId/ai-activity/sessions/:sessionId": "aiActivity.delete",
   "DELETE /api/projects/:projectId/ai-activity/mine": "aiActivity.delete",
   "DELETE /api/projects/:projectId/ai-activity/sessions": "aiActivity.deleteAll",
+  "PUT /api/projects/:projectId/ai-activity/activities/:activityId/tasks/:taskId": "aiActivity.link",
+  "DELETE /api/projects/:projectId/ai-activity/activities/:activityId/tasks/:taskId": "aiActivity.link",
+  // A task's linked AI activities: whoever reads the task, a viewer of its project, as the AI Activity page.
+  "GET /api/tasks/:taskId/ai-activities": "task.read",
   "GET /api/projects/:projectId/automations": "automations.read",
   "POST /api/projects/:projectId/automations": "automations.manage",
   "PATCH /api/projects/:projectId/automations/:ruleId": "automations.manage",

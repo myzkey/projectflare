@@ -49,6 +49,7 @@ import { isPageShortcut, notify, usePersonalSetting } from "@/shared/lib";
 import { navigate, routePath } from "@/shared/routing";
 import { taskDetailNs } from "../i18n";
 import { useTaskFamily } from "../model/use-task-family";
+import { TaskAiActivities } from "./task-ai-activities";
 import { TaskDependencies } from "./task-dependencies";
 import { TaskLinks } from "./task-links";
 import { TaskProperties } from "./task-properties";
@@ -234,6 +235,7 @@ function TaskSections({
         editing={editingDependencies}
         onEditingChange={setEditingDependencies}
       />
+      <TaskAiActivities task={task} />
       {hasLink && (
         <Section ruled={true} title={t("links")}>
           <TaskLinks task={task} />

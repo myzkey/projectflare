@@ -8,6 +8,8 @@ export default {
   keyCopied: "{{key}}을(를) 복사했습니다",
   subtaskTitle: "하위 작업 제목",
   links: "링크",
+  aiActivities: "AI 작업",
+  openAiActivity: "AI 작업 열기",
   attachments: "첨부",
   properties: "속성",
   details: "상세",

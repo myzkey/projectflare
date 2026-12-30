@@ -138,6 +138,8 @@ export const accessRequirements = {
   // token. Deleting everyone's is for the project's admins.
   "aiActivity.delete": { on: "project", role: "viewer", writes: true },
   "aiActivity.deleteAll": { on: "project", role: "admin", writes: true },
+  // Linking an activity to a task of the project, by hand (#99): its editors, as for the task itself.
+  "aiActivity.link": { on: "project", role: "editor", writes: true },
 } as const satisfies Record<string, AccessRequirement>;
 
 export type AccessOperation = keyof typeof accessRequirements;

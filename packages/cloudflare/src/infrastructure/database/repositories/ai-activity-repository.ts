@@ -1,6 +1,14 @@
-import type { AiActivity, AiActivityKind, AiSession, AiSessionState } from "@projectflare/core/domain/ai-activity";
 import type {
+  AiActivity,
+  AiActivityKind,
+  AiLinkedTask,
+  AiSession,
+  AiSessionState,
+} from "@projectflare/core/domain/ai-activity";
+import type {
+  AiActivityLinkPorts,
   AiActivityPublishPorts,
+  AiActivityTaskLinkRepository,
   AiActivityRepository,
   AiActivitySettingsPorts,
   AiActivitySettingsRepository,
@@ -121,6 +129,133 @@ export function createAiActivityPublishPorts(env: Env): AiActivityPublishPorts {
     aiActivity: createAiActivityRepository(env),
     settings: createAiActivitySettingsRepository(env),
   };
+}
+
+/** A task as a link shows it. */
+const linkedTask = (row: { id: string; project_id: string; number: number | string | null; title: string }) =>
+  ({
+    id: row.id,
+    projectId: row.project_id,
+    number: row.number === null ? null : Number(row.number),
+    title: row.title,
+  }) satisfies AiLinkedTask;
+
+/** Ids a statement takes at once: D1 binds at most 100 parameters. */
+const idChunk = 90;
+
+function createAiActivityTaskLinkRepository(env: Env): AiActivityTaskLinkRepository {
+  const db = () => database(env).db;
+  return {
+    findActivity: async (activityId) => {
+      const row = await db()
+        .selectFrom("ai_activities as a")
+        .innerJoin("ai_sessions as s", "s.id", "a.session_id")
+        .selectAll("a")
+        .select("s.project_id")
+        .where("a.id", "=", activityId)
+        .executeTakeFirst();
+      if (!row) return null;
+      const { project_id, ...activity } = row;
+      return { activity: activityFromRow(activity), projectId: project_id };
+    },
+    findTask: async (taskId) => {
+      const row = await db()
+        .selectFrom("tasks")
+        .select(["id", "project_id", "number", "title"])
+        .where("id", "=", taskId)
+        .executeTakeFirst();
+      return row ? linkedTask(row) : null;
+    },
+    link: async (link) => {
+      const result = await db()
+        .insertInto("ai_activity_task_links")
+        .values({
+          activity_id: link.activityId,
+          task_id: link.taskId,
+          linked_by_user_id: link.linkedByUserId,
+          created_at: sqlTimestamp(link.createdAt),
+        })
+        .onConflict((oc) => oc.columns(["activity_id", "task_id"]).doNothing())
+        .executeTakeFirst();
+      return Number(result.numInsertedOrUpdatedRows ?? 0) > 0;
+    },
+    unlink: async (activityId, taskId) => {
+      const result = await db()
+        .deleteFrom("ai_activity_task_links")
+        .where("activity_id", "=", activityId)
+        .where("task_id", "=", taskId)
+        .executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
+    },
+    tasksOf: async (activityIds) => {
+      const found: { activityId: string; task: AiLinkedTask }[] = [];
+      for (let start = 0; start < activityIds.length; start += idChunk) {
+        const rows = await db()
+          .selectFrom("ai_activity_task_links as l")
+          .innerJoin("tasks as t", "t.id", "l.task_id")
+          .select(["l.activity_id", "t.id", "t.project_id", "t.number", "t.title"])
+          .where("l.activity_id", "in", activityIds.slice(start, start + idChunk))
+          .orderBy("l.activity_id")
+          .orderBy("l.created_at")
+          .orderBy("t.id")
+          .execute();
+        for (const row of rows) found.push({ activityId: row.activity_id, task: linkedTask(row) });
+      }
+      return found;
+    },
+    activitiesOf: async (taskId, limit) => {
+      const rows = await db()
+        .selectFrom("ai_activity_task_links as l")
+        .innerJoin("ai_activities as a", "a.id", "l.activity_id")
+        .innerJoin("ai_sessions as s", "s.id", "a.session_id")
+        .innerJoin("tasks as t", "t.id", "l.task_id")
+        .selectAll("a")
+        .select([
+          "s.id as s_id",
+          "s.project_id as s_project_id",
+          "s.actor_user_id as s_actor_user_id",
+          "s.client_session_id as s_client_session_id",
+          "s.tool as s_tool",
+          "s.title as s_title",
+          "s.started_at as s_started_at",
+          "s.last_seen_at as s_last_seen_at",
+          "s.reported_state as s_reported_state",
+          "s.last_state_sequence as s_last_state_sequence",
+          "s.ended_at as s_ended_at",
+          "s.created_at as s_created_at",
+          "s.updated_at as s_updated_at",
+        ])
+        .where("l.task_id", "=", taskId)
+        // A link is always within one project; the condition keeps it so if a task ever moved.
+        .whereRef("s.project_id", "=", "t.project_id")
+        .orderBy("a.ended_at", "desc")
+        .orderBy("a.id", "desc")
+        .limit(limit)
+        .execute();
+      return rows.map((row) => ({
+        activity: activityFromRow(row),
+        session: sessionFromRow({
+          id: row.s_id,
+          project_id: row.s_project_id,
+          actor_user_id: row.s_actor_user_id,
+          client_session_id: row.s_client_session_id,
+          tool: row.s_tool,
+          title: row.s_title,
+          started_at: row.s_started_at,
+          last_seen_at: row.s_last_seen_at,
+          reported_state: row.s_reported_state,
+          last_state_sequence: row.s_last_state_sequence,
+          ended_at: row.s_ended_at,
+          created_at: row.s_created_at,
+          updated_at: row.s_updated_at,
+        }),
+      }));
+    },
+  };
+}
+
+export function createAiActivityLinkPorts(env: Env): AiActivityLinkPorts {
+  return { clock: systemClock, links: createAiActivityTaskLinkRepository(env) };
 }
 
 export function createAiActivityRepository(env: Env): AiActivityRepository {

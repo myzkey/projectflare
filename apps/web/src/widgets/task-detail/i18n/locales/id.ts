@@ -8,6 +8,8 @@ export default {
   keyCopied: "{{key}} disalin",
   subtaskTitle: "Judul subtugas",
   links: "Tautan",
+  aiActivities: "Aktivitas AI",
+  openAiActivity: "Buka aktivitas AI",
   attachments: "Lampiran",
   properties: "Properti",
   details: "Detail",

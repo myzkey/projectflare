@@ -459,7 +459,15 @@ export type AiActivity = {
   outcome: string | null;
   started_at: string;
   ended_at: string;
+  /** The tasks linked to it by hand (#99), in a session's list of activities. */
+  tasks?: AiLinkedTask[];
 };
+
+/** A task linked to an AI activity. */
+export type AiLinkedTask = { id: string; number: number | null; title: string };
+
+/** An activity linked to a task, with its session (GET /api/tasks/:taskId/ai-activities). */
+export type AiTaskActivity = AiActivity & { session: AiSession };
 
 /** A page of a keyset list: `next_cursor` goes back as `cursor`. */
 export type CursorPage<T> = { items: T[]; has_more: boolean; next_cursor: string | null };

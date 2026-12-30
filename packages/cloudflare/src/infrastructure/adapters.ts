@@ -23,6 +23,7 @@ import { createApiTokenUseCasePorts as createSqlApiTokenUseCasePorts } from "./d
 import { createAttachmentUseCasePorts as createSqlAttachmentUseCasePorts } from "./database/repositories/attachment-repository";
 import { createCustomEmojiUseCasePorts as createSqlCustomEmojiUseCasePorts } from "./database/repositories/custom-emoji-repository";
 import {
+  createAiActivityLinkPorts as createSqlAiActivityLinkPorts,
   createAiActivityPublishPorts as createSqlAiActivityPublishPorts,
   createAiActivitySettingsPorts as createSqlAiActivitySettingsPorts,
 } from "./database/repositories/ai-activity-repository";
@@ -186,6 +187,7 @@ export const createAttachmentUseCasePorts = createSqlAttachmentUseCasePorts;
 export const createCustomEmojiUseCasePorts = createSqlCustomEmojiUseCasePorts;
 export const createAiActivitySettingsPorts = createSqlAiActivitySettingsPorts;
 export const createAiActivityPublishPorts = createSqlAiActivityPublishPorts;
+export const createAiActivityLinkPorts = createSqlAiActivityLinkPorts;
 
 // ---- Wiki --------------------------------------------------------------------------------------
 

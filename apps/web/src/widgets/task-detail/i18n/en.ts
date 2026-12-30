@@ -8,6 +8,8 @@ export const taskDetailEn = {
   keyCopied: "Copied {{key}}",
   subtaskTitle: "Subtask title",
   links: "Links",
+  aiActivities: "AI activity",
+  openAiActivity: "Open AI activity",
   attachments: "Attachments",
   properties: "Properties",
   details: "Details",
