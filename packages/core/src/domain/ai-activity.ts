@@ -220,6 +220,30 @@ export function isSameAiActivity(stored: AiActivity, report: AiActivityReport): 
   );
 }
 
+/**
+ * Whether a project shares AI Activity: off until a project admin turns it on (#94). Turning it off refuses new
+ * reports and keeps what was shared; deleting that is another, explicit operation (#98).
+ */
+export type AiActivitySettings = {
+  projectId: string;
+  enabled: boolean;
+  updatedByUserId: string | null;
+  updatedAt: string | null;
+};
+
+/** A project that never set it: not shared. */
+export const unsetAiActivitySettings = (projectId: string): AiActivitySettings => ({
+  projectId,
+  enabled: false,
+  updatedByUserId: null,
+  updatedAt: null,
+});
+
+/** 403 unless the project shares AI Activity. */
+export function requireAiActivityShared(settings: AiActivitySettings): void {
+  if (!settings.enabled) throw new ApplicationError("ai_activity_not_shared", 403);
+}
+
 /** 409: the client sent an activity id it used before, with other content. */
 export function aiActivityConflict(clientActivityId: string): never {
   throw new ApplicationError("ai_activity_conflict", 409, { clientActivityId });

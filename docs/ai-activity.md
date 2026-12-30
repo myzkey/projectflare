@@ -4,7 +4,7 @@ What people do with AI tools in a project, shared by their own client: sessions 
 and summaries of their work. It is kept apart from tasks, task history, notifications and the audit log, and needs
 no task: a project without any task records it the same (#91).
 
-This page is the data model and its rules (#93). Who may report and read (#94), the receiving contract (#95), the
+This page is the data model and its rules (#93), and who may report and read (#94). The receiving contract (#95), the
 client (#96), the page (#97) and retention (#98) build on it. What Claude Code can report is in
 [ai-activity-claude-code-poc.md](ai-activity-claude-code-poc.md).
 
@@ -23,6 +23,26 @@ client (#96), the page (#97) and retention (#98) build on it. What Claude Code c
 - Indexes: `(project_id, last_seen_at, id)` for a project's sessions, last seen first, with or without a state;
   `(session_id, ended_at, id)` for a session's activities; the two unique keys above. Both lists page by keyset
   (docs/architecture.md, "Lists and pages").
+
+## Access
+
+| Who                                   | May                                                                                                                   |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| A project's viewers and up            | Read whether it shares AI Activity (`GET /api/projects/:id/ai-activity/settings`), and what was shared (#95, #97).    |
+| A project's admins                    | Turn sharing on or off (`PUT …/ai-activity/settings` `{ "enabled": true }`), audited as `ai_activity.sharing.update`. |
+| A recording token, its user an editor | Report to a project the token names, while the project shares (`aiActivity.report`).                                  |
+
+- **Sharing is off** until a project's admin turns it on: a project without a setting does not share. Off refuses
+  new reports (`403 ai_activity_not_shared`) and keeps what was shared; deleting it is another operation (#98).
+- **A recording token** is an API token with purpose `ai_activity` (`POST /api/workspaces/:id/api-tokens` with
+  `"purpose": "ai_activity", "projectIds": [...]`). It is created, hashed, expired, revoked and tied to its user's
+  membership like any token. It must name its projects, each one its user edits, and is always `write`.
+- **It does nothing else.** Core's access policy refuses it every operation but `aiActivity.report`
+  (`403 token_purpose`) and shows it no project and no organization; Remote MCP lists it no tool and `/api/cli/`
+  refuses it. Nothing else reports: a general token, or the signed-in app, gets `403 ai_activity_token_required`.
+- **The reporter is the token's user**, as authentication found it; a report has no field to name another.
+- Out of reach answers as if the project did not exist (`404 project_not_found`): a project the token does not
+  name, another organization's, or one the user left. A user who now only views it gets `403 forbidden`.
 
 ## Reports
 

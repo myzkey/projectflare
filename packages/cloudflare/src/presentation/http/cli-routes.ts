@@ -79,6 +79,8 @@ export async function handleCliRequest(
   const reads = request.method === "GET";
   const operationId = crypto.randomUUID();
   const run = async () => {
+    // A recording token only reports AI Activity, which no CLI route does (core's policy refuses it too).
+    if (access.token?.purpose === "ai_activity") throw new ApplicationError("token_purpose", 403);
     // A read-only token never changes anything, whatever the route (core's policy refuses it too).
     if (!reads && access.token?.accessLevel !== "write") throw new ApplicationError("token_read_only", 403);
     await matched.check(access, matched.values);

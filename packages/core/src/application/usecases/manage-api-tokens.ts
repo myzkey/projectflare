@@ -1,4 +1,4 @@
-import { canOpenProject, isWorkspaceAdmin } from "../../domain/access";
+import { canOpenProject, effectiveProjectRole, hasProjectRole, isWorkspaceAdmin } from "../../domain/access";
 import { type ApiToken, type ApiTokenInput, normalizeApiTokenInput, unusableTokenReason } from "../../domain/api-token";
 import { ApplicationError } from "../../domain/errors";
 import type { ApiTokenUseCasePorts } from "../../ports/api-tokens";
@@ -32,6 +32,17 @@ export async function createApiTokenUseCase(
         .map((project) => project.projectId),
     );
     if (normalized.projectIds.some((id) => !reachable.has(id))) throw new ApplicationError("project_not_found", 404);
+    // A recording token reports to its projects, which takes an editor there (docs/ai-activity.md).
+    if (normalized.purpose === "ai_activity") {
+      const roles = new Map(
+        (await ports.access.projectRoles(input.workspaceId, userId)).map((project) => [project.projectId, project]),
+      );
+      const canReport = (id: string) => {
+        const role = effectiveProjectRole(workspaceRole, roles.get(id)?.role ?? null);
+        return role !== null && hasProjectRole(role, "editor");
+      };
+      if (!normalized.projectIds.every(canReport)) throw new ApplicationError("forbidden", 403);
+    }
   }
   const secret = ports.secrets.create();
   const apiToken: ApiToken = {
@@ -41,6 +52,7 @@ export async function createApiTokenUseCase(
     name: normalized.name,
     tokenPrefix: secret.slice(0, 12),
     accessLevel: normalized.accessLevel,
+    purpose: normalized.purpose,
     projectIds: normalized.projectIds,
     expiresAt: normalized.expiresAt,
     revokedAt: null,

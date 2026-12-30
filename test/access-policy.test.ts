@@ -41,6 +41,7 @@ const token = (accessLevel: "read" | "write", projectIds: string[] | null = null
   tokenId: "tok_1",
   workspaceId: "ws_1",
   accessLevel,
+  purpose: "general",
   projectIds,
 });
 

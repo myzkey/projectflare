@@ -50,6 +50,7 @@ export const backupTables: BackupTable[] = [
   // AI Activity (#91): sessions before their activities.
   { name: "ai_sessions", key: ["id"] },
   { name: "ai_activities", key: ["id"] },
+  { name: "project_ai_activity_settings", key: ["project_id"] },
   { name: "task_comments", key: ["id"] },
   { name: "task_comment_reactions", key: ["comment_id", "user_id", "content"] },
   { name: "task_events", key: ["id"] },

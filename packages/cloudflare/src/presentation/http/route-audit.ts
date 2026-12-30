@@ -92,6 +92,13 @@ export const auditedWrites: Partial<Record<ApiRoute, AuditedWrite>> = {
   },
   "POST /api/workspaces/:workspaceId/projects": { action: "project.create", targetType: "project" },
   "PATCH /api/projects/:projectId": { action: "project.update", targetType: "project", target: "projectId" },
+  // Sharing AI Activity, on or off: what the project's people's clients may send from then on.
+  "PUT /api/projects/:projectId/ai-activity/settings": {
+    action: "ai_activity.sharing.update",
+    targetType: "project",
+    target: "projectId",
+    fields: ["enabled"],
+  },
   "POST /api/projects/:projectId/members": {
     action: "project_member.add",
     targetType: "user",

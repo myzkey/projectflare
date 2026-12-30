@@ -12,6 +12,7 @@
         "projectIds": [
           "string"
         ],
+        "purpose": "string",
         "revokedAt": "null",
         "tokenPrefix": "string",
         "userId": "string",
@@ -33,6 +34,7 @@
         "projectIds": [
           "string"
         ],
+        "purpose": "string",
         "revokedAt": "null",
         "tokenPrefix": "string",
         "userId": "string",

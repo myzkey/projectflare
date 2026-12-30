@@ -31,6 +31,9 @@ function accessFor(workspaceRole: WorkspaceRole | null, projectRole: ProjectRole
       if (admin && !isWorkspaceAdmin(workspaceRole)) throw new ApplicationError("forbidden", 403);
       return workspaceRole;
     },
+    requireAiActivityReport: async () => {
+      throw new ApplicationError("ai_activity_token_required", 403);
+    },
     visibleProjects: async (projects) => projects,
     isAdminSomewhere: async () => isWorkspaceAdmin(workspaceRole),
   };

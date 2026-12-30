@@ -39,6 +39,11 @@ export type RequestAccess<User extends { id: string } = { id: string }> = {
   /** Like requireProject, for the project that a task, wiki page or attachment belongs to. */
   requireResource(kind: ProjectResourceKind, id: string, required: ProjectRole): Promise<void>;
   requireWorkspace(workspaceId: string, admin?: boolean): Promise<WorkspaceRole>;
+  /**
+   * For reporting AI Activity: the request is made with a recording token that names the project, and its user edits
+   * the project (404 when out of sight, 403 otherwise). The project's workspace back.
+   */
+  requireAiActivityReport(projectId: string): Promise<{ workspaceId: string }>;
   /** Keeps the projects the user can open. */
   visibleProjects<T extends { id: string; workspaceId: string }>(projects: T[]): Promise<T[]>;
   isAdminSomewhere(): Promise<boolean>;
@@ -48,6 +53,8 @@ export type RequestAccess<User extends { id: string } = { id: string }> = {
 export type Actor<K extends keyof RequestAccess = keyof RequestAccess> = Pick<RequestAccess, K>;
 
 const readOnlyToken = (token: TokenRestriction | null) => Boolean(token && token.accessLevel !== "write");
+/** A token that only reports AI Activity: everything else sees nothing through it. */
+const recordingToken = (token: TokenRestriction | null) => token?.purpose === "ai_activity";
 
 /** The access of one request, its lookups remembered for the request. */
 export function createRequestAccess<User extends { id: string }>(
@@ -60,8 +67,8 @@ export function createRequestAccess<User extends { id: string }>(
   const projectRoles = new Map<string, Promise<{ role: ProjectRole | null } | null>>();
 
   const workspaceRole = (workspaceId: string) => {
-    // A token reaches only its own organization.
-    if (token && token.workspaceId !== workspaceId) return Promise.resolve(null);
+    // A token reaches only its own organization; a recording token none (it only reports).
+    if (token && (token.workspaceId !== workspaceId || recordingToken(token))) return Promise.resolve(null);
     if (!workspaceRoles.has(workspaceId))
       workspaceRoles.set(workspaceId, members.findWorkspaceRole(workspaceId, user.id));
     return workspaceRoles.get(workspaceId) as Promise<WorkspaceRole | null>;
@@ -72,7 +79,8 @@ export function createRequestAccess<User extends { id: string }>(
     const role = effectiveProjectRole(access.workspaceRole, access.projectRole);
     // A token limited to other projects or another organization does not see this one at all.
     const hidden =
-      token && tokenProjectAccessError(token, { id: projectId, workspaceId: access.workspaceId }, "viewer") !== null;
+      recordingToken(token) ||
+      (token && tokenProjectAccessError(token, { id: projectId, workspaceId: access.workspaceId }, "viewer") !== null);
     return { role: hidden ? null : role };
   };
   const projectAccess = (projectId: string) => {
@@ -134,7 +142,22 @@ export function createRequestAccess<User extends { id: string }>(
       if (admin && token) throw new ApplicationError("forbidden", 403);
       return role;
     },
+    requireAiActivityReport: async (projectId) => {
+      if (!token || !recordingToken(token)) throw new ApplicationError("ai_activity_token_required", 403);
+      const access = await members.findProjectAccess(projectId, user.id);
+      const role = access ? effectiveProjectRole(access.workspaceRole, access.projectRole) : null;
+      if (
+        !access ||
+        !role ||
+        tokenProjectAccessError(token, { id: projectId, workspaceId: access.workspaceId }, "editor")
+      ) {
+        throw new ApplicationError("project_not_found", 404);
+      }
+      if (!hasProjectRole(role, "editor")) throw new ApplicationError("forbidden", 403);
+      return { workspaceId: access.workspaceId };
+    },
     visibleProjects: async (projects) => {
+      if (recordingToken(token)) return [];
       const roles = new Map((await members.listUserWorkspaceRoles(user.id)).map((row) => [row.workspaceId, row.role]));
       const projectRoles = new Map(
         (await members.listUserProjectRoles(user.id)).map((row) => [row.projectId, row.role]),
@@ -156,7 +179,14 @@ async function requireAccess(
   target: string,
   config: AccessPolicyConfig,
 ): Promise<void> {
+  // A recording token and the reporting operations go only with each other.
+  if (recordingToken(access.token) && requirement.on !== "aiActivityReport") {
+    throw new ApplicationError("token_purpose", 403);
+  }
   switch (requirement.on) {
+    case "aiActivityReport":
+      await access.requireAiActivityReport(target);
+      break;
     case "user":
       break;
     case "workspace":

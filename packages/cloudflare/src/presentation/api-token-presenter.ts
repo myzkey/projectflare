@@ -3,7 +3,7 @@
  * turns into camelCase on the way out, as it does for every answer). Never its hash. The one place that knows this
  * shape.
  */
-import type { ApiToken, TokenAccessLevel } from "@projectflare/core/domain/api-token";
+import type { ApiToken, TokenAccessLevel, TokenPurpose } from "@projectflare/core/domain/api-token";
 
 export type ApiTokenJson = {
   id: string;
@@ -12,6 +12,7 @@ export type ApiTokenJson = {
   name: string;
   token_prefix: string;
   access_level: TokenAccessLevel;
+  purpose: TokenPurpose;
   project_ids: string[] | null;
   expires_at: string;
   revoked_at: string | null;
@@ -27,6 +28,7 @@ export function presentApiToken(token: ApiToken): ApiTokenJson {
     name: token.name,
     token_prefix: token.tokenPrefix,
     access_level: token.accessLevel,
+    purpose: token.purpose,
     project_ids: token.projectIds,
     expires_at: token.expiresAt,
     revoked_at: token.revokedAt,
