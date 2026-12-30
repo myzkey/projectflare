@@ -5,7 +5,7 @@ import { usePermissions } from "@/entities/project";
 import { useRecurrenceMutations, useRecurrenceRuns, useRecurrences, useTaskTemplates } from "@/entities/task";
 import type { Recurrence, RecurrenceRun } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { notify } from "@/shared/lib";
+import { notify, serverTime } from "@/shared/lib";
 import { manageRecurrencesNs } from "../i18n";
 import { describeRule, formatOccurrence, type RuleStrings } from "../model/rules";
 import { RecurrenceDialog, recurrenceErrorMessage } from "./recurrence-dialog";
@@ -26,7 +26,7 @@ const nextDate = (recurrence: Recurrence) =>
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
-      }).format(new Date(recurrence.next_run_at))
+      }).format(serverTime(recurrence.next_run_at))
     : null;
 
 /**

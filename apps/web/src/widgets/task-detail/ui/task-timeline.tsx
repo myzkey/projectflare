@@ -17,7 +17,7 @@ import { EditCommentForm } from "@/features/edit-comment";
 import { CommentReactions } from "@/features/react-to-comment";
 import type { Task, TaskEvent, TaskTimelineItem } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { formatDate, formatShortDate } from "@/shared/lib";
+import { formatDate, formatShortDate, serverTime } from "@/shared/lib";
 import { taskDetailNs } from "../i18n";
 import { useTaskFamily } from "../model/use-task-family";
 import { useTaskTimeline } from "../model/use-task-timeline";
@@ -110,7 +110,7 @@ export function TaskTimeline({ task, hideChanges = false }: { task: Task; hideCh
     event.actor_type === "automation"
       ? t("automation")
       : event.actor_name || userName(event.actor_user_id) || t("someone");
-  const exact = (at: string) => new Date(at).toLocaleString(locale);
+  const exact = (at: string) => serverTime(at).toLocaleString(locale);
   // Created: the brand colour; done: green; another status: blue; anything else stays grey.
   const toneOf = (event: TaskEvent) => {
     if (event.field === "created") return "brand" as const;

@@ -24,7 +24,7 @@ import { useState } from "react";
 import { useProjects, useSession } from "@/entities/project";
 import type { ApiToken } from "@/shared/api";
 import { commonNs, useAppTranslation, useLocale } from "@/shared/i18n";
-import { formatDate, notify } from "@/shared/lib";
+import { formatDate, notify, serverTime } from "@/shared/lib";
 import { useApiTokens, useCreateApiToken, useRevokeApiToken } from "../api/api-token-queries";
 import { manageApiTokensNs } from "../i18n";
 
@@ -228,7 +228,7 @@ function TokenList({ workspaceId, tokens }: { workspaceId: string | null; tokens
   return (
     <ItemList label={t("title")}>
       {tokens.map((token) => {
-        const expired = Date.parse(token.expires_at) <= now;
+        const expired = serverTime(token.expires_at).getTime() <= now;
         const active = !token.revoked_at && !expired;
         return (
           <ItemRow
