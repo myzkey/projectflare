@@ -10,6 +10,35 @@ export type AccessSettingsTable = {
   learned_at: string;
 };
 
+export type AiActivitiesTable = {
+  id: string;
+  session_id: string;
+  client_activity_id: string;
+  started_at: string;
+  ended_at: string;
+  title: string;
+  summary: string;
+  outcome: string | null;
+  kind: string;
+  created_at: Generated<string>;
+};
+
+export type AiSessionsTable = {
+  id: string;
+  project_id: string;
+  actor_user_id: string;
+  client_session_id: string;
+  tool: string;
+  title: string | null;
+  started_at: string;
+  last_seen_at: string;
+  reported_state: string;
+  last_state_sequence: number;
+  ended_at: string | null;
+  created_at: Generated<string>;
+  updated_at: Generated<string>;
+};
+
 export type AnnouncementReadsTable = {
   workspace_id: string;
   user_id: string;
@@ -637,6 +666,8 @@ export type WorkspacesTable = {
 
 export type Database = {
   access_settings: AccessSettingsTable;
+  ai_activities: AiActivitiesTable;
+  ai_sessions: AiSessionsTable;
   announcement_reads: AnnouncementReadsTable;
   announcements: AnnouncementsTable;
   api_tokens: ApiTokensTable;
@@ -697,6 +728,33 @@ export type Database = {
 /** The columns of each table, from migrations/ (the PostgreSQL schema has the same ones). */
 export const tableColumns = {
   access_settings: ["id", "team_domain", "audience", "learned_by_email", "learned_at"],
+  ai_activities: [
+    "id",
+    "session_id",
+    "client_activity_id",
+    "started_at",
+    "ended_at",
+    "title",
+    "summary",
+    "outcome",
+    "kind",
+    "created_at",
+  ],
+  ai_sessions: [
+    "id",
+    "project_id",
+    "actor_user_id",
+    "client_session_id",
+    "tool",
+    "title",
+    "started_at",
+    "last_seen_at",
+    "reported_state",
+    "last_state_sequence",
+    "ended_at",
+    "created_at",
+    "updated_at",
+  ],
   announcement_reads: ["workspace_id", "user_id", "item_id", "read_at"],
   announcements: ["id", "workspace_id", "title", "body_markdown", "created_by_user_id", "created_at"],
   api_tokens: [
@@ -1093,6 +1151,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0049_custom_emojis.sql",
-  postgres: "0041_custom_emojis.sql",
+  sqlite: "0050_ai_activity.sql",
+  postgres: "0042_ai_activity.sql",
 } as const;

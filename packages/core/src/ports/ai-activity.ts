@@ -1,0 +1,44 @@
+import type { AiActivity, AiSession, AiSessionState } from "../domain/ai-activity";
+import type { Clock } from "./clock";
+
+/** How a session is known: its project, the person who runs it and the client's id for it. */
+export type AiSessionKey = { projectId: string; actorUserId: string; clientSessionId: string };
+
+/**
+ * A session to write, guarded so that two reports at once cannot both apply: an insert only while no session has
+ * the key, an update only while the stored sequence is still the one the decision was made on.
+ */
+export type AiSessionWrite =
+  | { kind: "insert"; session: AiSession }
+  | { kind: "update"; session: AiSession; expectedSequence: number };
+
+export type AiActivityRepository = {
+  findSession(key: AiSessionKey): Promise<AiSession | null>;
+  findActivity(sessionId: string, clientActivityId: string): Promise<AiActivity | null>;
+  /**
+   * Writes the session and stores the activity for the session with `key`, all or nothing (a D1 batch, a Postgres
+   * transaction). `sessionWritten` is false when the guard did not hold; `activityStored` false when the session has
+   * an activity with that client id already. The activity's `sessionId` is the stored session's, whatever it says.
+   */
+  saveReport(
+    key: AiSessionKey,
+    session: AiSessionWrite | null,
+    activity: AiActivity | null,
+  ): Promise<{ sessionWritten: boolean; activityStored: boolean }>;
+  /** A project's sessions, last seen first, optionally in one state. */
+  listSessions(
+    projectId: string,
+    options: { state?: AiSessionState; limit: number; before?: { lastSeenAt: string; id: string } | null },
+  ): Promise<AiSession[]>;
+  /** A session's activities, the latest ended first. */
+  listActivities(
+    sessionId: string,
+    options: { limit: number; before?: { endedAt: string; id: string } | null },
+  ): Promise<AiActivity[]>;
+};
+
+export type AiActivityUseCasePorts = {
+  ids: { create(): string };
+  clock: Clock;
+  aiActivity: AiActivityRepository;
+};

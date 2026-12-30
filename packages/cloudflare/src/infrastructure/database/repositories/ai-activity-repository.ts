@@ -1,0 +1,209 @@
+import type { AiActivity, AiActivityKind, AiSession, AiSessionState } from "@projectflare/core/domain/ai-activity";
+import type { AiActivityRepository } from "@projectflare/core/ports/ai-activity";
+import type { Compilable } from "kysely";
+import { database, sqlTimestamp } from "../database";
+import type { Env } from "../../cloudflare/env";
+
+/** Rows of ai_sessions and ai_activities: the one place that knows their columns. */
+type AiSessionRow = {
+  id: string;
+  project_id: string;
+  actor_user_id: string;
+  client_session_id: string;
+  tool: string;
+  title: string | null;
+  started_at: string;
+  last_seen_at: string;
+  reported_state: string;
+  last_state_sequence: number | string;
+  ended_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+type AiActivityRow = {
+  id: string;
+  session_id: string;
+  client_activity_id: string;
+  started_at: string;
+  ended_at: string;
+  title: string;
+  summary: string;
+  outcome: string | null;
+  kind: string;
+  created_at: string;
+};
+
+/** A stored time (YYYY-MM-DD HH:MM:SS, UTC) as the domain gives it: ISO 8601, so a resent activity compares equal. */
+const instant = (value: string) => new Date(`${value.replace(" ", "T")}Z`).toISOString();
+
+function sessionFromRow(row: AiSessionRow): AiSession {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    actorUserId: row.actor_user_id,
+    clientSessionId: row.client_session_id,
+    tool: row.tool,
+    title: row.title,
+    startedAt: instant(row.started_at),
+    lastSeenAt: instant(row.last_seen_at),
+    reportedState: row.reported_state as AiSessionState,
+    lastStateSequence: Number(row.last_state_sequence),
+    endedAt: row.ended_at === null ? null : instant(row.ended_at),
+    createdAt: instant(row.created_at),
+    updatedAt: instant(row.updated_at),
+  };
+}
+
+function activityFromRow(row: AiActivityRow): AiActivity {
+  return {
+    id: row.id,
+    sessionId: row.session_id,
+    clientActivityId: row.client_activity_id,
+    startedAt: instant(row.started_at),
+    endedAt: instant(row.ended_at),
+    title: row.title,
+    summary: row.summary,
+    outcome: row.outcome,
+    kind: row.kind as AiActivityKind,
+    createdAt: instant(row.created_at),
+  };
+}
+
+export function createAiActivityRepository(env: Env): AiActivityRepository {
+  const sql = () => database(env);
+  return {
+    findSession: async (key) => {
+      const row = await sql()
+        .db.selectFrom("ai_sessions")
+        .selectAll()
+        .where("project_id", "=", key.projectId)
+        .where("actor_user_id", "=", key.actorUserId)
+        .where("client_session_id", "=", key.clientSessionId)
+        .executeTakeFirst();
+      return row ? sessionFromRow(row) : null;
+    },
+    findActivity: async (sessionId, clientActivityId) => {
+      const row = await sql()
+        .db.selectFrom("ai_activities")
+        .selectAll()
+        .where("session_id", "=", sessionId)
+        .where("client_activity_id", "=", clientActivityId)
+        .executeTakeFirst();
+      return row ? activityFromRow(row) : null;
+    },
+    saveReport: async (key, write, activity) => {
+      const { db, batch } = sql();
+      const queries: Compilable[] = [];
+      if (write?.kind === "insert") {
+        const session = write.session;
+        queries.push(
+          db
+            .insertInto("ai_sessions")
+            .values({
+              id: session.id,
+              project_id: session.projectId,
+              actor_user_id: session.actorUserId,
+              client_session_id: session.clientSessionId,
+              tool: session.tool,
+              title: session.title,
+              started_at: sqlTimestamp(session.startedAt),
+              last_seen_at: sqlTimestamp(session.lastSeenAt),
+              reported_state: session.reportedState,
+              last_state_sequence: session.lastStateSequence,
+              ended_at: session.endedAt === null ? null : sqlTimestamp(session.endedAt),
+              created_at: sqlTimestamp(session.createdAt),
+              updated_at: sqlTimestamp(session.updatedAt),
+            })
+            .onConflict((oc) => oc.columns(["project_id", "actor_user_id", "client_session_id"]).doNothing()),
+        );
+      } else if (write?.kind === "update") {
+        const session = write.session;
+        queries.push(
+          db
+            .updateTable("ai_sessions")
+            .set({
+              title: session.title,
+              last_seen_at: sqlTimestamp(session.lastSeenAt),
+              reported_state: session.reportedState,
+              last_state_sequence: session.lastStateSequence,
+              ended_at: session.endedAt === null ? null : sqlTimestamp(session.endedAt),
+              updated_at: sqlTimestamp(session.updatedAt),
+            })
+            .where("id", "=", session.id)
+            .where("last_state_sequence", "=", write.expectedSequence),
+        );
+      }
+      if (activity) {
+        // For the session with the key, whichever report stored it: the activity cannot name another's session.
+        queries.push(
+          db
+            .insertInto("ai_activities")
+            .columns([
+              "id",
+              "session_id",
+              "client_activity_id",
+              "started_at",
+              "ended_at",
+              "title",
+              "summary",
+              "outcome",
+              "kind",
+              "created_at",
+            ])
+            .expression((eb) =>
+              eb
+                .selectFrom("ai_sessions")
+                .select([
+                  eb.val(activity.id).as("id"),
+                  "ai_sessions.id as session_id",
+                  eb.val(activity.clientActivityId).as("client_activity_id"),
+                  eb.val(sqlTimestamp(activity.startedAt)).as("started_at"),
+                  eb.val(sqlTimestamp(activity.endedAt)).as("ended_at"),
+                  eb.val(activity.title).as("title"),
+                  eb.val(activity.summary).as("summary"),
+                  eb.val(activity.outcome).as("outcome"),
+                  eb.val(activity.kind).as("kind"),
+                  eb.val(sqlTimestamp(activity.createdAt)).as("created_at"),
+                ])
+                .where("project_id", "=", key.projectId)
+                .where("actor_user_id", "=", key.actorUserId)
+                .where("client_session_id", "=", key.clientSessionId),
+            )
+            .onConflict((oc) => oc.columns(["session_id", "client_activity_id"]).doNothing()),
+        );
+      }
+      if (!queries.length) return { sessionWritten: false, activityStored: false };
+      const results = await batch(queries);
+      const changed = (index: number) => Number(results[index]?.numAffectedRows ?? 0) > 0;
+      return {
+        sessionWritten: write ? changed(0) : false,
+        activityStored: activity ? changed(queries.length - 1) : false,
+      };
+    },
+    listSessions: async (projectId, options) => {
+      let query = sql().db.selectFrom("ai_sessions").selectAll().where("project_id", "=", projectId);
+      if (options.state) query = query.where("reported_state", "=", options.state);
+      const before = options.before;
+      if (before) {
+        const at = sqlTimestamp(before.lastSeenAt);
+        query = query.where((eb) =>
+          eb.or([eb("last_seen_at", "<", at), eb.and([eb("last_seen_at", "=", at), eb("id", "<", before.id)])]),
+        );
+      }
+      const rows = await query.orderBy("last_seen_at", "desc").orderBy("id", "desc").limit(options.limit).execute();
+      return rows.map(sessionFromRow);
+    },
+    listActivities: async (sessionId, options) => {
+      let query = sql().db.selectFrom("ai_activities").selectAll().where("session_id", "=", sessionId);
+      const before = options.before;
+      if (before) {
+        const at = sqlTimestamp(before.endedAt);
+        query = query.where((eb) =>
+          eb.or([eb("ended_at", "<", at), eb.and([eb("ended_at", "=", at), eb("id", "<", before.id)])]),
+        );
+      }
+      const rows = await query.orderBy("ended_at", "desc").orderBy("id", "desc").limit(options.limit).execute();
+      return rows.map(activityFromRow);
+    },
+  };
+}

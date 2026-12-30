@@ -47,6 +47,9 @@ export const backupTables: BackupTable[] = [
   { name: "task_label_assignments", key: ["task_id", "label_id"] },
   { name: "task_dependencies", key: ["task_id", "depends_on_task_id"] },
   { name: "custom_emojis", key: ["id"] },
+  // AI Activity (#91): sessions before their activities.
+  { name: "ai_sessions", key: ["id"] },
+  { name: "ai_activities", key: ["id"] },
   { name: "task_comments", key: ["id"] },
   { name: "task_comment_reactions", key: ["comment_id", "user_id", "content"] },
   { name: "task_events", key: ["id"] },

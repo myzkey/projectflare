@@ -573,6 +573,14 @@ migrations/0049_custom_emojis.sql                               # PostgreSQL 004
   code, links or URLs). While writing, `:` and a letter offer the organization's emoji whose names hold what is typed,
   then other emoji found by name (`useEmojiSuggestions`; `typedEmojiShortcode`); another emoji is written as itself.
 
+## AI Activity
+
+Sessions of AI tools and summaries of their work, reported by people's own clients and kept apart from tasks, task
+history, notifications and the audit log (#91). Core's `domain/ai-activity.ts` parses a report and decides what it
+changes (a newer sequence only; `ended` against older reports; one activity per client id); the repository writes a
+report's session and activity together, guarded so that concurrent reports decide again. See
+[ai-activity.md](ai-activity.md).
+
 ## Refactoring Rule
 
 When adding or changing behavior:
