@@ -24,9 +24,4 @@ export default {
   empty:
     "No hubo actividad de tareas en este período. Las métricas se calculan a partir del historial de cambios de estado (no incluyen los cambios anteriores al inicio del registro del historial).",
   loading: "Calculando…",
-  duration: {
-    minutes: "{{value}} min",
-    hours: "{{value}} h",
-    days: "{{value}} días",
-  },
 } satisfies LocaleTranslation<typeof flowMetricsJa, "es-419">;

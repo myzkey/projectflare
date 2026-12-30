@@ -22,9 +22,4 @@ export default {
   empty:
     "در این بازه فعالیتی روی وظیفه‌ها نبوده است. معیارها از تاریخچهٔ تغییر وضعیت محاسبه می‌شوند (تغییراتی که پیش از آغاز ثبت تاریخچه انجام شده‌اند شامل نمی‌شوند).",
   loading: "در حال محاسبه…",
-  duration: {
-    minutes: "{{value}} دقیقه",
-    hours: "{{value}} ساعت",
-    days: "{{value}} روز",
-  },
 } satisfies LocaleTranslation<typeof flowMetricsJa, "fa">;

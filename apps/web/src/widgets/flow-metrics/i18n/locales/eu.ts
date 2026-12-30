@@ -22,9 +22,4 @@ export default {
   empty:
     "Ez dago zereginen jarduerarik epe honetan. Metrikak egoera-aldaketen historiatik datoz (historia erregistratzen hasi aurreko aldaketak ez daude barne).",
   loading: "Kalkulatzen…",
-  duration: {
-    minutes: "{{value}} minutu",
-    hours: "{{value}} ordu",
-    days: "{{value}} egun",
-  },
 } satisfies LocaleTranslation<typeof flowMetricsJa, "eu">;

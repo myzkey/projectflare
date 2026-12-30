@@ -22,9 +22,4 @@ export default {
   empty:
     "Ingen oppgaveaktivitet i denne perioden. Målingene kommer fra historikken over statusendringer (endringer gjort før historikken ble registrert, er ikke med).",
   loading: "Beregner…",
-  duration: {
-    minutes: "{{value}} min.",
-    hours: "{{value}} t",
-    days: "{{value}} dager",
-  },
 } satisfies LocaleTranslation<typeof flowMetricsJa, "nb">;

@@ -22,9 +22,4 @@ export const flowMetricsEn = {
   empty:
     "No task activity in this period. Metrics come from the history of status changes (changes made before history was recorded are not included).",
   loading: "Calculating…",
-  duration: {
-    minutes: "{{value}} min",
-    hours: "{{value}} h",
-    days: "{{value}} days",
-  },
 } as const satisfies TranslationOf<typeof flowMetricsJa>;

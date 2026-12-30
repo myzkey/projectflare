@@ -22,9 +22,4 @@ export default {
   empty:
     "Keine Aufgabenaktivität in diesem Zeitraum. Die Metriken stammen aus dem Verlauf der Statusänderungen (Änderungen vor Beginn der Verlaufsaufzeichnung sind nicht enthalten).",
   loading: "Wird berechnet…",
-  duration: {
-    minutes: "{{value}} Min.",
-    hours: "{{value}} Std.",
-    days: "{{value}} Tage",
-  },
 } satisfies LocaleTranslation<typeof flowMetricsJa, "de">;

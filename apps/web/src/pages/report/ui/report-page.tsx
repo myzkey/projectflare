@@ -49,7 +49,7 @@ import {
 import type { ReportTask } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { formatLongDate, notify, serverTime } from "@/shared/lib";
-import { durationParts, flowMetricsNs } from "@/widgets/flow-metrics";
+import { flowMetricsNs, formatDuration } from "@/widgets/flow-metrics";
 
 /**
  * A project's progress in a day, a week from Monday, a month or chosen days (?period=, ?date=, ?from=, ?to=),
@@ -90,8 +90,8 @@ export function ReportPage({ projectId }: { projectId: string | null }) {
   };
   const duration = (hours: number | null) => {
     if (hours === null) return flowT("noValue");
-    const { value, unit } = durationParts(hours);
-    return flowT(`duration.${unit}`, { value: number.format(value) });
+    // As the metrics card writes it, in the reader's units and their singular (1 day).
+    return formatDuration(hours, locale);
   };
   const go = (query: { date: string | null; from: string | null; to: string | null }) => {
     void setDate(query.date);

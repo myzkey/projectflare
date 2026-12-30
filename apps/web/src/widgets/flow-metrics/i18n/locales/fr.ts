@@ -25,9 +25,4 @@ export default {
   empty:
     "Aucune activité sur les tâches pendant cette période. Les indicateurs proviennent de l’historique des changements de statut (les changements antérieurs à l’enregistrement de l’historique ne sont pas inclus).",
   loading: "Calcul en cours…",
-  duration: {
-    minutes: "{{value}} min",
-    hours: "{{value}} h",
-    days: "{{value}} j",
-  },
 } satisfies LocaleTranslation<typeof flowMetricsJa, "fr">;

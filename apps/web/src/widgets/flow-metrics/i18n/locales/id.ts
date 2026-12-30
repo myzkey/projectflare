@@ -21,9 +21,4 @@ export default {
   empty:
     "Tidak ada aktivitas tugas dalam periode ini. Metrik berasal dari riwayat perubahan status (perubahan sebelum riwayat dicatat tidak termasuk).",
   loading: "Menghitung…",
-  duration: {
-    minutes: "{{value}} mnt",
-    hours: "{{value}} jam",
-    days: "{{value}} hari",
-  },
 } satisfies LocaleTranslation<typeof flowMetricsJa, "id">;
