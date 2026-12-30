@@ -1,4 +1,4 @@
-import type { AiActivity, AiSession, AiSessionState } from "../domain/ai-activity";
+import type { AiActivity, AiActivitySettings, AiSession, AiSessionState } from "../domain/ai-activity";
 import type { Clock } from "./clock";
 
 /** How a session is known: its project, the person who runs it and the client's id for it. */
@@ -35,6 +35,17 @@ export type AiActivityRepository = {
     sessionId: string,
     options: { limit: number; before?: { endedAt: string; id: string } | null },
   ): Promise<AiActivity[]>;
+};
+
+export type AiActivitySettingsRepository = {
+  /** The project's settings, or null when it never set them. */
+  find(projectId: string): Promise<AiActivitySettings | null>;
+  save(settings: AiActivitySettings): Promise<void>;
+};
+
+export type AiActivitySettingsPorts = {
+  clock: Clock;
+  settings: AiActivitySettingsRepository;
 };
 
 export type AiActivityUseCasePorts = {

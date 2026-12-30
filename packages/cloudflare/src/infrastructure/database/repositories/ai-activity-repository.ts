@@ -1,8 +1,13 @@
 import type { AiActivity, AiActivityKind, AiSession, AiSessionState } from "@projectflare/core/domain/ai-activity";
-import type { AiActivityRepository } from "@projectflare/core/ports/ai-activity";
+import type {
+  AiActivityRepository,
+  AiActivitySettingsPorts,
+  AiActivitySettingsRepository,
+} from "@projectflare/core/ports/ai-activity";
 import type { Compilable } from "kysely";
 import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
+import { systemClock } from "../../clock";
 
 /** Rows of ai_sessions and ai_activities: the one place that knows their columns. */
 type AiSessionRow = {
@@ -67,6 +72,45 @@ function activityFromRow(row: AiActivityRow): AiActivity {
     kind: row.kind as AiActivityKind,
     createdAt: instant(row.created_at),
   };
+}
+
+/** Times as stored (YYYY-MM-DD HH:MM:SS, UTC), as the domain gives them. */
+const instantOrNull = (value: string | null) => (value === null ? null : instant(value));
+
+function createAiActivitySettingsRepository(env: Env): AiActivitySettingsRepository {
+  return {
+    find: async (projectId) => {
+      const row = await database(env)
+        .db.selectFrom("project_ai_activity_settings")
+        .selectAll()
+        .where("project_id", "=", projectId)
+        .executeTakeFirst();
+      return row
+        ? {
+            projectId: row.project_id,
+            enabled: Number(row.enabled) === 1,
+            updatedByUserId: row.updated_by_user_id,
+            updatedAt: instantOrNull(row.updated_at),
+          }
+        : null;
+    },
+    save: async (settings) => {
+      const values = {
+        enabled: settings.enabled ? 1 : 0,
+        updated_by_user_id: settings.updatedByUserId,
+        updated_at: sqlTimestamp(settings.updatedAt ?? new Date(0).toISOString()),
+      };
+      await database(env)
+        .db.insertInto("project_ai_activity_settings")
+        .values({ project_id: settings.projectId, ...values })
+        .onConflict((oc) => oc.column("project_id").doUpdateSet(values))
+        .execute();
+    },
+  };
+}
+
+export function createAiActivitySettingsPorts(env: Env): AiActivitySettingsPorts {
+  return { clock: systemClock, settings: createAiActivitySettingsRepository(env) };
 }
 
 export function createAiActivityRepository(env: Env): AiActivityRepository {

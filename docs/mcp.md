@@ -22,11 +22,12 @@ ProjectFlare serves a [Model Context Protocol](https://modelcontextprotocol.io) 
 
 ## Tokens
 
-| Setting  | Meaning                                                                                         |
-| -------- | ----------------------------------------------------------------------------------------------- |
-| Access   | **Read only** tokens do not even list the write tools. **Read and write** may change content.   |
-| Projects | All projects you can open, or only the ones you choose. Others answer as if they did not exist. |
-| Expiry   | 30, 90 or 365 days. Revoke a token at any time; it stops working immediately.                   |
+| Setting  | Meaning                                                                                                                                                                                                                                                  |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Access   | **Read only** tokens do not even list the write tools. **Read and write** may change content.                                                                                                                                                            |
+| Projects | All projects you can open, or only the ones you choose. Others answer as if they did not exist.                                                                                                                                                          |
+| Expiry   | 30, 90 or 365 days. Revoke a token at any time; it stops working immediately.                                                                                                                                                                            |
+| Purpose  | `general` (every token above). `ai_activity`: a recording token, which only reports AI Activity to the projects it names; it lists and runs none of these tools (`token_purpose`) and no `/api/cli/` route. See [ai-activity.md](ai-activity.md#access). |
 
 A token acts as the person who created it and never has more than that person's current roles: a viewer's write token still cannot edit, and a token stops working when its owner leaves the organization. Tokens cannot manage the organization (members, plugins, tokens). Only the token's SHA-256 hash is stored.
 

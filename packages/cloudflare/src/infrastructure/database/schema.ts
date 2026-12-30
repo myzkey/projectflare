@@ -68,6 +68,7 @@ export type ApiTokensTable = {
   revoked_at: string | null;
   last_used_at: string | null;
   created_at: Generated<string>;
+  purpose: Generated<string>;
 };
 
 export type AttachmentsTable = {
@@ -299,6 +300,13 @@ export type PluginKvTable = {
   key: string;
   value_json: string;
   created_at: Generated<string>;
+  updated_at: Generated<string>;
+};
+
+export type ProjectAiActivitySettingsTable = {
+  project_id: string;
+  enabled: Generated<number>;
+  updated_by_user_id: string | null;
   updated_at: Generated<string>;
 };
 
@@ -693,6 +701,7 @@ export type Database = {
   outbox_messages: OutboxMessagesTable;
   plugin_events: PluginEventsTable;
   plugin_kv: PluginKvTable;
+  project_ai_activity_settings: ProjectAiActivitySettingsTable;
   project_members: ProjectMembersTable;
   projects: ProjectsTable;
   queue_failures: QueueFailuresTable;
@@ -770,6 +779,7 @@ export const tableColumns = {
     "revoked_at",
     "last_used_at",
     "created_at",
+    "purpose",
   ],
   attachments: [
     "id",
@@ -922,6 +932,7 @@ export const tableColumns = {
   ],
   plugin_events: ["id", "workspace_id", "plugin_id", "event_name", "payload_json", "created_at"],
   plugin_kv: ["workspace_id", "plugin_id", "key", "value_json", "created_at", "updated_at"],
+  project_ai_activity_settings: ["project_id", "enabled", "updated_by_user_id", "updated_at"],
   project_members: ["project_id", "user_id", "role", "created_at"],
   projects: [
     "id",
@@ -1151,6 +1162,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0050_ai_activity.sql",
-  postgres: "0042_ai_activity.sql",
+  sqlite: "0051_ai_activity_access.sql",
+  postgres: "0043_ai_activity_access.sql",
 } as const;

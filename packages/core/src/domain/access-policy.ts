@@ -9,7 +9,9 @@ import type { ProjectResourceKind, ProjectRole } from "./access";
  * - a read-only token does nothing that `writes` (and nothing that needs more than a project viewer);
  * - a token never administers an organization or the installation, never leaves an organization for its user, and
  *   never makes organizations (`noToken`);
- * - a token reaches only its own organization, and only its projects when it names some (`tokenProjectAccessError`).
+ * - a token reaches only its own organization, and only its projects when it names some (`tokenProjectAccessError`);
+ * - a recording token (purpose `ai_activity`) does only `aiActivityReport` operations, and only they take one: it
+ *   reads, lists and manages nothing else, and no other caller reports AI Activity.
  */
 export type AccessRequirement =
   /** Any signed-in user; `writes`: a change, so not with a read-only token. */
@@ -23,7 +25,9 @@ export type AccessRequirement =
   /** A role in the project the operation names; `writes` as above, for one's own things there. */
   | { on: "project"; role: ProjectRole; writes?: true }
   /** A role in the project that the task, wiki page or attachment the operation names belongs to. */
-  | { on: ProjectResourceKind; role: ProjectRole };
+  | { on: ProjectResourceKind; role: ProjectRole }
+  /** Reporting AI Activity to the project the operation names: a recording token for it, and an editor there. */
+  | { on: "aiActivityReport" };
 
 const user = { on: "user" } as const satisfies AccessRequirement;
 const workspaceMember = { on: "workspace", role: "member" } as const satisfies AccessRequirement;
@@ -124,6 +128,11 @@ export const accessRequirements = {
   "wikiPage.read": wikiPage("viewer"),
   "wikiPage.edit": wikiPage("editor"),
   "attachment.read": { on: "attachment", role: "viewer" },
+  // AI Activity (docs/ai-activity.md): whether the project shares it is read by its members and set by its admins;
+  // reports come only from a recording token, whose user edits the project (the use case checks that it shares).
+  "aiActivity.settings.read": project("viewer"),
+  "aiActivity.settings.manage": project("admin"),
+  "aiActivity.report": { on: "aiActivityReport" },
 } as const satisfies Record<string, AccessRequirement>;
 
 export type AccessOperation = keyof typeof accessRequirements;

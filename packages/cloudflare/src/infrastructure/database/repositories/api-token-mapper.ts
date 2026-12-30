@@ -18,6 +18,7 @@ export type ApiTokenRow = {
   name: string;
   token_prefix: string;
   access_level: string;
+  purpose: string;
   project_ids_json: string | null;
   expires_at: string;
   revoked_at: string | null;
@@ -32,6 +33,7 @@ export const apiTokenColumns = [
   "name",
   "token_prefix",
   "access_level",
+  "purpose",
   "project_ids_json",
   "expires_at",
   "revoked_at",
@@ -59,6 +61,8 @@ export function apiTokenFromRow(row: ApiTokenRow): ApiToken {
     tokenPrefix: row.token_prefix,
     // Checked when it was written (a CHECK mirrors core's levels).
     accessLevel: row.access_level as TokenAccessLevel,
+    // Anything but a known purpose reads as the narrow one, never as a general token.
+    purpose: row.purpose === "general" ? "general" : "ai_activity",
     projectIds: parseIds(row.project_ids_json),
     expiresAt: row.expires_at,
     revokedAt: row.revoked_at,
@@ -77,6 +81,7 @@ export function apiTokenToRow(token: StoredApiToken): Insertable<ApiTokenColumns
     token_hash: token.tokenHash,
     token_prefix: token.tokenPrefix,
     access_level: token.accessLevel,
+    purpose: token.purpose,
     project_ids_json: token.projectIds ? JSON.stringify(token.projectIds) : null,
     expires_at: token.expiresAt,
     created_at: token.createdAt,

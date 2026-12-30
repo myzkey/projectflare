@@ -8,6 +8,13 @@ import { ApplicationError } from "./errors";
 export const tokenAccessLevels = ["read", "write"] as const;
 export type TokenAccessLevel = (typeof tokenAccessLevels)[number];
 
+/**
+ * What a token is for. `general`: Remote MCP and the CLI, as every token so far. `ai_activity`: only reporting AI
+ * Activity to the projects it names (#94): it lists and runs no other tool, reads nothing and manages nothing.
+ */
+export const tokenPurposes = ["general", "ai_activity"] as const;
+export type TokenPurpose = (typeof tokenPurposes)[number];
+
 export const maxTokenLifetimeDays = 365;
 export const defaultTokenLifetimeDays = 90;
 const maxRestrictedProjects = 100;
@@ -19,6 +26,7 @@ export type ApiToken = {
   name: string;
   tokenPrefix: string;
   accessLevel: TokenAccessLevel;
+  purpose: TokenPurpose;
   projectIds: string[] | null;
   expiresAt: string;
   revokedAt: string | null;
@@ -31,12 +39,14 @@ export type TokenRestriction = {
   tokenId: string;
   workspaceId: string;
   accessLevel: TokenAccessLevel;
+  purpose: TokenPurpose;
   projectIds: string[] | null;
 };
 
 export type ApiTokenInput = {
   name?: unknown;
   accessLevel?: unknown;
+  purpose?: unknown;
   projectIds?: unknown;
   expiresInDays?: unknown;
 };
@@ -47,8 +57,14 @@ export const apiTokenNameMaxLength = 80;
 export function normalizeApiTokenInput(input: ApiTokenInput, now: Date) {
   const name = typeof input.name === "string" ? input.name.trim().slice(0, apiTokenNameMaxLength) : "";
   if (!name) throw new ApplicationError("token_name_required", 400);
-  const accessLevel = input.accessLevel ?? "read";
+  const purpose = input.purpose ?? "general";
+  if (!tokenPurposes.includes(purpose as TokenPurpose)) throw new ApplicationError("invalid_token_purpose", 400);
+  // A recording token writes (its reports) and nothing else; it is never read-only.
+  const accessLevel = input.accessLevel ?? (purpose === "ai_activity" ? "write" : "read");
   if (!tokenAccessLevels.includes(accessLevel as TokenAccessLevel)) {
+    throw new ApplicationError("invalid_token_access_level", 400);
+  }
+  if (purpose === "ai_activity" && accessLevel !== "write") {
     throw new ApplicationError("invalid_token_access_level", 400);
   }
   let projectIds: string[] | null = null;
@@ -61,12 +77,20 @@ export function normalizeApiTokenInput(input: ApiTokenInput, now: Date) {
       throw new ApplicationError("invalid_token_projects", 400);
     }
   }
+  // A recording token names the projects it reports to: never every project its user can open.
+  if (purpose === "ai_activity" && !projectIds) throw new ApplicationError("ai_activity_token_projects_required", 400);
   const days = input.expiresInDays ?? defaultTokenLifetimeDays;
   if (typeof days !== "number" || !Number.isInteger(days) || days < 1 || days > maxTokenLifetimeDays) {
     throw new ApplicationError("invalid_token_expiry", 400);
   }
   const expiresAt = new Date(now.getTime() + days * 24 * 60 * 60 * 1000).toISOString();
-  return { name, accessLevel: accessLevel as TokenAccessLevel, projectIds, expiresAt };
+  return {
+    name,
+    accessLevel: accessLevel as TokenAccessLevel,
+    purpose: purpose as TokenPurpose,
+    projectIds,
+    expiresAt,
+  };
 }
 
 /** Why a stored token cannot be used now, or null. */
@@ -81,6 +105,7 @@ export function tokenRestrictionOf(token: ApiToken): TokenRestriction {
     tokenId: token.id,
     workspaceId: token.workspaceId,
     accessLevel: token.accessLevel,
+    purpose: token.purpose,
     projectIds: token.projectIds,
   };
 }

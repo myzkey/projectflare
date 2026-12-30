@@ -19,6 +19,7 @@ import type { RouteHandler } from "./api-route";
 import { announcementRoutes } from "./announcement-routes";
 import { attachmentRoutes } from "./attachment-routes";
 import { customEmojiRoutes } from "./custom-emoji-routes";
+import { aiActivityRoutes } from "./ai-activity-routes";
 import { backupRoute, isBackupPath } from "./backup-routes";
 import { cliRestPath, handleCliRequest } from "./cli-routes";
 import { diagnostics } from "./diagnostics";
@@ -230,6 +231,7 @@ export const apiHandlers = {
   ...wikiRoutes,
   ...attachmentRoutes,
   ...customEmojiRoutes,
+  ...aiActivityRoutes,
   ...integrationRoutes,
   ...memberRoutes,
   ...tokenRoutes,

@@ -416,6 +416,8 @@ export type ApiToken = {
   name: string;
   token_prefix: string;
   access_level: "read" | "write";
+  /** `ai_activity`: only reports AI Activity to its projects. */
+  purpose: "general" | "ai_activity";
   project_ids: string[] | null;
   expires_at: string;
   revoked_at: string | null;
