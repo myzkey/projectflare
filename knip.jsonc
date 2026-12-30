@@ -6,7 +6,12 @@
     ".": {
       // Invoked by the external control plane, or by hand for local load tests (docs/development.md); not imported by
       // application code.
-      "entry": ["scripts/cloudflare/{backup,instance}.ts", "scripts/load/*.ts"],
+      "entry": [
+        "scripts/cloudflare/{backup,instance}.ts",
+        "scripts/load/*.ts",
+        // Issue #223's PoC: run by Claude Code as a hook, and by hand (docs/ai-activity-claude-code-poc.md).
+        "scripts/poc/claude-code-activity/{hook,mock-publish}.ts",
+      ],
       // Scope root-owned code; include CSS for Vite's registered compiler.
       "project": ["{scripts,test,e2e}/**/*.{ts,tsx,cjs,css}", "*.config.{ts,cjs}"],
     },
