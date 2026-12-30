@@ -22,6 +22,8 @@ export default {
   activityEmpty: "Brak komentarzy i zmian.",
   createdSummary: "· utworzono zadanie",
   changedSummary: "· zmieniono: {{fields}}",
+  createdByAutomation: "· utworzono zadanie",
+  changedByAutomation: "· zmieniono: {{fields}}",
   times: " ({{count}} razy)",
   times_one: " ({{count}} raz)",
   times_few: " ({{count}} razy)",

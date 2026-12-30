@@ -22,6 +22,8 @@ export default {
   activityEmpty: "Ingen kommentarer eller endringer ennå.",
   createdSummary: "opprettet oppgaven",
   changedSummary: "endret {{fields}}",
+  createdByAutomation: "opprettet oppgaven",
+  changedByAutomation: "endret {{fields}}",
   times: " ({{count}} ganger)",
   times_one: " ({{count}} gang)",
   times_other: " ({{count}} ganger)",

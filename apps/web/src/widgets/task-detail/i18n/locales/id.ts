@@ -22,6 +22,8 @@ export default {
   activityEmpty: "Belum ada komentar atau perubahan.",
   createdSummary: "membuat tugas ini",
   changedSummary: "mengubah {{fields}}",
+  createdByAutomation: "membuat tugas ini",
+  changedByAutomation: "mengubah {{fields}}",
   times: " ({{count}} kali)",
   listSeparator: ", ",
   showChanges: "Apa yang berubah",

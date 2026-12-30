@@ -22,6 +22,8 @@ export default {
   activityEmpty: "لا توجد تعليقات أو تغييرات بعد.",
   createdSummary: "· تم إنشاء المهمة",
   changedSummary: "· التغييرات: {{fields}}",
+  createdByAutomation: "· تم إنشاء المهمة",
+  changedByAutomation: "· التغييرات: {{fields}}",
   times: " ({{count}} مرة)",
   times_zero: " (ولا مرة)",
   times_one: " (مرة واحدة)",

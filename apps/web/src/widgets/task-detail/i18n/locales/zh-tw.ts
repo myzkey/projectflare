@@ -22,6 +22,8 @@ export default {
   activityEmpty: "尚無留言或變更。",
   createdSummary: "建立了任務",
   changedSummary: "變更了{{fields}}",
+  createdByAutomation: "建立了任務",
+  changedByAutomation: "變更了{{fields}}",
   times: "（{{count}} 次）",
   listSeparator: "、",
   showChanges: "變更明細",

@@ -9,6 +9,7 @@ export default {
     mentioned: "{{actor}} กล่าวถึงคุณใน {{task}}",
   },
   someone: "ระบบอัตโนมัติ",
+  assignedByAutomation: "ระบบอัตโนมัติ มอบหมาย {{task}} ให้คุณ",
   aTask: "งาน",
   time: {
     justNow: "เมื่อสักครู่",

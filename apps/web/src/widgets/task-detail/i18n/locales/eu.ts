@@ -22,6 +22,8 @@ export default {
   activityEmpty: "Ez dago iruzkinik edo aldaketarik oraindik.",
   createdSummary: "· zeregina sortu da",
   changedSummary: "· aldaketak: {{fields}}",
+  createdByAutomation: "· zeregina sortu da",
+  changedByAutomation: "· aldaketak: {{fields}}",
   times: " ({{count}} aldiz)",
   times_one: " (behin)",
   listSeparator: ", ",

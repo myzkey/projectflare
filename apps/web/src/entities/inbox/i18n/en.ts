@@ -9,6 +9,7 @@ export const inboxEn = {
     mentioned: "{{actor}} mentioned you in {{task}}",
   },
   someone: "An automation",
+  assignedByAutomation: "An automation assigned {{task}} to you",
   aTask: "a task",
   time: {
     justNow: "just now",

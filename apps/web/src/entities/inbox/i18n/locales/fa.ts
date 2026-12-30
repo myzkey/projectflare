@@ -9,6 +9,7 @@ export default {
     mentioned: "{{actor}} در {{task}} از شما نام برد",
   },
   someone: "سامانهٔ خودکار",
+  assignedByAutomation: "سامانهٔ خودکار {{task}} را به شما سپرد",
   aTask: "یک وظیفه",
   time: {
     justNow: "همین حالا",

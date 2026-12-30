@@ -19,6 +19,8 @@ export const taskDetailJa = {
   activityEmpty: "まだコメントや変更はありません。",
   createdSummary: "がタスクを作成",
   changedSummary: "が{{fields}}を変更",
+  createdByAutomation: "がタスクを作成",
+  changedByAutomation: "が{{fields}}を変更",
   times: "（{{count}} 回）",
   listSeparator: "・",
   showChanges: "変更の内訳",

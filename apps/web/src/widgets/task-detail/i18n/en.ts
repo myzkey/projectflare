@@ -22,6 +22,8 @@ export const taskDetailEn = {
   activityEmpty: "No comments or changes yet.",
   createdSummary: "created the task",
   changedSummary: "changed {{fields}}",
+  createdByAutomation: "created the task",
+  changedByAutomation: "changed {{fields}}",
   times: " ({{count}} times)",
   times_one: " ({{count}} time)",
   times_other: " ({{count}} times)",

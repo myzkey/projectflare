@@ -22,6 +22,8 @@ export default {
   activityEmpty: "暂无评论或变更。",
   createdSummary: "创建了任务",
   changedSummary: "更改了{{fields}}",
+  createdByAutomation: "创建了任务",
+  changedByAutomation: "更改了{{fields}}",
   times: "（{{count}} 次）",
   listSeparator: "、",
   showChanges: "变更明细",

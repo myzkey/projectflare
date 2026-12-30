@@ -9,6 +9,7 @@ export default {
     mentioned: "{{actor}} 님이 {{task}} 작업에서 나를 멘션했습니다",
   },
   someone: "자동화",
+  assignedByAutomation: "자동화 실행으로 {{task}} 작업이 나에게 할당되었습니다",
   aTask: "작업",
   time: {
     justNow: "방금",

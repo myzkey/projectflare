@@ -22,6 +22,8 @@ export default {
   activityEmpty: "هنوز دیدگاه یا تغییری نیست.",
   createdSummary: "وظیفه را ایجاد کرد",
   changedSummary: "{{fields}} را تغییر داد",
+  createdByAutomation: "وظیفه را ایجاد کرد",
+  changedByAutomation: "{{fields}} را تغییر داد",
   times: " ({{count}} بار)",
   times_one: " ({{count}} بار)",
   listSeparator: "، ",
