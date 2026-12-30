@@ -9,7 +9,7 @@ import { OverviewPage } from "@/pages/overview";
 import { BoardPage, CalendarPage, TasksPage } from "@/pages/tasks";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { lazyPage, usePrefetchPages } from "@/shared/lib";
-import { navigate, useRoute, type View } from "@/shared/routing";
+import { navigate, parseRoute, useRoute, type View } from "@/shared/routing";
 import { AppLayout, type HeaderAction } from "@/widgets/app-layout";
 
 // Pages opened less often load on demand, then all of them once the app is idle (see lazy-page).
@@ -95,9 +95,13 @@ export function AppRouter() {
   useEffect(() => {
     // An old link to a settings tab is moved to the settings by the effect above.
     if (isPending || projectless || !fallback || (settingsTabViews.has(route.view) && known)) return;
+    // A page may have moved on in this same commit (its effects run before these: a viewer sent from a task's form
+    // to the task), so the path is read again: `route` may already be the one it left.
+    const current = parseRoute(window.location.pathname);
+    if (current.projectId !== route.projectId) return;
     // An unknown project opens the selected one; a known one gets its canonical path (its slug, not its id).
-    if (!known) navigate({ ...route, projectId: fallback.id }, { replace: true, search: window.location.search });
-    else navigate(route, { replace: true, search: window.location.search });
+    if (!known) navigate({ ...current, projectId: fallback.id }, { replace: true, search: window.location.search });
+    else navigate(current, { replace: true, search: window.location.search });
   }, [isPending, projectless, route, known, fallback]);
 
   // The invitation page works before the user is in any organization.
