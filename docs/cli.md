@@ -26,6 +26,10 @@ cases, validation and permissions as for the Web UI. Its responses are the same 
 stays behind Access. What belongs to the CLI is local: argument parsing, help, output formats, exit codes,
 configuration and credential storage on the machine, and talking to the operating system.
 
+One exception, kept apart: `projectflare activity` (AI Activity, [ai-activity-client.md](ai-activity-client.md))
+reports Claude Code sessions with `POST /mcp` and a recording token of its own, with its own settings file. The other
+commands never use that token or `/mcp`, and nothing else depends on it.
+
 ## Requirements
 
 - Node.js **22.12 or later** (`engines.node` of `packages/cli/package.json`). Node.js 22 is the oldest release line that

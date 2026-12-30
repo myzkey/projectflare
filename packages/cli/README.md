@@ -44,6 +44,12 @@ warning. In scripts and CI set `PROJECTFLARE_URL` and `PROJECTFLARE_TOKEN` inste
 read the exit code: 0 ok, 2 usage, 3 configuration, 4 token missing, refused or not allowed, 5 server or network
 (retry), 6 request refused (not found, conflict, invalid). The token is never printed.
 
+## AI Activity
+
+`projectflare activity` shares Claude Code sessions with a project as AI Activity, with its own recording token and
+settings (off until `activity on`): `setup`, `hooks`, `on`, `status`, `preview`, `flush`, `discard`, `off`,
+`remove`. See [docs/ai-activity-client.md](../../docs/ai-activity-client.md).
+
 ## Code
 
 | Path                | Holds                                                                                                                    |

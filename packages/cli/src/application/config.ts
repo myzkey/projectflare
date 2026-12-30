@@ -37,11 +37,11 @@ export interface RepoConfig {
 
 const storageKinds: readonly StorageKind[] = ["keychain", "libsecret", "file"];
 
-function invalid(path: string, reason: string): CliError {
+export function invalid(path: string, reason: string): CliError {
   return new CliError("invalid_config", `${path}: ${reason}`);
 }
 
-function parseJson(text: string): unknown {
+export function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch {
@@ -49,19 +49,24 @@ function parseJson(text: string): unknown {
   }
 }
 
-function objectOf(path: string, value: unknown, where: string): Record<string, unknown> {
+export function objectOf(path: string, value: unknown, where: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw invalid(path, `${where} must be a JSON object.`);
   }
   return value as Record<string, unknown>;
 }
 
-function onlyKeys(path: string, value: Record<string, unknown>, allowed: readonly string[], where: string): void {
+export function onlyKeys(
+  path: string,
+  value: Record<string, unknown>,
+  allowed: readonly string[],
+  where: string,
+): void {
   const unknown = Object.keys(value).find((key) => !allowed.includes(key));
   if (unknown !== undefined) throw invalid(path, `unknown key '${unknown.slice(0, 40)}' in ${where}.`);
 }
 
-function stringOf(path: string, value: unknown, where: string): string {
+export function stringOf(path: string, value: unknown, where: string): string {
   if (typeof value !== "string") throw invalid(path, `${where} must be a string.`);
   return value;
 }

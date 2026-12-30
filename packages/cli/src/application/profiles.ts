@@ -55,7 +55,7 @@ export interface LoginResult {
   warning: string | null;
 }
 
-async function chooseStore(ports: CliPorts, insecureStorage: string | undefined, signal: AbortSignal) {
+export async function chooseStore(ports: CliPorts, insecureStorage: string | undefined, signal: AbortSignal) {
   if (insecureStorage !== undefined) {
     if (insecureStorage !== "file") {
       throw new CliError("invalid_argument", "--insecure-storage accepts only 'file'.");

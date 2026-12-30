@@ -5,7 +5,8 @@ and summaries of their work. It is kept apart from tasks, task history, notifica
 no task: a project without any task records it the same (#91).
 
 This page is the data model and its rules (#93), who may report and read (#94), and the receiving contract and the
-lists (#95). The client (#96), the page (#97) and retention (#98) build on it. What Claude Code can report is in
+lists (#95). The Claude Code client is [ai-activity-client.md](ai-activity-client.md) (#96); the page (#97) and
+retention (#98) build on it. What Claude Code can report is in
 [ai-activity-claude-code-poc.md](ai-activity-claude-code-poc.md).
 
 ## Data
