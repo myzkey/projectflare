@@ -18,16 +18,25 @@ export type Reaction = {
 
 export type ReactionChoice = { key: string; emoji: string; label: string; imageUrl?: string };
 
-/** An emoji that is an image (an organization's own), at the size of the text around it. */
-export function EmojiImage({ src, size = "md" }: { src: string; size?: "md" | "lg" }) {
+/**
+ * An emoji that is an image (an organization's own), at the size of the text around it. With `label` (`:ship-it:`)
+ * it stands for itself in text, its name read out and shown on hover; without, its label is given beside it.
+ */
+export function EmojiImage({ src, size = "md", label }: { src: string; size?: "md" | "lg"; label?: string }) {
   return (
     <img
       src={src}
-      alt=""
+      alt={label ?? ""}
+      title={label}
       loading="lazy"
       decoding="async"
       draggable={false}
-      className={cn("inline-block shrink-0 object-contain", size === "lg" ? "size-8" : "size-[1.25em]")}
+      // Not one of a text's images (MarkdownView frames those).
+      data-emoji=""
+      className={cn(
+        "inline-block shrink-0 object-contain align-text-bottom",
+        size === "lg" ? "size-8" : "size-[1.25em]",
+      )}
     />
   );
 }

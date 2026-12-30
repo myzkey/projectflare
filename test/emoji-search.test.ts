@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  loadEmojiCatalog,
-  normalizeEmojiQuery,
-  searchEmojiCatalog,
-} from "../apps/web/src/features/react-to-comment/model/emoji-search";
+import { loadEmojiCatalog, normalizeEmojiQuery, searchEmojiCatalog } from "../apps/web/src/shared/lib/emoji-search";
 
 // The picker's search over the emoji dataset: by English and Japanese names and tags, however the kana is typed.
 

@@ -12,7 +12,7 @@ const baseClass = cn(
   "[&_li>input]:me-1.5 [&_li>input]:accent-ink",
   "[&_code]:rounded [&_code]:border [&_code]:border-line [&_code]:bg-subtle [&_code]:px-[5px] [&_code]:py-px [&_code]:font-mono [&_code]:text-[0.9em]",
   "[&_pre]:scroll-fade [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-ink [&_pre]:px-4 [&_pre]:py-3.5 [&_pre]:font-mono [&_pre]:leading-[1.7] [&_pre]:text-line-soft [&_pre_code]:border-0 [&_pre_code]:bg-transparent [&_pre_code]:p-0 [&_pre_code]:text-inherit",
-  "[&_img]:max-h-[28rem] [&_img]:rounded-lg [&_img]:border [&_img]:border-line [&_video]:max-h-[28rem] [&_video]:rounded-lg",
+  "[&_img:not([data-emoji])]:max-h-[28rem] [&_img:not([data-emoji])]:rounded-lg [&_img:not([data-emoji])]:border [&_img:not([data-emoji])]:border-line [&_video]:max-h-[28rem] [&_video]:rounded-lg",
   "[&_hr]:border-line",
   // A reference to something finished (ReferenceLink's `done`).
   "[&_a[data-reference-done]]:line-through [&_a[data-reference-done]]:decoration-fg-muted",

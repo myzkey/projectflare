@@ -21,6 +21,8 @@ import { Eye, ImagePlus } from "lucide-react";
 import { useQueryState } from "nuqs";
 import { useRef, useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments, useUploadAttachments } from "@/entities/attachment";
+import { useEmojiSuggestions } from "@/entities/custom-emoji";
+import { useSession } from "@/entities/project";
 import { TaskMarkdown, useTaskSuggestions } from "@/entities/task";
 import { stripLeadingTitle, useSaveWikiPage, wikiNs } from "@/entities/wiki-page";
 import { ApiError, type WikiPage, type WikiPageBody } from "@/shared/api";
@@ -75,6 +77,7 @@ export function WikiPageForm(props: {
   const upload = useUploadAttachments(owner);
   const savePage = useSaveWikiPage(props.projectId);
   const taskSuggestions = useTaskSuggestions(props.projectId);
+  const emojiSuggestions = useEmojiSuggestions(useSession().workspace?.id ?? null);
   const draftKey = page ? `wiki:${page.id}` : `wiki:new:${props.projectId ?? ""}`;
   // The title field is the page's title: a body that opens with the same H1 is edited without it, so the title
   // is not shown twice. Saving then stores the body without that line.
@@ -195,7 +198,7 @@ export function WikiPageForm(props: {
           ariaLabel={t("markdownBody")}
           value={initialMarkdown}
           onUploadFiles={upload}
-          suggestions={[taskSuggestions]}
+          suggestions={[taskSuggestions, emojiSuggestions]}
           toolbarLabels={toolbarLabels}
           onMarkdownChange={(next) => {
             markdown.current = next;

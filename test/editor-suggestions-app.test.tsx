@@ -210,4 +210,33 @@ describe("suggestions while writing", () => {
     const link = await screen.findByRole("link", { name: "MVP-12" });
     expect(link.getAttribute("href")).toBe("/projects/mvp/tasks/MVP-12");
   });
+
+  it("offers the organization's emoji and others after : and a letter, writing a stamp's name or the emoji", async () => {
+    setOverrides({
+      ...base,
+      "/api/workspaces/ws_demo/custom-emojis": [
+        { id: "emj_1", name: "ship-it", image_url: "/api/workspaces/ws_demo/custom-emojis/emj_1/image" },
+        { id: "emj_2", name: "parrot-ship", image_url: "/api/workspaces/ws_demo/custom-emojis/emj_2/image" },
+        { id: "emj_3", name: "party", image_url: "/api/workspaces/ws_demo/custom-emojis/emj_3/image" },
+      ],
+    });
+    const { root, editor } = await openCommentBox();
+
+    // A colon alone (or after a word) offers nothing.
+    typeInEditor(editor, "Note: ");
+    await pause(20);
+    expect(screen.queryByRole("listbox", { name: "Emoji" })).toBeNull();
+
+    typeInEditor(editor, ":ship");
+    const list = await screen.findByRole("listbox", { name: "Emoji" });
+    // The organization's first, those starting with what is typed before the others; then emoji found by name.
+    await waitFor(() => expect(optionTexts(list).slice(0, 3)).toEqual([":ship-it:", ":parrot-ship:", "🚢ship"]));
+    fireEvent.keyDown(root, { key: "Enter" });
+    await waitFor(() => expect(editorText(editor)).toBe("Note: :ship-it: "));
+
+    typeInEditor(editor, ":rocke");
+    await waitFor(() => expect(optionTexts(screen.getByRole("listbox", { name: "Emoji" }))[0]).toBe("🚀rocket"));
+    fireEvent.keyDown(root, { key: "Enter" });
+    await waitFor(() => expect(editorText(editor)).toBe("Note: :ship-it: 🚀 "));
+  });
 });

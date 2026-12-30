@@ -146,4 +146,40 @@ describe("task references in Markdown", () => {
     // The project's tasks come from its list (MVP-9 is none of them); only the other project's key is looked up.
     expect(lookups()).toEqual(["WEB-7"]);
   });
+
+  it("shows the organization's emoji named in text as their images, and leaves other names as written", async () => {
+    const stamp = {
+      id: "emj_1",
+      workspace_id: "ws_demo",
+      name: "ship-it",
+      reaction: "custom:emj_1",
+      image_url: "/api/workspaces/ws_demo/custom-emojis/emj_1/image",
+      content_type: "image/png",
+      byte_size: 64,
+      created_by_user_id: "usr_1",
+      created_by_name: "Local User",
+      created_at: "2026-06-12 09:00:00",
+    };
+    setOverrides({
+      ...base,
+      "/api/workspaces/ws_demo/custom-emojis": [stamp],
+      "/api/projects/prj_1/tasks": listed.map((task) =>
+        task.id === "tsk_1" ? { ...task, description: "Ready :ship-it: for #2, not :nope: nor `:ship-it:`" } : task,
+      ),
+    });
+    window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_1");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Design React shell" });
+    const description = within(panel).getByRole("region", { name: "Description" });
+    const image = await within(description).findByRole("img", { name: ":ship-it:" });
+    expect(image.getAttribute("src")).toBe(stamp.image_url);
+    expect(image.getAttribute("title")).toBe(":ship-it:");
+    // Task references still link; a name of no emoji, and code, stay as written.
+    expect(within(description).getByRole("link", { name: "MVP-2" })).toBeTruthy();
+    expect(within(description).getAllByRole("img")).toHaveLength(1);
+    expect(description.textContent).toContain("not :nope: nor :ship-it:");
+    // Emoji names are not looked up as tasks.
+    expect(lookups()).toEqual([]);
+  });
 });

@@ -20,7 +20,9 @@ import { taskTagLimits } from "@projectflare/core/domain/task";
 import { categoryNameMaxLength } from "@projectflare/core/domain/task-category";
 import { ArrowLeft, Pencil, Plus, Save } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import { useEmojiSuggestions } from "@/entities/custom-emoji";
 import { AssigneeOptions } from "@/entities/member";
+import { useSession } from "@/entities/project";
 import {
   flattenTasks,
   priorities,
@@ -56,6 +58,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
   const statusLabel = useStatusLabel();
   const saveTask = useSaveTask(props.projectId);
   const taskSuggestions = useTaskSuggestions(props.projectId);
+  const emojiSuggestions = useEmojiSuggestions(useSession().workspace?.id ?? null);
   const source = useTaskFormSource(props, t("copySuffix"));
   const { statuses, task, templates, template } = source;
   const form = useTaskFormState(task, source.initial, source.descriptionPending);
@@ -229,7 +232,7 @@ export function TaskForm(props: { projectId: string | null; taskId: string | nul
               placeholder={taskT("field.description")}
               ariaLabel={taskT("field.description")}
               size="md"
-              suggestions={[taskSuggestions]}
+              suggestions={[taskSuggestions, emojiSuggestions]}
               onMarkdownChange={(markdown) => {
                 form.typeDescription(markdown);
                 draft.changed();
