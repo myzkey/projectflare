@@ -77,12 +77,12 @@ function exportFileName(manifest: ProjectExportManifest, project: Row | undefine
 }
 
 /**
- * A kind's rows in the order the file holds them, the API's order, except comments and wiki revisions: the API gives
- * them a task (a page) at a time, and the file keeps them in id order (by code unit, as the database orders the ids;
+ * A kind's rows in the order the file holds them, the API's order, except comments, wiki revisions and AI activities:
+ * the API gives them a task (a page, a session) at a time, and the file keeps them in id order (by code unit, as the database orders the ids;
  * not by locale).
  */
 export function inFileOrder(kind: string, rows: Row[]): Row[] {
-  if (kind !== "comments" && kind !== "wiki_revisions") return rows;
+  if (kind !== "comments" && kind !== "wiki_revisions" && kind !== "ai_activities") return rows;
   return rows.sort((a, b) => (str(a.id) < str(b.id) ? -1 : str(a.id) > str(b.id) ? 1 : 0));
 }
 

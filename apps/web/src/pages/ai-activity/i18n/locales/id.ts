@@ -54,5 +54,15 @@ export default {
   emptyFiltered: "Tidak ada sesi yang cocok.",
   forbidden: "Anda tidak dapat melihat aktivitas AI proyek ini.",
   loadFailed: "Aktivitas AI tidak dapat dimuat.",
+  deletion: "Menghapus yang sudah dibagikan",
+  deletionHelp:
+    "Menonaktifkan berbagi tidak menghapus apa pun. Sesi tanpa laporan selama 90 hari dihapus secara otomatis. Sesi yang dihapus tidak muncul kembali saat klien mengirimkannya lagi.",
+  deleteMine: "Hapus aktivitas AI saya",
+  deleteMineConfirm: "Hapus semua aktivitas AI yang Anda bagikan di proyek ini? Tindakan ini tidak dapat dibatalkan.",
+  deleteAll: "Hapus aktivitas AI semua orang",
+  deleteAllConfirm: "Hapus aktivitas AI semua orang di proyek ini? Tindakan ini tidak dapat dibatalkan.",
+  deleteSession: "Hapus",
+  deleteSessionConfirm: "Hapus sesi ini beserta aktivitasnya? Tindakan ini tidak dapat dibatalkan.",
+  deleted: "{{count}} sesi dihapus.",
   retry: "Coba lagi",
 } satisfies LocaleTranslation<typeof aiActivityJa, "id">;

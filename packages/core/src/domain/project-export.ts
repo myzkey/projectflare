@@ -20,6 +20,9 @@ export const projectExportKinds = [
   "automations",
   "task_templates",
   "saved_views",
+  // What was shared of AI Activity (#98): sessions and their summaries, never a client's ids.
+  "ai_sessions",
+  "ai_activities",
 ] as const;
 
 export type ProjectExportKind = (typeof projectExportKinds)[number];
@@ -32,15 +35,19 @@ export const pagedExportKinds: ReadonlySet<ProjectExportKind> = new Set([
   "wiki_pages",
   "wiki_revisions",
   "attachments",
+  "ai_sessions",
+  "ai_activities",
 ]);
 
 /**
- * Kinds read a parent at a time (an index gives them in that order): comments by task, wiki revisions by page. Their
+ * Kinds read a parent at a time (an index gives them in that order): comments by task, wiki revisions by page, AI
+ * activities by session. Their
  * rows name the parent in this column, and their cursor names it too.
  */
 const exportParentColumns: Partial<Record<ProjectExportKind, string>> = {
   comments: "task_id",
   wiki_revisions: "wiki_page_id",
+  ai_activities: "session_id",
 };
 
 /** Where a page of a paged kind starts: after the row with this id (and, for kinds read by parent, of this parent). */

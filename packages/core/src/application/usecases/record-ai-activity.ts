@@ -6,8 +6,10 @@ import {
   aiActivityConflict,
   aiActivityLimits,
   isSameAiActivity,
+  aiSessionDeleted,
   parseAiReport,
   requireAiActivityRoom,
+  requireAiReportWithinRetention,
   sessionAfterReport,
 } from "../../domain/ai-activity";
 import { ApplicationError } from "../../domain/errors";
@@ -96,7 +98,8 @@ export type AiPublishResult = {
 /**
  * A report as a client sends it (docs/ai-activity.md "Reporting"), for a project whose access the caller has
  * checked (`aiActivity.report`, #94): refused unless the project shares AI Activity, then checked whole, then
- * recorded. A new activity past the session's room is refused; one sent again is not. It writes no audit entry: a
+ * recorded. A report older than AI Activity is kept, or for a session someone deleted, is refused (410). A new
+ * activity past the session's room is refused; one sent again is not. It writes no audit entry: a
  * client reports every few minutes, and the reports are what the page shows.
  */
 export async function publishAiActivityReportUseCase(
@@ -104,12 +107,16 @@ export async function publishAiActivityReportUseCase(
   ports: AiActivityPublishPorts,
 ): Promise<AiPublishResult> {
   await requireAiActivitySharedUseCase(input.projectId, ports);
-  const report = parseAiReport(input.report, ports.clock.now());
+  const now = ports.clock.now();
+  const report = parseAiReport(input.report, now);
+  // Nothing the cron would remove, and nothing of a session someone deleted, comes back with a late retry (#98).
+  requireAiReportWithinRetention(report, now);
   const key: AiSessionKey = {
     projectId: input.projectId,
     actorUserId: input.actorUserId,
     clientSessionId: report.session.clientSessionId,
   };
+  if (await ports.aiActivity.isDeleted(key)) aiSessionDeleted();
   if (report.activity) {
     const stored = await ports.aiActivity.countActivities(key);
     if (stored >= aiActivityLimits.activitiesPerSession) {

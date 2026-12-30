@@ -57,5 +57,17 @@ export default {
   emptyFiltered: "Keine passenden Sitzungen.",
   forbidden: "Sie können die KI-Aktivität dieses Projekts nicht sehen.",
   loadFailed: "KI-Aktivität konnte nicht geladen werden.",
+  deletion: "Geteilte Daten löschen",
+  deletionHelp:
+    "Das Deaktivieren des Teilens löscht nichts. Sitzungen ohne Meldung seit 90 Tagen werden automatisch gelöscht. Eine gelöschte Sitzung kommt nicht zurück, wenn ein Client sie erneut sendet.",
+  deleteMine: "Meine KI-Aktivität löschen",
+  deleteMineConfirm:
+    "Die gesamte KI-Aktivität löschen, die Sie in diesem Projekt geteilt haben? Dies kann nicht rückgängig gemacht werden.",
+  deleteAll: "KI-Aktivität aller löschen",
+  deleteAllConfirm: "Die KI-Aktivität aller in diesem Projekt löschen? Dies kann nicht rückgängig gemacht werden.",
+  deleteSession: "Löschen",
+  deleteSessionConfirm: "Diese Sitzung und ihre Aktivitäten löschen? Dies kann nicht rückgängig gemacht werden.",
+  deleted: "{{count}} Sitzungen gelöscht.",
+  deleted_one: "{{count}} Sitzung gelöscht.",
   retry: "Erneut versuchen",
 } satisfies LocaleTranslation<typeof aiActivityJa, "de">;

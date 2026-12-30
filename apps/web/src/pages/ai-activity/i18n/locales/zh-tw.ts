@@ -52,5 +52,15 @@ export default {
   emptyFiltered: "沒有符合條件的工作階段。",
   forbidden: "你無權檢視本專案的 AI 活動。",
   loadFailed: "無法載入 AI 活動。",
+  deletion: "刪除已分享的內容",
+  deletionHelp:
+    "關閉分享不會刪除任何內容。90 天沒有回報的工作階段會自動刪除。已刪除的工作階段即使用戶端再次傳送也不會恢復。",
+  deleteMine: "刪除我的 AI 活動",
+  deleteMineConfirm: "要刪除你在本專案中分享的所有 AI 活動嗎？此操作無法復原。",
+  deleteAll: "刪除所有人的 AI 活動",
+  deleteAllConfirm: "要刪除本專案中所有人的 AI 活動嗎？此操作無法復原。",
+  deleteSession: "刪除",
+  deleteSessionConfirm: "要刪除此工作階段及其活動紀錄嗎？此操作無法復原。",
+  deleted: "已刪除 {{count}} 個工作階段。",
   retry: "重試",
 } satisfies LocaleTranslation<typeof aiActivityJa, "zh-TW">;

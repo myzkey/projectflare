@@ -52,5 +52,15 @@ export default {
   emptyFiltered: "조건에 맞는 세션이 없습니다.",
   forbidden: "이 프로젝트의 AI 작업을 볼 권한이 없습니다.",
   loadFailed: "AI 작업을 불러오지 못했습니다.",
+  deletion: "공유한 내용 삭제",
+  deletionHelp:
+    "공유를 꺼도 삭제되는 것은 없습니다. 90일 동안 보고가 없는 세션은 자동으로 삭제됩니다. 삭제된 세션은 클라이언트가 다시 보내도 복원되지 않습니다.",
+  deleteMine: "내 AI 작업 삭제",
+  deleteMineConfirm: "이 프로젝트에 공유한 내 AI 작업을 모두 삭제할까요? 되돌릴 수 없습니다.",
+  deleteAll: "모든 사람의 AI 작업 삭제",
+  deleteAllConfirm: "이 프로젝트에 있는 모든 사람의 AI 작업을 삭제할까요? 되돌릴 수 없습니다.",
+  deleteSession: "삭제",
+  deleteSessionConfirm: "이 세션과 활동을 삭제할까요? 되돌릴 수 없습니다.",
+  deleted: "세션 {{count}}개를 삭제했습니다.",
   retry: "다시 시도",
 } satisfies LocaleTranslation<typeof aiActivityJa, "ko">;

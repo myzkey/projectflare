@@ -215,6 +215,95 @@ describe("React app: AI activity", () => {
     expect(await screen.findByText("You cannot see this project's AI activity.", {}, { timeout: 10_000 })).toBeTruthy();
   });
 
+  it("deletes one's own session, and everyone's only from an admin, after asking", async () => {
+    setOverrides({
+      ...people,
+      [settingsPath]: { project_id: "prj_1", enabled: true, updated_by_user_id: null, updated_at: null },
+      [sessionsPath]: {
+        items: [
+          session({ id: "ais_mine", title: "My work", actor_user_id: "usr_1" }),
+          session({ id: "ais_theirs", title: "Their work", actor_user_id: "usr_2" }),
+        ],
+        has_more: false,
+        next_cursor: null,
+      },
+      [`DELETE ${sessionsPath}/ais_mine`]: () => ({ deleted: 1 }),
+      [`DELETE ${sessionsPath}`]: () => ({ deleted: 2 }),
+    });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    openPage();
+
+    const mine = (await screen.findByText("My work")).closest("article") as HTMLElement;
+    fireEvent.click(within(mine).getByRole("button", { name: "Delete" }));
+    expect(confirm).toHaveBeenCalledWith("Delete this session and its activities? This cannot be undone.");
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.some(
+            ([url, init]) => String(url).endsWith(`${sessionsPath}/ais_mine`) && init?.method === "DELETE",
+          ),
+      ).toBe(true),
+    );
+    // The project admin may delete anyone's, and everyone's at once.
+    const theirs = screen.getByText("Their work").closest("article") as HTMLElement;
+    expect(within(theirs).getByRole("button", { name: "Delete" })).toBeTruthy();
+    fireEvent.click(screen.getByText("Deleting what was shared"));
+    confirm.mockReturnValueOnce(false);
+    fireEvent.click(screen.getByRole("button", { name: "Delete everyone's AI activity" }));
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([url, init]) => String(url).endsWith(sessionsPath) && init?.method === "DELETE"),
+    ).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Delete everyone's AI activity" }));
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(fetch)
+          .mock.calls.some(([url, init]) => String(url).endsWith(sessionsPath) && init?.method === "DELETE"),
+      ).toBe(true),
+    );
+    confirm.mockRestore();
+  });
+
+  it("offers a viewer only their own sessions to delete", async () => {
+    setOverrides({
+      ...people,
+      "/api/workspaces/ws_demo/projects": [
+        {
+          id: "prj_1",
+          workspace_id: "ws_demo",
+          my_role: "viewer",
+          name: "Cloudflare Native MVP",
+          slug: "mvp",
+          description: "",
+          status: "active",
+          starts_on: null,
+          due_on: null,
+          github_repository_url: null,
+        },
+      ],
+      [settingsPath]: { project_id: "prj_1", enabled: true, updated_by_user_id: null, updated_at: null },
+      [sessionsPath]: {
+        items: [
+          session({ id: "ais_mine", title: "My work", actor_user_id: "usr_1" }),
+          session({ id: "ais_theirs", title: "Their work", actor_user_id: "usr_2" }),
+        ],
+        has_more: false,
+        next_cursor: null,
+      },
+    });
+    openPage();
+
+    const mine = (await screen.findByText("My work")).closest("article") as HTMLElement;
+    expect(within(mine).getByRole("button", { name: "Delete" })).toBeTruthy();
+    const theirs = screen.getByText("Their work").closest("article") as HTMLElement;
+    expect(within(theirs).queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Delete my AI activity" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Delete everyone's AI activity" })).toBeNull();
+  });
+
   it("counts a session silent past 15 minutes as unknown, whatever it last reported", () => {
     const now = Date.now();
     const at = (ms: number) => new Date(now - ms).toISOString();

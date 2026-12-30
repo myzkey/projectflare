@@ -54,5 +54,16 @@ export const aiActivityEn = {
   emptyFiltered: "No sessions match.",
   forbidden: "You cannot see this project's AI activity.",
   loadFailed: "AI activity could not be loaded.",
+  deletion: "Deleting what was shared",
+  deletionHelp:
+    "Turning sharing off deletes nothing. Sessions with no report for 90 days are deleted on their own. A deleted session does not come back when a client sends it again.",
+  deleteMine: "Delete my AI activity",
+  deleteMineConfirm: "Delete all the AI activity you shared in this project? This cannot be undone.",
+  deleteAll: "Delete everyone's AI activity",
+  deleteAllConfirm: "Delete everyone's AI activity in this project? This cannot be undone.",
+  deleteSession: "Delete",
+  deleteSessionConfirm: "Delete this session and its activities? This cannot be undone.",
+  deleted: "Deleted {{count}} sessions.",
+  deleted_one: "Deleted {{count}} session.",
   retry: "Retry",
 } satisfies TranslationOf<typeof aiActivityJa>;

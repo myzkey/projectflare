@@ -6,7 +6,7 @@ no task: a project without any task records it the same (#91).
 
 This page is the data model and its rules (#93), who may report and read (#94), and the receiving contract and the
 lists (#95). The Claude Code client is [ai-activity-client.md](ai-activity-client.md) (#96), and the page is
-[below](#page) (#97); retention (#98) builds on them. What Claude Code can report is in
+[below](#page) (#97), and retention, deletion and export are [their own section](#retention-and-deletion) (#98). What Claude Code can report is in
 [ai-activity-claude-code-poc.md](ai-activity-claude-code-poc.md).
 
 ## Data
@@ -32,9 +32,11 @@ lists (#95). The Claude Code client is [ai-activity-client.md](ai-activity-clien
 | A project's viewers and up            | Read whether it shares AI Activity (`GET /api/projects/:id/ai-activity/settings`), and what was shared (**Reading** below). |
 | A project's admins                    | Turn sharing on or off (`PUT …/ai-activity/settings` `{ "enabled": true }`), audited as `ai_activity.sharing.update`.       |
 | A recording token, its user an editor | Report to a project the token names, while the project shares (`aiActivity.report`).                                        |
+| A project's members                   | Delete their own sessions there (**Retention and deletion** below).                                                         |
+| A project's admins, again             | Delete anyone's sessions there, and export what was shared with the project.                                                |
 
 - **Sharing is off** until a project's admin turns it on: a project without a setting does not share. Off refuses
-  new reports (`403 ai_activity_not_shared`) and keeps what was shared; deleting it is another operation (#98).
+  new reports (`403 ai_activity_not_shared`) and keeps what was shared; deleting it is another operation (below).
 - **A recording token** is an API token with purpose `ai_activity` (`POST /api/workspaces/:id/api-tokens` with
   `"purpose": "ai_activity", "projectIds": [...]`). It is created, hashed, expired, revoked and tied to its user's
   membership like any token. It must name its projects, each one its user edits, and is always `write`.
@@ -190,3 +192,36 @@ A project's **AI activity** page (`/projects/:slug/ai-activity`, in its navigati
 
 Tests: `test/frontend-app-ai-activity.test.tsx` (states, activities, filters, paging, sharing, refusals) and
 `test/frontend-app-settings.test.tsx` (the recording token).
+
+## Retention and deletion
+
+Stopping and deleting are apart: turning sharing off refuses new reports and deletes nothing.
+
+| Route                                                | Who                                   | Deletes                                | Audited as                        |
+| ---------------------------------------------------- | ------------------------------------- | -------------------------------------- | --------------------------------- |
+| `DELETE /api/projects/:id/ai-activity/sessions/:sid` | its reporter, or the project's admins | one session                            | `ai_activity.session.delete`      |
+| `DELETE /api/projects/:id/ai-activity/mine`          | a project member                      | all of the caller's own sessions there | `ai_activity.sessions.delete_own` |
+| `DELETE /api/projects/:id/ai-activity/sessions`      | the project's admins                  | every session there                    | `ai_activity.sessions.delete_all` |
+
+- Each answers `{ deleted }`, the number of sessions; their activities go with them. Another person's session is
+  `403 ai_session_not_yours` unless the caller administers the project; another project's is
+  `404 ai_session_not_found`. The audit entry names the session or the project, never what was reported.
+- No token deletes (`aiActivity.delete` and `aiActivity.deleteAll` need the signed-in app): a recording token only
+  reports, and a read-only token changes nothing.
+- **A deleted session stays deleted.** Its key (project, person, client id) is kept in `ai_session_deletions`, with
+  nothing of its content, and a report for it is refused with `410 ai_session_deleted`, which a client drops
+  ([ai-activity-client.md](ai-activity-client.md) "Failures"). Its queue's retries and a newer heartbeat alike.
+- **Retention: 90 days** (`aiActivityRetention` in core's domain/ai-activity.ts). A session with no report for 90
+  days goes with its activities on the hourly cron, at most 200 a run, oldest first (`ai_sessions_seen_idx`); kept
+  keys older than 90 days go the same way. No exact time of deletion is promised.
+- **Nothing older is accepted:** a report whose session started, or whose activity ended, more than 90 days ago is
+  refused with `410 ai_activity_report_expired`, so a late retry cannot bring back what the cron removed. A kept key
+  is not needed past then for the same reason.
+- **With the project:** a project's sessions, activities, sharing and kept keys go with it (foreign keys), as when
+  the sample project is removed; a person's go with their account. Backups include `ai_session_deletions`.
+- **Export:** a project's export (its admins, `project.export`) holds `ai_sessions` and `ai_activities` as the page
+  shows them: no client ids, no report counter, no tokens, nothing that was not shared.
+
+Tests: `test/ai-activity-retention.test.ts` (deletion and who may, retries after a deletion, expiry, the cron's
+batches, export, the project's removal, and many long sessions with retries and stops, on D1 and PostgreSQL), and
+`test/frontend-app-ai-activity.test.tsx` (the delete buttons).

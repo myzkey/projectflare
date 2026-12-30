@@ -31,10 +31,11 @@ import {
   useAiActivities,
   useAiActivitySettings,
   useAiSessions,
+  useDeleteAiActivity,
   useUpdateAiActivitySettings,
 } from "@/entities/ai-activity";
 import { useProjectMembers } from "@/entities/member";
-import { usePermissions } from "@/entities/project";
+import { usePermissions, useSession } from "@/entities/project";
 import { type AiActivity, type AiSession, type AiSessionQuery, ApiError } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatShortDate, formatTime, groupByDay, notify } from "@/shared/lib";
@@ -152,8 +153,48 @@ function SharingPanel({ projectId, enabled }: { projectId: string; enabled: bool
             {t("setupPrivacy")}
           </Text>
         </Disclosure>
+        <Disclosure summary={t("deletion")}>
+          <Text size="sm" tone="subtle">
+            {t("deletionHelp")}
+          </Text>
+          <Inline gap="sm" wrap={true}>
+            <DeleteButton projectId={projectId} target="mine" />
+            {canManage && <DeleteButton projectId={projectId} target="all" />}
+          </Inline>
+        </Disclosure>
       </Stack>
     </Panel>
+  );
+}
+
+/**
+ * Deletes AI Activity after asking: one session, one's own, or everyone's. Turning sharing off deletes nothing: this
+ * is the one way to remove what was shared before the 90 days are up.
+ */
+function DeleteButton({ projectId, target }: { projectId: string; target: { sessionId: string } | "mine" | "all" }) {
+  const { t } = useAppTranslation(aiActivityNs);
+  const remove = useDeleteAiActivity(projectId);
+  const [label, confirm] =
+    target === "mine"
+      ? [t("deleteMine"), t("deleteMineConfirm")]
+      : target === "all"
+        ? [t("deleteAll"), t("deleteAllConfirm")]
+        : [t("deleteSession"), t("deleteSessionConfirm")];
+  return (
+    <Button
+      size="sm"
+      variant={target === "all" ? "danger" : "secondary"}
+      disabled={remove.isPending}
+      onClick={() => {
+        if (!window.confirm(confirm)) return;
+        remove.mutate(target, {
+          onSuccess: (result) => notify.success(t("deleted", { count: result.deleted })),
+          onError: (error) => notify.error(error),
+        });
+      }}
+    >
+      {label}
+    </Button>
   );
 }
 
@@ -161,6 +202,8 @@ function Sessions({ projectId, sharing }: { projectId: string; sharing: boolean 
   const { t, locale } = useAppTranslation(aiActivityNs);
   const { t: commonT } = useAppTranslation(commonNs);
   const { members } = useProjectMembers(projectId);
+  const { me } = useSession();
+  const { canManage } = usePermissions(projectId);
   const [period, setPeriod] = useQueryState("period", parseAsStringLiteral(periods).withDefault("all"));
   const [member, setMember] = useQueryState("member");
   const [tool, setTool] = useQueryState("tool");
@@ -267,6 +310,7 @@ function Sessions({ projectId, sharing }: { projectId: string; sharing: boolean 
                     session={session}
                     actor={name(session.actor_user_id)}
                     now={updatedAt}
+                    deletable={canManage || session.actor_user_id === me?.id}
                   />
                 ))}
               </FeedGroup>
@@ -287,7 +331,14 @@ const stateLabelKey = {
 } as const;
 
 /** `now` is when the list was read: the states are judged at that time, and move on with each read. */
-function SessionItem(props: { projectId: string; session: AiSession; actor: string; now: number }) {
+function SessionItem(props: {
+  projectId: string;
+  session: AiSession;
+  actor: string;
+  now: number;
+  /** One's own session, or any for the project's admins. */
+  deletable: boolean;
+}) {
   const { t, locale } = useAppTranslation(aiActivityNs);
   const { session } = props;
   const [open, setOpen] = useState(false);
@@ -317,11 +368,12 @@ function SessionItem(props: { projectId: string; session: AiSession; actor: stri
               {t("unknownHelp")}
             </Text>
           )}
-          <div>
+          <Inline gap="sm" wrap={true}>
             <TextButton onClick={() => setOpen((value) => !value)}>
               {open ? t("hideActivities") : t("showActivities")}
             </TextButton>
-          </div>
+            {props.deletable && <DeleteButton projectId={props.projectId} target={{ sessionId: session.id }} />}
+          </Inline>
           {open && <SessionActivities projectId={props.projectId} sessionId={session.id} />}
         </>
       }

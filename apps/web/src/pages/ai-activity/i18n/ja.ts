@@ -50,5 +50,15 @@ export const aiActivityJa = {
   emptyFiltered: "条件に合うセッションはありません。",
   forbidden: "このプロジェクトの AI 作業を見る権限がありません。",
   loadFailed: "AI 作業を読み込めませんでした。",
+  deletion: "共有したものの削除",
+  deletionHelp:
+    "共有をオフにしても削除はされません。報告が 90 日ないセッションは自動で削除されます。削除したセッションは、クライアントが再送しても戻りません。",
+  deleteMine: "自分の AI 作業を削除",
+  deleteMineConfirm: "このプロジェクトで共有した自分の AI 作業をすべて削除しますか？元に戻せません。",
+  deleteAll: "全員の AI 作業を削除",
+  deleteAllConfirm: "このプロジェクトの全員の AI 作業を削除しますか？元に戻せません。",
+  deleteSession: "削除",
+  deleteSessionConfirm: "このセッションと活動を削除しますか？元に戻せません。",
+  deleted: "{{count}} 件のセッションを削除しました。",
   retry: "再試行",
 } as const;

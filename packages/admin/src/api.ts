@@ -577,6 +577,13 @@ export const api = {
     if (cursor) params.set("cursor", cursor);
     return requestJson<CursorPage<AiSession>>(`/api/projects/${projectId}/ai-activity/sessions?${params}`);
   },
+  /** Deleting AI Activity: one session (one's own, or any for the project's admins), one's own, or everyone's. */
+  deleteAiSession: (projectId: string, sessionId: string) =>
+    deleteJson<{ deleted: number }>(`/api/projects/${projectId}/ai-activity/sessions/${encodeURIComponent(sessionId)}`),
+  deleteMyAiActivity: (projectId: string) =>
+    deleteJson<{ deleted: number }>(`/api/projects/${projectId}/ai-activity/mine`),
+  deleteAllAiActivity: (projectId: string) =>
+    deleteJson<{ deleted: number }>(`/api/projects/${projectId}/ai-activity/sessions`),
   aiActivities: (projectId: string, sessionId: string, cursor: string | null, limit = 20) => {
     const params = new URLSearchParams({ limit: String(limit) });
     if (cursor) params.set("cursor", cursor);

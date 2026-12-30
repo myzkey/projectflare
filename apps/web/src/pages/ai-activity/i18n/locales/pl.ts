@@ -54,5 +54,19 @@ export default {
   emptyFiltered: "Brak pasujących sesji.",
   forbidden: "Nie możesz przeglądać aktywności AI w tym projekcie.",
   loadFailed: "Nie udało się wczytać aktywności AI.",
+  deletion: "Usuwanie udostępnionych danych",
+  deletionHelp:
+    "Wyłączenie udostępniania niczego nie usuwa. Sesje bez raportu od 90 dni są usuwane automatycznie. Usunięta sesja nie wraca, gdy klient wyśle ją ponownie.",
+  deleteMine: "Usuń moją aktywność AI",
+  deleteMineConfirm:
+    "Usunąć całą aktywność AI udostępnioną przez Ciebie w tym projekcie? Tej operacji nie można cofnąć.",
+  deleteAll: "Usuń aktywność AI wszystkich",
+  deleteAllConfirm: "Usunąć aktywność AI wszystkich osób w tym projekcie? Tej operacji nie można cofnąć.",
+  deleteSession: "Usuń",
+  deleteSessionConfirm: "Usunąć tę sesję i jej działania? Tej operacji nie można cofnąć.",
+  deleted: "Usunięte sesje: {{count}}",
+  deleted_one: "Usunięte sesje: {{count}}",
+  deleted_few: "Usunięte sesje: {{count}}",
+  deleted_many: "Usunięte sesje: {{count}}",
   retry: "Spróbuj ponownie",
 } satisfies LocaleTranslation<typeof aiActivityJa, "pl">;
