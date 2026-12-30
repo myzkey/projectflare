@@ -31,6 +31,7 @@ export const cliRoutes = [
   "GET /api/tasks/:taskId/comments",
   "POST /api/tasks/:taskId/comments",
   "GET /api/projects/:projectId/wiki",
+  "GET /api/projects/:projectId/wiki/search",
   "GET /api/wiki/:pageId",
 ] as const satisfies readonly ApiRoute[];
 

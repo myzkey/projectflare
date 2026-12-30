@@ -42,13 +42,14 @@ A token acts as the person who created it and never has more than that person's 
 | `GET /tasks/:taskId/comments`             | `GET /api/tasks/:taskId/comments`             | read  |
 | `POST /tasks/:taskId/comments`            | `POST /api/tasks/:taskId/comments`            | write |
 | `GET /projects/:projectId/wiki`           | `GET /api/projects/:projectId/wiki`           | read  |
+| `GET /projects/:projectId/wiki/search`    | `GET /api/projects/:projectId/wiki/search`    | read  |
 | `GET /wiki/:pageId`                       | `GET /api/wiki/:pageId`                       | read  |
 
 Everything else under `/api/cli/` is `404 not_found`, whatever the token: members, invitations, tokens, settings, integrations, webhooks, exports and backups, the system, and deleting are only in the app. The list is `cliRoutes` in `packages/cloudflare/src/presentation/http/cli-routes.ts`; each route keeps the access rule of its `/api` route (core's access policy).
 
 `GET /me` is the token's user, the token's organization with its name and the user's role (`workspaces: [{ id, name, role }]`), and `token: { id, workspaceId, accessLevel, projectIds }` (`projectIds` null: every project the user can open). It never holds the token or its hash.
 
-There is no wiki search route in REST; search the wiki with the MCP tool `projectflare.wiki.list`.
+`GET /projects/:projectId/wiki/search?query=&limit=&cursor=` searches the wiki as the MCP tool `projectflare.wiki.list` does: `{ items, hasMore, nextCursor }`, at most `limit` pages (50 by default, at most 200), each with the first 200 characters of its body as `excerpt` instead of the body; `nextCursor` goes back as `cursor`. Without `query` it lists every page. Until this version, REST had no wiki search.
 
 ## Requests and Answers
 
