@@ -142,12 +142,26 @@ export function tasksCsv(data: Record<string, Row[]>): string {
       categories.get(str(task.category_id))?.name,
       tags(task),
       task.parent_task_id ? keyOf(tasks.get(str(task.parent_task_id))) || task.parent_task_id : "",
-      task.created_at,
-      task.updated_at,
-      task.completed_at,
+      csvTime(task.created_at),
+      csvTime(task.updated_at),
+      csvTime(task.completed_at),
     ].map(csvCell),
   );
   return `\uFEFF${[header, ...lines].map((cells) => cells.join(",")).join("\r\n")}\r\n`;
+}
+
+/**
+ * A time as ISO 8601 in UTC ("2026-12-31T08:14:58Z"). The database writes "2026-12-31 08:14:58" (UTC, no zone) and
+ * the app "2026-12-31T08:14:58.183Z": one column held both, and a spreadsheet read the first as local time. A value
+ * that is not a time stays as it is.
+ */
+export function csvTime(value: unknown) {
+  const raw = str(value);
+  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})(\.\d+)?(Z|[+-]\d{2}(?::?\d{2})?)?$/.exec(raw);
+  if (!match) return raw;
+  const zone = !match[4] || match[4] === "Z" ? "Z" : match[4].length === 3 ? `${match[4]}:00` : match[4];
+  const time = new Date(`${match[1]}T${match[2]}${zone}`);
+  return Number.isNaN(time.getTime()) ? raw : time.toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 /**
@@ -161,28 +175,53 @@ export function csvCell(value: unknown) {
   return /[",\r\n]/.test(cell) ? `"${cell.replaceAll('"', '""')}"` : cell;
 }
 
-/** Each page as wiki/<its parents' titles>/<its title>.md; a page with pages under it also names their folder. */
+/**
+ * Each page as wiki/<its parents' names>/<its name>.md; a page with pages under it also names their folder. Pages of
+ * the same name under one parent (case aside, as Windows and macOS read names) keep apart by id: the first made keeps
+ * the name, the others add their id. So a page's file and its pages' folder always name the same page, whatever
+ * order the rows came in.
+ */
 export function wikiFiles(pages: Row[]): File[] {
   const byId = new Map(pages.map((page) => [str(page.id), page]));
+  const baseName = (page: Row) =>
+    safeName(str(page.title)) || safeName(str(page.slug)) || safeName(str(page.id)) || "page";
+  const siblings = new Map<string, Row[]>();
+  for (const page of pages) {
+    const parent = byId.has(str(page.parent_page_id)) ? str(page.parent_page_id) : "";
+    const key = `${parent}/${baseName(page).toLowerCase()}`;
+    siblings.set(key, [...(siblings.get(key) ?? []), page]);
+  }
+  const ownName = new Map<string, string>();
+  for (const group of siblings.values()) {
+    const byAge = [...group].sort(
+      (a, b) => compare(str(a.created_at), str(b.created_at)) || compare(str(a.id), str(b.id)),
+    );
+    byAge.forEach((page, index) => {
+      const name = baseName(page);
+      ownName.set(str(page.id), index === 0 ? name : `${name}-${safeName(str(page.id))}`);
+    });
+  }
   const used = new Set<string>();
   const path = (page: Row): string[] => {
     const names: string[] = [];
     const seen = new Set<string>();
     for (let current: Row | undefined = page; current && !seen.has(str(current.id));) {
       seen.add(str(current.id));
-      names.unshift(safeName(str(current.title)) || safeName(str(current.slug)) || safeName(str(current.id)) || "page");
+      names.unshift(ownName.get(str(current.id)) ?? baseName(current));
       current = current.parent_page_id ? byId.get(str(current.parent_page_id)) : undefined;
     }
     return names;
   };
   return pages.map((page) => {
     let name = `wiki/${path(page).join("/")}.md`;
-    // Two pages of the same title in one place keep apart by id.
-    if (used.has(name)) name = name.replace(/\.md$/, `-${safeName(str(page.id))}.md`);
-    used.add(name);
+    // A page in a loop of parents can still meet another's name: it keeps apart by id.
+    if (used.has(name.toLowerCase())) name = name.replace(/\.md$/, `-${safeName(str(page.id))}.md`);
+    used.add(name.toLowerCase());
     return { name, data: text(str(page.body_markdown)) };
   });
 }
+
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** A file or folder name: no slashes, control characters or characters Windows refuses, at most 80 characters. */
 function safeName(value: string) {
