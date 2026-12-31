@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "../lib/cn";
 
 export type SheetProps = {
@@ -61,7 +62,9 @@ export function Sheet({ open, onClose, title, closeLabel, variant = "bottom", fo
 
   if (!open) return null;
 
-  return (
+  // On the body: drawn where it is used, a toolbar's or card's own stacking (`isolate`) would keep it under what
+  // follows on the page, the rows after a toolbar and the bottom tabs.
+  return createPortal(
     <div className="fixed inset-0 z-50">
       <button
         type="button"
@@ -112,6 +115,7 @@ export function Sheet({ open, onClose, title, closeLabel, variant = "bottom", fo
           <div className="pb-[env(safe-area-inset-bottom)]" />
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

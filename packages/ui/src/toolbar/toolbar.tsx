@@ -28,15 +28,16 @@ export function Toolbar({ children, end, compact }: { children: ReactNode; end?:
 }
 
 /**
- * A button of a phone toolbar: an icon, optionally a short text after it (cut short if it does not fit), and a
- * count badge (e.g. how many filters are on). At least 44px square.
+ * A button of a phone toolbar: an icon, optionally a short text after it, and a count badge (e.g. how many filters
+ * are on). At least 44px square. A text that may go (`shrink`) wraps onto a second line, out of sight, when the
+ * button is too narrow for it: a word cut down to its first letter tells nothing, the icon alone does.
  */
 export function ToolbarButton(props: {
   /** The accessible name and tooltip. */
   label: string;
   icon: ReactNode;
   text?: string;
-  /** Lets the text be cut short first when the buttons do not fit (e.g. the current sort order). */
+  /** Lets the text go first when the buttons do not fit (e.g. the current sort order): it is shown whole or not at all. */
   shrink?: boolean;
   count?: number;
   onClick(): void;
@@ -48,18 +49,24 @@ export function ToolbarButton(props: {
       title={props.label}
       aria-haspopup="dialog"
       className={cn(
-        "inline-flex min-h-tap min-w-tap cursor-pointer items-center justify-center gap-1.5 rounded-md text-base font-medium whitespace-nowrap text-fg-muted transition hover:bg-todo-bg hover:text-fg [&_svg]:size-[18px] [&_svg]:shrink-0",
-        (props.text || props.count) && "min-w-0 px-2.5",
-        props.shrink ? "shrink" : "shrink-0",
+        "inline-flex min-h-tap min-w-tap cursor-pointer items-center justify-center gap-x-1.5 rounded-md text-base font-medium whitespace-nowrap text-fg-muted transition hover:bg-todo-bg hover:text-fg [&_svg]:size-[18px] [&_svg]:shrink-0",
+        (props.text || props.count) && (props.shrink ? "px-2.5" : "min-w-0 px-2.5"),
+        props.shrink ? "h-tap shrink flex-wrap overflow-hidden" : "shrink-0",
       )}
       onClick={props.onClick}
     >
-      {props.icon}
-      {props.text && (
-        <span aria-hidden className="min-w-0 truncate">
-          {props.text}
-        </span>
-      )}
+      {props.shrink ? <span className="inline-flex h-tap items-center">{props.icon}</span> : props.icon}
+      {props.text &&
+        (props.shrink ? (
+          // A line of the button's full height: when it wraps, it is wholly below the button, which clips it.
+          <span aria-hidden className="inline-flex h-tap items-center">
+            {props.text}
+          </span>
+        ) : (
+          <span aria-hidden className="min-w-0 truncate">
+            {props.text}
+          </span>
+        ))}
       {props.count ? (
         <span
           aria-hidden
