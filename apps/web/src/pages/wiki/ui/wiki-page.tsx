@@ -82,8 +82,10 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
   // The title is shown once, as the page's heading; a body that opens with the same H1 does not repeat it.
   const body = detail ? stripLeadingTitle(detail.body_markdown ?? "", detail.title) : "";
 
-  const open = (id: string) => {
-    void setSelectedId(id);
+  // A page or a form opened is a step that Back undoes (as a task's page and its form are); what saving or cancelling
+  // shows replaces the form, so Back does not open it again.
+  const open = (id: string, history: "push" | "replace" = "push") => {
+    void setSelectedId(id, { history });
     void setMode(null);
     void setNewParent(null);
   };
@@ -138,7 +140,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
             icon={<Plus />}
             onClick={() => {
               void setNewParent(null);
-              void setMode("new");
+              void setMode("new", { history: "push" });
             }}
           />
         )
@@ -169,7 +171,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
               label: (title) => t("addPageUnder", { title }),
               onAdd: (id) => {
                 void setNewParent(id);
-                void setMode("new");
+                void setMode("new", { history: "push" });
                 expand(id);
               },
             }
@@ -212,7 +214,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
               .map((row) => ({ id: row.page.id, title: row.page.title, depth: row.depth }));
           })()}
           initialParentId={mode === "new" ? newParent : null}
-          onSaved={(saved) => open(saved.id)}
+          onSaved={(saved) => open(saved.id, "replace")}
           onCancel={
             pages.length > 0
               ? () => {
@@ -300,7 +302,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
               {`${t("history")} ${revisions.length}`}
             </Button>
             {canEdit && (
-              <Button variant="secondary" size="sm" onClick={() => void setMode("edit")}>
+              <Button variant="secondary" size="sm" onClick={() => void setMode("edit", { history: "push" })}>
                 {commonT("edit")}
               </Button>
             )}
