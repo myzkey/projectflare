@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { csvCell, tasksCsv, wikiFiles } from "../apps/web/src/features/export-project/model/build-project-export";
+import {
+  csvCell,
+  csvTime,
+  tasksCsv,
+  wikiFiles,
+} from "../apps/web/src/features/export-project/model/build-project-export";
 import { crc32, createZip, safeEntryName, withSafeEntryNames } from "../apps/web/src/shared/lib/zip";
 
 const text = (value: string) => new TextEncoder().encode(value);
@@ -65,6 +70,36 @@ describe("project export files", () => {
     expect(lines[2]).toContain(",MOB-1,");
   });
 
+  it("writes every time of tasks.csv as ISO 8601 in UTC, however the database or the app wrote it", () => {
+    expect(
+      [
+        "2026-12-31 08:14:58",
+        "2026-12-31T08:14:58.183Z",
+        "2026-12-31 17:14:58+09",
+        "2026-12-31T17:14:58.5+09:00",
+        "2026-12-31 08:14:58+0000",
+      ].map(csvTime),
+    ).toEqual(Array(5).fill("2026-12-31T08:14:58Z"));
+    expect(["", null, undefined, "2026-12-31", "soon"].map(csvTime)).toEqual(["", "", "", "2026-12-31", "soon"]);
+    const csv = tasksCsv({
+      project: [{ id: "prj_a", key: "MOB" }],
+      statuses: [{ id: "done", name: "Done" }],
+      tasks: [
+        {
+          id: "tsk_1",
+          number: 1,
+          title: "Shipped",
+          status: "done",
+          tags_json: "[]",
+          created_at: "2026-12-31 08:14:58",
+          updated_at: "2026-12-31 08:20:00",
+          completed_at: "2026-12-31T08:20:00.183Z",
+        },
+      ],
+    });
+    expect(csv.trim().split("\r\n")[1]).toMatch(/,2026-12-31T08:14:58Z,2026-12-31T08:20:00Z,2026-12-31T08:20:00Z$/);
+  });
+
   it("puts a ' before cells a spreadsheet would read as formulas", () => {
     expect(["=1+1", "+1", "-1", "@SUM(A1)", "\tx", "\rx"].map(csvCell)).toEqual([
       "'=1+1",
@@ -111,6 +146,42 @@ describe("project export files", () => {
       { id: "w3", title: "設計", slug: "design-2", body_markdown: "again" },
     ]);
     expect(files.map((file) => file.name)).toEqual(["wiki/設計.md", "wiki/設計/画面_URL.md", "wiki/設計-w3.md"]);
+  });
+
+  it("names a page's file and its pages' folder after the same page, whatever order the rows come in", () => {
+    const older = {
+      id: "w9",
+      title: "Handbook",
+      slug: "handbook",
+      body_markdown: "top",
+      created_at: "2026-01-01 00:00:00",
+    };
+    const child = { id: "w5", title: "Setup", slug: "setup", parent_page_id: "w9", body_markdown: "child" };
+    const newer = {
+      id: "w1",
+      title: "handbook",
+      slug: "handbook-2",
+      body_markdown: "again",
+      created_at: "2026-02-01 00:00:00",
+    };
+    for (const rows of [
+      [older, child, newer],
+      [newer, child, older],
+    ]) {
+      const files = new Map(wikiFiles(rows).map((file) => [file.name, new TextDecoder().decode(file.data)]));
+      expect(Object.fromEntries(files)).toEqual({
+        "wiki/Handbook.md": "top",
+        "wiki/Handbook/Setup.md": "child",
+        "wiki/handbook-w1.md": "again",
+      });
+    }
+    // The newer one's own pages go in its own folder.
+    const under = wikiFiles([
+      older,
+      newer,
+      { id: "w7", title: "Notes", slug: "n", parent_page_id: "w1", body_markdown: "x" },
+    ]);
+    expect(under.map((file) => file.name)).toContain("wiki/handbook-w1/Notes.md");
   });
 
   it("never names a wiki file outside wiki/, whatever the slug or id holds", () => {
