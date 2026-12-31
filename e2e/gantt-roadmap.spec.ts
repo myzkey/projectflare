@@ -161,6 +161,8 @@ test("the phone Gantt draws only the rows near the screen as the page scrolls", 
   const someday = await api.createTask(project.id, { title: unique("E2E someday") });
   await page.reload();
   await page.getByRole("checkbox", { name: "Show unscheduled" }).check();
+  // Scrolled once the undated row is in the list: before, the page is not yet its full height.
+  await expect(rows.first()).toHaveAttribute("aria-setsize", String(count + 1));
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(row(someday.title)).toBeInViewport();
   expect((await row(someday.title).boundingBox())?.height).toBe(60);
