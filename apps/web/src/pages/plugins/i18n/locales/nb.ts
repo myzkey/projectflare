@@ -25,4 +25,5 @@ export default {
   storageCount: "{{count}} lagre",
   storageCount_one: "{{count}} lager",
   noneInstalled: "Programtillegg du installerer, vises her.",
+  adminsOnly: "Bare organisasjonens eiere og administratorer kan installere programtillegg eller slå dem av og på.",
 } satisfies LocaleTranslation<typeof pluginsJa, "nb">;

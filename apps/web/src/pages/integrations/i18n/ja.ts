@@ -4,6 +4,7 @@ export const integrationsJa = {
   repo: "リポジトリ名",
   repositoryUrl: "リポジトリの URL",
   linkRepository: "リポジトリを連携",
+  linkAdminsOnly: "リポジトリを連携できるのは、組織のオーナーと管理者だけです。",
   endpointCount: "{{count}} 件のエンドポイント",
   endpointName: "エンドポイント名",
   source: "送信元",

@@ -7,6 +7,7 @@ export default {
   repo: "仓库名称",
   repositoryUrl: "仓库 URL",
   linkRepository: "关联仓库",
+  linkAdminsOnly: "只有组织的所有者和管理员才能关联仓库。",
   endpointCount: "{{count}} 个端点",
   endpointName: "端点名称",
   source: "来源",

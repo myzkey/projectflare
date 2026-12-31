@@ -24,4 +24,5 @@ export default {
   storageCount: "{{count}} Speicher",
   storageCount_one: "{{count}} Speicher",
   noneInstalled: "Installierte Plugins erscheinen hier.",
+  adminsOnly: "Nur Eigentümer und Admins der Organisation können Plugins installieren oder ein- und ausschalten.",
 } satisfies LocaleTranslation<typeof pluginsJa, "de">;

@@ -24,4 +24,5 @@ export default {
   storageCount: "{{count}} فضای ذخیره",
   storageCount_one: "{{count}} فضای ذخیره",
   noneInstalled: "افزونه‌هایی که نصب می‌کنید اینجا نشان داده می‌شوند.",
+  adminsOnly: "فقط مالکان و مدیران سازمان می‌توانند افزونه‌ها را نصب یا روشن و خاموش کنند.",
 } satisfies LocaleTranslation<typeof pluginsJa, "fa">;

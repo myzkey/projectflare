@@ -18,4 +18,5 @@ export const pluginsJa = {
   routeCount: "ルート {{count}} 件",
   storageCount: "ストレージ {{count}} 件",
   noneInstalled: "インストールしたプラグインはここに表示されます。",
+  adminsOnly: "プラグインのインストールと有効・無効の切り替えができるのは、組織のオーナーと管理者だけです。",
 } as const;

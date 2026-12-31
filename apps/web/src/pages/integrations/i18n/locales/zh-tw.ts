@@ -7,6 +7,7 @@ export default {
   repo: "儲存庫名稱",
   repositoryUrl: "儲存庫 URL",
   linkRepository: "連結儲存庫",
+  linkAdminsOnly: "只有組織的擁有者和管理員才能連結儲存庫。",
   endpointCount: "{{count}} 個端點",
   endpointName: "端點名稱",
   source: "來源",

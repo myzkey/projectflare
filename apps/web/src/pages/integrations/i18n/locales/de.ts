@@ -8,6 +8,7 @@ export default {
   repo: "Repository",
   repositoryUrl: "Repository-URL",
   linkRepository: "Repository verknüpfen",
+  linkAdminsOnly: "Nur Eigentümer und Admins der Organisation können Repositorys verknüpfen.",
   endpointCount: "{{count}} Endpunkte",
   endpointCount_one: "{{count}} Endpunkt",
   endpointName: "Endpunktname",

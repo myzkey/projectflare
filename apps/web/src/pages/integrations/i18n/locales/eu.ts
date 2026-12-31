@@ -8,6 +8,7 @@ export default {
   repo: "Biltegia",
   repositoryUrl: "Biltegiaren URLa",
   linkRepository: "Lotu biltegia",
+  linkAdminsOnly: "Erakundeko jabeek eta administratzaileek bakarrik lot ditzakete biltegiak.",
   endpointCount: "{{count}} endpoint",
   endpointCount_one: "Endpoint bat",
   endpointName: "Endpoint izena",

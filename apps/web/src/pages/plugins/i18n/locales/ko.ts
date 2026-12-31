@@ -21,4 +21,5 @@ export default {
   routeCount: "라우트 {{count}}개",
   storageCount: "저장소 {{count}}개",
   noneInstalled: "설치한 플러그인이 여기에 표시됩니다.",
+  adminsOnly: "플러그인 설치와 켜기·끄기는 조직의 소유자와 관리자만 할 수 있습니다.",
 } satisfies LocaleTranslation<typeof pluginsJa, "ko">;

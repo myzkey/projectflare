@@ -24,4 +24,6 @@ export default {
   storageCount: "{{count}} biltegiratze",
   storageCount_one: "Biltegiratze bat",
   noneInstalled: "Instalatzen dituzun pluginak hemen agertzen dira.",
+  adminsOnly:
+    "Erakundeko jabeek eta administratzaileek bakarrik instala ditzakete pluginak edo aktibatu eta desaktibatu.",
 } satisfies LocaleTranslation<typeof pluginsJa, "eu">;

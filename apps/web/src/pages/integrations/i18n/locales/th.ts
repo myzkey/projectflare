@@ -7,6 +7,7 @@ export default {
   repo: "repository",
   repositoryUrl: "URL ของ repository",
   linkRepository: "เชื่อม repository",
+  linkAdminsOnly: "เฉพาะเจ้าของและผู้ดูแลขององค์กรเท่านั้นที่เชื่อมโยงที่เก็บได้",
   endpointCount: "{{count}} เอนด์พอยต์",
   endpointName: "ชื่อเอนด์พอยต์",
   source: "แหล่งที่มา",

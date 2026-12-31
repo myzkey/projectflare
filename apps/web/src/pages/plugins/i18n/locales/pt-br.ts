@@ -34,4 +34,6 @@ export default {
   storageCount_one: "{{count}} armazenamento",
   storageCount_many: "{{count}} armazenamentos",
   noneInstalled: "Os plugins que você instalar aparecem aqui.",
+  adminsOnly:
+    "Somente proprietários e administradores da organização podem instalar plugins ou ativá-los e desativá-los.",
 } satisfies LocaleTranslation<typeof pluginsJa, "pt-BR">;

@@ -280,7 +280,8 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
             />
           ) : (
             <ProjectHeader
-              title={project?.name ?? t("noProject")}
+              // With no project: making one is for the organization's admins; anyone else is told only where they are.
+              title={project?.name ?? (permissions.isWorkspaceAdmin ? t("noProject") : t("nav.projects"))}
               color={project ? projectLook(project).color : undefined}
               icon={project ? projectLook(project).icon : undefined}
               actions={

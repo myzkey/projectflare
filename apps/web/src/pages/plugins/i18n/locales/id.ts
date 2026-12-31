@@ -21,4 +21,5 @@ export default {
   routeCount: "{{count}} rute",
   storageCount: "{{count}} penyimpanan",
   noneInstalled: "Plugin yang Anda pasang muncul di sini.",
+  adminsOnly: "Hanya pemilik dan admin organisasi yang dapat memasang plugin atau menyalakan dan mematikannya.",
 } satisfies LocaleTranslation<typeof pluginsJa, "id">;
