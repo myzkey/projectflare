@@ -5,3 +5,7 @@ allowBuilds:
   esbuild: true
   sharp: true
   workerd: true
+overrides:
+  # miniflare (wrangler's local runtime) pins ws 8.23.1, below the fixes of GHSA-8862-65x6-997w and GHSA-25qv-j4h4-x525
+  # (and two more below 8.23.2). A patch release: drop this once miniflare asks for 8.23.4 or later.
+  miniflare>ws: 8.23.4
