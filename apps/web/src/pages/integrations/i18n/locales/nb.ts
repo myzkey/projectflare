@@ -8,6 +8,7 @@ export default {
   repo: "Depot",
   repositoryUrl: "Depot-URL",
   linkRepository: "Koble depot",
+  linkAdminsOnly: "Bare organisasjonens eiere og administratorer kan koble til repositorier.",
   endpointCount: "{{count}} endepunkter",
   endpointCount_one: "{{count}} endepunkt",
   endpointName: "Endepunktnavn",

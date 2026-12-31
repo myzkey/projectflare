@@ -21,4 +21,5 @@ export default {
   routeCount: "{{count}} 條路由",
   storageCount: "{{count}} 個儲存區",
   noneInstalled: "你安裝的外掛會顯示在這裡。",
+  adminsOnly: "只有組織的擁有者和管理員才能安裝外掛程式或啟用、停用外掛程式。",
 } satisfies LocaleTranslation<typeof pluginsJa, "zh-TW">;

@@ -7,6 +7,7 @@ export default {
   repo: "Repositori",
   repositoryUrl: "URL repositori",
   linkRepository: "Hubungkan repositori",
+  linkAdminsOnly: "Hanya pemilik dan admin organisasi yang dapat menautkan repositori.",
   endpointCount: "{{count}} endpoint",
   endpointName: "Nama endpoint",
   source: "Sumber",

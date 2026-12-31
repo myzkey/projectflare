@@ -8,6 +8,7 @@ export default {
   repo: "مخزن",
   repositoryUrl: "URL مخزن",
   linkRepository: "اتصال مخزن",
+  linkAdminsOnly: "فقط مالکان و مدیران سازمان می‌توانند مخزن‌ها را پیوند دهند.",
   endpointCount: "{{count}} نقطهٔ پایانی",
   endpointCount_one: "{{count}} نقطهٔ پایانی",
   endpointName: "نام نقطهٔ پایانی",

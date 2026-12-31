@@ -1,4 +1,4 @@
-import { LoadingScreen } from "@projectflare/ui";
+import { EmptyState, LoadingScreen } from "@projectflare/ui";
 import { Suspense, useEffect } from "react";
 import { isWorkspaceAdmin, useCurrentProject, useProjects, useSession } from "@/entities/project";
 import { useOnboarding, WelcomeDialog } from "@/features/onboarding";
@@ -133,6 +133,11 @@ export function AppRouter() {
         {route.view === "member" && route.userId && <MemberPage userId={route.userId} />}
         {route.view === "account" && <AccountPage />}
         {route.view === "newProject" && <NewProjectPage />}
+        {/* A project the path names that is not theirs, with none of their own to open instead (an unknown one
+            opens the selected one): said, instead of an empty page. */}
+        {!projectless && route.projectId && !known && !fallback && (
+          <EmptyState mascot={true}>{t("apiErrors.project_not_found")}</EmptyState>
+        )}
         {projectId && (
           <>
             {route.view === "overview" && <OverviewPage projectId={projectId} />}

@@ -46,30 +46,37 @@ export function GitHubSection({ projectId }: { projectId: string }) {
         title={t("repositories")}
         meta={linkedRepositories.loading ? undefined : String(repositories.length)}
       >
-        <Form
-          layout="row"
-          align="end"
-          aria-label={t("linkRepository")}
-          onSubmit={submit((text, options) =>
-            linkRepository.mutate(
-              { owner: text("owner"), name: text("name"), repositoryUrl: text("repositoryUrl"), projectId },
-              options,
-            ),
-          )}
-        >
-          <Field label={t("owner")}>
-            <Input name="owner" required />
-          </Field>
-          <Field label={t("repo")}>
-            <Input name="name" required />
-          </Field>
-          <Field label={t("repositoryUrl")}>
-            <Input name="repositoryUrl" type="url" placeholder="https://github.com/…" required />
-          </Field>
-          <Button type="submit" icon={<GitPullRequest />}>
-            {t("linkRepository")}
-          </Button>
-        </Form>
+        {/* Linking is the organization's (its admins'), as releasing is: the server refuses anyone else. */}
+        {isWorkspaceAdmin ? (
+          <Form
+            layout="row"
+            align="end"
+            aria-label={t("linkRepository")}
+            onSubmit={submit((text, options) =>
+              linkRepository.mutate(
+                { owner: text("owner"), name: text("name"), repositoryUrl: text("repositoryUrl"), projectId },
+                options,
+              ),
+            )}
+          >
+            <Field label={t("owner")}>
+              <Input name="owner" required />
+            </Field>
+            <Field label={t("repo")}>
+              <Input name="name" required />
+            </Field>
+            <Field label={t("repositoryUrl")}>
+              <Input name="repositoryUrl" type="url" placeholder="https://github.com/…" required />
+            </Field>
+            <Button type="submit" icon={<GitPullRequest />}>
+              {t("linkRepository")}
+            </Button>
+          </Form>
+        ) : (
+          <Text as="p" tone="muted">
+            {t("linkAdminsOnly")}
+          </Text>
+        )}
         {linkedRepositories.loading ? (
           loadingRows
         ) : repositories.length ? (

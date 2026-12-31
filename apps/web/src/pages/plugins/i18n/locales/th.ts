@@ -21,4 +21,5 @@ export default {
   routeCount: "{{count}} route",
   storageCount: "{{count}} ที่เก็บข้อมูล",
   noneInstalled: "ปลั๊กอินที่คุณติดตั้งจะแสดงที่นี่",
+  adminsOnly: "เฉพาะเจ้าของและผู้ดูแลขององค์กรเท่านั้นที่ติดตั้งปลั๊กอินหรือเปิดปิดปลั๊กอินได้",
 } satisfies LocaleTranslation<typeof pluginsJa, "th">;

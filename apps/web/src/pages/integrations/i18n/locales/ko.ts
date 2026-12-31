@@ -7,6 +7,7 @@ export default {
   repo: "저장소",
   repositoryUrl: "저장소 URL",
   linkRepository: "저장소 연결",
+  linkAdminsOnly: "저장소 연결은 조직의 소유자와 관리자만 할 수 있습니다.",
   endpointCount: "엔드포인트 {{count}}개",
   endpointName: "엔드포인트 이름",
   source: "소스",

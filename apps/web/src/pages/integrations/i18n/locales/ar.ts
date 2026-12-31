@@ -12,6 +12,7 @@ export default {
   repo: "المستودع",
   repositoryUrl: "عنوان URL للمستودع",
   linkRepository: "ربط المستودع",
+  linkAdminsOnly: "لا يمكن إلا لمالكي المؤسسة ومشرفيها ربط المستودعات.",
   endpointCount: "{{count}} نقطة نهاية",
   endpointCount_zero: "لا توجد نقاط نهاية",
   endpointCount_one: "نقطة نهاية واحدة",

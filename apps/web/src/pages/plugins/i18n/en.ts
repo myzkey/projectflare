@@ -24,4 +24,5 @@ export const pluginsEn = {
   routeCount_one: "{{count}} route",
   storageCount_one: "{{count}} store",
   noneInstalled: "Plugins you install show up here.",
+  adminsOnly: "Only the organization's owners and admins can install plugins or turn them on and off.",
 } as const satisfies TranslationOf<typeof pluginsJa>;

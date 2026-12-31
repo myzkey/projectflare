@@ -30,4 +30,5 @@ export default {
   storageCount_few: "{{count}} magazyny",
   storageCount_many: "{{count}} magazynów",
   noneInstalled: "Tutaj pojawią się zainstalowane wtyczki.",
+  adminsOnly: "Instalować wtyczki oraz je włączać i wyłączać mogą tylko właściciele i administratorzy organizacji.",
 } satisfies LocaleTranslation<typeof pluginsJa, "pl">;

@@ -9,6 +9,7 @@ export default {
   repo: "Dépôt",
   repositoryUrl: "URL du dépôt",
   linkRepository: "Lier le dépôt",
+  linkAdminsOnly: "Seuls les propriétaires et les administrateurs de l’organisation peuvent lier des dépôts.",
   endpointCount: "{{count}} endpoints",
   endpointCount_one: "{{count}} endpoint",
   endpointCount_many: "{{count}} endpoints",

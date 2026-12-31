@@ -21,4 +21,5 @@ export default {
   routeCount: "{{count}} 条路由",
   storageCount: "{{count}} 个存储",
   noneInstalled: "你安装的插件会显示在这里。",
+  adminsOnly: "只有组织的所有者和管理员才能安装插件或启用、停用插件。",
 } satisfies LocaleTranslation<typeof pluginsJa, "zh-CN">;

@@ -7,6 +7,7 @@ export const integrationsEn = {
   repo: "Repository",
   repositoryUrl: "Repository URL",
   linkRepository: "Link repository",
+  linkAdminsOnly: "Only the organization's owners and admins can link repositories.",
   endpointCount: "{{count}} endpoints",
   endpointName: "Endpoint name",
   source: "Source",

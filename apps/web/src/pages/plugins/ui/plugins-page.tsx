@@ -25,7 +25,7 @@ import {
   usePluginCatalog,
   useSetPluginEnabled,
 } from "@/entities/plugin";
-import { useSession } from "@/entities/project";
+import { usePermissions, useSession } from "@/entities/project";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { formatDate } from "@/shared/lib";
 import { pluginsNs } from "../i18n";
@@ -35,6 +35,8 @@ export function PluginsPage({ projectId }: { projectId: string }) {
   const { t, locale } = useAppTranslation(pluginsNs);
   const { workspace } = useSession();
   const workspaceId = workspace?.id ?? null;
+  // Installing and turning plugins on or off is the organization's admins'; any member runs an enabled one's route.
+  const { isWorkspaceAdmin } = usePermissions(projectId);
   const { items: catalog, loading: catalogLoading } = usePluginCatalog();
   const { items: installed, loading: installedLoading } = useInstalledPlugins(workspaceId);
   const { t: commonT } = useAppTranslation(commonNs);
@@ -78,6 +80,11 @@ export function PluginsPage({ projectId }: { projectId: string }) {
         title={t("catalog")}
         meta={catalogLoading ? undefined : t("availableCount", { count: catalog.length })}
       >
+        {!isWorkspaceAdmin && (
+          <Text as="p" tone="muted">
+            {t("adminsOnly")}
+          </Text>
+        )}
         {catalogLoading && <CardListSkeleton label={commonT("loadingContent")} />}
         {catalog.map((plugin) => {
           const current = installedById.get(plugin.id);
@@ -103,33 +110,38 @@ export function PluginsPage({ projectId }: { projectId: string }) {
                 <Inline gap="sm" wrap={true}>
                   {current ? (
                     <>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        icon={<Power />}
-                        onClick={() => setEnabled.mutate({ plugin: current, enabled: !current.enabled })}
-                      >
-                        {current.enabled ? t("disable") : t("enable")}
-                      </Button>
-                      {plugin.routes?.some((route) => route.name === "status" && route.method === "POST") && (
+                      {isWorkspaceAdmin && (
                         <Button
                           size="sm"
                           variant="secondary"
-                          icon={<RadioTower />}
-                          onClick={() =>
-                            invokeStatus.mutate(current, {
-                              onSuccess: (result) => setRouteResult(JSON.stringify(result, null, 2)),
-                            })
-                          }
+                          icon={<Power />}
+                          onClick={() => setEnabled.mutate({ plugin: current, enabled: !current.enabled })}
                         >
-                          {t("runStatus")}
+                          {current.enabled ? t("disable") : t("enable")}
                         </Button>
                       )}
+                      {current.enabled &&
+                        plugin.routes?.some((route) => route.name === "status" && route.method === "POST") && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            icon={<RadioTower />}
+                            onClick={() =>
+                              invokeStatus.mutate(current, {
+                                onSuccess: (result) => setRouteResult(JSON.stringify(result, null, 2)),
+                              })
+                            }
+                          >
+                            {t("runStatus")}
+                          </Button>
+                        )}
                     </>
                   ) : (
-                    <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => install.mutate(plugin)}>
-                      {t("install")}
-                    </Button>
+                    isWorkspaceAdmin && (
+                      <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => install.mutate(plugin)}>
+                        {t("install")}
+                      </Button>
+                    )
                   )}
                 </Inline>
               </Inline>

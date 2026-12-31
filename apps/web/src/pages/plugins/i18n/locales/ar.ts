@@ -36,4 +36,5 @@ export default {
   storageCount_few: "{{count}} مخازن",
   storageCount_many: "{{count}} مخزنًا",
   noneInstalled: "تظهر هنا الإضافات التي تثبّتها.",
+  adminsOnly: "لا يمكن إلا لمالكي المؤسسة ومشرفيها تثبيت الإضافات أو تشغيلها وإيقافها.",
 } satisfies LocaleTranslation<typeof pluginsJa, "ar">;

@@ -10,6 +10,7 @@ export default {
   repo: "Repozytorium",
   repositoryUrl: "URL repozytorium",
   linkRepository: "Połącz repozytorium",
+  linkAdminsOnly: "Łączyć repozytoria mogą tylko właściciele i administratorzy organizacji.",
   endpointCount: "{{count}} endpointu",
   endpointCount_one: "jeden endpoint",
   endpointCount_few: "{{count}} endpointy",

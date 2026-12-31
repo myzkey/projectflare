@@ -10,6 +10,7 @@ export default {
   repo: "Repositório",
   repositoryUrl: "URL do repositório",
   linkRepository: "Vincular repositório",
+  linkAdminsOnly: "Somente proprietários e administradores da organização podem vincular repositórios.",
   endpointCount: "{{count}} endpoints configurados",
   endpointCount_zero: "{{count}} endpoints configurados",
   endpointCount_one: "{{count}} endpoint configurado",
