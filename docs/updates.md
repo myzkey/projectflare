@@ -155,7 +155,7 @@ When an update fails:
 ## Forks And Workflow Changes
 
 A fork kept up to date by `sync-upstream.yml` fast-forwards with the workflow's own token, which GitHub does not let
-push files under `.github/workflows`. An update that changes them (the release after v0.0.4 adds the CI workflows)
+push files under `.github/workflows`. An update that changes them (v0.0.5 adds the CI workflows)
 stops without changing anything, and the workflow opens the issue "ProjectFlare automatic update needs attention".
 Use **Sync fork → Update branch** on the fork's page once, which pushes as you; the next runs fast-forward again. A
 copy made by the "Deploy to Cloudflare" button keeps its own `.github/workflows` and is not affected.
