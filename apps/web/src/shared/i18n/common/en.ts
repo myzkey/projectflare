@@ -69,5 +69,8 @@ export const commonEn = {
     task_nesting_limit_exceeded: "Subtasks go three levels deep at most.",
     comment_not_yours: "You can only change your own comments.",
     last_owner: "The organization needs at least one owner.",
+    internal_error: "Something went wrong on the server. Try again in a moment.",
+    request_failed: "The server did not answer as expected. Try again in a moment.",
+    network_error: "Could not reach the server. Check your connection and try again.",
   },
 } as const satisfies TranslationOf<typeof commonJa>;

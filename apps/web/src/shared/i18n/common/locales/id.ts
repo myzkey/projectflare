@@ -70,5 +70,8 @@ export default {
     task_nesting_limit_exceeded: "Subtugas paling dalam tiga tingkat.",
     comment_not_yours: "Anda hanya dapat mengubah komentar Anda sendiri.",
     last_owner: "Organisasi memerlukan setidaknya satu pemilik.",
+    internal_error: "Terjadi kesalahan di server. Coba lagi sebentar lagi.",
+    request_failed: "Server tidak menjawab seperti yang diharapkan. Coba lagi sebentar lagi.",
+    network_error: "Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba lagi.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "id">;

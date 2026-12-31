@@ -69,5 +69,8 @@ export default {
     task_nesting_limit_exceeded: "زیروظیفه‌ها حداکثر تا سه سطح عمق دارند.",
     comment_not_yours: "فقط می‌توانید دیدگاه‌های خودتان را تغییر دهید.",
     last_owner: "سازمان دست‌کم به یک مالک نیاز دارد.",
+    internal_error: "خطایی در سرور رخ داد. کمی بعد دوباره امتحان کنید.",
+    request_failed: "پاسخ سرور مطابق انتظار نبود. کمی بعد دوباره امتحان کنید.",
+    network_error: "اتصال به سرور ممکن نشد. اتصال خود را بررسی کنید و دوباره امتحان کنید.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "fa">;

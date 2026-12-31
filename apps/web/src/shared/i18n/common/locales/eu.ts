@@ -70,5 +70,8 @@ export default {
     task_nesting_limit_exceeded: "Azpizereginek gehienez hiru maila dituzte.",
     comment_not_yours: "Zure iruzkinak bakarrik alda ditzakezu.",
     last_owner: "Erakundeak gutxienez jabe bat behar du.",
+    internal_error: "Errore bat gertatu da zerbitzarian. Saiatu berriro une batean.",
+    request_failed: "Zerbitzariak ez du espero bezala erantzun. Saiatu berriro une batean.",
+    network_error: "Ezin izan da zerbitzarira konektatu. Egiaztatu konexioa eta saiatu berriro.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "eu">;

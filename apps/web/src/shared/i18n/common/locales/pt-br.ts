@@ -70,5 +70,8 @@ export default {
     task_nesting_limit_exceeded: "As subtarefas vão até três níveis, no máximo.",
     comment_not_yours: "Você só pode alterar seus próprios comentários.",
     last_owner: "A organização precisa de pelo menos um proprietário.",
+    internal_error: "Ocorreu um erro no servidor. Tente novamente em instantes.",
+    request_failed: "O servidor não respondeu como esperado. Tente novamente em instantes.",
+    network_error: "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "pt-BR">;

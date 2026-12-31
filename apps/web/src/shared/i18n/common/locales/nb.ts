@@ -70,5 +70,8 @@ export default {
     task_nesting_limit_exceeded: "Deloppgaver går maks tre nivåer ned.",
     comment_not_yours: "Du kan bare endre dine egne kommentarer.",
     last_owner: "Organisasjonen trenger minst én eier.",
+    internal_error: "Det oppstod en feil på serveren. Prøv igjen om litt.",
+    request_failed: "Serveren svarte ikke som forventet. Prøv igjen om litt.",
+    network_error: "Får ikke kontakt med serveren. Sjekk tilkoblingen og prøv igjen.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "nb">;

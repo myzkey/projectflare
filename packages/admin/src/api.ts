@@ -94,9 +94,15 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return (await requestWithHeaders<T>(path, init)).body;
 }
 
-/** A request's JSON answer with the answer's headers. */
+/**
+ * A request's JSON answer with the answer's headers. A request that reaches no server (offline, the connection cut)
+ * fails as `network_error`, status 0: fetch's own text for it differs by browser ("Failed to fetch", "Load failed")
+ * and says nothing to the reader. A cancelled request keeps its own error.
+ */
 async function requestWithHeaders<T>(path: string, init?: RequestInit): Promise<{ body: T; headers: Headers }> {
-  const response = await fetch(path, init);
+  const response = await fetch(path, init).catch((error: unknown) => {
+    throw error instanceof TypeError ? new ApiError("network_error", 0, path) : error;
+  });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as ({ error?: string } & Record<string, unknown>) | null;
     const { error, ...details } = (snakeCaseKeys(body ?? {}) ?? {}) as { error?: string } & Record<string, unknown>;

@@ -69,5 +69,8 @@ export default {
     task_nesting_limit_exceeded: "子任務最多三層。",
     comment_not_yours: "你只能變更自己的留言。",
     last_owner: "組織至少需要一位擁有者。",
+    internal_error: "伺服器發生錯誤。請稍後再試一次。",
+    request_failed: "伺服器的回應不如預期。請稍後再試一次。",
+    network_error: "無法連線到伺服器。請檢查網路連線後再試一次。",
   },
 } satisfies LocaleTranslation<typeof commonJa, "zh-TW">;

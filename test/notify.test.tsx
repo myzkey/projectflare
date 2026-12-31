@@ -58,6 +58,14 @@ describe("app notices", () => {
       expect(screen.getByText("Request failed: /api/x (brand_new_code)")).toBeTruthy();
     });
 
+    it("says a request reached no server, or failed on it, in the chosen language", async () => {
+      showIn("en");
+      act(() => notify.error(new ApiError("network_error", 0, "/api/tasks/t1")));
+      expect(await screen.findByText("Could not reach the server. Check your connection and try again.")).toBeTruthy();
+      act(() => notify.error(new ApiError("internal_error", 500, "/api/tasks/t1")));
+      expect(await screen.findByText("Something went wrong on the server. Try again in a moment.")).toBeTruthy();
+    });
+
     it("does not take a plain error's text for a code", () => {
       showIn("en");
       act(() => notify.error(new Error("forbidden")));

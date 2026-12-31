@@ -69,5 +69,8 @@ export default {
     task_nesting_limit_exceeded: "Podzadania mogą mieć najwyżej trzy poziomy.",
     comment_not_yours: "Możesz zmieniać tylko własne komentarze.",
     last_owner: "Organizacja potrzebuje co najmniej jednego właściciela.",
+    internal_error: "Na serwerze wystąpił błąd. Spróbuj ponownie za chwilę.",
+    request_failed: "Serwer nie odpowiedział zgodnie z oczekiwaniami. Spróbuj ponownie za chwilę.",
+    network_error: "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "pl">;

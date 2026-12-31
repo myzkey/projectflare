@@ -69,5 +69,8 @@ export default {
     task_nesting_limit_exceeded: "المهام الفرعية بعمق ثلاثة مستويات على الأكثر.",
     comment_not_yours: "يمكنك تغيير تعليقاتك فقط.",
     last_owner: "تحتاج المؤسسة إلى مالك واحد على الأقل.",
+    internal_error: "حدث خطأ في الخادم. حاول مرة أخرى بعد قليل.",
+    request_failed: "لم يستجب الخادم كما هو متوقع. حاول مرة أخرى بعد قليل.",
+    network_error: "تعذّر الوصول إلى الخادم. تحقّق من اتصالك وحاول مرة أخرى.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "ar">;
