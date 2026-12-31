@@ -72,5 +72,10 @@ export default {
     internal_error: "服务器出错了。请稍后重试。",
     request_failed: "服务器的响应不符合预期。请稍后重试。",
     network_error: "无法连接到服务器。请检查网络连接后重试。",
+    task_category_not_found: "此分类已不存在。请选择其他分类。",
+    task_milestone_not_found: "此里程碑已不存在。请选择其他里程碑。",
+    category_not_found: "此分类已不存在。",
+    milestone_not_found: "此里程碑已不存在。",
+    member_not_found: "此人已不是成员。",
   },
 } satisfies LocaleTranslation<typeof commonJa, "zh-CN">;

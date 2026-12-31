@@ -73,5 +73,10 @@ export default {
     internal_error: "Ocorreu um erro no servidor. Tente novamente em instantes.",
     request_failed: "O servidor não respondeu como esperado. Tente novamente em instantes.",
     network_error: "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.",
+    task_category_not_found: "Esta categoria não existe mais. Escolha outra.",
+    task_milestone_not_found: "Este marco não existe mais. Escolha outro.",
+    category_not_found: "Esta categoria não existe mais.",
+    milestone_not_found: "Este marco não existe mais.",
+    member_not_found: "Esta pessoa não é mais membro.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "pt-BR">;

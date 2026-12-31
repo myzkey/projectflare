@@ -71,5 +71,10 @@ export const commonJa = {
     internal_error: "サーバーでエラーが起きました。少し待ってから、もう一度お試しください。",
     request_failed: "サーバーから想定外の応答がありました。少し待ってから、もう一度お試しください。",
     network_error: "サーバーに接続できませんでした。接続を確認して、もう一度お試しください。",
+    task_category_not_found: "このカテゴリはもうありません。別のカテゴリを選んでください。",
+    task_milestone_not_found: "このマイルストーンはもうありません。別のマイルストーンを選んでください。",
+    category_not_found: "このカテゴリはもうありません。",
+    milestone_not_found: "このマイルストーンはもうありません。",
+    member_not_found: "この人はもうメンバーではありません。",
   },
 } as const;

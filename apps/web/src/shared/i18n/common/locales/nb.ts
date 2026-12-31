@@ -73,5 +73,10 @@ export default {
     internal_error: "Det oppstod en feil på serveren. Prøv igjen om litt.",
     request_failed: "Serveren svarte ikke som forventet. Prøv igjen om litt.",
     network_error: "Får ikke kontakt med serveren. Sjekk tilkoblingen og prøv igjen.",
+    task_category_not_found: "Denne kategorien finnes ikke lenger. Velg en annen.",
+    task_milestone_not_found: "Denne milepælen finnes ikke lenger. Velg en annen.",
+    category_not_found: "Denne kategorien finnes ikke lenger.",
+    milestone_not_found: "Denne milepælen finnes ikke lenger.",
+    member_not_found: "Denne personen er ikke lenger medlem.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "nb">;

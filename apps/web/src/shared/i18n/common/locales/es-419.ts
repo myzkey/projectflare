@@ -73,5 +73,10 @@ export default {
     internal_error: "Ocurrió un error en el servidor. Vuelve a intentarlo en un momento.",
     request_failed: "El servidor no respondió como se esperaba. Vuelve a intentarlo en un momento.",
     network_error: "No se pudo conectar con el servidor. Revisa tu conexión y vuelve a intentarlo.",
+    task_category_not_found: "Esta categoría ya no existe. Elige otra.",
+    task_milestone_not_found: "Este hito ya no existe. Elige otro.",
+    category_not_found: "Esta categoría ya no existe.",
+    milestone_not_found: "Este hito ya no existe.",
+    member_not_found: "Esta persona ya no es miembro.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "es-419">;

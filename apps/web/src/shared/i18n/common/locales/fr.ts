@@ -73,5 +73,10 @@ export default {
     internal_error: "Une erreur s’est produite sur le serveur. Réessayez dans un instant.",
     request_failed: "Le serveur n’a pas répondu comme prévu. Réessayez dans un instant.",
     network_error: "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
+    task_category_not_found: "Cette catégorie n’existe plus. Choisissez-en une autre.",
+    task_milestone_not_found: "Ce jalon n’existe plus. Choisissez-en un autre.",
+    category_not_found: "Cette catégorie n’existe plus.",
+    milestone_not_found: "Ce jalon n’existe plus.",
+    member_not_found: "Cette personne n’est plus membre.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "fr">;
