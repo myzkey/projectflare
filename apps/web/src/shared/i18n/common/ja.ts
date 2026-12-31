@@ -68,5 +68,8 @@ export const commonJa = {
     task_nesting_limit_exceeded: "子タスクは 3 階層までです。",
     comment_not_yours: "変更できるのは自分のコメントだけです。",
     last_owner: "組織にはオーナーが 1 人以上必要です。",
+    internal_error: "サーバーでエラーが起きました。少し待ってから、もう一度お試しください。",
+    request_failed: "サーバーから想定外の応答がありました。少し待ってから、もう一度お試しください。",
+    network_error: "サーバーに接続できませんでした。接続を確認して、もう一度お試しください。",
   },
 } as const;

@@ -69,5 +69,8 @@ export default {
     task_nesting_limit_exceeded: "子任务最多三层。",
     comment_not_yours: "你只能更改自己的评论。",
     last_owner: "组织至少需要一位所有者。",
+    internal_error: "服务器出错了。请稍后重试。",
+    request_failed: "服务器的响应不符合预期。请稍后重试。",
+    network_error: "无法连接到服务器。请检查网络连接后重试。",
   },
 } satisfies LocaleTranslation<typeof commonJa, "zh-CN">;

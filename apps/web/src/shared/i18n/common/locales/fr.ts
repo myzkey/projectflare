@@ -70,5 +70,8 @@ export default {
     task_nesting_limit_exceeded: "Les sous-tâches vont jusqu’à trois niveaux au plus.",
     comment_not_yours: "Vous ne pouvez modifier que vos propres commentaires.",
     last_owner: "L’organisation doit avoir au moins un propriétaire.",
+    internal_error: "Une erreur s’est produite sur le serveur. Réessayez dans un instant.",
+    request_failed: "Le serveur n’a pas répondu comme prévu. Réessayez dans un instant.",
+    network_error: "Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "fr">;

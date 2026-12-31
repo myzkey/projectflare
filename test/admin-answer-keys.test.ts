@@ -53,3 +53,25 @@ describe("the client's answer keys", () => {
     expect(await answered(text)).toEqual(regexSnakeCaseKeys(JSON.parse(text)));
   });
 });
+
+describe("a request that fails", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reaching no server is a network_error, whatever the browser's own text", async () => {
+    for (const text of ["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource."]) {
+      vi.stubGlobal("fetch", async () => Promise.reject(new TypeError(text)));
+      await expect(api.task("tsk_1")).rejects.toMatchObject({ code: "network_error", status: 0 });
+    }
+  });
+
+  it("keeps a cancelled request's own error", async () => {
+    const aborted = new DOMException("The operation was aborted.", "AbortError");
+    vi.stubGlobal("fetch", async () => Promise.reject(aborted));
+    await expect(api.task("tsk_1")).rejects.toBe(aborted);
+  });
+
+  it("answered without a code, as an HTML error page, is a request_failed", async () => {
+    vi.stubGlobal("fetch", async () => new Response("<h1>Bad gateway</h1>", { status: 502 }));
+    await expect(api.task("tsk_1")).rejects.toMatchObject({ code: "request_failed", status: 502 });
+  });
+});

@@ -69,5 +69,8 @@ export default {
     task_nesting_limit_exceeded: "하위 작업은 최대 3단계까지입니다.",
     comment_not_yours: "자신의 댓글만 변경할 수 있습니다.",
     last_owner: "조직에는 소유자가 한 명 이상 있어야 합니다.",
+    internal_error: "서버에서 오류가 발생했습니다. 잠시 후 다시 시도하세요.",
+    request_failed: "서버가 예상대로 응답하지 않았습니다. 잠시 후 다시 시도하세요.",
+    network_error: "서버에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "ko">;

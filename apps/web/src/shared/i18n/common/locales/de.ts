@@ -72,5 +72,8 @@ export default {
     task_nesting_limit_exceeded: "Unteraufgaben reichen höchstens drei Ebenen tief.",
     comment_not_yours: "Sie können nur Ihre eigenen Kommentare ändern.",
     last_owner: "Die Organisation braucht mindestens einen Eigentümer.",
+    internal_error: "Auf dem Server ist ein Fehler aufgetreten. Versuchen Sie es gleich noch einmal.",
+    request_failed: "Der Server hat nicht wie erwartet geantwortet. Versuchen Sie es gleich noch einmal.",
+    network_error: "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "de">;

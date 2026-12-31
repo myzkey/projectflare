@@ -164,7 +164,8 @@ describe("API error messages", () => {
     expect(Object.keys(apiErrors ?? {}).sort()).toEqual([...codes].sort());
   });
 
-  it("names only codes the server answers with", () => {
+  // The API client's own codes (packages/admin): a request that reached no server, or an answer without a code.
+  it("names only codes the server or the API client answers with", () => {
     const source = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
         entry.isDirectory()
@@ -173,7 +174,11 @@ describe("API error messages", () => {
             ? [readFileSync(join(dir, entry.name), "utf8")]
             : [],
       );
-    const server = [...source("packages/core/src"), ...source("packages/cloudflare/src")].join("\n");
+    const server = [
+      ...source("packages/core/src"),
+      ...source("packages/cloudflare/src"),
+      ...source("packages/admin/src"),
+    ].join("\n");
     const missing = codes.filter((code) => !server.includes(`"${code}"`));
     expect(missing).toEqual([]);
   });
