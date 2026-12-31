@@ -45,6 +45,10 @@ export class Api {
     return this.send<T>("PATCH", path, data);
   }
 
+  delete<T>(path: string) {
+    return this.send<T>("DELETE", path);
+  }
+
   /** A new project in the demo organization; you are its admin. */
   createProject(body: { name: string; key?: string; description?: string }) {
     // A project's name shows in the sidebar ("Show the pages of <name>"), so a field label inside it would make

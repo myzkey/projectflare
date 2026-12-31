@@ -73,5 +73,10 @@ export default {
     internal_error: "Errore bat gertatu da zerbitzarian. Saiatu berriro une batean.",
     request_failed: "Zerbitzariak ez du espero bezala erantzun. Saiatu berriro une batean.",
     network_error: "Ezin izan da zerbitzarira konektatu. Egiaztatu konexioa eta saiatu berriro.",
+    task_category_not_found: "Kategoria hau jada ez dago. Aukeratu beste bat.",
+    task_milestone_not_found: "Mugarri hau jada ez dago. Aukeratu beste bat.",
+    category_not_found: "Kategoria hau jada ez dago.",
+    milestone_not_found: "Mugarri hau jada ez dago.",
+    member_not_found: "Pertsona hau jada ez da kidea.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "eu">;

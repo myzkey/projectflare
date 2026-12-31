@@ -3,7 +3,8 @@ import { type QueryClient, useMutation, useQuery, useQueryClient } from "@tansta
 import { useMemo } from "react";
 import { applySavedTasks, taskKeys } from "./task-cache";
 import { forgetTaskListCursor, readTaskList } from "./task-list-changes";
-import { statusesQuery, useTaskReferences } from "./task-references";
+import { categoriesQuery, milestonesQuery, statusesQuery, useTaskReferences } from "./task-references";
+import { projectMembersQuery } from "@/entities/member/@x/task";
 import { useProjects } from "@/entities/project/@x/task";
 import { ApiError, api, type Task, type TaskBody, type TaskStatusDefinition } from "@/shared/api";
 import { registerTaskKeys } from "@/shared/routing";
@@ -186,17 +187,26 @@ export function useUpdateTask(projectId: string | null) {
   return useMutation({
     mutationFn: ({ task, patch }: { task: Task; patch: Partial<Task> }) => api.updateTask(task.id, taskBodyOf(patch)),
     onMutate: async ({ task, patch }) => {
-      await queryClient.cancelQueries({ queryKey: key });
+      // The task's own read too: a task opened by its link is shown from it alone, without the list.
+      const detailKey = taskKeys.detail(projectId, task.id);
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: key }),
+        queryClient.cancelQueries({ queryKey: detailKey, exact: true }),
+      ]);
       const previous = queryClient.getQueryData<Task[]>(key);
+      const previousDetail = queryClient.getQueryData<Task | null>(detailKey);
       queryClient.setQueryData<Task[]>(key, (current) =>
         current?.map((item) => (item.id === task.id ? { ...item, ...patch } : item)),
       );
-      return { previous };
+      if (previousDetail) queryClient.setQueryData<Task>(detailKey, { ...previousDetail, ...patch });
+      return { previous, previousDetail, detailKey };
     },
-    onError: (_error, _variables, context) => {
+    onError: (error, _variables, context) => {
       // Put back as it was before the change: changes read since are not in it, so it is read whole.
       queryClient.setQueryData(key, context?.previous);
+      if (context?.previousDetail) queryClient.setQueryData(context.detailKey, context.previousDetail);
       forgetTaskListCursor(queryClient, projectId);
+      refreshStaleChoices(queryClient, projectId, error);
       return queryClient.invalidateQueries({ queryKey: key, exact: true });
     },
     onSuccess: (saved, { patch }) => applySavedTasks(queryClient, projectId, [saved], { fields: taskBodyOf(patch) }),
@@ -230,10 +240,11 @@ export function useUpdateTasks(projectId: string | null) {
       );
       return { previous };
     },
-    onError: (_error, _variables, context) => {
+    onError: (error, _variables, context) => {
       // Put back as it was before the change: changes read since are not in it, so it is read whole.
       queryClient.setQueryData(key, context?.previous);
       forgetTaskListCursor(queryClient, projectId);
+      refreshStaleChoices(queryClient, projectId, error);
       return queryClient.invalidateQueries({ queryKey: key, exact: true });
     },
     onSuccess: (results, { patch }) =>
@@ -254,6 +265,22 @@ export type SaveTaskVariables = {
   /** …unless this says the change made since leaves this one's fields alone: it is then saved on the current task. */
   mergeable?: (current: Task) => boolean;
 };
+
+/**
+ * A choice that someone else took away meanwhile (a member who left the project, a category or milestone deleted):
+ * the saving is refused, and the choices are read again so the one gone is no longer offered.
+ */
+const staleChoices: Record<string, (projectId: string | null) => { queryKey: readonly unknown[] }> = {
+  assignee_not_member: projectMembersQuery,
+  assignee_not_project_member: projectMembersQuery,
+  task_category_not_found: categoriesQuery,
+  task_milestone_not_found: milestonesQuery,
+};
+
+function refreshStaleChoices(queryClient: QueryClient, projectId: string | null, error: unknown) {
+  const query = error instanceof ApiError ? staleChoices[error.code] : undefined;
+  if (query) void queryClient.invalidateQueries({ queryKey: query(projectId).queryKey, exact: true });
+}
 
 /** Saves on the current version this many times at most before giving up on a task that keeps changing. */
 const saveAttempts = 3;
@@ -285,6 +312,7 @@ export function useSaveTask(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (variables: SaveTaskVariables) => saveTask(projectId, variables),
+    onError: (error) => refreshStaleChoices(queryClient, projectId, error),
     onSuccess: (saved, { taskId, values }) =>
       applySavedTasks(queryClient, projectId, [saved], { fields: values, created: !taskId }),
   });

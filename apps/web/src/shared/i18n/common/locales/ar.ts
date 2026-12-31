@@ -72,5 +72,10 @@ export default {
     internal_error: "حدث خطأ في الخادم. حاول مرة أخرى بعد قليل.",
     request_failed: "لم يستجب الخادم كما هو متوقع. حاول مرة أخرى بعد قليل.",
     network_error: "تعذّر الوصول إلى الخادم. تحقّق من اتصالك وحاول مرة أخرى.",
+    task_category_not_found: "لم تعد هذه الفئة موجودة. اختر فئة أخرى.",
+    task_milestone_not_found: "لم يعد هذا المعلم موجودًا. اختر معلمًا آخر.",
+    category_not_found: "لم تعد هذه الفئة موجودة.",
+    milestone_not_found: "لم يعد هذا المعلم موجودًا.",
+    member_not_found: "لم يعد هذا الشخص عضوًا.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "ar">;

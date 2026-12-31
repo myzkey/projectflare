@@ -73,5 +73,10 @@ export default {
     internal_error: "Terjadi kesalahan di server. Coba lagi sebentar lagi.",
     request_failed: "Server tidak menjawab seperti yang diharapkan. Coba lagi sebentar lagi.",
     network_error: "Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba lagi.",
+    task_category_not_found: "Kategori ini sudah tidak ada. Pilih yang lain.",
+    task_milestone_not_found: "Milestone ini sudah tidak ada. Pilih yang lain.",
+    category_not_found: "Kategori ini sudah tidak ada.",
+    milestone_not_found: "Milestone ini sudah tidak ada.",
+    member_not_found: "Orang ini sudah bukan anggota.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "id">;

@@ -777,7 +777,7 @@ async function ownedTaxonomyId(
 ): Promise<string | null> {
   const id = normalizeOptionalId(value);
   if (id && !(await ports.tasks.taxonomyBelongsToProject(kind, id, projectId))) {
-    throw new ApplicationError(`task_${kind}_not_found`, 404);
+    throw new ApplicationError(kind === "category" ? "task_category_not_found" : "task_milestone_not_found", 404);
   }
   return id;
 }
