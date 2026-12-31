@@ -7,7 +7,9 @@ import type { TestDatabase } from "./databases";
 
 /** The rows PostgreSQL has read from the schema's tables and indexes so far: compare two readings. */
 export async function postgresRowsRead(db: TestDatabase): Promise<number> {
-  // Statistics are flushed when a transaction ends, and read once per transaction: flush, then read anew.
+  // Statistics are flushed when a transaction ends, and read once per transaction: flush, then read anew. The
+  // application's own connections first: their reads are what is counted.
+  await db.flushStatistics?.();
   await db.exec("SELECT pg_stat_force_next_flush()");
   await db.exec("SELECT pg_stat_clear_snapshot()");
   const row = await db.get<{ rows: number }>(`

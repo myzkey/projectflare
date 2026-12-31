@@ -135,7 +135,23 @@ async function serverPostgres(url: string, record: (sql: string) => void) {
     }),
     exec: (text) => own.query(text),
   };
-  return { sql, pg: client, connectionString };
+  // Each connection of the application's pool, held all at once so none is missed, flushes its statistics. A
+  // backend flushes them at most once a second, otherwise later, when idle: unflushed, a read counts in a later
+  // reading. The statements go as objects, which the recording above leaves out.
+  const flushStatistics = async () => {
+    const held = await Promise.all(Array.from({ length: pool.options.max }, () => pool.connect()));
+    try {
+      await Promise.all(
+        held.map(async (each) => {
+          await each.query({ text: "SELECT pg_stat_force_next_flush()" });
+          await each.query({ text: "SELECT 1" });
+        }),
+      );
+    } finally {
+      for (const each of held) each.release();
+    }
+  };
+  return { sql, pg: client, connectionString, flushStatistics };
 }
 
 /**
@@ -146,6 +162,8 @@ export async function createTestPostgres(statements?: string[]): Promise<{
   sql: SqlDatabase;
   pg: TestPostgresClient;
   /** The database's URL, on a real server. */ connectionString?: string;
+  /** On a real server, makes the application's connections flush their statistics (PGlite has one connection). */
+  flushStatistics?: () => Promise<void>;
 }> {
   const record = recorder(statements);
   return postgresServerUrl ? serverPostgres(postgresServerUrl, record) : pglitePostgres(record);

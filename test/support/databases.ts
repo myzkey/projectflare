@@ -20,6 +20,8 @@ export type TestDatabase = {
   get<T = Record<string, any>>(sql: string, ...params: unknown[]): Promise<T | undefined>;
   /** Every statement the application ran, in order (each of a batch on its own); clear it with `length = 0`. */
   statements: string[];
+  /** On a PostgreSQL server, makes the application's connections flush their statistics (see postgresRowsRead). */
+  flushStatistics?: () => Promise<void>;
 };
 
 /** Whether a statement writes (or may write) rows. */
@@ -66,7 +68,7 @@ export async function createTestDatabase(dialect: TestDialect, env: Partial<Env>
     };
   }
   // The application's statements are recorded on their way to the database; the test's own go through `pg`.
-  const { sql: database, pg } = await createTestPostgres(statements);
+  const { sql: database, pg, flushStatistics } = await createTestPostgres(statements);
   const all = async <T>(sql: string, ...params: unknown[]) =>
     (await pg.query<T>(numbered(sql), params as unknown[])).rows.map((row) => ({ ...row })) as T[];
   return {
@@ -76,5 +78,6 @@ export async function createTestDatabase(dialect: TestDialect, env: Partial<Env>
     all,
     get: async <T>(sql: string, ...params: unknown[]) => (await all<T>(sql, ...params))[0],
     statements,
+    flushStatistics,
   };
 }
