@@ -1,0 +1,143 @@
+name: Direct upgrades
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to a pull request replaces its run. Every push to main keeps a run of its own (a group per run), so
+# that the merge that broke something can be told.
+concurrency:
+  group: upgrade-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+# An installation of an official release must update straight to this commit (docs/updates.md, "Direct Updates").
+# For each release of the matrix and each database, scripts/upgrade/check.ts makes the database that release made
+# (its migrations, its demo data), applies this commit's migrations as a deploy does, starts this commit's Worker on
+# it and checks readiness, that no row is gone, and reads and writes. A release is made from a commit of main whose
+# run here is green (docs/releases.md).
+jobs:
+  # The newest official release before this commit and the oldest supported one (scripts/upgrade/supported.json).
+  matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      from: ${{ steps.matrix.outputs.from }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: package.json
+      # The official tags, also in a fork that has not copied the newer ones.
+      - run: git fetch --no-tags https://github.com/myzkey/projectflare.git 'refs/tags/v*:refs/tags/v*'
+      - id: matrix
+        run: node scripts/upgrade/matrix.ts
+
+  d1:
+    needs: matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ${{ fromJSON(needs.matrix.outputs.from) }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Fetch the release ${{ matrix.from }}
+        env:
+          FROM: ${{ matrix.from }}
+        run: git fetch --no-tags --depth=1 https://github.com/myzkey/projectflare.git "refs/tags/$FROM:refs/tags/$FROM"
+      - name: Upgrade from ${{ matrix.from }} on D1
+        env:
+          FROM: ${{ matrix.from }}
+        run: node scripts/upgrade/check.ts --from="$FROM" --database=d1
+        timeout-minutes: 15
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upgrade-result-d1-${{ matrix.from }}
+          path: upgrade-results/
+          retention-days: 7
+
+  # The same on PostgreSQL, on the service the Checks and End-to-end workflows run; the Worker reaches it through a
+  # HYPERDRIVE binding, as in production (scripts/e2e/server.ts).
+  postgres:
+    needs: matrix
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        from: ${{ fromJSON(needs.matrix.outputs.from) }}
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      E2E_POSTGRES_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Fetch the release ${{ matrix.from }}
+        env:
+          FROM: ${{ matrix.from }}
+        run: git fetch --no-tags --depth=1 https://github.com/myzkey/projectflare.git "refs/tags/$FROM:refs/tags/$FROM"
+      - name: Upgrade from ${{ matrix.from }} on PostgreSQL
+        env:
+          FROM: ${{ matrix.from }}
+        run: node scripts/upgrade/check.ts --from="$FROM" --database=postgres
+        timeout-minutes: 15
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upgrade-result-postgres-${{ matrix.from }}
+          path: upgrade-results/
+          retention-days: 7
+
+  # All results in one file, upgrade-compatibility.json (scripts/upgrade/results.ts), which the release metadata
+  # reads. Fails when a check failed or did not run: the range a release states is never wider than what passed.
+  compatibility:
+    needs: [d1, postgres]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: package.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: upgrade-result-*
+          path: upgrade-results
+          merge-multiple: true
+      - run: node scripts/upgrade/results.ts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upgrade-compatibility
+          path: upgrade-results/upgrade-compatibility.json
+          retention-days: 90
+      - name: Every check passed
+        env:
+          D1: ${{ needs.d1.result }}
+          POSTGRES: ${{ needs.postgres.result }}
+        run: test "$D1" = success && test "$POSTGRES" = success

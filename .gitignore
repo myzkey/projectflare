@@ -8,3 +8,4 @@ test-results
 *.log
 /wrangler.e2e-*.toml
 storybook-static
+upgrade-results
