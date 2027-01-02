@@ -9,7 +9,7 @@ import {
   clearOidcKeyCache,
   verifyOidcJwt,
 } from "../packages/cloudflare/src/infrastructure/cloudflare/identity/oidc-jwt";
-import { createD1UserRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/user-repository";
+import { createUserRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/user-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { encode, rsaSigner } from "./support/jwt";
 
@@ -178,7 +178,7 @@ describe.each(testDialects)("signing in through Access on %s", (dialect) => {
     const taken = "00000000-0000-4000-8000-000000000000";
     const takenId = `usr_${taken.replaceAll("-", "")}`;
     await db.exec(`INSERT INTO users (id, email, name) VALUES ('${takenId}', 'a@example.com', 'A')`);
-    const users = createD1UserRepository(env);
+    const users = createUserRepository(env);
     const stored = await users.recordSignIn({ id: takenId, email: "b@example.com", name: "B", group: null });
     expect(stored.id).toMatch(/^usr_[0-9a-f]{32}$/);
     expect(stored.id).not.toBe(takenId);

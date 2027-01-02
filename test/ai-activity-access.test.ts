@@ -8,7 +8,7 @@ import { requireAiActivitySharedUseCase } from "../packages/core/src/application
 import { normalizeApiTokenInput, tokenRestrictionOf } from "../packages/core/src/domain/api-token";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createAiActivitySettingsPorts } from "../packages/cloudflare/src/infrastructure/adapters";
-import { createD1ApiTokenRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/api-token-repository";
+import { createApiTokenRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/api-token-repository";
 import { authorizeOperation, createRequestAccess } from "../packages/cloudflare/src/presentation/http/access-control";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
@@ -70,7 +70,7 @@ describe.each(testDialects)("AI Activity access on %s", (dialect) => {
   }
   /** The access of a request made with the token, as /mcp and /api/cli/ build it. */
   async function tokenAccess(tokenId: string) {
-    const token = (await createD1ApiTokenRepository(env).findById(tokenId))!;
+    const token = (await createApiTokenRepository(env).findById(tokenId))!;
     const user = (await db.get<{ id: string; email: string; name: string }>(
       "SELECT id, email, name FROM users WHERE id = ?",
       token.userId,

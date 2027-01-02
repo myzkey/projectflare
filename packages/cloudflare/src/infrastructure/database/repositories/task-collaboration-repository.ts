@@ -7,7 +7,7 @@ import { sql as sqlQuery } from "kysely";
 import { codeUnitOrder, database, sqlIn, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
-import { createD1CustomEmojiRepository } from "./custom-emoji-repository";
+import { createCustomEmojiRepository } from "./custom-emoji-repository";
 import {
   taskCommentFromRow,
   taskCommentToRow,
@@ -19,12 +19,12 @@ export function createTaskCollaborationUseCasePorts(env: Env): TaskCollaboration
   return {
     ids: { create: () => crypto.randomUUID() },
     clock: systemClock,
-    collaboration: createD1TaskCollaborationRepository(env),
-    customEmojis: createD1CustomEmojiRepository(env),
+    collaboration: createTaskCollaborationRepository(env),
+    customEmojis: createCustomEmojiRepository(env),
   };
 }
 
-export function createD1TaskCollaborationRepository(env: Env): TaskCollaborationRepository {
+export function createTaskCollaborationRepository(env: Env): TaskCollaborationRepository {
   const sql = () => database(env);
   /** The comments with their reactions, read in one query for all of them, oldest reaction first. */
   const withReactions = async (comments: TaskComment[]): Promise<TaskComment[]> => {

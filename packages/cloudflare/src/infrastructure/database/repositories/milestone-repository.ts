@@ -9,13 +9,13 @@ import { systemClock } from "../../clock";
 
 export function createMilestoneUseCasePorts(env: Env): MilestoneUseCasePorts {
   return {
-    milestones: createD1MilestoneRepository(env),
+    milestones: createMilestoneRepository(env),
     ids: { create: () => crypto.randomUUID() },
     clock: systemClock,
   };
 }
 
-export function createD1MilestoneRepository(env: Env): MilestoneRepository {
+export function createMilestoneRepository(env: Env): MilestoneRepository {
   return {
     async list(projectId) {
       const { db } = database(env);

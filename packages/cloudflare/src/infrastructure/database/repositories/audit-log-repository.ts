@@ -13,7 +13,7 @@ import { systemClock } from "../../clock";
  * statement, so no cached state and no other isolate can let one through. When it happened is read from `clock` (the
  * real one by default), never from the database.
  */
-export function createD1AuditLog(env: Env, clock: Clock = systemClock): AuditLog {
+export function createAuditLog(env: Env, clock: Clock = systemClock): AuditLog {
   return {
     record: async (entry) => {
       try {

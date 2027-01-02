@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
-import { createD1AuditLog } from "../packages/cloudflare/src/infrastructure/database/repositories/audit-log-repository";
+import { createAuditLog } from "../packages/cloudflare/src/infrastructure/database/repositories/audit-log-repository";
 import { forgetInstanceSettings } from "../packages/cloudflare/src/infrastructure/database/repositories/instance-settings-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
@@ -139,7 +139,7 @@ describe.each(testDialects)("the audit log of settings on %s", (dialect) => {
     await db.exec(
       "INSERT INTO instance_settings (id, limits_json, state) VALUES ('instance', '{}', 'read_only') ON CONFLICT (id) DO UPDATE SET state = excluded.state",
     );
-    await createD1AuditLog(env).record(entry);
+    await createAuditLog(env).record(entry);
     await setState("read_only");
     await call(owner, "POST", "/api/workspaces/ws_demo/api-tokens", { name: "t", accessLevel: "read" });
     await call(owner, "DELETE", `/api/workspaces/ws_demo/members/${memberId}`);
@@ -147,7 +147,7 @@ describe.each(testDialects)("the audit log of settings on %s", (dialect) => {
     expect(await last("member.remove")).toEqual([]);
     expect((await entries()).filter((row) => row.action.startsWith("api_token"))).toEqual([]);
     await setState("active");
-    await createD1AuditLog(env).record(entry);
+    await createAuditLog(env).record(entry);
     expect(await last("test.write")).toHaveLength(1);
   });
 

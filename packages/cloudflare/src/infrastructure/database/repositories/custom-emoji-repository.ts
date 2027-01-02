@@ -37,13 +37,13 @@ export function createCustomEmojiUseCasePorts(env: Env): CustomEmojiUseCasePorts
   return {
     ids: { create: () => crypto.randomUUID() },
     clock: systemClock,
-    emojis: createD1CustomEmojiRepository(env),
+    emojis: createCustomEmojiRepository(env),
     storage: createR2AttachmentStorage(env),
     limits: createLimitPorts(env),
   };
 }
 
-export function createD1CustomEmojiRepository(env: Env): CustomEmojiRepository {
+export function createCustomEmojiRepository(env: Env): CustomEmojiRepository {
   const sql = () => database(env);
   const withUploader = () =>
     sql()

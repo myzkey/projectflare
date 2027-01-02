@@ -6,7 +6,7 @@ import {
   createUsageRepository,
 } from "../packages/cloudflare/src/infrastructure/adapters";
 import {
-  createD1TaskRepository,
+  createTaskRepository,
   createTasksInOrder,
 } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
@@ -60,7 +60,7 @@ describe.each(testDialects)("the limits' ports on %s", (dialect) => {
   });
 
   it("answers a task write refused by the project's atomic guard as a limit, not an error", async () => {
-    const tasks = createD1TaskRepository(db.env);
+    const tasks = createTaskRepository(db.env);
     const task = (id: string) =>
       createTask({ id, projectId: "p1", title: id, status: "todo", now: "2026-12-27T00:00:00.000Z" });
     await expect(tasks.count("p1")).resolves.toBe(1);

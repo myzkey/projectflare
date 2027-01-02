@@ -1,19 +1,19 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createD1ApiTokenRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/api-token-repository";
+import { createApiTokenRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/api-token-repository";
 import {
   createAuditLogReaderRepository,
-  createD1AuditLog,
+  createAuditLog,
 } from "../packages/cloudflare/src/infrastructure/database/repositories/audit-log-repository";
 import { automationRuleFromRow } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-mapper";
-import { createD1AutomationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-repository";
-import { createD1GitHubRepositoryStore } from "../packages/cloudflare/src/infrastructure/database/repositories/github-repository";
-import { createD1NotificationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/notification-repository";
+import { createAutomationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-repository";
+import { createGitHubRepositoryStore } from "../packages/cloudflare/src/infrastructure/database/repositories/github-repository";
+import { createNotificationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/notification-repository";
 import { createPluginRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/plugin-repository";
 import { recurrenceFromRow } from "../packages/cloudflare/src/infrastructure/database/repositories/recurrence-mapper";
 import { createRecurrenceRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/recurrence-repository";
 import { createSavedViewRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/saved-view-repository";
 import { createTaskTemplateRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-template-repository";
-import { createD1WebhookEndpointStore } from "../packages/cloudflare/src/infrastructure/database/repositories/webhook-endpoint-repository";
+import { createWebhookEndpointStore } from "../packages/cloudflare/src/infrastructure/database/repositories/webhook-endpoint-repository";
 import { createWebhookEventRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/webhook-event-repository";
 import {
   webhookEndpointFromRow,
@@ -307,7 +307,7 @@ describe.each(testDialects)("the remaining aggregates' mappers on %s", (dialect)
   });
 
   it("writes an API token to its columns and reads it back, its projects as a list", async () => {
-    const tokens = createD1ApiTokenRepository(db.env);
+    const tokens = createApiTokenRepository(db.env);
     const token: ApiToken = {
       id: "tok1",
       workspaceId: "w1",
@@ -333,7 +333,7 @@ describe.each(testDialects)("the remaining aggregates' mappers on %s", (dialect)
   });
 
   it("writes an automation rule to its columns in the saved JSON format and lists its runs", async () => {
-    const automations = createD1AutomationRepository(db.env);
+    const automations = createAutomationRepository(db.env);
     const rule: AutomationRule = {
       id: "ar1",
       projectId: "p1",
@@ -377,7 +377,7 @@ describe.each(testDialects)("the remaining aggregates' mappers on %s", (dialect)
   });
 
   it("writes webhook endpoints, events and notification channels to their columns and reads them back", async () => {
-    const endpoints = createD1WebhookEndpointStore(db.env);
+    const endpoints = createWebhookEndpointStore(db.env);
     const endpoint: WebhookEndpoint = {
       id: "we1",
       projectId: "p1",
@@ -438,7 +438,7 @@ describe.each(testDialects)("the remaining aggregates' mappers on %s", (dialect)
       },
     ]);
 
-    const notifications = createD1NotificationRepository(db.env);
+    const notifications = createNotificationRepository(db.env);
     const channel: NotificationChannel = {
       id: "nc1",
       projectId: "p1",
@@ -472,7 +472,7 @@ describe.each(testDialects)("the remaining aggregates' mappers on %s", (dialect)
   });
 
   it("reads linked GitHub repositories, installed plugins and the audit log's page as entities", async () => {
-    const github = createD1GitHubRepositoryStore(db.env);
+    const github = createGitHubRepositoryStore(db.env);
     const integration = await github.ensureIntegration("w1");
     expect(
       await github.upsertRepository(
@@ -522,7 +522,7 @@ describe.each(testDialects)("the remaining aggregates' mappers on %s", (dialect)
     expect((await plugins.setEnabled("w1", "demo", false))?.enabled).toBe(false);
     expect(await db.get("SELECT enabled FROM installed_plugins WHERE plugin_id = 'demo'")).toEqual({ enabled: 0 });
 
-    await createD1AuditLog(db.env, { now: () => now }).record({
+    await createAuditLog(db.env, { now: () => now }).record({
       workspaceId: "w1",
       projectId: "p1",
       actorUserId: "u1",

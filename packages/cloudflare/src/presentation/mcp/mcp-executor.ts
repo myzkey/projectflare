@@ -169,7 +169,7 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
 /**
  * A write tool's call refused before it ran: a write tool a read-only token (or any token while the instance is
  * read-only) may not call, or arguments that do not fit its schema. Recorded as a failed write, as a refusal while
- * running is; while the instance is read-only the audit log takes nothing (createD1AuditLog).
+ * running is; while the instance is read-only the audit log takes nothing (createAuditLog).
  */
 export function auditRefusedWrite(call: ToolCall, tool: McpToolDescriptor, args: Args, code: string): Promise<void> {
   return auditWrite(call, tool, args, { outcome: "failure", result: {}, error: code });

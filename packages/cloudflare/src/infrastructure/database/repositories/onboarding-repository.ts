@@ -1,7 +1,7 @@
 import type { OnboardingPorts, OnboardingRepository } from "@projectflare/core/ports/onboarding";
 import type { Env } from "../../cloudflare/env";
 import { database } from "../database";
-import { createD1AuditLog } from "./audit-log-repository";
+import { createAuditLog } from "./audit-log-repository";
 import { systemClock } from "../../clock";
 
 /** The first-run columns of workspaces and workspace_members (migrations/0014_onboarding.sql). */
@@ -96,7 +96,7 @@ export function createOnboardingPorts(env: Env): OnboardingPorts {
       if (env.FILES && keys.length) await env.FILES.delete(keys);
     },
     updatesConfigured: Boolean(env.DEPLOY_HOOK_URL),
-    audit: createD1AuditLog(env),
+    audit: createAuditLog(env),
     clock: systemClock,
   };
 }

@@ -10,8 +10,8 @@ import {
 } from "../packages/core/src/domain/task-metrics";
 import type { StatusChangeBound, TaskHistoryRepository } from "../packages/core/src/ports/task-history";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
-import { createD1TaskHistoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
-import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
+import { createTaskHistoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
+import { createTaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { postgresRowsRead, rowCountingD1 } from "./support/reads";
 import { createApi, signIn } from "./support/api";
@@ -226,11 +226,11 @@ describe.each(testDialects)("what a project's task list costs, on %s", (dialect)
       if (dialect === "postgres") {
         await db.exec("ANALYZE tasks");
         const before = await postgresRowsRead(db);
-        const listed = await createD1TaskRepository(env).listByProjectId("prj_c");
+        const listed = await createTaskRepository(env).listByProjectId("prj_c");
         return { listed: listed.length, rows: (await postgresRowsRead(db)) - before };
       }
       const counter = rowCountingD1((env as any).DB);
-      const listed = await createD1TaskRepository({ ...env, DB: counter.db }).listByProjectId("prj_c");
+      const listed = await createTaskRepository({ ...env, DB: counter.db }).listByProjectId("prj_c");
       return { listed: listed.length, rows: counter.counts.rows };
     };
     // Within the limit: one read, sorted here.
@@ -259,7 +259,7 @@ describe.each(testDialects)("what a project's task list costs, on %s", (dialect)
         ('evt_2', 'tsk_1', 'prj_c', 'status', '"done"', '"todo"', 'user', 'ui', 'op_2', 0, '2026-01-02T00:00:00.000Z'),
         ('evt_3', 'tsk_1', 'prj_c', 'status', '"todo"', '"done"', 'user', 'ui', 'op_3', 0, '2026-01-03T00:00:00.000Z');
     `);
-    const history = createD1TaskHistoryRepository(env);
+    const history = createTaskHistoryRepository(env);
     const since = "2025-12-01T00:00:00.000Z";
     const newest = await history.listStatusChanges("prj_c", { since }, { limit: 2, keep: "newest" });
     expect(newest.map((change) => change.at)).toEqual(["2026-01-02T00:00:00.000Z", "2026-01-03T00:00:00.000Z"]);

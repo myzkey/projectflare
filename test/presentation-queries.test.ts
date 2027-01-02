@@ -5,7 +5,7 @@ import {
   createAuditLogReaderRepository,
   createAuditScopesRepository,
 } from "../packages/cloudflare/src/infrastructure/database/repositories/audit-log-repository";
-import { createD1UserRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/user-repository";
+import { createUserRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/user-repository";
 import { createWebhookEventRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/webhook-event-repository";
 import { auditedWorkspaceUseCase, listAuditLogsUseCase } from "../packages/core/src/application/usecases/audit-log";
 import { authenticateTokenCallerUseCase } from "../packages/core/src/application/usecases/manage-api-tokens";
@@ -221,7 +221,7 @@ describe.each(testDialects)("the query ports on %s", (dialect) => {
   });
 
   it("find a user by id, a name never set reading as empty", async () => {
-    const users = createD1UserRepository(env);
+    const users = createUserRepository(env);
     expect(await users.findById(ownerId)).toMatchObject({ id: ownerId, email: owner });
     await db.exec(`INSERT INTO users (id, email, name) VALUES ('usr_nameless', 'n@example.com', NULL)`);
     expect(await users.findById("usr_nameless")).toEqual({ id: "usr_nameless", email: "n@example.com", name: "" });

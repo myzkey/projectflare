@@ -8,13 +8,13 @@ import { systemClock } from "../../clock";
 
 export function createTaskCategoryUseCasePorts(env: Env): TaskCategoryUseCasePorts {
   return {
-    categories: createD1TaskCategoryRepository(env),
+    categories: createTaskCategoryRepository(env),
     ids: { create: () => crypto.randomUUID() },
     clock: systemClock,
   };
 }
 
-export function createD1TaskCategoryRepository(env: Env): TaskCategoryRepository {
+export function createTaskCategoryRepository(env: Env): TaskCategoryRepository {
   return {
     async list(projectId) {
       const rows = await database(env)

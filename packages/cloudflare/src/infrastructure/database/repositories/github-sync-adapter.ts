@@ -12,7 +12,7 @@ import { codeUnitOrder, database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock } from "../../clock";
 import { findProjectIdForGitHubRepository } from "./github-repository";
-import { createD1TaskRepository } from "./task-repository";
+import { createTaskRepository } from "./task-repository";
 import { createWebhookEventRepository } from "./webhook-event-repository";
 
 /**
@@ -38,7 +38,7 @@ export function createGitHubSyncPorts(
     clock,
     webhookEvents: createWebhookEventRepository(env),
     statuses: {
-      list: (projectId) => createD1TaskRepository(env).listStatuses(projectId),
+      list: (projectId) => createTaskRepository(env).listStatuses(projectId),
     },
     tasks: {
       listByGitHubIssueUrl: (issueUrl, projectId) => listTasksByGitHubIssueUrl(env, issueUrl, projectId),

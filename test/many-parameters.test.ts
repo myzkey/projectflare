@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { runOverdueAutomations } from "../packages/cloudflare/src/presentation/jobs/automation-runner";
-import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
+import { createTaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { callApi, signIn } from "./support/api";
@@ -62,7 +62,7 @@ describe.each(testDialects)("lists past 100 parameters on %s", (dialect) => {
     expect((await api("owner@example.com", "/api/workspaces/ws_demo/inbox")).status).toBe(200);
     expect((await api("owner@example.com", "/api/workspaces/ws_demo/inbox/unread-count")).status).toBe(200);
 
-    const found = await createD1TaskRepository(env).findByIds(projects.map((n) => `tsk_${n}`));
+    const found = await createTaskRepository(env).findByIds(projects.map((n) => `tsk_${n}`));
     expect(found).toHaveLength(150);
     expect(found.find((task) => task.id === "tsk_149")?.projectId).toBe("prj_149");
 

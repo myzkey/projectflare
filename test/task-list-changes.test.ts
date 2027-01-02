@@ -10,7 +10,7 @@ import {
 import { maxTasksPerProject } from "../packages/core/src/domain/task-input";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
-import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
+import { createTaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { postgresRowsRead, recordingD1, explainOnD1 } from "./support/reads";
 import { signIn } from "./support/api";
@@ -268,7 +268,7 @@ describe.each(testDialects)("the changes of a project's task list, on %s", (dial
     const one = (await api("POST", "/api/projects/prj_c/tasks", { title: "One" })).body;
     const two = (await api("POST", "/api/projects/prj_c/tasks", { title: "Two" })).body;
     const start = await list();
-    const tasks = createD1TaskRepository(env);
+    const tasks = createTaskRepository(env);
     const at = "2026-12-28T10:00:00.000Z";
     // Two writes at the very same clock time, a read of the changes between them.
     expect(await tasks.update(one.id, { title: "One at T", updatedAt: at }, [], { version: one.version })).toBe(true);
@@ -346,11 +346,11 @@ describe.each(testDialects)("the changes of a project's task list, on %s", (dial
       if (dialect === "postgres") {
         await db.exec("ANALYZE tasks");
         const before = await postgresRowsRead(db);
-        const read = await createD1TaskRepository(env).listChangedSince("prj_c", 0 as TaskChangeCursor, 10);
+        const read = await createTaskRepository(env).listChangedSince("prj_c", 0 as TaskChangeCursor, 10);
         return { read, indexed: (await postgresRowsRead(db)) - before < 50 };
       }
       const recorded = recordingD1((env as any).DB);
-      const read = await createD1TaskRepository({ ...env, DB: recorded.db }).listChangedSince(
+      const read = await createTaskRepository({ ...env, DB: recorded.db }).listChangedSince(
         "prj_c",
         0 as TaskChangeCursor,
         10,

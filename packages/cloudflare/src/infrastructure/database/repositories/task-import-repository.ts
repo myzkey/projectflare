@@ -5,8 +5,8 @@ import type { TaskImportPorts } from "@projectflare/core/ports/task-import";
 import { sql } from "kysely";
 import { database, type SqlDialectName, sqlIn, sqlList } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { createD1AuditLog } from "./audit-log-repository";
-import { createD1MemberRepository } from "./member-repository";
+import { createAuditLog } from "./audit-log-repository";
+import { createMemberRepository } from "./member-repository";
 import { projectWorkspaceId } from "./project-repository";
 import { createTasksInOrder } from "./task-repository";
 
@@ -16,7 +16,7 @@ import { createTasksInOrder } from "./task-repository";
  * these return.
  */
 export function createTaskImportPorts(env: Env): Omit<TaskImportPorts, keyof TaskFlowPorts> {
-  const members = createD1MemberRepository(env);
+  const members = createMemberRepository(env);
   return {
     people: {
       listProjectMembers: async (projectId) => projectMembersOf(await members.listProjectMemberships(projectId)),
@@ -69,7 +69,7 @@ export function createTaskImportPorts(env: Env): Omit<TaskImportPorts, keyof Tas
         return rows.map((row) => ({ title: row.title, dueOn: row.due_on }));
       },
     },
-    audit: createD1AuditLog(env),
+    audit: createAuditLog(env),
     workspaceOf: (projectId) => projectWorkspaceId(env, projectId),
     async countImported(projectId, importId) {
       const row = await database(env)

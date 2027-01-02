@@ -43,9 +43,9 @@ import { createMilestoneUseCasePorts } from "../packages/cloudflare/src/infrastr
 import { createTaskCategoryUseCasePorts } from "../packages/cloudflare/src/infrastructure/database/repositories/task-category-repository";
 import { createTaskTemplateUseCasePorts } from "../packages/cloudflare/src/infrastructure/database/repositories/task-template-ports";
 import { createNotificationUseCasePorts } from "../packages/cloudflare/src/infrastructure/database/repositories/notification-repository";
-import { createD1AutomationRuleRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
+import { createAutomationRuleRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
 import { createWebhookEventRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/webhook-event-repository";
-import { createD1AuditLog } from "../packages/cloudflare/src/infrastructure/database/repositories/audit-log-repository";
+import { createAuditLog } from "../packages/cloudflare/src/infrastructure/database/repositories/audit-log-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
 /** A clock that says what the test tells it: every stored time must be one of its readings. */
@@ -236,7 +236,7 @@ describe.each(testDialects)("business times come from the use case's clock on %s
       created_at: stored(created),
     });
 
-    const rules = { rules: createD1AutomationRuleRepository(env), ids: { create: () => crypto.randomUUID() }, clock };
+    const rules = { rules: createAutomationRuleRepository(env), ids: { create: () => crypto.randomUUID() }, clock };
     const body = {
       name: "Due in a week",
       enabled: true,
@@ -285,7 +285,7 @@ describe.each(testDialects)("business times come from the use case's clock on %s
       processed_at: stored(changed),
     });
 
-    await createD1AuditLog(env, clock).record({
+    await createAuditLog(env, clock).record({
       workspaceId: workspace.id,
       actorUserId: "usr_clock",
       actorType: "user",

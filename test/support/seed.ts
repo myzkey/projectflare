@@ -7,8 +7,8 @@
  * The statements count as the application's in `db.statements`: clear it after seeding.
  */
 import type { ProjectRole, WorkspaceRole } from "../../packages/core/src/domain/access";
-import { createD1MemberRepository } from "../../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
-import { createD1ProjectRepository } from "../../packages/cloudflare/src/infrastructure/database/repositories/project-repository";
+import { createMemberRepository } from "../../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
+import { createProjectRepository } from "../../packages/cloudflare/src/infrastructure/database/repositories/project-repository";
 import type { TestDatabase } from "./databases";
 
 /** The organization the first sign-in makes. */
@@ -18,7 +18,7 @@ export type SeedProject = { id: string; name: string; slug: string; key?: string
 
 /** Projects with no members of their own and no task statuses. */
 export async function seedProjects(db: TestDatabase, ...projects: SeedProject[]) {
-  const repository = createD1ProjectRepository(db.env);
+  const repository = createProjectRepository(db.env);
   const now = new Date().toISOString();
   for (const { workspaceId = demoWorkspaceId, key = null, ...project } of projects) {
     await repository.createProject(
@@ -56,7 +56,7 @@ export type SeedMember = {
  * SQL: the application gives a new user an id of its own, and tests need to know it.
  */
 export async function seedMembers(db: TestDatabase, ...members: SeedMember[]) {
-  const repository = createD1MemberRepository(db.env);
+  const repository = createMemberRepository(db.env);
   for (const { id, email, name, workspaceRole = "member", workspaceId = demoWorkspaceId, projects = {} } of members) {
     const quoted = (value: string | null) => (value === null ? "NULL" : `'${value.replaceAll("'", "''")}'`);
     await db.exec(`INSERT INTO users (id, email, name) VALUES (${quoted(id)}, ${quoted(email)}, ${quoted(name)})`);

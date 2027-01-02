@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
-import { createD1GitHubRepositoryStore } from "../packages/cloudflare/src/infrastructure/database/repositories/github-repository";
+import { createGitHubRepositoryStore } from "../packages/cloudflare/src/infrastructure/database/repositories/github-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
 const issue = (repository: string, number = 1) => `https://github.com/${repository}/issues/${number}`;
@@ -348,7 +348,7 @@ describe.each(testDialects)("GitHub links between organizations on %s", (dialect
   it("checks in the write itself that no other organization took the repository after the checks", async () => {
     // As if B's checks ran before A's link was written: B's write must still not record it.
     await link("a@example.com", "ws_demo", { owner: "acme", name: "late" });
-    const store = createD1GitHubRepositoryStore(env);
+    const store = createGitHubRepositoryStore(env);
     const integration = await store.ensureIntegration("ws_b");
     const record = (projectId: string | null, owner = "Acme") => ({
       id: crypto.randomUUID(),

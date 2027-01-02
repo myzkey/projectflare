@@ -1,6 +1,6 @@
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { handleMcpMessage, projectFlareMcpTools, rpcError, rpcErrors } from "@projectflare/core/mcp-api";
-import { createD1AuditLog, instanceStatePorts } from "../../infrastructure/adapters";
+import { createAuditLog, instanceStatePorts } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { bodyCutOff } from "../http/request-limits";
 import { authenticateTokenRequest } from "../http/token-auth";
@@ -64,7 +64,7 @@ export async function handleMcpRequest(request: Request, env: Env): Promise<Resp
     return reply(400, rpcError(null, rpcErrors.parse, "Parse error"));
   }
 
-  const audit = createD1AuditLog(env);
+  const audit = createAuditLog(env);
   // Read-only (docs/limits.md): only the reading tools, whatever the token may do.
   const writable = access.token?.accessLevel === "write" && (await instanceWritableUseCase(instanceStatePorts(env)));
   // A recording token lists and runs only the report tool, which nothing else may (docs/ai-activity.md).

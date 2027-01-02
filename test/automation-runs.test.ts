@@ -186,9 +186,9 @@ describe.each(testDialects)("automation runs on %s", (dialect) => {
     webhookFails = () => false;
     await evaluateQueuedAutomations(env, message);
     expect((await runs())[0]).toMatchObject({ status: "succeeded", attempts: 2 });
-    const { createD1AutomationRepository } =
+    const { createAutomationRepository } =
       await import("../packages/cloudflare/src/infrastructure/database/repositories/automation-repository");
-    await createD1AutomationRepository(env).finishRun(runId, 1, "failed", "late", new Date().toISOString());
+    await createAutomationRepository(env).finishRun(runId, 1, "failed", "late", new Date().toISOString());
     expect((await runs())[0]).toMatchObject({ status: "succeeded", error: null });
   });
 

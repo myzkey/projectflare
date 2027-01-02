@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
-import { createD1InboxRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/inbox-repository";
+import { createInboxRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/inbox-repository";
 import { invitationFromRow } from "../packages/cloudflare/src/infrastructure/database/repositories/invitation-mapper";
-import { createD1MemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
-import { createD1ProjectRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/project-repository";
+import { createMemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
+import { createProjectRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/project-repository";
 import {
   memberProjectFromRow,
   workspaceFromRow,
@@ -59,7 +59,7 @@ describe.each(testDialects)("the organization aggregate's mappers on %s", (diale
 
   it("writes an organization's fields to its columns and reads the same organization back", async () => {
     const workspace: Workspace = { id: "w2", name: "Second", createdAt: now, updatedAt: now };
-    await createD1ProjectRepository(db.env).createWorkspace(workspace, "u2");
+    await createProjectRepository(db.env).createWorkspace(workspace, "u2");
     expect(await db.get("SELECT * FROM workspaces WHERE id = 'w2'")).toEqual({
       id: "w2",
       name: "Second",
@@ -72,7 +72,7 @@ describe.each(testDialects)("the organization aggregate's mappers on %s", (diale
       role: "owner",
       created_at: stored,
     });
-    const members = createD1MemberRepository(db.env);
+    const members = createMemberRepository(db.env);
     expect(await members.findWorkspace("w2")).toEqual({
       ...workspace,
       createdAt: stored,
@@ -81,7 +81,7 @@ describe.each(testDialects)("the organization aggregate's mappers on %s", (diale
       checklistDismissedAt: null,
     });
     expect(await members.findWorkspace("missing")).toBeNull();
-    const mine = await createD1ProjectRepository(db.env).listUserWorkspaces("u2");
+    const mine = await createProjectRepository(db.env).listUserWorkspaces("u2");
     expect(mine.map((each) => [each.id, each.myRole]).sort()).toEqual([
       ["w1", "member"],
       ["w2", "owner"],
@@ -89,7 +89,7 @@ describe.each(testDialects)("the organization aggregate's mappers on %s", (diale
   });
 
   it("reads members, their roles and projects with the domain's names", async () => {
-    const members = createD1MemberRepository(db.env);
+    const members = createMemberRepository(db.env);
     expect(await members.listWorkspaceMembers("w1")).toEqual([
       { userId: "u1", email: "u1@example.com", name: "Uma", role: "owner", createdAt: "2026-05-01 08:00:00" },
       { userId: "u2", email: "u2@example.com", name: null, role: "member", createdAt: "2026-05-02 08:00:00" },
@@ -103,7 +103,7 @@ describe.each(testDialects)("the organization aggregate's mappers on %s", (diale
     ]);
     expect(await members.findUserByEmail("u2@example.com")).toEqual({ id: "u2", email: "u2@example.com", name: null });
     // The inbox's audience: who can see the project (the owner as organization admin, u2 as editor).
-    expect(await createD1InboxRepository(db.env).listAudience("p1")).toEqual(
+    expect(await createInboxRepository(db.env).listAudience("p1")).toEqual(
       expect.arrayContaining([
         { userId: "u1", name: "Uma", email: "u1@example.com" },
         { userId: "u2", name: null, email: "u2@example.com" },
@@ -112,7 +112,7 @@ describe.each(testDialects)("the organization aggregate's mappers on %s", (diale
   });
 
   it("writes an invitation's fields to its columns and reads the same invitation back, with the names joined", async () => {
-    const members = createD1MemberRepository(db.env);
+    const members = createMemberRepository(db.env);
     await members.createInvitation(invitation(), "hash1");
     expect(await db.get("SELECT * FROM workspace_invitations WHERE id = 'inv1'")).toEqual({
       id: "inv1",

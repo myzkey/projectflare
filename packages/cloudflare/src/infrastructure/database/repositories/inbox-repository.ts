@@ -2,7 +2,7 @@ import { projectMembersOf } from "@projectflare/core/domain/access";
 import type { InboxRepository, InboxUseCasePorts } from "@projectflare/core/ports/inbox";
 import { database, sqlList, sqlRowChunks } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { createD1MemberRepository } from "./member-repository";
+import { createMemberRepository } from "./member-repository";
 import { systemClock } from "../../clock";
 import {
   inboxNotificationColumns,
@@ -15,7 +15,7 @@ export function createInboxUseCasePorts(env: Env): InboxUseCasePorts {
   return {
     ids: { create: () => crypto.randomUUID() },
     clock: systemClock,
-    inbox: createD1InboxRepository(env),
+    inbox: createInboxRepository(env),
   };
 }
 
@@ -34,7 +34,7 @@ async function inboxNotificationExists(env: Env, id: string): Promise<boolean> {
   return Boolean(row);
 }
 
-export function createD1InboxRepository(env: Env): InboxRepository {
+export function createInboxRepository(env: Env): InboxRepository {
   const db = () => database(env).db;
   const mine = (userId: string, workspaceId: string, projectIds: string[]) =>
     db()
@@ -62,7 +62,7 @@ export function createD1InboxRepository(env: Env): InboxRepository {
     },
     listAudience: async (projectId) => {
       // Who can see the project is the domain's rule: organization admins, and members with a project role.
-      const members = projectMembersOf(await createD1MemberRepository(env).listProjectMemberships(projectId));
+      const members = projectMembersOf(await createMemberRepository(env).listProjectMemberships(projectId));
       return members.map((member) => ({ userId: member.userId, name: member.name, email: member.email }));
     },
     create: async (notifications) => {

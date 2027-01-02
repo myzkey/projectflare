@@ -27,7 +27,7 @@ export function createWikiUseCasePorts(env: Env): WikiUseCasePorts {
   return {
     ids: { create: () => crypto.randomUUID() },
     clock: systemClock,
-    wiki: createD1WikiRepository(env),
+    wiki: createWikiRepository(env),
   };
 }
 
@@ -51,7 +51,7 @@ const pruneRevisions = (pageId: string) => {
 /** How much of a page's body a search result shows, in characters. */
 const excerptLength = 200;
 
-export function createD1WikiRepository(env: Env): WikiRepository {
+export function createWikiRepository(env: Env): WikiRepository {
   const sql = () => database(env);
   const revisions = () =>
     sql()
