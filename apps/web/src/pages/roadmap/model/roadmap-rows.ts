@@ -1,4 +1,5 @@
-import { isOpenTask } from "@/entities/task";
+import { isOverdue as isOverdueOn } from "@projectflare/core/domain/task";
+import { isOpenTask, taskStatusFlagsOf } from "@/entities/task";
 import type { Project, Task } from "@/shared/api";
 
 /**
@@ -41,7 +42,9 @@ const maxDate = (values: (string | null | undefined)[]) =>
 const isDone = (task: Task) => Boolean(Number(task.status_is_done));
 const isArchived = (task: Task) => Boolean(Number(task.status_is_archived));
 
-const isOverdue = (task: Task, today: string) => isOpenTask(task) && Boolean(task.due_on && task.due_on < today);
+/** Overdue by core's one definition, as the task lists group it (entities/task/model/due-groups.ts). */
+const isOverdue = (task: Task, today: string) =>
+  isOverdueOn(task.due_on?.slice(0, 10) ?? null, today, taskStatusFlagsOf(task));
 
 function projectState(project: Project, own: Task[], start: string | null, today: string): ProjectState {
   const done = own.filter(isDone).length;
