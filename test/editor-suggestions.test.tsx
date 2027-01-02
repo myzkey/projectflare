@@ -13,6 +13,7 @@ import { useState } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { type EditorSuggestionSource, MarkdownEditor, preloadMarkdownEditor } from "../packages/ui/src";
 import { editorText, lexicalEditorOf, typeInEditor } from "./support/editor";
+import { settle } from "./support/wait";
 
 beforeAll(preloadMarkdownEditor, 30_000);
 afterEach(cleanup);
@@ -166,7 +167,7 @@ describe("editor suggestions", () => {
     fireEvent.compositionStart(root, { data: "" });
     expect(editor.isComposing()).toBe(true);
     type(editor, "%");
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await settle();
     expect(screen.queryByRole("listbox")).toBeNull();
     // (jsdom passes for WebKit, where only an empty composition ends on compositionend: a cancelled one.)
     fireEvent.compositionEnd(root, { data: "" });
@@ -190,7 +191,7 @@ describe("editor suggestions", () => {
     // Composing in an open list leaves it as it was until the composition ends.
     fireEvent.compositionStart(root, { data: "" });
     type(editor, "り");
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await settle();
     expect(screen.getByRole("listbox", { name: "Fruits" })).toBe(list);
     expect(within(list).getAllByRole("option")).toHaveLength(2);
     fireEvent.compositionEnd(root, { data: "" });
@@ -220,7 +221,7 @@ describe("editor suggestions", () => {
         { discrete: true },
       );
     });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await settle();
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 });
