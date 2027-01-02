@@ -131,3 +131,46 @@ test("shares a Claude Code session, links its work to tasks, and deletes it", as
   await expect(page.getByRole("article").filter({ hasText: sessionTitle })).toHaveCount(0);
   await expect(page.getByText("No AI activity reported yet.")).toBeVisible();
 });
+
+test("says a session was deleted when the list is read again before the sharing setting", async ({
+  page,
+  app,
+  api,
+  request,
+  unique,
+}) => {
+  const project = await api.createProject({ name: unique("E2E agents") });
+  await api.put(`/api/projects/${project.id}/ai-activity/settings`, { enabled: true });
+  const { token } = await api.post<{ token: string }>(`/api/workspaces/${demoWorkspaceId}/api-tokens`, {
+    name: unique("E2E recorder"),
+    purpose: "ai_activity",
+    projectIds: [project.id],
+  });
+  const sessionTitle = unique("E2E session");
+  await publish(request, token, {
+    schemaVersion: 1,
+    projectId: project.id,
+    session: {
+      clientSessionId: randomUUID(),
+      tool: "claude_code",
+      title: sessionTitle,
+      startedAt: new Date(Date.now() - 3_600_000).toISOString(),
+      state: "active",
+      sequence: 1,
+    },
+  });
+
+  await app.gotoProjectPage(project, "ai-activity");
+  const card = page.getByRole("article").filter({ hasText: sessionTitle });
+  await expect(card).toBeVisible();
+  // After the delete both are read again. The list comes first here, so the session (and its Delete button) is gone
+  // from the page while the delete still waits for the setting: the notice must show all the same.
+  await page.route("**/ai-activity/settings", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await route.continue();
+  });
+  page.once("dialog", (dialog) => void dialog.accept());
+  await card.getByRole("button", { name: "Delete", exact: true }).click();
+  await app.expectToast("Deleted 1 session.");
+  await expect(card).toHaveCount(0);
+});

@@ -187,9 +187,12 @@ function DeleteButton({ projectId, target }: { projectId: string; target: { sess
       disabled={remove.isPending}
       onClick={() => {
         if (!window.confirm(confirm)) return;
-        remove.mutate(target, {
-          onSuccess: (result) => notify.success(t("deleted", { count: result.deleted })),
-        });
+        // A session's own button leaves the page with it, once the list is read again, and the callbacks of mutate()
+        // do not run after that: the promise still answers. A failure is told by the query client.
+        remove.mutateAsync(target).then(
+          (result) => notify.success(t("deleted", { count: result.deleted })),
+          () => undefined,
+        );
       }}
     >
       {label}

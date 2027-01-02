@@ -27,7 +27,7 @@ const fieldLabelWords =
 export class Api {
   constructor(private readonly request: APIRequestContext) {}
 
-  private async send<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, data?: unknown): Promise<T> {
+  private async send<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, data?: unknown): Promise<T> {
     const response = await this.request.fetch(path, { method, data });
     expect(response.ok(), `${method} ${path} → ${response.status()} ${await response.text()}`).toBe(true);
     return (response.status() === 204 ? undefined : await response.json()) as T;
@@ -39,6 +39,10 @@ export class Api {
 
   post<T>(path: string, data: unknown = {}) {
     return this.send<T>("POST", path, data);
+  }
+
+  put<T>(path: string, data: unknown) {
+    return this.send<T>("PUT", path, data);
   }
 
   patch<T>(path: string, data: unknown) {
