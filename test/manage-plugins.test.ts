@@ -58,12 +58,13 @@ function createPorts() {
         else installed.push(plugin);
         return plugin;
       },
-      async setEnabled(workspaceId, pluginId, enabled) {
+      async setEnabled(workspaceId, pluginId, enabled, now) {
         const plugin = installed.find(
           (candidate) => candidate.workspaceId === workspaceId && candidate.pluginId === pluginId,
         );
         if (!plugin) return null;
         plugin.enabled = enabled;
+        plugin.updatedAt = now;
         return plugin;
       },
     },
@@ -265,6 +266,23 @@ describe("plugin management use cases", () => {
       "plugin:install",
       "plugin:activate",
     ]);
+  });
+
+  it("stores the clock's time as when a plugin was enabled or disabled", async () => {
+    const { ports } = createPorts();
+    const input = { workspaceId: "ws_demo", pluginId: "sample-plugin", approvedCapabilities: ["routes:register"] };
+    await installPluginUseCase(input, ports);
+
+    const disabled = await setPluginEnabledUseCase("ws_demo", "sample-plugin", false, {
+      ...ports,
+      clock: { now: () => "2026-06-13T08:30:00.000Z" },
+    });
+
+    expect(disabled).toMatchObject({
+      enabled: false,
+      installedAt: "2026-06-12T00:00:00.000Z",
+      updatedAt: "2026-06-13T08:30:00.000Z",
+    });
   });
 
   it("answers 404 plugin_not_installed when the plugin is removed while it is being changed", async () => {

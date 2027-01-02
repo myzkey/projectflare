@@ -1,6 +1,6 @@
 import type { InstalledPlugin } from "@projectflare/core/domain/plugin";
 import type { PluginRepository } from "@projectflare/core/ports/plugins";
-import { database, sqlNow, sqlTimestamp } from "../database";
+import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import {
   installedPluginColumns,
@@ -67,10 +67,10 @@ export function createPluginRepository(env: Env): PluginRepository {
       return installed ?? plugin;
     },
 
-    async setEnabled(workspaceId, pluginId, enabled) {
+    async setEnabled(workspaceId, pluginId, enabled, now) {
       await db()
         .updateTable("installed_plugins")
-        .set({ enabled: enabled ? 1 : 0, updated_at: sqlNow() })
+        .set({ enabled: enabled ? 1 : 0, updated_at: sqlTimestamp(now) })
         .where("workspace_id", "=", workspaceId)
         .where("plugin_id", "=", pluginId)
         .execute();

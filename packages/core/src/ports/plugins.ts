@@ -25,8 +25,11 @@ export type PluginRepository = {
     /** The use case's clock time: when it was installed, or replaced. */
     now: string;
   }): Promise<InstalledPlugin>;
-  /** The plugin as changed; null when the workspace does not have it installed. */
-  setEnabled(workspaceId: string, pluginId: string, enabled: boolean): Promise<InstalledPlugin | null>;
+  /**
+   * The plugin as changed, `now` (the use case's clock time) as when it was last changed; null when the workspace
+   * does not have it installed.
+   */
+  setEnabled(workspaceId: string, pluginId: string, enabled: boolean, now: string): Promise<InstalledPlugin | null>;
 };
 
 export type PluginRuntime = {
