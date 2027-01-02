@@ -74,8 +74,8 @@ export default {
     internal_error: "Na serwerze wystąpił błąd. Spróbuj ponownie za chwilę.",
     request_failed: "Serwer nie odpowiedział zgodnie z oczekiwaniami. Spróbuj ponownie za chwilę.",
     network_error: "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
-    category_not_found: "Ta kategoria już nie istnieje.",
-    milestone_not_found: "Ten kamień milowy już nie istnieje.",
+    category_not_found: "Ta kategoria już nie istnieje. Wybierz inną.",
+    milestone_not_found: "Ten kamień milowy już nie istnieje. Wybierz inny.",
     member_not_found: "Ta osoba nie jest już członkiem.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "pl">;
