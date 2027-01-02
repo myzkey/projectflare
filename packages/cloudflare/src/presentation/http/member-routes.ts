@@ -108,13 +108,14 @@ export const memberRoutes = {
   },
   "POST /api/invitations/:invitationId/resend": async (context) => {
     const { ports, actor, baseUrl } = members(context);
+    const manager = { ...actor, token: context.access.token };
     return json(
-      presentInvitationResult(await resendInvitationUseCase(context.params.invitationId, actor, { baseUrl }, ports)),
+      presentInvitationResult(await resendInvitationUseCase(context.params.invitationId, manager, { baseUrl }, ports)),
     );
   },
   "DELETE /api/invitations/:invitationId": async (context) => {
     const { ports, actor } = members(context);
-    await revokeInvitationUseCase(context.params.invitationId, actor, ports);
+    await revokeInvitationUseCase(context.params.invitationId, { ...actor, token: context.access.token }, ports);
     return new Response(null, { status: 204 });
   },
   "GET /api/invite/:token": async (context) => {

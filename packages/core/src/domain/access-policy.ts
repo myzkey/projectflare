@@ -75,7 +75,8 @@ export const accessRequirements = {
   "invitations.read": workspaceAdmin,
   // Project admins may invite into their project; the use case checks that.
   "invitations.create": workspaceAdmin,
-  // The use cases check whose invitation it is, or the invitation's token.
+  // The use cases check whose invitation it is (its organization's admins, never with a token; anyone else is
+  // told it does not exist), or the invitation's token.
   "invitations.manageOwn": userWrites,
   "invitations.open": user,
   "invitations.accept": userWrites,

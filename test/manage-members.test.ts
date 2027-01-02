@@ -10,6 +10,7 @@ import {
   leaveWorkspaceUseCase,
   previewInvitationUseCase,
   removeWorkspaceMemberUseCase,
+  resendInvitationUseCase,
   revokeInvitationUseCase,
   setProjectMemberUseCase,
 } from "../packages/core/src/application/usecases/manage-members";
@@ -144,10 +145,10 @@ function createPorts(
   return { ports, workspaceMembers, projectMembers, invitations, mailer };
 }
 
-const owner = { id: "usr_owner", name: "Owner" };
-const admin = { id: "usr_admin", name: "Admin" };
-const member = { id: "usr_member", name: "Member" };
-const newcomer = { id: "usr_new", name: "New" };
+const owner = { id: "usr_owner", name: "Owner", token: null };
+const admin = { id: "usr_admin", name: "Admin", token: null };
+const member = { id: "usr_member", name: "Member", token: null };
+const newcomer = { id: "usr_new", name: "New", token: null };
 const context = { baseUrl: "https://flare.example.com" };
 
 describe("access rules", () => {
@@ -388,6 +389,61 @@ describe("invitations", () => {
     await admitSignedInUserUseCase({ id: "usr_second", email: "second@example.com" }, { workspaceId: "ws_1" }, ports);
     expect(workspaceMembers.get("usr_first")).toBe("owner");
     expect(workspaceMembers.has("usr_second")).toBe(false);
+  });
+
+  describe("sent again or revoked", () => {
+    const writeToken = {
+      tokenId: "tok_1",
+      workspaceId: "ws_1",
+      accessLevel: "write",
+      purpose: "general",
+      projectIds: null,
+    } as const;
+    const notFound = { code: "invitation_not_found", status: 404 };
+
+    async function invited() {
+      const made = createPorts();
+      await inviteMemberUseCase("ws_1", { email: "new@example.com" }, admin, context, made.ports);
+      made.mailer.send.mockClear();
+      return made;
+    }
+
+    it.each([
+      ["a member who is no admin", member],
+      ["someone outside the organization", newcomer],
+      ["an admin's read-only token", { ...admin, token: { ...writeToken, accessLevel: "read" as const } }],
+      // Administering an organization is never done with a token, whatever the token allows.
+      ["an admin's token that writes", { ...admin, token: writeToken }],
+      ["an owner's token that writes", { ...owner, token: writeToken }],
+    ])("answers %s as it answers for an invitation that is not there", async (_who, actor) => {
+      const { ports, invitations, mailer } = await invited();
+      const before = invitations.get("inv_1");
+
+      await expect(resendInvitationUseCase("inv_1", actor, context, ports)).rejects.toMatchObject(notFound);
+      await expect(revokeInvitationUseCase("inv_1", actor, ports)).rejects.toMatchObject(notFound);
+      await expect(resendInvitationUseCase("inv_missing", actor, context, ports)).rejects.toMatchObject(notFound);
+      await expect(revokeInvitationUseCase("inv_missing", actor, ports)).rejects.toMatchObject(notFound);
+
+      // Still open, with the link it was sent with, and nothing sent.
+      expect(invitations.get("inv_1")).toEqual(before);
+      expect(before).toMatchObject({ token_hash: "hash:token_1", revokedAt: null });
+      expect(mailer.send).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["an admin", admin],
+      ["an owner", owner],
+    ])("is done by %s signed in", async (_who, actor) => {
+      const { ports, invitations, mailer } = await invited();
+
+      const resent = await resendInvitationUseCase("inv_1", actor, context, ports);
+      expect(resent).toMatchObject({ status: "invited", invitation: { id: "inv_1" }, emailSent: true });
+      expect(invitations.get("inv_1")?.token_hash).toBe("hash:token_2");
+      expect(mailer.send).toHaveBeenCalledTimes(1);
+
+      await revokeInvitationUseCase("inv_1", actor, ports);
+      expect(invitations.get("inv_1")?.revokedAt).toBe(now);
+    });
   });
 });
 
