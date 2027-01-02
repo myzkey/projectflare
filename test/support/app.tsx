@@ -198,6 +198,21 @@ export const responses: Record<string, unknown> = {
   "/api/wiki/wiki_1/revisions": [],
 };
 
+/**
+ * The moment the page tests run at: a day within the mocked project's period (2026-06-01 to 2026-07-15), after the
+ * mocked task's due date (2026-06-18). What is overdue, due soon or on today's calendar then stays the same whenever
+ * the tests are run.
+ */
+const appNow = new Date(2026, 5, 24, 12);
+
+/**
+ * Sets the clock to `appNow` (only the date: timers run as usual). stubAppApi does it; a test that moved the clock
+ * or its timers itself (vi.useFakeTimers, vi.useRealTimers) calls it to go on at `appNow`.
+ */
+export function fixAppDate() {
+  vi.useFakeTimers({ toFake: ["Date"], now: appNow });
+}
+
 /** Per-test replacements for the mocked API responses, by path or by "METHOD path" (a function gets the request). */
 export const overrides: Record<string, unknown> = {};
 
@@ -300,6 +315,7 @@ export function stubApi(answer: Answer = () => undefined) {
  * is, which is how a test refuses a request.
  */
 export function stubAppApi() {
+  fixAppDate();
   localStorage.clear();
   localStorage.setItem("projectflare.locale", "en");
   stubApi(async (url, init) => {
@@ -315,10 +331,11 @@ export function stubAppApi() {
   });
 }
 
-/** After each test: unmounts the app, and forgets the overrides, the mocks, the URL and what was stored. */
+/** After each test: unmounts the app, and forgets the overrides, the mocks, the clock, the URL and what was stored. */
 export function resetApp() {
   setOverrides({});
   cleanup();
+  vi.useRealTimers();
   window.history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
   localStorage.clear();

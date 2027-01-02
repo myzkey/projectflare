@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
-import { preloadApp, resetApp, stubAppApi, overrides, responses, setOverrides } from "./support/app";
+import { fixAppDate, preloadApp, resetApp, stubAppApi, overrides, responses, setOverrides } from "./support/app";
 import { settle } from "./support/wait";
 
 beforeAll(preloadApp, 60_000);
@@ -263,6 +263,7 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
       await vi.advanceTimersByTimeAsync(1000);
     } finally {
       vi.useRealTimers();
+      fixAppDate();
     }
     cleanup();
 
