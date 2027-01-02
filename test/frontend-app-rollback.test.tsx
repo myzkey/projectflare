@@ -172,5 +172,35 @@ describe("React app: a change shown at once that the server refuses", () => {
       expect(await screen.findByText("You don't have permission to do this.")).toBeTruthy();
       expect(notices("forbidden")).toBe(1);
     });
+
+    it("puts a task's status and priority back, each with one notice", async () => {
+      const status = held();
+      const priority = held();
+      const answers = [status, priority];
+      setOverrides({
+        "/api/workspaces/ws_demo/tasks": { tasks: [mine], truncated: false },
+        "PATCH /api/tasks/tsk_1": () => answers.shift()?.response,
+      });
+      window.history.replaceState(null, "", "/my-tasks");
+      render(<App />);
+
+      const select = (name: string) => screen.getByRole("combobox", { name }) as unknown as HTMLSelectElement;
+      const patches = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PATCH");
+      await waitFor(() => expect(select("Status").value).toBe("in_progress"));
+      fireEvent.change(select("Status"), { target: { value: "todo" } });
+      await waitFor(() => expect(patches()).toHaveLength(1));
+      expect(select("Status").value).toBe("todo");
+      status.answer(reply({ error: "forbidden" }, 403));
+      await waitFor(() => expect(select("Status").value).toBe("in_progress"));
+      expect(await screen.findByText("You don't have permission to do this.")).toBeTruthy();
+      expect(notices("forbidden")).toBe(1);
+
+      fireEvent.change(select("Priority"), { target: { value: "low" } });
+      await waitFor(() => expect(patches()).toHaveLength(2));
+      expect(select("Priority").value).toBe("low");
+      priority.answer(reply({ error: "task_not_found" }, 404));
+      await waitFor(() => expect(select("Priority").value).toBe("high"));
+      expect(notices("task_not_found")).toBe(1);
+    });
   });
 });
