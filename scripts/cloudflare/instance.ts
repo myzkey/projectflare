@@ -48,14 +48,11 @@ import {
   workerExists,
   workerOwnership,
 } from "./instance-lib.ts";
-import { findD1Id, latestMigration, parseCreatedD1Id } from "./lib.ts";
+import { argValue, findD1Id, latestMigration, parseCreatedD1Id, postgresUrlOf } from "./lib.ts";
 import { handOver, isMissingTable, sqlString } from "./release.ts";
 
 const command = process.argv[2];
-const arg = (name: string) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index > 0 ? (process.argv[index + 1] ?? null) : null;
-};
+const arg = (name: string) => argValue(process.argv, name);
 const adopt = process.argv.includes("--adopt");
 const rollback = process.argv.includes("--rollback");
 const operationId = arg("operation-id") ?? `op_${randomUUID()}`;
@@ -145,11 +142,7 @@ async function query<T>(manifest: InstanceManifest, sql: string): Promise<SqlAns
   return rows ? { ok: true, rows } : { ok: false, missingTable: isMissingTable(run.output) };
 }
 
-function postgresUrl() {
-  const url = process.env.PROJECTFLARE_POSTGRES_URL?.trim();
-  if (!url) throw new Error("set PROJECTFLARE_POSTGRES_URL for an instance on PostgreSQL");
-  return url;
-}
+const postgresUrl = () => postgresUrlOf(process.env, "set PROJECTFLARE_POSTGRES_URL for an instance on PostgreSQL");
 
 const ownTables = "('d1_migrations', 'schema_migrations', 'instance_identity', 'instance_operation_lock')";
 

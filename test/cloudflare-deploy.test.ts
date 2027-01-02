@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { pendingMigrations } from "../scripts/db/migrate-postgres";
 import {
   argsForLog,
+  argValue,
   findHyperdriveId,
   parseCreatedHyperdriveId,
   deployedUrl,
@@ -15,6 +16,7 @@ import {
   latestMigration,
   listIncludes,
   parseCreatedD1Id,
+  postgresUrlOf,
   readSettings,
   renderWranglerConfig,
   secretArgsVariable,
@@ -23,6 +25,20 @@ import {
 
 const template = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
 const d1Id = "0f1e2d3c-4b5a-6978-8796-a5b4c3d2e1f0";
+
+describe("what the scripts are given", () => {
+  it("reads the value after an option, and nothing for one that is absent or last", () => {
+    const argv = ["node", "instance.ts", "apply", "--manifest", "m.json", "--result"];
+    expect(argValue(argv, "manifest")).toBe("m.json");
+    expect(argValue(argv, "result")).toBeNull();
+    expect(argValue(argv, "operation-id")).toBeNull();
+  });
+
+  it("takes the PostgreSQL URL from the environment, or says what is missing", () => {
+    expect(postgresUrlOf({ PROJECTFLARE_POSTGRES_URL: " postgres://db \n" }, "set it")).toBe("postgres://db");
+    expect(() => postgresUrlOf({ PROJECTFLARE_POSTGRES_URL: " " }, "set it")).toThrow("set it");
+  });
+});
 
 describe("deploy settings", () => {
   it("uses the defaults of the committed wrangler.toml", () => {

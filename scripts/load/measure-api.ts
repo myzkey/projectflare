@@ -15,17 +15,13 @@
  * Only for a local server: it signs in as the development user (AUTH_MODE=development).
  */
 import { writeFileSync } from "node:fs";
+import { requiredOption } from "./options.ts";
 
-function option(name: string, fallback?: string): string {
-  const value = process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
-  if (value === undefined) throw new Error(`--${name} is required`);
-  return value;
-}
-const base = option("base", "http://127.0.0.1:8797");
-const slug = option("project");
-const runs = Number(option("runs", "10"));
-const out = option("out", "");
-const workspaceId = option("workspace", "ws_demo");
+const base = requiredOption("base", "http://127.0.0.1:8797");
+const slug = requiredOption("project");
+const runs = Number(requiredOption("runs", "10"));
+const out = requiredOption("out", "");
+const workspaceId = requiredOption("workspace", "ws_demo");
 if (!/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(base)) throw new Error("--base must be a local server");
 
 type Perf = { total?: number; sqlWall?: number; d1?: number; queries?: number; rowsRead?: number };

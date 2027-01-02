@@ -5,6 +5,19 @@
 
 export const placeholderD1Id = "replace-with-cloudflare-d1-database-id";
 
+/** The value after `--name` on a command line (`--name value`), or null. */
+export function argValue(argv: readonly string[], name: string): string | null {
+  const index = argv.indexOf(`--${name}`);
+  return index > 0 ? (argv[index + 1] ?? null) : null;
+}
+
+/** PROJECTFLARE_POSTGRES_URL of an environment; without one, an error that says `missing`. */
+export function postgresUrlOf(env: Record<string, string | undefined>, missing: string): string {
+  const url = env.PROJECTFLARE_POSTGRES_URL?.trim();
+  if (!url) throw new Error(missing);
+  return url;
+}
+
 export type DeploySettings = {
   workerName: string;
   /** "d1" (default) or "postgres" (through Hyperdrive). */
