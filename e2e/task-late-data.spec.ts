@@ -49,7 +49,7 @@ test("shows no new task form on the edit page while the project's tasks load", a
 
 test("keeps what was typed when a ?template= comes after the new task form", async ({ page, app, api, unique }) => {
   const project = await api.createProject({ name: unique("E2E Late template") });
-  const template = await api.post<{ id: string }>(`/api/projects/${project.id}/task-templates`, {
+  const template = await api.createTemplate(project.id, {
     name: unique("Late"),
     title: "Title from the template",
     description: "From the template",
