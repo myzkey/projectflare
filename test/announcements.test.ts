@@ -73,6 +73,27 @@ describe.each(testDialects)("announcements API on %s", (dialect) => {
     expect(audits.map((row: any) => row.action)).toEqual(["announcement.create", "announcement.delete"]);
   });
 
+  it("refuses a title or body that is not text, has control characters or is too large", async () => {
+    for (const [body, error] of [
+      [{ title: 5 }, "invalid_title"],
+      [{ title: "a\u0000b" }, "invalid_title"],
+      [{ title: "two\nlines" }, "invalid_title"],
+      [{ title: "T", body: 5 }, "invalid_body"],
+      [{ title: "T", body: "a\u0000b" }, "invalid_body"],
+      [{ title: "T", body: "x".repeat(10_001) }, "invalid_body"],
+    ] as const) {
+      const response = await owner("POST", "/announcements", body);
+      expect(response.status, JSON.stringify(body).slice(0, 60)).toBe(400);
+      expect(((await response.json()) as { error: string }).error).toBe(error);
+    }
+    expect(await db.get("SELECT COUNT(*) AS n FROM announcements")).toEqual({ n: 0 });
+    // A body of the limit once trimmed, with line breaks, is taken; none is an empty one.
+    const long = `${"x".repeat(9_997)}\n\ny`;
+    const posted = await list(await owner("POST", "/announcements", { title: "T", body: ` ${long} ` }), 201);
+    expect(posted.items[0].body).toBe(long);
+    expect((await list(await owner("POST", "/announcements", { title: "U", body: null }), 201)).items[0].body).toBe("");
+  });
+
   it("counts what came before someone joined as read", async () => {
     await list(await owner("POST", "/announcements", { title: "Welcome" }), 201);
     await db.exec(

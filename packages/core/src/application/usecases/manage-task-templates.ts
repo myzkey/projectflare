@@ -10,6 +10,7 @@ import {
   type TaskTemplate,
   type TaskTemplateFields,
 } from "../../domain/task-template";
+import { parseId, parseOptional } from "../../domain/values";
 import type { TaskTemplateUseCasePorts } from "../../ports/task-templates";
 
 export type TaskTemplateInput = {
@@ -106,7 +107,8 @@ async function checkFields(
   const given = (key: keyof TaskTemplateInput) => input[key] !== undefined || !current;
   let categoryId = current?.categoryId ?? null;
   if (given("categoryId")) {
-    categoryId = typeof input.categoryId === "string" && input.categoryId ? input.categoryId : null;
+    // null or "" is no category; anything but an id is refused, never read as "no category".
+    categoryId = parseOptional(input.categoryId, (value) => parseId(value, { field: "categoryId" })) ?? null;
     if (categoryId && !(await ports.templates.categoryExists(projectId, categoryId))) {
       throw new ApplicationError("category_not_found", 400);
     }

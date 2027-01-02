@@ -165,6 +165,36 @@ describe.each(testDialects)("recurring tasks on %s", (dialect) => {
     ).toBe(403);
   });
 
+  it("refuses a wrong-typed assignee, milestone, offset or flag, and keeps what is stored", async () => {
+    await seedMembers(db, { id: "usr_e", email: "editor@example.com", name: "Editor", projects: { prj_r: "editor" } });
+    const owner = { id: "usr_e" };
+    const recurrence = await createDaily({ assigneeUserId: owner.id });
+    expect(recurrence.assigneeUserId).toBe(owner.id);
+    const patch = (body: unknown) => api("PATCH", `/api/projects/prj_r/recurrences/${recurrence.id}`, body);
+    for (const [body, error, field] of [
+      [{ assigneeUserId: 5 }, "invalid_field", "assigneeUserId"],
+      [{ assigneeUserId: { id: owner.id } }, "invalid_field", "assigneeUserId"],
+      [{ milestoneId: ["m"] }, "invalid_field", "milestoneId"],
+      [{ milestoneId: true }, "invalid_field", "milestoneId"],
+      [{ templateId: 5 }, "recurrence_template_required", "templateId"],
+      [{ templateId: " " }, "recurrence_template_required", "templateId"],
+      [{ dueOffsetDays: "2" }, "recurrence_due_offset_invalid", "dueOffsetDays"],
+      [{ dueOffsetDays: 1.5 }, "recurrence_due_offset_invalid", "dueOffsetDays"],
+      [{ dueOffsetDays: -1 }, "recurrence_due_offset_invalid", "dueOffsetDays"],
+      [{ skipIfOpen: "false" }, "recurrence_skip_if_open_invalid", "skipIfOpen"],
+      [{ startOnOccurrence: 0 }, "recurrence_start_on_occurrence_invalid", "startOnOccurrence"],
+    ] as const) {
+      expect(await patch(body), JSON.stringify(body)).toMatchObject({ status: 400, body: { error, field } });
+    }
+    expect(
+      await db.get("SELECT assignee_user_id, due_offset_days FROM task_recurrences WHERE id = ?", recurrence.id),
+    ).toEqual({ assignee_user_id: owner.id, due_offset_days: 2 });
+    // null and "" still clear the assignee.
+    expect((await patch({ assigneeUserId: "" })).body.assigneeUserId).toBeNull();
+    expect((await patch({ assigneeUserId: owner.id })).body.assigneeUserId).toBe(owner.id);
+    expect((await patch({ assigneeUserId: null, milestoneId: null })).body.assigneeUserId).toBeNull();
+  });
+
   it("makes one task for a message handled twice, with the template's values and history as automation", async () => {
     const recurrence = await createDaily();
     await setNextRun(recurrence.id, "2026-03-09T21:00:00.000Z");
