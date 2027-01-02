@@ -54,20 +54,14 @@ export async function createTaskDependencyUseCase(
     ports.collaboration.findTaskProjectId(input.taskId),
     ports.collaboration.findTaskProjectId(dependsOnTaskId),
   ]);
-  if (projectId !== null || dependsOnProjectId !== null) {
-    if (!dependsOnProjectId) throw new ApplicationError("task_not_found", 404);
-    if (projectId !== dependsOnProjectId) throw new ApplicationError("dependency_must_be_in_same_project", 400);
-  }
+  // Every task is in a project: one without was deleted since its access was checked.
+  if (!projectId || !dependsOnProjectId) throw new ApplicationError("task_not_found", 404);
+  if (projectId !== dependsOnProjectId) throw new ApplicationError("dependency_must_be_in_same_project", 400);
   const dependency: TaskDependency = {
     taskId: input.taskId,
     dependsOnTaskId,
     createdAt: ports.clock.now(),
   };
-  if (!projectId) {
-    await ports.collaboration.createDependency(dependency);
-    return dependency;
-  }
-
   // The checks are made against the project's dependencies as of a version, and the dependency is written only if
   // it is still that one: two links checked at once (A on B, B on A) cannot both be written. The one that loses
   // checks again against the list that now holds the other.

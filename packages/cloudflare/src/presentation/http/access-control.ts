@@ -8,7 +8,8 @@ import type { TokenRestriction } from "@projectflare/core/domain/api-token";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import { createAccessFacts } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
-import { type AccessUser, bootstrapWorkspaceId } from "../../infrastructure/cloudflare/identity/access-user";
+import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
+import { bootstrapWorkspaceId } from "../../infrastructure/cloudflare/ids";
 
 /** What the signed-in user may do (core's RequestAccess). Every /api route checks it before doing anything. */
 export type RequestAccess = CoreRequestAccess<AccessUser>;

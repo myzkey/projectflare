@@ -84,11 +84,11 @@ export const instanceLimitReached = (limit: InstanceLimitName, max: number) =>
 
 /**
  * What a read-only instance does with a queue message: work the database still holds is redone after read-only ends
- * (the outbox, due recurrences, the overdue scan, by cron), so its message is acknowledged; the rest waits in the
+ * (the outbox and due recurrences, by cron), so its message is acknowledged; the rest waits in the
  * queue, tried again every 5 minutes (docs/limits.md).
  */
 export function readOnlyQueueAction(messageType: unknown): { ack: true } | { ack: false; retryDelaySeconds: number } {
-  const redoneLater = ["outbox.dispatch", "recurrence.run", "automation.overdue_scan"];
+  const redoneLater = ["outbox.dispatch", "recurrence.run"];
   return typeof messageType === "string" && redoneLater.includes(messageType)
     ? { ack: true }
     : { ack: false, retryDelaySeconds: 300 };

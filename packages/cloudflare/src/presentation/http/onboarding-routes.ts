@@ -6,7 +6,7 @@ import {
   onboardingStateUseCase,
   removeSampleProjectUseCase,
 } from "@projectflare/core/application/usecases/manage-onboarding";
-import { bootstrapWorkspaceId } from "../../infrastructure/cloudflare/identity/access-user";
+import { bootstrapWorkspaceId } from "../../infrastructure/cloudflare/ids";
 import { createOnboardingPorts } from "../../infrastructure/adapters";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
