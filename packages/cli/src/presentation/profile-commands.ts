@@ -12,7 +12,7 @@ import {
 import { type Identity, readMe } from "../application/server-data.ts";
 import type { Command } from "./command.ts";
 import { profileOption, projectOption, serverClient, stringOption } from "./server.ts";
-import { plain } from "./table.ts";
+import { labelled, plain } from "./table.ts";
 
 /** Who the token acts as, for people: never the token itself. */
 function identityLines(identity: Identity): string[] {
@@ -189,8 +189,8 @@ const statusCommand: Command = {
       ["Config", result.userConfig],
       ["Repository", result.repoConfig ?? "no .projectflare.json"],
     ];
-    const text = rows.map(([key, value]) => `${`${key}:`.padEnd(12)}${value}`);
-    if (identity) text.push(`${"Server:".padEnd(12)}reachable`, ...identityLines(identity).map((line) => `  ${line}`));
+    const text = rows.map(([key, value]) => labelled(key, value, 12));
+    if (identity) text.push(labelled("Server", "reachable", 12), ...identityLines(identity).map((line) => `  ${line}`));
     return { data: result, text: text.join("\n") };
   },
 };

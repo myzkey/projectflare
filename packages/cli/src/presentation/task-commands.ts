@@ -21,7 +21,7 @@ import {
   sessionProject,
   stringOption,
 } from "./server.ts";
-import { formatTable, plain } from "./table.ts";
+import { bodyLines, fieldRow, formatTable, plain } from "./table.ts";
 
 /**
  * `projectflare task ...`: a project's tasks as the server gives them (docs/cli.md#task-list). Filtering and order
@@ -129,10 +129,8 @@ const taskListCommand: Command = {
   },
 };
 
-function field(label: string, value: unknown): string {
-  const shown = value === null || value === undefined || value === "" ? "-" : value;
-  return `${`${label}:`.padEnd(11)}${plain(shown)}`;
-}
+/** A row of `task view`: its labels are 11 columns wide. */
+const field = (label: string, value: unknown) => fieldRow(label, value, 11);
 
 /** A task for people: its key and title, its fields, then its description line by line. */
 function formatTask(task: Task): string {
@@ -154,7 +152,7 @@ function formatTask(task: Task): string {
     field("ID", task.id),
   ];
   if (typeof task.description === "string" && task.description.trim()) {
-    lines.push("", ...task.description.split(/\r?\n/).map((line) => plain(line.replaceAll("\t", "    "))));
+    lines.push("", ...bodyLines(task.description));
   }
   return lines.join("\n");
 }

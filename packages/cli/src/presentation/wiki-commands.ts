@@ -1,8 +1,8 @@
 import { CliError } from "../application/errors.ts";
 import { readWikiPage, searchWiki, type WikiPage, wikiSearchMax } from "../application/server-data.ts";
 import type { Command } from "./command.ts";
-import { profileOption, projectOption, serverSession, sessionProject, stringOption } from "./server.ts";
-import { formatTable, plain } from "./table.ts";
+import { profileOption, projectOption, limitOption, serverSession, sessionProject, stringOption } from "./server.ts";
+import { bodyLines, fieldRow, formatTable, plain } from "./table.ts";
 
 /**
  * `projectflare wiki ...`: a project's wiki pages as the server gives them (docs/cli.md#wiki-search). Reading only:
@@ -20,17 +20,14 @@ const wikiSearchCommand: Command = {
     cursor: { type: "string", valueName: "cursor", description: "The next page, as the last one gave it" },
   },
   async run(context) {
-    const limitInput = stringOption(context, "limit") ?? "20";
-    if (!/^[0-9]{1,3}$/.test(limitInput) || Number(limitInput) < 1 || Number(limitInput) > wikiSearchMax) {
-      throw new CliError("invalid_argument", `--limit: a whole number, 1 to ${wikiSearchMax}.`);
-    }
+    const limit = limitOption(context, wikiSearchMax);
     const session = serverSession(context);
     const query = context.args.query?.trim() || undefined;
     const cursor = stringOption(context, "cursor");
     const page = await searchWiki(session.api, await sessionProject(session), {
       ...(query ? { query } : {}),
       ...(cursor ? { cursor } : {}),
-      limit: Number(limitInput),
+      limit,
       signal: context.signal,
     });
     const text = page.items.length
@@ -50,18 +47,16 @@ const wikiSearchCommand: Command = {
 
 /** A page for people: its title, its fields, then its Markdown line by line. */
 function formatPage(page: WikiPage): string {
-  const field = (label: string, value: unknown) =>
-    `${`${label}:`.padEnd(10)}${plain(value === null || value === undefined || value === "" ? "-" : value)}`;
   const lines = [
     plain(page.title),
     "",
-    field("Revision", page.revision),
-    field("Updated", page.updatedAt),
-    field("Parent", page.parentPageId),
-    field("ID", page.id),
+    fieldRow("Revision", page.revision, 10),
+    fieldRow("Updated", page.updatedAt, 10),
+    fieldRow("Parent", page.parentPageId, 10),
+    fieldRow("ID", page.id, 10),
   ];
   if (typeof page.bodyMarkdown === "string" && page.bodyMarkdown.trim()) {
-    lines.push("", ...page.bodyMarkdown.split(/\r?\n/).map((line) => plain(line.replaceAll("\t", "    "))));
+    lines.push("", ...bodyLines(page.bodyMarkdown));
   }
   return lines.join("\n");
 }
