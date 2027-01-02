@@ -38,9 +38,9 @@ describe("URLs that requests are sent to", () => {
     expect(() => checkOutboundUrl(url, "bad")).toThrow("bad");
   });
 
-  it("needs https to be saved, and still sends to an http one saved before", () => {
+  it("needs https, to be saved and to be sent to", () => {
     expect(() => checkOutboundUrl("http://example.com/", "bad")).toThrow("bad");
-    expect(isPublicUrl("http://example.com/")).toBe(true);
+    expect(isPublicUrl("http://example.com/")).toBe(false);
   });
 
   it("shows only the host of a saved URL", () => {
@@ -72,9 +72,10 @@ describe("postToUserUrl", () => {
     await expect(postToUserUrl("https://example.com/", {})).rejects.toThrow(`webhook answered ${status}`);
   });
 
-  it("sends nothing to a private address saved before URLs were checked", async () => {
+  it("sends nothing to a stored URL that is private or not https", async () => {
     const fetcher = answer(200);
-    await expect(postToUserUrl("http://169.254.169.254/", {})).rejects.toThrow("not allowed");
+    await expect(postToUserUrl("https://169.254.169.254/", {})).rejects.toThrow("not allowed");
+    await expect(postToUserUrl("http://example.com/", {})).rejects.toThrow("not allowed");
     expect(fetcher).not.toHaveBeenCalled();
   });
 });
