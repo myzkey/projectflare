@@ -1,6 +1,6 @@
 import { listLimit } from "../../domain/values";
 import { checkTextFields } from "../../domain/input-checks";
-import { ApplicationError } from "../../domain/errors";
+import { ApplicationError, wikiPageNotFound, wikiRevisionNotFound } from "../../domain/errors";
 import { encodeCursor, type SearchPage, searchLimits, textQueryOf, wikiCursorKey } from "../../domain/task-query";
 import {
   type WikiPage,
@@ -140,7 +140,7 @@ export async function updateWikiPageUseCase(
 ): Promise<WikiPage> {
   checkTextFields(input, wikiTextFields);
   const existing = await ports.wiki.findPage(pageId);
-  if (!existing) throw new ApplicationError("wiki_page_not_found", 404);
+  if (!existing) throw wikiPageNotFound();
   const expected = input.expectedRevision ?? null;
   if (expected !== null && (!Number.isInteger(expected) || expected < 1)) {
     throw new ApplicationError("invalid_expected_revision", 400);
@@ -190,7 +190,7 @@ export async function updateWikiPageUseCase(
   // Moved along with the edit: at the end of its new place.
   if (moved) await ports.wiki.arrangePages(placeAmongSiblings(pages, pageId, parentPageId, null));
   const updated = await ports.wiki.findPage(pageId);
-  if (!updated) throw new ApplicationError("wiki_page_not_found", 404);
+  if (!updated) throw wikiPageNotFound();
   return updated;
 }
 
@@ -232,7 +232,7 @@ export async function restoreWikiRevisionUseCase(
   ports: WikiUseCasePorts,
 ): Promise<WikiPage> {
   const revision = await ports.wiki.findRevision(input.pageId, input.revisionId);
-  if (!revision) throw new ApplicationError("wiki_revision_not_found", 404);
+  if (!revision) throw wikiRevisionNotFound();
   return updateWikiPageUseCase(
     input.pageId,
     {
@@ -248,7 +248,7 @@ export async function restoreWikiRevisionUseCase(
 
 export async function getWikiRevisionUseCase(pageId: string, revisionId: string, ports: WikiUseCasePorts) {
   const revision = await ports.wiki.findRevision(pageId, revisionId);
-  if (!revision) throw new ApplicationError("wiki_revision_not_found", 404);
+  if (!revision) throw wikiRevisionNotFound();
   return revision;
 }
 
@@ -298,7 +298,7 @@ export async function moveWikiPageUseCase(
   ports: WikiUseCasePorts,
 ): Promise<WikiPage> {
   const page = await ports.wiki.findPage(input.pageId);
-  if (!page) throw new ApplicationError("wiki_page_not_found", 404);
+  if (!page) throw wikiPageNotFound();
   const parentPageId = input.parentPageId || null;
   const beforePageId = input.beforePageId || null;
   const pages = await ports.wiki.listPagePlaces(page.projectId);

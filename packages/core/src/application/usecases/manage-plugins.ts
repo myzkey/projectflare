@@ -1,4 +1,4 @@
-import { ApplicationError } from "../../domain/errors";
+import { ApplicationError, pluginNotFound } from "../../domain/errors";
 import {
   assertValidPluginId,
   type InstalledPlugin,
@@ -37,7 +37,7 @@ export async function installPluginUseCase(
 ): Promise<InstalledPlugin> {
   const pluginId = parsePluginId(input.pluginId);
   const descriptor = await ports.catalog.findById(pluginId);
-  if (!descriptor) throw new ApplicationError("plugin_not_found", 404);
+  if (!descriptor) throw pluginNotFound();
   const approvedCapabilities = parseApprovedCapabilities(input.approvedCapabilities, descriptor);
   const settings = parsePluginSettings(input.settings, descriptor);
 
@@ -82,7 +82,7 @@ export async function setPluginEnabledUseCase(
     throw new ApplicationError("invalid_plugin_id", 400);
   }
   const descriptor = await ports.catalog.findById(pluginId);
-  if (!descriptor) throw new ApplicationError("plugin_not_found", 404);
+  if (!descriptor) throw pluginNotFound();
   const existing = await ports.plugins.findInstalled(workspaceId, pluginId);
   if (!existing) throw new ApplicationError("plugin_not_installed", 404);
 
@@ -108,7 +108,7 @@ export async function invokePluginRouteUseCase(
     throw new ApplicationError("invalid_plugin_id", 400);
   }
   const descriptor = await ports.catalog.findById(invocation.pluginId);
-  if (!descriptor) throw new ApplicationError("plugin_not_found", 404);
+  if (!descriptor) throw pluginNotFound();
 
   const route = descriptor.routes?.find(
     (candidate) => candidate.name === invocation.routeName && candidate.method === invocation.method,

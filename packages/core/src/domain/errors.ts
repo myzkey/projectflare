@@ -8,3 +8,26 @@ export class ApplicationError extends Error {
     super(code);
   }
 }
+
+/**
+ * 404 for something a request names that is not there, or that the caller may not know is there. One constructor
+ * per code raised in more than one place, so a code keeps one spelling and one status.
+ */
+const notFoundError = (code: string) => () => new ApplicationError(code, 404);
+
+/** No such route, or nothing the caller can reach at it. */
+export const notFound = notFoundError("not_found");
+export const taskNotFound = notFoundError("task_not_found");
+export const projectNotFound = notFoundError("project_not_found");
+export const workspaceNotFound = notFoundError("workspace_not_found");
+export const wikiPageNotFound = notFoundError("wiki_page_not_found");
+export const memberNotFound = notFoundError("member_not_found");
+export const pluginNotFound = notFoundError("plugin_not_found");
+export const invitationNotFound = notFoundError("invitation_not_found");
+export const wikiRevisionNotFound = notFoundError("wiki_revision_not_found");
+export const webhookEndpointNotFound = notFoundError("webhook_endpoint_not_found");
+export const parentTaskNotFound = notFoundError("parent_task_not_found");
+export const customEmojiNotFound = notFoundError("custom_emoji_not_found");
+export const commentNotFound = notFoundError("comment_not_found");
+export const automationRuleNotFound = notFoundError("automation_rule_not_found");
+export const aiSessionNotFound = notFoundError("ai_session_not_found");

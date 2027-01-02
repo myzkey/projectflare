@@ -8,7 +8,7 @@ import {
 } from "@projectflare/core/application/usecases/manage-tasks";
 import { pageTaskCommentsUseCase } from "@projectflare/core/application/usecases/manage-task-collaboration";
 import { searchWikiPagesUseCase } from "@projectflare/core/application/usecases/manage-wiki";
-import { ApplicationError } from "@projectflare/core/domain/errors";
+import { ApplicationError, wikiPageNotFound } from "@projectflare/core/domain/errors";
 import { type McpToolDescriptor, mcpPage } from "@projectflare/core/mcp-api";
 import type { AuditLog } from "@projectflare/core/ports/audit";
 import { publishAiActivityReportUseCase } from "@projectflare/core/application/usecases/record-ai-activity";
@@ -115,7 +115,7 @@ export async function executeMcpTool(tool: McpToolDescriptor, args: Args, call: 
         const pageId = str(args, "pageId");
         await authorize("wikiPage.read", pageId);
         const page = await getWikiPage(env, pageId);
-        if (!page) throw new ApplicationError("wiki_page_not_found", 404);
+        if (!page) throw wikiPageNotFound();
         return page;
       }
       case "projectflare.wiki.create": {

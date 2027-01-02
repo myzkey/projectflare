@@ -1,7 +1,7 @@
 import { listLimit } from "../../domain/values";
 import { canOpenProject } from "../../domain/access";
 import { type AutomationRule, maskedActions, validateAutomationRule } from "../../domain/automation";
-import { ApplicationError } from "../../domain/errors";
+import { ApplicationError, automationRuleNotFound } from "../../domain/errors";
 import {
   buildProjectReport,
   checkReportDueBefore,
@@ -132,7 +132,7 @@ export async function saveAutomationRuleUseCase(
   };
   await checkRuleTargets(rule, ports.rules);
   const saved = await saveAutomationRule(rule, input.userId, input.ruleId === null, ports.rules, ports.clock.now());
-  if (!saved) throw new ApplicationError("automation_rule_not_found", 404);
+  if (!saved) throw automationRuleNotFound();
   return rule;
 }
 
@@ -152,7 +152,7 @@ export async function deleteAutomationRuleUseCase(
   rules: AutomationRuleRepository,
 ) {
   if (!(await rules.deleteRule(input.projectId, input.ruleId))) {
-    throw new ApplicationError("automation_rule_not_found", 404);
+    throw automationRuleNotFound();
   }
 }
 

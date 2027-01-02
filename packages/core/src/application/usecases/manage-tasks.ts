@@ -1,4 +1,4 @@
-import { ApplicationError } from "../../domain/errors";
+import { ApplicationError, projectNotFound, taskNotFound } from "../../domain/errors";
 import { checkTaskValues, maxTasksPerProject, taskLimitReached } from "../../domain/task-input";
 import {
   isBlank,
@@ -96,7 +96,7 @@ export async function listProjectTaskChangesUseCase(
   const since = parseTaskChangeCursor(changedSince);
   // Read before the tasks, as for the whole list: a write after it is above the next cursor.
   const state = await ports.tasks.taskChangeState(projectId);
-  if (!state) throw new ApplicationError("project_not_found", 404);
+  if (!state) throw projectNotFound();
   if (!changesCanFollow(state, since)) return { reset: true };
   const tasks = await ports.tasks.listChangedSince(projectId, since, maxTaskChangesPerRead + 1);
   if (tasks.length > maxTaskChangesPerRead) return { reset: true };
@@ -110,7 +110,7 @@ export async function listProjectTaskChangesUseCase(
 /** One task, with its whole description. */
 export async function getTaskUseCase(taskId: string, ports: TaskUseCasePorts): Promise<Task> {
   const task = await ports.tasks.findById(taskId);
-  if (!task) throw new ApplicationError("task_not_found", 404);
+  if (!task) throw taskNotFound();
   return task;
 }
 
@@ -128,7 +128,7 @@ export type TaskRelativesPorts = {
 
 export async function getTaskRelativesUseCase(taskId: string, ports: TaskRelativesPorts): Promise<TaskRelatives> {
   const task = await ports.tasks.findById(taskId);
-  if (!task) throw new ApplicationError("task_not_found", 404);
+  if (!task) throw taskNotFound();
   const [tree, dependencies] = await Promise.all([
     task.parentTaskId
       ? ports.tasks.treeAround(task.projectId, { ancestorsOf: [task.parentTaskId], descendantsOf: [] })
@@ -241,7 +241,7 @@ export async function findTaskByKeyUseCase(
 ): Promise<Task> {
   const parsed = parseTaskKey(input.key);
   const task = parsed && (await ports.tasks.findByKey(input.workspaceId, parsed.key, parsed.number));
-  if (!task || !(await actor.projectRole(task.projectId))) throw new ApplicationError("task_not_found", 404);
+  if (!task || !(await actor.projectRole(task.projectId))) throw taskNotFound();
   return task;
 }
 
@@ -477,13 +477,13 @@ export async function updateTaskWithHistoryUseCase(
   const named = lookedUpOnce(namedReferences);
   for (let attempt = 1; ; attempt++) {
     const existing = await ports.tasks.findById(taskId);
-    if (!existing) throw new ApplicationError("task_not_found", 404);
+    if (!existing) throw taskNotFound();
     if (expectedVersion !== null && versionOf(existing) !== expectedVersion) throw versionConflict(existing);
     const result = await tryUpdateTask(existing, input, ports, context, named);
     if (result) return result;
     // Someone wrote in between. With the version the caller saw, a change to the task itself is theirs to look at.
     const latest = await ports.tasks.findById(taskId);
-    if (!latest) throw new ApplicationError("task_not_found", 404);
+    if (!latest) throw taskNotFound();
     if (expectedVersion !== null && versionOf(latest) !== expectedVersion) throw versionConflict(latest);
     if (attempt >= maxWriteAttempts) throw versionConflict(latest);
   }
@@ -533,7 +533,7 @@ async function tryUpdateTask(
   if (!written) return null;
 
   const updated = await ports.tasks.findById(taskId);
-  if (!updated) throw new ApplicationError("task_not_found", 404);
+  if (!updated) throw taskNotFound();
   return { task: updated, events: plan.events };
 }
 
@@ -729,7 +729,7 @@ export async function projectTasksByIds(projectId: string, taskIds: string[], ta
   const found = new Map((await tasks.findByIds(taskIds)).map((task) => [task.id, task]));
   return taskIds.map((id) => {
     const task = found.get(id);
-    if (!task || task.projectId !== projectId) throw new ApplicationError("task_not_found", 404);
+    if (!task || task.projectId !== projectId) throw taskNotFound();
     return task;
   });
 }

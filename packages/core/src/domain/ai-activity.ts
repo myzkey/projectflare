@@ -1,4 +1,4 @@
-import { ApplicationError } from "./errors";
+import { ApplicationError, taskNotFound } from "./errors";
 import { invalid, parseEnum, parseInteger, parseName, parseText } from "./values";
 
 /**
@@ -396,5 +396,5 @@ export function requireLinkableInProject(
   task: Pick<AiLinkedTask, "projectId"> | null,
 ): void {
   if (activityProjectId !== projectId) throw new ApplicationError("ai_activity_not_found", 404);
-  if (!task || task.projectId !== projectId) throw new ApplicationError("task_not_found", 404);
+  if (!task || task.projectId !== projectId) throw taskNotFound();
 }

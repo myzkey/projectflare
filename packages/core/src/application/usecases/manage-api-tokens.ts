@@ -1,13 +1,13 @@
 import { canOpenProject, effectiveProjectRole, hasProjectRole, isWorkspaceAdmin } from "../../domain/access";
 import { type ApiToken, type ApiTokenInput, normalizeApiTokenInput, unusableTokenReason } from "../../domain/api-token";
-import { ApplicationError } from "../../domain/errors";
+import { ApplicationError, notFound, projectNotFound, workspaceNotFound } from "../../domain/errors";
 import type { ApiTokenUseCasePorts } from "../../ports/api-tokens";
 import type { UserRepository } from "../../ports/users";
 import type { Actor } from "./access-policy";
 
 /** Who manages tokens: signed in, never with a token (a token caller is told the operation does not exist). */
 function tokenManager(actor: Actor<"user" | "token">): string {
-  if (actor.token) throw new ApplicationError("not_found", 404);
+  if (actor.token) throw notFound();
   return actor.user.id;
 }
 
@@ -22,7 +22,7 @@ export async function createApiTokenUseCase(
 ): Promise<{ token: string; apiToken: ApiToken }> {
   const userId = tokenManager(input.actor);
   const workspaceRole = await ports.access.workspaceRole(input.workspaceId, userId);
-  if (!workspaceRole) throw new ApplicationError("workspace_not_found", 404);
+  if (!workspaceRole) throw workspaceNotFound();
   const normalized = normalizeApiTokenInput(input, new Date(ports.clock.now()));
   if (normalized.projectIds) {
     // A token cannot name a project its user cannot open.
@@ -31,7 +31,7 @@ export async function createApiTokenUseCase(
         .filter((project) => canOpenProject(workspaceRole, project.role))
         .map((project) => project.projectId),
     );
-    if (normalized.projectIds.some((id) => !reachable.has(id))) throw new ApplicationError("project_not_found", 404);
+    if (normalized.projectIds.some((id) => !reachable.has(id))) throw projectNotFound();
     // A recording token reports to its projects, which takes an editor there (docs/ai-activity.md).
     if (normalized.purpose === "ai_activity") {
       const roles = new Map(

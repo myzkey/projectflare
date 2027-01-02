@@ -5,7 +5,7 @@ import {
 } from "@projectflare/core/application/usecases/access-policy";
 import type { AccessOperation } from "@projectflare/core/domain/access-policy";
 import type { TokenRestriction } from "@projectflare/core/domain/api-token";
-import { ApplicationError } from "@projectflare/core/domain/errors";
+import { notFound } from "@projectflare/core/domain/errors";
 import { createAccessFacts } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
@@ -26,7 +26,7 @@ const policy = accessPolicy({ installationWorkspaceId: bootstrapWorkspaceId });
  * an empty id names nothing (404), as a route with an empty path part matches none.
  */
 export async function authorizeOperation(access: RequestAccess, operation: AccessOperation, target?: string) {
-  if (target === "") throw new ApplicationError("not_found", 404);
+  if (target === "") throw notFound();
   await policy.authorize(access, operation, target);
 }
 
@@ -217,7 +217,7 @@ export function decodePathPart(value: string): string {
   try {
     return decodeURIComponent(value);
   } catch {
-    throw new ApplicationError("not_found", 404);
+    throw notFound();
   }
 }
 
@@ -237,7 +237,7 @@ export function matchApiRoute(method: string, path: string) {
 /** Throws unless the user may call the route (a route with no rule is refused); returns the matched route. */
 export async function authorizeApiRoute(method: string, path: string, access: RequestAccess) {
   const matched = matchApiRoute(method, path);
-  if (!matched) throw new ApplicationError("not_found", 404);
+  if (!matched) throw notFound();
   await matched.check(access, matched.values);
   return matched;
 }

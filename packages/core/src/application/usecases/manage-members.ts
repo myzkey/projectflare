@@ -14,7 +14,13 @@ import {
   type WorkspaceRole,
   workspaceRoleChangeError,
 } from "../../domain/access";
-import { ApplicationError } from "../../domain/errors";
+import {
+  ApplicationError,
+  invitationNotFound,
+  memberNotFound,
+  projectNotFound,
+  workspaceNotFound,
+} from "../../domain/errors";
 import { parseEmail, parseEnum, parseId, parseOptional } from "../../domain/values";
 import { type Workspace, workspaceNameOf } from "../../domain/project";
 import type {
@@ -47,11 +53,11 @@ export async function updateWorkspaceUseCase(
   // The same rule as when it was made: blank keeps the name.
   const name = workspaceNameOf(input.name);
   const existing = await ports.members.findWorkspace(workspaceId);
-  if (!existing) throw new ApplicationError("workspace_not_found", 404);
+  if (!existing) throw workspaceNotFound();
   if (!name) return existing;
   await ports.members.updateWorkspace(workspaceId, { name });
   const updated = await ports.members.findWorkspace(workspaceId);
-  if (!updated) throw new ApplicationError("workspace_not_found", 404);
+  if (!updated) throw workspaceNotFound();
   return updated;
 }
 
@@ -77,7 +83,7 @@ export async function getWorkspaceMemberUseCase(
   const actorRole = await ports.members.findWorkspaceRole(workspaceId, actor.id);
   if (!actorRole) throw new ApplicationError("forbidden", 403);
   const member = await ports.members.findWorkspaceMember(workspaceId, userId);
-  if (!member) throw new ApplicationError("member_not_found", 404);
+  if (!member) throw memberNotFound();
   const actorProjectRoles = new Map(
     (await ports.members.listUserProjectRoles(actor.id)).map((row) => [row.projectId, row.role]),
   );
@@ -105,7 +111,7 @@ export async function changeWorkspaceRoleUseCase(
 ): Promise<WorkspaceMember> {
   if (!isWorkspaceRole(role)) throw new ApplicationError("invalid_role", 400);
   const target = await ports.members.findWorkspaceMember(workspaceId, userId);
-  if (!target) throw new ApplicationError("member_not_found", 404);
+  if (!target) throw memberNotFound();
   const error = workspaceRoleChangeError({
     actorRole: await ports.members.findWorkspaceRole(workspaceId, actor.id),
     currentRole: target.role,
@@ -124,7 +130,7 @@ export async function removeWorkspaceMemberUseCase(
   ports: MemberUseCasePorts,
 ): Promise<void> {
   const target = await ports.members.findWorkspaceMember(workspaceId, userId);
-  if (!target) throw new ApplicationError("member_not_found", 404);
+  if (!target) throw memberNotFound();
   const error = workspaceRoleChangeError({
     actorRole: await ports.members.findWorkspaceRole(workspaceId, actor.id),
     currentRole: target.role,
@@ -141,7 +147,7 @@ export async function removeWorkspaceMemberUseCase(
  */
 export async function leaveWorkspaceUseCase(workspaceId: string, actor: Actor, ports: MemberUseCasePorts) {
   const target = await ports.members.findWorkspaceMember(workspaceId, actor.id);
-  if (!target) throw new ApplicationError("member_not_found", 404);
+  if (!target) throw memberNotFound();
   if (target.role === "owner" && (await ports.members.countOwners(workspaceId)) <= 1) {
     throw new ApplicationError("last_owner", 409);
   }
@@ -198,7 +204,7 @@ export async function inviteMemberUseCase(
   if (!isWorkspaceAdmin(actorRole)) throw new ApplicationError("forbidden", 403);
   if (projectId) {
     const access = await ports.members.findProjectAccess(projectId, actor.id);
-    if (!access || access.workspaceId !== workspaceId) throw new ApplicationError("project_not_found", 404);
+    if (!access || access.workspaceId !== workspaceId) throw projectNotFound();
   }
 
   const existingUser = await ports.members.findUserByEmail(email);
@@ -238,7 +244,7 @@ export async function resendInvitationUseCase(
   ports: MemberUseCasePorts,
 ): Promise<InvitationResult> {
   const invitation = await ports.members.findInvitation(invitationId);
-  if (!invitation) throw new ApplicationError("invitation_not_found", 404);
+  if (!invitation) throw invitationNotFound();
   await requireWorkspaceAdmin(invitation.workspaceId, actor, ports);
   if (invitation.acceptedAt || invitation.revokedAt) throw new ApplicationError("invitation_closed", 409);
 
@@ -266,7 +272,7 @@ export async function listInvitationsUseCase(
 
 export async function revokeInvitationUseCase(invitationId: string, actor: Actor, ports: MemberUseCasePorts) {
   const invitation = await ports.members.findInvitation(invitationId);
-  if (!invitation) throw new ApplicationError("invitation_not_found", 404);
+  if (!invitation) throw invitationNotFound();
   await requireWorkspaceAdmin(invitation.workspaceId, actor, ports);
   await ports.members.revokeInvitation(invitationId, ports.clock.now());
 }
@@ -285,7 +291,7 @@ export async function previewInvitationUseCase(
   if (invitation?.acceptedAt && user && normalizeEmail(user.email) === invitation.email) {
     return { ...invitation, joined: true };
   }
-  throw new ApplicationError("invitation_not_found", 404);
+  throw invitationNotFound();
 }
 
 /** Joins the invitation's organization (and project). The signed-in email must be the invited one. */
@@ -430,7 +436,7 @@ export async function setProjectMemberUseCase(
   const userId = parseId(sentUserId, { field: "userId" });
   if (!isProjectRole(role)) throw new ApplicationError("invalid_role", 400);
   const access = await ports.members.findProjectAccess(projectId, userId);
-  if (!access) throw new ApplicationError("project_not_found", 404);
+  if (!access) throw projectNotFound();
   if (!access.workspaceRole) throw new ApplicationError("not_workspace_member", 409);
   await ports.members.setProjectRole(projectId, userId, role);
   return projectMembers(projectId, ports);

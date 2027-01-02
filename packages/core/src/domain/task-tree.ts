@@ -1,4 +1,4 @@
-import { ApplicationError } from "./errors";
+import { ApplicationError, parentTaskNotFound } from "./errors";
 import type { Task } from "./task";
 
 /**
@@ -39,7 +39,7 @@ export function validateTaskParent(input: {
   if (input.taskId === input.parentTaskId) throw new ApplicationError("task_cannot_parent_itself", 400);
 
   const parent = input.projectTasks.find((task) => task.id === input.parentTaskId);
-  if (!parent) throw new ApplicationError("parent_task_not_found", 404);
+  if (!parent) throw parentTaskNotFound();
   if (parent.projectId !== input.projectId) throw new ApplicationError("parent_task_project_mismatch", 400);
 
   if (input.taskId && isDescendant(input.parentTaskId, input.taskId, input.projectTasks)) {
@@ -74,7 +74,7 @@ function depthOf(taskId: string, tasks: TaskTreeNode[]): number {
     if (seen.has(currentId)) throw new ApplicationError("task_parent_cycle", 400);
     seen.add(currentId);
     const current = tasks.find((task) => task.id === currentId);
-    if (!current) throw new ApplicationError("parent_task_not_found", 404);
+    if (!current) throw parentTaskNotFound();
     depth += 1;
     currentId = current.parentTaskId;
   }

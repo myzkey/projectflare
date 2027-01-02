@@ -8,7 +8,7 @@ import {
 } from "../../domain/access";
 import { type AccessOperation, type AccessRequirement, accessRequirements } from "../../domain/access-policy";
 import { type TokenRestriction, tokenProjectAccessError } from "../../domain/api-token";
-import { ApplicationError } from "../../domain/errors";
+import { ApplicationError, notFound, projectNotFound, workspaceNotFound } from "../../domain/errors";
 import type { MemberRepository, ProjectAccess } from "../../ports/members";
 
 /** What the access policy reads: where people stand (their roles), never who may do what. */
@@ -116,7 +116,7 @@ export function createRequestAccess<User extends { id: string }>(
   const requireProject = async (projectId: string, required: ProjectRole): Promise<ProjectRole> => {
     const access = await projectAccess(projectId);
     // Someone outside the project does not learn that it exists.
-    if (!access?.role) throw new ApplicationError("project_not_found", 404);
+    if (!access?.role) throw projectNotFound();
     if (!hasProjectRole(access.role, required)) throw new ApplicationError("forbidden", 403);
     if (required !== "viewer" && readOnlyToken(token)) throw new ApplicationError("token_read_only", 403);
     return access.role;
@@ -131,12 +131,12 @@ export function createRequestAccess<User extends { id: string }>(
     requireProject,
     requireResource: async (kind, id, required) => {
       const projectId = await members.findProjectIdOf(kind, id);
-      if (!projectId) throw new ApplicationError("not_found", 404);
+      if (!projectId) throw notFound();
       await requireProject(projectId, required);
     },
     requireWorkspace: async (workspaceId, admin = false) => {
       const role = await workspaceRole(workspaceId);
-      if (!role) throw new ApplicationError("workspace_not_found", 404);
+      if (!role) throw workspaceNotFound();
       if (admin && !isWorkspaceAdmin(role)) throw new ApplicationError("forbidden", 403);
       // Administering the organization (members, plugins, projects) is never done with a token.
       if (admin && token) throw new ApplicationError("forbidden", 403);
@@ -151,7 +151,7 @@ export function createRequestAccess<User extends { id: string }>(
         !role ||
         tokenProjectAccessError(token, { id: projectId, workspaceId: access.workspaceId }, "editor")
       ) {
-        throw new ApplicationError("project_not_found", 404);
+        throw projectNotFound();
       }
       if (!hasProjectRole(role, "editor")) throw new ApplicationError("forbidden", 403);
       return { workspaceId: access.workspaceId };

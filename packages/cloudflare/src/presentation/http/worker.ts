@@ -1,5 +1,5 @@
 import { runInstanceCommand } from "@projectflare/core/application/usecases/manage-instance";
-import { ApplicationError } from "@projectflare/core/domain/errors";
+import { ApplicationError, notFound } from "@projectflare/core/domain/errors";
 import type { InstanceOperation } from "@projectflare/core/domain/instance";
 import { instanceStatePorts, requireDatabase } from "../../infrastructure/adapters";
 import { type Env, isDevelopmentMode, isManagedMode, type QueuedMessage } from "../../infrastructure/cloudflare/env";
@@ -169,7 +169,7 @@ async function respond(incoming: Request, env: Env, requestId: string): Promise<
     await limitRate(request, env, `user:${user.id}`);
     const access = createRequestAccess(env, user);
     const matched = matchApiRoute(request.method, path);
-    if (!matched) throw new ApplicationError("not_found", 404);
+    if (!matched) throw notFound();
     const { route, params } = matched;
     return await withAudit({ request, env, access, route, params }, async () => {
       await matched.check(access, matched.values);

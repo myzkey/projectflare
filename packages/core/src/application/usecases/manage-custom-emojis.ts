@@ -6,7 +6,7 @@ import {
   customEmojiObjectKey,
   parseCustomEmojiName,
 } from "../../domain/custom-emoji";
-import { ApplicationError } from "../../domain/errors";
+import { ApplicationError, customEmojiNotFound } from "../../domain/errors";
 import type { AttachmentStorageObject } from "../../ports/attachments";
 import type { CustomEmojiUseCasePorts } from "../../ports/custom-emojis";
 import type { Actor } from "./access-policy";
@@ -68,7 +68,7 @@ export async function createCustomEmojiUseCase(
 /** The organization's emoji, or 404 for one of another organization or none. */
 async function emojiOf(workspaceId: string, emojiId: string, ports: CustomEmojiUseCasePorts) {
   const emoji = await ports.emojis.findById(emojiId);
-  if (!emoji || emoji.workspaceId !== workspaceId) throw new ApplicationError("custom_emoji_not_found", 404);
+  if (!emoji || emoji.workspaceId !== workspaceId) throw customEmojiNotFound();
   return emoji;
 }
 
@@ -95,6 +95,6 @@ export async function getCustomEmojiImageUseCase(
 ): Promise<{ emoji: CustomEmoji; image: AttachmentStorageObject }> {
   const emoji = await emojiOf(input.workspaceId, input.emojiId, ports);
   const image = await ports.storage.get(emoji.objectKey);
-  if (!image) throw new ApplicationError("custom_emoji_not_found", 404);
+  if (!image) throw customEmojiNotFound();
   return { emoji, image };
 }

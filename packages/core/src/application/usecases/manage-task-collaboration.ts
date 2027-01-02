@@ -1,4 +1,4 @@
-import { ApplicationError } from "../../domain/errors";
+import { ApplicationError, commentNotFound, taskNotFound } from "../../domain/errors";
 import { customEmojiIdOf } from "../../domain/custom-emoji";
 import { invalid, listLimit, parseId } from "../../domain/values";
 import {
@@ -55,7 +55,7 @@ export async function createTaskDependencyUseCase(
     ports.collaboration.findTaskProjectId(dependsOnTaskId),
   ]);
   // Every task is in a project: one without was deleted since its access was checked.
-  if (!projectId || !dependsOnProjectId) throw new ApplicationError("task_not_found", 404);
+  if (!projectId || !dependsOnProjectId) throw taskNotFound();
   if (projectId !== dependsOnProjectId) throw new ApplicationError("dependency_must_be_in_same_project", 400);
   const dependency: TaskDependency = {
     taskId: input.taskId,
@@ -172,7 +172,7 @@ export async function updateTaskCommentUseCase(
   ports: TaskCollaborationUseCasePorts,
 ): Promise<TaskComment> {
   const comment = await ports.collaboration.findComment(input.commentId);
-  if (!comment || comment.taskId !== input.taskId) throw new ApplicationError("comment_not_found", 404);
+  if (!comment || comment.taskId !== input.taskId) throw commentNotFound();
   if (comment.authorUserId !== input.userId) throw new ApplicationError("comment_not_yours", 403);
   const body = parseCommentBody(input.body);
   if (body === comment.body) return comment;
@@ -192,7 +192,7 @@ export async function reactToTaskCommentUseCase(
 ): Promise<TaskComment> {
   const content = parseCommentReaction(input.content);
   const comment = await ports.collaboration.findComment(input.commentId);
-  if (!comment || comment.taskId !== input.taskId) throw new ApplicationError("comment_not_found", 404);
+  if (!comment || comment.taskId !== input.taskId) throw commentNotFound();
   const reaction = { commentId: comment.id, userId: input.userId, content };
   if (input.react) {
     // An organization's emoji: only one of the comment's organization.
