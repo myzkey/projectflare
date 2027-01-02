@@ -85,15 +85,15 @@ export function checkAttachment(declaredType: string, bytes: Uint8Array): string
 }
 
 /**
- * The headers a stored file is served with. Files from before types were checked may be anything: only the types
- * above open in the browser. An SVG still shows inside a page (as an image, where its scripts do not run) but is
- * downloaded when opened; anything else is bytes to download. Whatever it is, it is sandboxed and never sniffed.
+ * The headers a stored file is served with. The stored type is checked again (a restored backup's file has the type
+ * the backup says): only the types above open in the browser, anything else is bytes to download. Whatever it is,
+ * it is sandboxed and never sniffed.
  */
 export function attachmentHeaders(attachment: Pick<Attachment, "id" | "filename">, storedType: string) {
   const type = storedType.split(";")[0]?.trim().toLowerCase() ?? "";
   const inline = attachableTypes.has(type);
   return {
-    "content-type": inline || type === "image/svg+xml" ? type : "application/octet-stream",
+    "content-type": inline ? type : "application/octet-stream",
     "content-disposition": contentDisposition(inline ? "inline" : "attachment", attachment.filename),
     "content-security-policy":
       "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",

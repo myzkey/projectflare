@@ -4,7 +4,8 @@ import { type Brand, type HttpUrl, maxUrlLength, parseHttpUrl } from "./values";
 const privateSuffixes = [".localhost", ".local", ".localdomain", ".internal", ".intranet", ".lan", ".home.arpa"];
 
 /**
- * Whether a URL that somebody typed in may be sent a request: a public host by name, without a user or password.
+ * Whether a URL that somebody typed in may be sent a request: https (the URL itself is often the secret), a public
+ * host by name, without a user or password.
  * Addresses are refused in every spelling (the URL parser turns 0x7f.1 into 127.0.0.1 first), since cloud metadata
  * and internal services are reached that way. A name can still resolve to a private address; Workers have no route
  * to one.
@@ -12,7 +13,7 @@ const privateSuffixes = [".localhost", ".local", ".localdomain", ".internal", ".
 export function isPublicUrl(value: string): boolean {
   if (!URL.canParse(value)) return false;
   const url = new URL(value);
-  if (url.protocol !== "https:" && url.protocol !== "http:") return false;
+  if (url.protocol !== "https:") return false;
   if (url.username || url.password) return false;
   const host = url.hostname.toLowerCase().replace(/\.$/, "");
   if (!host.includes(".") || host.startsWith("[") || /^[\d.]+$/.test(host)) return false;
@@ -23,8 +24,8 @@ export function isPublicUrl(value: string): boolean {
 export type OutboundUrl = HttpUrl & Brand<string, "OutboundUrl">;
 
 /**
- * The URL to save for later requests, trimmed: a string of Text, public, and https, since the URL itself is often
- * the secret. Save the value returned, never the one sent. 400 `code` (with `field` when given) otherwise.
+ * The URL to save for later requests, trimmed: a string of Text that isPublicUrl allows. Save the value returned,
+ * never the one sent. 400 `code` (with `field` when given) otherwise.
  */
 export function checkOutboundUrl(value: unknown, code: string, field?: string): OutboundUrl {
   const refuse = (): never => {
@@ -37,7 +38,7 @@ export function checkOutboundUrl(value: unknown, code: string, field?: string): 
   } catch {
     return refuse();
   }
-  if (!isPublicUrl(url) || new URL(url).protocol !== "https:") refuse();
+  if (!isPublicUrl(url)) refuse();
   return url as OutboundUrl;
 }
 

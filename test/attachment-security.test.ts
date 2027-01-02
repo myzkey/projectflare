@@ -41,9 +41,9 @@ describe("the headers of a stored file", () => {
     });
   });
 
-  it("downloads files stored before types were checked", () => {
+  it("downloads a file whose stored type is not one that can be attached, as bytes", () => {
     const svg = attachmentHeaders(file("a.svg"), "image/svg+xml; charset=utf-8");
-    expect(svg["content-type"]).toBe("image/svg+xml");
+    expect(svg["content-type"]).toBe("application/octet-stream");
     expect(svg["content-disposition"]).toMatch(/^attachment;/);
     expect(attachmentHeaders(file("a"), "text/html")["content-type"]).toBe("application/octet-stream");
     expect(attachmentHeaders(file("a"), "image/x-unknown")["content-disposition"]).toMatch(/^attachment;/);

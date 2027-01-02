@@ -45,7 +45,7 @@ API tokens are the only way in that does not pass Cloudflare Access, at two path
 ## Attachments
 
 - Images (PNG, JPEG, GIF, WebP, AVIF, HEIC) and videos (MP4, QuickTime, WebM) are accepted. The type is read from the file's content, and that type is stored. SVG is refused, since it can carry scripts.
-- Files are served from the app's own origin after the project's access check, with `nosniff` and a CSP that sandboxes them. Files stored before types were checked are downloaded instead of opened, unless their type is in the list; SVGs still show inside pages.
+- Files are served from the app's own origin after the project's access check, with `nosniff` and a CSP that sandboxes them. A stored file whose type is not in the list (for example one that came with a restored backup) is downloaded as bytes instead of opened.
 - The browser asks the server again before it shows a kept copy, so someone removed from a project no longer sees its files.
 
 ## Images in Markdown
