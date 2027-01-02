@@ -14,81 +14,20 @@ import type { TaskCollaborationRepository } from "@projectflare/core/ports/task-
 import type { TaskHistoryRepository } from "@projectflare/core/ports/task-history";
 import type { Env } from "./cloudflare/env";
 import { newUserId } from "./cloudflare/ids";
-import { createPluginCatalog, createPluginRuntime as createBuiltInPluginRuntime } from "./cloudflare/plugins/builtin";
-import { createSystemUpdatePorts as createSqlSystemUpdatePorts } from "./cloudflare/system-update/system-update-ports";
+import { createPluginCatalog, createPluginRuntime } from "./cloudflare/plugins/builtin";
 import { hasDatabase } from "./database/database";
 import { findLearnedAccessConfig as findSqlLearnedAccessConfig } from "./database/repositories/access-settings-repository";
-import { createAnnouncementPorts as createSqlAnnouncementPorts } from "./database/repositories/announcement-repository";
-import { createApiTokenUseCasePorts as createSqlApiTokenUseCasePorts } from "./database/repositories/api-token-repository";
-import { createAttachmentUseCasePorts as createSqlAttachmentUseCasePorts } from "./database/repositories/attachment-repository";
-import { createCustomEmojiUseCasePorts as createSqlCustomEmojiUseCasePorts } from "./database/repositories/custom-emoji-repository";
-import {
-  createAiActivityLinkPorts as createSqlAiActivityLinkPorts,
-  createAiActivityPublishPorts as createSqlAiActivityPublishPorts,
-  createAiActivitySettingsPorts as createSqlAiActivitySettingsPorts,
-} from "./database/repositories/ai-activity-repository";
-import {
-  createAuditLogReaderRepository as createSqlAuditLogReaderRepository,
-  createAuditScopesRepository as createSqlAuditScopesRepository,
-  createD1AuditLog as createSqlAuditLog,
-} from "./database/repositories/audit-log-repository";
-import { createD1AutomationRepository as createSqlAutomationRepository } from "./database/repositories/automation-repository";
+import { createAuditLog } from "./database/repositories/audit-log-repository";
 import { restoreInProgress } from "./database/repositories/backup-repository";
-import { createGenericWebhookPorts as createSqlGenericWebhookPorts } from "./database/repositories/generic-webhook-adapter";
-import {
-  createGitHubLinkedProjectRepository as createSqlGitHubLinkedProjectRepository,
-  createGitHubRepositoryUseCasePorts as createSqlGitHubRepositoryUseCasePorts,
-  createGitHubWebhookTargetRepository as createSqlGitHubWebhookTargetRepository,
-} from "./database/repositories/github-repository";
-import { createGitHubSyncPorts as createSqlGitHubSyncPorts } from "./database/repositories/github-sync-adapter";
-import {
-  createInboxFollowUpPorts as createSqlInboxFollowUpPorts,
-  createInboxUseCasePorts as createSqlInboxUseCasePorts,
-} from "./database/repositories/inbox-repository";
-import {
-  createInstanceSettingsRepository as createSqlInstanceSettingsRepository,
-  createUsageRepository as createSqlUsageRepository,
-} from "./database/repositories/instance-settings-repository";
-import {
-  createD1MemberRepository as createSqlMemberRepository,
-  createMemberUseCasePorts as createSqlMemberUseCasePorts,
-} from "./database/repositories/member-repository";
-import { createMilestoneUseCasePorts as createSqlMilestoneUseCasePorts } from "./database/repositories/milestone-repository";
-import { createNotificationUseCasePorts as createSqlNotificationUseCasePorts } from "./database/repositories/notification-repository";
-import { createOnboardingPorts as createSqlOnboardingPorts } from "./database/repositories/onboarding-repository";
-import { createOutboxRepository as createSqlOutboxRepository } from "./database/repositories/outbox-repository";
-import { createPluginRepository as createSqlPluginRepository } from "./database/repositories/plugin-repository";
-import { createD1ProjectExportRepository as createSqlProjectExportRepository } from "./database/repositories/project-export-repository";
-import {
-  createProjectScopeRepository as createSqlProjectScopeRepository,
-  createProjectUseCasePorts as createSqlProjectUseCasePorts,
-} from "./database/repositories/project-repository";
-import { createQueueFailureRepository as createSqlQueueFailureRepository } from "./database/repositories/queue-failure-repository";
-import { createRecurrenceUseCasePorts as createSqlRecurrenceUseCasePorts } from "./database/repositories/recurrence-repository";
-import { createSavedViewUseCasePorts as createSqlSavedViewUseCasePorts } from "./database/repositories/saved-view-repository";
-import { createTaskCategoryUseCasePorts as createSqlTaskCategoryUseCasePorts } from "./database/repositories/task-category-repository";
-import {
-  createD1TaskCollaborationRepository as createSqlTaskCollaborationRepository,
-  createTaskCollaborationUseCasePorts as createSqlTaskCollaborationUseCasePorts,
-} from "./database/repositories/task-collaboration-repository";
-import {
-  createD1AutomationRuleRepository as createSqlAutomationRuleRepository,
-  createD1TaskHistoryRepository as createSqlTaskHistoryRepository,
-} from "./database/repositories/task-history-repository";
-import { createTaskImportPorts as createSqlTaskImportPorts } from "./database/repositories/task-import-repository";
-import { createTaskReferencePorts as createSqlTaskReferencePorts } from "./database/repositories/task-metadata";
-import {
-  createD1TaskRepository as createSqlTaskRepository,
-  createTaskUseCasePorts as createSqlTaskUseCasePorts,
-} from "./database/repositories/task-repository";
-import { createTaskTemplateUseCasePorts as createSqlTaskTemplateUseCasePorts } from "./database/repositories/task-template-ports";
-import {
-  createEmailUserRepository as createSqlEmailUserRepository,
-  createUserUseCasePorts as createSqlUserUseCasePorts,
-} from "./database/repositories/user-repository";
-import { createWebhookEndpointUseCasePorts as createSqlWebhookEndpointUseCasePorts } from "./database/repositories/webhook-endpoint-repository";
-import { createWebhookEventRepository as createSqlWebhookEventRepository } from "./database/repositories/webhook-event-repository";
-import { createWikiUseCasePorts as createSqlWikiUseCasePorts } from "./database/repositories/wiki-repository";
+import { createInboxUseCasePorts } from "./database/repositories/inbox-repository";
+import { createInstanceSettingsRepository } from "./database/repositories/instance-settings-repository";
+import { createMemberRepository, createMemberUseCasePorts } from "./database/repositories/member-repository";
+import { createNotificationUseCasePorts } from "./database/repositories/notification-repository";
+import { createPluginRepository } from "./database/repositories/plugin-repository";
+import { createTaskCollaborationRepository } from "./database/repositories/task-collaboration-repository";
+import { createTaskHistoryRepository } from "./database/repositories/task-history-repository";
+import { createTaskRepository } from "./database/repositories/task-repository";
+import { createEmailUserRepository } from "./database/repositories/user-repository";
 
 export { createBackupRepository, createRestorePorts } from "./database/repositories/backup-repository";
 export { createDiagnosticsRepository } from "./database/repositories/diagnostics-repository";
@@ -100,18 +39,20 @@ export function requireDatabase(env: Env) {
 
 // ---- Instance, limits, audit -------------------------------------------------------------------
 
-export const createInstanceSettingsRepository = createSqlInstanceSettingsRepository;
+export { createInstanceSettingsRepository } from "./database/repositories/instance-settings-repository";
 
 /** What a read-only check reads (manage-instance.ts runInstanceCommand, instanceWritableUseCase). */
 export const instanceStatePorts = (env: Env) => ({ settings: createInstanceSettingsRepository(env) });
 
-export const createUsageRepository = createSqlUsageRepository;
+export { createUsageRepository } from "./database/repositories/instance-settings-repository";
 
-export const createD1AuditLog = createSqlAuditLog;
+export { createAuditLog } from "./database/repositories/audit-log-repository";
 
 /** The audit log's pages and the organizations an audited route touches. */
-export const createAuditLogReaderRepository = createSqlAuditLogReaderRepository;
-export const createAuditScopesRepository = createSqlAuditScopesRepository;
+export {
+  createAuditLogReaderRepository,
+  createAuditScopesRepository,
+} from "./database/repositories/audit-log-repository";
 
 // ---- Sign-in, members, access ------------------------------------------------------------------
 
@@ -122,30 +63,28 @@ export const findLearnedAccessConfig = (env: Env) =>
 /** A sign-in by email (Cloudflare Access or the development user). */
 export function createEmailSignInPorts(env: Env): EmailSignInPorts {
   return {
-    settings: createSqlInstanceSettingsRepository(env),
+    settings: createInstanceSettingsRepository(env),
     restores: { inProgress: () => restoreInProgress(env) },
-    users: createSqlEmailUserRepository(env),
+    users: createEmailUserRepository(env),
     userIds: { create: newUserId },
-    members: createSqlMemberUseCasePorts(env),
-    audit: createSqlAuditLog(env),
+    members: createMemberUseCasePorts(env),
+    audit: createAuditLog(env),
   };
 }
 
-export const createMemberRepository = createSqlMemberRepository;
-export const createMemberUseCasePorts = createSqlMemberUseCasePorts;
+export { createMemberRepository, createMemberUseCasePorts } from "./database/repositories/member-repository";
 
 /** What the access policy reads about the caller. */
-export const createAccessFacts = (env: Env): AccessFacts => createSqlMemberRepository(env);
+export const createAccessFacts = (env: Env): AccessFacts => createMemberRepository(env);
 
 /** Changing one's own profile. */
-export const createUserUseCasePorts = createSqlUserUseCasePorts;
+export { createUserUseCasePorts } from "./database/repositories/user-repository";
 
 // ---- Projects and tasks ------------------------------------------------------------------------
 
-export const createProjectUseCasePorts = createSqlProjectUseCasePorts;
-export const createProjectScopeRepository = createSqlProjectScopeRepository;
+export { createProjectUseCasePorts, createProjectScopeRepository } from "./database/repositories/project-repository";
 
-export const createTaskUseCasePorts = createSqlTaskUseCasePorts;
+export { createTaskUseCasePorts } from "./database/repositories/task-repository";
 
 /**
  * How several tasks are changed at once (`BulkTaskUpdatePorts`): read and written together, through the task flow
@@ -155,13 +94,13 @@ export function createBulkTaskUpdatePorts<T>(
   env: Env,
   store: () => { flow: TaskFlowPorts; present(task: Task): T },
 ): BulkTaskUpdatePorts<T> {
-  return { ...store(), tasks: createSqlTaskRepository(env) };
+  return { ...store(), tasks: createTaskRepository(env) };
 }
 
-export const createTaskReferencePorts = createSqlTaskReferencePorts;
-export const createTaskImportPorts = createSqlTaskImportPorts;
+export { createTaskReferencePorts } from "./database/repositories/task-metadata";
+export { createTaskImportPorts } from "./database/repositories/task-import-repository";
 
-export const createTaskCollaborationUseCasePorts = createSqlTaskCollaborationUseCasePorts;
+export { createTaskCollaborationUseCasePorts } from "./database/repositories/task-collaboration-repository";
 
 /** A task's comments and recorded changes. */
 type TaskTimelinePorts = {
@@ -169,47 +108,50 @@ type TaskTimelinePorts = {
   history: TaskHistoryRepository;
 };
 export const createTaskTimelinePorts = (env: Env): TaskTimelinePorts => ({
-  comments: createSqlTaskCollaborationRepository(env),
-  history: createSqlTaskHistoryRepository(env),
+  comments: createTaskCollaborationRepository(env),
+  history: createTaskHistoryRepository(env),
 });
 
 /** Task history, flow metrics and automation rules. */
-export const createTaskHistoryRepository = createSqlTaskHistoryRepository;
-export const createAutomationRuleRepository = createSqlAutomationRuleRepository;
+export {
+  createTaskHistoryRepository,
+  createAutomationRuleRepository,
+} from "./database/repositories/task-history-repository";
 
-export const createMilestoneUseCasePorts = createSqlMilestoneUseCasePorts;
-export const createTaskCategoryUseCasePorts = createSqlTaskCategoryUseCasePorts;
-export const createTaskTemplateUseCasePorts = createSqlTaskTemplateUseCasePorts;
-export const createSavedViewUseCasePorts = createSqlSavedViewUseCasePorts;
-export const createRecurrenceUseCasePorts = createSqlRecurrenceUseCasePorts;
-export const createD1ProjectExportRepository = createSqlProjectExportRepository;
-export const createAttachmentUseCasePorts = createSqlAttachmentUseCasePorts;
-export const createCustomEmojiUseCasePorts = createSqlCustomEmojiUseCasePorts;
-export const createAiActivitySettingsPorts = createSqlAiActivitySettingsPorts;
-export const createAiActivityPublishPorts = createSqlAiActivityPublishPorts;
-export const createAiActivityLinkPorts = createSqlAiActivityLinkPorts;
+export { createMilestoneUseCasePorts } from "./database/repositories/milestone-repository";
+export { createTaskCategoryUseCasePorts } from "./database/repositories/task-category-repository";
+export { createTaskTemplateUseCasePorts } from "./database/repositories/task-template-ports";
+export { createSavedViewUseCasePorts } from "./database/repositories/saved-view-repository";
+export { createRecurrenceUseCasePorts } from "./database/repositories/recurrence-repository";
+export { createProjectExportRepository } from "./database/repositories/project-export-repository";
+export { createAttachmentUseCasePorts } from "./database/repositories/attachment-repository";
+export { createCustomEmojiUseCasePorts } from "./database/repositories/custom-emoji-repository";
+export {
+  createAiActivitySettingsPorts,
+  createAiActivityPublishPorts,
+  createAiActivityLinkPorts,
+} from "./database/repositories/ai-activity-repository";
 
 // ---- Wiki --------------------------------------------------------------------------------------
 
-export const createWikiUseCasePorts = createSqlWikiUseCasePorts;
+export { createWikiUseCasePorts } from "./database/repositories/wiki-repository";
 
 // ---- Notifications, inbox, follow-up work ------------------------------------------------------
 
-export const createNotificationUseCasePorts = createSqlNotificationUseCasePorts;
-export const createInboxUseCasePorts = createSqlInboxUseCasePorts;
-export const createInboxFollowUpPorts = createSqlInboxFollowUpPorts;
-export const createOutboxRepository = createSqlOutboxRepository;
-export const createD1AutomationRepository = createSqlAutomationRepository;
-export const createQueueFailureRepository = createSqlQueueFailureRepository;
+export { createNotificationUseCasePorts } from "./database/repositories/notification-repository";
+export { createInboxUseCasePorts, createInboxFollowUpPorts } from "./database/repositories/inbox-repository";
+export { createOutboxRepository } from "./database/repositories/outbox-repository";
+export { createAutomationRepository } from "./database/repositories/automation-repository";
+export { createQueueFailureRepository } from "./database/repositories/queue-failure-repository";
 
 /** Where a new comment is announced (inboxes, the project's channels). */
 export const createCommentNotifyPorts = (env: Env) => ({
-  inbox: createSqlInboxUseCasePorts(env),
-  project: createSqlNotificationUseCasePorts(env),
+  inbox: createInboxUseCasePorts(env),
+  project: createNotificationUseCasePorts(env),
 });
 
-export const createAnnouncementPorts = createSqlAnnouncementPorts;
-export const createOnboardingPorts = createSqlOnboardingPorts;
+export { createAnnouncementPorts } from "./database/repositories/announcement-repository";
+export { createOnboardingPorts } from "./database/repositories/onboarding-repository";
 
 // ---- Plugins -----------------------------------------------------------------------------------
 
@@ -217,26 +159,28 @@ export const createOnboardingPorts = createSqlOnboardingPorts;
 export function createPluginPorts(env: Env) {
   return {
     catalog: createPluginCatalog(),
-    plugins: createSqlPluginRepository(env),
-    runtime: createBuiltInPluginRuntime(env),
+    plugins: createPluginRepository(env),
+    runtime: createPluginRuntime(env),
   };
 }
 
 // ---- Webhooks and GitHub -----------------------------------------------------------------------
 
-export const createWebhookEventRepository = createSqlWebhookEventRepository;
-export const createWebhookEndpointUseCasePorts = createSqlWebhookEndpointUseCasePorts;
+export { createWebhookEventRepository } from "./database/repositories/webhook-event-repository";
+export { createWebhookEndpointUseCasePorts } from "./database/repositories/webhook-endpoint-repository";
 
-export const createGenericWebhookPorts = createSqlGenericWebhookPorts;
-export const createGitHubSyncPorts = createSqlGitHubSyncPorts;
-export const createGitHubRepositoryUseCasePorts = createSqlGitHubRepositoryUseCasePorts;
-export const createGitHubWebhookTargetRepository = createSqlGitHubWebhookTargetRepository;
-export const createGitHubLinkedProjectRepository = createSqlGitHubLinkedProjectRepository;
+export { createGenericWebhookPorts } from "./database/repositories/generic-webhook-adapter";
+export { createGitHubSyncPorts } from "./database/repositories/github-sync-adapter";
+export {
+  createGitHubRepositoryUseCasePorts,
+  createGitHubWebhookTargetRepository,
+  createGitHubLinkedProjectRepository,
+} from "./database/repositories/github-repository";
 
 // ---- API tokens, system update -----------------------------------------------------------------
 
 /** API tokens (and so Remote MCP). */
-export const createApiTokenUseCasePorts = createSqlApiTokenUseCasePorts;
+export { createApiTokenUseCasePorts } from "./database/repositories/api-token-repository";
 
 /** Updating the installation: the request is kept in the database for the build to read. */
-export const createSystemUpdatePorts = createSqlSystemUpdatePorts;
+export { createSystemUpdatePorts } from "./cloudflare/system-update/system-update-ports";

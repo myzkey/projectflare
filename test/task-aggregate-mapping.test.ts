@@ -3,16 +3,16 @@ import type { OverdueTask } from "../packages/core/src/domain/automation";
 import { defaultTaskStatuses, type TaskStatusDefinition } from "../packages/core/src/domain/task";
 import type { TaskComment, TaskDependency } from "../packages/core/src/domain/task-collaboration";
 import type { Name, Position } from "../packages/core/src/domain/values";
-import { createD1AutomationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-repository";
-import { createD1InboxRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/inbox-repository";
+import { createAutomationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-repository";
+import { createInboxRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/inbox-repository";
 import { overdueTaskFromRow } from "../packages/cloudflare/src/infrastructure/database/repositories/overdue-task-mapper";
-import { createD1TaskCollaborationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-collaboration-repository";
+import { createTaskCollaborationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-collaboration-repository";
 import {
   taskCommentFromRow,
   taskDependencyFromRow,
 } from "../packages/cloudflare/src/infrastructure/database/repositories/task-collaboration-mapper";
-import { createD1TaskHistoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
-import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
+import { createTaskHistoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
+import { createTaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import {
   metricsStatusFromRow,
   taskStatusFromRow,
@@ -58,7 +58,7 @@ describe.each(testDialects)("the task aggregate's mappers on %s", (dialect) => {
   });
 
   it("creates a status only while the project has fewer than the limit it is given, counting in the write", async () => {
-    const tasks = createD1TaskRepository(db.env);
+    const tasks = createTaskRepository(db.env);
     const count = async () =>
       Number((await db.get("SELECT COUNT(*) AS n FROM task_statuses WHERE project_id = 'p1'"))?.n);
     const max = (await count()) + 1;
@@ -70,7 +70,7 @@ describe.each(testDialects)("the task aggregate's mappers on %s", (dialect) => {
   });
 
   it("writes a status's fields to its columns (flags as 0/1) and reads the same status back", async () => {
-    const tasks = createD1TaskRepository(db.env);
+    const tasks = createTaskRepository(db.env);
     await tasks.createStatus(status(), 50);
     expect(await db.get("SELECT * FROM task_statuses WHERE id = 'st_review'")).toMatchObject({
       project_id: "p1",
@@ -112,7 +112,7 @@ describe.each(testDialects)("the task aggregate's mappers on %s", (dialect) => {
       position: 4,
     });
     // The metrics read the same flag.
-    expect(await createD1TaskHistoryRepository(db.env).listStatuses("p1")).toContainEqual({
+    expect(await createTaskHistoryRepository(db.env).listStatuses("p1")).toContainEqual({
       id: "st_review",
       position: 4,
       isDone: true,
@@ -120,7 +120,7 @@ describe.each(testDialects)("the task aggregate's mappers on %s", (dialect) => {
   });
 
   it("writes a comment and a dependency to their columns and reads them back, with what is joined", async () => {
-    const collaboration = createD1TaskCollaborationRepository(db.env);
+    const collaboration = createTaskCollaborationRepository(db.env);
     const comment: TaskComment = {
       id: "c1",
       taskId: "t1",
@@ -158,7 +158,7 @@ describe.each(testDialects)("the task aggregate's mappers on %s", (dialect) => {
       INSERT INTO automation_rules (id, project_id, name, enabled, trigger_json, conditions_json, actions_json)
       VALUES ('r1', 'p1', 'Late', 1, '{"type":"task.overdue"}', '[]', '[]');
     `);
-    const automation = createD1AutomationRepository(db.env);
+    const automation = createAutomationRepository(db.env);
     const listed = await automation.listOverdueTasks({ today: "2026-06-01", perPass: 10, perProject: 10 });
     const expected: OverdueTask = { id: "t1", projectId: "p1", dueOn: "2026-05-01", updatedAt: "2026-05-02 00:00:00" };
     expect(listed).toEqual([expected]);
@@ -172,7 +172,7 @@ describe.each(testDialects)("the task aggregate's mappers on %s", (dialect) => {
   });
 
   it("reads the inbox's task context with the domain's names", async () => {
-    expect(await createD1InboxRepository(db.env).findTask("t1")).toEqual({
+    expect(await createInboxRepository(db.env).findTask("t1")).toEqual({
       taskId: "t1",
       projectId: "p1",
       workspaceId: "w1",

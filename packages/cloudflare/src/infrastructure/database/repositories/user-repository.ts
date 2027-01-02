@@ -7,10 +7,10 @@ import { newUserId } from "../../cloudflare/ids";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 
 export function createUserUseCasePorts(env: Env): UserUseCasePorts {
-  return { users: createD1UserRepository(env) };
+  return { users: createUserRepository(env) };
 }
 
-export function createD1UserRepository(env: Env): UserRepository {
+export function createUserRepository(env: Env): UserRepository {
   const db = () => {
     return database(env).db;
   };
@@ -89,7 +89,7 @@ const belongsToOrganization = (eb: ExpressionBuilder<Database, "users">) =>
 /** Users found by email, for signing in (sign-in.ts signInByEmailUseCase). */
 export function createEmailUserRepository(env: Env): EmailUserRepository {
   return {
-    recordSignIn: (input) => createD1UserRepository(env).recordSignIn(input),
+    recordSignIn: (input) => createUserRepository(env).recordSignIn(input),
     async findByEmail(email) {
       const stored = await database(env)
         .db.selectFrom("users")

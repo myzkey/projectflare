@@ -32,7 +32,7 @@ type RuleSnapshotRow = ReturnType<typeof ruleValues> & { updated_at: string };
  * Automation rules, runs, budgets and overdue records (core `AutomationRepository`). The rules about them (limits,
  * stalled runs, overdue criteria, retries) are the core's: this reads and writes.
  */
-export function createD1AutomationRepository(env: Env): AutomationRepository {
+export function createAutomationRepository(env: Env): AutomationRepository {
   const db = () => {
     return database(env).db;
   };

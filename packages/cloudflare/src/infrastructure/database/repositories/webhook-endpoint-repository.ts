@@ -19,12 +19,12 @@ export function createWebhookEndpointUseCasePorts(env: Env): WebhookEndpointUseC
       create: createApiToken,
       hash: sha256Hex,
     },
-    webhookEndpoints: createD1WebhookEndpointStore(env),
+    webhookEndpoints: createWebhookEndpointStore(env),
     webhookEvents: createWebhookEventRepository(env),
   };
 }
 
-export function createD1WebhookEndpointStore(env: Env): WebhookEndpointStore {
+export function createWebhookEndpointStore(env: Env): WebhookEndpointStore {
   return {
     listByProject: async (projectId) => {
       const rows = (await database(env)

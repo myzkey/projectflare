@@ -12,7 +12,7 @@ import type { WorkspaceRole } from "@projectflare/core/domain/access";
 import { ApplicationError } from "@projectflare/core/domain/errors";
 import type { IdentityLinkRepository, ProvisioningRepository } from "@projectflare/core/ports/provisioning";
 import type { IdentityUserRepository } from "@projectflare/core/ports/sign-in";
-import { createD1AuditLog } from "../../database/repositories/audit-log-repository";
+import { createAuditLog } from "../../database/repositories/audit-log-repository";
 import { createMemberUseCasePorts } from "../../database/repositories/member-repository";
 import { createInstanceSettingsRepository } from "../../database/repositories/instance-settings-repository";
 import { database, hasDatabase, sqlNow } from "../../database/database";
@@ -133,7 +133,7 @@ export async function signInManaged(request: Request, env: Env): Promise<SignedI
     users: identityUsers(env),
     userIds: { create: newUserId },
     members: createMemberUseCasePorts(env),
-    audit: createD1AuditLog(env),
+    audit: createAuditLog(env),
   });
   if (invitationsWaiting) warnInvitationsWaiting();
   return { id: user.id, email: user.email, name: user.name, group: null };
@@ -264,7 +264,7 @@ export async function provisionInstance(request: Request, env: Env) {
     users: identityUsers(env),
     provisioning: provisioningRecords(env),
     userIds: { create: newUserId },
-    audit: createD1AuditLog(env),
+    audit: createAuditLog(env),
   });
 }
 
@@ -275,6 +275,6 @@ export async function linkIdentity(request: Request, env: Env) {
   const body = await request.json().catch(() => null);
   return linkIdentityUseCase(body, managedInstance(config), {
     users: identityLinks(env),
-    audit: createD1AuditLog(env),
+    audit: createAuditLog(env),
   });
 }

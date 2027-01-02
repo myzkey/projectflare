@@ -5,8 +5,8 @@ import { sql as sqlQuery } from "kysely";
 import { codeUnitOrder, database, sqlList } from "../database";
 import { reportTaskFromRow, type ReportTaskRow } from "./task-mapper";
 import type { Env } from "../../cloudflare/env";
-import { createD1AutomationRepository } from "./automation-repository";
-import { createD1MemberRepository } from "./member-repository";
+import { createAutomationRepository } from "./automation-repository";
+import { createMemberRepository } from "./member-repository";
 import {
   metricsTaskFromRow,
   statusChangeFromRow,
@@ -16,7 +16,7 @@ import {
 } from "./task-event-mapper";
 import { metricsStatusFromRow } from "./task-status-mapper";
 
-export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
+export function createTaskHistoryRepository(env: Env): TaskHistoryRepository {
   const db = () => {
     return database(env).db;
   };
@@ -136,9 +136,9 @@ export function createD1TaskHistoryRepository(env: Env): TaskHistoryRepository {
   };
 }
 
-export function createD1AutomationRuleRepository(env: Env): AutomationRuleRepository {
-  const automations = createD1AutomationRepository(env);
-  const members = createD1MemberRepository(env);
+export function createAutomationRuleRepository(env: Env): AutomationRuleRepository {
+  const automations = createAutomationRepository(env);
+  const members = createMemberRepository(env);
   return {
     listRules: automations.listRules,
     countRules: automations.countRules,

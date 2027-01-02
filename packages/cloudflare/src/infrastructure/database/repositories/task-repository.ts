@@ -31,7 +31,7 @@ export function createTaskUseCasePorts(env: Env): TaskUseCasePorts {
       create: () => crypto.randomUUID(),
     },
     clock: systemClock,
-    tasks: createD1TaskRepository(env),
+    tasks: createTaskRepository(env),
   };
 }
 
@@ -61,7 +61,7 @@ const columnsButDescription = [
   "t.version",
 ] as const;
 
-export function createD1TaskRepository(env: Env): TaskRepository & BulkTaskRepository {
+export function createTaskRepository(env: Env): TaskRepository & BulkTaskRepository {
   const sql = () => database(env);
   const joined = () =>
     sql()

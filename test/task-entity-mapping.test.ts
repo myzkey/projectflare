@@ -9,7 +9,7 @@ import {
   taskToRow,
 } from "../packages/cloudflare/src/infrastructure/database/repositories/task-mapper";
 import {
-  createD1TaskRepository,
+  createTaskRepository,
   createTasksInOrder,
 } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { presentTask, presentTasks, withPresentedTask } from "../packages/cloudflare/src/presentation/task-presenter";
@@ -62,7 +62,7 @@ describe.each(testDialects)("the task mapper on %s", (dialect) => {
   });
 
   it("writes a task's fields to its columns and reads the same task back, with what it points at", async () => {
-    const tasks = createD1TaskRepository(db.env);
+    const tasks = createTaskRepository(db.env);
     const task = fullTask("t1");
     await expect(tasks.create(task)).resolves.toEqual({ ok: true });
 
@@ -104,7 +104,7 @@ describe.each(testDialects)("the task mapper on %s", (dialect) => {
   });
 
   it("reads null for what a task points at when it is gone, and no description in the lists", async () => {
-    const tasks = createD1TaskRepository(db.env);
+    const tasks = createTaskRepository(db.env);
     await createTasksInOrder(db.env, [
       {
         task: fullTask("t2", { status: "gone", assigneeUserId: null, categoryId: null, milestoneId: null }),
@@ -139,7 +139,7 @@ describe.each(testDialects)("the task mapper on %s", (dialect) => {
   });
 
   it("writes only the patched fields of an update, and reads them back", async () => {
-    const tasks = createD1TaskRepository(db.env);
+    const tasks = createTaskRepository(db.env);
     await tasks.create(fullTask("t3"));
     const written = await tasks.update(
       "t3",

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
-import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
+import { createTaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { containsPattern } from "../packages/cloudflare/src/infrastructure/database/text-match";
 import { gitHubCommentBody, gitHubIssueClaimMs } from "../packages/core/src/domain/github";
 import { isProjectSlug, projectSlugPatternSource } from "../packages/core/src/domain/project";
@@ -158,7 +158,7 @@ describe.each(testDialects)("new projects and the task order on %s", (dialect) =
         ('tsk_late', 'prj_o', 'No due date', 'todo', NULL, '2026-12-01T00:00:01Z'),
         ('tsk_due', 'prj_o', 'Due', 'todo', '2027-01-10', '2026-12-01T00:00:02Z');
     `);
-    const tasks = createD1TaskRepository(env);
+    const tasks = createTaskRepository(env);
     expect((await tasks.listByProjectId("prj_o")).map((task) => task.id)).toEqual(["tsk_due", "tsk_late", "tsk_gone"]);
     // A cursor at the last task with a status carries the defaults and finds the one after it.
     const after = await tasks.search("prj_o", {

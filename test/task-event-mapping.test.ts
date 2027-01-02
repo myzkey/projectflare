@@ -4,8 +4,8 @@ import type { ProjectReport } from "../packages/core/src/domain/project-report";
 import type { TaskEvent } from "../packages/core/src/domain/task-history";
 import type { AutomationQueueMessage } from "../packages/core/src/ports/queue";
 import { database } from "../packages/cloudflare/src/infrastructure/database/database";
-import { createD1AutomationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-repository";
-import { createD1InboxRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/inbox-repository";
+import { createAutomationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-repository";
+import { createInboxRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/inbox-repository";
 import { inboxNotificationFromRow } from "../packages/cloudflare/src/infrastructure/database/repositories/inbox-mapper";
 import { insertTaskOutbox } from "../packages/cloudflare/src/infrastructure/database/repositories/outbox-repository";
 import {
@@ -13,7 +13,7 @@ import {
   statusChangeFromRow,
   taskEventFromRow,
 } from "../packages/cloudflare/src/infrastructure/database/repositories/task-event-mapper";
-import { createD1TaskHistoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
+import { createTaskHistoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
 import { insertTaskEvents } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import {
   automationMessageFromJson,
@@ -116,7 +116,7 @@ describe.each(testDialects)("the task history's mappers on %s", (dialect) => {
       automation_depth: 0,
       occurred_at: now,
     });
-    const history = createD1TaskHistoryRepository(db.env);
+    const history = createTaskHistoryRepository(db.env);
     const read = await history.listTaskEvents("t1", { limit: 10, before: null });
     expect(read).toEqual([
       { ...tags, actorName: "Uma" },
@@ -165,7 +165,7 @@ describe.each(testDialects)("the task history's mappers on %s", (dialect) => {
       taskId: "t1",
       trigger: { kind: "events", events: [event()] },
     };
-    const automation = createD1AutomationRepository(db.env);
+    const automation = createAutomationRepository(db.env);
     const run = await automation.claimRun({
       ruleId: "r1",
       projectId: "p1",
@@ -182,7 +182,7 @@ describe.each(testDialects)("the task history's mappers on %s", (dialect) => {
   });
 
   it("writes a notification to its columns and reads it back, listed with its task and project", async () => {
-    const inbox = createD1InboxRepository(db.env);
+    const inbox = createInboxRepository(db.env);
     await inbox.create([notification()]);
     expect(await db.get("SELECT * FROM inbox_notifications")).toEqual({
       id: "n1",

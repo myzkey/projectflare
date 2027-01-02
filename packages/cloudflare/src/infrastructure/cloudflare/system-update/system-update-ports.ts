@@ -1,7 +1,7 @@
 import { isDeployHookUrl, type Release, upstreamRepository } from "@projectflare/core/domain/system-update";
 import type { SystemUpdatePorts } from "@projectflare/core/ports/system-update";
 import type { Env } from "../env";
-import { createD1AuditLog } from "../../database/repositories/audit-log-repository";
+import { createAuditLog } from "../../database/repositories/audit-log-repository";
 import { createSystemUpdateRepository } from "../../database/repositories/system-update-repository";
 import { systemClock } from "../../clock";
 
@@ -56,7 +56,7 @@ export function createSystemUpdatePorts(env: Env, fetcher: typeof fetch = fetch)
       tag: env.RELEASE_TAG?.trim() || null,
       commitSha: env.SOURCE_COMMIT?.trim() || null,
     },
-    audit: createD1AuditLog(env),
+    audit: createAuditLog(env),
     clock: systemClock,
     ids: { next: () => `upd_${crypto.randomUUID()}` },
   };

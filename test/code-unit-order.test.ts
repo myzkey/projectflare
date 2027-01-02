@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { maxTasksPerProject } from "../packages/core/src/domain/task-input";
 import { compareTasksInBoardOrder } from "../packages/core/src/domain/task-query";
-import { createD1AutomationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-repository";
+import { createAutomationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-repository";
 import { createRecurrenceRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/recurrence-repository";
-import { createD1TaskCollaborationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-collaboration-repository";
-import { createD1TaskHistoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
-import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
+import { createTaskCollaborationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-collaboration-repository";
+import { createTaskHistoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
+import { createTaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { signIn } from "./support/api";
@@ -39,7 +39,7 @@ describe.each(testDialects)("text in code unit order on %s", (dialect) => {
   });
 
   it("lists, searches and pages a project's tasks as core sorts them", async () => {
-    const tasks = createD1TaskRepository(env);
+    const tasks = createTaskRepository(env);
     const coreOrder = (await tasks.listByProjectId("prj_a")).sort(compareTasksInBoardOrder).map((task) => task.id);
     expect(coreOrder).toEqual(codeUnitSorted);
     // Past the limit (a project from before it) the database sorts: alike.
@@ -65,7 +65,7 @@ describe.each(testDialects)("text in code unit order on %s", (dialect) => {
     await db.exec(
       `INSERT INTO tasks (id, project_id, title, status, due_on, created_at, number) VALUES ('b0', 'prj_B', 'T', 'todo', '2027-01-01', '${sameTime}', 1)`,
     );
-    const listed = await createD1TaskRepository(env).listByProjectIds(["prj_a", "prj_B"], {
+    const listed = await createTaskRepository(env).listByProjectIds(["prj_a", "prj_B"], {
       assigneeUserId: null,
       openOnly: true,
       limit: 20,
@@ -84,7 +84,7 @@ describe.each(testDialects)("text in code unit order on %s", (dialect) => {
         .join(", ")};
     `);
     const descending = [...codeUnitSorted].reverse();
-    const comments = createD1TaskCollaborationRepository(env);
+    const comments = createTaskCollaborationRepository(env);
     expect((await comments.listComments("a", { limit: 10 })).map((comment) => comment.id)).toEqual(descending);
     const paged: string[] = [];
     let before = null;
@@ -95,7 +95,7 @@ describe.each(testDialects)("text in code unit order on %s", (dialect) => {
       before = { createdAt: sameTime, id: next.id };
     }
     expect(paged).toEqual(descending);
-    const events = await createD1TaskHistoryRepository(env).listTaskEvents("a", { limit: 10, before: null });
+    const events = await createTaskHistoryRepository(env).listTaskEvents("a", { limit: 10, before: null });
     expect(events.map((event) => event.id)).toEqual(descending);
   });
 
@@ -108,7 +108,7 @@ describe.each(testDialects)("text in code unit order on %s", (dialect) => {
         )
         .join(", ")};
     `);
-    const rules = await createD1AutomationRepository(env).listRules("prj_a");
+    const rules = await createAutomationRepository(env).listRules("prj_a");
     expect(rules.map((rule) => rule.id)).toEqual(codeUnitSorted);
   });
 

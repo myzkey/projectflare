@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createD1AttachmentRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/attachment-repository";
+import { createAttachmentRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/attachment-repository";
 import { attachmentFromRow } from "../packages/cloudflare/src/infrastructure/database/repositories/attachment-mapper";
 import {
   wikiPageFromRow,
   wikiRevisionSummaryFromRow,
 } from "../packages/cloudflare/src/infrastructure/database/repositories/wiki-mapper";
-import { createD1WikiRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/wiki-repository";
+import { createWikiRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/wiki-repository";
 import { presentAttachment } from "../packages/cloudflare/src/presentation/attachment-presenter";
 import {
   presentWikiPage,
@@ -78,7 +78,7 @@ describe.each(testDialects)("the wiki aggregate's mappers on %s", (dialect) => {
   });
 
   it("writes a page and its first revision to their columns and reads the same page back", async () => {
-    const wiki = createD1WikiRepository(db.env);
+    const wiki = createWikiRepository(db.env);
     await wiki.createPage(page(), revision(), 10_000);
     expect(await db.get("SELECT * FROM wiki_pages WHERE id = 'pg1'")).toEqual({
       id: "pg1",
@@ -128,7 +128,7 @@ describe.each(testDialects)("the wiki aggregate's mappers on %s", (dialect) => {
         ('d', 'p1', 'a', 'D', 'd', 'body', 0, '2026-05-01 00:00:00', 2),
         ('x', 'p2', NULL, 'X', 'x', 'body', 0, '2026-06-03 00:00:00', 1);
     `);
-    const tree = await createD1WikiRepository(db.env).listPageTree("p1");
+    const tree = await createWikiRepository(db.env).listPageTree("p1");
     expect(tree).toEqual([
       { id: "d", parentPageId: "a", title: "D", revision: 2 },
       { id: "a", parentPageId: null, title: "A", revision: 4 },
@@ -157,7 +157,7 @@ describe.each(testDialects)("the wiki aggregate's mappers on %s", (dialect) => {
   });
 
   it("creates a page only while the project holds fewer than the limit it is given, counting in the write", async () => {
-    const wiki = createD1WikiRepository(db.env);
+    const wiki = createWikiRepository(db.env);
     const nth = (n: number) =>
       [page({ id: `pg${n}`, slug: `page-${n}` as WikiSlug }), revision({ id: `r${n}`, pageId: `pg${n}` })] as const;
     await expect(wiki.createPage(...nth(1), 2)).resolves.toBe("created");
@@ -182,7 +182,7 @@ describe.each(testDialects)("the wiki aggregate's mappers on %s", (dialect) => {
   });
 
   it("writes an update's patch and its revision, numbered after the revision it started from", async () => {
-    const wiki = createD1WikiRepository(db.env);
+    const wiki = createWikiRepository(db.env);
     await wiki.createPage(page(), revision(), 10_000);
     await wiki.createPage(page({ id: "pg0", slug: "top" as WikiSlug }), revision({ id: "r0", pageId: "pg0" }), 10_000);
     const saved = await wiki.updatePage(
@@ -268,7 +268,7 @@ describe.each(testDialects)("the wiki aggregate's mappers on %s", (dialect) => {
   });
 
   it("writes an attachment's fields to its columns and reads it back, with its owner's organization and project", async () => {
-    const attachments = createD1AttachmentRepository(db.env);
+    const attachments = createAttachmentRepository(db.env);
     await db.exec(`INSERT INTO wiki_pages (id, project_id, title, slug) VALUES ('pg1', 'p1', 'Runbook', 'runbook');`);
     await attachments.create(attachment());
     expect(await db.get("SELECT * FROM attachments WHERE id = 'a1'")).toEqual({

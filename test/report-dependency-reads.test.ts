@@ -10,8 +10,8 @@ import {
 import { maxStatusChanges } from "../packages/core/src/domain/task-metrics";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
-import { createD1TaskHistoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
-import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
+import { createTaskHistoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
+import { createTaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { signIn } from "./support/api";
 import { observedD1 } from "./support/reads";
@@ -22,8 +22,8 @@ import { observedD1 } from "./support/reads";
  */
 async function reportFromWholeList(env: Env, projectId: string, from: string, to: string, now: string) {
   const period = checkReportPeriod(from, to);
-  const tasks = createD1TaskRepository(env);
-  const history = createD1TaskHistoryRepository(env);
+  const tasks = createTaskRepository(env);
+  const history = createTaskHistoryRepository(env);
   const bound = (keep: "newest" | "oldest") => ({ limit: maxStatusChanges + 1, keep });
   const [all, inPeriod, later, statuses] = await Promise.all([
     tasks.listByProjectId(projectId),
@@ -182,8 +182,8 @@ describe.each(testDialects)("what the report and the dependencies read, on %s", 
 
   it("gives the same report as working it out from the whole list, for every period and its bounds", async () => {
     await seedVaried();
-    const history = createD1TaskHistoryRepository(env);
-    const ports = { history, tasks: createD1TaskRepository(env) };
+    const history = createTaskHistoryRepository(env);
+    const ports = { history, tasks: createTaskRepository(env) };
     for (const period of periods) {
       const expected = await reportFromWholeList(env, "prj_r", period.from, period.to, now);
       const report = await projectReportUseCase({ projectId: "prj_r", ...period, now }, ports);
@@ -268,8 +268,8 @@ describe.each(testDialects)("what the report and the dependencies read, on %s", 
       SELECT 'new_' || i, 'prj_r', 'New this week', 'todo', '2026-12-30', 5000 + i, '2026-12-22T00:00:00Z' FROM n;
     `);
     const { from, to, due } = periods[0]!;
-    const history = createD1TaskHistoryRepository(env);
-    const statuses = await createD1TaskRepository(env).listStatuses("prj_r");
+    const history = createTaskHistoryRepository(env);
+    const statuses = await createTaskRepository(env).listStatuses("prj_r");
     const read = await history.listReportTasks("prj_r", reportTaskQuery({ from, to, statuses }));
     // The new ones and the open ones with due dates: none of the 3,000 finished ones.
     expect(read).toHaveLength(50);
@@ -279,7 +279,7 @@ describe.each(testDialects)("what the report and the dependencies read, on %s", 
     );
     expect(limited).toHaveLength(20);
 
-    const ports = { history, tasks: createD1TaskRepository(env) };
+    const ports = { history, tasks: createTaskRepository(env) };
     expect(await projectReportUseCase({ projectId: "prj_r", from, to, now }, ports)).toEqual(
       await reportFromWholeList(env, "prj_r", from, to, now),
     );
@@ -331,7 +331,7 @@ describe("what the report and the dependencies cost at 10,000 tasks, on d1", () 
     const before = await measure(() => reportFromWholeList(env, "prj_big", from, to, now));
     const whole = await measure(() => api(`/api/projects/prj_big/report?from=${from}&to=${to}`));
     const page = await measure(() => api(`/api/projects/prj_big/report?from=${from}&to=${to}&dueBefore=${due}`));
-    const ports = { history: createD1TaskHistoryRepository(env), tasks: createD1TaskRepository(env) };
+    const ports = { history: createTaskHistoryRepository(env), tasks: createTaskRepository(env) };
     const after = await measure(() => projectReportUseCase({ projectId: "prj_big", from, to, now }, ports));
     expect(after.result).toEqual(before.result);
 

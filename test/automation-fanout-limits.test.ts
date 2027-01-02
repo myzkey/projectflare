@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { automationBudget, automationRuleLimits, type AutomationRule } from "../packages/core/src/domain/automation";
 import { deleteOldAutomationBudgets } from "../packages/cloudflare/src/presentation/jobs/automation-runner";
 import { saveAutomationRule } from "../packages/core/src/application/usecases/manage-automations";
-import { createD1AutomationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-repository";
-import { createD1AutomationRuleRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
+import { createAutomationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-repository";
+import { createAutomationRuleRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-history-repository";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { createApi, signIn } from "./support/api";
@@ -86,7 +86,7 @@ describe.each(testDialects)("automation fan-out limits on %s", (dialect) => {
     });
 
     it("checks the limits wherever a rule is stored, whatever called it", async () => {
-      const rules = createD1AutomationRuleRepository(env);
+      const rules = createAutomationRuleRepository(env);
       const repository = {
         saveRule: (rule: AutomationRule, userId: null, isNew: boolean, now: string) =>
           saveAutomationRule(rule, userId, isNew, rules, now),
@@ -208,7 +208,7 @@ describe.each(testDialects)("automation fan-out limits on %s", (dialect) => {
     });
 
     it("counts all budgets or none, and stops at the first one used up", async () => {
-      const repository = createD1AutomationRepository(env);
+      const repository = createAutomationRepository(env);
       const now = "2030-01-01T00:00:00.000Z";
       const budgets = (task: string) => [
         { key: `change:op_1:${task}`, max: 50 },

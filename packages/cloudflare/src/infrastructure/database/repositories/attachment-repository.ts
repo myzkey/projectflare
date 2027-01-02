@@ -16,13 +16,13 @@ export function createAttachmentUseCasePorts(env: Env): AttachmentUseCasePorts {
   return {
     ids: { create: () => crypto.randomUUID() },
     clock: systemClock,
-    attachments: createD1AttachmentRepository(env),
+    attachments: createAttachmentRepository(env),
     storage: createR2AttachmentStorage(env),
     limits: createLimitPorts(env),
   };
 }
 
-export function createD1AttachmentRepository(env: Env): AttachmentRepository {
+export function createAttachmentRepository(env: Env): AttachmentRepository {
   const db = () => database(env).db;
   return {
     findOwner: async (ownerType, ownerId) => {

@@ -16,7 +16,7 @@ export function createGitHubRepositoryUseCasePorts(env: Env): GitHubRepositoryUs
   return {
     ids: { create: () => crypto.randomUUID() },
     clock: systemClock,
-    repositories: createD1GitHubRepositoryStore(env),
+    repositories: createGitHubRepositoryStore(env),
     webhookSecrets: {
       createNonce: () => randomHex(16),
       derive: async (integrationId, nonce) =>
@@ -25,7 +25,7 @@ export function createGitHubRepositoryUseCasePorts(env: Env): GitHubRepositoryUs
   };
 }
 
-export function createD1GitHubRepositoryStore(env: Env): GitHubRepositoryStore {
+export function createGitHubRepositoryStore(env: Env): GitHubRepositoryStore {
   const db = () => database(env).db;
   return {
     listRepositories: async (workspaceId) => {

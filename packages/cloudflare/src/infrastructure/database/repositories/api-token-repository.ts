@@ -17,7 +17,7 @@ function fromRow(row: ApiTokenRow | null | undefined): ApiToken | null {
   return row ? apiTokenFromRow(row) : null;
 }
 
-export function createD1ApiTokenRepository(env: Env): ApiTokenRepository {
+export function createApiTokenRepository(env: Env): ApiTokenRepository {
   const db = () => database(env).db;
   return {
     create: async (token) => {
@@ -79,7 +79,7 @@ export function createApiTokenUseCasePorts(env: Env): ApiTokenUseCasePorts {
     ids: { create: () => `tok_${crypto.randomUUID()}` },
     clock: systemClock,
     secrets: { create: () => createSecretToken("apiToken"), hash: sha256Hex },
-    tokens: createD1ApiTokenRepository(env),
+    tokens: createApiTokenRepository(env),
     access: {
       workspaceRole,
       projectRoles: async (workspaceId, userId) => {

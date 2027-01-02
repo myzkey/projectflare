@@ -10,7 +10,7 @@ import {
 import { retryAutomationRun } from "../jobs/automation-runner";
 import {
   createAutomationRuleRepository,
-  createD1AutomationRepository,
+  createAutomationRepository,
   createTaskHistoryRepository,
   createTaskUseCasePorts,
 } from "../../infrastructure/adapters";
@@ -92,7 +92,7 @@ export const historyRoutes = {
   "GET /api/projects/:projectId/automation-runs": async ({ env, url, params }) => {
     rules(env);
     const input = { projectId: params.projectId, limit: limitParam(url) };
-    return json(presentAutomationRuns(await listAutomationRunsUseCase(input, createD1AutomationRepository(env))));
+    return json(presentAutomationRuns(await listAutomationRunsUseCase(input, createAutomationRepository(env))));
   },
   "POST /api/projects/:projectId/automation-runs/:runId/retry": async ({ env, params }) => {
     rules(env);

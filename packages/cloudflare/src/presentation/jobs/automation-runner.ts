@@ -14,7 +14,7 @@ import {
 import { stalledRunLimits } from "@projectflare/core/domain/automation";
 import type { AutomationDispatch } from "@projectflare/core/ports/automation";
 import type { AutomationQueueMessage } from "@projectflare/core/ports/queue";
-import { createD1AutomationRepository } from "../../infrastructure/adapters";
+import { createAutomationRepository } from "../../infrastructure/adapters";
 import {
   automationMessageFromJson,
   type AutomationQueueMessageJson,
@@ -67,7 +67,7 @@ function automationDispatch(env: Env, budgetMs: number): AutomationDispatch {
  * (records per action, idempotency keys). Queued when the queue is bound; inline otherwise, its result read back.
  */
 export async function retryAutomationRun(env: Env, projectId: string, runId: string) {
-  const automations = createD1AutomationRepository(env);
+  const automations = createAutomationRepository(env);
   return retryAutomationRunUseCase(
     { projectId, runId },
     { runs: automations, rules: automations, dispatch: automationDispatch(env, Number.POSITIVE_INFINITY) },
@@ -90,13 +90,13 @@ const inlineCronBudgetMs = 3 * 60 * 1000;
 export async function resumeStalledAutomations(env: Env, now = new Date(), budgetMs = inlineCronBudgetMs) {
   await resumeStalledAutomationsUseCase(
     { now: now.toISOString() },
-    { runs: createD1AutomationRepository(env), dispatch: automationDispatch(env, budgetMs) },
+    { runs: createAutomationRepository(env), dispatch: automationDispatch(env, budgetMs) },
   );
 }
 
 /** Cron: deletes the automation budgets of chains that ended long ago (docs/limits.md). */
 export async function deleteOldAutomationBudgets(env: Env, now = new Date()) {
-  await deleteOldAutomationBudgetsUseCase({ now }, createD1AutomationRepository(env));
+  await deleteOldAutomationBudgetsUseCase({ now }, createAutomationRepository(env));
 }
 
 /**
@@ -111,7 +111,7 @@ export async function runOverdueAutomations(
   await runOverdueAutomationsUseCase(
     { now, limits: options.limits },
     {
-      overdue: createD1AutomationRepository(env),
+      overdue: createAutomationRepository(env),
       dispatch: automationDispatch(env, options.budgetMs ?? inlineCronBudgetMs),
       clock: { now: () => new Date().toISOString() },
     },

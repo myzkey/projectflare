@@ -7,7 +7,7 @@ import { listAuditLogsUseCase } from "@projectflare/core/application/usecases/au
 import {
   createApiTokenUseCasePorts,
   createAuditLogReaderRepository,
-  createD1AuditLog,
+  createAuditLog,
 } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { ApplicationError } from "@projectflare/core/domain/errors";
@@ -31,7 +31,7 @@ function auditTokenChange(
   env: Env,
   entry: { workspaceId: string; userId: string; action: string; tokenId: string; metadata?: Record<string, unknown> },
 ) {
-  return createD1AuditLog(env).record({
+  return createAuditLog(env).record({
     workspaceId: entry.workspaceId,
     actorUserId: entry.userId,
     actorType: "user",

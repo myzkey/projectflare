@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
-import { createD1MemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
+import { createMemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { callApi, signIn } from "./support/api";
 import { seedMembers, seedProjects } from "./support/seed";
@@ -89,7 +89,7 @@ describe.each(testDialects)("task references by key on %s", (dialect) => {
       workspaceId: "ws_other",
     });
     const owner = await get("owner@example.com", "/api/me");
-    await createD1MemberRepository(env).addWorkspaceMember("ws_other", owner.body.id, "owner");
+    await createMemberRepository(env).addWorkspaceMember("ws_other", owner.body.id, "owner");
     const theirs = await createTask("prj_other_pf", "Theirs");
     expect(theirs.taskKey).toBe("PF-1");
 

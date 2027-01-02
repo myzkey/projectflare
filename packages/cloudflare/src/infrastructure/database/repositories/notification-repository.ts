@@ -20,12 +20,12 @@ export function createNotificationUseCasePorts(env: Env): NotificationUseCasePor
       create: () => crypto.randomUUID(),
     },
     clock: systemClock,
-    notifications: createD1NotificationRepository(env),
+    notifications: createNotificationRepository(env),
     delivery: createNotificationDelivery(),
   };
 }
 
-export function createD1NotificationRepository(env: Env): NotificationRepository {
+export function createNotificationRepository(env: Env): NotificationRepository {
   const db = () => database(env).db;
   return {
     listChannels: async (projectId) => {

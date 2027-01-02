@@ -26,12 +26,12 @@ export function createProjectUseCasePorts(env: Env): ProjectUseCasePorts {
   return {
     ids: { create: () => crypto.randomUUID() },
     clock: systemClock,
-    projects: createD1ProjectRepository(env),
+    projects: createProjectRepository(env),
     limits: createLimitPorts(env),
   };
 }
 
-export function createD1ProjectRepository(env: Env): ProjectRepository {
+export function createProjectRepository(env: Env): ProjectRepository {
   const db = () => database(env).db;
   const projects = () =>
     db()

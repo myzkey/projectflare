@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { KyselyPlugin } from "kysely";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
-import { createD1MemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
+import { createMemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { callApi, signIn } from "./support/api";
 
@@ -121,7 +121,7 @@ describe.each(testDialects)("project roles read together, on %s", (dialect) => {
   });
 
   it("reads where the user stands in many projects in one query, as one by one", async () => {
-    const members = createD1MemberRepository(db.env);
+    const members = createMemberRepository(db.env);
     const dev = (await db.get("SELECT id FROM users WHERE email = 'dev@example.com'")) as { id: string };
     const ids = ["prj_r_admin", "prj_r_view", "prj_r_none", "prj_r_other", "prj_r_gone"];
     const together = await members.listProjectAccess(ids, dev.id);

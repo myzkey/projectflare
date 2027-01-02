@@ -5,8 +5,8 @@ import {
   lowerCaseOnlyFrom,
   storedTitleKeys,
 } from "../packages/cloudflare/src/infrastructure/database/repositories/task-import-repository";
-import { createD1MemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
-import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
+import { createMemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
+import { createTaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { explainOnD1, postgresRowsRead, recordingD1, rowCountingD1 } from "./support/reads";
 import { createApi, signIn } from "./support/api";
@@ -255,7 +255,7 @@ describe.each(testDialects)("writes that check against the project's tasks, on %
       expect(around).toBeDefined();
       expect(dependencies).toHaveLength(2);
       // The subtasks alone (a top-level task with no dependencies names no other ids).
-      const childrenOnly = createD1TaskRepository({ ...env, DB: recorder.db }).listAround("prj_w", {
+      const childrenOnly = createTaskRepository({ ...env, DB: recorder.db }).listAround("prj_w", {
         ids: [],
         childrenOf: "b",
       });
@@ -303,7 +303,7 @@ describe.each(testDialects)("writes that check against the project's tasks, on %
     return owner as string;
   }
   const searchAssigned = (on: Env, owner: string) =>
-    createD1TaskRepository(on).search("prj_w", {
+    createTaskRepository(on).search("prj_w", {
       query: null,
       status: null,
       assigneeUserId: owner,
@@ -311,7 +311,7 @@ describe.each(testDialects)("writes that check against the project's tasks, on %
       limit: 50,
       after: null,
     });
-  const memberProjects = (on: Env, owner: string) => createD1MemberRepository(on).listMemberProjects("ws_demo", owner);
+  const memberProjects = (on: Env, owner: string) => createMemberRepository(on).listMemberProjects("ws_demo", owner);
 
   it.runIf(dialect === "d1")(
     "finds a member's tasks in a project from the assignee index, not by reading the project's tasks",
@@ -370,8 +370,7 @@ describe.each(testDialects)("writes that check against the project's tasks, on %
       "INSERT INTO tasks (id, project_id, title, status, parent_task_id) VALUES ('g', 'prj_o', 'G', 'todo', 'd')",
     );
   }
-  const walk = (on: Env) =>
-    createD1TaskRepository(on).treeAround("prj_w", { ancestorsOf: ["c"], descendantsOf: ["d"] });
+  const walk = (on: Env) => createTaskRepository(on).treeAround("prj_w", { ancestorsOf: ["c"], descendantsOf: ["d"] });
   const ids = (nodes: { id: string }[]) => nodes.map((node) => node.id).sort();
 
   it.runIf(dialect === "d1")(
@@ -424,7 +423,7 @@ describe.each(testDialects)("writes that check against the project's tasks, on %
       const lookup = recorder.statements.at(-1);
       const plain = await explainOnD1(db, lookup as never);
       // The task limit's count reads an index alone, not the tasks' rows.
-      await createD1TaskRepository({ ...env, DB: recorder.db }).count("prj_w");
+      await createTaskRepository({ ...env, DB: recorder.db }).count("prj_w");
       const count = await explainOnD1(db, recorder.statements.at(-1) as never);
       await db.exec("ANALYZE");
       const analyzed = await explainOnD1(db, lookup as never);

@@ -151,7 +151,7 @@ const kinds: Record<
   },
 };
 
-export function createD1ProjectExportRepository(env: Env): ProjectExportRepository {
+export function createProjectExportRepository(env: Env): ProjectExportRepository {
   return {
     async rows(projectId, kind, page) {
       const { query, id, order, byParent } = kinds[kind];

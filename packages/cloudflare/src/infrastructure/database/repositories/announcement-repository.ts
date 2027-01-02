@@ -1,7 +1,7 @@
 import type { AnnouncementPorts, AnnouncementRepository } from "@projectflare/core/ports/announcements";
 import type { Env } from "../../cloudflare/env";
 import { database, sqlRowChunks } from "../database";
-import { createD1AuditLog } from "./audit-log-repository";
+import { createAuditLog } from "./audit-log-repository";
 import { systemClock } from "../../clock";
 
 /** Announcements and who read them (migrations/0015_announcements.sql), and the releases from 0013. */
@@ -139,7 +139,7 @@ export function createAnnouncementPorts(env: Env): AnnouncementPorts {
     announcements: createAnnouncementRepository(env),
     runningTag: env.RELEASE_TAG?.trim() || null,
     runningCommit: env.SOURCE_COMMIT?.trim() || null,
-    audit: createD1AuditLog(env),
+    audit: createAuditLog(env),
     clock: systemClock,
     ids: { next: () => `ann_${crypto.randomUUID()}` },
   };

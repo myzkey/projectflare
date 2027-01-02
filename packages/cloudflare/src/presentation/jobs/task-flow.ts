@@ -21,7 +21,7 @@ import type { Env } from "../../infrastructure/cloudflare/env";
 import { presentTask } from "../task-presenter";
 import {
   createCommentNotifyPorts,
-  createD1AutomationRepository,
+  createAutomationRepository,
   createInboxFollowUpPorts,
   createMemberRepository,
   createNotificationUseCasePorts,
@@ -55,7 +55,7 @@ export function commentFlowPorts(env: Env): CommentFlowPorts {
 
 export function automationPorts(env: Env): AutomationPorts {
   return {
-    automations: createD1AutomationRepository(env),
+    automations: createAutomationRepository(env),
     flow: taskFlowPorts(env),
     notifications: createNotificationUseCasePorts(env),
     // The task as HTTP shows it: the body receivers have always read.

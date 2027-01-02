@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
-import { createD1MemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
-import { createD1MilestoneRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/milestone-repository";
+import { createMemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
+import { createMilestoneRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/milestone-repository";
 import {
   projectFromRow,
   projectMembershipFromRow,
 } from "../packages/cloudflare/src/infrastructure/database/repositories/project-mapper";
-import { createD1ProjectRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/project-repository";
-import { createD1TaskCategoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-category-repository";
+import { createProjectRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/project-repository";
+import { createTaskCategoryRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-category-repository";
 import {
   presentMilestone,
   presentProject,
@@ -55,7 +55,7 @@ describe.each(testDialects)("the project aggregate's mappers on %s", (dialect) =
   });
 
   it("writes a project's fields to its columns and reads the same project back, with its organization's name", async () => {
-    const projects = createD1ProjectRepository(db.env);
+    const projects = createProjectRepository(db.env);
     await projects.createProject(project(), [{ userId: "u1", role: "admin" }], defaultTaskStatuses());
     expect(await db.get("SELECT * FROM projects WHERE id = 'p2'")).toMatchObject({
       workspace_id: "w1",
@@ -115,7 +115,7 @@ describe.each(testDialects)("the project aggregate's mappers on %s", (dialect) =
   });
 
   it("writes a milestone's fields to its columns and reads it back with its tasks counted", async () => {
-    const milestones = createD1MilestoneRepository(db.env);
+    const milestones = createMilestoneRepository(db.env);
     const milestone: Milestone = {
       id: "m1",
       projectId: "p1",
@@ -155,7 +155,7 @@ describe.each(testDialects)("the project aggregate's mappers on %s", (dialect) =
   });
 
   it("writes a category's fields to its columns and reads it back with its tasks counted", async () => {
-    const categories = createD1TaskCategoryRepository(db.env);
+    const categories = createTaskCategoryRepository(db.env);
     const category: TaskCategory = {
       id: "c1",
       projectId: "p1",
@@ -191,7 +191,7 @@ describe.each(testDialects)("the project aggregate's mappers on %s", (dialect) =
 
   it("reads the project's member list with the domain's names", async () => {
     await db.exec(`INSERT INTO project_members (project_id, user_id, role) VALUES ('p1', 'u2', 'viewer');`);
-    const memberships = await createD1MemberRepository(db.env).listProjectMemberships("p1");
+    const memberships = await createMemberRepository(db.env).listProjectMemberships("p1");
     expect(memberships.map(({ createdAt: _createdAt, ...membership }) => membership)).toEqual([
       { userId: "u1", email: "u1@example.com", name: "Uma", workspaceRole: "owner", projectRole: null },
       { userId: "u2", email: "u2@example.com", name: null, workspaceRole: "member", projectRole: "viewer" },

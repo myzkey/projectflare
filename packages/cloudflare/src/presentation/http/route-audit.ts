@@ -1,6 +1,6 @@
 import { auditedWorkspaceUseCase } from "@projectflare/core/application/usecases/audit-log";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import { createAuditScopesRepository, createD1AuditLog, instanceStatePorts } from "../../infrastructure/adapters";
+import { createAuditScopesRepository, createAuditLog, instanceStatePorts } from "../../infrastructure/adapters";
 import { asCallerError } from "../../infrastructure/database/constraint-errors";
 import { instanceWritableUseCase } from "@projectflare/core/application/usecases/manage-instance";
 import type { Env } from "../../infrastructure/cloudflare/env";
@@ -235,7 +235,7 @@ export async function withAudit(call: Call, run: () => Promise<Response>): Promi
     if (!workspace || !(await instanceWritableUseCase(instanceStatePorts(call.env)))) return;
     if (outcome === "failure" && !(await call.access.workspaceRole(workspace))) return;
     const invitation = result.invitation as { id?: unknown } | null | undefined;
-    await createD1AuditLog(call.env).record({
+    await createAuditLog(call.env).record({
       workspaceId: workspace,
       projectId: call.params.projectId ?? null,
       actorUserId: call.access.user.id,
@@ -259,7 +259,7 @@ export async function withAudit(call: Call, run: () => Promise<Response>): Promi
 /**
  * Runs a `/api/cli/` route and records it when it is a write of the table, refused or not, with the token that made
  * it (as MCP writes are): only the names of the body's fields, never their values. While the instance is read-only
- * the audit log takes nothing (createD1AuditLog).
+ * the audit log takes nothing (createAuditLog).
  */
 export async function withTokenAudit(
   call: Call & { operationId: string },
@@ -269,7 +269,7 @@ export async function withTokenAudit(
   if (!write) return run();
   const fields = await bodyFields(call.request);
   return auditing(run, ({ outcome, result, error }) =>
-    createD1AuditLog(call.env).record({
+    createAuditLog(call.env).record({
       ...tokenActor(call.access, "cli", call.operationId),
       projectId: short(call.params.projectId),
       action: write.action,

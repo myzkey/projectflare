@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { type AutomationRule, isOverdueCandidate, overdueInTurns } from "../packages/core/src/domain/automation";
-import { createD1AutomationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-repository";
+import { createAutomationRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/automation-repository";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { signIn } from "./support/api";
@@ -44,7 +44,7 @@ describe.each(testDialects)("automation repository on %s", (dialect) => {
   });
 
   it("restores a rule from its snapshot as it was, its last change time included", async () => {
-    const repository = createD1AutomationRepository(env);
+    const repository = createAutomationRepository(env);
     await repository.insertRule(rule("r1", { name: "Before" }), null, now);
     const stamp = "SELECT updated_at FROM automation_rules WHERE id = 'r1'";
     const inserted = (await db.get<{ updated_at: string }>(stamp))?.updated_at;
@@ -74,13 +74,13 @@ describe.each(testDialects)("automation repository on %s", (dialect) => {
       INSERT INTO automation_overdue_checks (task_id, due_on, task_updated_at, checked_at) VALUES
         ('ta', '2026-01-01', 'x', 'x'), ('tb', '2026-01-01', 'x', 'x');
     `);
-    await createD1AutomationRepository(env).resetOverdueChecks("prj_a");
+    await createAutomationRepository(env).resetOverdueChecks("prj_a");
     const left = await db.all<{ task_id: string }>("SELECT task_id FROM automation_overdue_checks");
     expect(left.map((row) => row.task_id)).toEqual(["tb"]);
   });
 
   it("lists every stalled run with what the core decides on, and ends only those still stalled", async () => {
-    const repository = createD1AutomationRepository(env);
+    const repository = createAutomationRepository(env);
     await repository.insertRule(rule("on"), null, now);
     await repository.insertRule(rule("off", { enabled: false }), null, now);
     await db.exec(`INSERT INTO tasks (id, project_id, title, status, number) VALUES ('t', 'prj_a', 'T', 'todo', 1)`);
@@ -115,7 +115,7 @@ describe.each(testDialects)("automation repository on %s", (dialect) => {
   });
 
   it("lists the overdue tasks the core criteria take, in their order", async () => {
-    const repository = createD1AutomationRepository(env);
+    const repository = createAutomationRepository(env);
     await repository.insertRule(rule("a_rule"), null, now);
     await repository.insertRule(rule("b_rule", { projectId: "prj_b" }), null, now);
     // prj_c has a rule that is off: none of its tasks are taken.

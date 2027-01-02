@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { isOpenTask, isOpenTaskIn } from "../packages/core/src/domain/task";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
-import { createD1MemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
-import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
+import { createMemberRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/member-repository";
+import { createTaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { signIn } from "./support/api";
 
@@ -53,7 +53,7 @@ describe.each(testDialects)("open tasks in the database on %s", (dialect) => {
   });
 
   it("lists open tasks across projects: archived and done left out, a deleted status kept", async () => {
-    const tasks = createD1TaskRepository(env);
+    const tasks = createTaskRepository(env);
     const open = await tasks.listByProjectIds(["prj_o"], { assigneeUserId: "usr_t_dev", openOnly: true, limit: 10 });
     expect(open.map((task) => task.id)).toEqual(["t_todo", "t_deleted"]);
     const all = await tasks.listByProjectIds(["prj_o"], { assigneeUserId: "usr_t_dev", openOnly: false, limit: 10 });
@@ -61,12 +61,12 @@ describe.each(testDialects)("open tasks in the database on %s", (dialect) => {
   });
 
   it("counts open and overdue tasks by project the same way", async () => {
-    const figures = await createD1TaskRepository(env).figuresByProject(["prj_o"], "2026-01-05");
+    const figures = await createTaskRepository(env).figuresByProject(["prj_o"], "2026-01-05");
     expect(figures).toEqual([{ projectId: "prj_o", open: 2, overdue: 2 }]);
   });
 
   it("counts a member's open tasks the same way", async () => {
-    const projects = await createD1MemberRepository(env).listMemberProjects("ws_demo", "usr_t_dev");
+    const projects = await createMemberRepository(env).listMemberProjects("ws_demo", "usr_t_dev");
     expect(projects.find((project) => project.projectId === "prj_o")?.openTaskCount).toBe(2);
   });
 });

@@ -3,7 +3,7 @@ import type { GenericWebhookPorts, GenericWebhookTaskInput } from "@projectflare
 import type { Task } from "@projectflare/core/domain/task";
 import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { createD1TaskRepository } from "./task-repository";
+import { createTaskRepository } from "./task-repository";
 import { createWebhookEventRepository } from "./webhook-event-repository";
 import type { Clock } from "@projectflare/core/ports/clock";
 import { systemClock } from "../../clock";
@@ -48,7 +48,7 @@ export function createGenericWebhookPorts(
     webhookEvents: createWebhookEventRepository(env),
     tasks: {
       create: createTask,
-      find: (taskId) => createD1TaskRepository(env).findById(taskId),
+      find: (taskId) => createTaskRepository(env).findById(taskId),
       createdBy: async (operationId, projectId) => {
         const row = await database(env)
           .db.selectFrom("task_events")

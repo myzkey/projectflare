@@ -25,7 +25,7 @@ export function createMemberUseCasePorts(env: Env): MemberUseCasePorts {
     ids: { create: () => crypto.randomUUID() },
     clock: systemClock,
     tokens: { create: () => createSecretToken("invitation"), hash: sha256Hex },
-    members: createD1MemberRepository(env),
+    members: createMemberRepository(env),
     mailer: createInvitationMailer(env),
     limits: createLimitPorts(env),
   };
@@ -73,7 +73,7 @@ const resourceTables = {
   attachment: "attachments",
 } as const satisfies Record<ProjectResourceKind, keyof Database>;
 
-export function createD1MemberRepository(env: Env): MemberRepository {
+export function createMemberRepository(env: Env): MemberRepository {
   const db = () => database(env).db;
   const openInvitations = (now: string) =>
     invitationSelect(db())

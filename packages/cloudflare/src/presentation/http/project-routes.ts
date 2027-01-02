@@ -44,7 +44,7 @@ import {
   updateTaskStatusUseCase,
 } from "@projectflare/core/application/usecases/manage-tasks";
 import {
-  createD1ProjectExportRepository,
+  createProjectExportRepository,
   createMilestoneUseCasePorts,
   createProjectUseCasePorts,
   createSavedViewUseCasePorts,
@@ -456,7 +456,7 @@ async function projectExportManifest(env: Env, projectId: string) {
         .catch(() => null),
       now: systemClock.now(),
     },
-    createD1ProjectExportRepository(env),
+    createProjectExportRepository(env),
   );
 }
 
@@ -469,6 +469,6 @@ async function projectExportRows(env: Env, projectId: string, url: URL) {
       after: url.searchParams.get("after"),
       limit: limitParam(url),
     },
-    createD1ProjectExportRepository(env),
+    createProjectExportRepository(env),
   );
 }
