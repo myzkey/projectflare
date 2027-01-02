@@ -87,12 +87,16 @@ test("keeps what was typed when the task to duplicate comes after the form", asy
     tags: ["copied"],
   });
   const title = unique("E2E typed before copy");
-  const release = await holdBack(page, `/api/projects/${project.id}/tasks`);
+  // The task to copy comes in the list and on its own: both wait until the title is typed, or it could land while
+  // the title is being filled and be typed into.
+  const releaseList = await holdBack(page, `/api/projects/${project.id}/tasks`);
+  const releaseSource = await holdBack(page, `/api/tasks/${source.id}`);
 
   await app.gotoProjectPage(project, `tasks/new?from=${source.id}`);
   await expect(page.getByLabel("Status").getByRole("option", { name: "Todo" })).toBeAttached();
   await page.getByLabel("Task title").fill(title);
-  release();
+  releaseList();
+  releaseSource();
 
   await expect(page.getByLabel("Description", { exact: true })).toContainText("Copied along");
   await expect(page.getByLabel("Task title")).toHaveValue(title);
