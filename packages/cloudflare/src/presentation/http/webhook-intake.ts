@@ -78,7 +78,7 @@ export async function handleGitHubWebhook(request: Request, env: Env, integratio
   const { event: eventName, deliveryId } = delivery;
   const repositoryFullName = payload.repository?.full_name || repositoryFullNameFromPayload(payload);
   const received = await receiveGitHubDeliveryUseCase(
-    { deliveryId, eventName, action: delivery.action, workspaceId, repositoryFullName, rawBody, payload },
+    { deliveryId, eventName, action: delivery.action, workspaceId, repositoryFullName, rawBody },
     gitHubDeliveryPorts(env),
   );
 

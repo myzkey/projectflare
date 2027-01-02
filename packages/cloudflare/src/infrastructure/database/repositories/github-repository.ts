@@ -55,21 +55,13 @@ export function createGitHubRepositoryStore(env: Env): GitHubRepositoryStore {
       const { db, dialect, batch } = database(env);
       const owner = repository.owner.toLowerCase();
       const name = repository.name.toLowerCase();
-      // Every organization's record of the repository (GitHub names ignore case), and those linked to a project of
-      // the organization that holds them.
+      // Every organization's record of the repository (GitHub names ignore case).
       const records = sqlQuery`SELECT 1 FROM github_repositories r
         JOIN github_integrations i ON i.id = r.github_integration_id
         WHERE lower(r.owner) = ${owner} AND lower(r.name) = ${name}`;
-      const links = sqlQuery`SELECT 1 FROM github_repositories r
-        JOIN github_integrations i ON i.id = r.github_integration_id
-        JOIN projects p ON p.id = r.project_id AND p.workspace_id = i.workspace_id
-        WHERE lower(r.owner) = ${owner} AND lower(r.name) = ${name}`;
-      // Written only if no other organization has it, or (older data) this one has it too and does not link it to a
-      // project while another does: checked by the write itself, so a link made a moment ago elsewhere counts.
+      // Written only if no other organization has it: checked by the write itself, so a record made a moment ago
+      // elsewhere counts.
       const row = gitHubRepositoryToRow(repository);
-      const notLinkedElsewhere = row.project_id
-        ? sqlQuery`AND NOT EXISTS (${links} AND i.workspace_id <> ${workspaceId})`
-        : sqlQuery``;
       const updatedAt = row.updated_at;
       const insert = sqlQuery`INSERT INTO github_repositories
           (id, github_integration_id, project_id, owner, name, repository_url, created_at, updated_at)
@@ -78,7 +70,6 @@ export function createGitHubRepositoryStore(env: Env): GitHubRepositoryStore {
           CAST(${row.name} AS TEXT), CAST(${row.repository_url} AS TEXT),
           CAST(${row.created_at} AS TEXT), CAST(${updatedAt} AS TEXT)
         WHERE NOT EXISTS (${records} AND i.workspace_id <> ${workspaceId})
-          OR (EXISTS (${records} AND i.workspace_id = ${workspaceId}) ${notLinkedElsewhere})
         ON CONFLICT (github_integration_id, owner, name) DO UPDATE SET
           project_id = excluded.project_id, repository_url = excluded.repository_url, updated_at = ${updatedAt}`;
       // D1 runs one statement at a time. Postgres does not: two transactions could each miss the other's new row,
@@ -101,23 +92,13 @@ export function createGitHubRepositoryStore(env: Env): GitHubRepositoryStore {
       return Boolean(row);
     },
     heldElsewhere: async (workspaceId, owner, name) => {
-      if (
-        await linkedRepositories(env, owner, name)
-          .where("p.workspace_id", "!=", workspaceId)
-          .limit(1)
-          .executeTakeFirst()
-      ) {
-        return "linked";
-      }
-      const recorded = await recordedRepositories(env, owner, name)
+      const row = await db()
+        .selectFrom("github_repositories as r")
+        .innerJoin("github_integrations as i", "i.id", "r.github_integration_id")
+        .select("r.id")
+        .where((eb) => eb(eb.fn("lower", ["r.owner"]), "=", owner.toLowerCase()))
+        .where((eb) => eb(eb.fn("lower", ["r.name"]), "=", name.toLowerCase()))
         .where("i.workspace_id", "!=", workspaceId)
-        .limit(1)
-        .executeTakeFirst();
-      return recorded ? "recorded" : null;
-    },
-    recordedHere: async (workspaceId, owner, name) => {
-      const row = await recordedRepositories(env, owner, name)
-        .where("i.workspace_id", "=", workspaceId)
         .limit(1)
         .executeTakeFirst();
       return Boolean(row);
@@ -211,16 +192,6 @@ function linkedRepositories(env: Env, owner: string, name: string) {
       join.onRef("p.id", "=", "r.project_id").onRef("p.workspace_id", "=", "i.workspace_id"),
     )
     .select("r.project_id")
-    .where((eb) => eb(eb.fn("lower", ["r.owner"]), "=", owner.toLowerCase()))
-    .where((eb) => eb(eb.fn("lower", ["r.name"]), "=", name.toLowerCase()));
-}
-
-/** Every organization's record of a repository, with a project or not. GitHub names ignore case. */
-function recordedRepositories(env: Env, owner: string, name: string) {
-  return database(env)
-    .db.selectFrom("github_repositories as r")
-    .innerJoin("github_integrations as i", "i.id", "r.github_integration_id")
-    .select("r.id")
     .where((eb) => eb(eb.fn("lower", ["r.owner"]), "=", owner.toLowerCase()))
     .where((eb) => eb(eb.fn("lower", ["r.name"]), "=", name.toLowerCase()));
 }

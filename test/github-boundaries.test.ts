@@ -128,22 +128,6 @@ describe.each(testDialects)("GitHub links between organizations on %s", (dialect
     expect(await db.all("SELECT id FROM tasks WHERE title = 'Salaries'")).toEqual([]);
   });
 
-  it("lets an organization keep changing a record that an older version let another organization have too", async () => {
-    await db.exec(`
-      INSERT INTO github_integrations (id, workspace_id) VALUES ('ghi_b', 'ws_b');
-      INSERT INTO github_repositories (id, github_integration_id, project_id, owner, name, repository_url)
-        VALUES ('ghr_b', 'ghi_b', NULL, 'acme', 'shared', 'https://github.com/acme/shared');
-      INSERT INTO github_integrations (id, workspace_id) VALUES ('ghi_a', 'ws_demo');
-      INSERT INTO github_repositories (id, github_integration_id, project_id, owner, name, repository_url)
-        VALUES ('ghr_a', 'ghi_a', 'pa', 'acme', 'shared', 'https://github.com/acme/shared');
-    `);
-    expect((await link("a@example.com", "ws_demo", { projectId: "pa2", owner: "acme", name: "shared" })).status).toBe(
-      201,
-    );
-    // Not to a project while the other links it to one.
-    expect((await link("b@example.com", "ws_b", { projectId: "pb", owner: "acme", name: "shared" })).status).toBe(409);
-  });
-
   it("lists to a member only the repositories of projects they can open", async () => {
     await call("member@example.com", "GET", "/api/me");
     const member = await db.get("SELECT id FROM users WHERE email = 'member@example.com'");
