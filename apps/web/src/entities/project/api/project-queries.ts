@@ -1,6 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
-import { api, ApiError, type Project, type ProjectBody } from "@/shared/api";
+import {
+  api,
+  ApiError,
+  type Project,
+  type ProjectBody,
+  sessionKey,
+  workspaceQueryKey,
+  workspaceSegment,
+} from "@/shared/api";
 import { applyOrder, moveId, parseIdList, usePersonalSetting } from "@/shared/lib";
 import { registerProjectSlugs, useProjectId } from "@/shared/routing";
 
@@ -9,7 +17,7 @@ const none: Project[] = [];
 /** The signed-in user and their (first) workspace. */
 export function useSession() {
   const query = useQuery({
-    queryKey: ["session"],
+    queryKey: sessionKey,
     queryFn: async () => {
       const [me, workspaces] = await Promise.all([api.me(), api.workspaces()]);
       return { me, workspace: workspaces[0] ?? null };
@@ -25,7 +33,7 @@ export function useSession() {
   };
 }
 
-export const projectListKey = (workspaceId: string | null) => ["workspaces", workspaceId, "projects"] as const;
+export const projectListKey = (workspaceId: string | null) => workspaceQueryKey(workspaceId, workspaceSegment.projects);
 
 /** The projects in the order the person put them (see useProjectOrder); new ones follow. */
 export function useProjects() {
@@ -151,10 +159,10 @@ export function useUpdateProfile() {
     // The profile form shows its own message.
     meta: { handlesError: true },
     onSuccess: (me) => {
-      queryClient.setQueryData<{ me: unknown; workspace: unknown }>(["session"], (current) =>
+      queryClient.setQueryData<{ me: unknown; workspace: unknown }>(sessionKey, (current) =>
         current ? { ...current, me } : current,
       );
-      return queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== "session" });
+      return queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== sessionKey[0] });
     },
   });
 }
@@ -164,6 +172,6 @@ export function useUpdateWorkspace(workspaceId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: { name: string }) => api.updateWorkspace(workspaceId ?? "", body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["session"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionKey }),
   });
 }

@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type InstalledPlugin, type PluginDescriptor } from "@/shared/api";
+import { api, type InstalledPlugin, type PluginDescriptor, workspaceQueryKey, workspaceSegment } from "@/shared/api";
 
 const noCatalog: PluginDescriptor[] = [];
 const noInstalled: InstalledPlugin[] = [];
-const installedKey = (workspaceId: string | null) => ["workspaces", workspaceId, "plugins"] as const;
+const installedKey = (workspaceId: string | null) => workspaceQueryKey(workspaceId, workspaceSegment.plugins);
 
 /** The plugins there are, and whether they are still on their way. */
 export function usePluginCatalog() {

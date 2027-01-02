@@ -19,6 +19,7 @@ import {
   type TaskRelatives,
   type TaskStatusDefinition,
   workspaceTasksKey,
+  taskTimelineKey,
 } from "@/shared/api";
 import { registerTaskKeys } from "@/shared/routing";
 
@@ -28,8 +29,7 @@ export const taskKeys = {
   /** One task read on its own (with its description). */
   detail: (projectId: string | null, taskId: string | null) =>
     [...projectQueryKey(projectId, projectSegment.task), taskId] as const,
-  timeline: (projectId: string | null, taskId: string | null) =>
-    [...projectQueryKey(projectId, projectSegment.taskTimeline), taskId] as const,
+  timeline: taskTimelineKey,
   /** The tasks around one (its ancestors, subtasks and dependencies' tasks), read when the project's list is not. */
   relatives: (projectId: string | null, taskId: string | null) =>
     [...projectQueryKey(projectId, projectSegment.taskRelatives), taskId] as const,

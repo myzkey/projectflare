@@ -8,6 +8,9 @@ import {
   projectSegment,
   projectSegmentOf,
   projectsKey,
+  workspaceKey,
+  workspaceQueryKey,
+  workspaceSegment,
 } from "@/shared/api";
 import { notify } from "@/shared/lib";
 import { useMemberErrorMessage } from "../model/error-message";
@@ -18,13 +21,12 @@ function useReportError() {
   return { meta: { handlesError: true }, onError: (error: unknown) => notify.error(message(error)) };
 }
 
-const workspaceKey = (workspaceId: string | null) => ["workspaces", workspaceId] as const;
 const memberKeys = {
-  workspace: (workspaceId: string | null) => [...workspaceKey(workspaceId), "members"] as const,
-  invitations: (workspaceId: string | null) => [...workspaceKey(workspaceId), "invitations"] as const,
+  workspace: (workspaceId: string | null) => workspaceQueryKey(workspaceId, workspaceSegment.members),
+  invitations: (workspaceId: string | null) => workspaceQueryKey(workspaceId, workspaceSegment.invitations),
   project: (projectId: string | null) => projectQueryKey(projectId, projectSegment.members),
   profile: (workspaceId: string | null, userId: string | null) =>
-    [...workspaceKey(workspaceId), "members", userId] as const,
+    [...workspaceQueryKey(workspaceId, workspaceSegment.members), userId] as const,
 };
 
 /** One person of the organization, with the projects they are in. */

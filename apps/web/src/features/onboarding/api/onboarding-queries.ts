@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { projectListKey } from "@/entities/project";
-import { api, type OnboardingState } from "@/shared/api";
+import { api, type OnboardingState, workspaceQueryKey, workspaceSegment } from "@/shared/api";
 
-export const onboardingKey = (workspaceId: string | null) => ["workspaces", workspaceId, "onboarding"] as const;
+export const onboardingKey = (workspaceId: string | null) =>
+  workspaceQueryKey(workspaceId, workspaceSegment.onboarding);
 
 /** Where the organization and the signed-in member are in the first-run setup. */
 export function useOnboarding(workspaceId: string | null) {
