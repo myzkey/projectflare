@@ -81,9 +81,10 @@ export async function revokeApiTokenUseCase(
   const token = await ports.tokens.findById(input.tokenId);
   const allowed = token && (token.userId === userId || (await isAdminOf(token.workspaceId, userId, ports)));
   if (!token || !allowed) throw new ApplicationError("token_not_found", 404);
-  // Revoked, not deleted: audit entries keep pointing at it.
-  if (!token.revokedAt) await ports.tokens.revoke(token.id, ports.clock.now());
-  return { ...token, revokedAt: token.revokedAt ?? ports.clock.now() };
+  // Revoked, not deleted: audit entries keep pointing at it. The answer gives the time that is stored.
+  const revokedAt = token.revokedAt ?? ports.clock.now();
+  if (!token.revokedAt) await ports.tokens.revoke(token.id, revokedAt);
+  return { ...token, revokedAt };
 }
 
 /** The token a bearer secret stands for, if it can be used now and its user still belongs to the organization. */

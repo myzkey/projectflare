@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
+import { revokeApiTokenUseCase } from "../packages/core/src/application/usecases/manage-api-tokens";
+import type { ApiToken } from "../packages/core/src/domain/api-token";
+import type { ApiTokenUseCasePorts } from "../packages/core/src/ports/api-tokens";
 import { createApi, signIn } from "./support/api";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
@@ -74,7 +77,8 @@ describe.each(testDialects)("whose tokens and invitations are, on %s", (dialect)
       const answer = await api("DELETE", `/api/api-tokens/${tokenId}`, undefined, email);
       expect(answer.status).toBe(200);
       expect(answer.body).toMatchObject({ id: tokenId, userId: "usr_member", revokedAt: expect.any(String) });
-      expect(await revokedAt(tokenId)).toEqual(expect.any(String));
+      // The answer gives the time that was stored.
+      expect(await revokedAt(tokenId)).toBe(answer.body.revokedAt);
     });
 
     it("lists one's own tokens only, and everyone's to the organization's admins", async () => {
@@ -173,5 +177,30 @@ describe.each(testDialects)("whose tokens and invitations are, on %s", (dialect)
       expect(await api("DELETE", "/api/invitations/inv_missing")).toEqual(missing);
       expect(await api("POST", "/api/invitations/inv_missing/resend", {})).toEqual(missing);
     });
+  });
+});
+
+describe("revoking an API token", () => {
+  it("answers the time it stored, whatever the clock reads next, and the first time when revoked again", async () => {
+    const token = { id: "tok_1", workspaceId: "ws_1", userId: "usr_1", revokedAt: null } as ApiToken;
+    let stored: string | null = null;
+    let tick = 0;
+    const ports = {
+      // A clock that has moved on each time it is read.
+      clock: { now: () => `2026-12-08T00:00:00.00${++tick}Z` },
+      tokens: {
+        findById: async () => ({ ...token, revokedAt: stored }),
+        revoke: async (_id: string, at: string) => void (stored = at),
+      },
+      access: { workspaceRole: async () => "member" },
+    } as unknown as ApiTokenUseCasePorts;
+    const actor = { user: { id: "usr_1" }, token: null };
+
+    const revoked = await revokeApiTokenUseCase({ tokenId: "tok_1", actor }, ports);
+    expect(stored).toBe("2026-12-08T00:00:00.001Z");
+    expect(revoked.revokedAt).toBe(stored);
+    const again = await revokeApiTokenUseCase({ tokenId: "tok_1", actor }, ports);
+    expect(again.revokedAt).toBe("2026-12-08T00:00:00.001Z");
+    expect(stored).toBe("2026-12-08T00:00:00.001Z");
   });
 });
