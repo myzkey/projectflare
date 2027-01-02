@@ -1,8 +1,8 @@
 import { type ReactNode, useId } from "react";
 import { cn } from "../lib/cn";
 
-export type ChoiceOption = {
-  value: string;
+export type ChoiceOption<Value extends string = string> = {
+  value: Value;
   label: ReactNode;
   /** Before the label, e.g. an avatar or a colour swatch. */
   leading?: ReactNode;
@@ -12,12 +12,12 @@ export type ChoiceOption = {
   title?: string;
 };
 
-export type ChoiceListProps = {
+export type ChoiceListProps<Value extends string = string> = {
   /** Shown as the group's heading and used as its accessible name. */
   label: string;
-  value: string;
-  options: ChoiceOption[];
-  onChange(value: string): void;
+  value: Value;
+  options: ChoiceOption<Value>[];
+  onChange(value: Value): void;
   /**
    * - "rows": one 48px row per choice with a radio mark at the end (people, orders);
    * - "chips": chips side by side that wrap, each with a 44px tap area (states).
@@ -29,7 +29,13 @@ export type ChoiceListProps = {
  * One choice out of a few, as radio buttons drawn for touch: for the contents of a sheet (filters, sort order,
  * grouping). Arrow keys move between the choices, as with any radio group.
  */
-export function ChoiceList({ label, value, options, onChange, variant = "rows" }: ChoiceListProps) {
+export function ChoiceList<Value extends string = string>({
+  label,
+  value,
+  options,
+  onChange,
+  variant = "rows",
+}: ChoiceListProps<Value>) {
   const name = useId();
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0">

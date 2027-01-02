@@ -192,7 +192,7 @@ export function MyTasksPage() {
             label={t("status")}
             value={status}
             options={statuses.map((value) => ({ value, label: t(value) }))}
-            onChange={(value) => void setStatus(value as (typeof statuses)[number])}
+            onChange={(value) => void setStatus(value)}
           />
           <ChoiceList
             label={t("assignee")}
