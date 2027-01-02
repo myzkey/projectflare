@@ -1,11 +1,9 @@
 /**
  * A backup of an instance and its restore (docs/backup.md): what a backup must be to be restored here, which rows and
  * files it may bring, and when a restore is complete. Rows go out and come back as they are stored: no other domain
- * rule applies to them, except that a row of an older release gets the columns added since as its migration set them
- * (`withNewerColumns`).
+ * rule applies to them.
  */
 import { ApplicationError } from "./errors";
-import { wasReviewStatusByName } from "./task-status";
 
 export const backupFormat = "projectflare-backup";
 export const backupFormatVersion = 1;
@@ -93,16 +91,6 @@ export function checkBackupRows(table: BackupTableShape, rows: unknown): BackupR
     }
     return Object.fromEntries(entries.filter(([, value]) => value === null || typeof value !== "object"));
   });
-}
-
-/**
- * A row of an older release with the columns added since, set as their migration set them for the rows it found (a
- * newer release's rows already have them): a status without `is_review` gets it from the name guess it replaced.
- */
-export function withNewerColumns(table: BackupTableShape, row: BackupRow): BackupRow {
-  if (table.name !== "task_statuses" || row.is_review !== undefined) return row;
-  const status = { id: String(row.id ?? ""), name: String(row.name ?? "") };
-  return { ...row, is_review: wasReviewStatusByName(status) ? 1 : 0 };
 }
 
 /** A row to insert: its links into the same table are null until every row of the table is in. */

@@ -32,9 +32,8 @@ backup/
 
 `manifest.json` has `format: "projectflare-backup"` and `formatVersion: 1`. A newer format version, or rows with
 columns this version does not know (a backup of a newer release), are refused: restore into that release or a newer
-one. A backup of an older release restores into a newer one (migrations only add). Where a migration filled a new column
-from the rows it found, the restore fills that column the same way for rows that lack it: a status of a backup made
-before `task_statuses.is_review` gets the flag when its id is `review` or its name contains "review".
+one. Rows are restored as they are in the backup: a column a row lacks gets the
+column's default, and nothing is filled in for a backup of an older release.
 
 ## Enabling It
 

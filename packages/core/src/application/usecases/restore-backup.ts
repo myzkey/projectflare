@@ -11,7 +11,6 @@ import {
   parseBackupFileKey,
   parseRestoreId,
   restoreDifferences,
-  withNewerColumns,
   withoutLinks,
 } from "../../domain/backup";
 import { ApplicationError } from "../../domain/errors";
@@ -54,7 +53,7 @@ export async function beginRestoreUseCase(id: unknown, manifestValue: unknown, p
 export async function restoreRowsUseCase(id: unknown, name: string, rows: unknown, ports: RestorePorts) {
   await requireRestore(id, ports);
   const table = backupTable(name, ports.content.table);
-  const values = checkBackupRows(table, rows).map((row) => withoutLinks(table, withNewerColumns(table, row)));
+  const values = checkBackupRows(table, rows).map((row) => withoutLinks(table, row));
   await ports.content.insertRows(table.name, values);
   return { table: name, received: values.length };
 }

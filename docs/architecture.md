@@ -650,8 +650,7 @@ shows it.
   in the status settings; core's `isReviewStatus` in `domain/task-status.ts`), never a status guessed from its id or
   name. A new project's "Review" status has it. Migrations `0047_task_status_review.sql` (D1) and
   `migrations-postgres/0039_task_status_review.sql` gave it to every existing status the old guess matched (id
-  `review`, or a name containing "review" in any case), so the filter shows the same tasks after the upgrade; a
-  backup of an older release is restored the same way (`withNewerColumns` in `domain/backup.ts`). A renamed or
+  `review`, or a name containing "review" in any case), so the filter shows the same tasks after the upgrade. A renamed or
   translated review status stays in the filter; a status merely named, say, "Review notes" is not in it unless the
   project flags it. GitHub's pull-request sync moves a task to the first status with the flag too.
 - Behaviour change in the web app: tasks in an archived status no longer count as overdue, at risk or open in "my

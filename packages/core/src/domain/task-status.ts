@@ -66,11 +66,3 @@ export function defaultTaskStatuses(): NewTaskStatus[] {
 export function isReviewStatus(status: Pick<TaskStatusDefinition, "isReview"> | null | undefined): boolean {
   return Boolean(status?.isReview);
 }
-
-/**
- * The guess the flag replaced: id "review" or a name containing "review" in any case. Only for statuses stored before
- * the flag existed (migrations 0047 / postgres 0039 backfill with it; a backup from before it is restored with it).
- */
-export function wasReviewStatusByName(status: { id: string; name: string }): boolean {
-  return status.id === "review" || /review/i.test(status.name);
-}
