@@ -873,6 +873,44 @@ export type SystemUpdateOverview = {
   deployments: SystemDeployment[];
 };
 
+/**
+ * GET /api/system/version-report, with the API's own keys: `payload` is shown as the very body that is sent.
+ * The opt-in version report: off until an admin of the installation says yes.
+ */
+export type VersionReportOverview = {
+  /** Null: nobody chose yet, which is off. */
+  choice: "on" | "off" | null;
+  decidedAt: string | null;
+  /** Why nothing can be sent whatever is chosen; a yes is not taken while one stands. */
+  blockedBy:
+    | "managed"
+    | "forced_off"
+    | "no_destination"
+    | "invalid_destination"
+    | "version"
+    | "build"
+    | "database"
+    | "channel"
+    | null;
+  /** True only while reports are really sent. */
+  sending: boolean;
+  destination: string | null;
+  instanceId: string | null;
+  /** The body of the report; `instanceId` is null until the first yes makes one. Null when it cannot be built. */
+  payload: {
+    schemaVersion: 1;
+    instanceId: string | null;
+    version: string;
+    build: string;
+    database: "d1" | "postgresql";
+    releaseChannel: "stable" | "edge";
+  } | null;
+  nextSendAt: string | null;
+  lastAttemptAt: string | null;
+  lastResult: "sent" | "rejected" | "redirected" | "rate_limited" | "unavailable" | "unreachable" | null;
+  lastSentAt: string | null;
+};
+
 /** Where the organization and the signed-in member are in the first-run setup. */
 export type OnboardingState = {
   /** The first owner went through the walk-through (or the organization was already in use). */

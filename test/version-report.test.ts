@@ -318,6 +318,36 @@ describe.each(testDialects)("the version report's choice and id on %s", (dialect
     expect(await as({ UPDATE_CHANNEL: "beta" })).toMatchObject({ sending: false, blockedBy: "channel" });
   });
 
+  it("takes a yes only while a report can be sent, and a no always", async () => {
+    const put = async (change: Partial<Env>, enabled: boolean) => {
+      const previous = env;
+      env = { ...env, ...change } as Env;
+      const answer = await api("PUT", path, { enabled });
+      env = previous;
+      return answer;
+    };
+    // Nothing to agree to: no destination to show, a report forced off, or no body to show.
+    for (const [change, blockedBy] of [
+      [{ VERSION_REPORT_URL: undefined }, "no_destination"],
+      [{ VERSION_REPORT_URL: "http://reports.example/ping" }, "invalid_destination"],
+      [{ VERSION_REPORT: "off" }, "forced_off"],
+      [{ BUILD_ID: undefined }, "build"],
+      [{ APP_VERSION: "dev" }, "version"],
+    ] as const) {
+      const { status, body } = await put(change, true);
+      expect(status).toBe(409);
+      expect(body).toMatchObject({ error: "version_report_unavailable", blockedBy });
+    }
+    expect(await row()).toBeUndefined();
+    expect(await audited()).toEqual([]);
+    // A no is recorded whatever the setup, and a yes that stands can always be taken back.
+    expect((await put({ VERSION_REPORT_URL: undefined }, false)).body).toMatchObject({ choice: "off" });
+    await api("PUT", path, { enabled: true });
+    const off = await put({ VERSION_REPORT: "off" }, false);
+    expect(off.status).toBe(200);
+    expect(off.body).toMatchObject({ choice: "off", sending: false });
+  });
+
   it("leaves a managed instance out: it is known to its control plane", async () => {
     const { systemUpdateRoutes } = await import("../packages/cloudflare/src/presentation/http/system-update-routes");
     const managed = { ...env, AUTH_MODE: "managed", MANAGED_INSTANCE_ID: "inst_a" } as Env;

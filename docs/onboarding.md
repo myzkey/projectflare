@@ -13,7 +13,12 @@ On a fresh installation the first person to sign in becomes the owner of its org
 2. **The sample project** (a new installation starts with "Cloudflare Native MVP", on D1 and on PostgreSQL): keep it
    to try things out, or remove it with its tasks, wiki pages and files and start empty.
 3. **A first project.** A name is enough; it can be skipped.
-4. **Invitations.** The usual invitation form; it can be skipped.
+4. **The version report**, only where a yes can be given: a destination is configured (`VERSION_REPORT_URL`),
+   nothing forces the report off and nobody chose yet ([operations.md](operations.md#version-report)). The step
+   shows what would be sent, where, how often, how long it is kept and how to stop. "Do not send" is selected; the
+   report is switched on only when the owner picks "Send the version report" and goes on. Skipping records nothing,
+   which is off. Without a destination the step is not shown at all.
+5. **Invitations.** The usual invitation form; it can be skipped.
 
 Finishing records `workspaces.onboarded_at` and an audit entry (`workspace.onboarding.complete`), then opens the new
 project (or the kept sample, or the project list). Until then every owner or admin of that organization who signs in
