@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
+import { notify } from "@/shared/lib";
 import { preloadApp, resetApp, stubAppApi, responses, setOverrides, switchProject } from "./support/app";
 
 beforeAll(preloadApp, 60_000);
@@ -250,6 +251,53 @@ describe("React app: project, personal and organization settings", () => {
     });
     // Where they belong, with their role.
     expect(screen.getByRole("list", { name: "Projects" })).toBeTruthy();
+  });
+
+  describe("a rename the server refuses", () => {
+    const refusal = () => new Response(JSON.stringify({ error: "invalid_name" }), { status: 400 });
+
+    /** Opens the personal settings and sends a new name; the answer comes when `answer` is called. */
+    async function rename() {
+      let answer = () => {};
+      const api = vi.mocked(fetch).getMockImplementation();
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        if (!String(input).endsWith("/api/me") || init?.method !== "PATCH") return api!(input, init);
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        return refusal();
+      });
+      render(<App />);
+      expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Personal settings" }));
+      const form = await screen.findByRole("form", { name: "Profile" });
+      fireEvent.change(within(form).getByRole("textbox", { name: "Display name" }), { target: { value: "Ada" } });
+      fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(within(form).getByRole("button", { name: "Save" })).toHaveProperty("disabled", true));
+      return () => answer();
+    }
+    // The toast of this failure: the mocked API leaves others (a page's 404) that are not the test's matter.
+    const toast = () =>
+      screen.queryAllByRole("status").filter((notice) => notice.textContent?.includes("invalid_name"));
+
+    afterEach(() => notify.clear());
+
+    it("is explained next to the name, with no toast as well", async () => {
+      const answer = await rename();
+      answer();
+      expect(await screen.findByText("Enter a display name of 1 to 80 characters.")).toBeTruthy();
+      expect(toast()).toHaveLength(0);
+    });
+
+    it("is told in the toast when the page was left before the answer came", async () => {
+      const answer = await rename();
+      window.history.pushState(null, "", "/projects/mvp");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      await waitFor(() => expect(screen.queryByRole("form", { name: "Profile" })).toBeNull());
+      expect(toast()).toHaveLength(0);
+      answer();
+      await waitFor(() => expect(toast()).toHaveLength(1));
+    });
   });
 
   it("supports RTL locales", async () => {

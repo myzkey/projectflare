@@ -9,17 +9,25 @@ import { notify } from "@/shared/lib/notify";
 export function createQueryClient(page: EventTarget | undefined = globalThis.window) {
   const report = (error: unknown) => notify.error(error);
   const saving = page ? confirmLeavingWhileSaving(page) : undefined;
+  // The mutations whose component went away (a closed dialog, another page) while the request was on its way.
+  const abandoned = new WeakSet<object>();
+  const mutationCache = new MutationCache({
+    onMutate: (_variables, mutation) => saving?.start(mutation),
+    onSuccess: (_data, _variables, _context, mutation) => saving?.done(mutation),
+    // A mutation with meta.handlesError shows its own, more specific message: where it was called, which no longer
+    // happens once that component is gone. Then the toast says it, so that one notice shows either way.
+    onError: (error, _variables, _context, mutation) => {
+      saving?.done(mutation);
+      if (!mutation.meta?.handlesError || abandoned.has(mutation)) report(error);
+    },
+  });
+  // Unmounting leaves the hook's observer without listeners; one that only moved on to its next call still has them.
+  mutationCache.subscribe((event) => {
+    if (event.type === "observerRemoved" && !event.observer.hasListeners()) abandoned.add(event.mutation);
+  });
   return new QueryClient({
     queryCache: new QueryCache({ onError: report }),
-    mutationCache: new MutationCache({
-      onMutate: (_variables, mutation) => saving?.start(mutation),
-      onSuccess: (_data, _variables, _context, mutation) => saving?.done(mutation),
-      // A mutation with meta.handlesError shows its own, more specific message.
-      onError: (error, _variables, _context, mutation) => {
-        saving?.done(mutation);
-        if (!mutation.meta?.handlesError) report(error);
-      },
-    }),
+    mutationCache,
     defaultOptions: {
       queries: { retry: false, refetchOnWindowFocus: false, staleTime: 10_000 },
       mutations: { retry: false },
