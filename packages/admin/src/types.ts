@@ -818,12 +818,52 @@ export type Release = {
   published_at: string | null;
 };
 
+/** What is known about the official metadata of the latest release (docs/contracts/README.md). */
+export type ReleaseMetadataStatus =
+  | "ok"
+  | "missing"
+  | "unavailable"
+  | "invalid"
+  | "unsupported_schema"
+  | "mismatch"
+  | "not_stable";
+
+export type SecurityFix = {
+  id: string;
+  severity: "low" | "moderate" | "high" | "critical";
+  fixed_in: string;
+  introduced_in: string | null;
+  url: string;
+};
+
+/** What the official metadata says about the running version; "unknown" (security: null) whenever it cannot say. */
+export type ReleaseAssessment = {
+  version: string | null;
+  support: "supported" | "unsupported" | "unknown";
+  security_fixes: SecurityFix[] | null;
+  direct_upgrade: "verified" | "unverified" | "unknown";
+};
+
 /** GET /api/system/update: what runs, the latest release, and the update in progress. */
 export type SystemUpdateOverview = {
   running: { version: string; build: string | null; tag: string | null; commit_sha: string | null };
   latest: Release | null;
   checked_at: string | null;
   check_error: string | null;
+  /** False when the installation switched the check off (UPDATE_CHECK=off). */
+  check_enabled: boolean;
+  /** When `latest` was read from GitHub: older than `checked_at` after a check that failed. */
+  release_checked_at: string | null;
+  check_stale: boolean;
+  metadata_status: ReleaseMetadataStatus | null;
+  /** The official metadata of `latest`, only when valid for it. */
+  metadata: {
+    version: string;
+    release_notes_url: string;
+    support: { minimum_version: string | null };
+    direct_upgrade: { status: "verified" | "unverified"; verified_from: string[]; minimum_version: string | null };
+  } | null;
+  assessment: ReleaseAssessment;
   update_available: boolean;
   hook_configured: boolean;
   /** "control_plane": a managed instance, updated by its provider and not from the app. */

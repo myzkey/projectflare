@@ -44,6 +44,55 @@ export default {
   sourcePush: "일반 빌드",
   requestedAt: "요청 일시: {{date}}",
   finishedAt: "종료 {{date}}",
+  supportLabel: "지원",
+  securityLabel: "보안",
+  directLabel: "직접 업데이트",
+  unknown: "알 수 없음",
+  supportState: {
+    supported: "지원 대상",
+    unsupported: "지원 종료",
+  },
+  securityState: {
+    none: "누락된 알려진 수정 없음",
+    affected: "누락된 보안 수정 있음",
+  },
+  directState: {
+    verified: "이 버전에서의 업데이트 검증됨",
+    unverified: "이 버전에서의 업데이트 미검증",
+  },
+  notice: {
+    securityImportantTitle: "중요한 보안 업데이트",
+    securityTitle: "보안 업데이트",
+    securityBody: "이 버전에는 아래 보안 수정이 포함되어 있지 않습니다. {{tag}}(으)로 업데이트하세요.",
+    securityFix: "{{id}} · {{severity}} · {{version}}에서 수정됨",
+    unsupportedTitle: "이 버전은 지원이 종료되었습니다",
+    unsupportedBody:
+      "{{version}}보다 오래된 버전에는 더 이상 수정이 제공되지 않습니다. ProjectFlare는 이전처럼 계속 작동합니다. 업데이트를 계획하세요.",
+    unverifiedTitle: "직접 업데이트가 검증되지 않았습니다",
+    unverifiedBody:
+      "이 버전에서 {{tag}}(으)로 바로 업데이트하는 것은 검증되지 않았습니다. 먼저 데이터베이스를 백업하고 업데이트 가이드를 따르세요.",
+    unknownTitle: "지원, 보안, 호환성 상태를 알 수 없습니다",
+    unknownReason: {
+      missing: "최신 릴리스에 공식 릴리스 정보가 없습니다.",
+      unavailable: "공식 릴리스 정보를 다운로드하지 못했습니다.",
+      rejected: "공식 릴리스 정보를 검증하지 못해 사용하지 않았습니다.",
+      unsupported_schema: "공식 릴리스 정보가 이 버전이 읽을 수 있는 것보다 새로운 형식입니다.",
+      unofficial: "이 설치는 공식 릴리스로 실행되고 있지 않아 상태를 판단할 수 없습니다.",
+    },
+    staleTitle: "이 정보는 오래되었을 수 있습니다",
+    staleBody: "GitHub에서 마지막으로 읽은 시점은 {{date}}입니다. 업데이트를 다시 확인하세요.",
+    cached: "{{date}}에 GitHub에서 읽은 정보를 표시하고 있습니다.",
+    checkOffTitle: "업데이트 확인이 꺼져 있습니다",
+    checkOffBody:
+      "UPDATE_CHECK가 off로 설정된 동안 ProjectFlare는 GitHub에 릴리스나 보안 정보를 요청하지 않으며 여기에서 업데이트할 수 없습니다. 확인을 다시 켜려면 이 설정을 제거하세요.",
+  },
+  severity: {
+    low: "낮음",
+    moderate: "보통",
+    high: "높음",
+    critical: "심각",
+  },
+  updateGuide: "업데이트 및 백업 가이드",
   errors: {
     update_in_progress: "다른 업데이트가 진행 중입니다.",
     release_not_latest: "최신 릴리스가 바뀌었습니다. 다시 확인하세요.",
@@ -55,5 +104,9 @@ export default {
     build_not_started: "빌드가 시작되지 않았습니다",
     managed_by_control_plane: "이 인스턴스의 업데이트는 제공자가 진행합니다.",
     build_timed_out: "빌드가 제한 시간 안에 끝나지 않았습니다",
+    update_check_disabled: "업데이트 확인이 꺼져 있습니다.",
+    github_rate_limited: "GitHub가 현재 요청을 제한하고 있습니다. 나중에 다시 시도하세요.",
+    github_unavailable: "GitHub가 오류로 응답했습니다.",
+    github_unreachable: "GitHub에 연결할 수 없습니다.",
   },
 } satisfies LocaleTranslation<typeof manageSystemUpdateJa, "ko">;

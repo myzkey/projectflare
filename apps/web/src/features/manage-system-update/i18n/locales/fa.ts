@@ -44,6 +44,55 @@ export default {
   sourcePush: "ساخت عادی",
   requestedAt: "درخواست {{date}}",
   finishedAt: "پایان {{date}}",
+  supportLabel: "پشتیبانی",
+  securityLabel: "امنیت",
+  directLabel: "به‌روزرسانی مستقیم",
+  unknown: "نامشخص",
+  supportState: {
+    supported: "پشتیبانی می‌شود",
+    unsupported: "خارج از پشتیبانی",
+  },
+  securityState: {
+    none: "هیچ اصلاح شناخته‌شده‌ای جا نمانده است",
+    affected: "اصلاح‌های امنیتی جا مانده‌اند",
+  },
+  directState: {
+    verified: "از این نسخه آزمایش شده است",
+    unverified: "از این نسخه آزمایش نشده است",
+  },
+  notice: {
+    securityImportantTitle: "به‌روزرسانی امنیتی مهم",
+    securityTitle: "به‌روزرسانی امنیتی",
+    securityBody: "این نسخه اصلاح‌های امنیتی زیر را ندارد. به {{tag}} به‌روزرسانی کنید.",
+    securityFix: "{{id}} · {{severity}} · در {{version}} اصلاح شده است",
+    unsupportedTitle: "این نسخه دیگر پشتیبانی نمی‌شود",
+    unsupportedBody:
+      "نسخه‌های قدیمی‌تر از {{version}} دیگر اصلاحی دریافت نمی‌کنند. ProjectFlare مانند قبل کار می‌کند؛ برای به‌روزرسانی برنامه‌ریزی کنید.",
+    unverifiedTitle: "به‌روزرسانی مستقیم آزمایش نشده است",
+    unverifiedBody:
+      "به‌روزرسانی مستقیم از این نسخه به {{tag}} آزمایش نشده است. ابتدا از پایگاه داده نسخهٔ پشتیبان بگیرید و راهنمای به‌روزرسانی را دنبال کنید.",
+    unknownTitle: "وضعیت پشتیبانی، امنیت و سازگاری نامشخص است",
+    unknownReason: {
+      missing: "آخرین انتشار اطلاعات رسمی انتشار ندارد.",
+      unavailable: "اطلاعات رسمی انتشار بارگیری نشد.",
+      rejected: "اطلاعات رسمی انتشار تأیید نشد و نادیده گرفته شد.",
+      unsupported_schema: "قالب اطلاعات رسمی انتشار جدیدتر از چیزی است که این نسخه می‌تواند بخواند.",
+      unofficial: "این نصب روی یک انتشار رسمی اجرا نمی‌شود، بنابراین وضعیت آن قابل تعیین نیست.",
+    },
+    staleTitle: "این اطلاعات ممکن است قدیمی باشد",
+    staleBody: "آخرین بار در {{date}} از GitHub خوانده شده است. دوباره به‌روزرسانی‌ها را بررسی کنید.",
+    cached: "اطلاعات خوانده‌شده از GitHub در {{date}} نمایش داده می‌شود.",
+    checkOffTitle: "بررسی به‌روزرسانی خاموش است",
+    checkOffBody:
+      "تا زمانی که UPDATE_CHECK روی off تنظیم شده باشد، ProjectFlare از GitHub دربارهٔ انتشارها یا اطلاعات امنیتی نمی‌پرسد و از اینجا نمی‌تواند به‌روزرسانی شود. برای روشن کردن دوبارهٔ بررسی، این تنظیم را حذف کنید.",
+  },
+  severity: {
+    low: "کم",
+    moderate: "متوسط",
+    high: "زیاد",
+    critical: "بحرانی",
+  },
+  updateGuide: "راهنمای به‌روزرسانی و پشتیبان‌گیری",
   errors: {
     update_in_progress: "به‌روزرسانی دیگری در جریان است.",
     release_not_latest: "آخرین انتشار تغییر کرده است. دوباره بررسی کنید.",
@@ -55,5 +104,9 @@ export default {
     build_not_started: "ساخت شروع نشد",
     managed_by_control_plane: "این نمونه را ارائه‌دهنده‌اش به‌روز می‌کند.",
     build_timed_out: "ساخت به‌موقع تمام نشد",
+    update_check_disabled: "بررسی به‌روزرسانی خاموش است.",
+    github_rate_limited: "GitHub در حال حاضر درخواست‌ها را محدود می‌کند. بعداً دوباره تلاش کنید.",
+    github_unavailable: "GitHub با خطا پاسخ داد.",
+    github_unreachable: "اتصال به GitHub ممکن نشد.",
   },
 } satisfies LocaleTranslation<typeof manageSystemUpdateJa, "fa">;

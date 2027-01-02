@@ -14,7 +14,7 @@ import {
   Text,
 } from "@projectflare/ui";
 import { ExternalLink, RefreshCw, Rocket } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { ApiError, type SystemDeployment, type SystemUpdate, type SystemUpdateOverview } from "@/shared/api";
 import { useAppTranslation, useLocale } from "@/shared/i18n";
 import { formatDate, notify } from "@/shared/lib";
@@ -23,6 +23,10 @@ import { manageSystemUpdateNs } from "../i18n";
 import { manageSystemUpdateJa } from "../i18n/ja";
 
 const short = (sha: string | null) => sha?.slice(0, 12) ?? "";
+
+/** The official guide to updating, with what to back up first and how to go back. */
+const updateGuideUrl =
+  "https://github.com/myzkey/projectflare/blob/main/docs/updates.md#backups-rollback-and-fixing-forward";
 
 /** Updating the installation to an official release, and the history of updates and deployments. */
 export function SystemUpdatePanel() {
@@ -48,8 +52,13 @@ export function SystemUpdatePanel() {
           </Text>
         ) : (
           <>
-            {overview && !overview.hook_configured && <HookMissing />}
-            {overview?.active ? <Progress update={overview.active} /> : overview && <Actions overview={overview} />}
+            {overview && <Notices overview={overview} />}
+            {overview && overview.check_enabled && !overview.hook_configured && <HookMissing />}
+            {overview?.active ? (
+              <Progress update={overview.active} />
+            ) : (
+              overview?.check_enabled && <Actions overview={overview} />
+            )}
           </>
         )}
         {overview?.latest?.notes && <ReleaseNotes overview={overview} />}
@@ -70,9 +79,39 @@ function useErrorText() {
   };
 }
 
+/**
+ * What the official release information says about the running version. Shown once a release is known and the
+ * installation updates itself; "unknown" stands wherever that information is missing or was not accepted.
+ */
+function useStateRows(overview: SystemUpdateOverview) {
+  const { t } = useAppTranslation(manageSystemUpdateNs);
+  const { assessment, metadata } = overview;
+  if (!overview.latest || overview.managed_by) return [];
+  const floor = metadata?.support.minimum_version;
+  const tested = metadata?.direct_upgrade.verified_from ?? [];
+  const support =
+    assessment.support === "unknown"
+      ? t("unknown")
+      : `${t(`supportState.${assessment.support}`)}${floor ? ` · ≥ ${floor}` : ""}`;
+  const security = !assessment.security_fixes
+    ? t("unknown")
+    : t(assessment.security_fixes.length > 0 ? "securityState.affected" : "securityState.none");
+  const direct =
+    assessment.direct_upgrade === "unknown"
+      ? t("unknown")
+      : `${t(`directState.${assessment.direct_upgrade}`)}${tested.length > 0 ? ` · ${tested.join(", ")}` : ""}`;
+  return [
+    { label: t("supportLabel"), value: support },
+    { label: t("securityLabel"), value: security },
+    ...(overview.update_available ? [{ label: t("directLabel"), value: direct }] : []),
+  ];
+}
+
 function Versions({ overview }: { overview: SystemUpdateOverview }) {
   const { t } = useAppTranslation(manageSystemUpdateNs);
   const { locale } = useLocale();
+  const errorText = useErrorText();
+  const stateRows = useStateRows(overview);
   const { running, latest } = overview;
   return (
     <>
@@ -94,12 +133,129 @@ function Versions({ overview }: { overview: SystemUpdateOverview }) {
             label: t("lastChecked"),
             value: overview.checked_at ? formatDate(overview.checked_at, locale) : t("notChecked"),
           },
+          ...stateRows,
         ]}
       />
       {overview.check_error && (
         <Text size="sm" tone="danger">
-          {t("checkFailed", { message: overview.check_error })}
+          {t("checkFailed", { message: errorText(overview.check_error) })}
         </Text>
+      )}
+      {overview.check_error && latest && overview.release_checked_at && (
+        <Text size="sm" tone="muted">
+          {t("notice.cached", { date: formatDate(overview.release_checked_at, locale) })}
+        </Text>
+      )}
+    </>
+  );
+}
+
+function Notice(props: { tone?: "danger" | "warning"; title: string; children: ReactNode }) {
+  return (
+    <Stack gap="xs">
+      <Text weight="medium" tone={props.tone ?? "default"}>
+        {props.title}
+      </Text>
+      {props.children}
+    </Stack>
+  );
+}
+
+function GuideLink() {
+  const { t } = useAppTranslation(manageSystemUpdateNs);
+  return <LinkChip href={updateGuideUrl}>{t("updateGuide")}</LinkChip>;
+}
+
+/** Why support, security and compatibility cannot be told, or null when they can (or no release is known). */
+function unknownReason(overview: SystemUpdateOverview) {
+  if (!overview.latest) return null;
+  switch (overview.metadata_status) {
+    case "ok":
+      return overview.assessment.version === null ? "unofficial" : null;
+    case "missing":
+    case "unavailable":
+    case "unsupported_schema":
+      return overview.metadata_status;
+    case "invalid":
+    case "mismatch":
+    case "not_stable":
+      return "rejected";
+    default:
+      return null;
+  }
+}
+
+/**
+ * What an admin should know before deciding: missing security fixes first, then the end of support, then what
+ * cannot be told. They inform; none of them stops the installation or the update.
+ */
+function Notices({ overview }: { overview: SystemUpdateOverview }) {
+  const { t } = useAppTranslation(manageSystemUpdateNs);
+  const { locale } = useLocale();
+  const { assessment, latest, metadata } = overview;
+  const fixes = assessment.security_fixes ?? [];
+  const important = fixes.some((fix) => fix.severity === "critical" || fix.severity === "high");
+  const reason = unknownReason(overview);
+  const floor = metadata?.support.minimum_version;
+  return (
+    <>
+      {!overview.check_enabled && (
+        <Notice title={t("notice.checkOffTitle")}>
+          <Text size="sm" tone="muted">
+            {t("notice.checkOffBody")}
+          </Text>
+        </Notice>
+      )}
+      {latest && fixes.length > 0 && (
+        <Notice
+          tone={important ? "danger" : "warning"}
+          title={t(important ? "notice.securityImportantTitle" : "notice.securityTitle")}
+        >
+          <Text size="sm" tone="muted">
+            {t("notice.securityBody", { tag: latest.tag })}
+          </Text>
+          <Inline gap="sm">
+            {fixes.map((fix) => (
+              <LinkChip key={fix.id} href={fix.url}>
+                {t("notice.securityFix", {
+                  id: fix.id,
+                  severity: t(`severity.${fix.severity}`),
+                  version: fix.fixed_in,
+                })}
+              </LinkChip>
+            ))}
+          </Inline>
+        </Notice>
+      )}
+      {assessment.support === "unsupported" && floor && (
+        <Notice tone="warning" title={t("notice.unsupportedTitle")}>
+          <Text size="sm" tone="muted">
+            {t("notice.unsupportedBody", { version: floor })}
+          </Text>
+        </Notice>
+      )}
+      {latest && overview.update_available && assessment.direct_upgrade === "unverified" && (
+        <Notice tone="warning" title={t("notice.unverifiedTitle")}>
+          <Text size="sm" tone="muted">
+            {t("notice.unverifiedBody", { tag: latest.tag })}
+          </Text>
+          <GuideLink />
+        </Notice>
+      )}
+      {reason && (
+        <Notice title={t("notice.unknownTitle")}>
+          <Text size="sm" tone="muted">
+            {t(`notice.unknownReason.${reason}`)}
+          </Text>
+          {overview.update_available && <GuideLink />}
+        </Notice>
+      )}
+      {overview.check_stale && overview.release_checked_at && (
+        <Notice tone="warning" title={t("notice.staleTitle")}>
+          <Text size="sm" tone="muted">
+            {t("notice.staleBody", { date: formatDate(overview.release_checked_at, locale) })}
+          </Text>
+        </Notice>
       )}
     </>
   );
@@ -131,6 +287,16 @@ function Actions({ overview }: { overview: SystemUpdateOverview }) {
     return (
       <Stack gap="sm">
         <Text>{t("confirm", { tag: latest.tag })}</Text>
+        {overview.assessment.direct_upgrade !== "verified" && (
+          <Stack gap="xs">
+            <Text size="sm" tone="warning">
+              {overview.assessment.direct_upgrade === "unverified"
+                ? t("notice.unverifiedBody", { tag: latest.tag })
+                : t("notice.unknownTitle")}
+            </Text>
+            <GuideLink />
+          </Stack>
+        )}
         <Inline gap="sm">
           <Button
             disabled={request.isPending}

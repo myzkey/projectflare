@@ -44,6 +44,55 @@ export const manageSystemUpdateEn = {
   sourcePush: "regular build",
   requestedAt: "Requested {{date}}",
   finishedAt: "ended {{date}}",
+  supportLabel: "Support",
+  securityLabel: "Security",
+  directLabel: "Direct update",
+  unknown: "Unknown",
+  supportState: {
+    supported: "Supported",
+    unsupported: "Out of support",
+  },
+  securityState: {
+    none: "No known fix missing",
+    affected: "Security fixes missing",
+  },
+  directState: {
+    verified: "Tested from this version",
+    unverified: "Not tested from this version",
+  },
+  notice: {
+    securityImportantTitle: "Important security update",
+    securityTitle: "Security update",
+    securityBody: "This version lacks the security fixes below. Update to {{tag}}.",
+    securityFix: "{{id}} · {{severity}} · fixed in {{version}}",
+    unsupportedTitle: "This version is out of support",
+    unsupportedBody:
+      "Versions older than {{version}} no longer get fixes. ProjectFlare keeps working as before; plan an update.",
+    unverifiedTitle: "Direct update not tested",
+    unverifiedBody:
+      "Updating from this version straight to {{tag}} was not tested. Back up the database first and follow the update guide.",
+    unknownTitle: "Support, security and compatibility are unknown",
+    unknownReason: {
+      missing: "The latest release has no official release information.",
+      unavailable: "The official release information could not be downloaded.",
+      rejected: "The official release information could not be verified and was ignored.",
+      unsupported_schema: "The official release information is in a newer format than this version can read.",
+      unofficial: "This installation does not run an official release, so its state cannot be determined.",
+    },
+    staleTitle: "This information may be out of date",
+    staleBody: "It was last read from GitHub on {{date}}. Check for updates again.",
+    cached: "Showing the information read from GitHub on {{date}}.",
+    checkOffTitle: "The update check is off",
+    checkOffBody:
+      "While UPDATE_CHECK is set to off, ProjectFlare does not ask GitHub for releases or security information and cannot update from here. Remove the setting to turn the check back on.",
+  },
+  severity: {
+    low: "Low",
+    moderate: "Moderate",
+    high: "High",
+    critical: "Critical",
+  },
+  updateGuide: "Update and backup guide",
   errors: {
     update_in_progress: "Another update is in progress.",
     release_not_latest: "The latest release changed. Check again.",
@@ -55,5 +104,9 @@ export const manageSystemUpdateEn = {
     build_not_started: "The build did not start",
     managed_by_control_plane: "This instance is updated by its provider.",
     build_timed_out: "The build did not finish in time",
+    update_check_disabled: "The update check is off.",
+    github_rate_limited: "GitHub is limiting requests right now. Try again later.",
+    github_unavailable: "GitHub answered with an error.",
+    github_unreachable: "GitHub could not be reached.",
   },
 } as const satisfies TranslationOf<typeof manageSystemUpdateJa>;

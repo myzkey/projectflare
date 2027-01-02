@@ -44,6 +44,55 @@ export default {
   sourcePush: "build biasa",
   requestedAt: "Diminta {{date}}",
   finishedAt: "selesai {{date}}",
+  supportLabel: "Dukungan",
+  securityLabel: "Keamanan",
+  directLabel: "Pembaruan langsung",
+  unknown: "Tidak diketahui",
+  supportState: {
+    supported: "Didukung",
+    unsupported: "Tidak lagi didukung",
+  },
+  securityState: {
+    none: "Tidak ada perbaikan yang diketahui yang belum terpasang",
+    affected: "Ada perbaikan keamanan yang belum terpasang",
+  },
+  directState: {
+    verified: "Sudah diuji dari versi ini",
+    unverified: "Belum diuji dari versi ini",
+  },
+  notice: {
+    securityImportantTitle: "Pembaruan keamanan penting",
+    securityTitle: "Pembaruan keamanan",
+    securityBody: "Versi ini belum memiliki perbaikan keamanan di bawah ini. Perbarui ke {{tag}}.",
+    securityFix: "{{id}} · {{severity}} · diperbaiki di {{version}}",
+    unsupportedTitle: "Versi ini tidak lagi didukung",
+    unsupportedBody:
+      "Versi yang lebih lama dari {{version}} tidak lagi mendapat perbaikan. ProjectFlare tetap berfungsi seperti biasa; rencanakan pembaruan.",
+    unverifiedTitle: "Pembaruan langsung belum diuji",
+    unverifiedBody:
+      "Pembaruan dari versi ini langsung ke {{tag}} belum diuji. Cadangkan basis data terlebih dahulu dan ikuti panduan pembaruan.",
+    unknownTitle: "Status dukungan, keamanan, dan kompatibilitas tidak diketahui",
+    unknownReason: {
+      missing: "Rilis terbaru tidak memiliki informasi rilis resmi.",
+      unavailable: "Informasi rilis resmi tidak dapat diunduh.",
+      rejected: "Informasi rilis resmi tidak dapat diverifikasi dan diabaikan.",
+      unsupported_schema: "Informasi rilis resmi memiliki format yang lebih baru daripada yang dapat dibaca versi ini.",
+      unofficial: "Instalasi ini tidak menjalankan rilis resmi, sehingga statusnya tidak dapat ditentukan.",
+    },
+    staleTitle: "Informasi ini mungkin sudah usang",
+    staleBody: "Terakhir dibaca dari GitHub pada {{date}}. Periksa pembaruan lagi.",
+    cached: "Menampilkan informasi yang dibaca dari GitHub pada {{date}}.",
+    checkOffTitle: "Pemeriksaan pembaruan dimatikan",
+    checkOffBody:
+      "Selama UPDATE_CHECK disetel ke off, ProjectFlare tidak menanyakan rilis atau informasi keamanan ke GitHub dan tidak dapat diperbarui dari sini. Hapus setelan itu untuk mengaktifkan pemeriksaan kembali.",
+  },
+  severity: {
+    low: "Rendah",
+    moderate: "Sedang",
+    high: "Tinggi",
+    critical: "Kritis",
+  },
+  updateGuide: "Panduan pembaruan dan pencadangan",
   errors: {
     update_in_progress: "Pembaruan lain sedang berlangsung.",
     release_not_latest: "Rilis terbaru telah berubah. Periksa lagi.",
@@ -55,5 +104,9 @@ export default {
     build_not_started: "Build tidak dimulai",
     managed_by_control_plane: "Instans ini diperbarui oleh penyedianya.",
     build_timed_out: "Build tidak selesai tepat waktu",
+    update_check_disabled: "Pemeriksaan pembaruan dimatikan.",
+    github_rate_limited: "GitHub sedang membatasi permintaan. Coba lagi nanti.",
+    github_unavailable: "GitHub menjawab dengan galat.",
+    github_unreachable: "GitHub tidak dapat dihubungi.",
   },
 } satisfies LocaleTranslation<typeof manageSystemUpdateJa, "id">;

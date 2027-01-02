@@ -44,6 +44,55 @@ export default {
   sourcePush: "zwykła kompilacja",
   requestedAt: "Zlecono {{date}}",
   finishedAt: "zakończono {{date}}",
+  supportLabel: "Wsparcie",
+  securityLabel: "Bezpieczeństwo",
+  directLabel: "Bezpośrednia aktualizacja",
+  unknown: "Nieznane",
+  supportState: {
+    supported: "Wspierana",
+    unsupported: "Bez wsparcia",
+  },
+  securityState: {
+    none: "Nie brakuje żadnej znanej poprawki",
+    affected: "Brakuje poprawek bezpieczeństwa",
+  },
+  directState: {
+    verified: "Przetestowana z tej wersji",
+    unverified: "Nieprzetestowana z tej wersji",
+  },
+  notice: {
+    securityImportantTitle: "Ważna aktualizacja bezpieczeństwa",
+    securityTitle: "Aktualizacja bezpieczeństwa",
+    securityBody: "W tej wersji brakuje poniższych poprawek bezpieczeństwa. Zaktualizuj do {{tag}}.",
+    securityFix: "{{id}} · {{severity}} · poprawiono w {{version}}",
+    unsupportedTitle: "Ta wersja nie jest już wspierana",
+    unsupportedBody:
+      "Wersje starsze niż {{version}} nie otrzymują już poprawek. ProjectFlare działa jak dotąd; zaplanuj aktualizację.",
+    unverifiedTitle: "Bezpośrednia aktualizacja nie była testowana",
+    unverifiedBody:
+      "Aktualizacja z tej wersji bezpośrednio do {{tag}} nie była testowana. Najpierw wykonaj kopię zapasową bazy danych i postępuj zgodnie z przewodnikiem aktualizacji.",
+    unknownTitle: "Stan wsparcia, bezpieczeństwa i zgodności jest nieznany",
+    unknownReason: {
+      missing: "Najnowsze wydanie nie ma oficjalnych informacji o wydaniu.",
+      unavailable: "Nie udało się pobrać oficjalnych informacji o wydaniu.",
+      rejected: "Oficjalnych informacji o wydaniu nie udało się zweryfikować, więc zostały pominięte.",
+      unsupported_schema: "Oficjalne informacje o wydaniu mają nowszy format, niż ta wersja potrafi odczytać.",
+      unofficial: "Ta instalacja nie działa na oficjalnym wydaniu, więc nie można określić jej stanu.",
+    },
+    staleTitle: "Te informacje mogą być nieaktualne",
+    staleBody: "Ostatnio odczytano je z GitHuba {{date}}. Sprawdź aktualizacje ponownie.",
+    cached: "Wyświetlane są informacje odczytane z GitHuba {{date}}.",
+    checkOffTitle: "Sprawdzanie aktualizacji jest wyłączone",
+    checkOffBody:
+      "Dopóki UPDATE_CHECK ma wartość off, ProjectFlare nie pyta GitHuba o wydania ani informacje o bezpieczeństwie i nie może się stąd zaktualizować. Usuń to ustawienie, aby ponownie włączyć sprawdzanie.",
+  },
+  severity: {
+    low: "Niska",
+    moderate: "Umiarkowana",
+    high: "Wysoka",
+    critical: "Krytyczna",
+  },
+  updateGuide: "Przewodnik aktualizacji i kopii zapasowych",
   errors: {
     update_in_progress: "Trwa inna aktualizacja.",
     release_not_latest: "Najnowsze wydanie się zmieniło. Sprawdź ponownie.",
@@ -55,5 +104,9 @@ export default {
     build_not_started: "Kompilacja się nie rozpoczęła",
     managed_by_control_plane: "Tę instancję aktualizuje jej dostawca.",
     build_timed_out: "Kompilacja nie zakończyła się na czas",
+    update_check_disabled: "Sprawdzanie aktualizacji jest wyłączone.",
+    github_rate_limited: "GitHub ogranicza teraz liczbę żądań. Spróbuj ponownie później.",
+    github_unavailable: "GitHub odpowiedział błędem.",
+    github_unreachable: "Nie udało się połączyć z GitHubem.",
   },
 } satisfies LocaleTranslation<typeof manageSystemUpdateJa, "pl">;

@@ -248,6 +248,39 @@ export function readReleaseMetadata(
 }
 
 /**
+ * What the official metadata says about the version that runs. Every part is "unknown" (security: null) without
+ * valid metadata, and when what runs is not an official stable release: nothing is assumed then.
+ */
+export type ReleaseAssessment = {
+  /** The stable version that runs; null for a build of the repository's own files or a pre-release. */
+  version: string | null;
+  /** Out of support means no more fixes. It is a statement about maintenance, not a block and not "unsafe". */
+  support: "supported" | "unsupported" | "unknown";
+  /** The known security fixes the running version lacks (empty: none known); null when unknown. */
+  securityFixes: SecurityFix[] | null;
+  /** Whether updating from the running version straight to the release was tested by the upgrade CI. */
+  directUpgrade: "verified" | "unverified" | "unknown";
+};
+
+export function assessRunningVersion(runningTag: string | null, metadata: ReleaseMetadata | null): ReleaseAssessment {
+  const version = stableVersionOf(runningTag);
+  if (!version || !metadata) {
+    return { version, support: "unknown", securityFixes: null, directUpgrade: "unknown" };
+  }
+  const floor = metadata.support.minimumVersion;
+  return {
+    version,
+    support: floor === null ? "unknown" : compareStableVersions(version, floor) < 0 ? "unsupported" : "supported",
+    securityFixes: metadata.securityFixes.filter(
+      (fix) =>
+        compareStableVersions(version, fix.fixedIn) < 0 &&
+        (fix.introducedIn === null || compareStableVersions(version, fix.introducedIn) >= 0),
+    ),
+    directUpgrade: metadata.directUpgrade.verifiedFrom.includes(version) ? "verified" : "unverified",
+  };
+}
+
+/**
  * The result file of the upgrade CI (issue #406), the generator's input:
  *   { "schemaVersion": 1, "target": { "commit": "<40 hex>" },
  *     "results": [{ "from": "v0.0.5", "database": "d1" | "postgresql", "status": "passed" | "failed" }] }

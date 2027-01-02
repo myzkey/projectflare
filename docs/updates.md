@@ -85,6 +85,34 @@ last check that worked stays, with the time it was read, and the failure is show
 seven days is marked as out of date. An update is never started from a stored answer: GitHub is asked again at that
 moment, and without its answer no update from the app is possible.
 
+### What The System Tab Shows
+
+For the installation's admins, **Organization settings → System** shows the running version and build, the latest
+official release, when GitHub was last asked, and, from the release's metadata, three states of the running version:
+
+| State         | Values                                            | From                                                           |
+| ------------- | ------------------------------------------------- | -------------------------------------------------------------- |
+| Support       | Supported, Out of support, Unknown                | `support.minimumVersion`                                       |
+| Security      | No known fix missing, fixes missing, Unknown      | `securityFixes` that concern the running version               |
+| Direct update | Tested, Not tested, Unknown (when one is offered) | Whether the running version is in `directUpgrade.verifiedFrom` |
+
+and these notices, which inform and never block: the tasks, the wiki, the API and **Update now** keep working
+whatever they say.
+
+- **Security update**: the fixes the running version lacks, each with its advisory; "important" when one is `high`
+  or `critical`.
+- **Out of support**: the running version is older than the support floor. It gets no more fixes; nothing else
+  changes.
+- **Direct update not tested**: the update is offered, and the running version is not one the upgrade CI started
+  from. Back up first and follow this guide; the confirmation says so again.
+- **Unknown**: the release has no usable metadata (see the states above), or what runs is not an official stable
+  release (a build of the repository's own files, a pre-release). Nothing is derived then.
+- **Out of date**: GitHub last answered more than seven days ago. After a check that failed, the tab shows the last
+  verified answer with its date and why the check failed.
+- **Check off**: see below.
+
+A managed instance shows none of this: its provider watches its releases and updates it.
+
 ### Switching The Check Off
 
 Set the variable `UPDATE_CHECK` to `off` (in the installation's `wrangler.toml` `[vars]`, or in the dashboard under

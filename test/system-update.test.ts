@@ -289,6 +289,61 @@ describe.each(testDialects)("system update API on %s", (dialect) => {
     expect(requests).toEqual([]);
   });
 
+  it("says what the metadata means for the running version, and nothing without it", async () => {
+    const advisory = (id: string, severity: string, fixedIn: string, introducedIn: string | null = null) => ({
+      id,
+      severity,
+      fixedIn,
+      introducedIn,
+      url: `https://github.com/myzkey/projectflare/security/advisories/${id}`,
+    });
+    metadata = official({
+      securityFixes: [
+        advisory("GHSA-old", "high", "1.1.0"),
+        advisory("GHSA-new", "critical", "1.2.0", "1.1.0"),
+        advisory("GHSA-later", "low", "1.2.0", "1.1.5"),
+      ],
+    });
+    const assessmentOf = async (tag: string | null) => {
+      env = { ...env, RELEASE_TAG: tag ?? "", APP_VERSION: tag ?? "1.1.0+abc" } as Env;
+      return (await json(await owner("GET", "/api/system/update"))).assessment;
+    };
+    await owner("POST", "/api/system/update/check");
+
+    // Supported, tested, and concerned by the one fix its version lacks.
+    const current = await assessmentOf("v1.1.0");
+    expect(current).toMatchObject({ version: "1.1.0", support: "supported", directUpgrade: "verified" });
+    expect(current.securityFixes.map((fix: { id: string }) => fix.id)).toEqual(["GHSA-new"]);
+    // Older than the floor: out of support, and its direct update was not tested.
+    const old = await assessmentOf("v1.0.9");
+    expect(old).toMatchObject({ support: "unsupported", directUpgrade: "unverified" });
+    expect(old.securityFixes.map((fix: { id: string }) => fix.id)).toEqual(["GHSA-old"]);
+    // Inside the supported range, but not a version the upgrade CI started from.
+    expect(await assessmentOf("v1.1.7")).toMatchObject({ support: "supported", directUpgrade: "unverified" });
+    // The latest itself lacks nothing.
+    expect(await assessmentOf("v1.2.0")).toMatchObject({ support: "supported", securityFixes: [] });
+    // A build of the repository's own files, or a pre-release: nothing can be said.
+    const unknown = { support: "unknown", securityFixes: null, directUpgrade: "unknown" };
+    expect(await assessmentOf(null)).toEqual({ version: null, ...unknown });
+    expect(await assessmentOf("v1.2.0-beta.1")).toEqual({ version: null, ...unknown });
+
+    // No floor stated: support is unknown, the rest is still known.
+    metadata = official({ support: { minimumVersion: null } });
+    await owner("POST", "/api/system/update/check");
+    expect(await assessmentOf("v1.1.0")).toMatchObject({
+      support: "unknown",
+      securityFixes: [],
+      directUpgrade: "verified",
+    });
+
+    // Without valid metadata nothing is derived, whatever the version.
+    for (const value of [undefined, null, "{ not json", official({ schemaVersion: 2 })]) {
+      metadata = value;
+      await owner("POST", "/api/system/update/check");
+      expect(await assessmentOf("v1.1.0")).toEqual({ version: "1.1.0", ...unknown });
+    }
+  });
+
   it("asks only the official repository, and sends nothing about the installation", async () => {
     metadata = official();
     await owner("POST", "/api/system/update/check");

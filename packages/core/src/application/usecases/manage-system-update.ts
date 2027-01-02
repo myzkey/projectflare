@@ -1,5 +1,11 @@
 import { ApplicationError } from "../../domain/errors";
-import { type ReleaseMetadata, type ReleaseMetadataStatus, readReleaseMetadata } from "../../domain/release-metadata";
+import {
+  assessRunningVersion,
+  type ReleaseAssessment,
+  type ReleaseMetadata,
+  type ReleaseMetadataStatus,
+  readReleaseMetadata,
+} from "../../domain/release-metadata";
 import {
   isCommitSha,
   isReleaseCheckStale,
@@ -28,6 +34,8 @@ export type SystemUpdateOverview = {
   metadataStatus: ReleaseMetadataStatus | null;
   /** The official metadata of `latest`, only when valid for its tag and commit. */
   metadata: ReleaseMetadata | null;
+  /** What `metadata` says about the running version: support, missing security fixes, tested direct update. */
+  assessment: ReleaseAssessment;
   updateAvailable: boolean;
   /** False until the DEPLOY_HOOK_URL secret is set: updating is not possible then. */
   hookConfigured: boolean;
@@ -71,6 +79,7 @@ export async function systemUpdateOverviewUseCase(ports: SystemUpdatePorts): Pro
     checkStale: check ? isReleaseCheckStale(check, new Date(ports.clock.now())) : false,
     metadataStatus: check?.metadataStatus ?? null,
     metadata: check?.metadata ?? null,
+    assessment: assessRunningVersion(ports.running.tag, check?.metadata ?? null),
     updateAvailable: latest ? isNewerRelease(latest, ports.running) : false,
     hookConfigured: ports.triggerBuild !== null,
     active,
