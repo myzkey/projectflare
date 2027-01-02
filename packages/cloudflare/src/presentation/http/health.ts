@@ -1,5 +1,4 @@
 import { accessMode, type Env, isDevelopmentMode, isManagedMode } from "../../infrastructure/cloudflare/env";
-import { currentAccessMode } from "../../infrastructure/cloudflare/identity/access-user";
 import { managedStatus } from "../../infrastructure/cloudflare/identity/managed-user";
 import { createSchemaStatus } from "../../infrastructure/database/schema-status";
 import { json } from "./responses";
@@ -13,7 +12,7 @@ export async function healthResponse(env: Env): Promise<Response> {
   const managed = isManagedMode(env);
   // Whether a database is configured is reported here (its dialect, null without one): health tells, it decides nothing.
   const schema = createSchemaStatus(env);
-  const access = isDevelopmentMode(env) || managed ? null : await currentAccessMode(env).catch(() => accessMode(env));
+  const access = isDevelopmentMode(env) || managed ? null : accessMode(env);
   const base = {
     service: "projectflare",
     version: env.APP_VERSION ?? "dev",
@@ -23,8 +22,7 @@ export async function healthResponse(env: Env): Promise<Response> {
     authMode: managed ? "managed" : isDevelopmentMode(env) ? "development" : "access",
     // Managed mode: whether its settings are complete and its owner provisioned (it answers nothing else until then).
     ...(managed ? { managed: await managedStatus(env) } : {}),
-    // "unconfigured" until ACCESS_TEAM_DOMAIN and ACCESS_AUD (or ACCESS_TRUST_HEADERS) are set: nobody can sign in
-    // yet. "learned" when an earlier version recorded the Access application from the first sign-in.
+    // "unconfigured" until ACCESS_TEAM_DOMAIN and ACCESS_AUD (or ACCESS_TRUST_HEADERS) are set: nobody can sign in yet.
     access,
     database: schema.dialect,
     bindings: { db: schema.dialect !== null, files: Boolean(env.FILES), queue: Boolean(env.PROJECTFLARE_QUEUE) },
@@ -88,8 +86,7 @@ export async function readiness(env: Env): Promise<Readiness> {
     const status = await managedStatus(env);
     checks.auth = !status.configured ? "not_configured" : status.provisioned ? "ok" : "not_provisioned";
   } else if (!development) {
-    const mode = await currentAccessMode(env).catch(() => accessMode(env));
-    checks.auth = mode === "unconfigured" ? "not_configured" : "ok";
+    checks.auth = accessMode(env) === "unconfigured" ? "not_configured" : "ok";
   }
   // A newer schema is fine: migrations only add, so this build still runs on it (docs/updates.md).
   const ready = Object.entries(checks).every(

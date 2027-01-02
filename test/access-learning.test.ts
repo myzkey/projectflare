@@ -68,23 +68,17 @@ describe.each(testDialects)("the Access application without its variables on %s"
     expect(await health()).toBe("unconfigured");
   });
 
-  it("accepts only the tokens of an application an earlier version recorded", async () => {
+  it("ignores an application recorded in access_settings: only the variables name one", async () => {
     await db.exec(
       "INSERT INTO access_settings (id, team_domain, audience, learned_by_email, learned_at) " +
         "VALUES ('default', 'acme.cloudflareaccess.com', 'aud_acme', 'owner@acme.test', '2026-01-01T00:00:00.000Z');",
     );
-    expect(await health()).toBe("learned");
-    const first = await me(await team.token("owner@acme.test"));
-    expect(first.status).toBe(200);
-    await expect(first.json()).resolves.toMatchObject({ email: "owner@acme.test" });
-    expect(await db.get("SELECT role FROM workspace_members")).toEqual({ role: "owner" });
-
-    expect((await me(await team.token("second@acme.test"))).status).toBe(200);
-    const foreign = await me(await other.token("intruder@evil.test"));
-    expect(foreign.status).toBe(401);
-    await expect(foreign.json()).resolves.toMatchObject({ error: "unauthenticated" });
-    expect((await me(await team.token("x@acme.test", { aud: ["aud_other_app"] }))).status).toBe(401);
-    expect((await me()).status).toBe(401);
+    expect(await health()).toBe("unconfigured");
+    const response = await me(await team.token("owner@acme.test"));
+    expect(response.status).toBe(401);
+    await expect(response.json()).resolves.toMatchObject({ error: "access_not_configured" });
+    expect(fetched).toEqual([]);
+    expect(await db.all("SELECT role FROM workspace_members")).toEqual([]);
   });
 
   it("learns nothing from a token whose signature does not verify", async () => {

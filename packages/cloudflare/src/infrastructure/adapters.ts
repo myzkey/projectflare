@@ -17,7 +17,6 @@ import { systemClock } from "./clock";
 import { newUserId } from "./cloudflare/ids";
 import { createPluginCatalog, createPluginRuntime } from "./cloudflare/plugins/builtin";
 import { hasDatabase } from "./database/database";
-import { findLearnedAccessConfig as findSqlLearnedAccessConfig } from "./database/repositories/access-settings-repository";
 import { createAuditLog } from "./database/repositories/audit-log-repository";
 import { restoreInProgress } from "./database/repositories/backup-repository";
 import { createInboxUseCasePorts } from "./database/repositories/inbox-repository";
@@ -56,10 +55,6 @@ export {
 } from "./database/repositories/audit-log-repository";
 
 // ---- Sign-in, members, access ------------------------------------------------------------------
-
-/** The Access application an earlier version learned from the first sign-in: none without a database. */
-export const findLearnedAccessConfig = (env: Env) =>
-  hasDatabase(env) ? findSqlLearnedAccessConfig(env) : Promise.resolve(null);
 
 /** A sign-in by email (Cloudflare Access or the development user). */
 export function createEmailSignInPorts(env: Env): EmailSignInPorts {

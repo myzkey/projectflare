@@ -1,7 +1,7 @@
 import { signInByEmailUseCase } from "@projectflare/core/application/usecases/sign-in";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import { createEmailSignInPorts, findLearnedAccessConfig, requireDatabase } from "../../adapters";
-import { accessHalfConfigured, accessMode, type Env, isDevelopmentMode, isManagedMode } from "../env";
+import { createEmailSignInPorts, requireDatabase } from "../../adapters";
+import { accessMode, type Env, isDevelopmentMode, isManagedMode } from "../env";
 import { type AccessIdentity, accessJwtConfig, verifyAccessJwt } from "./access-jwt";
 import { signInManaged } from "./managed-user";
 import { warnInvitationsWaiting } from "./invitation-limit";
@@ -18,10 +18,11 @@ export type AccessUser = {
  * The signed-in user, from Cloudflare Access. When ACCESS_TEAM_DOMAIN and ACCESS_AUD are set, the Access JWT is
  * verified and is the only source of the identity. The headers Access adds are trusted only when
  * ACCESS_TRUST_HEADERS is "true": a freshly deployed Worker is reachable without Access, where anyone could send them.
- * With neither, only an Access application recorded by an earlier version is verified as if it had been set (see
- * learnedIdentity). A request without an identity is refused (401; "access_not_configured" while nothing is set or
- * recorded), unless AUTH_MODE is
- * "development": then it is a local user who owns the demo organization. Signing in also accepts the open invitations
+ * With neither, nobody can sign in: the Access application is never learned from a request, as the Worker cannot
+ * tell a token that came through its own Access application from one its sender got from an Access team of their
+ * own, so whoever reached it first (on its public workers.dev hostname, say) would own the installation
+ * (docs/deployment.md). A request without an identity is refused (401; "access_not_configured" while nothing is
+ * set), unless AUTH_MODE is "development": then it is a local user who owns the demo organization. Signing in also accepts the open invitations
  * for the user's email. While the instance is read-only, signing in writes nothing; while a restore runs, nobody
  * signs in (both decided by signInByEmailUseCase).
  */
@@ -44,7 +45,7 @@ async function accessIdentity(request: Request, env: Env): Promise<Identity | nu
   const token = request.headers.get("Cf-Access-Jwt-Assertion");
   const config = accessJwtConfig(env);
   if (config) return identityOf(await verifyAccessJwt(token, config));
-  if (accessMode(env) !== "headers") return learnedIdentity(token, env);
+  if (accessMode(env) !== "headers") return null;
   // An email is one user whatever its case (as OIDC sign-ins and invitations, and users_email_lower in the database).
   const email = request.headers.get("CF-Access-Authenticated-User-Email")?.trim().toLowerCase();
   if (!email) return null;
@@ -60,33 +61,13 @@ const identityOf = (verified: AccessIdentity | null): Identity | null =>
     ? { email: verified.email.trim().toLowerCase(), name: verified.name, group: verified.groups[0] ?? null }
     : null;
 
-/**
- * Without the variables, only an Access application recorded by an earlier version (which learned it from the first
- * sign-in) is accepted, as if the variables were set. A new one is never learned from a request: the Worker cannot tell
- * a token that came through its own Access application from one its sender got from an Access team of their own, so
- * whoever reached it first (on its public workers.dev hostname, say) would own the installation. Until
- * ACCESS_TEAM_DOMAIN and ACCESS_AUD are set, nobody can sign in (docs/deployment.md).
- */
-async function learnedIdentity(token: string | null, env: Env): Promise<Identity | null> {
-  if (!token || accessHalfConfigured(env)) return null;
-  const learned = await findLearnedAccessConfig(env);
-  return learned ? identityOf(await verifyAccessJwt(token, learned)) : null;
-}
-
-/** As accessMode, counting an Access application learned from the first sign-in. */
-export async function currentAccessMode(env: Env): Promise<ReturnType<typeof accessMode> | "learned"> {
-  const mode = accessMode(env);
-  if (mode !== "unconfigured" || accessHalfConfigured(env)) return mode;
-  return (await findLearnedAccessConfig(env)) ? "learned" : "unconfigured";
-}
-
 async function signIn(request: Request, env: Env): Promise<AccessUser> {
-  // A managed instance signs in with its identity provider only: never Access, its learning or the local user.
+  // A managed instance signs in with its identity provider only: never Access or the local user.
   if (isManagedMode(env)) return signInManaged(request, env);
   const identity = await accessIdentity(request, env);
   // Never fall back to the local user on a deployed Worker: that would make everyone an owner.
   if (!identity && !isDevelopmentMode(env)) {
-    const unconfigured = (await currentAccessMode(env)) === "unconfigured";
+    const unconfigured = accessMode(env) === "unconfigured";
     // To the log only: anyone can cause this, so it must not write to the database. Never the token itself.
     const sent = request.headers.has("Cf-Access-Jwt-Assertion") ? "refused token" : "no token";
     console.warn(`sign-in refused: ${unconfigured ? "Access not configured" : sent}`);

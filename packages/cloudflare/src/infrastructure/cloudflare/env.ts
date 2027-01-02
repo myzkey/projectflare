@@ -101,7 +101,7 @@ export function accessMode(
 }
 
 /** Only one of the two Access variables is set: nobody can sign in until the other is, rather than by other means. */
-export function accessHalfConfigured(env: Pick<Env, "ACCESS_TEAM_DOMAIN" | "ACCESS_AUD">): boolean {
+function accessHalfConfigured(env: Pick<Env, "ACCESS_TEAM_DOMAIN" | "ACCESS_AUD">): boolean {
   return Boolean(env.ACCESS_TEAM_DOMAIN?.trim()) !== Boolean(env.ACCESS_AUD?.trim());
 }
 
