@@ -45,7 +45,7 @@ export const importTasksJa = {
     tag_too_long: "50 文字を超えるタグがあります",
     category_name_too_long: "新しいカテゴリ名が 60 文字を超えています",
     milestone_name_too_long: "新しいマイルストーン名が 120 文字を超えています",
-    status_not_found: "ステータス「{{value}}」がありません",
+    task_status_not_found: "ステータス「{{value}}」がありません",
     priority_invalid: "優先度「{{value}}」が分かりません",
     assignee_not_member: "「{{value}}」はメンバーではありません",
     date_invalid: "日付「{{value}}」が読めません",

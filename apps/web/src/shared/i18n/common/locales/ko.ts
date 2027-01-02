@@ -74,10 +74,8 @@ export default {
     internal_error: "서버에서 오류가 발생했습니다. 잠시 후 다시 시도하세요.",
     request_failed: "서버가 예상대로 응답하지 않았습니다. 잠시 후 다시 시도하세요.",
     network_error: "서버에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
-    task_category_not_found: "이 카테고리는 더 이상 없습니다. 다른 카테고리를 선택하세요.",
-    task_milestone_not_found: "이 마일스톤은 더 이상 없습니다. 다른 마일스톤을 선택하세요.",
-    category_not_found: "이 카테고리는 더 이상 없습니다.",
-    milestone_not_found: "이 마일스톤은 더 이상 없습니다.",
+    category_not_found: "이 카테고리는 더 이상 없습니다. 다른 카테고리를 선택하세요.",
+    milestone_not_found: "이 마일스톤은 더 이상 없습니다. 다른 마일스톤을 선택하세요.",
     member_not_found: "이 사람은 더 이상 멤버가 아닙니다.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "ko">;

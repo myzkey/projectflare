@@ -566,7 +566,7 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
               ? {
                   line: row.line,
                   result: "error",
-                  errors: [{ field: "status", code: "status_not_found" }],
+                  errors: [{ field: "status", code: "task_status_not_found" }],
                   warnings: [],
                 }
               : { line: row.line, result: "ok", errors: [], warnings: [], taskId: body.dryRun ? undefined : "t" },

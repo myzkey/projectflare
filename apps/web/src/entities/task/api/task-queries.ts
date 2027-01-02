@@ -273,8 +273,8 @@ export type SaveTaskVariables = {
 const staleChoices: Record<string, (projectId: string | null) => { queryKey: readonly unknown[] }> = {
   assignee_not_member: projectMembersQuery,
   assignee_not_project_member: projectMembersQuery,
-  task_category_not_found: categoriesQuery,
-  task_milestone_not_found: milestonesQuery,
+  category_not_found: categoriesQuery,
+  milestone_not_found: milestonesQuery,
 };
 
 function refreshStaleChoices(queryClient: QueryClient, projectId: string | null, error: unknown) {

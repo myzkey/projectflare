@@ -56,7 +56,7 @@ export default {
     tag_too_long: "Etiketa batek 50 karaktere baino gehiago ditu",
     category_name_too_long: "Kategoria berriaren izenak 60 karaktere baino gehiago ditu",
     milestone_name_too_long: "Mugarri berriaren izenak 120 karaktere baino gehiago ditu",
-    status_not_found: "Ez dago “{{value}}” egoerarik",
+    task_status_not_found: "Ez dago “{{value}}” egoerarik",
     priority_invalid: "Lehentasun ezezaguna: “{{value}}”",
     assignee_not_member: "“{{value}}” ez da kidea",
     date_invalid: "Ezin da data irakurri: “{{value}}”",

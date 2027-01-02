@@ -86,6 +86,8 @@ describe.each(testDialects)("writes that check against the project's tasks, on %
     expect((await api("PATCH", "/api/tasks/d", { parentTaskId: null })).status).toBe(200);
     expect((await api("PATCH", "/api/tasks/a", { parentTaskId: "e" })).body.error).toBe("task_nesting_limit_exceeded");
     expect((await api("PATCH", "/api/tasks/e", { parentTaskId: "f" })).body.error).toBe("parent_task_not_found");
+    // A parent the body names and the project lacks is a bad request, like any other id a body refers to.
+    expect((await api("PATCH", "/api/tasks/e", { parentTaskId: "f" })).status).toBe(400);
   });
 
   it("checks a bulk move task by task, as the ones before it leave the tree", async () => {

@@ -52,7 +52,7 @@ export default {
     tag_too_long: "Ein Schlagwort ist länger als 50 Zeichen",
     category_name_too_long: "Der neue Kategoriename ist länger als 60 Zeichen",
     milestone_name_too_long: "Der neue Meilensteinname ist länger als 120 Zeichen",
-    status_not_found: "Kein Status „{{value}}“",
+    task_status_not_found: "Kein Status „{{value}}“",
     priority_invalid: "Unbekannte Priorität „{{value}}“",
     assignee_not_member: "„{{value}}“ ist kein Mitglied",
     date_invalid: "Das Datum „{{value}}“ ist nicht lesbar",

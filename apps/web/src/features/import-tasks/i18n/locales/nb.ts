@@ -51,7 +51,7 @@ export default {
     tag_too_long: "En etikett er lengre enn 50 tegn",
     category_name_too_long: "Navnet på den nye kategorien er lengre enn 60 tegn",
     milestone_name_too_long: "Navnet på den nye milepælen er lengre enn 120 tegn",
-    status_not_found: "Ingen status «{{value}}»",
+    task_status_not_found: "Ingen status «{{value}}»",
     priority_invalid: "Ukjent prioritet «{{value}}»",
     assignee_not_member: "«{{value}}» er ikke medlem",
     date_invalid: "Kan ikke lese datoen «{{value}}»",

@@ -63,7 +63,7 @@ export default {
     tag_too_long: "يوجد وسم أطول من 50 حرفًا",
     category_name_too_long: "اسم الفئة الجديدة أطول من 60 حرفًا",
     milestone_name_too_long: "اسم المعلم الجديد أطول من 120 حرفًا",
-    status_not_found: "لا توجد حالة «{{value}}»",
+    task_status_not_found: "لا توجد حالة «{{value}}»",
     priority_invalid: "أولوية غير معروفة «{{value}}»",
     assignee_not_member: "«{{value}}» ليس عضوًا",
     date_invalid: "تعذّرت قراءة التاريخ «{{value}}»",

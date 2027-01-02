@@ -25,7 +25,7 @@ Fields: title (required), description, status, priority, assignee, category, mil
 
 ### 3. Checking: dry run on the server
 
-`POST /api/projects/:projectId/tasks/import` with `{ dryRun: true, rows: [...] }` returns, for each row, `ok` or a list of errors with a code and the field (`title_required`, `status_not_found`, `assignee_not_member`, `date_invalid`, `priority_invalid`, `milestone_not_found`, `title_too_long`…). Nothing is written.
+`POST /api/projects/:projectId/tasks/import` with `{ dryRun: true, rows: [...] }` returns, for each row, `ok` or a list of errors with a code and the field (`title_required`, `task_status_not_found`, `assignee_not_member`, `date_invalid`, `priority_invalid`, `milestone_not_found`, `title_too_long`…). Nothing is written.
 
 The preview shows the first rows and every row with an error, and the counts. Rows with errors can be left out, and the rest imported. The page checks the format itself first (dates, required title) so most mistakes show at once, but the server's check is the one that counts: names are resolved against the project as it is then.
 
@@ -79,7 +79,7 @@ Not imported in the first version. They depend on the order of the rows and on k
 POST /api/projects/:projectId/tasks/import
 { "importId": "…", "dryRun": true, "rows": [{ "line": 2, "title": "…", "status": "…", … }] }
 
-200 { "rows": [{ "line": 2, "result": "ok" | "error" | "skipped" | "warning", "errors": [{ "field": "status", "code": "status_not_found" }], "taskId": "…" }],
+200 { "rows": [{ "line": 2, "result": "ok" | "error" | "skipped" | "warning", "errors": [{ "field": "status", "code": "task_status_not_found" }], "taskId": "…" }],
       "newCategories": ["…"], "newMilestones": ["…"] }
 ```
 

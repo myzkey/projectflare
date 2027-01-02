@@ -48,7 +48,7 @@ export default {
     tag_too_long: "มีแท็กที่ยาวเกิน 50 ตัวอักษร",
     category_name_too_long: "ชื่อหมวดหมู่ใหม่ยาวเกิน 60 ตัวอักษร",
     milestone_name_too_long: "ชื่อไมล์สโตนใหม่ยาวเกิน 120 ตัวอักษร",
-    status_not_found: 'ไม่มีสถานะ "{{value}}"',
+    task_status_not_found: 'ไม่มีสถานะ "{{value}}"',
     priority_invalid: 'ไม่รู้จักความสำคัญ "{{value}}"',
     assignee_not_member: '"{{value}}" ไม่ใช่สมาชิก',
     date_invalid: 'อ่านวันที่ "{{value}}" ไม่ได้',

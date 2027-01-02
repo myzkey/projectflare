@@ -26,8 +26,10 @@ export const pluginNotFound = notFoundError("plugin_not_found");
 export const invitationNotFound = notFoundError("invitation_not_found");
 export const wikiRevisionNotFound = notFoundError("wiki_revision_not_found");
 export const webhookEndpointNotFound = notFoundError("webhook_endpoint_not_found");
-export const parentTaskNotFound = notFoundError("parent_task_not_found");
 export const customEmojiNotFound = notFoundError("custom_emoji_not_found");
 export const commentNotFound = notFoundError("comment_not_found");
 export const automationRuleNotFound = notFoundError("automation_rule_not_found");
 export const aiSessionNotFound = notFoundError("ai_session_not_found");
+
+/** 400: the parent a task body names is not in the project, the same status as any other id a body refers to. */
+export const parentTaskNotFound = () => new ApplicationError("parent_task_not_found", 400);

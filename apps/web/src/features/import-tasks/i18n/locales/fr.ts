@@ -55,7 +55,7 @@ export default {
     tag_too_long: "Une étiquette dépasse 50 caractères",
     category_name_too_long: "Le nom de la nouvelle catégorie dépasse 60 caractères",
     milestone_name_too_long: "Le nom du nouveau jalon dépasse 120 caractères",
-    status_not_found: "Aucun statut « {{value}} »",
+    task_status_not_found: "Aucun statut « {{value}} »",
     priority_invalid: "Priorité inconnue « {{value}} »",
     assignee_not_member: "« {{value}} » n’est pas membre",
     date_invalid: "Impossible de lire la date « {{value}} »",

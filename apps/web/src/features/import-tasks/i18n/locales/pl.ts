@@ -57,7 +57,7 @@ export default {
     tag_too_long: "Tag ma więcej niż 50 znaków",
     category_name_too_long: "Nazwa nowej kategorii ma więcej niż 60 znaków",
     milestone_name_too_long: "Nazwa nowego kamienia milowego ma więcej niż 120 znaków",
-    status_not_found: "Brak statusu „{{value}}”",
+    task_status_not_found: "Brak statusu „{{value}}”",
     priority_invalid: "Nieznany priorytet „{{value}}”",
     assignee_not_member: "„{{value}}” nie jest członkiem",
     date_invalid: "Nie można odczytać daty „{{value}}”",

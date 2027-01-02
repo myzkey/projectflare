@@ -77,10 +77,8 @@ export default {
     internal_error: "Auf dem Server ist ein Fehler aufgetreten. Versuchen Sie es gleich noch einmal.",
     request_failed: "Der Server hat nicht wie erwartet geantwortet. Versuchen Sie es gleich noch einmal.",
     network_error: "Der Server ist nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
-    task_category_not_found: "Diese Kategorie gibt es nicht mehr. Wählen Sie eine andere.",
-    task_milestone_not_found: "Diesen Meilenstein gibt es nicht mehr. Wählen Sie einen anderen.",
-    category_not_found: "Diese Kategorie gibt es nicht mehr.",
-    milestone_not_found: "Diesen Meilenstein gibt es nicht mehr.",
+    category_not_found: "Diese Kategorie gibt es nicht mehr. Wählen Sie eine andere.",
+    milestone_not_found: "Diesen Meilenstein gibt es nicht mehr. Wählen Sie einen anderen.",
     member_not_found: "Diese Person ist kein Mitglied mehr.",
   },
 } satisfies LocaleTranslation<typeof commonJa, "de">;

@@ -48,7 +48,7 @@ export default {
     tag_too_long: "有標籤超過 50 個字元",
     category_name_too_long: "新分類名稱超過 60 個字元",
     milestone_name_too_long: "新里程碑名稱超過 120 個字元",
-    status_not_found: "不存在狀態「{{value}}」",
+    task_status_not_found: "不存在狀態「{{value}}」",
     priority_invalid: "無法辨識優先順序「{{value}}」",
     assignee_not_member: "「{{value}}」不是成員",
     date_invalid: "無法讀取日期「{{value}}」",

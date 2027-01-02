@@ -74,10 +74,8 @@ export const commonEn = {
     internal_error: "Something went wrong on the server. Try again in a moment.",
     request_failed: "The server did not answer as expected. Try again in a moment.",
     network_error: "Could not reach the server. Check your connection and try again.",
-    task_category_not_found: "This category no longer exists. Choose another.",
-    task_milestone_not_found: "This milestone no longer exists. Choose another.",
-    category_not_found: "This category no longer exists.",
-    milestone_not_found: "This milestone no longer exists.",
+    category_not_found: "This category no longer exists. Choose another.",
+    milestone_not_found: "This milestone no longer exists. Choose another.",
     member_not_found: "This person is no longer a member.",
   },
 } as const satisfies TranslationOf<typeof commonJa>;

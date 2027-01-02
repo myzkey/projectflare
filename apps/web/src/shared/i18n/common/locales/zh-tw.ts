@@ -74,10 +74,8 @@ export default {
     internal_error: "伺服器發生錯誤。請稍後再試一次。",
     request_failed: "伺服器的回應不如預期。請稍後再試一次。",
     network_error: "無法連線到伺服器。請檢查網路連線後再試一次。",
-    task_category_not_found: "此分類已不存在。請選擇其他分類。",
-    task_milestone_not_found: "此里程碑已不存在。請選擇其他里程碑。",
-    category_not_found: "此分類已不存在。",
-    milestone_not_found: "此里程碑已不存在。",
+    category_not_found: "此分類已不存在。請選擇其他分類。",
+    milestone_not_found: "此里程碑已不存在。請選擇其他里程碑。",
     member_not_found: "此人已不是成員。",
   },
 } satisfies LocaleTranslation<typeof commonJa, "zh-TW">;

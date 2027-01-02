@@ -356,7 +356,7 @@ describe("task use cases", () => {
         },
         ports,
       ),
-    ).rejects.toEqual(new ApplicationError("parent_task_not_found", 404));
+    ).rejects.toEqual(new ApplicationError("parent_task_not_found", 400));
   });
 
   it("rejects nesting deeper than three levels", async () => {
@@ -455,10 +455,10 @@ describe("task taxonomy isolation", () => {
 
     await expect(
       createProjectTaskUseCase({ projectId: "project_1", title: "x", categoryId: "cat_other" }, ports),
-    ).rejects.toEqual(new ApplicationError("task_category_not_found", 404));
+    ).rejects.toEqual(new ApplicationError("category_not_found", 400));
     await expect(
       createProjectTaskUseCase({ projectId: "project_1", title: "x", milestoneId: "ms_other" }, ports),
-    ).rejects.toEqual(new ApplicationError("task_milestone_not_found", 404));
+    ).rejects.toEqual(new ApplicationError("milestone_not_found", 400));
     expect(ports.tasks.create).not.toHaveBeenCalled();
   });
 });
