@@ -38,3 +38,18 @@ export function formatTable(header: readonly string[], rows: readonly (readonly 
     )
     .join("\n");
 }
+
+/** One "Label:   text" row of a view, the text starting at column `width`; the text is written as given. */
+export function labelled(label: string, text: string, width: number): string {
+  return `${`${label}:`.padEnd(width)}${text}`;
+}
+
+/** A "Label:   value" row of server data: made safe to print, and "-" when there is none. */
+export function fieldRow(label: string, value: unknown, width: number): string {
+  return labelled(label, plain(value === null || value === undefined || value === "" ? "-" : value), width);
+}
+
+/** A text of several lines from the server (Markdown, a comment), line by line: tabs as four spaces, made safe. */
+export function bodyLines(text: string): string[] {
+  return text.split(/\r?\n/).map((line) => plain(line.replaceAll("\t", "    ")));
+}

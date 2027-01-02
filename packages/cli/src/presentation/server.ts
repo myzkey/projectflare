@@ -27,6 +27,16 @@ export function stringOption(context: CommandContext, name: string): string | un
   return typeof value === "string" ? value : undefined;
 }
 
+/** `--limit`: a whole number from 1 to `max`, 20 when it is not given. */
+export function limitOption(context: CommandContext, max: number): number {
+  const input = stringOption(context, "limit") ?? "20";
+  const limit = Number(input);
+  if (!/^[0-9]+$/.test(input) || input.length > String(max).length || limit < 1 || limit > max) {
+    throw new CliError("invalid_argument", `--limit: a whole number, 1 to ${max}.`);
+  }
+  return limit;
+}
+
 /** A command's API client and the connection it uses, resolved once for both. */
 export interface ServerSession {
   api: ApiClient;

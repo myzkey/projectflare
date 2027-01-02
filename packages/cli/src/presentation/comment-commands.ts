@@ -1,8 +1,8 @@
 import { CliError } from "../application/errors.ts";
 import { createTaskComment, listTaskComments, type TaskComment } from "../application/server-data.ts";
 import type { Command } from "./command.ts";
-import { profileOption, projectOption, serverSession, stringOption } from "./server.ts";
-import { plain } from "./table.ts";
+import { limitOption, profileOption, projectOption, serverSession } from "./server.ts";
+import { bodyLines, plain } from "./table.ts";
 import { findTask, taskOption } from "./task-commands.ts";
 
 /** `projectflare comment ...`: a task's comments (docs/cli.md#comment-list), the task named as for `task view`. */
@@ -11,7 +11,7 @@ function formatComment(comment: TaskComment): string {
   const author = plain(comment.authorName ?? comment.authorUserId ?? "(unknown)");
   const edited = comment.updatedAt && comment.updatedAt !== comment.createdAt ? " (edited)" : "";
   const body = typeof comment.body === "string" ? comment.body : "";
-  const lines = body.split(/\r?\n/).map((line) => `  ${plain(line.replaceAll("\t", "    "))}`.trimEnd());
+  const lines = bodyLines(body).map((line) => `  ${line}`.trimEnd());
   return [`${author}  ${plain(comment.createdAt)}${edited}`, ...lines].join("\n");
 }
 
@@ -25,14 +25,11 @@ const commentListCommand: Command = {
     limit: { type: "string", valueName: "n", description: "How many of the latest comments, 1 to 1000 (default 20)" },
   },
   async run(context) {
-    const limitInput = stringOption(context, "limit") ?? "20";
-    if (!/^[0-9]{1,4}$/.test(limitInput) || Number(limitInput) < 1 || Number(limitInput) > 1_000) {
-      throw new CliError("invalid_argument", "--limit: a whole number, 1 to 1000.");
-    }
+    const limit = limitOption(context, 1_000);
     const session = serverSession(context);
     const { signal } = context;
     const task = await findTask(session, context.args.task ?? "", signal);
-    const page = await listTaskComments(session.api, task.id, { maxItems: Number(limitInput), signal });
+    const page = await listTaskComments(session.api, task.id, { maxItems: limit, signal });
     const shown = [...page.comments].reverse().map(formatComment);
     const name = plain(task.taskKey ?? task.id);
     const text = shown.length
