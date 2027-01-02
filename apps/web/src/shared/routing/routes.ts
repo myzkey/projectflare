@@ -24,11 +24,6 @@ export type View =
   | "task"
   | "newTask"
   | "editTask"
-  /** (Old) a project's integrations and plugins: tabs of its settings now, where the router sends them. */
-  | "integrations"
-  | "plugins"
-  /** The project's members, now a tab of its settings: old links are sent there. */
-  | "members"
   | "newProject"
   | "invite"
   | "account"
@@ -61,7 +56,6 @@ const segments: Record<
     | "newTask"
     | "editTask"
     | "projectSettings"
-    | "members"
     | "newProject"
     | "settings"
     | "invite"
@@ -81,8 +75,6 @@ const segments: Record<
   report: "report",
   wiki: "wiki",
   aiActivity: "ai-activity",
-  integrations: "integrations",
-  plugins: "plugins",
 };
 const viewBySegment = new Map(Object.entries(segments).map(([view, segment]) => [segment, view as View]));
 
@@ -135,12 +127,11 @@ function taskIdFromSegment(segment: string) {
  * /projects                              → the list of projects (the "Projects" tab on phones)
  * /projects/new                          → new project
  * /projects/:slug                        → overview
- * /projects/:slug/tasks                  → task list (also board, gantt, wiki, integrations, plugins)
+ * /projects/:slug/tasks                  → task list (also board, gantt, wiki)
  * /projects/:slug/tasks/new              → new task
  * /projects/:slug/tasks/:key             → task detail (:key is MOB-4; a task id works too)
  * /projects/:slug/tasks/:key/edit        → edit task
  * /projects/:slug/settings               → the project's settings: general, members (?tab=)
- * /projects/:slug/members, /integrations, /plugins → (old) sent to those tabs of the settings
  * /my-tasks                              → tasks across the projects (the signed-in person's by default)
  * /roadmap                               → every project on one timeline
  * /inbox                                 → the signed-in person's notifications
@@ -166,7 +157,6 @@ export function parseRoute(pathname: string): Route {
   const projectId = projectSlugs.bySlug.get(slug) ?? slug;
   if (!segment) return { view: "overview", projectId, taskId: null };
   if (segment === "settings" && !taskId) return { view: "projectSettings", projectId, taskId: null };
-  if (segment === "members" && !taskId) return { view: "members", projectId, taskId: null };
   if (segment === "tasks" && taskId === "new") return { view: "newTask", projectId, taskId: null };
   if (segment === "tasks" && taskId && action === "edit")
     return { view: "editTask", projectId, taskId: taskIdFromSegment(taskId) };
@@ -188,7 +178,6 @@ export function routePath(route: Route) {
   const base = `/projects/${encodeURIComponent(projectSlugs.byId.get(route.projectId) ?? route.projectId)}`;
   if (route.view === "overview") return base;
   if (route.view === "projectSettings") return `${base}/settings`;
-  if (route.view === "members") return `${base}/members`;
   if (route.view === "newTask") return `${base}/tasks/new`;
   if (route.view === "task" || route.view === "editTask") {
     if (!route.taskId) return `${base}/tasks`;

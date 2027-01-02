@@ -151,7 +151,7 @@ only its newest revisions:
   created at the same moment at the limit never take a project past it: the ones that do not fit get the same 409.
 - **No list of pages carries their bodies.** `GET /api/projects/:projectId/wiki` gives each page as the tree shows
   it, `{ id, parentPageId, title, revision }`, in the tree's order (position, then the most recently edited first,
-  then id), with or without `?fields=summary` (which the web app and older clients send; it is the only shape). A
+  then id). A
   page's slug, body, authors and times come with `GET /api/wiki/:pageId` (MCP `projectflare.wiki.get`); the MCP
   search (`projectflare.wiki.list`) gives them with the first 200 characters of the body as `excerpt`. The list is
   read from `wiki_pages_tree_idx` (migrations 0042 / PostgreSQL 0034), which holds those columns in that order, so

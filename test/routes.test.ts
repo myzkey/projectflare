@@ -11,8 +11,6 @@ describe("routes", () => {
     ["/projects/prj_1/gantt", { view: "plan", projectId: "prj_1", taskId: null }],
     ["/projects/prj_1/tasks/tsk_9", { view: "task", projectId: "prj_1", taskId: "tsk_9" }],
     ["/projects/prj_1/settings", { view: "projectSettings", projectId: "prj_1", taskId: null }],
-    // An old link to the members, sent on to the settings by the router.
-    ["/projects/prj_1/members", { view: "members", projectId: "prj_1", taskId: null }],
     ["/projects/prj_1/unknown", { view: "overview", projectId: "prj_1", taskId: null }],
   ])("parses %s", (path, route) => {
     expect(parseRoute(path)).toEqual(route);

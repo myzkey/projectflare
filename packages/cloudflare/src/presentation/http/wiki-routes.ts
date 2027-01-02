@@ -23,8 +23,8 @@ import { json } from "./responses";
 
 /** Wiki pages, their tree and their revisions. */
 export const wikiRoutes = {
-  // The pages as the tree lists them (id, parentPageId, title, revision), with or without `?fields=summary` (which
-  // older clients send); the rest of a page, its body too, comes with GET /api/wiki/:pageId.
+  // The pages as the tree lists them (id, parentPageId, title, revision); the rest of a page, its body too, comes
+  // with GET /api/wiki/:pageId.
   "GET /api/projects/:projectId/wiki": async ({ env, params }) => json(await listWikiPageTree(env, params.projectId)),
   // The project's pages whose title or body holds `query`, a page at a time (`limit`, `cursor`), as the MCP tool
   // projectflare.wiki.list gives them: an excerpt of each body, not the body.

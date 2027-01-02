@@ -290,13 +290,12 @@ describe.each(testDialects)("wiki revisions on %s", (dialect) => {
   });
 
   describe("wiki page limits", () => {
-    it("lists a project's pages with only what the tree shows, with or without ?fields=summary", async () => {
+    it("lists a project's pages with only what the tree shows", async () => {
       const pageId = await createPage();
       const listed = await api("GET", "/api/projects/prj_a/wiki");
       expect(listed.status).toBe(200);
       // No body, slug, authors or times: those come with the page itself.
       expect(listed.body).toEqual([{ id: pageId, parentPageId: null, title: "Runbook", revision: 1 }]);
-      expect((await api("GET", "/api/projects/prj_a/wiki?fields=summary")).body).toEqual(listed.body);
       // The body comes with the page itself.
       expect((await api("GET", `/api/wiki/${pageId}`)).body).toMatchObject({ bodyMarkdown: "v1", slug: "runbook" });
     });

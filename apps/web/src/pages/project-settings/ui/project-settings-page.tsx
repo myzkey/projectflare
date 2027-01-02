@@ -44,11 +44,8 @@ import { navigate } from "@/shared/routing";
 import { ProjectSettingsNav, projectSettingsTabs, useProjectSettingsTabs } from "@/widgets/project-settings-nav";
 import { projectMembersNs } from "../i18n";
 
-/**
- * ?tab=add: the members, with the dialog that adds people open (also where older links to the add tab lead).
- * ?tab=roles: the members, where what each role can do is told now (older links to the roles tab).
- */
-const tabParam = parseAsStringLiteral([...projectSettingsTabs, "add", "roles"] as const);
+/** ?tab=add: the members, with the dialog that adds people open. */
+const tabParam = parseAsStringLiteral([...projectSettingsTabs, "add"] as const);
 
 /**
  * The project's settings (/projects/:slug/settings?tab=), opened from the sidebar or its overview: its name, key,
@@ -64,7 +61,7 @@ export function ProjectSettingsPage(props: { projectId: string; integrations: Re
   const [tab, setTab] = useQueryState("tab", tabParam);
   // Only project admins change the project: the others start on its members.
   const visibleTabs = useProjectSettingsTabs(projectId);
-  const asked = tab === "add" || tab === "roles" ? "members" : tab;
+  const asked = tab === "add" ? "members" : tab;
   const current =
     asked && visibleTabs.includes(asked) ? asked : visibleTabs.includes("general") ? "general" : "members";
   const toOverview = () => navigate({ view: "overview", projectId, taskId: null });

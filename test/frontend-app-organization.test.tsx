@@ -325,7 +325,7 @@ describe("React app: the organization's projects, members and roadmap", () => {
 
   it("lists project members with their roles", async () => {
     setOverrides(people);
-    window.history.replaceState(null, "", "/projects/prj_1/members");
+    window.history.replaceState(null, "", "/projects/prj_1/settings?tab=members");
     render(<App />);
 
     const list = await screen.findByRole("list", { name: "Project members" });
@@ -349,13 +349,7 @@ describe("React app: the organization's projects, members and roadmap", () => {
     expect(within(dialog).getByText("Everyone in the organization is already in this project.")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("dialog", { name: "Add members" })).toBeNull();
-    // An old link to the roles tab opens the members, where the roles are told.
-    window.history.replaceState(null, "", "/projects/mvp/settings?tab=roles");
-    window.dispatchEvent(new PopStateEvent("popstate"));
-    expect(await screen.findByRole("region", { name: "Project members" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "What each role can do" })).toBeTruthy();
-    // An old link to the add tab opens the members with the dialog.
-    fireEvent.click(screen.getByRole("button", { name: "Members" }));
+    // A link to the add tab opens the members with the dialog.
     window.history.replaceState(null, "", "/projects/mvp/settings?tab=add");
     window.dispatchEvent(new PopStateEvent("popstate"));
     const opened = await screen.findByRole("dialog", { name: "Add members" });
