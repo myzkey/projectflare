@@ -41,7 +41,7 @@ export function createAutomationRepository(env: Env): AutomationRepository {
       .updateTable("automation_runs")
       .set({ finished_at: now, lease_expires_at: null })
       .where("status", "=", "running")
-      .where((eb) => eb.or([eb("lease_expires_at", "is", null), eb("lease_expires_at", "<", now)]));
+      .where("lease_expires_at", "<", now);
   return {
     async hasEnabledRules(projectId: string) {
       return Boolean(
@@ -143,11 +143,7 @@ export function createAutomationRepository(env: Env): AutomationRepository {
         .where((eb) =>
           eb.or([
             eb("status", "=", "failed"),
-            // A run from before leases has none: it stopped long ago.
-            eb.and([
-              eb("status", "=", "running"),
-              eb.or([eb("lease_expires_at", "is", null), eb("lease_expires_at", "<", input.now)]),
-            ]),
+            eb.and([eb("status", "=", "running"), eb("lease_expires_at", "<", input.now)]),
           ]),
         )
         .returning(["id", "attempts", "actions_json"])
@@ -290,7 +286,7 @@ export function createAutomationRepository(env: Env): AutomationRepository {
         .leftJoin("automation_rules as a", "a.id", "r.rule_id")
         .select(["r.id", "r.rule_id", "r.attempts", "r.message_json", "a.enabled"])
         .where("r.status", "=", "running")
-        .where((eb) => eb.or([eb("r.lease_expires_at", "is", null), eb("r.lease_expires_at", "<", now)]))
+        .where("r.lease_expires_at", "<", now)
         .orderBy("r.started_at")
         .orderBy("r.id")
         .execute();
@@ -327,7 +323,7 @@ export function createAutomationRepository(env: Env): AutomationRepository {
         .where("rule_id", "=", input.ruleId)
         .where("trigger_key", "=", input.triggerKey)
         .where("status", "=", "running")
-        .where((eb) => eb.or([eb("lease_expires_at", "is", null), eb("lease_expires_at", "<", input.now)]))
+        .where("lease_expires_at", "<", input.now)
         .execute();
     },
     /** One run of the project's rules, with what a retry needs. */

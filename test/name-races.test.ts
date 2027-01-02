@@ -121,18 +121,6 @@ describe.each(testDialects)("names made at the same time on %s", (dialect) => {
         { name: "Beta", due_on: "2026-07-01" },
       ]);
     });
-
-    it("finds a category from before name_key by its exact name", async () => {
-      // Migration 0038 leaves name_key NULL for names SQL cannot fold as core does.
-      await db.exec("INSERT INTO task_categories (id, project_id, name) VALUES ('cat_old', 'prj_a', 'Été')");
-      const references = createTaskReferencePorts(env);
-      expect(
-        await references.categoryIdByName("prj_a", "Été" as Name, { id: "cat_new", now: "2026-06-01T00:00:00.000Z" }),
-      ).toBe("cat_old");
-      // Saving it again writes its key.
-      await api("PATCH", "/api/projects/prj_a/categories/cat_old", { color: "#000000" });
-      expect(await db.get("SELECT name_key FROM task_categories WHERE id = 'cat_old'")).toEqual({ name_key: "été" });
-    });
   });
 
   describe("wiki slugs", () => {

@@ -50,8 +50,9 @@ describe.each(testDialects)("domain integrity on %s", (dialect) => {
     await db.exec(`
       INSERT INTO task_statuses (id, project_id, name, color, position, is_done, is_archived) VALUES
         ('todo', 'prj_d', 'Todo', '#64748b', 1, 0, 0), ('done', 'prj_d', 'Done', '#16a34a', 2, 1, 0);
-      INSERT INTO task_categories (id, project_id, name, color) VALUES ('cat_design', 'prj_d', 'Design', '#000000');
-      INSERT INTO task_milestones (id, project_id, name) VALUES ('ms_beta', 'prj_d', 'Beta');
+      INSERT INTO task_categories (id, project_id, name, name_key, color)
+        VALUES ('cat_design', 'prj_d', 'Design', 'design', '#000000');
+      INSERT INTO task_milestones (id, project_id, name, name_key) VALUES ('ms_beta', 'prj_d', 'Beta', 'beta');
     `);
   });
 
