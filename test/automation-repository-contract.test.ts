@@ -86,14 +86,14 @@ describe.each(testDialects)("automation repository on %s", (dialect) => {
     await db.exec(`INSERT INTO tasks (id, project_id, title, status, number) VALUES ('t', 'prj_a', 'T', 'todo', 1)`);
     const message =
       '{"type":"automation.evaluate","projectId":"prj_a","taskId":"t","trigger":{"kind":"overdue","dueOn":"d"}}';
-    const run = (id: string, ruleId: string, startedAt: string, lease: string | null, json: string | null) =>
-      `('${id}', '${ruleId}', 'prj_a', 't', 'k_${id}', 'running', 2, '${startedAt}', ${lease ? `'${lease}'` : "NULL"}, ${json === null ? "NULL" : `'${json}'`})`;
+    const run = (id: string, ruleId: string, startedAt: string, lease: string, json: string | null) =>
+      `('${id}', '${ruleId}', 'prj_a', 't', 'k_${id}', 'running', 2, '${startedAt}', '${lease}', ${json === null ? "NULL" : `'${json}'`})`;
     await db.exec(`INSERT INTO automation_runs
       (id, rule_id, project_id, task_id, trigger_key, status, attempts, started_at, lease_expires_at, message_json) VALUES
       ${[
         run("b", "on", "2026-01-02T00:00:00.000Z", "2026-01-02T00:20:00.000Z", message),
-        run("a", "off", "2026-01-01T00:00:00.000Z", null, "not json"),
-        run("c", "on", "2026-01-03T00:00:00.000Z", null, null),
+        run("a", "off", "2026-01-01T00:00:00.000Z", "2026-01-01T00:20:00.000Z", "not json"),
+        run("c", "on", "2026-01-03T00:00:00.000Z", "2026-01-03T00:20:00.000Z", null),
         run("held", "on", "2026-01-01T00:00:00.000Z", "2099-01-01T00:00:00.000Z", message),
       ].join(", ")}`);
     const later = "2026-02-01T00:00:00.000Z";

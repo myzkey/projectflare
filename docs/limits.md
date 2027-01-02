@@ -50,9 +50,8 @@ Text that every task list repeats is bounded on every way in, so one editor cann
 - **Tags.** Each tag is at most 50 characters. REST (including bulk changes), MCP and webhooks refuse a longer one with
   `400 value_too_long` (`field`: `tags`); a CSV import row with one is an error (`tag_too_long`); a template refuses
   it with `400 template_tag_too_long`. A task keeps its first 12 tags (a template up to 20, of which a task made from
-  it keeps 12). A template saved before this limit keeps its tags, but a recurring task made from it leaves out the
-  ones over 50 characters. Tags already stored are not changed; saving a task sends its tags again, so a longer one
-  has to be shortened then.
+  it keeps 12). Tags already stored are not changed; saving a task sends its tags again, so a longer one has to be
+  shortened then.
 - **Category and milestone names.** 60 and 120 characters, the same whether the category or milestone is made on its
   own page or by naming it on a task (`categoryName` / `milestoneName` in REST and bulk changes): past them the
   answer is `400 category_name_too_long` / `milestone_name_too_long` and nothing is made. A CSV import row that would
