@@ -220,9 +220,11 @@ tests do).
 
 **The matrix** (`scripts/upgrade/matrix.ts`) is the newest official release before the commit, the oldest release
 checked (`scripts/upgrade/matrix.json`), the support floor when `scripts/release/policy.json` states one, and any
-release named in `matrix.json` `also` (for a release where compatibility turns). The oldest release checked is **v0.0.1**: when the check was added, all of
-v0.0.1 to v0.0.5 updated directly on both databases. Releases between the oldest and the newest are not run on every
-commit; a release that is not run is not promised.
+release named in `matrix.json` `also` (for a release where compatibility turns), each once. The oldest release checked is **v0.0.5**, which
+is also the support floor (`supportMinimumVersion` `0.0.5`): only supported releases are checked. While v0.0.5 is
+the newest release too, the matrix is that one release. v0.0.1 to v0.0.4 are out of support and no longer run, so
+an installation of one of them is told **Out of support**, and its direct update is not promised. Supported releases
+between the floor and the newest are not run on every commit; a release that is not run is not promised.
 
 **What is not tested.** The check starts from the release's demo data, not from data an installation gathered in
 use. Code that read rows, stored values or queue messages written in forms older than v0.0.5's was removed after
@@ -238,15 +240,16 @@ another version.
   "schemaVersion": 1,
   "target": { "commit": "<the commit checked>", "version": "0.0.6" },
   "results": [
-    { "from": "v0.0.1", "database": "d1", "status": "passed" },
-    { "from": "v0.0.1", "database": "postgresql", "status": "passed" }
+    { "from": "v0.0.5", "database": "d1", "status": "passed" },
+    { "from": "v0.0.5", "database": "postgresql", "status": "passed" }
   ]
 }
 ```
 
 The release metadata is made from it ([Release Metadata](#release-metadata)): a release states as verified exactly
-the versions that passed on both databases for its commit. When a check fails, fix the candidate, or raise `oldest`
-in `matrix.json` and say so in the release notes; never widen what a release states beyond what passed. **Do not
+the versions that passed on both databases for its commit, and its support floor must be one of them. When a check
+fails, fix the candidate, or raise `oldest` in `matrix.json` together with `supportMinimumVersion` in `policy.json`
+and say so in the release notes; never widen what a release states beyond what passed. **Do not
 remove a migration or compatibility code because few installations seem to run an old version**: what decides is
 this check and the stated floor.
 
