@@ -112,7 +112,7 @@ describe("ProjectFlare worker", () => {
     await expect(readJson(response)).resolves.toMatchObject({ error: "plugin_route_not_found" });
   });
 
-  it("refuses a legacy generic webhook URL without a token", async () => {
+  it("refuses a generic webhook URL that names no endpoint", async () => {
     const response = await worker.fetch(
       new Request("http://localhost/api/webhooks/generic/prj_launch", {
         method: "POST",

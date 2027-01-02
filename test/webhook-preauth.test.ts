@@ -69,37 +69,11 @@ describe("webhooks before their sender is known", () => {
     expect(ok.status).toBe(202);
   });
 
-  it("refuses the legacy project URL unless GENERIC_WEBHOOK_PROJECT_URLS is true", async () => {
-    const body = JSON.stringify({ title: "Legacy" });
-    const off = await hook(projectId, body, { authorization: `Bearer ${endpoint.token}` });
-    expect(off.status).toBe(401);
-    expect(await off.json()).toMatchObject({ error: "invalid_webhook_token" });
-    expect(
-      (
-        await hook(
-          projectId,
-          body,
-          { authorization: `Bearer ${endpoint.token}` },
-          { GENERIC_WEBHOOK_PROJECT_URLS: "false" },
-        )
-      ).status,
-    ).toBe(401);
-
-    const on = await hook(
-      projectId,
-      body,
-      { authorization: `Bearer ${endpoint.token}` },
-      { GENERIC_WEBHOOK_PROJECT_URLS: "true" },
-    );
-    expect(on.status).toBe(202);
-    expect(await on.json()).toMatchObject({ accepted: true, task: { title: "Legacy" } });
-    const wrong = await hook(
-      projectId,
-      body,
-      { authorization: "Bearer wrong" },
-      { GENERIC_WEBHOOK_PROJECT_URLS: "true" },
-    );
-    expect(wrong.status).toBe(401);
+  it("refuses a URL that names the project instead of an endpoint, whatever the token", async () => {
+    const body = JSON.stringify({ title: "By project" });
+    const refused = await hook(projectId, body, { authorization: `Bearer ${endpoint.token}` });
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toMatchObject({ error: "invalid_webhook_token" });
   });
 
   it("refuses a chunked webhook body past 2 MiB with 413 once the token is valid", async () => {

@@ -34,14 +34,6 @@ export function createGenericWebhookPorts(
           .executeTakeFirst()) as WebhookEndpointRow | undefined;
         return row ? webhookEndpointRecordFromRow(row) : null;
       },
-      listByProjectId: async (projectId) => {
-        const rows = (await database(env)
-          .db.selectFrom("webhook_endpoints")
-          .select(webhookEndpointColumns)
-          .where("project_id", "=", projectId)
-          .execute()) as WebhookEndpointRow[];
-        return rows.map(webhookEndpointRecordFromRow);
-      },
     },
     webhookEvents: createWebhookEventRepository(env),
     tasks: {

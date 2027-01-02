@@ -161,17 +161,16 @@ function webhookContext(eventId: string) {
   };
 }
 
-export async function handleGenericWebhook(request: Request, env: Env, projectId: string) {
+export async function handleGenericWebhook(request: Request, env: Env, endpointId: string) {
   try {
     const result = await handleGenericWebhookUseCase(
       {
-        endpointOrProjectId: projectId,
+        endpointId,
         // `Authorization: Bearer <token>`, else the `x-projectflare-token` header.
         token: bearerSecret(request) ?? request.headers.get("x-projectflare-token"),
         // Read once the token is checked: the body of a sender without a valid token is never parsed.
         payload: () => readJsonObject<Record<string, unknown>>(request),
         idempotencyKey: request.headers.get("idempotency-key"),
-        allowProjectUrls: env.GENERIC_WEBHOOK_PROJECT_URLS?.trim() === "true",
       },
       createGenericWebhookPorts(env, (input) =>
         createTaskFrom(
