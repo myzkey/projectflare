@@ -14,7 +14,7 @@ import {
   recurrenceDueOffsetMaxDays,
   templateDeletedPauseReason,
 } from "../../domain/recurrence";
-import { isOpenTaskIn, taskTagLimits } from "../../domain/task";
+import { isOpenTaskIn } from "../../domain/task";
 import { parseBoolean, parseId, parseInteger, parseOptional } from "../../domain/values";
 import type { ChangeContext } from "../../domain/task-history";
 import type { RecurrenceFields, RecurrenceRunPorts, RecurrenceUseCasePorts } from "../../ports/recurrences";
@@ -237,8 +237,7 @@ export async function runRecurrenceUseCase(message: RecurrenceQueueMessage, port
         description: template.description,
         priority: template.priority,
         categoryId: template.categoryId,
-        // A template saved before tags had a length limit may hold a longer one: it is left out, not a failed run.
-        tags: template.tags.filter((tag) => tag.length <= taskTagLimits.length),
+        tags: template.tags,
         assigneeUserId: assignee,
         milestoneId: recurrence.milestoneId,
         startsOn: recurrence.startOnOccurrence ? date : null,
