@@ -10,3 +10,4 @@ export { applyOrder, moveId, parseIdList, usePersonalSetting } from "./personal-
 export { createZip, withSafeEntryNames } from "./zip";
 export { loadEmojiCatalog, searchEmojiCatalog } from "./emoji-search";
 export { useConfirmPress } from "./use-confirm-press";
+export { useCopyText } from "./use-copy-text";

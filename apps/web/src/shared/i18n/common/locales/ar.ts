@@ -9,6 +9,7 @@ export default {
   copyImage: "نسخ الصورة",
   imageCopied: "تم نسخ الصورة",
   imageCopyFailed: "تعذّر نسخ الصورة",
+  copyFailed: "تعذّر النسخ",
   loadExternalImage: "تحميل الصورة الخارجية",
   externalImageNotLoaded: "لم يتم تحميل الصورة الخارجية",
   loading: "جار تحميل ProjectFlare",

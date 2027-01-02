@@ -17,7 +17,7 @@ import { useState } from "react";
 import { useCreateWebhookEndpoint, useDeleteWebhookEndpoint, useWebhookEndpoints } from "@/entities/integration";
 import { priorities, taskNs } from "@/entities/task";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { notify } from "@/shared/lib";
+import { useCopyText } from "@/shared/lib";
 import { integrationsNs } from "../i18n";
 import { LoadingRows, submit } from "./section-parts";
 
@@ -26,6 +26,7 @@ export function WebhooksSection({ projectId }: { projectId: string }) {
   const { t } = useAppTranslation(integrationsNs);
   const { t: taskT } = useAppTranslation(taskNs);
   const { t: commonT } = useAppTranslation(commonNs);
+  const copyText = useCopyText();
   const { items: endpoints, loading: endpointsLoading } = useWebhookEndpoints(projectId);
   const createEndpoint = useCreateWebhookEndpoint(projectId);
   const deleteEndpoint = useDeleteWebhookEndpoint(projectId);
@@ -86,12 +87,7 @@ export function WebhooksSection({ projectId }: { projectId: string }) {
                 variant="secondary"
                 size="sm"
                 icon={<Copy />}
-                onClick={() =>
-                  void navigator.clipboard
-                    ?.writeText(created.token)
-                    .then(() => notify.success(t("copied")))
-                    .catch(notify.error)
-                }
+                onClick={() => copyText(created.token, t("copied"))}
               >
                 {t("copy")}
               </Button>

@@ -9,4 +9,5 @@ export default {
   attach: "이미지·동영상 첨부",
   dropToComment: "놓아서 댓글에 첨부",
   copyMarkdown: "Markdown 복사",
+  markdownCopied: "Markdown을 복사했습니다",
 } satisfies LocaleTranslation<typeof attachmentJa, "ko">;

@@ -9,4 +9,5 @@ export default {
   attach: "إرفاق صورة أو فيديو",
   dropToComment: "أفلِت للإرفاق بتعليق",
   copyMarkdown: "نسخ Markdown",
+  markdownCopied: "تم نسخ Markdown",
 } satisfies LocaleTranslation<typeof attachmentJa, "ar">;

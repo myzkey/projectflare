@@ -9,6 +9,7 @@ export default {
   copyImage: "Kopiatu irudia",
   imageCopied: "Irudia kopiatu da",
   imageCopyFailed: "Ezin izan da irudia kopiatu",
+  copyFailed: "Ezin izan da kopiatu",
   loadExternalImage: "Kanpoko irudia kargatu",
   externalImageNotLoaded: "Kanpoko irudia ez da kargatu",
   loading: "ProjectFlare kargatzen",

@@ -34,7 +34,7 @@ import {
 } from "@/entities/wiki-page";
 import { WikiPageForm } from "@/features/edit-wiki-page";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { formatDate, notify } from "@/shared/lib";
+import { formatDate, useCopyText } from "@/shared/lib";
 import { RevisionHistoryDialog } from "./revision-history-dialog";
 
 const modes = ["view", "edit", "new"] as const;
@@ -47,6 +47,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
   const { t, locale } = useAppTranslation(wikiNs);
   const { t: attachmentT } = useAppTranslation(attachmentNs);
   const { t: commonT } = useAppTranslation(commonNs);
+  const copyText = useCopyText();
   const { pages, isPending } = useWikiPages(projectId);
   const [selectedId, setSelectedId] = useQueryState("wiki");
   // Reading is the default; editing and creating are modes in the URL so they survive a reload.
@@ -285,9 +286,7 @@ export function WikiPage({ projectId }: { projectId: string | null }) {
                 url.searchParams.set("wiki", page.id);
                 url.searchParams.delete("mode");
                 url.hash = "";
-                void navigator.clipboard
-                  ?.writeText(url.toString())
-                  .then(() => notify.success(t("linkCopied")), notify.error);
+                copyText(url.toString(), t("linkCopied"));
               }}
             >
               {t("copyLink")}

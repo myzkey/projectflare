@@ -9,4 +9,5 @@ export default {
   attach: "Legg ved bilde eller video",
   dropToComment: "Slipp for å legge ved i en kommentar",
   copyMarkdown: "Kopier Markdown",
+  markdownCopied: "Markdown er kopiert",
 } satisfies LocaleTranslation<typeof attachmentJa, "nb">;

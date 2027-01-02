@@ -9,4 +9,5 @@ export default {
   attach: "Erantsi irudia edo bideoa",
   dropToComment: "Jaregin iruzkin bati eransteko",
   copyMarkdown: "Kopiatu Markdown",
+  markdownCopied: "Markdown kopiatu da",
 } satisfies LocaleTranslation<typeof attachmentJa, "eu">;

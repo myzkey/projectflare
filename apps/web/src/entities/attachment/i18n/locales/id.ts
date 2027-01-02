@@ -9,4 +9,5 @@ export default {
   attach: "Lampirkan gambar atau video",
   dropToComment: "Lepaskan untuk melampirkan ke komentar",
   copyMarkdown: "Salin Markdown",
+  markdownCopied: "Markdown disalin",
 } satisfies LocaleTranslation<typeof attachmentJa, "id">;

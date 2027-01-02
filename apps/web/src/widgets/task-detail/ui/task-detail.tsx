@@ -45,7 +45,7 @@ import { CommentForm, useDropIntoComment } from "@/features/add-comment";
 import { manageTaskTemplatesNs, TaskTemplateDialog } from "@/features/manage-task-templates";
 import type { Task } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { isPageShortcut, notify, usePersonalSetting } from "@/shared/lib";
+import { isPageShortcut, notify, useCopyText, usePersonalSetting } from "@/shared/lib";
 import { navigate, routePath } from "@/shared/routing";
 import { taskDetailNs } from "../i18n";
 import { useTaskFamily } from "../model/use-task-family";
@@ -279,6 +279,7 @@ function awaitsDescription(task: Task, descriptionPending: boolean) {
 export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
   const { t } = useAppTranslation(taskDetailNs);
   const { t: commonT } = useAppTranslation(commonNs);
+  const copyText = useCopyText();
   const { task, isPending, descriptionPending } = useTaskWithDescription(props.projectId, props.taskId);
   const { tasks, cached } = useTasks(props.projectId, { onlyIfCached: true });
   const loadTasks = useLoadTasks(props.projectId);
@@ -366,7 +367,12 @@ export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
         </Inline>
         <Inline gap="xs">
           <ShowOn on={["tablet", "desktop"]} inline={true}>
-            <Button variant="ghost" size="sm" icon={<Link2 />} onClick={() => copyTaskLink(task, t("linkCopied"))}>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={<Link2 />}
+              onClick={() => copyText(taskLink(task), t("linkCopied"))}
+            >
               {t("copyLink")}
             </Button>
           </ShowOn>
@@ -447,6 +453,7 @@ function TaskSteps({
 function TaskMenu(props: { task: Task; canEdit: boolean; onEdit(): void; onOpenPage?(): void }) {
   const { t } = useAppTranslation(taskDetailNs);
   const { t: templateT } = useAppTranslation(manageTaskTemplatesNs);
+  const copyText = useCopyText();
   const { task } = props;
   const key = task.task_key;
   const [savingTemplate, setSavingTemplate] = useState(false);
@@ -490,7 +497,7 @@ function TaskMenu(props: { task: Task; canEdit: boolean; onEdit(): void; onOpenP
                 { label: templateT("fromTaskTitle"), icon: <FileStack />, onSelect: () => setSavingTemplate(true) },
               ]
             : []),
-          { label: t("copyLink"), icon: <Link2 />, onSelect: () => copyTaskLink(task, t("linkCopied")) },
+          { label: t("copyLink"), icon: <Link2 />, onSelect: () => copyText(taskLink(task), t("linkCopied")) },
           ...(key
             ? [{ label: t("copyKey", { key }), icon: <Copy />, onSelect: () => copyText(key, t("keyCopied", { key })) }]
             : []),
@@ -525,6 +532,7 @@ export function TaskDetailPanel(
 ): ReactNode {
   const { t } = useAppTranslation(taskDetailNs);
   const { t: commonT } = useAppTranslation(commonNs);
+  const copyText = useCopyText();
   const { task, descriptionPending } = useTaskWithDescription(props.projectId, props.taskId);
   const { canEdit } = usePermissions(props.projectId);
   const step = useStepBetweenTasks(task);
@@ -533,7 +541,7 @@ export function TaskDetailPanel(
     ...stepsOf(props.order ?? [], task?.id, props.onOpenTask),
   });
   if (!task) return null;
-  const copyLink = () => copyTaskLink(task, t("linkCopied"));
+  const copyLink = () => copyText(taskLink(task), t("linkCopied"));
   return (
     <SidePanel
       label={task.title}
@@ -622,14 +630,6 @@ function useTaskKeys(enabled: boolean, actions: Partial<Record<"e" | "j" | "k", 
   }, [enabled]);
 }
 
-function copyText(text: string, done: string) {
-  void navigator.clipboard
-    ?.writeText(text)
-    .then(() => notify.success(done))
-    .catch(notify.error);
-}
-
-function copyTaskLink(task: Task, done: string) {
-  const url = new URL(routePath({ view: "task", projectId: task.project_id, taskId: task.id }), window.location.origin);
-  copyText(url.href, done);
-}
+/** The address of the task's own page. */
+const taskLink = (task: Task) =>
+  new URL(routePath({ view: "task", projectId: task.project_id, taskId: task.id }), window.location.origin).href;
