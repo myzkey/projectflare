@@ -175,9 +175,15 @@ function Calendar(props: {
       const target = event.target as Node;
       if (!rootRef.current?.contains(target) && !popupRef.current?.contains(target)) onClose(false);
     };
-    // The calendar stays where it was put: a scroll of the page (or the panel) behind it closes it.
+    // The calendar stays where it was put: a scroll of the page (or the panel) behind it that moves the field closes
+    // it. One that leaves the field where it was (the browser keeping it in place while content loads above it) does
+    // not, or the calendar would shut under the pointer of someone who just opened it.
+    const opened = anchorRef.current?.getBoundingClientRect();
     const scrolled = (event: Event) => {
-      if (!popupRef.current?.contains(event.target as Node)) onClose(false);
+      if (popupRef.current?.contains(event.target as Node)) return;
+      const now = anchorRef.current?.getBoundingClientRect();
+      if (opened && now && Math.abs(now.top - opened.top) < 1 && Math.abs(now.left - opened.left) < 1) return;
+      onClose(false);
     };
     document.addEventListener("pointerdown", outside);
     window.addEventListener("scroll", scrolled, true);
@@ -187,7 +193,7 @@ function Calendar(props: {
       window.removeEventListener("scroll", scrolled, true);
       window.removeEventListener("resize", scrolled);
     };
-  }, [onClose, rootRef]);
+  }, [onClose, rootRef, anchorRef]);
 
   // Laid over everything (so no scrolling box or rounded frame cuts it off), below the field or above it when the
   // window has no room underneath; on phones a sheet from the bottom instead.
