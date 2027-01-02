@@ -36,3 +36,8 @@ export async function editTaskForm(page: Page, title: string) {
   await expect(page.getByLabel("Task title")).toHaveValue(title);
   await expect(page.getByLabel("Status").getByRole("option", { name: "Todo" })).toBeAttached();
 }
+
+/** The comment with this text, in the open task's activity. */
+export function commentCard(page: Page, text: string) {
+  return page.getByRole("region", { name: "Activity" }).getByRole("article").filter({ hasText: text });
+}

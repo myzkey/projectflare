@@ -1,7 +1,6 @@
-import type { Page } from "@playwright/test";
 import { savesFinished } from "./support/app";
 import { expect, test } from "./support/people";
-import { editTaskForm, openTask } from "./support/task-detail";
+import { commentCard, editTaskForm, openTask } from "./support/task-detail";
 
 /**
  * What the editor suggests while writing (#290), end to end: `#` and a project's key suggest tasks, and choosing one
@@ -11,9 +10,6 @@ import { editTaskForm, openTask } from "./support/task-detail";
 
 /** A task's number, from its key (`WEB-12` → 12). */
 const numberOf = (taskKey: string) => Number(taskKey.split("-").at(-1));
-
-const commentCard = (page: Page, text: string) =>
-  page.getByRole("region", { name: "Activity" }).getByRole("article").filter({ hasText: text });
 
 test("a task chosen after # in a description, and after another project's key in a comment, links to it", async ({
   page,

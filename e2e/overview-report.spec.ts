@@ -1,32 +1,11 @@
-import type { Page } from "@playwright/test";
+import { watchFailures } from "./support/app";
 import { expect, test } from "./support/fixtures";
+import { dayFromToday } from "./support/projects";
 
 /**
  * A project's overview and its progress report (#285), opened in the browser on a project made for the test: each
  * shows what the project's tasks say, and nothing fails on the way (no console error, no failed API call).
  */
-
-/** A day as YYYY-MM-DD, `days` from today in the browser's time zone (the one the report counts in). */
-function day(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-/** Collects console errors and failed API answers while the page is used. */
-function watchFailures(page: Page) {
-  const failures: string[] = [];
-  page.on("console", (message) => {
-    if (message.type() === "error") failures.push(`console: ${message.text()}`);
-  });
-  page.on("pageerror", (error) => failures.push(`page: ${error.message}`));
-  page.on("response", (response) => {
-    if (response.url().includes("/api/") && response.status() >= 500) {
-      failures.push(`${response.request().method()} ${response.url()} → ${response.status()}`);
-    }
-  });
-  return failures;
-}
 
 test("the overview shows the project, what is overdue or due soon, and its empty milestones", async ({
   page,
@@ -35,9 +14,9 @@ test("the overview shows the project, what is overdue or due soon, and its empty
   unique,
 }) => {
   const project = await api.createProject({ name: unique("E2E overview"), description: "Ships the overview." });
-  const late = await api.createTask(project.id, { title: unique("E2E late"), dueOn: day(-2) });
+  const late = await api.createTask(project.id, { title: unique("E2E late"), dueOn: dayFromToday(-2) });
   await api.createTask(project.id, { title: unique("E2E open") });
-  const finished = await api.createTask(project.id, { title: unique("E2E finished"), dueOn: day(-1) });
+  const finished = await api.createTask(project.id, { title: unique("E2E finished"), dueOn: dayFromToday(-1) });
   await api.updateTask(finished.id, { status: "done" });
   const failures = watchFailures(page);
 
@@ -61,8 +40,8 @@ test("the report counts the period's tasks, lists them, and moves between period
   const project = await api.createProject({ name: unique("E2E report") });
   const done = await api.createTask(project.id, { title: unique("E2E shipped") });
   await api.updateTask(done.id, { status: "done" });
-  const late = await api.createTask(project.id, { title: unique("E2E overdue"), dueOn: day(-1) });
-  const next = await api.createTask(project.id, { title: unique("E2E next"), dueOn: day(7) });
+  const late = await api.createTask(project.id, { title: unique("E2E overdue"), dueOn: dayFromToday(-1) });
+  const next = await api.createTask(project.id, { title: unique("E2E next"), dueOn: dayFromToday(7) });
   const failures = watchFailures(page);
 
   // This month: the three tasks are new, one is done, one is past its due date.
