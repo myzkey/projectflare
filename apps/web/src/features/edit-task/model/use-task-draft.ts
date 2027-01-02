@@ -17,8 +17,7 @@ export function taskDraftOf(key: string, values: TaskFormValues, baseUpdatedAt: 
 }
 
 export function valuesOfTaskDraft(draft: Draft, initial: TaskFormValues): TaskFormValues {
-  const fields = draft.fields ?? {};
-  const field = (name: TaskFormField) => fields[name] ?? String(initial[name] ?? "");
+  const field = (name: TaskFormField) => draft.fields?.[name] ?? String(initial[name] ?? "");
   return {
     ...initial,
     ...taskFormValuesOf(field, {
@@ -30,8 +29,9 @@ export function valuesOfTaskDraft(draft: Draft, initial: TaskFormValues): TaskFo
 }
 
 /**
- * What to do with a task draft found on opening the form: "discard" when it holds what the form starts with,
- * "conflict" when the task changed on the server after the draft started, else "offer".
+ * What to do with a task draft found on opening the form: "discard" when it holds what the form starts with (or is
+ * not a task form's draft: it has no fields), "conflict" when the task changed on the server after the draft
+ * started, else "offer".
  */
 export function taskDraftRecovery(
   draft: Draft | null,
@@ -39,6 +39,7 @@ export function taskDraftRecovery(
   updatedAt: string | null,
 ): "none" | "discard" | "offer" | "conflict" {
   if (!draft) return "none";
+  if (!draft.fields) return "discard";
   const same = (a: TaskFormValues) => JSON.stringify(taskDraftOf("", a, null).fields) + a.title + "\n" + a.description;
   if (same(valuesOfTaskDraft(draft, initial)) === same(initial)) return "discard";
   if (draft.baseUpdatedAt && updatedAt && draft.baseUpdatedAt < updatedAt) return "conflict";

@@ -33,8 +33,8 @@ describe("task drafts", () => {
     expect(taskDraftRecovery(draft, initial, "2026-12-01T00:00:00Z")).toBe("offer");
   });
 
-  it("reads a draft without fields (written before them) from the form's values", () => {
-    const old = { key: "k", title: "Old", markdown: "", baseRevision: null, updatedAt: 1 };
-    expect(valuesOfTaskDraft(old, initial)).toMatchObject({ title: "Old", status: "todo", priority: "medium" });
+  it("drops a draft without fields: it is not a task form's", () => {
+    const other = { key: "k", title: "Other", markdown: "", baseRevision: null, updatedAt: 1 };
+    expect(taskDraftRecovery(other, initial, null)).toBe("discard");
   });
 });
