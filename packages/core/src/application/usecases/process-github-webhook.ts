@@ -61,18 +61,6 @@ class GitHubIssueBusyError extends Error {
   }
 }
 
-/** The issue's link in the project; a task linked before links existed becomes the link. */
-async function issueLink(projectId: string, issueUrl: string, ports: GitHubSyncPorts) {
-  const link = await ports.issueLinks.find(projectId, issueUrl);
-  if (link) return link;
-  const legacy = (await ports.tasks.listByGitHubIssueUrl(issueUrl, projectId)).find(
-    (task) => task.projectId === projectId,
-  );
-  if (!legacy) return null;
-  await ports.issueLinks.link(projectId, issueUrl, legacy.id);
-  return ports.issueLinks.find(projectId, issueUrl);
-}
-
 /** Older than what was applied: an event that arrives late does not undo a newer one. */
 const isOlder = (updatedAt: string | undefined, applied: string | null) =>
   Boolean(updatedAt && applied && updatedAt < applied);
@@ -109,16 +97,14 @@ async function syncGitHubIssue(
   const title = issue.title || `GitHub Issue #${issue.number || ""}`.trim();
   const description = issue.body || issueUrl;
   const statuses = await ports.statuses.list(projectId);
-  const link = await issueLink(projectId, issueUrl, ports);
+  const link = await ports.issueLinks.find(projectId, issueUrl);
   if (link && isOlder(issue.updated_at, link.issueUpdatedAt)) return "stale";
   const applied = async () => {
     if (issue.updated_at) await ports.issueLinks.markApplied(projectId, issueUrl, "issue", issue.updated_at);
   };
 
   if (link?.taskId) {
-    const existing = (await ports.tasks.listByGitHubIssueUrl(issueUrl, projectId)).find(
-      (task) => task.id === link.taskId,
-    );
+    const existing = await ports.tasks.findLinked(projectId, issueUrl);
     if (existing) {
       const status = statusForGitHub(statuses, state, existing.status);
       const changed =
@@ -177,10 +163,7 @@ async function syncGitHubIssueComment(
   if (!payload.issue || !payload.comment) return "processed";
 
   const issueUrl = payload.issue.html_url || "";
-  const link = await issueLink(projectId, issueUrl, ports);
-  const task = (await ports.tasks.listByGitHubIssueUrl(issueUrl, projectId)).find(
-    (candidate) => candidate.projectId === projectId && (!link?.taskId || candidate.id === link.taskId),
-  );
+  const task = await ports.tasks.findLinked(projectId, issueUrl);
   if (!task) return "processed";
 
   const author = gitHubCommentAuthor(payload.comment.user?.login ?? payload.sender?.login);
@@ -259,30 +242,26 @@ async function syncGitHubPullRequest(
 
   const linkedIssueUrls = closingIssueUrls(pullRequest.body || "", repositoryFullName).slice(0, maxLinkedIssues);
   for (const issueUrl of linkedIssueUrls) {
-    const tasks = (await ports.tasks.listByGitHubIssueUrl(issueUrl, projectId)).filter(
-      (task) => task.projectId === projectId,
-    );
-    for (const task of tasks) {
-      // A pull request event older than the last one applied to this issue's task does not undo it.
-      const link = await issueLink(projectId, issueUrl, ports);
-      if (link?.taskId && link.taskId !== task.id) continue;
-      if (link && isOlder(pullRequest.updated_at, link.pullRequestUpdatedAt)) continue;
-      const statuses = await ports.statuses.list(projectId);
-      // Review is for open work: a finished task stays finished.
-      if (state === "review" && statuses.find((candidate) => candidate.id === task.status)?.isDone) continue;
-      if (link && pullRequest.updated_at) {
-        await ports.issueLinks.markApplied(projectId, issueUrl, "pull_request", pullRequest.updated_at);
-      }
-      const status = statusForGitHub(statuses, state, task.status);
-      if (!status || status === task.status) continue;
-      await ports.tasks.update(task.id, { status });
-      const name = statuses.find((candidate) => candidate.id === status)?.name ?? status;
-      await ports.notifications.notifyProject(projectId, {
-        title: "GitHub PR updated linked task",
-        body: `${task.title} moved to ${name}.`,
-        source: "github",
-      });
+    const task = await ports.tasks.findLinked(projectId, issueUrl);
+    if (!task) continue;
+    // A pull request event older than the last one applied to this issue's task does not undo it.
+    const link = await ports.issueLinks.find(projectId, issueUrl);
+    if (link && isOlder(pullRequest.updated_at, link.pullRequestUpdatedAt)) continue;
+    const statuses = await ports.statuses.list(projectId);
+    // Review is for open work: a finished task stays finished.
+    if (state === "review" && statuses.find((candidate) => candidate.id === task.status)?.isDone) continue;
+    if (link && pullRequest.updated_at) {
+      await ports.issueLinks.markApplied(projectId, issueUrl, "pull_request", pullRequest.updated_at);
     }
+    const status = statusForGitHub(statuses, state, task.status);
+    if (!status || status === task.status) continue;
+    await ports.tasks.update(task.id, { status });
+    const name = statuses.find((candidate) => candidate.id === status)?.name ?? status;
+    await ports.notifications.notifyProject(projectId, {
+      title: "GitHub PR updated linked task",
+      body: `${task.title} moved to ${name}.`,
+      source: "github",
+    });
   }
   return "processed";
 }

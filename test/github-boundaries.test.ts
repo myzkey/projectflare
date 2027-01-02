@@ -80,6 +80,8 @@ describe.each(testDialects)("GitHub links between organizations on %s", (dialect
           ('todo', '${project}', 'Todo', '#000000', 1, 0, 0), ('done', '${project}', 'Done', '#000000', 2, 1, 0);
         INSERT INTO tasks (id, project_id, title, status, github_issue_url)
           VALUES ('t_${project}', '${project}', 'T', 'todo', '${issue("acme/app")}');
+        INSERT INTO github_issue_links (project_id, issue_url, task_id, claimed_at)
+          VALUES ('${project}', '${issue("acme/app")}', 't_${project}', '2026-01-01T00:00:00.000Z');
       `);
     }
   });

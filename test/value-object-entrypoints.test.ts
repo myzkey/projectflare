@@ -412,7 +412,10 @@ describe.each(testDialects)("value objects at the other entry points on %s", (di
         name: "repo",
         projectId: "prj_a",
       });
-      await db.exec(`UPDATE tasks SET github_issue_url = '${issueUrl}' WHERE id = 'tsk_a'`);
+      await db.exec(
+        `INSERT INTO github_issue_links (project_id, issue_url, task_id, claimed_at)
+          VALUES ('prj_a', '${issueUrl}', 'tsk_a', '2026-01-01T00:00:00.000Z')`,
+      );
     });
 
     it("refuses event and delivery headers that are not GitHub's, once signed", async () => {

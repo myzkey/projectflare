@@ -59,11 +59,10 @@ export type GitHubSyncPorts = {
   };
   tasks: {
     /**
-     * The tasks linked to the issue in the organization of the project the webhook's repository is linked to (one
-     * per project at most, through issue sync, but links can be added by hand). Never another organization's: what
-     * a webhook names in its text is anybody's to write.
+     * The task of the issue's link in the project (`issueLinks`), or null. Never another project's or
+     * organization's: what a webhook names in its text is anybody's to write.
      */
-    listByGitHubIssueUrl(issueUrl: string, projectId: string): Promise<GitHubTaskRecord[]>;
+    findLinked(projectId: string, issueUrl: string): Promise<GitHubTaskRecord | null>;
     /**
      * Creates the task as the app does: a "created" event, then automations, plugin hooks and the project's
      * notification.
@@ -82,7 +81,7 @@ export type GitHubSyncPorts = {
     claim(projectId: string, issueUrl: string): Promise<boolean>;
     /** Gives up a claim whose task could not be made. */
     release(projectId: string, issueUrl: string): Promise<void>;
-    /** The issue's task (also for a task linked before links existed). */
+    /** Records the issue's task. */
     link(projectId: string, issueUrl: string, taskId: string): Promise<void>;
     markApplied(projectId: string, issueUrl: string, kind: "issue" | "pull_request", updatedAt: string): Promise<void>;
   };

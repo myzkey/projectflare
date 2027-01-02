@@ -30,7 +30,6 @@ function createPorts(
   options: {
     projectId?: string | null;
     task?: GitHubTaskRecord | null;
-    tasks?: GitHubTaskRecord[];
     statuses?: TaskStatusDefinition[];
   } = {},
 ) {
@@ -43,6 +42,14 @@ function createPorts(
   // In memory, as the database keeps them: one link per project and issue.
   const links = new Map<string, GitHubIssueLink>();
   const key = (projectId: string, issueUrl: string) => `${projectId} ${issueUrl}`;
+  // A task the test starts with is its project's task of whichever issue the event names.
+  const linkOf = (projectId: string, issueUrl: string) => {
+    const given = options.task;
+    if (!links.has(key(projectId, issueUrl)) && given?.projectId === projectId) {
+      links.set(key(projectId, issueUrl), { taskId: given.id, issueUpdatedAt: null, pullRequestUpdatedAt: null });
+    }
+    return links.get(key(projectId, issueUrl)) ?? null;
+  };
 
   const ports: GitHubSyncPorts = {
     ids: { create: vi.fn(() => `id_${createdTasks.length + comments.length + 1}`) },
@@ -62,7 +69,10 @@ function createPorts(
     },
     statuses: { list: vi.fn(async () => options.statuses ?? customStatuses) },
     tasks: {
-      listByGitHubIssueUrl: vi.fn(async () => options.tasks ?? (task ? [task] : [])),
+      findLinked: vi.fn(async (projectId, issueUrl) => {
+        const link = linkOf(projectId, issueUrl);
+        return task && link?.taskId === task.id ? task : null;
+      }),
       createFromIssue: vi.fn(async (input) => {
         createdTasks.push(input);
         task = { id: "tsk_issue", projectId: input.projectId, title: input.title, status: input.status };
@@ -73,7 +83,7 @@ function createPorts(
       }),
     },
     issueLinks: {
-      find: vi.fn(async (projectId, issueUrl) => links.get(key(projectId, issueUrl)) ?? null),
+      find: vi.fn(async (projectId, issueUrl) => linkOf(projectId, issueUrl)),
       claim: vi.fn(async (projectId, issueUrl) => {
         if (links.has(key(projectId, issueUrl))) return false;
         links.set(key(projectId, issueUrl), { taskId: null, issueUpdatedAt: null, pullRequestUpdatedAt: null });
@@ -285,10 +295,7 @@ describe("processGitHubWebhookUseCase", () => {
     await processGitHubWebhookUseCase(pullRequestEvent({ state: "open" }), ports);
 
     expect(updatedTasks).toEqual([{ id: "task_1", status: "review" }]);
-    expect(ports.tasks.listByGitHubIssueUrl).toHaveBeenCalledWith(
-      "https://github.com/owner/repo/issues/16",
-      "project_1",
-    );
+    expect(ports.tasks.findLinked).toHaveBeenCalledWith("project_1", "https://github.com/owner/repo/issues/16");
     expect(notifications).toContainEqual(
       expect.objectContaining({ title: "GitHub PR updated linked task", body: "Linked task moved to REVIEW." }),
     );
@@ -321,7 +328,7 @@ describe("processGitHubWebhookUseCase", () => {
       await processGitHubWebhookUseCase(pullRequestEvent({ state: "open", author_association: author }), ports);
       expect(updatedTasks).toEqual([]);
       expect(notifications).toEqual([]);
-      expect(ports.tasks.listByGitHubIssueUrl).not.toHaveBeenCalled();
+      expect(ports.tasks.findLinked).not.toHaveBeenCalled();
       expect(processedEvents).toContainEqual({
         eventId: "event_5",
         status: "skipped",
@@ -338,18 +345,8 @@ describe("processGitHubWebhookUseCase", () => {
       }),
       ports,
     );
-    expect(ports.tasks.listByGitHubIssueUrl).not.toHaveBeenCalled();
+    expect(ports.tasks.findLinked).not.toHaveBeenCalled();
     expect(updatedTasks).toEqual([]);
-  });
-
-  it("moves the linked project's task only, not another project's task linked to the same issue", async () => {
-    const { ports, updatedTasks, notifications } = createPorts({
-      tasks: [{ ...doingTask, id: "task_other", projectId: "project_2" }, doingTask],
-    });
-    await processGitHubWebhookUseCase(mergedEvent(), ports);
-    expect(updatedTasks).toEqual([{ id: "task_1", status: "st_shipped" }]);
-    expect(notifications).toHaveLength(1);
-    expect(ports.statuses.list).not.toHaveBeenCalledWith("project_2");
   });
 
   it("ignores links hidden in HTML comments or code, and links without a closing keyword", async () => {
