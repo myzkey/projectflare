@@ -8,7 +8,7 @@ import { doneToggle } from "@/features/change-task-status";
 import { groupRows, matchesAssignee, matchesQuery, sortTasks } from "@/features/filter-tasks";
 import type { Task, TaskStatusDefinition } from "@/shared/api";
 import { preloadMarkdownEditor, preloadMarkdownView } from "../packages/ui/src";
-import { reply, resetApp, stubApi } from "./support/app";
+import { fixAppDate, reply, resetApp, stubApi } from "./support/app";
 import { relativesFrom } from "./support/task-relatives";
 
 // Pages load on demand (lazyPage), and so do the Markdown editor and renderer (React.lazy in @projectflare/ui):
@@ -809,22 +809,53 @@ describe("task list, board and detail panel", () => {
     );
   });
 
-  it("sets a due date from the calendar: a quick pick, a typed day, or none", async () => {
+  it("sets a due date from the calendar: each quick pick, or a typed day", async () => {
+    // Tomorrow and next Monday are told from today: Wednesday, June 24, 2026.
+    fixAppDate();
     window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_1");
     render(<App />);
 
     const panel = await screen.findByRole("dialog", { name: "Design React shell" });
-    fireEvent.click(within(panel).getByRole("button", { name: "Due" }));
-    const calendar = screen.getByRole("dialog", { name: "Due" });
-    const typed = within(calendar).getByRole("textbox");
+    const dueDates = () => requests("PATCH", "/api/tasks/tsk_1").map((body) => body.dueOn);
+    /** Opens the calendar, which closes on each pick. */
+    const calendar = () => {
+      fireEvent.click(within(panel).getByRole("button", { name: "Due" }));
+      return screen.getByRole("dialog", { name: "Due" });
+    };
+    for (const [pick, day] of [
+      ["Today", "2026-06-24"],
+      ["Tomorrow", "2026-06-25"],
+      ["Next Monday", "2026-06-29"],
+    ] as const) {
+      fireEvent.click(within(calendar()).getByRole("button", { name: pick }));
+      await waitFor(() => expect(dueDates().at(-1)).toBe(day));
+      expect(screen.queryByRole("dialog", { name: "Due" })).toBeNull();
+    }
+
+    const typed = within(calendar()).getByRole("textbox");
     fireEvent.change(typed, { target: { value: "2026-12-25" } });
     fireEvent.keyDown(typed, { key: "Enter" });
-    await waitFor(() => expect(requests("PATCH", "/api/tasks/tsk_1")).toContainEqual({ dueOn: "2026-12-25" }));
+    await waitFor(() => expect(dueDates().at(-1)).toBe("2026-12-25"));
+    // Each of them sent the due date alone.
+    expect(requests("PATCH", "/api/tasks/tsk_1").map((body) => Object.keys(body))).toEqual(Array(4).fill(["dueOn"]));
+
     // Escape closes the calendar, not the panel.
-    fireEvent.click(within(panel).getByRole("button", { name: "Due" }));
-    fireEvent.keyDown(screen.getByRole("dialog", { name: "Due" }), { key: "Escape" });
+    fireEvent.keyDown(calendar(), { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Due" })).toBeNull();
     expect(screen.getByRole("dialog", { name: "Design React shell" })).toBeTruthy();
+  });
+
+  it("takes a task's due date away from the calendar", async () => {
+    overrides = {
+      "/api/projects/prj_1/tasks": tasks.map(listed).map((item) => ({ ...item, due_on: "2026-06-18" })),
+    };
+    window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_1");
+    render(<App />);
+
+    const panel = await screen.findByRole("dialog", { name: "Design React shell" });
+    fireEvent.click(await within(panel).findByRole("button", { name: "Due" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Due" })).getByRole("button", { name: "No due date" }));
+    await waitFor(() => expect(requests("PATCH", "/api/tasks/tsk_1")).toEqual([{ dueOn: null }]));
   });
 
   it("puts the empty sections in one line of buttons that open them", async () => {

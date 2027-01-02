@@ -3,13 +3,19 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
+import { notify } from "@/shared/lib";
 import { preloadApp, resetApp, stubAppApi, people, responses, setOverrides } from "./support/app";
+import { settle } from "./support/wait";
 
 beforeAll(preloadApp, 60_000);
 
 describe("React app: the organization's projects, members and roadmap", () => {
   beforeEach(() => stubAppApi());
-  afterEach(resetApp);
+  afterEach(() => {
+    resetApp();
+    notify.clear();
+    vi.restoreAllMocks();
+  });
 
   it("creates a project on its own page, with its URL and members", async () => {
     const created = {
@@ -117,10 +123,30 @@ describe("React app: the organization's projects, members and roadmap", () => {
   });
 
   it("manages organization members and invitations", async () => {
-    setOverrides(people);
+    let members = people["/api/workspaces/ws_demo/members"];
+    let invitations = people["/api/workspaces/ws_demo/invitations"];
+    const done = () => new Response(null, { status: 204 });
+    setOverrides({
+      ...people,
+      "/api/workspaces/ws_demo/members": () => members,
+      "/api/workspaces/ws_demo/invitations": () => invitations,
+      "DELETE /api/workspaces/ws_demo/members/usr_2": () => {
+        members = members.filter((member) => member.user_id !== "usr_2");
+        return done();
+      },
+      "POST /api/invitations/inv_1/resend": { status: "invited", invitation: null, invite_url: null, email_sent: true },
+      "DELETE /api/invitations/inv_1": () => {
+        invitations = [];
+        return done();
+      },
+    });
+    const confirmed = vi.spyOn(window, "confirm").mockReturnValue(true);
+    const sent = (method: string, path: string) =>
+      vi.mocked(fetch).mock.calls.filter(([url, init]) => url === path && init?.method === method);
     window.history.replaceState(null, "", "/settings?tab=members");
     render(<App />);
 
+    // A member's role is changed in their row.
     const list = await screen.findByRole("list", { name: "Organization members" });
     expect(await within(list).findByRole("listitem", { name: "Dev" })).toBeTruthy();
     fireEvent.change(screen.getByRole("combobox", { name: "Role: Dev" }), { target: { value: "admin" } });
@@ -131,8 +157,38 @@ describe("React app: the organization's projects, members and roadmap", () => {
       ),
     );
 
+    // An invitation is sent again, then revoked: it leaves the list.
     fireEvent.click(screen.getByRole("button", { name: "Invitations" }));
-    expect(await screen.findByRole("listitem", { name: "new@example.com" })).toBeTruthy();
+    const invitation = await screen.findByRole("listitem", { name: "new@example.com" });
+    fireEvent.click(within(invitation).getByRole("button", { name: "Resend" }));
+    expect(await screen.findByText("Invitation sent again.")).toBeTruthy();
+    expect(sent("POST", "/api/invitations/inv_1/resend")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Revoke: new@example.com" }));
+    expect(await screen.findByText("Invitation revoked.")).toBeTruthy();
+    expect(sent("DELETE", "/api/invitations/inv_1")).toHaveLength(1);
+    expect(await screen.findByText("No pending invitations.")).toBeTruthy();
+    expect(screen.queryByRole("listitem", { name: "new@example.com" })).toBeNull();
+
+    // A member is removed after a question that names them: they leave the list.
+    fireEvent.click(screen.getByRole("button", { name: "Members" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove: Dev" }));
+    expect(confirmed).toHaveBeenCalledWith("Remove Dev from the organization? They also leave every project.");
+    expect(await screen.findByText("Dev was removed from the organization.")).toBeTruthy();
+    expect(sent("DELETE", "/api/workspaces/ws_demo/members/usr_2")).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByRole("listitem", { name: "Dev" })).toBeNull());
+    expect(screen.getByRole("listitem", { name: "Local User" })).toBeTruthy();
+  });
+
+  it("removes nobody when the question is answered no", async () => {
+    setOverrides(people);
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    window.history.replaceState(null, "", "/settings?tab=members");
+    render(<App />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Remove: Dev" }));
+    await settle();
+    expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "DELETE")).toEqual([]);
+    expect(screen.getByRole("listitem", { name: "Dev" })).toBeTruthy();
   });
 
   it("shows every project on the roadmap, opening one to its tasks", async () => {
@@ -162,11 +218,24 @@ describe("React app: the organization's projects, members and roadmap", () => {
   });
 
   it("lists my tasks across projects by due date, from the top of the sidebar", async () => {
-    const mine = (responses["/api/projects/prj_1/tasks"] as Record<string, unknown>[]).map((task) => ({
-      ...task,
+    const [first] = responses["/api/projects/prj_1/tasks"] as Record<string, unknown>[];
+    // Today is Wednesday, June 24 (the harness's day).
+    const due = (id: string, title: string, dueOn: string | null) => ({
+      ...first,
+      id,
+      title,
+      due_on: dueOn,
+      parent_task_id: null,
       status_is_done: 0,
       status_color: "#2563eb",
-    }));
+    });
+    const mine = [
+      due("tsk_later", "Plan the launch", "2026-07-10"),
+      due("tsk_none", "Someday", null),
+      due("tsk_week", "Send the notes", "2026-06-26"),
+      due("tsk_today", "Review the draft", "2026-06-24"),
+      due("tsk_late", "Fix the build", "2026-06-18"),
+    ];
     setOverrides({
       ...people,
       "/api/workspaces/ws_demo/tasks": () => ({ tasks: mine, truncated: false }),
@@ -185,9 +254,24 @@ describe("React app: the organization's projects, members and roadmap", () => {
     expect(await screen.findByRole("heading", { name: "My tasks", level: 1 })).toBeTruthy();
     // Not inside a project: the switcher shows none, and the project's pages are not offered.
     expect(screen.queryByRole("navigation", { name: "Project navigation" })).toBeNull();
-    const first = mine[0] as unknown as { title: string };
-    expect(await screen.findByRole("button", { name: new RegExp(`^${first.title}`) })).toBeTruthy();
-    expect(screen.getAllByText("Cloudflare Native MVP").length).toBeGreaterThan(0);
+
+    // Each task under its due date's group, the groups from the most pressing on.
+    const groups = ["Overdue", "Today", "This week", "Later", "No due date"];
+    await screen.findByRole("table", { name: "Overdue" });
+    const tables = screen.getAllByRole("table");
+    expect(tables.map((table) => table.getAttribute("aria-label"))).toEqual(groups);
+    const titles = ["Fix the build", "Review the draft", "Send the notes", "Plan the launch", "Someday"];
+    tables.forEach((table, index) => {
+      const rows = within(table).getAllByRole("row").slice(1);
+      expect(rows).toHaveLength(1);
+      expect(
+        within(rows[0] as HTMLElement).getByRole("button", { name: new RegExp(`^${titles[index]}`) }),
+      ).toBeTruthy();
+    });
+    // Each names its project, and (my own tasks) not its assignee.
+    expect(within(tables[0] as HTMLElement).getByRole("columnheader", { name: "Project" })).toBeTruthy();
+    expect(within(tables[0] as HTMLElement).getAllByText("Cloudflare Native MVP").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("columnheader", { name: "Assignee" })).toBeNull();
 
     // Anyone's tasks: the request asks for them, and the assignee column appears.
     fireEvent.change(screen.getByRole("combobox", { name: "Assignee" }), { target: { value: "any" } });
@@ -197,6 +281,8 @@ describe("React app: the organization's projects, members and roadmap", () => {
       ).toBe(true),
     );
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("assignee")).toBe("any"));
+    expect((await screen.findAllByRole("columnheader", { name: "Assignee" })).length).toBe(groups.length);
+    expect(within(screen.getByRole("table", { name: "Overdue" })).getByText("Local User")).toBeTruthy();
   });
 
   it("opens a member's page from the organization's members, with the projects they are in", async () => {
