@@ -1,0 +1,85 @@
+name: Bug report
+description: Something in ProjectFlare does not work as it should.
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting. Anyone can open this, with or without admin rights.
+
+        **This issue is public.** Do not paste secrets or business data: no tokens, passwords, deploy hook URLs,
+        email addresses, names of people or organizations, hostnames or IP addresses, Cloudflare account or resource
+        ids, task or wiki content, or raw logs and request bodies. Report a vulnerability privately as described in
+        `SECURITY.md`, not here.
+  - type: input
+    id: version
+    attributes:
+      label: ProjectFlare version
+      description: "Settings → System shows it (for example `v0.0.5`). Write `unknown` if you cannot tell."
+      placeholder: v0.0.5 or unknown
+    validations:
+      required: true
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database
+      options:
+        - Cloudflare D1
+        - PostgreSQL
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: How it was deployed
+      options:
+        - Deploy to Cloudflare button
+        - "Command line (`pnpm deploy:cloudflare`)"
+        - Managed by a provider
+        - "Local development (`pnpm dev`)"
+        - Other or not sure
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: What to do, step by step, to see the problem. Use made-up names and texts.
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result
+      description: What happened instead. An error answer's `requestId` helps; leave out anything private.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics (optional)
+      description: >-
+        An admin of the installation can copy them at Settings → System → Diagnostics → Show diagnostics → Copy
+        diagnostics. They hold versions, states and counts only. Read them before you paste. Leave this empty if you
+        are not an admin.
+      render: json
+    validations:
+      required: false
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Browser, screenshots without private data, what you already tried.
+    validations:
+      required: false

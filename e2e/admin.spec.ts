@@ -23,6 +23,17 @@ test("shows the running version in the organization's System tab", async ({ page
   await expect(page.getByRole("main")).toContainText("dev");
 });
 
+test("shows an admin the diagnostics before they are copied, with states and counts only", async ({ page }) => {
+  await page.goto("/settings?tab=system");
+  await page.getByRole("button", { name: "Show diagnostics" }).click();
+  const preview = page.getByRole("region", { name: "What will be copied" });
+  await expect(preview).toContainText('"telemetry": "none"');
+  await expect(preview).toContainText('"ready": true');
+  await expect(preview).not.toContainText("@");
+  await expect(preview).not.toContainText("http");
+  await expect(page.getByRole("button", { name: "Copy diagnostics" })).toBeVisible();
+});
+
 test("a read-only instance refuses changes with a message and still shows everything", async ({
   page,
   request,

@@ -111,7 +111,12 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
  * fails as `network_error`, status 0: fetch's own text for it differs by browser ("Failed to fetch", "Load failed")
  * and says nothing to the reader. A cancelled request keeps its own error.
  */
-async function requestWithHeaders<T>(path: string, init?: RequestInit): Promise<{ body: T; headers: Headers }> {
+async function requestWithHeaders<T>(
+  path: string,
+  init?: RequestInit,
+  /** "asSent" keeps the answer's own keys, for an answer that is shown or copied as the API gives it. */
+  keys: "snake" | "asSent" = "snake",
+): Promise<{ body: T; headers: Headers }> {
   const response = await fetch(path, init).catch((error: unknown) => {
     throw error instanceof TypeError ? new ApiError("network_error", 0, path) : error;
   });
@@ -121,7 +126,8 @@ async function requestWithHeaders<T>(path: string, init?: RequestInit): Promise<
     throw new ApiError(error ?? "request_failed", response.status, path, details);
   }
   if (response.status === 204) return { body: undefined as T, headers: response.headers };
-  return { body: snakeCaseKeys(await response.json()) as T, headers: response.headers };
+  const body = await response.json();
+  return { body: (keys === "asSent" ? body : snakeCaseKeys(body)) as T, headers: response.headers };
 }
 
 function deleteJson<T>(path: string): Promise<T> {
@@ -633,6 +639,9 @@ export const api = {
   removeSampleProject: (workspaceId: string) =>
     deleteJson<OnboardingState>(`/api/workspaces/${workspaceId}/sample-project`),
   systemUpdate: () => requestJson<SystemUpdateOverview>("/api/system/update"),
+  /** The installation's diagnostics, for its admins: states, versions and counts, with the API's own keys. */
+  systemDiagnostics: async () =>
+    (await requestWithHeaders<unknown>("/api/system/diagnostics", undefined, "asSent")).body,
   checkSystemUpdate: () => postJson<SystemUpdateOverview>("/api/system/update/check", {}),
   requestSystemUpdate: (tag: string) => postJson<SystemUpdateOverview>("/api/system/update", { tag }),
   /** A plugin's own route: its body is the plugin's, not typed here. */
