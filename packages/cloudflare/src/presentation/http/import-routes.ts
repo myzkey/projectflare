@@ -11,7 +11,10 @@ function importPorts(env: Env): TaskImportPorts {
   return { ...taskFlowPorts(env), ...createTaskImportPorts(env) };
 }
 
-const body = (context: RouteContext) => readJsonObject(context.request);
+/** The project and who imports come from the route, never from the body. */
+async function importRequest({ request, params, access }: RouteContext) {
+  return { body: await readJsonObject(request), projectId: params.projectId, actorUserId: access.user.id };
+}
 
 /**
  * Importing tasks from a CSV file (docs/csv-import.md). The page parses the file and sends its rows, 100 at a
@@ -22,18 +25,31 @@ const body = (context: RouteContext) => readJsonObject(context.request);
  *   POST /api/projects/:projectId/tasks/import/finish   { importId, fileName, skipped, failed, newCategories, newMilestones }
  */
 export const importRoutes = {
-  "POST /api/projects/:projectId/tasks/import": async (context) =>
-    json(
+  "POST /api/projects/:projectId/tasks/import": async (context) => {
+    const { body, projectId, actorUserId } = await importRequest(context);
+    return json(
       await importTasksUseCase(
-        { ...(await body(context)), projectId: context.params.projectId, actorUserId: context.access.user.id } as never,
+        { projectId, actorUserId, importId: body.importId, dryRun: body.dryRun, rows: body.rows },
         importPorts(context.env),
       ),
-    ),
-  "POST /api/projects/:projectId/tasks/import/finish": async (context) =>
-    json(
+    );
+  },
+  "POST /api/projects/:projectId/tasks/import/finish": async (context) => {
+    const { body, projectId, actorUserId } = await importRequest(context);
+    return json(
       await finishTaskImportUseCase(
-        { ...(await body(context)), projectId: context.params.projectId, actorUserId: context.access.user.id } as never,
+        {
+          projectId,
+          actorUserId,
+          importId: body.importId,
+          fileName: body.fileName,
+          skipped: body.skipped,
+          failed: body.failed,
+          newCategories: body.newCategories,
+          newMilestones: body.newMilestones,
+        },
         importPorts(context.env),
       ),
-    ),
+    );
+  },
 } satisfies RouteHandlers;

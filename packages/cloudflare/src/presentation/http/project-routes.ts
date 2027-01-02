@@ -53,6 +53,7 @@ import {
   createTaskUseCasePorts,
   createUserUseCasePorts,
 } from "../../infrastructure/adapters";
+import { systemClock } from "../../infrastructure/clock";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { AccessUser } from "../../infrastructure/cloudflare/identity/access-user";
 import { createSchemaStatus } from "../../infrastructure/database/schema-status";
@@ -305,21 +306,21 @@ async function listMilestones(env: Env, projectId: string) {
   return presentMilestones(await listMilestonesUseCase(projectId, createMilestoneUseCasePorts(env)));
 }
 
-type MilestoneBody = { name?: string | null; dueOn?: string | null };
-const dueOf = (body: MilestoneBody) => field(body, "dueOn");
+type MilestoneBody = { name?: unknown; dueOn?: unknown };
 
-async function createMilestone(env: Env, projectId: string, input: unknown) {
-  const body = (input ?? {}) as MilestoneBody;
+async function createMilestone(env: Env, projectId: string, body: MilestoneBody) {
   return presentMilestone(
-    await createMilestoneUseCase({ projectId, name: body.name, dueOn: dueOf(body) }, createMilestoneUseCasePorts(env)),
+    await createMilestoneUseCase(
+      { projectId, name: body.name, dueOn: field(body, "dueOn") },
+      createMilestoneUseCasePorts(env),
+    ),
   );
 }
 
-async function updateMilestone(env: Env, projectId: string, milestoneId: string, input: unknown) {
-  const body = (input ?? {}) as MilestoneBody;
+async function updateMilestone(env: Env, projectId: string, milestoneId: string, body: MilestoneBody) {
   return presentMilestone(
     await updateMilestoneUseCase(
-      { projectId, milestoneId, name: "name" in body ? body.name : undefined, dueOn: dueOf(body) },
+      { projectId, milestoneId, name: body.name, dueOn: field(body, "dueOn") },
       createMilestoneUseCasePorts(env),
     ),
   );
@@ -334,10 +335,9 @@ async function listTaskCategories(env: Env, projectId: string) {
   return presentTaskCategories(await listTaskCategoriesUseCase(projectId, createTaskCategoryUseCasePorts(env)));
 }
 
-type CategoryBody = { name?: string | null; color?: string | null };
+type CategoryBody = { name?: unknown; color?: unknown };
 
-async function createTaskCategory(env: Env, projectId: string, input: unknown) {
-  const body = (input ?? {}) as CategoryBody;
+async function createTaskCategory(env: Env, projectId: string, body: CategoryBody) {
   return presentTaskCategory(
     await createTaskCategoryUseCase(
       { projectId, name: body.name, color: body.color },
@@ -346,16 +346,10 @@ async function createTaskCategory(env: Env, projectId: string, input: unknown) {
   );
 }
 
-async function updateTaskCategory(env: Env, projectId: string, categoryId: string, input: unknown) {
-  const body = (input ?? {}) as CategoryBody;
+async function updateTaskCategory(env: Env, projectId: string, categoryId: string, body: CategoryBody) {
   return presentTaskCategory(
     await updateTaskCategoryUseCase(
-      {
-        projectId,
-        categoryId,
-        name: "name" in body ? body.name : undefined,
-        color: "color" in body ? body.color : undefined,
-      },
+      { projectId, categoryId, name: body.name, color: body.color },
       createTaskCategoryUseCasePorts(env),
     ),
   );
@@ -370,35 +364,30 @@ async function listTaskTemplates(env: Env, projectId: string) {
   return presentTaskTemplates(await listTaskTemplatesUseCase(projectId, createTaskTemplateUseCasePorts(env)));
 }
 
-function templateInput(input: unknown): TaskTemplateInput {
-  const body = (input ?? {}) as Record<string, unknown>;
-  const pick = (...keys: string[]) => {
-    const key = keys.find((name) => Object.hasOwn(body, name));
-    return key ? body[key] : undefined;
-  };
+function templateInput(body: TaskTemplateInput): TaskTemplateInput {
   return {
-    name: pick("name"),
-    title: pick("title"),
-    description: pick("description"),
-    priority: pick("priority"),
-    categoryId: pick("categoryId", "category_id"),
-    tags: pick("tags"),
+    name: body.name,
+    title: body.title,
+    description: body.description,
+    priority: body.priority,
+    categoryId: field(body, "categoryId"),
+    tags: body.tags,
   };
 }
 
-async function createTaskTemplate(env: Env, user: { id: string } | null, projectId: string, input: unknown) {
+async function createTaskTemplate(env: Env, user: { id: string } | null, projectId: string, body: TaskTemplateInput) {
   return presentTaskTemplate(
     await createTaskTemplateUseCase(
-      { projectId, userId: user?.id ?? null, ...templateInput(input) },
+      { projectId, userId: user?.id ?? null, ...templateInput(body) },
       createTaskTemplateUseCasePorts(env),
     ),
   );
 }
 
-async function updateTaskTemplate(env: Env, projectId: string, templateId: string, input: unknown) {
+async function updateTaskTemplate(env: Env, projectId: string, templateId: string, body: TaskTemplateInput) {
   return presentTaskTemplate(
     await updateTaskTemplateUseCase(
-      { projectId, templateId, ...templateInput(input) },
+      { projectId, templateId, ...templateInput(body) },
       createTaskTemplateUseCasePorts(env),
     ),
   );
@@ -408,17 +397,13 @@ async function deleteTaskTemplate(env: Env, projectId: string, templateId: strin
   await deleteTaskTemplateUseCase({ projectId, templateId }, createTaskTemplateUseCasePorts(env));
 }
 
-async function reorderTaskTemplates(env: Env, projectId: string, input: unknown) {
+async function reorderTaskTemplates(env: Env, projectId: string, body: { ids?: unknown }) {
   return presentTaskTemplates(
-    await reorderTaskTemplatesUseCase(
-      { projectId, ids: ((input ?? {}) as { ids?: unknown }).ids },
-      createTaskTemplateUseCasePorts(env),
-    ),
+    await reorderTaskTemplatesUseCase({ projectId, ids: body.ids }, createTaskTemplateUseCasePorts(env)),
   );
 }
 
-function viewInput(input: unknown): SavedViewInput {
-  const body = (input ?? {}) as Record<string, unknown>;
+function viewInput(body: SavedViewInput): SavedViewInput {
   return { name: body.name, layout: body.layout, state: body.state, shared: body.shared };
 }
 
@@ -426,16 +411,16 @@ async function listSavedViews(env: Env, access: ViewAccess, projectId: string) {
   return presentSavedViews(await listSavedViewsUseCase({ projectId, actor: access }, createSavedViewUseCasePorts(env)));
 }
 
-async function createSavedView(env: Env, access: ViewAccess, projectId: string, input: unknown) {
+async function createSavedView(env: Env, access: ViewAccess, projectId: string, body: SavedViewInput) {
   return presentSavedView(
-    await createSavedViewUseCase({ projectId, actor: access, ...viewInput(input) }, createSavedViewUseCasePorts(env)),
+    await createSavedViewUseCase({ projectId, actor: access, ...viewInput(body) }, createSavedViewUseCasePorts(env)),
   );
 }
 
-async function updateSavedView(env: Env, access: ViewAccess, projectId: string, viewId: string, input: unknown) {
+async function updateSavedView(env: Env, access: ViewAccess, projectId: string, viewId: string, body: SavedViewInput) {
   return presentSavedView(
     await updateSavedViewUseCase(
-      { projectId, viewId, actor: access, ...viewInput(input) },
+      { projectId, viewId, actor: access, ...viewInput(body) },
       createSavedViewUseCasePorts(env),
     ),
   );
@@ -445,8 +430,12 @@ async function deleteSavedView(env: Env, access: ViewAccess, projectId: string, 
   await deleteSavedViewUseCase({ projectId, viewId, actor: access }, createSavedViewUseCasePorts(env));
 }
 
-async function reorderSavedViews(env: Env, access: ViewAccess, projectId: string, input: unknown) {
-  const body = (input ?? {}) as { shared?: unknown; ids?: unknown };
+async function reorderSavedViews(
+  env: Env,
+  access: ViewAccess,
+  projectId: string,
+  body: { shared?: unknown; ids?: unknown },
+) {
   return presentSavedViews(
     await reorderSavedViewsUseCase(
       { projectId, actor: access, shared: body.shared, ids: body.ids },
@@ -465,7 +454,7 @@ async function projectExportManifest(env: Env, projectId: string) {
       schemaMigration: await createSchemaStatus(env)
         .latest()
         .catch(() => null),
-      now: new Date().toISOString(),
+      now: systemClock.now(),
     },
     createD1ProjectExportRepository(env),
   );
