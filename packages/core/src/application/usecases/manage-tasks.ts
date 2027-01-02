@@ -5,6 +5,7 @@ import {
   maxPosition,
   type Name,
   parseDateRange,
+  parseHexColor,
   parsePosition,
   type Position,
   storedValue,
@@ -39,6 +40,7 @@ import {
 import {
   checkTaskStatusName,
   createTask,
+  defaultTaskStatusColor,
   defaultTaskStatuses,
   maxTaskStatusesPerProject,
   normalizePriority,
@@ -271,7 +273,7 @@ export async function createTaskStatusUseCase(
   input: {
     projectId: string;
     name?: unknown;
-    color?: string | null;
+    color?: unknown;
     isDone?: unknown;
     isArchived?: unknown;
     isReview?: unknown;
@@ -282,6 +284,7 @@ export async function createTaskStatusUseCase(
     input.name === undefined || input.name === null || (typeof input.name === "string" && !input.name.trim())
       ? ("New status" as Name)
       : parseTaskStatusName(input.name);
+  const color = sentStatusColor(input.color) ?? defaultTaskStatusColor;
   const isDone = parseTaskStatusFlag(input.isDone, "isDone", false);
   const isArchived = parseTaskStatusFlag(input.isArchived, "isArchived", false);
   const isReview = parseTaskStatusFlag(input.isReview, "isReview", false);
@@ -292,7 +295,7 @@ export async function createTaskStatusUseCase(
     id: ports.ids.create(),
     projectId: input.projectId,
     name,
-    color: normalizeColor(input.color),
+    color,
     position: Math.min(statuses.length ? Math.max(...statuses.map((item) => item.position)) + 1 : 1, maxPosition),
     isDone,
     isArchived,
@@ -312,7 +315,7 @@ export async function updateTaskStatusUseCase(
     projectId: string;
     statusId: string;
     name?: unknown;
-    color?: string | null;
+    color?: unknown;
     position?: unknown;
     isDone?: unknown;
     isArchived?: unknown;
@@ -329,6 +332,7 @@ export async function updateTaskStatusUseCase(
     input.position === undefined || input.position === null
       ? null
       : parsePosition(input.position, { field: "position" });
+  const sentColor = sentStatusColor(input.color);
   const statuses = await listTaskStatusesUseCase(input.projectId, ports);
   const existing = statuses.find((status) => status.id === input.statusId);
   if (!existing) throw new ApplicationError("task_status_not_found", 404);
@@ -337,7 +341,7 @@ export async function updateTaskStatusUseCase(
 
   await ports.tasks.updateStatus(input.projectId, input.statusId, {
     name,
-    color: normalizeColor(input.color ?? existing.color),
+    color: sentColor ?? existing.color,
     position: sentPosition ?? storedValue<Position>(Math.max(1, Math.round(existing.position))),
     isDone: parseTaskStatusFlag(input.isDone, "isDone", existing.isDone),
     isArchived: parseTaskStatusFlag(input.isArchived, "isArchived", existing.isArchived),
@@ -752,8 +756,10 @@ function startingStatuses(projectId: string, now: string): TaskStatusDefinition[
   }));
 }
 
-function normalizeColor(value: string | null | undefined) {
-  return /^#[0-9a-f]{6}$/i.test(value ?? "") ? String(value) : "#64748b";
+/** The colour a status request sends, or null when it sends none: an invalid one is refused, never replaced. */
+function sentStatusColor(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  return parseHexColor(value, { field: "color", code: "task_status_color_invalid" });
 }
 
 function clampProgress(value: number): number {

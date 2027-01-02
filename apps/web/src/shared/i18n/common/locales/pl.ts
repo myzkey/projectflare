@@ -42,6 +42,7 @@ export default {
     limit_reached: "Osiągnięto limit, więc nie można dodać więcej.",
     workspace_limit_reached: "Masz już maksymalną liczbę organizacji.",
     task_status_limit_reached: "Ten projekt ma już maksymalną liczbę statusów.",
+    task_status_color_invalid: "Kolor jest nieprawidłowy.",
     template_limit_reached: "Ten projekt ma już maksymalną liczbę szablonów.",
     saved_view_limit_reached: "Masz już maksymalną dozwoloną liczbę zapisanych widoków. Najpierw usuń jeden.",
     recurrence_limit_reached: "Ten projekt ma już maksymalną liczbę zadań cyklicznych. Najpierw usuń jedno.",

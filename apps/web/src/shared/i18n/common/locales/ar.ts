@@ -42,6 +42,7 @@ export default {
     limit_reached: "تم بلوغ الحد، لذا لا يمكن إضافة المزيد.",
     workspace_limit_reached: "أنت تملك بالفعل الحد الأقصى من المؤسسات.",
     task_status_limit_reached: "يحتوي هذا المشروع بالفعل على الحد الأقصى من الحالات.",
+    task_status_color_invalid: "اللون غير صالح.",
     template_limit_reached: "يحتوي هذا المشروع بالفعل على الحد الأقصى من القوالب.",
     saved_view_limit_reached: "بلغت طرق العرض المحفوظة الحد المسموح به. احذف واحدة أولًا.",
     recurrence_limit_reached: "يحتوي هذا المشروع بالفعل على الحد الأقصى من المهام المتكررة. احذف واحدة أولًا.",

@@ -2,7 +2,7 @@ import { ApplicationError } from "../../domain/errors";
 import { nameKey } from "../../domain/names";
 import { defaultCategoryColor, parseCategoryName, type TaskCategory } from "../../domain/task-category";
 import type { TaskCategoryUseCasePorts } from "../../ports/task-categories";
-import { type Name, storedValue } from "../../domain/values";
+import { type Name, parseHexColor, storedValue } from "../../domain/values";
 
 export { defaultCategoryColor };
 
@@ -73,8 +73,5 @@ function checkName(value: unknown, categories: TaskCategory[], selfId: string | 
 }
 
 function checkColor(value: unknown) {
-  if (typeof value !== "string" || !/^#[0-9a-fA-F]{6}$/.test(value)) {
-    throw new ApplicationError("category_color_invalid", 400);
-  }
-  return value.toLowerCase();
+  return parseHexColor(value, { field: "color", code: "category_color_invalid" });
 }

@@ -42,6 +42,7 @@ export default {
     limit_reached: "한도에 도달해 더 이상 추가할 수 없습니다.",
     workspace_limit_reached: "소유할 수 있는 조직 수의 한도에 도달했습니다.",
     task_status_limit_reached: "이 프로젝트의 상태 수가 한도에 도달했습니다.",
+    task_status_color_invalid: "색상 형식이 올바르지 않습니다.",
     template_limit_reached: "이 프로젝트의 템플릿 수가 한도에 도달했습니다.",
     saved_view_limit_reached: "저장할 수 있는 보기 수가 한도에 도달했습니다. 먼저 하나를 삭제하세요.",
     recurrence_limit_reached: "이 프로젝트의 반복 작업 수가 한도에 도달했습니다. 먼저 하나를 삭제하세요.",

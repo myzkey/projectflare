@@ -42,6 +42,7 @@ export default {
     limit_reached: "Muga gainditu da, beraz ezin da gehiago gehitu.",
     workspace_limit_reached: "Izan dezakezun erakunde kopuru handiena duzu jada.",
     task_status_limit_reached: "Proiektu honek izan dezakeen egoera kopuru handiena du jada.",
+    task_status_color_invalid: "Kolorea ez da baliozkoa.",
     template_limit_reached: "Proiektu honek izan dezakeen txantiloi kopuru handiena du jada.",
     saved_view_limit_reached: "Gordetako ikuspegien muga iritsi da. Ezabatu bat lehenik.",
     recurrence_limit_reached:

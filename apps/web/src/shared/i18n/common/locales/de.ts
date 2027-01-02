@@ -43,6 +43,7 @@ export default {
     limit_reached: "Das Limit ist erreicht, es kann nichts mehr hinzugefügt werden.",
     workspace_limit_reached: "Sie besitzen bereits die maximale Anzahl an Organisationen.",
     task_status_limit_reached: "Dieses Projekt hat bereits die maximale Anzahl an Status.",
+    task_status_color_invalid: "Die Farbe ist ungültig.",
     template_limit_reached: "Dieses Projekt hat bereits die maximale Anzahl an Vorlagen.",
     saved_view_limit_reached: "Es gibt bereits so viele gespeicherte Ansichten wie erlaubt. Löschen Sie zuerst eine.",
     recurrence_limit_reached:

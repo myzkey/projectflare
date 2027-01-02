@@ -42,6 +42,7 @@ export default {
     limit_reached: "Batas sudah tercapai, jadi tidak bisa menambah lagi.",
     workspace_limit_reached: "Anda sudah memiliki jumlah organisasi maksimum.",
     task_status_limit_reached: "Proyek ini sudah memiliki jumlah status maksimum.",
+    task_status_color_invalid: "Warna tidak valid.",
     template_limit_reached: "Proyek ini sudah memiliki jumlah templat maksimum.",
     saved_view_limit_reached: "Jumlah tampilan tersimpan sudah mencapai batas. Hapus salah satu terlebih dahulu.",
     recurrence_limit_reached:

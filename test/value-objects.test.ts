@@ -10,6 +10,7 @@ import {
   parseDateRange,
   parseEmail,
   parseEnum,
+  parseHexColor,
   parseHttpUrl,
   parseId,
   parseInteger,
@@ -251,6 +252,19 @@ describe("numbers, booleans, enums and ids", () => {
         field: "isDone",
       });
     }
+  });
+
+  it("takes a colour as #rrggbb only, in lower case", () => {
+    expect(parseHexColor("#16A34A", { field: "color" })).toBe("#16a34a");
+    for (const value of ["red", "#fff", "16a34a", "#16a34a ", "#16a34g", "", 5, null, {}]) {
+      expect(
+        failure(() => parseHexColor(value, { field: "color" })),
+        String(value),
+      ).toMatchObject({ code: "invalid_field", field: "color", status: 400 });
+    }
+    expect(failure(() => parseHexColor("red", { field: "color", code: "category_color_invalid" }))).toMatchObject({
+      code: "category_color_invalid",
+    });
   });
 
   it("takes one of the allowed values exactly", () => {

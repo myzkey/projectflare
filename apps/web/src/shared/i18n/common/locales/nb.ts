@@ -42,6 +42,7 @@ export default {
     limit_reached: "Grensen er nådd, så du kan ikke legge til flere.",
     workspace_limit_reached: "Du eier allerede så mange organisasjoner som du kan.",
     task_status_limit_reached: "Dette prosjektet har allerede så mange statuser som det kan ha.",
+    task_status_color_invalid: "Fargen er ikke gyldig.",
     template_limit_reached: "Dette prosjektet har allerede så mange maler som det kan ha.",
     saved_view_limit_reached: "Det finnes allerede så mange lagrede visninger som tillatt. Slett én først.",
     recurrence_limit_reached:

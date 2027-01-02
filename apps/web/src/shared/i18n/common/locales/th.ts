@@ -42,6 +42,7 @@ export default {
     limit_reached: "ถึงขีดจำกัดแล้ว จึงเพิ่มอีกไม่ได้",
     workspace_limit_reached: "คุณเป็นเจ้าขององค์กรครบจำนวนสูงสุดแล้ว",
     task_status_limit_reached: "โปรเจกต์นี้มีสถานะครบจำนวนสูงสุดแล้ว",
+    task_status_color_invalid: "สีไม่ถูกต้อง",
     template_limit_reached: "โปรเจกต์นี้มีเทมเพลตครบจำนวนสูงสุดแล้ว",
     saved_view_limit_reached: "มุมมองที่บันทึกไว้ครบจำนวนสูงสุดแล้ว ลบออกหนึ่งรายการก่อน",
     recurrence_limit_reached: "โปรเจกต์นี้มีงานที่เกิดซ้ำครบจำนวนสูงสุดแล้ว ลบออกหนึ่งรายการก่อน",
