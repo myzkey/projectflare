@@ -84,6 +84,21 @@ describe.each(testDialects)("requests on %s", (dialect) => {
   });
 
   it("limits each caller by the binding, and nobody without it", async () => {
+    const address = { "cf-connecting-ip": "203.0.113.7", "content-type": "application/json" };
+    const limitedWays: [string, string][] = [
+      ["GET", "/api/me"],
+      ["POST", "/api/webhooks/generic/whk"],
+      ["POST", "/api/github/webhook"],
+      ["POST", "/mcp"],
+    ];
+    // Without the binding nobody is limited, however often they ask.
+    expect(env.RATE_LIMITER).toBeUndefined();
+    for (const [method, path] of [...limitedWays, ...limitedWays, ...limitedWays]) {
+      const unlimited = await send(method, path, address, method === "POST" ? "{}" : undefined);
+      expect(unlimited.status, `${method} ${path}`).not.toBe(429);
+    }
+    expect((await send("GET", "/api/me")).status).toBe(200);
+
     const keys: string[] = [];
     env = {
       ...env,
@@ -92,7 +107,6 @@ describe.each(testDialects)("requests on %s", (dialect) => {
     const response = await send("GET", "/api/me");
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("60");
-    const address = { "cf-connecting-ip": "203.0.113.7", "content-type": "application/json" };
     expect((await send("POST", "/api/webhooks/generic/whk", address, "{}")).status).toBe(429);
     expect((await send("POST", "/api/github/webhook", address, "{}")).status).toBe(429);
     expect((await send("POST", "/mcp", address, "{}")).status).toBe(429);

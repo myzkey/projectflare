@@ -22,19 +22,34 @@ describe("recurrence rules", () => {
       weekdays: [1, 4],
     });
     expect(rule('{"version":1,"freq":"monthly","interval":2,"week":-1,"weekday":5}')).toMatchObject({ week: -1 });
-    for (const bad of [
-      null,
-      "{",
-      { freq: "yearly" },
-      { freq: "daily", interval: 0 },
-      { freq: "monthly", interval: 13, day: 1 },
-      { freq: "weekly", weekdays: [] },
-      { freq: "weekly", weekdays: [8] },
-      { freq: "monthly", day: 32 },
-      { freq: "monthly", week: 5, weekday: 1 },
-      { freq: "daily", version: 2 },
-    ]) {
-      expect(() => rule(bad), JSON.stringify(bad)).toThrow(/recurrence_/);
+    for (const [bad, code] of [
+      [null, "recurrence_rule_invalid"],
+      ["{", "recurrence_rule_invalid"],
+      [5, "recurrence_rule_invalid"],
+      [{ freq: "yearly" }, "recurrence_rule_invalid"],
+      [{ freq: "daily", version: 2 }, "recurrence_rule_invalid"],
+      [{ freq: "daily", interval: 0 }, "recurrence_interval_invalid"],
+      [{ freq: "daily", interval: 1.5 }, "recurrence_interval_invalid"],
+      [{ freq: "monthly", interval: 13, day: 1 }, "recurrence_interval_invalid"],
+      [{ freq: "weekly" }, "recurrence_weekdays_invalid"],
+      [{ freq: "weekly", weekdays: [] }, "recurrence_weekdays_invalid"],
+      [{ freq: "weekly", weekdays: [8] }, "recurrence_weekdays_invalid"],
+      [{ freq: "weekly", weekdays: [1, 0] }, "recurrence_weekdays_invalid"],
+      [{ freq: "monthly", day: 32 }, "recurrence_day_invalid"],
+      [{ freq: "monthly", day: 0 }, "recurrence_day_invalid"],
+      [{ freq: "monthly" }, "recurrence_week_invalid"],
+      [{ freq: "monthly", week: 5, weekday: 1 }, "recurrence_week_invalid"],
+      [{ freq: "monthly", week: 0, weekday: 1 }, "recurrence_week_invalid"],
+      [{ freq: "monthly", week: 1 }, "recurrence_weekdays_invalid"],
+      [{ freq: "monthly", week: -1, weekday: 8 }, "recurrence_weekdays_invalid"],
+    ] as const) {
+      let refusal: unknown;
+      try {
+        rule(bad);
+      } catch (error) {
+        refusal = error;
+      }
+      expect(refusal, JSON.stringify(bad)).toMatchObject({ code, status: 400 });
     }
   });
 

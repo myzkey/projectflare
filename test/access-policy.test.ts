@@ -5,7 +5,7 @@ import {
   createRequestAccess,
 } from "../packages/core/src/application/usecases/access-policy";
 import type { ProjectRole, WorkspaceRole } from "../packages/core/src/domain/access";
-import { type AccessOperation, accessOperations } from "../packages/core/src/domain/access-policy";
+import type { AccessOperation } from "../packages/core/src/domain/access-policy";
 import type { TokenRestriction } from "../packages/core/src/domain/api-token";
 import { ApplicationError } from "../packages/core/src/domain/errors";
 
@@ -226,10 +226,6 @@ describe("access policy", () => {
     ],
   ])("tokens: %s", async (_name, who, operation, target, expected) => {
     expect(await outcome(who, operation, target)).toBe(expected);
-  });
-
-  it("states what every operation requires", () => {
-    for (const operation of accessOperations) expect(policy.requirementOf(operation)).toHaveProperty("on");
   });
 
   it("keeps the projects one can open, within the token's reach", async () => {

@@ -220,7 +220,6 @@ export type AccessPolicyConfig = {
 /** Who may do what (`accessRequirements`), applied to one request's access. */
 export function accessPolicy(config: AccessPolicyConfig) {
   return {
-    requirementOf: (operation: AccessOperation): AccessRequirement => accessRequirements[operation],
     /** Throws (404, 403) unless the actor may do the operation on `target`, the id the operation names first. */
     authorize: (access: RequestAccess, operation: AccessOperation, target = "") =>
       requireAccess(access, accessRequirements[operation], target, config),
