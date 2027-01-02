@@ -221,7 +221,7 @@ Attachment use cases validate image and lightweight video uploads and keep owner
 
 Generic webhooks (`presentation/http/webhook-intake.ts` -> `handle-generic-webhook.ts` -> `ports/generic-webhook.ts`): the use case owns the flow:
 
-- resolve the endpoint (the legacy project URL only when `GENERIC_WEBHOOK_PROJECT_URLS=true`)
+- resolve the endpoint the URL names
 - verify the token before the body is parsed
 - apply mapping
 - create task

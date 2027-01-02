@@ -15,7 +15,7 @@ import type { GenericWebhookPorts } from "../../ports/generic-webhook";
 import { keepWebhookEvent } from "./webhook-events";
 
 export type HandleGenericWebhookInput = {
-  endpointOrProjectId: string;
+  endpointId: string;
   token: string | null;
   /**
    * The JSON body, or how to read it. A function is called only once the token is checked, so the body of a sender
@@ -27,11 +27,6 @@ export type HandleGenericWebhookInput = {
    * not a second task.
    */
   idempotencyKey?: string | null;
-  /**
-   * Whether the legacy URL that names a project instead of an endpoint is still taken (GENERIC_WEBHOOK_PROJECT_URLS).
-   * Off unless set: the app only hands out endpoint URLs.
-   */
-  allowProjectUrls?: boolean;
 };
 
 /** Which task an earlier request made (a repeat's answer): its id, and its key and when it was made if it is found. */
@@ -144,25 +139,15 @@ async function processed(eventId: string, taskId: string, ports: GenericWebhookP
 }
 
 /**
- * The endpoint the request may post to. The URL names an endpoint, or (legacy URLs, only when allowed) a project: then
- * the token must be the secret of one of that project's enabled endpoints. A request is never accepted without a
- * valid token.
+ * The endpoint the request may post to: the one the URL names, with its token. An unknown endpoint answers as a
+ * wrong token does, so the URL reveals nothing. A request is never accepted without a valid token.
  */
 async function authenticatedEndpoint(input: HandleGenericWebhookInput, ports: GenericWebhookPorts) {
-  const endpoint = await ports.webhookEndpoints.findById(input.endpointOrProjectId);
-  if (endpoint) {
-    if (!endpoint.enabled) throw new ApplicationError("webhook_endpoint_disabled", 403);
-    if (!input.token || !(await ports.tokens.verify(input.token, endpoint.secretHash))) {
-      throw new ApplicationError("invalid_webhook_token", 401);
-    }
-    return endpoint;
+  const endpoint = await ports.webhookEndpoints.findById(input.endpointId);
+  if (!endpoint) throw new ApplicationError("invalid_webhook_token", 401);
+  if (!endpoint.enabled) throw new ApplicationError("webhook_endpoint_disabled", 403);
+  if (!input.token || !(await ports.tokens.verify(input.token, endpoint.secretHash))) {
+    throw new ApplicationError("invalid_webhook_token", 401);
   }
-
-  // Legacy project URL: the same answer whether or not the project exists, or the URL is off, so it reveals nothing.
-  if (!input.allowProjectUrls || !input.token) throw new ApplicationError("invalid_webhook_token", 401);
-  const candidates = await ports.webhookEndpoints.listByProjectId(input.endpointOrProjectId);
-  for (const candidate of candidates) {
-    if (candidate.enabled && (await ports.tokens.verify(input.token, candidate.secretHash))) return candidate;
-  }
-  throw new ApplicationError("invalid_webhook_token", 401);
+  return endpoint;
 }
