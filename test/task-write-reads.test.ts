@@ -294,7 +294,8 @@ describe.each(testDialects)("writes that check against the project's tasks, on %
     const read = (await postgresRowsRead(db)) - before;
     // Before: 3,038 (the ids as a JSON list, of unknown length: the project's tasks were hashed).
     console.info(`a task's relatives among 3,006 tasks on PostgreSQL: ${read} rows read`);
-    expect(read).toBeLessThan(60);
+    // The rest is the request's small reads (the session, the project and its statuses), the sample project's rows among them.
+    expect(read).toBeLessThan(100);
   });
 
   /** The owner, assigned five of 3,000 tasks. */
@@ -405,7 +406,8 @@ describe.each(testDialects)("writes that check against the project's tasks, on %
       expect(ids(await walk(env))).toEqual(["a", "b", "c", "d", "e"]);
       const read = (await postgresRowsRead(db)) - before;
       console.info(`walking a task's tree among 3,006 tasks on PostgreSQL: ${read} rows read`);
-      expect(read).toBeLessThan(60);
+      // The rest is the request's small reads (the session, the project and its statuses), the sample project's rows among them.
+      expect(read).toBeLessThan(100);
     },
   );
 

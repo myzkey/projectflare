@@ -150,13 +150,18 @@ describe("demo seed on PostgreSQL", () => {
     ];
     for (const table of tables) {
       const { rows } = await pg.query<{ count: number }>(`SELECT COUNT(*) AS count FROM ${table}`);
-      // The first D1 migration made sample rows of its own; the seed's rows are the same on both.
-      const sample = count(d1, `SELECT COUNT(*) AS count FROM ${table}`) - Number(rows[0]?.count);
-      expect({ table, sample: sample >= 0 && Number(rows[0]?.count) > 0 }).toEqual({ table, sample: true });
+      // Both start from the same sample rows (migrations-postgres/0047_sample_project.sql), so the counts agree.
+      expect({ table, count: Number(rows[0]?.count) }).toEqual({
+        table,
+        count: count(d1, `SELECT COUNT(*) AS count FROM ${table}`),
+      });
+      expect(Number(rows[0]?.count)).toBeGreaterThan(0);
     }
-    // Every seed task and project. (D1's first migration made four tasks before them, so the numbers differ.)
-    const tasks = `SELECT id, project_id, status, progress, completed_at FROM tasks
-      WHERE id NOT IN ('tsk_schema', 'tsk_ui', 'tsk_webhooks', 'tsk_mcp') ORDER BY id`;
+    // Every task, the sample project's four included, with the same numbers. (The sample's finished task was
+    // completed when its migration ran.)
+    const tasks = `SELECT id, project_id, number, status, progress,
+        CASE WHEN id = 'tsk_schema' THEN 'at the migration' ELSE completed_at END AS completed_at
+      FROM tasks ORDER BY id`;
     const rows = (sql: string) =>
       d1
         .prepare(sql)

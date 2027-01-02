@@ -474,21 +474,6 @@ export function buildSeedSql(today = new Date(), dialect: SeedDialect = "sqlite"
   if (!postgres) lines.push("PRAGMA foreign_keys = ON;");
 
   lines.push(insert("workspaces", { id: "ws_demo", name: "ProjectFlare Demo" }));
-  // What D1's first migration made and the demo shows, where PostgreSQL's makes only an organization named
-  // "ProjectFlare": the demo's name, while still unchanged, and the sample plugin.
-  if (postgres) {
-    lines.push(
-      "UPDATE workspaces SET name = 'ProjectFlare Demo' WHERE id = 'ws_demo' AND name = 'ProjectFlare';",
-      insert("installed_plugins", {
-        workspace_id: "ws_demo",
-        plugin_id: "projectflare-demo-plugin",
-        version: "0.1.0",
-        enabled: 1,
-        capabilities_json: '["routes:register","hooks.lifecycle:register","storage:kv"]',
-        settings_json: '{"mode":"demo"}',
-      }),
-    );
-  }
   for (const person of seedPeople) {
     lines.push(insert("users", { id: userId(person.email), email: person.email, name: person.name }));
     lines.push(
@@ -517,13 +502,14 @@ export function buildSeedSql(today = new Date(), dialect: SeedDialect = "sqlite"
       // The first migration's project got a slug from its id; give it the seed's while still unchanged.
       `UPDATE projects SET slug = ${sql(project.slug)} WHERE id = ${sql(project.id)} AND slug = ${sql(project.id.replace("_", "-"))};`,
     );
-    // A project seeded before migration 0010 got a key from its slug there (PRJL, CLOU); give it the seed's.
-    // (D1 only: no PostgreSQL migration made a project.)
-    if (!postgres) {
-      lines.push(
-        `UPDATE OR IGNORE projects SET key = ${sql(project.key)} WHERE id = ${sql(project.id)} AND key IN ('PRJL', upper(substr(replace(slug, '-', ''), 1, 4)));`,
-      );
-    }
+    // The first migration's project got its key from its slug (PRJL; D1's 0010 and PostgreSQL's 0047), as one seeded
+    // before D1's 0010 did (CLOU); give it the seed's, unless another project has that key.
+    const oldKey = `id = ${sql(project.id)} AND key IN ('PRJL', upper(substr(replace(slug, '-', ''), 1, 4)))`;
+    lines.push(
+      postgres
+        ? `UPDATE projects SET key = ${sql(project.key)} WHERE ${oldKey} AND NOT EXISTS (SELECT 1 FROM projects other WHERE other.workspace_id = projects.workspace_id AND other.key = ${sql(project.key)});`
+        : `UPDATE OR IGNORE projects SET key = ${sql(project.key)} WHERE ${oldKey};`,
+    );
     for (const status of statuses) {
       const { isDone, isArchived, isReview, ...shown } = status;
       lines.push(

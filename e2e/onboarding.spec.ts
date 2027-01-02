@@ -1,5 +1,4 @@
 import { demoWorkspaceId } from "./support/api";
-import { e2ePostgres } from "../scripts/e2e/postgres.ts";
 import { expect, test } from "./support/fixtures";
 
 /**
@@ -7,11 +6,6 @@ import { expect, test } from "./support/fixtures";
  * server of its own, where the global setup has not completed the onboarding). It can be done once, so this is the
  * only test there, and it leaves that instance renamed and without its sample project.
  */
-test.skip(
-  e2ePostgres,
-  "A new PostgreSQL installation has no sample project (only D1's first migration makes one), so the walk-through has no step that removes it.",
-);
-
 test("the first owner names the organization, removes the sample, makes a project and invites someone", async ({
   page,
   api,

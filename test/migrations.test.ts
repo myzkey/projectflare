@@ -269,4 +269,128 @@ describe("migrations", () => {
     await pg.exec(readFileSync(new URL(postgresFiles[index] ?? "", dir), "utf8"));
     expect((await pg.query(reviewFlags)).rows).toEqual(afterReviewFlags);
   });
+
+  // A fresh installation starts with the same rows on both databases (the sample project the first owner's
+  // walk-through offers to keep or remove, docs/onboarding.md): migrations-postgres/0047_sample_project.sql.
+  const postgresDir = new URL("../migrations-postgres/", import.meta.url);
+  const postgresMigrations = readdirSync(postgresDir)
+    .filter((name) => name.endsWith(".sql"))
+    .sort();
+  const sampleMigration = postgresMigrations.indexOf("0047_sample_project.sql");
+  const applyPostgres = async (pg: PGlite, names: string[]) => {
+    for (const file of names) await pg.exec(readFileSync(new URL(file, postgresDir), "utf8"));
+  };
+  /** Rows to compare across databases: columns in name order, a time reduced to whether it is set, rows sorted. */
+  const comparable = (rows: object[]) =>
+    rows
+      .map((row) =>
+        Object.fromEntries(
+          Object.entries(row)
+            .sort(([a], [b]) => (a < b ? -1 : 1))
+            .map(([column, value]) => [column, column.endsWith("_at") && value !== null ? "set" : value]),
+        ),
+      )
+      .sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+
+  it("starts a fresh PostgreSQL installation with the rows a fresh D1 one has", { timeout: 30_000 }, async () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON;");
+    for (const file of files) {
+      db.exec("BEGIN;");
+      run(db, file);
+      db.exec("COMMIT;");
+    }
+    const pg = new PGlite();
+    closeWhenDone(pg);
+    await applyPostgres(pg, postgresMigrations);
+    // A second run (a migration is recorded only when it commits) changes nothing.
+    await applyPostgres(pg, postgresMigrations.slice(sampleMigration, sampleMigration + 1));
+
+    const tables = (
+      db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as {
+        name: string;
+      }[]
+    ).map((row) => row.name);
+    const withRows: string[] = [];
+    for (const table of tables) {
+      const d1Rows = db.prepare(`SELECT * FROM "${table}"`).all();
+      if (d1Rows.length) withRows.push(table);
+      expect({ table, rows: comparable((await pg.query<object>(`SELECT * FROM "${table}"`)).rows) }).toEqual({
+        table,
+        rows: comparable(d1Rows),
+      });
+    }
+    // What the comparison covered: the sample project and all that comes with it.
+    expect(withRows.sort()).toEqual([
+      "github_integrations",
+      "github_repositories",
+      "installed_plugins",
+      "notifications",
+      "projects",
+      "task_categories",
+      "task_milestones",
+      "task_statuses",
+      "tasks",
+      "users",
+      "wiki_pages",
+      "wiki_revisions",
+      "workspaces",
+    ]);
+    expect((await pg.query("SELECT id, name FROM workspaces")).rows).toEqual([
+      { id: "ws_demo", name: "ProjectFlare Demo" },
+    ]);
+    expect(
+      (await pg.query('SELECT "key", number FROM tasks JOIN projects ON projects.id = project_id ORDER BY number'))
+        .rows,
+    ).toEqual([1, 2, 3, 4].map((number) => ({ key: "PRJL", number })));
+  });
+
+  it("adds no sample project to a PostgreSQL installation already in use", { timeout: 30_000 }, async () => {
+    const pg = new PGlite();
+    closeWhenDone(pg);
+    await applyPostgres(pg, postgresMigrations.slice(0, sampleMigration));
+    // Its first owner has joined (and may have removed the sample project, or never had one).
+    await pg.exec(`
+      UPDATE workspaces SET name = 'Acme' WHERE id = 'ws_demo';
+      INSERT INTO users (id, email, name) VALUES ('usr_owner', 'owner@example.com', 'Owner');
+      INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ('ws_demo', 'usr_owner', 'owner');
+      INSERT INTO projects (id, workspace_id, name, slug, "key") VALUES ('prj_own', 'ws_demo', 'Own', 'own', 'OWN');
+    `);
+    const tables = (
+      await pg.query<{ name: string }>(
+        "SELECT table_name AS name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY 1",
+      )
+    ).rows.map((row) => row.name);
+    const everything = async () => {
+      const rows: Record<string, unknown[]> = {};
+      for (const table of tables) rows[table] = (await pg.query(`SELECT * FROM "${table}" ORDER BY 1`)).rows;
+      return rows;
+    };
+    const before = await everything();
+    expect(before.projects).toHaveLength(1);
+
+    await applyPostgres(pg, postgresMigrations.slice(sampleMigration));
+
+    expect(await everything()).toEqual(before);
+  });
+
+  it("leaves a PostgreSQL installation that still has its sample project as it is", { timeout: 30_000 }, async () => {
+    const pg = new PGlite();
+    closeWhenDone(pg);
+    await applyPostgres(pg, postgresMigrations.slice(0, sampleMigration));
+    // Nobody has joined, and a project with the sample's id is there (a database restored from D1, say).
+    await pg.exec(
+      `INSERT INTO projects (id, workspace_id, name, slug, "key") VALUES ('prj_launch', 'ws_demo', 'Mine', 'mine', 'MINE')`,
+    );
+
+    await applyPostgres(pg, postgresMigrations.slice(sampleMigration));
+
+    expect((await pg.query('SELECT name, slug, "key", last_task_number FROM projects')).rows).toEqual([
+      { name: "Mine", slug: "mine", key: "MINE", last_task_number: 0 },
+    ]);
+    expect((await pg.query("SELECT name FROM workspaces")).rows).toEqual([{ name: "ProjectFlare" }]);
+    for (const table of ["tasks", "users", "installed_plugins", "task_statuses", "wiki_pages", "notifications"]) {
+      expect({ table, rows: (await pg.query(`SELECT * FROM ${table}`)).rows }).toEqual({ table, rows: [] });
+    }
+  });
 });
