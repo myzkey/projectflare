@@ -135,7 +135,7 @@ D1、R2、Queues、Access、secrets、migration、deploy command は [デプロ�
 }
 ```
 
-読み取る項目は `title`、`description`、`priority`（`low`、`medium`、`high`、`urgent`）、`dueDate`（または `due_on`）、`source`、`externalUrl`（または `external_url`）です。payload 全体は Webhook イベントとして保存されます。
+読み取る項目は `title`、`description`、`priority`（`low`、`medium`、`high`、`urgent`）、`dueDate`、`source`、`externalUrl` です。payload 全体は Webhook イベントとして保存されます。
 
 ## 作らないもの
 

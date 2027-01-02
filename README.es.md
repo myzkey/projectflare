@@ -135,7 +135,7 @@ Ejemplo:
 }
 ```
 
-ProjectFlare lee `title`, `description`, `priority` (`low`, `medium`, `high`, `urgent`), `dueDate` (o `due_on`), `source` y `externalUrl` (o `external_url`). El payload completo se guarda con el evento del webhook.
+ProjectFlare lee `title`, `description`, `priority` (`low`, `medium`, `high`, `urgent`), `dueDate`, `source` y `externalUrl`. El payload completo se guarda con el evento del webhook.
 
 ## Fuera de alcance
 

@@ -198,7 +198,7 @@ describe("handleGenericWebhookUseCase", () => {
         token: "secret-token",
         payload: {
           priority: "not-a-priority",
-          external_url: "https://example.com/ticket/1",
+          externalUrl: "https://example.com/ticket/1",
         },
       },
       ports,

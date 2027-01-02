@@ -135,7 +135,7 @@ D1、R2、Queues、Access、secrets、迁移和部署命令请参见 [部署](./
 }
 ```
 
-ProjectFlare 会读取 `title`、`description`、`priority`（`low`、`medium`、`high`、`urgent`）、`dueDate`（或 `due_on`）、`source` 和 `externalUrl`（或 `external_url`）。完整的 payload 会随 Webhook 事件一起保存。
+ProjectFlare 会读取 `title`、`description`、`priority`（`low`、`medium`、`high`、`urgent`）、`dueDate`、`source` 和 `externalUrl`。完整的 payload 会随 Webhook 事件一起保存。
 
 ## 非目标
 

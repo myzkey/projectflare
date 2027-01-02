@@ -135,7 +135,7 @@ D1, R2, Queues, Access, secrets, 마이그레이션, 배포 명령은 [배포](.
 }
 ```
 
-ProjectFlare는 `title`, `description`, `priority`(`low`, `medium`, `high`, `urgent`), `dueDate`(또는 `due_on`), `source`, `externalUrl`(또는 `external_url`)을 읽습니다. payload 전체는 Webhook 이벤트와 함께 보관됩니다.
+ProjectFlare는 `title`, `description`, `priority`(`low`, `medium`, `high`, `urgent`), `dueDate`, `source`, `externalUrl`을 읽습니다. payload 전체는 Webhook 이벤트와 함께 보관됩니다.
 
 ## 비목표
 

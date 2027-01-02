@@ -87,9 +87,9 @@ export async function handleGenericWebhookUseCase(
     description: stringFrom(payload.description),
     // As sent (checked as any task's: a wrong one is 400 invalid_priority); else the endpoint's default.
     priority: stringFrom(payload.priority) || normalizePriority(mapping.defaultPriority),
-    dueOn: stringFrom(payload.dueDate) ?? stringFrom(payload.due_on),
+    dueOn: stringFrom(payload.dueDate),
     source,
-    externalUrl: stringFrom(payload.externalUrl) ?? stringFrom(payload.external_url),
+    externalUrl: stringFrom(payload.externalUrl),
   });
 
   return { accepted: true, task, duplicate: false };
