@@ -4,6 +4,7 @@
  *   beforeEach(() => stubAppApi());
  *   afterEach(resetApp);
  *   it("...", async () => { setOverrides({ "/api/projects/prj_1/tasks": [] }); render(<App />); ... });
+ * A request the server refuses: setOverrides({ "PATCH /api/tasks/tsk_1": () => reply({ error: "forbidden" }, 403) }).
  * Tests with an API of their own pass stubApi a function that answers what it knows (and undefined for the rest).
  */
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
@@ -208,7 +209,9 @@ export function setOverrides(next: Record<string, unknown>) {
 
 /** A task read on its own (GET /api/tasks/:taskId) and the tasks around it, from the project's list as mocked. */
 function ownTask(url: string) {
-  const list = (overrides["/api/projects/prj_1/tasks"] ?? responses["/api/projects/prj_1/tasks"]) as Parameters<
+  // An override that is a function answers the list's own reads only.
+  const listed = overrides["/api/projects/prj_1/tasks"];
+  const list = (Array.isArray(listed) ? listed : responses["/api/projects/prj_1/tasks"]) as Parameters<
     typeof relativesFrom
   >[0];
   const relatives = /^\/api\/tasks\/([^/]+)\/relatives$/.exec(url);
@@ -290,17 +293,24 @@ export function stubApi(answer: Answer = () => undefined) {
   );
 }
 
-/** The page tests' API: updates echo the patch back (as the API does with the saved task), then the overrides. */
+/**
+ * The page tests' API: the overrides first ("METHOD path", then the path alone for anything but an update); an update
+ * without one echoes the patch back (as the API does with the saved task). An override that is a function is given
+ * the request and may be slow (a promise); one that gives a Response (`reply(body, status)`) answers with it as it
+ * is, which is how a test refuses a request.
+ */
 export function stubAppApi() {
   localStorage.clear();
   localStorage.setItem("projectflare.locale", "en");
-  stubApi((url, init) => {
-    if (init?.method === "PATCH") {
-      const patch = JSON.parse(String(init.body ?? "{}"));
+  stubApi(async (url, init) => {
+    const method = init?.method ?? "GET";
+    const response = overrides[`${method} ${url}`] ?? (method === "PATCH" ? undefined : overrides[url]);
+    if (response === undefined && method === "PATCH") {
+      const patch = JSON.parse(String(init?.body ?? "{}"));
       return reply({ id: url.split("/").pop(), ...patch });
     }
-    const response = overrides[`${init?.method ?? "GET"} ${url}`] ?? overrides[url];
-    const body = typeof response === "function" ? response(init) : (response ?? responses[url] ?? ownTask(url));
+    const body = typeof response === "function" ? await response(init) : (response ?? responses[url] ?? ownTask(url));
+    if (body instanceof Response) return body;
     return body ? reply(body) : reply({ error: "not_found" }, 404);
   });
 }
