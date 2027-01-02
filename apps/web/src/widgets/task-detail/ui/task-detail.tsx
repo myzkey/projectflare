@@ -1,13 +1,10 @@
-import { taskTemplateLimits } from "@projectflare/core/domain/task-template";
 import {
-  ActionMenu,
   AddLineButton,
   Button,
   DetailSurface,
   DropZone,
   EmptyState,
   FileButton,
-  IconButton,
   IdButton,
   IdLabel,
   Inline,
@@ -23,36 +20,27 @@ import {
   Skeleton,
   SkeletonLines,
 } from "@projectflare/ui";
-import {
-  ArrowLeft,
-  ChevronDown,
-  ChevronRight,
-  ChevronUp,
-  Copy,
-  CopyPlus,
-  FileStack,
-  Link2,
-  Maximize2,
-  Paperclip,
-  Pencil,
-  Plus,
-} from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { ArrowLeft, ChevronRight, Link2, Maximize2, Paperclip, Plus } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { AttachmentGrid, attachmentNs, useAttachments, useUploadAttachments } from "@/entities/attachment";
 import { usePermissions } from "@/entities/project";
-import { flattenTasks, TaskMarkdown, taskNs, useLoadTasks, useTasks, useTaskWithDescription } from "@/entities/task";
+import { TaskMarkdown, taskNs, useLoadTasks, useTasks, useTaskWithDescription } from "@/entities/task";
 import { CommentForm, useDropIntoComment } from "@/features/add-comment";
-import { manageTaskTemplatesNs, TaskTemplateDialog } from "@/features/manage-task-templates";
 import type { Task } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { isPageShortcut, notify, useCopyText, usePersonalSetting } from "@/shared/lib";
-import { navigate, routePath } from "@/shared/routing";
+import { useCopyText, usePersonalSetting } from "@/shared/lib";
 import { taskDetailNs } from "../i18n";
+import { taskLink } from "../model/task-link";
+import { listOrder, stepAfterLoading, stepsOf } from "../model/task-steps";
+import { useStepBetweenTasks } from "../model/use-step-between-tasks";
 import { useTaskFamily } from "../model/use-task-family";
+import { useTaskKeys } from "../model/use-task-keys";
 import { TaskAiActivities } from "./task-ai-activities";
 import { TaskDependencies } from "./task-dependencies";
 import { TaskLinks } from "./task-links";
+import { TaskMenu } from "./task-menu";
 import { TaskProperties } from "./task-properties";
+import { TaskSteps } from "./task-steps";
 import { TaskTimeline } from "./task-timeline";
 import { canHaveSubtasks, TaskSubtasks } from "./task-subtasks";
 
@@ -384,129 +372,6 @@ export function TaskDetail(props: TaskDetailProps & { onBack(): void }) {
   );
 }
 
-/** The order of the task list as it opens: each task followed by its subtasks. */
-function listOrder(tasks: readonly Task[]) {
-  return flattenTasks([...tasks]).map((row) => row.task.id);
-}
-
-/** J or K before the list was read: reads it, then opens the next or previous task. */
-async function stepAfterLoading(
-  loadTasks: () => Promise<Task[]>,
-  id: string | undefined,
-  key: "j" | "k",
-  onOpenTask: (id: string) => void,
-) {
-  try {
-    stepsOf(listOrder(await loadTasks()), id, onOpenTask)[key]?.();
-  } catch (error) {
-    notify.error(error);
-  }
-}
-
-/** The previous and the next task in `order`, from the one shown. */
-function stepsOf(order: readonly string[], id: string | undefined, onOpenTask: (id: string) => void) {
-  const index = id ? order.indexOf(id) : -1;
-  const previous = index > 0 ? order[index - 1] : undefined;
-  const next = index >= 0 && index < order.length - 1 ? order[index + 1] : undefined;
-  return {
-    k: previous ? () => onOpenTask(previous) : undefined,
-    j: next ? () => onOpenTask(next) : undefined,
-  };
-}
-
-/** ∧ ∨: the previous and the next task of the list (K and J do the same). */
-function TaskSteps({
-  order,
-  task,
-  onOpenTask,
-}: {
-  order: readonly string[];
-  task: Task;
-  onOpenTask(id: string): void;
-}) {
-  const { t } = useAppTranslation(taskDetailNs);
-  if (order.length < 2) return null;
-  const { k, j } = stepsOf(order, task.id, onOpenTask);
-  return (
-    <Inline gap="none">
-      <IconButton
-        variant="ghost"
-        size="sm"
-        label={`${t("previousTask")} (K)`}
-        icon={<ChevronUp />}
-        disabled={!k}
-        onClick={() => k?.()}
-      />
-      <IconButton
-        variant="ghost"
-        size="sm"
-        label={`${t("nextTask")} (J)`}
-        icon={<ChevronDown />}
-        disabled={!j}
-        onClick={() => j?.()}
-      />
-    </Inline>
-  );
-}
-
-/** ⋯: edit (E), copy the link, copy the key; with `openPage`, opening the page first on phones. */
-function TaskMenu(props: { task: Task; canEdit: boolean; onEdit(): void; onOpenPage?(): void }) {
-  const { t } = useAppTranslation(taskDetailNs);
-  const { t: templateT } = useAppTranslation(manageTaskTemplatesNs);
-  const copyText = useCopyText();
-  const { task } = props;
-  const key = task.task_key;
-  const [savingTemplate, setSavingTemplate] = useState(false);
-  return (
-    <>
-      {savingTemplate && (
-        <TaskTemplateDialog
-          projectId={task.project_id}
-          open={true}
-          onClose={() => setSavingTemplate(false)}
-          heading={templateT("fromTaskTitle")}
-          initial={{
-            name: task.title.slice(0, taskTemplateLimits.name),
-            title: task.title,
-            description: task.description ?? "",
-            priority: task.priority,
-            category_id: task.category_id,
-            category_name: task.category_name,
-            tags: task.tags,
-          }}
-        />
-      )}
-      <ActionMenu
-        label={t("moreActions")}
-        items={[
-          ...(props.onOpenPage
-            ? [{ label: t("openPage"), icon: <Maximize2 />, onSelect: props.onOpenPage, phoneOnly: true }]
-            : []),
-          ...(props.canEdit
-            ? [
-                { label: t("edit"), icon: <Pencil />, shortcut: "E", onSelect: props.onEdit },
-                {
-                  label: t("duplicate"),
-                  icon: <CopyPlus />,
-                  onSelect: () =>
-                    navigate(
-                      { view: "newTask", projectId: task.project_id, taskId: null },
-                      { search: `?from=${encodeURIComponent(task.id)}` },
-                    ),
-                },
-                { label: templateT("fromTaskTitle"), icon: <FileStack />, onSelect: () => setSavingTemplate(true) },
-              ]
-            : []),
-          { label: t("copyLink"), icon: <Link2 />, onSelect: () => copyText(taskLink(task), t("linkCopied")) },
-          ...(key
-            ? [{ label: t("copyKey", { key }), icon: <Copy />, onSelect: () => copyText(key, t("keyCopied", { key })) }]
-            : []),
-        ]}
-      />
-    </>
-  );
-}
-
 /** Images and videos dropped anywhere on the task's page go into its comment box (and so to the task). */
 function TaskDrop({ task, children }: { task: Task; children: ReactNode }) {
   const { t } = useAppTranslation(attachmentNs);
@@ -580,56 +445,3 @@ export function TaskDetailPanel(
     </SidePanel>
   );
 }
-
-/**
- * How the task now shown relates to the one before: one inside it (a subtask) comes in from the end, one it is inside
- * (its parent, or further up) from the start. The tasks each is inside are remembered with it.
- */
-function useStepBetweenTasks(task: Task | null) {
-  const family = useTaskFamily(task);
-  const ancestorIds = family.ancestors.map((ancestor) => ancestor.id);
-  const childIds = family.children.map((child) => child.id);
-  const around = `${ancestorIds.join(" ")}/${childIds.join(" ")}`;
-  const [shown, setShown] = useState<{
-    id: string | null;
-    ancestorIds: string[];
-    childIds: string[];
-    around: string;
-    step: "forward" | "back" | null;
-  }>({ id: null, ancestorIds: [], childIds: [], around: "", step: null });
-  if (task && shown.id !== task.id) {
-    const deeper = shown.childIds.includes(task.id) || (shown.id !== null && ancestorIds.includes(shown.id));
-    const higher = shown.ancestorIds.includes(task.id);
-    setShown({ id: task.id, ancestorIds, childIds, around, step: deeper ? "forward" : higher ? "back" : null });
-  } else if (task && shown.around !== around) {
-    // Read after the task showed (without the project's list): kept for the next step.
-    setShown({ ...shown, ancestorIds, childIds, around });
-  }
-  return shown.step;
-}
-
-/**
- * One-letter keys for the task shown (E edit, J next, K previous), unless a field, a menu or a dialog has the keys.
- * A key with no action is left alone.
- */
-function useTaskKeys(enabled: boolean, actions: Partial<Record<"e" | "j" | "k", () => void>>) {
-  const current = useRef(actions);
-  useEffect(() => {
-    current.current = actions;
-  });
-  useEffect(() => {
-    if (!enabled) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      const action = current.current[event.key as "e" | "j" | "k"];
-      if (!action || !isPageShortcut(event)) return;
-      event.preventDefault();
-      action();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [enabled]);
-}
-
-/** The address of the task's own page. */
-const taskLink = (task: Task) =>
-  new URL(routePath({ view: "task", projectId: task.project_id, taskId: task.id }), window.location.origin).href;
