@@ -40,3 +40,43 @@ test("creates a generic webhook endpoint and a Slack channel", async ({ page, ap
     "slack",
   );
 });
+
+test("a sender posts to a webhook endpoint and the task shows in the project", async ({
+  page,
+  app,
+  api,
+  playwright,
+  baseURL,
+  unique,
+}) => {
+  const project = await api.createProject({ name: unique("E2E intake") });
+  const endpoint = await api.createWebhookEndpoint(project.id, { name: unique("E2E alerts"), source: "monitoring" });
+  const title = unique("E2E checkout is failing");
+  // The sender is another system: it knows the endpoint's URL and token, nothing else.
+  const sender = await playwright.request.newContext({ baseURL });
+  const send = (token: string, key: string) =>
+    sender.post(`/api/webhooks/generic/${endpoint.id}`, {
+      headers: { authorization: `Bearer ${token}`, "idempotency-key": key },
+      data: { title, description: "From the monitor", priority: "urgent", dueDate: "2027-03-04" },
+    });
+
+  const refused = await send("pfl_not-the-token", "e2e-1");
+  expect(refused.status()).toBe(401);
+  const accepted = await send(endpoint.token, "e2e-1");
+  expect(accepted.status()).toBe(202);
+  expect(await accepted.json()).toMatchObject({ accepted: true, duplicate: false, task: { title } });
+  // Sent again with the same key, it is the same task, not a second one.
+  const again = await send(endpoint.token, "e2e-1");
+  expect(await again.json()).toMatchObject({ accepted: true, duplicate: true });
+  await sender.dispose();
+
+  await app.openProject(project, "tasks");
+  const row = page.getByRole("main").getByRole("link", { name: title });
+  await expect(row).toHaveCount(1);
+  await row.click();
+  await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("From the monitor");
+  await expect(page.getByLabel("Priority")).toHaveValue("urgent");
+  await expect(page.getByRole("button", { name: "Due", exact: true })).toContainText("Mar 4");
+  await expect(page.getByRole("region", { name: "Activity" })).toContainText("created the task · Webhook");
+});

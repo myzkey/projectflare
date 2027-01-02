@@ -32,24 +32,19 @@ test("an admin of one project changes nothing of another by naming its ids", asy
   const P = `/api/projects/${other.id}`;
   const milestone = await api.post<{ id: string }>(`${P}/milestones`, { name: "Kept milestone" });
   const category = await api.post<{ id: string }>(`${P}/categories`, { name: "Kept category" });
-  const view = await api.post<{ id: string }>(`${P}/views`, {
-    name: "Kept view",
-    layout: "list",
-    state: { version: 1, params: { filter: "open" } },
-  });
-  const template = await api.post<{ id: string }>(`${P}/task-templates`, { name: "Kept template", title: "x" });
-  const recurrence = await api.post<{ id: string }>(`${P}/recurrences`, {
+  const view = await api.createSavedView(other.id, { name: "Kept view", params: { filter: "open" } });
+  const template = await api.createTemplate(other.id, { name: "Kept template", title: "x" });
+  const recurrence = await api.createRecurrence(other.id, {
     templateId: template.id,
     rule: { version: 1, freq: "weekly", weekdays: [1] },
-    timezone: "UTC",
     startsOn: "2027-01-04",
   });
-  const rule = await api.post<{ id: string }>(`${P}/automations`, {
+  const rule = await api.createAutomation(other.id, {
     name: "Kept rule",
     trigger: { type: "task.overdue" },
     actions: [{ type: "set_priority", priority: "urgent" }],
   });
-  const endpoint = await api.post<{ id: string }>(`${P}/webhook-endpoints`, { name: "Kept endpoint" });
+  const endpoint = await api.createWebhookEndpoint(other.id, { name: "Kept endpoint" });
   const task = await api.createTask(other.id, { title: unique("E2E theirs") });
   const comment = await api.post<{ id: string }>(`/api/tasks/${task.id}/comments`, { body: "Kept comment" });
   const wiki = await api.createWikiPage(other.id, {

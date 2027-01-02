@@ -140,6 +140,46 @@ test("invites someone by email into a project, shows the link, and revokes the i
   }
 });
 
+test("someone invited into a project opens the link and lands in the project", async ({ page, api, unique }) => {
+  const project = await api.createProject({ name: unique("E2E Invited") });
+  const email = `e2e-${randomBytes(4).toString("hex")}@example.com`;
+  const { inviteUrl } = await api.post<{ inviteUrl: string }>(`/api/workspaces/${demoWorkspaceId}/invitations`, {
+    email,
+    role: "member",
+    projectId: project.id,
+    projectRole: "viewer",
+  });
+
+  // The invitee, who is in no organization yet, signs in (the header Access would add) by opening the link.
+  await page.setExtraHTTPHeaders({ "CF-Access-Authenticated-User-Email": email });
+  await page.goto(new URL(inviteUrl).pathname);
+  await expect(page.getByRole("heading", { name: "Join ProjectFlare Demo" })).toBeVisible();
+  await expect(page.getByText("local invited you.")).toBeVisible();
+  await expect(page.getByText(`You join as ${email} with the Member role.`)).toBeVisible();
+  await expect(page.getByText(`You join the project “${project.name}” as Viewer.`)).toBeVisible();
+  // A newcomer joins by signing in, so nothing is left to accept.
+  await expect(page.getByText("You have joined.")).toBeVisible();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
+
+  // The project, behind the welcome a new member sees once.
+  await expect(page).toHaveURL(new RegExp(`/projects/${project.slug}$`));
+  const welcome = page.getByRole("dialog", { name: "Welcome to ProjectFlare Demo" });
+  await expect(welcome).toBeVisible();
+  await welcome.getByRole("button").last().click();
+  await expect(welcome).toBeHidden();
+  await expect(page.getByRole("heading", { name: project.name })).toBeVisible();
+
+  // They are in the project with the invited role, and the invitation is no longer pending.
+  const members = await api.get<ProjectMember[]>(`/api/projects/${project.id}/members`);
+  expect(members.find((member) => member.email === email)?.role).toBe("viewer");
+  const pending = await api.get<Invitation[]>(`/api/workspaces/${demoWorkspaceId}/invitations`);
+  expect(pending.filter((invitation) => invitation.email === email)).toEqual([]);
+  // The link cannot be used by anyone else.
+  await page.setExtraHTTPHeaders({});
+  await page.goto(new URL(inviteUrl).pathname);
+  await expect(page.getByRole("heading", { name: "This invitation can't be used" })).toBeVisible();
+});
+
 test("keeps the organization's last owner", async ({ page, app, api }) => {
   const ownRole = async () =>
     (await api.get<WorkspaceMember[]>(`/api/workspaces/${demoWorkspaceId}/members`)).find(

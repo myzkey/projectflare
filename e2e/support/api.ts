@@ -77,6 +77,41 @@ export class Api {
     return this.post<WikiPage>(`/api/projects/${projectId}/wiki`, body);
   }
 
+  /** A task template: `body` takes what POST /api/projects/:id/task-templates takes (description, priority, tags, …). */
+  createTemplate(projectId: string, body: { name: string; title: string } & Record<string, unknown>) {
+    return this.post<{ id: string; name: string }>(`/api/projects/${projectId}/task-templates`, body);
+  }
+
+  /** A recurring task from a template: every day in UTC from today, unless `body` says otherwise (rule, timezone, …). */
+  createRecurrence(projectId: string, body: { templateId: string } & Record<string, unknown>) {
+    return this.post<{ id: string; nextRunAt: string | null }>(`/api/projects/${projectId}/recurrences`, {
+      rule: { version: 1, freq: "daily", interval: 1 },
+      timezone: "UTC",
+      startsOn: new Date().toISOString().slice(0, 10),
+      ...body,
+    });
+  }
+
+  /** An automation rule (trigger, conditions, actions: docs/automations.md). */
+  createAutomation(projectId: string, body: { name: string; trigger: { type: string }; actions: unknown[] }) {
+    return this.post<{ id: string; name: string }>(`/api/projects/${projectId}/automations`, body);
+  }
+
+  /** A generic webhook endpoint. Its token is given only here; senders post to /api/webhooks/generic/<id>. */
+  createWebhookEndpoint(projectId: string, body: { name: string; source?: string; defaultPriority?: string }) {
+    return this.post<{ id: string; name: string; token: string }>(`/api/projects/${projectId}/webhook-endpoints`, body);
+  }
+
+  /** A saved view of the task list: `params` are the list's URL parameters (filter, sort, …). */
+  createSavedView(projectId: string, body: { name: string; params?: Record<string, string>; shared?: boolean }) {
+    const { params = {}, ...rest } = body;
+    return this.post<{ id: string; name: string }>(`/api/projects/${projectId}/views`, {
+      layout: "list",
+      state: { version: 1, params },
+      ...rest,
+    });
+  }
+
   /** Adds a person of the demo organization (by email, see docs/development.md) to a project. */
   async addMember(projectId: string, email: string, role: ProjectRole = "editor") {
     const members = await this.get<{ userId: string; email: string }[]>(`/api/workspaces/${demoWorkspaceId}/members`);
