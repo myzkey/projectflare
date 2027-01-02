@@ -89,9 +89,12 @@ describe.each(testDialects)("announcements API on %s", (dialect) => {
     expect(await db.get("SELECT COUNT(*) AS n FROM announcements")).toEqual({ n: 0 });
     // A body of the limit once trimmed, with line breaks, is taken; none is an empty one.
     const long = `${"x".repeat(9_997)}\n\ny`;
+    // Both can be posted within one millisecond, so neither is known to be listed first: found by title.
+    const bodyOf = (listed: { items: Array<Record<string, any>> }, title: string) =>
+      listed.items.find((item) => item.title === title)?.body;
     const posted = await list(await owner("POST", "/announcements", { title: "T", body: ` ${long} ` }), 201);
-    expect(posted.items[0].body).toBe(long);
-    expect((await list(await owner("POST", "/announcements", { title: "U", body: null }), 201)).items[0].body).toBe("");
+    expect(bodyOf(posted, "T")).toBe(long);
+    expect(bodyOf(await list(await owner("POST", "/announcements", { title: "U", body: null }), 201), "U")).toBe("");
   });
 
   it("counts what came before someone joined as read", async () => {
