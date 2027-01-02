@@ -54,7 +54,7 @@ export default {
     tag_too_long: "Una etiqueta tiene más de 50 caracteres",
     category_name_too_long: "El nombre de la nueva categoría tiene más de 60 caracteres",
     milestone_name_too_long: "El nombre del nuevo hito tiene más de 120 caracteres",
-    status_not_found: "No existe el estado “{{value}}”",
+    task_status_not_found: "No existe el estado “{{value}}”",
     priority_invalid: "Prioridad desconocida “{{value}}”",
     assignee_not_member: "“{{value}}” no es miembro",
     date_invalid: "No se puede leer la fecha “{{value}}”",

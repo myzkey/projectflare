@@ -53,7 +53,7 @@ export default {
     tag_too_long: "Ada tag yang lebih dari 50 karakter",
     category_name_too_long: "Nama kategori baru lebih dari 60 karakter",
     milestone_name_too_long: "Nama milestone baru lebih dari 120 karakter",
-    status_not_found: "Tidak ada status “{{value}}”",
+    task_status_not_found: "Tidak ada status “{{value}}”",
     priority_invalid: "Prioritas “{{value}}” tidak dikenal",
     assignee_not_member: "“{{value}}” bukan anggota",
     date_invalid: "Tanggal “{{value}}” tidak dapat dibaca",

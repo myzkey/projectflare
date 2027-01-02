@@ -48,7 +48,7 @@ export default {
     tag_too_long: "有标签超过 50 个字符",
     category_name_too_long: "新分类名称超过 60 个字符",
     milestone_name_too_long: "新里程碑名称超过 120 个字符",
-    status_not_found: "不存在状态“{{value}}”",
+    task_status_not_found: "不存在状态“{{value}}”",
     priority_invalid: "无法识别优先级“{{value}}”",
     assignee_not_member: "“{{value}}”不是成员",
     date_invalid: "无法读取日期“{{value}}”",

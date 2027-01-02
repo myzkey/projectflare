@@ -75,8 +75,6 @@ export default {
     internal_error: "Se ha producido un error en el servidor. Vuelve a intentarlo en un momento.",
     request_failed: "El servidor no ha respondido como se esperaba. Vuelve a intentarlo en un momento.",
     network_error: "No se ha podido conectar con el servidor. Comprueba tu conexión y vuelve a intentarlo.",
-    task_category_not_found: "Esta categoría ya no existe. Elige otra.",
-    task_milestone_not_found: "Este hito ya no existe. Elige otro.",
     category_not_found: "Esta categoría ya no existe.",
     milestone_not_found: "Este hito ya no existe.",
     member_not_found: "Esta persona ya no es miembro.",

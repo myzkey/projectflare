@@ -51,7 +51,7 @@ export const importTasksEn = {
     tag_too_long: "A tag is longer than 50 characters",
     category_name_too_long: "The new category name is longer than 60 characters",
     milestone_name_too_long: "The new milestone name is longer than 120 characters",
-    status_not_found: "No status “{{value}}”",
+    task_status_not_found: "No status “{{value}}”",
     priority_invalid: "Unknown priority “{{value}}”",
     assignee_not_member: "“{{value}}” is not a member",
     date_invalid: "Cannot read the date “{{value}}”",

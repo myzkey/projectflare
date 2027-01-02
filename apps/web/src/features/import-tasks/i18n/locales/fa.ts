@@ -51,7 +51,7 @@ export default {
     tag_too_long: "برچسبی بیش از 50 نویسه دارد",
     category_name_too_long: "نام دسته‌بندی جدید بیش از 60 نویسه است",
     milestone_name_too_long: "نام نقطهٔ عطف جدید بیش از 120 نویسه است",
-    status_not_found: "وضعیت «{{value}}» وجود ندارد",
+    task_status_not_found: "وضعیت «{{value}}» وجود ندارد",
     priority_invalid: "اولویت ناشناخته «{{value}}»",
     assignee_not_member: "«{{value}}» عضو نیست",
     date_invalid: "تاریخ «{{value}}» خوانا نیست",

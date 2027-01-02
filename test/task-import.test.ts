@@ -71,7 +71,7 @@ describe.each(testDialects)("importing tasks on %s", (dialect) => {
         result: "error",
         errors: [
           { field: "title", code: "title_required" },
-          { field: "status", code: "status_not_found" },
+          { field: "status", code: "task_status_not_found" },
           { field: "priority", code: "priority_invalid" },
           { field: "assignee", code: "assignee_not_member" },
           { field: "startsOn", code: "date_invalid" },

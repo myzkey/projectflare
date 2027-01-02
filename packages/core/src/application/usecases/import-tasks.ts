@@ -185,7 +185,7 @@ export async function importTasksUseCase(
     let status: string | undefined;
     if (row.status?.trim()) {
       status = statusByName.get(importName(row.status));
-      if (!status) errors.push({ field: "status", code: "status_not_found" });
+      if (!status) errors.push({ field: "status", code: "task_status_not_found" });
     }
     const priority = importPriority(row.priority);
     if (priority === undefined) errors.push({ field: "priority", code: "priority_invalid" });

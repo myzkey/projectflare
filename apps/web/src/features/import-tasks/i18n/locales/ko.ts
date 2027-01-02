@@ -48,7 +48,7 @@ export default {
     tag_too_long: "50자를 넘는 태그가 있습니다",
     category_name_too_long: "새 카테고리 이름이 60자를 넘습니다",
     milestone_name_too_long: "새 마일스톤 이름이 120자를 넘습니다",
-    status_not_found: "상태 “{{value}}”이(가) 없습니다",
+    task_status_not_found: "상태 “{{value}}”이(가) 없습니다",
     priority_invalid: "우선순위 “{{value}}”을(를) 알 수 없습니다",
     assignee_not_member: "“{{value}}”은(는) 멤버가 아닙니다",
     date_invalid: "날짜 “{{value}}”을(를) 읽을 수 없습니다",
