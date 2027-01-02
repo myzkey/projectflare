@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/myzkey/projectflare/blob/main/docs/contracts/instance-ping.v1.schema.json",
+  "title": "ProjectFlare instance ping, schema version 1",
+  "description": "The body of POST /v1/instances/ping: the version report a self-hosted installation sends only after its admin opted in. See docs/contracts/README.md for what each field means and how the contract may change.",
+  "type": "object",
+  "required": ["schemaVersion", "instanceId", "version", "build", "database", "releaseChannel"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "instanceId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+      "maxLength": 36
+    },
+    "version": { "type": "string", "pattern": "^\\d{1,5}\\.\\d{1,5}\\.\\d{1,5}$", "maxLength": 17 },
+    "build": { "type": "string", "pattern": "^[0-9a-f]{12}$", "maxLength": 12 },
+    "database": { "enum": ["d1", "postgresql"] },
+    "releaseChannel": { "enum": ["stable", "edge"] }
+  }
+}

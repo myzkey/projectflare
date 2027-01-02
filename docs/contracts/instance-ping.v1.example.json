@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "instanceId": "3f2b8c1e-5d47-4a9b-8e6f-0c1d2a3b4c5d",
+  "version": "0.1.2",
+  "build": "0123456789ab",
+  "database": "d1",
+  "releaseChannel": "stable"
+}

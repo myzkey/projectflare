@@ -7,6 +7,7 @@ its own CI, and keeps no schema of its own.
 | Contract         | Schema                                                               | Examples                                                                                                    |
 | ---------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Release metadata | [release-metadata.v1.schema.json](./release-metadata.v1.schema.json) | [verified](./release-metadata.v1.example.json), [unverified](./release-metadata.v1.unverified.example.json) |
+| Instance ping    | [instance-ping.v1.schema.json](./instance-ping.v1.schema.json)       | [example](./instance-ping.v1.example.json)                                                                  |
 
 ## Release metadata
 
@@ -61,3 +62,45 @@ missing from `directUpgrade.verifiedFrom` may still update fine; it was not test
   this one. Readers of version 1 then report "unsupported" until they are updated, which is why such a change is
   announced one release ahead.
 - The metadata of a published release is never replaced.
+
+## Instance ping
+
+The instance ping is the version report of a self-hosted installation: the body of `POST /v1/instances/ping`, sent
+to the maintainer's receiver. It exists so that the maintainer can see which versions are still running. This file
+publishes the contract first; **no released ProjectFlare sends it**. Until a later release adds the sender behind an
+explicit choice of the installation's admin, ProjectFlare sends nothing anywhere and its diagnostics keep saying
+`"telemetry": "none"` ([operations.md](../operations.md)).
+
+### Fields
+
+| Field            | Meaning                                                                                                                                                                     |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion`  | `1`.                                                                                                                                                                        |
+| `instanceId`     | A random UUID (version 4, lower case) made for this purpose after the admin opted in. It is derived from nothing: no user, organization, account, host name or resource id. |
+| `version`        | The version the running Worker reports (`X.Y.Z`, as in `/api/health`).                                                                                                      |
+| `build`          | The build id the running Worker reports: the first 12 hex characters of the deployed commit. An installation without such a build id does not report.                       |
+| `database`       | `d1` or `postgresql`: the kind of database only, never its name or address.                                                                                                 |
+| `releaseChannel` | `stable` or `edge`.                                                                                                                                                         |
+
+These six fields are the whole report. The schema allows no other field, so a body that carries anything else (a
+host name, an email, a URL, a count, free text, diagnostics) is not an instance ping and a receiver refuses it. The
+time of the report is not sent: the receiver notes when it arrived.
+
+### What a receiver must do
+
+- Refuse a body that does not match the schema, unknown fields included, and a body larger than 1024 bytes, before
+  it stores anything.
+- Keep one row per `instanceId`, holding these fields and the times it first and last heard from that id. Nothing
+  else about the request is kept: no IP address, no header, no body in a log.
+- Treat the report as self-declared and unverified. It is no register of installations and no count of all of
+  them: an installation that did not opt in is never seen, and silence does not prove that one stopped.
+- Give nothing back but a status: the endpoint offers no read of records, ids or totals.
+
+### How the contract changes
+
+- Schema version 1 is closed: no field is added to it, and no enumeration gets a new value, because a receiver of
+  version 1 refuses what it does not know.
+- Any change is a new schema version in a new file (`instance-ping.v2.schema.json`) published next to this one, and
+  a new field is first described here, in the documents an admin reads before opting in.
+- A receiver takes the schema from an official tag or commit of this repository and validates against it in its own
+  CI.
