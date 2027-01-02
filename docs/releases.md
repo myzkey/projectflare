@@ -34,3 +34,8 @@ updater does, and reads only these from it:
      page once ([updates.md](./updates.md#forks-and-workflow-changes)). The first such release is v0.0.5,
      which adds the CI workflows (`check.yml`, `e2e.yml`, `static-analysis.yml`, `i18n-validation.yml`,
      `security.yml`).
+   - When `wrangler.toml` changed since the last release (`git diff <last tag> -- wrangler.toml`), the notes also
+     say that a copy made by the "Deploy to Cloudflare" button and kept up to date by `sync-upstream.yml` stops on
+     this update until its owner adds the new lines to the copy's own `wrangler.toml` and runs the workflow again,
+     with **wrangler_merged** where a line holds an id of their own
+     ([updates.md](./updates.md#forks-and-workflow-changes)). List the added lines in the notes.
