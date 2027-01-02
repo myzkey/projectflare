@@ -25,6 +25,9 @@ export type NewTaskStatus = Pick<
   "id" | "name" | "color" | "position" | "isDone" | "isArchived" | "isReview"
 >;
 
+/** The colour of a status made without one. */
+export const defaultTaskStatusColor = "#64748b";
+
 /**
  * The statuses every new project starts with, in board order: three open ones (Review among them, where tasks wait
  * for review), Done (finishes a task) and Archived (puts it away). A project may rename, recolour, reorder or add to

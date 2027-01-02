@@ -41,6 +41,7 @@ export const commonJa = {
     limit_reached: "上限に達しているため、これ以上追加できません。",
     workspace_limit_reached: "所有できる組織の数が上限に達しています。",
     task_status_limit_reached: "このプロジェクトのステータスは上限に達しています。",
+    task_status_color_invalid: "色の形式が正しくありません。",
     template_limit_reached: "このプロジェクトのテンプレートは上限に達しています。",
     saved_view_limit_reached: "保存できるビューの数が上限に達しています。不要なビューを削除してください。",
     recurrence_limit_reached: "このプロジェクトの繰り返しタスクは上限に達しています。不要なものを削除してください。",

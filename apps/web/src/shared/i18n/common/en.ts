@@ -42,6 +42,7 @@ export const commonEn = {
     limit_reached: "The limit has been reached, so no more can be added.",
     workspace_limit_reached: "You have reached the limit on organizations you can own.",
     task_status_limit_reached: "This project has reached its limit of statuses.",
+    task_status_color_invalid: "The color is not valid.",
     template_limit_reached: "This project has reached its limit of templates.",
     saved_view_limit_reached: "There are already as many saved views as allowed. Delete one first.",
     recurrence_limit_reached: "This project has reached its limit of recurring tasks. Delete one first.",

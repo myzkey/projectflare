@@ -20,6 +20,7 @@ export {
   type TextOptions,
   utf8ByteLength,
 } from "./text";
+export { type HexColor, parseHexColor } from "./color";
 export { type CalendarDate, type DateRange, parseCalendarDate, parseDateRange } from "./date";
 export {
   type Id,

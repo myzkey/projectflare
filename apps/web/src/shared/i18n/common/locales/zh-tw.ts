@@ -42,6 +42,7 @@ export default {
     limit_reached: "已達上限，無法再新增。",
     workspace_limit_reached: "你擁有的組織數量已達上限。",
     task_status_limit_reached: "此專案的狀態數量已達上限。",
+    task_status_color_invalid: "顏色格式不正確。",
     template_limit_reached: "此專案的範本數量已達上限。",
     saved_view_limit_reached: "已儲存的檢視數量已達上限。請先刪除一個。",
     recurrence_limit_reached: "此專案的重複任務數量已達上限。請先刪除一個。",

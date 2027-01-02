@@ -43,6 +43,7 @@ export default {
     limit_reached: "La limite est atteinte : rien de plus ne peut être ajouté.",
     workspace_limit_reached: "Vous possédez déjà le nombre maximal d’organisations.",
     task_status_limit_reached: "Ce projet a déjà le nombre maximal de statuts.",
+    task_status_color_invalid: "La couleur n’est pas valide.",
     template_limit_reached: "Ce projet a déjà le nombre maximal de modèles.",
     saved_view_limit_reached: "Le nombre maximal de vues enregistrées est atteint. Supprimez-en une d’abord.",
     recurrence_limit_reached: "Ce projet a déjà le nombre maximal de tâches récurrentes. Supprimez-en une d’abord.",

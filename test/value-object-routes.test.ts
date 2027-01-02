@@ -197,6 +197,32 @@ describe.each(testDialects)("value objects on the write paths on %s", (dialect) 
     expect(await one("SELECT name FROM workspaces WHERE id = 'ws_demo'")).toEqual({ name: "w".repeat(200) });
   });
 
+  it("refuses a status colour that is not #rrggbb, and keeps the stored one", async () => {
+    await expectRefused([
+      ["PATCH", "/api/projects/prj_a/statuses/done", { color: "red" }, "task_status_color_invalid"],
+      ["PATCH", "/api/projects/prj_a/statuses/done", { color: "#fff" }, "task_status_color_invalid"],
+      ["PATCH", "/api/projects/prj_a/statuses/done", { color: 5 }, "task_status_color_invalid"],
+      ["PATCH", "/api/projects/prj_a/statuses/done", { color: "" }, "task_status_color_invalid"],
+      ["POST", "/api/projects/prj_a/statuses", { name: "Blocked", color: "red" }, "task_status_color_invalid"],
+    ]);
+    expect(await one("SELECT color FROM task_statuses WHERE project_id = 'prj_a' AND id = 'done'")).toEqual({
+      color: "#16a34a",
+    });
+    expect(await one("SELECT COUNT(*) AS n FROM task_statuses WHERE project_id = 'prj_a'")).toEqual({ n: 2 });
+
+    // No colour sent: a rename keeps the stored one, and a new status takes the default.
+    expect((await api("PATCH", "/api/projects/prj_a/statuses/done", { name: "Shipped", color: null })).status).toBe(
+      200,
+    );
+    expect(await one("SELECT name, color FROM task_statuses WHERE project_id = 'prj_a' AND id = 'done'")).toEqual({
+      name: "Shipped",
+      color: "#16a34a",
+    });
+    expect((await api("POST", "/api/projects/prj_a/statuses", { name: "Blocked" })).body.color).toBe("#64748b");
+    // A valid one is stored in lower case, as a category's is.
+    expect((await api("PATCH", "/api/projects/prj_a/statuses/done", { color: "#DC2626" })).body.color).toBe("#dc2626");
+  });
+
   it("A4: answers an upload that is not multipart form data with 400", async () => {
     const response = await send("POST", "/api/tasks/tsk_a/attachments", "not a form", {
       "content-type": "multipart/form-data; boundary=nope",

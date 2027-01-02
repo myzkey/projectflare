@@ -2,7 +2,13 @@ import { ApplicationError } from "./errors";
 import type { TaskStatusDefinition } from "./task-status";
 import { type CalendarDate, type Integer, parseBoolean, parseInteger, parseName } from "./values";
 
-export { defaultTaskStatuses, isReviewStatus, type NewTaskStatus, type TaskStatusDefinition } from "./task-status";
+export {
+  defaultTaskStatusColor,
+  defaultTaskStatuses,
+  isReviewStatus,
+  type NewTaskStatus,
+  type TaskStatusDefinition,
+} from "./task-status";
 
 export type TaskStatus = string;
 
