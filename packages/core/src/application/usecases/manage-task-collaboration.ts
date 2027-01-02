@@ -55,7 +55,9 @@ export async function createTaskDependencyUseCase(
     ports.collaboration.findTaskProjectId(dependsOnTaskId),
   ]);
   // Every task is in a project: one without was deleted since its access was checked.
-  if (!projectId || !dependsOnProjectId) throw taskNotFound();
+  if (!projectId) throw taskNotFound();
+  // The task depended on comes in the body: a missing one is a bad request, as for any id a body refers to.
+  if (!dependsOnProjectId) throw new ApplicationError("task_not_found", 400);
   if (projectId !== dependsOnProjectId) throw new ApplicationError("dependency_must_be_in_same_project", 400);
   const dependency: TaskDependency = {
     taskId: input.taskId,

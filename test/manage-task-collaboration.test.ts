@@ -73,6 +73,21 @@ describe("task dependency isolation", () => {
     ).rejects.toEqual(new ApplicationError("dependency_must_be_in_same_project", 400));
     expect(ports.collaboration.createDependency).not.toHaveBeenCalled();
   });
+
+  it("answers 400 for a task depended on that the body names and no project holds, 404 for the task in the URL", async () => {
+    const ports = createPorts();
+    vi.mocked(ports.collaboration.findTaskProjectId).mockImplementation(async (taskId: string) =>
+      taskId.startsWith("gone") ? null : "project_1",
+    );
+
+    await expect(
+      createTaskDependencyUseCase({ taskId: "task_1", dependsOnTaskId: "gone_task" }, ports),
+    ).rejects.toEqual(new ApplicationError("task_not_found", 400));
+    await expect(
+      createTaskDependencyUseCase({ taskId: "gone_task", dependsOnTaskId: "task_1" }, ports),
+    ).rejects.toEqual(new ApplicationError("task_not_found", 404));
+    expect(ports.collaboration.createDependency).not.toHaveBeenCalled();
+  });
 });
 
 describe("dependencies checked against a list that changed meanwhile", () => {
