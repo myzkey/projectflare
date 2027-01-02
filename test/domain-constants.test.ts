@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
@@ -20,6 +20,7 @@ import {
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { createApi, signIn } from "./support/api";
 import { seedProjects } from "./support/seed";
+import { sourceFiles } from "./support/source-files";
 
 describe("domain constants and value objects in core", () => {
   it("starts a project with Todo, In Progress, Review, Done and Archived", () => {
@@ -87,22 +88,18 @@ describe("domain constants and value objects in core", () => {
 
 const webRoot = join(import.meta.dirname, "../apps/web/src");
 
-function webSources(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return webSources(path);
-    return /\.tsx?$/.test(name) && !/\.(test|stories)\.tsx?$/.test(name) ? [path] : [];
-  });
-}
-
 describe("the web forms take their limits from core", () => {
   it("writes no field length as a number literal", () => {
     // A form's maxLength is core's limit (packages/core/src/domain), so the form and the server cannot drift apart.
-    const literals = webSources(webRoot).flatMap((file) =>
-      readFileSync(file, "utf8")
-        .split("\n")
-        .flatMap((line, index) => (/maxLength=\{\s*\d/.test(line) ? [`${relative(webRoot, file)}:${index + 1}`] : [])),
-    );
+    const literals = sourceFiles(webRoot)
+      .filter((file) => !/\.(test|stories)\.tsx?$/.test(file))
+      .flatMap((file) =>
+        readFileSync(file, "utf8")
+          .split("\n")
+          .flatMap((line, index) =>
+            /maxLength=\{\s*\d/.test(line) ? [`${relative(webRoot, file)}:${index + 1}`] : [],
+          ),
+      );
     expect(literals).toEqual([]);
   });
 

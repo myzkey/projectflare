@@ -1,19 +1,14 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { projectKey, projectQueryKey, projectSegment, projectSegmentOf } from "../apps/web/src/shared/api/query-keys";
+import { sourceFiles } from "./support/source-files";
 
 // A project's query keys are ["projects", projectId, <segment>, ...]. A slice invalidates keys another slice owns, so
 // the segments come from one table (shared/api/query-keys.ts): a name typed by hand would leave an invalidation that
 // matches nothing, with no compile error.
 const root = join(import.meta.dirname, "../apps/web/src");
 const table = "shared/api/query-keys.ts";
-
-function files(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory() ? files(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : [],
-  );
-}
 
 const typedByHand: Array<{ pattern: RegExp; reason: string }> = [
   { pattern: /\[\s*["']projects["']/, reason: 'a project key starts with projectKey(), not "projects"' },
@@ -23,7 +18,7 @@ const typedByHand: Array<{ pattern: RegExp; reason: string }> = [
 
 describe("project query keys", () => {
   it("are built from the segment table in every slice", () => {
-    const violations = files(root)
+    const violations = sourceFiles(root)
       .filter((file) => relative(root, file) !== table)
       .flatMap((file) =>
         readFileSync(file, "utf8")
