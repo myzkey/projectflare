@@ -62,7 +62,7 @@ export async function createGitHubRepositoryUseCase(
     throw new ApplicationError("github_repository_linked_elsewhere", 409);
   }
 
-  const integrationId = await ports.repositories.ensureIntegration(input.workspaceId);
+  const integrationId = await ports.repositories.ensureIntegration(input.workspaceId, ports.ids.create());
   const now = ports.clock.now();
   const repository: GitHubRepository = {
     id: ports.ids.create(),
@@ -134,7 +134,8 @@ export async function rotateGitHubWebhookSecretUseCase(
 ): Promise<GitHubWebhookInfo & { id: string; path: string; secret: string }> {
   const nonce = ports.webhookSecrets.createNonce();
   const existing = await ports.repositories.findWebhook(workspaceId);
-  const integrationId = existing?.integrationId ?? (await ports.repositories.ensureIntegration(workspaceId));
+  const integrationId =
+    existing?.integrationId ?? (await ports.repositories.ensureIntegration(workspaceId, ports.ids.create()));
   const secret = await ports.webhookSecrets.derive(integrationId, nonce);
   if (!secret) throw new ApplicationError("github_webhook_secret_not_configured", 503);
   const createdAt = ports.clock.now();

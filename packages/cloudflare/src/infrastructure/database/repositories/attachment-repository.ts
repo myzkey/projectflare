@@ -7,14 +7,14 @@ import type {
 import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createLimitPorts } from "./instance-settings-repository";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 import { attachmentFromRow, attachmentOwnerFromRow, attachmentToRow } from "./attachment-mapper";
 
 const memoryFiles = new Map<string, AttachmentStorageObject>();
 
 export function createAttachmentUseCasePorts(env: Env): AttachmentUseCasePorts {
   return {
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
     attachments: createAttachmentRepository(env),
     storage: createR2AttachmentStorage(env),

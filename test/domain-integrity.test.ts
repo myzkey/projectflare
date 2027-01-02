@@ -169,19 +169,19 @@ describe.each(testDialects)("domain integrity on %s", (dialect) => {
   });
 
   it("C5: a name made by another request in between gives its row, never a constraint error", async () => {
-    const now = "2026-01-01T00:00:00.000Z";
+    const now = () => ({ id: crypto.randomUUID(), now: "2026-01-01T00:00:00.000Z" });
     // As a second writer sees it: the name was not there when it looked, and is there when it inserts.
-    const id = await resolveTaskCategoryId(env, "prj_d", "Design" as Name, now);
+    const id = await resolveTaskCategoryId(env, "prj_d", "Design" as Name, now());
     expect(id).toBe("cat_design");
-    expect(await resolveTaskMilestoneId(env, "prj_d", "Beta" as Name, null, now)).toBe("ms_beta");
+    expect(await resolveTaskMilestoneId(env, "prj_d", "Beta" as Name, null, now())).toBe("ms_beta");
 
     // Two at once (PGlite has one connection: there they run one after the other; a real server runs them at once).
     const atOnce = dialect === "d1" || postgresServer;
-    const make = () => resolveTaskCategoryId(env, "prj_d", "Concurrent" as Name, now);
+    const make = () => resolveTaskCategoryId(env, "prj_d", "Concurrent" as Name, now());
     const ids = atOnce ? await Promise.all([make(), make(), make()]) : [await make(), await make()];
     expect(new Set(ids).size).toBe(1);
     expect(await count("task_categories")).toBe(2);
-    const made = () => resolveTaskMilestoneId(env, "prj_d", "Launch" as Name, "2026-06-01" as never, now);
+    const made = () => resolveTaskMilestoneId(env, "prj_d", "Launch" as Name, "2026-06-01" as never, now());
     const milestoneIds = atOnce ? await Promise.all([made(), made()]) : [await made(), await made()];
     expect(new Set(milestoneIds).size).toBe(1);
     expect(await db.get("SELECT due_on FROM task_milestones WHERE name = 'Launch'")).toEqual({ due_on: "2026-06-01" });

@@ -160,6 +160,7 @@ export function createAutomationRepository(env: Env): AutomationRepository {
      * Null when the pair already has a run: a redelivered message or a second cron pass does nothing.
      */
     async claimRun(input: {
+      id: string;
       ruleId: string;
       projectId: string;
       taskId: string;
@@ -169,11 +170,10 @@ export function createAutomationRepository(env: Env): AutomationRepository {
       actions: AutomationAction[];
       message: AutomationQueueMessage;
     }) {
-      const id = crypto.randomUUID();
       const row = await db()
         .insertInto("automation_runs")
         .values({
-          id,
+          id: input.id,
           rule_id: input.ruleId,
           project_id: input.projectId,
           task_id: input.taskId,

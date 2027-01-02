@@ -32,5 +32,5 @@ export type SystemUpdatePorts = {
   running: RunningVersion;
   audit: AuditLog;
   clock: Clock;
-  ids: { next(): string };
+  ids: { create(): string };
 };

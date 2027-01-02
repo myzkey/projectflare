@@ -349,7 +349,7 @@ describe.each(testDialects)("GitHub links between organizations on %s", (dialect
     // As if B's checks ran before A's link was written: B's write must still not record it.
     await link("a@example.com", "ws_demo", { owner: "acme", name: "late" });
     const store = createGitHubRepositoryStore(env);
-    const integration = await store.ensureIntegration("ws_b");
+    const integration = await store.ensureIntegration("ws_b", crypto.randomUUID());
     const record = (projectId: string | null, owner = "Acme") => ({
       id: crypto.randomUUID(),
       githubIntegrationId: integration,
@@ -365,7 +365,7 @@ describe.each(testDialects)("GitHub links between organizations on %s", (dialect
     expect(await db.all("SELECT id FROM github_repositories WHERE name = 'late'")).toHaveLength(1);
     expect(await store.upsertRepository(record("pb", "bee"), "ws_b")).toBe(true);
     // Its own organization still changes its record.
-    const own = await store.ensureIntegration("ws_demo");
+    const own = await store.ensureIntegration("ws_demo", crypto.randomUUID());
     expect(await store.upsertRepository({ ...record("pa", "acme"), githubIntegrationId: own }, "ws_demo")).toBe(true);
     expect(await db.get("SELECT project_id FROM github_repositories WHERE owner = 'acme' AND name = 'late'")).toEqual({
       project_id: "pa",

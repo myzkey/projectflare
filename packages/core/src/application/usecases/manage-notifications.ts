@@ -1,4 +1,4 @@
-import { listLimit } from "../../domain/values";
+import { isBlank, listLimit } from "../../domain/values";
 import { ApplicationError } from "../../domain/errors";
 import { checkOutboundUrl, maskedUrl } from "../../domain/outbound-url";
 import {
@@ -38,7 +38,7 @@ export async function createNotificationChannelUseCase(
 ): Promise<NotificationChannel> {
   const { name, channelType } = parseNotificationChannelInput({ name: input.name, channelType: input.channelType });
   const sentUrl = input.targetUrl;
-  if (sentUrl === undefined || sentUrl === null || (typeof sentUrl === "string" && !sentUrl.trim())) {
+  if (isBlank(sentUrl)) {
     throw new ApplicationError("notification_target_url_required", 400, { field: "targetUrl" });
   }
   const channel: NotificationChannel = {

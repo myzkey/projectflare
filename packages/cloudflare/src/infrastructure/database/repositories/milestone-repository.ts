@@ -5,12 +5,12 @@ import { database } from "../database";
 import { raiseTaskChangeSeq, taskChangeSeq } from "../task-changes";
 import { milestoneFromRow, milestonePatchToRow, milestoneToRow } from "./milestone-mapper";
 import type { Env } from "../../cloudflare/env";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 
 export function createMilestoneUseCasePorts(env: Env): MilestoneUseCasePorts {
   return {
     milestones: createMilestoneRepository(env),
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
   };
 }

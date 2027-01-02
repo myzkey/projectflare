@@ -49,5 +49,5 @@ export type AnnouncementPorts = {
   runningCommit: string | null;
   audit: AuditLog;
   clock: Clock;
-  ids: { next(): string };
+  ids: { create(): string };
 };

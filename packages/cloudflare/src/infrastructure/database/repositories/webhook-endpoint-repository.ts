@@ -3,7 +3,7 @@ import type { WebhookEndpointStore, WebhookEndpointUseCasePorts } from "@project
 import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createWebhookEventRepository } from "./webhook-event-repository";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 import {
   webhookEndpointColumns,
   webhookEndpointFromRow,
@@ -13,7 +13,7 @@ import {
 
 export function createWebhookEndpointUseCasePorts(env: Env): WebhookEndpointUseCasePorts {
   return {
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
     tokens: {
       create: createApiToken,

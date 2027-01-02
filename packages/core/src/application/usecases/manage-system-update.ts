@@ -108,7 +108,7 @@ export async function requestSystemUpdateUseCase(
   if (release.tag !== input.tag) throw new ApplicationError("release_not_latest", 409, { latest: release.tag });
   if (!isNewerRelease(release, ports.running)) throw new ApplicationError("already_up_to_date", 409);
 
-  const id = ports.ids.next();
+  const id = ports.ids.create();
   const now = ports.clock.now();
   const created = await ports.updates.createRequested({
     id,
@@ -147,7 +147,7 @@ function audit(
     actorUserId: userId,
     actorType: "user",
     source: "ui",
-    operationId: targetId ?? ports.ids.next(),
+    operationId: targetId ?? ports.ids.create(),
     action,
     targetType: "system_update",
     targetId,

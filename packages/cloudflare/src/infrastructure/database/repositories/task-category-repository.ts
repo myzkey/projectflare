@@ -4,12 +4,12 @@ import { database } from "../database";
 import { raiseTaskChangeSeq, taskChangeSeq } from "../task-changes";
 import { taskCategoryFromRow, taskCategoryPatchToRow, taskCategoryToRow } from "./task-category-mapper";
 import type { Env } from "../../cloudflare/env";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 
 export function createTaskCategoryUseCasePorts(env: Env): TaskCategoryUseCasePorts {
   return {
     categories: createTaskCategoryRepository(env),
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
   };
 }

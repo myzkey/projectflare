@@ -139,7 +139,7 @@ export async function createAnnouncementUseCase(
         codes: { type: "invalid_body", tooLong: "invalid_body", invalid: "invalid_body" },
       }),
     ) ?? "";
-  const id = ports.ids.next();
+  const id = ports.ids.create();
   const createdAt = ports.clock.now();
   await ports.announcements.create({
     id,

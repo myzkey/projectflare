@@ -36,6 +36,11 @@ export {
   type Position,
 } from "./scalars";
 
+/** Whether a request sent nothing for a field: left out, null, or a string of only spaces. */
+export function isBlank(value: unknown): boolean {
+  return value === undefined || value === null || (typeof value === "string" && !value.trim());
+}
+
 /**
  * A field a request may leave out or clear: undefined (left out) stays undefined, null and "" become null (cleared),
  * anything else goes through `parse`.

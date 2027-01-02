@@ -13,6 +13,7 @@ import type { Task } from "@projectflare/core/domain/task";
 import type { TaskCollaborationRepository } from "@projectflare/core/ports/task-collaboration";
 import type { TaskHistoryRepository } from "@projectflare/core/ports/task-history";
 import type { Env } from "./cloudflare/env";
+import { systemClock } from "./clock";
 import { newUserId } from "./cloudflare/ids";
 import { createPluginCatalog, createPluginRuntime } from "./cloudflare/plugins/builtin";
 import { hasDatabase } from "./database/database";
@@ -161,6 +162,7 @@ export function createPluginPorts(env: Env) {
     catalog: createPluginCatalog(),
     plugins: createPluginRepository(env),
     runtime: createPluginRuntime(env),
+    clock: systemClock,
   };
 }
 

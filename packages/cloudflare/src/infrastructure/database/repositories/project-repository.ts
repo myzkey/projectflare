@@ -2,7 +2,7 @@ import type { ProjectRepository, ProjectUseCasePorts } from "@projectflare/core/
 import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createLimitPorts } from "./instance-settings-repository";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 import { newTaskStatusToRow } from "./task-status-mapper";
 import { projectFromRow, projectPatchToRow, type ProjectRow, projectToRow } from "./project-mapper";
 import { userWorkspaceFromRow, workspaceToRow } from "./workspace-mapper";
@@ -24,7 +24,7 @@ export function createProjectScopeRepository(env: Env) {
 
 export function createProjectUseCasePorts(env: Env): ProjectUseCasePorts {
   return {
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
     projects: createProjectRepository(env),
     limits: createLimitPorts(env),

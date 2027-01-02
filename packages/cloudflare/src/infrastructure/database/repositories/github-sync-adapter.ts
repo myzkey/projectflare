@@ -10,7 +10,7 @@ import type { Clock } from "@projectflare/core/ports/clock";
 import type { WebhookEventRepository } from "@projectflare/core/ports/webhook-events";
 import { codeUnitOrder, database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 import { findProjectIdForGitHubRepository } from "./github-repository";
 import { createTaskRepository } from "./task-repository";
 import { createWebhookEventRepository } from "./webhook-event-repository";
@@ -28,9 +28,7 @@ export function createGitHubSyncPorts(
   clock: Clock = systemClock,
 ): GitHubSyncPorts & { webhookEvents: WebhookEventRepository } {
   return {
-    ids: {
-      create: () => crypto.randomUUID(),
-    },
+    ids: uuidIds,
     projects: {
       findIdByRepositoryFullName: (repositoryFullName, workspaceId) =>
         findProjectIdForGitHubRepository(env, repositoryFullName, workspaceId),

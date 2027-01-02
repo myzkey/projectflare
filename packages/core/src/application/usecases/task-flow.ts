@@ -17,7 +17,7 @@ import type {
 import { checkDate } from "../../domain/input-checks";
 import { parseMilestoneName } from "../../domain/milestone";
 import { findByName } from "../../domain/names";
-import type { CalendarDate, Name } from "../../domain/values";
+import { type CalendarDate, isBlank, type Name } from "../../domain/values";
 import { parseCategoryName } from "../../domain/task-category";
 import { notifyCommentUseCase } from "./manage-inbox";
 import { assignableUserIdUseCase } from "./manage-members";
@@ -41,12 +41,10 @@ async function assignee(projectId: string, userId: string | null | undefined, po
  * one): blank or left out names none.
  */
 function namesOf(request: { categoryName?: unknown; milestoneName?: unknown }) {
-  const blank = (value: unknown) =>
-    value === undefined || value === null || (typeof value === "string" && !value.trim());
   const options = (field: string) => ({ field, typeCode: "invalid_task_field" });
   return {
-    category: blank(request.categoryName) ? null : parseCategoryName(request.categoryName, options("categoryName")),
-    milestone: blank(request.milestoneName)
+    category: isBlank(request.categoryName) ? null : parseCategoryName(request.categoryName, options("categoryName")),
+    milestone: isBlank(request.milestoneName)
       ? null
       : parseMilestoneName(request.milestoneName, options("milestoneName")),
   };
@@ -58,13 +56,17 @@ function namesOf(request: { categoryName?: unknown; milestoneName?: unknown }) {
  */
 async function categoryIdNamed(projectId: string, name: Name, ports: TaskFlowPorts) {
   const found = findByName(await ports.references.categories(projectId), name);
-  return found ? found.id : ports.references.categoryIdByName(projectId, name, ports.clock.now());
+  return found
+    ? found.id
+    : ports.references.categoryIdByName(projectId, name, { id: ports.ids.create(), now: ports.clock.now() });
 }
 
 /** The same for a milestone; `dueOn` is given only to one that is made. */
 async function milestoneIdNamed(projectId: string, name: Name, dueOn: CalendarDate | null, ports: TaskFlowPorts) {
   const found = findByName(await ports.references.milestones(projectId), name);
-  return found ? found.id : ports.references.milestoneIdByName(projectId, name, dueOn, ports.clock.now());
+  return found
+    ? found.id
+    : ports.references.milestoneIdByName(projectId, name, dueOn, { id: ports.ids.create(), now: ports.clock.now() });
 }
 
 export async function createTaskFlowUseCase(

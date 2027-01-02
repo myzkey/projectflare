@@ -83,6 +83,7 @@ export async function evaluateAutomationsUseCase(message: AutomationQueueMessage
       resumed ??
       (!spent && ruleMatches(rule, message.trigger, task)
         ? await automations.claimRun({
+            id: ports.flow.ids.create(),
             ruleId: rule.id,
             projectId: rule.projectId,
             taskId: task.id,

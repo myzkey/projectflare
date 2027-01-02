@@ -16,8 +16,8 @@ export function createTaskReferencePorts(env: Env): TaskReferences {
     projectOfTask: (taskId) => taskProjectId(env, taskId),
     categories: (projectId) => listTaskReferences(env, "task_categories", projectId),
     milestones: (projectId) => listTaskReferences(env, "task_milestones", projectId),
-    categoryIdByName: (projectId, name, now) => resolveTaskCategoryId(env, projectId, name, now),
-    milestoneIdByName: (projectId, name, dueOn, now) => resolveTaskMilestoneId(env, projectId, name, dueOn, now),
+    categoryIdByName: (projectId, name, made) => resolveTaskCategoryId(env, projectId, name, made),
+    milestoneIdByName: (projectId, name, dueOn, made) => resolveTaskMilestoneId(env, projectId, name, dueOn, made),
   };
 }
 
@@ -61,15 +61,15 @@ export async function resolveTaskCategoryId(
   env: Env,
   projectId: string,
   name: Name,
-  now: string,
+  made: { id: string; now: string },
 ): Promise<string | null> {
   const row = taskCategoryToRow({
-    id: crypto.randomUUID(),
+    id: made.id,
     projectId,
     name,
     color: defaultCategoryColor,
-    createdAt: now,
-    updatedAt: now,
+    createdAt: made.now,
+    updatedAt: made.now,
   });
   return insertOrGet(env, "task_categories", row);
 }
@@ -80,9 +80,9 @@ export async function resolveTaskMilestoneId(
   projectId: string,
   name: Name,
   dueOn: CalendarDate | null,
-  now: string,
+  made: { id: string; now: string },
 ): Promise<string | null> {
-  const row = milestoneToRow({ id: crypto.randomUUID(), projectId, name, dueOn, createdAt: now, updatedAt: now });
+  const row = milestoneToRow({ id: made.id, projectId, name, dueOn, createdAt: made.now, updatedAt: made.now });
   return insertOrGet(env, "task_milestones", row);
 }
 

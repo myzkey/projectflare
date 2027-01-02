@@ -167,6 +167,7 @@ describe.each(testDialects)("the task history's mappers on %s", (dialect) => {
     };
     const automation = createAutomationRepository(db.env);
     const run = await automation.claimRun({
+      id: "run_1",
       ruleId: "r1",
       projectId: "p1",
       taskId: "t1",

@@ -2,7 +2,7 @@ import type { SavedViewRepository, SavedViewUseCasePorts } from "@projectflare/c
 import { database } from "../database";
 import { insertWithinProjectLimit, updateViewWithinGroupLimit } from "../within-limit";
 import type { Env } from "../../cloudflare/env";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 import {
   savedViewColumns as columns,
   savedViewFromRow,
@@ -14,7 +14,7 @@ import {
 export function createSavedViewUseCasePorts(env: Env): SavedViewUseCasePorts {
   return {
     views: createSavedViewRepository(env),
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
   };
 }

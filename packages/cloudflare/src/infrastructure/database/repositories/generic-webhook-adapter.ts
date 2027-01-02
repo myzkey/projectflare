@@ -6,7 +6,7 @@ import type { Env } from "../../cloudflare/env";
 import { createTaskRepository } from "./task-repository";
 import { createWebhookEventRepository } from "./webhook-event-repository";
 import type { Clock } from "@projectflare/core/ports/clock";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 import { webhookEndpointColumns, webhookEndpointRecordFromRow, type WebhookEndpointRow } from "./webhook-mapper";
 
 /**
@@ -19,9 +19,7 @@ export function createGenericWebhookPorts(
   clock: Clock = systemClock,
 ): GenericWebhookPorts {
   return {
-    ids: {
-      create: () => crypto.randomUUID(),
-    },
+    ids: uuidIds,
     clock,
     tokens: {
       verify: async (token, hash) => timingSafeEqual(await sha256Hex(token), hash),

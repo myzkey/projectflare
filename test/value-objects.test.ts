@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { checkDate, checkTextFields } from "../packages/core/src/domain/input-checks";
 import {
+  isBlank,
   type CalendarDate,
   maxPosition,
   maxTextBytes,
@@ -265,6 +266,11 @@ describe("numbers, booleans, enums and ids", () => {
     expect(failure(() => parseHexColor("red", { field: "color", code: "category_color_invalid" }))).toMatchObject({
       code: "category_color_invalid",
     });
+  });
+
+  it("tells a field sent blank from one sent", () => {
+    expect([undefined, null, "", "  ", "\n"].map(isBlank)).toEqual([true, true, true, true, true]);
+    expect([" a ", 0, false, [], {}].map(isBlank)).toEqual([false, false, false, false, false]);
   });
 
   it("takes one of the allowed values exactly", () => {

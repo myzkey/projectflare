@@ -58,6 +58,6 @@ export function createSystemUpdatePorts(env: Env, fetcher: typeof fetch = fetch)
     },
     audit: createAuditLog(env),
     clock: systemClock,
-    ids: { next: () => `upd_${crypto.randomUUID()}` },
+    ids: { create: () => `upd_${crypto.randomUUID()}` },
   };
 }
