@@ -244,6 +244,18 @@ describe("the access matrix", () => {
     expect(wrong).toEqual([]);
   });
 
+  it("lets a read-only token call no route that changes something", async () => {
+    const open: string[] = [];
+    for (const route of apiRoutes.filter((route) => !route.startsWith("GET "))) {
+      const { method, path } = requestFor(route);
+      for (const role of Object.keys(roles) as Role[]) {
+        const access = accessOf(role, "readOnly") as unknown as RequestAccess;
+        if ((await outcomeOf(() => authorizeApiRoute(method, path, access))) === "allowed") open.push(route);
+      }
+    }
+    expect([...new Set(open)]).toEqual([]);
+  });
+
   it("hides what is not there, or is elsewhere, from those who may open everything", async () => {
     const owner = accessOf("owner", "none");
     for (const [operation, target, answer] of [

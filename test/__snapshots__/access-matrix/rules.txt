@@ -1,20 +1,20 @@
 # What each operation requires
 profile.read                 user
-profile.update               user
+profile.update               user +writes
 plugins.catalog              user
 workspaces.list              user
 projects.list                user
 apiTokens.list               workspace member
-apiTokens.create             workspace member
-apiTokens.revoke             user
+apiTokens.create             workspace member +writes
+apiTokens.revoke             user +writes
 auditLog.read                workspace admin
 announcements.read           workspace member
-announcements.markRead       workspace member
+announcements.markRead       workspace member +writes
 announcements.manage         workspace admin
 customEmojis.read            workspace member
 customEmojis.manage          workspace member +writes
 onboarding.read              workspace member
-onboarding.welcome           workspace member
+onboarding.welcome           workspace member +writes
 onboarding.manage            workspace admin
 sampleProject.delete         workspace admin
 installation.manage          installation
@@ -26,11 +26,13 @@ members.manage               workspace admin
 membership.leave             workspace member +noToken
 invitations.read             workspace admin
 invitations.create           workspace admin
-invitations.manageOwn        user
+invitations.manageOwn        user +writes
 invitations.open             user
+invitations.accept           user +writes
 plugins.read                 workspace member
 plugins.manage               workspace admin
 plugins.useRoutes            workspace member
+plugins.postToRoutes         workspace member +writes
 workspace.projects.read      workspace member
 workspace.tasks.read         workspace member
 inbox.read                   workspace member
@@ -121,12 +123,12 @@ POST /api/workspaces/:workspaceId/invitations                                   
 POST /api/invitations/:invitationId/resend                                           invitations.manageOwn
 DELETE /api/invitations/:invitationId                                                invitations.manageOwn
 GET /api/invite/:token                                                               invitations.open
-POST /api/invite/:token/accept                                                       invitations.open
+POST /api/invite/:token/accept                                                       invitations.accept
 GET /api/workspaces/:workspaceId/plugins                                             plugins.read
 POST /api/workspaces/:workspaceId/plugins                                            plugins.manage
 PATCH /api/workspaces/:workspaceId/plugins/:pluginId                                 plugins.manage
 GET /api/workspaces/:workspaceId/plugins/:pluginId/routes/:routeName                 plugins.useRoutes
-POST /api/workspaces/:workspaceId/plugins/:pluginId/routes/:routeName                plugins.useRoutes
+POST /api/workspaces/:workspaceId/plugins/:pluginId/routes/:routeName                plugins.postToRoutes
 GET /api/workspaces/:workspaceId/projects                                            workspace.projects.read
 GET /api/workspaces/:workspaceId/tasks                                               workspace.tasks.read
 GET /api/workspaces/:workspaceId/task-figures                                        workspace.tasks.read

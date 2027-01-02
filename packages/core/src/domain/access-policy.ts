@@ -6,7 +6,8 @@ import type { ProjectResourceKind, ProjectRole } from "./access";
  * last owner, whose a saved view is) themselves.
  *
  * Requests made with an API token can only do less than the user may:
- * - a read-only token does nothing that `writes` (and nothing that needs more than a project viewer);
+ * - a read-only token does nothing that `writes` (and nothing that needs more than a project viewer): every
+ *   operation that changes something either `writes` or is for editors or admins, whatever way in it has;
  * - a token never administers an organization or the installation, never leaves an organization for its user, and
  *   never makes organizations (`noToken`);
  * - a token reaches only its own organization, and only its projects when it names some (`tokenProjectAccessError`);
@@ -31,6 +32,10 @@ export type AccessRequirement =
 
 const user = { on: "user" } as const satisfies AccessRequirement;
 const workspaceMember = { on: "workspace", role: "member" } as const satisfies AccessRequirement;
+/** A member's own change in the organization. */
+const workspaceMemberWrites = { on: "workspace", role: "member", writes: true } as const satisfies AccessRequirement;
+/** A signed-in user's own change. */
+const userWrites = { on: "user", writes: true } as const satisfies AccessRequirement;
 const workspaceAdmin = { on: "workspace", role: "admin" } as const satisfies AccessRequirement;
 const installation = { on: "installation" } as const satisfies AccessRequirement;
 const project = (role: ProjectRole) => ({ on: "project", role }) as const satisfies AccessRequirement;
@@ -40,23 +45,23 @@ const wikiPage = (role: ProjectRole) => ({ on: "wiki_page", role }) as const sat
 export const accessRequirements = {
   "profile.read": user,
   // Everyone may rename themselves, even before joining an organization.
-  "profile.update": user,
+  "profile.update": userWrites,
   "plugins.catalog": user,
   "workspaces.list": user,
   "projects.list": user,
   // Tokens belong to their creator; the use cases check ownership (admins may also revoke) and refuse tokens.
   "apiTokens.list": workspaceMember,
-  "apiTokens.create": workspaceMember,
-  "apiTokens.revoke": user,
+  "apiTokens.create": workspaceMemberWrites,
+  "apiTokens.revoke": userWrites,
   "auditLog.read": workspaceAdmin,
   "announcements.read": workspaceMember,
-  "announcements.markRead": workspaceMember,
+  "announcements.markRead": workspaceMemberWrites,
   "announcements.manage": workspaceAdmin,
   // Any member adds the organization's emoji; the use case lets only its uploader or an admin delete one.
   "customEmojis.read": workspaceMember,
-  "customEmojis.manage": { on: "workspace", role: "member", writes: true },
+  "customEmojis.manage": workspaceMemberWrites,
   "onboarding.read": workspaceMember,
-  "onboarding.welcome": workspaceMember,
+  "onboarding.welcome": workspaceMemberWrites,
   "onboarding.manage": workspaceAdmin,
   "sampleProject.delete": workspaceAdmin,
   "installation.manage": installation,
@@ -71,18 +76,21 @@ export const accessRequirements = {
   // Project admins may invite into their project; the use case checks that.
   "invitations.create": workspaceAdmin,
   // The use cases check whose invitation it is, or the invitation's token.
-  "invitations.manageOwn": user,
+  "invitations.manageOwn": userWrites,
   "invitations.open": user,
+  "invitations.accept": userWrites,
   "plugins.read": workspaceMember,
   "plugins.manage": workspaceAdmin,
+  // A plugin's route read (GET) and posted to: what it does with a POST is the plugin's, so it counts as a change.
   "plugins.useRoutes": workspaceMember,
+  "plugins.postToRoutes": workspaceMemberWrites,
   "workspace.projects.read": workspaceMember,
   // Only tasks of projects the caller can see (the use cases filter them), a task by key (PF-142) included.
   "workspace.tasks.read": workspaceMember,
   // The caller's own inbox: the use cases only ever read and change the caller's notifications.
   "inbox.read": workspaceMember,
-  "inbox.markAllRead": { on: "workspace", role: "member", writes: true },
-  "inbox.mark": { on: "user", writes: true },
+  "inbox.markAllRead": workspaceMemberWrites,
+  "inbox.mark": userWrites,
   "projects.create": workspaceAdmin,
   // The repositories linked to a project only to those who can open it (the use case filters them).
   "github.repositories.read": workspaceMember,
