@@ -121,6 +121,7 @@ describe.each(testDialects)("readiness and diagnostics on %s", (dialect) => {
     const report = (await admin.json()) as Record<string, any>;
     expect(report).toMatchObject({
       authMode: "access",
+      database: dialect === "postgres" ? "postgresql" : "d1",
       telemetry: "none",
       readiness: { ready: true },
       migration: { expected: expectedMigrations[dialect === "postgres" ? "postgres" : "sqlite"] },

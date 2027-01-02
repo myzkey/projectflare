@@ -23,6 +23,8 @@ export async function diagnostics(env: Env, now = new Date()) {
     commit: env.SOURCE_COMMIT ?? null,
     channel: env.UPDATE_CHANNEL ?? null,
     authMode: isManagedMode(env) ? "managed" : "access",
+    // The kind of database only, never its name or address.
+    database: schema.dialect === null ? null : schema.dialect === "postgres" ? "postgresql" : "d1",
     managed: isManagedMode(env) ? await managedStatus(env) : null,
     readiness: ready,
     bindings: { db: schema.dialect !== null, files: Boolean(env.FILES), queue: Boolean(env.PROJECTFLARE_QUEUE) },
