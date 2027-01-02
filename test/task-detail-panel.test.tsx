@@ -8,6 +8,7 @@ import { doneToggle } from "@/features/change-task-status";
 import { groupRows, matchesAssignee, matchesQuery, sortTasks } from "@/features/filter-tasks";
 import type { Task, TaskStatusDefinition } from "@/shared/api";
 import { preloadMarkdownEditor, preloadMarkdownView } from "../packages/ui/src";
+import { reply, resetApp, stubApi } from "./support/app";
 import { relativesFrom } from "./support/task-relatives";
 
 // Pages load on demand (lazyPage), and so do the Markdown editor and renderer (React.lazy in @projectflare/ui):
@@ -190,62 +191,44 @@ describe("task list, board and detail panel", () => {
   beforeEach(() => {
     localStorage.clear();
     localStorage.setItem("projectflare.locale", "en");
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const path = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
-        const url = (path.startsWith("http") ? new URL(path).pathname : path).split("?")[0];
-        if (hanging.includes(url)) return new Promise<Response>(() => {});
-        // An upload: the stored file, with its Markdown.
-        if (init?.body instanceof FormData) {
-          const file = init.body.get("file") as File;
-          return new Response(
-            JSON.stringify({ id: "att_1", file_name: file.name, markdown: `![${file.name}](/files/att_1)` }),
-            { headers: { "content-type": "application/json" } },
-          );
-        }
-        // A reaction given or taken back: the comment as it was (the timeline is read again).
-        if (init?.method === "PUT" || init?.method === "DELETE") {
-          return new Response(JSON.stringify({ id: url.split("/")[5] }), {
-            headers: { "content-type": "application/json" },
-          });
-        }
-        if (init?.method === "PATCH" || init?.method === "POST") {
-          const body = JSON.parse(String(init.body ?? "{}"));
-          return new Response(JSON.stringify({ id: url.split("/").pop(), ...body }), {
-            headers: { "content-type": "application/json" },
-          });
-        }
-        // One task on its own (by its id, or by its key in the organization): the list's, with its whole description
-        // (the list has only its start); the tasks around it as the server reads them.
-        const own = /^\/api\/tasks\/([^/]+)$/.exec(url) ?? /^\/api\/workspaces\/ws_demo\/tasks\/([^/]+)$/.exec(url);
-        const listed =
-          own &&
-          !overrides[url] &&
-          tasks.find(
-            (candidate) =>
-              candidate.id === own[1] || ("task_key" in candidate && candidate.task_key === decodeURIComponent(own[1])),
-          );
-        const relatives = /^\/api\/tasks\/([^/]+)\/relatives$/.exec(url);
-        const body =
-          overrides[url] ??
-          responses[url] ??
-          (listed ? { ...listed, ...fullDescriptions[listed.id] } : null) ??
-          (relatives ? relativesFrom(tasks, relatives[1]) : null);
-        if (!body) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
-        return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
-      }),
-    );
+    // This file's own API: every request is answered here (nothing is taken from the shared answers).
+    stubApi((url, init) => {
+      if (hanging.includes(url)) return new Promise<Response>(() => {});
+      // An upload: the stored file, with its Markdown.
+      if (init?.body instanceof FormData) {
+        const file = init.body.get("file") as File;
+        return reply({ id: "att_1", file_name: file.name, markdown: `![${file.name}](/files/att_1)` });
+      }
+      // A reaction given or taken back: the comment as it was (the timeline is read again).
+      if (init?.method === "PUT" || init?.method === "DELETE") return reply({ id: url.split("/")[5] });
+      if (init?.method === "PATCH" || init?.method === "POST") {
+        return reply({ id: url.split("/").pop(), ...JSON.parse(String(init.body ?? "{}")) });
+      }
+      // One task on its own (by its id, or by its key in the organization): the list's, with its whole description
+      // (the list has only its start); the tasks around it as the server reads them.
+      const own = /^\/api\/tasks\/([^/]+)$/.exec(url) ?? /^\/api\/workspaces\/ws_demo\/tasks\/([^/]+)$/.exec(url);
+      const listed =
+        own &&
+        !overrides[url] &&
+        tasks.find(
+          (candidate) =>
+            candidate.id === own[1] || ("task_key" in candidate && candidate.task_key === decodeURIComponent(own[1])),
+        );
+      const relatives = /^\/api\/tasks\/([^/]+)\/relatives$/.exec(url);
+      const body =
+        overrides[url] ??
+        responses[url] ??
+        (listed ? { ...listed, ...fullDescriptions[listed.id] } : null) ??
+        (relatives ? relativesFrom(tasks, relatives[1]) : null);
+      return body ? reply(body) : reply({ error: "not_found" }, 404);
+    });
   });
 
   afterEach(() => {
     overrides = {};
     hanging = [];
     fullDescriptions = {};
-    cleanup();
-    window.history.replaceState(null, "", "/");
-    vi.unstubAllGlobals();
-    localStorage.clear();
+    resetApp();
   });
 
   it("lets the author edit their own comment in place, and marks an edited one", async () => {

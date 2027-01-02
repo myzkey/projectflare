@@ -3,9 +3,10 @@
 // The shell on phones and tablets (docs/design.md, "Responsive"). jsdom has no layout: every size's controls are in
 // the document, so these tests check what each offers and where it leads, not what is hidden at which width.
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { App } from "@/app/app";
 import { preloadPages } from "@/shared/lib";
+import { reply, resetApp, stubApi } from "./support/app";
 
 // Pages load on demand (lazyPage); compile them once before the tests, so a loaded run does not time out on a
 // page that is still being compiled (see automation-ui-render.test.tsx).
@@ -78,24 +79,11 @@ describe("responsive shell", () => {
     localStorage.clear();
     localStorage.setItem("projectflare.locale", "en");
     responses = baseResponses();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL) => {
-        const path = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
-        const url = (path.startsWith("http") ? new URL(path).pathname : path).split("?")[0] ?? "";
-        const body = responses[url];
-        if (body === undefined) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
-        return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
-      }),
-    );
+    // This file's own API: what it does not list is not found (nothing is taken from the shared answers).
+    stubApi((url) => (responses[url] === undefined ? reply({ error: "not_found" }, 404) : reply(responses[url])));
   });
 
-  afterEach(() => {
-    cleanup();
-    window.history.replaceState(null, "", "/");
-    vi.unstubAllGlobals();
-    localStorage.clear();
-  });
+  afterEach(resetApp);
 
   it("shows the unread notifications on the inbox tab", async () => {
     window.history.replaceState(null, "", "/my-tasks");

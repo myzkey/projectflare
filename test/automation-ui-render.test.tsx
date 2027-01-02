@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
 import { preloadPages } from "@/shared/lib";
+import { reply, resetApp, stubApi } from "./support/app";
 
 // The integrations page loads on demand (lazyPage), and vitest compiles its module graph the first time it is
 // imported. Under a loaded full run that took longer than findByRole's 1 s, so the first test timed out on a page
@@ -81,28 +82,17 @@ function openApp(path: string) {
 
 describe("automation and flow metrics UI", () => {
   beforeEach(() => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input).split("?")[0] ?? "";
-        if (url === "/api/projects/prj_1/tasks") return new Response(JSON.stringify([]));
-        if (init?.method === "POST") {
-          return new Response(JSON.stringify({ id: "rule_2", project_id: "prj_1", ...JSON.parse(String(init.body)) }));
-        }
-        const body = responses[url];
-        return body
-          ? new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })
-          : new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
-      }),
-    );
+    // This file's own API: a new rule comes back as it was sent; what is not listed is not found.
+    stubApi((url, init) => {
+      if (url === "/api/projects/prj_1/tasks") return reply([]);
+      if (init?.method === "POST") {
+        return reply({ id: "rule_2", project_id: "prj_1", ...JSON.parse(String(init.body)) });
+      }
+      return responses[url] ? reply(responses[url]) : reply({ error: "not_found" }, 404);
+    });
   });
 
-  afterEach(() => {
-    cleanup();
-    localStorage.clear();
-    window.history.replaceState(null, "", "/");
-    vi.unstubAllGlobals();
-  });
+  afterEach(resetApp);
 
   it("lists rules in words and creates one", async () => {
     openApp("/projects/p/integrations?section=automations");
