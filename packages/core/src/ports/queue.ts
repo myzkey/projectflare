@@ -16,13 +16,6 @@ export type GitHubQueueMessage = {
   payload?: GitHubWebhookPayload;
 };
 
-export type GenericWebhookQueueMessage = {
-  type: "generic.task.created";
-  projectId: string;
-  taskId: string;
-  source: string | null;
-};
-
 /** Evaluate a project's automation rules for the events of one change (or an overdue task). */
 export type AutomationQueueMessage = {
   type: "automation.evaluate";
@@ -31,13 +24,6 @@ export type AutomationQueueMessage = {
   trigger: AutomationTriggerInput;
   /** Only this rule: a stalled run sent again by the cron resumes, and other rules are not evaluated again. */
   ruleId?: string;
-};
-
-/** No longer sent (each cron pass is bounded and the next goes on): still accepted, and ignored, for one release. */
-export type AutomationOverdueScanMessage = {
-  type: "automation.overdue_scan";
-  today: string;
-  after: { dueOn: string; id: string };
 };
 
 /** The work of a saved task change, kept in outbox_messages: the message carries only the row's id. */
@@ -56,8 +42,6 @@ export type RecurrenceQueueMessage = {
 
 export type ProjectFlareQueueMessage =
   | GitHubQueueMessage
-  | GenericWebhookQueueMessage
   | AutomationQueueMessage
-  | AutomationOverdueScanMessage
   | OutboxQueueMessage
   | RecurrenceQueueMessage;

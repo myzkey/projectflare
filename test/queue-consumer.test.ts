@@ -33,9 +33,17 @@ describe.each(testDialects)("queue consumer on %s", (dialect) => {
   });
 
   it("retries only the message that failed, records its error, and handles the rest of the batch", async () => {
-    const broken = message("m_broken", { type: "generic.task.created", projectId: "prj_missing", taskId: "x" }, 2);
+    const made = await api("POST", "/api/projects/prj_a/automations", {
+      name: "Late",
+      trigger: { type: "task.overdue" },
+      actions: [{ type: "notify", title: "Late", body: "{{task.title}}" }],
+    });
+    expect(made.status).toBe(201);
+    const evaluate = { type: "automation.evaluate", projectId: "prj_a", taskId: "tsk_a" };
+    // Without its trigger the message cannot be handled.
+    const broken = message("m_broken", { ...evaluate, taskId: "x" }, 2);
     const unknown = message("m_unknown", { type: "something.new", projectId: "prj_a" });
-    const fine = message("m_fine", { type: "generic.task.created", projectId: "prj_a", taskId: "tsk_a", source: null });
+    const fine = message("m_fine", { ...evaluate, trigger: { kind: "overdue", dueOn: "2026-01-01" } });
     await consume("projectflare-events", [broken, unknown, fine]);
 
     expect(fine.ack).toHaveBeenCalledOnce();
@@ -55,7 +63,7 @@ describe.each(testDialects)("queue consumer on %s", (dialect) => {
       expect.objectContaining({
         message_id: "m_broken",
         queue: "projectflare-events",
-        message_type: "generic.task.created",
+        message_type: "automation.evaluate",
         target_id: "x",
         attempts: 2,
         dead_at: null,

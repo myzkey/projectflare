@@ -19,10 +19,7 @@ import { database, hasDatabase, sqlNow } from "../../database/database";
 import { type Env, managedAuthConfig, type ManagedAuthConfig } from "../env";
 import { verifyOidcJwt } from "./oidc-jwt";
 import { warnInvitationsWaiting } from "./invitation-limit";
-import { newUserId } from "../ids";
-
-/** The organization a fresh installation's owner owns (created by the first migration). */
-const instanceWorkspaceId = "ws_demo";
+import { bootstrapWorkspaceId, newUserId } from "../ids";
 
 type SignedIn = { id: string; email: string; name: string; group: null };
 
@@ -255,7 +252,7 @@ function identityLinks(env: Env): IdentityLinkRepository {
 const managedInstance = (config: ManagedAuthConfig) => ({
   instanceId: config.instanceId,
   issuer: config.issuer,
-  workspaceId: instanceWorkspaceId,
+  workspaceId: bootstrapWorkspaceId,
 });
 
 /** POST /api/system/provision: makes the given identity the owner of this instance, once (provisionInstanceUseCase). */

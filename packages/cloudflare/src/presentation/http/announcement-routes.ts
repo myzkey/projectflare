@@ -5,7 +5,7 @@ import {
   markAnnouncementsReadUseCase,
 } from "@projectflare/core/application/usecases/manage-announcements";
 import { isWorkspaceAdmin } from "@projectflare/core/domain/access";
-import { bootstrapWorkspaceId } from "../../infrastructure/cloudflare/identity/access-user";
+import { bootstrapWorkspaceId } from "../../infrastructure/cloudflare/ids";
 import { createAnnouncementPorts } from "../../infrastructure/adapters";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";

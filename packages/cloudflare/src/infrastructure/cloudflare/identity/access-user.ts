@@ -5,6 +5,7 @@ import { accessHalfConfigured, accessMode, type Env, isDevelopmentMode, isManage
 import { type AccessIdentity, accessJwtConfig, verifyAccessJwt } from "./access-jwt";
 import { signInManaged } from "./managed-user";
 import { warnInvitationsWaiting } from "./invitation-limit";
+import { bootstrapWorkspaceId } from "../ids";
 
 export type AccessUser = {
   id: string;
@@ -12,9 +13,6 @@ export type AccessUser = {
   name: string;
   group: string | null;
 };
-
-/** The organization a fresh installation's first user owns (created by the first migration). */
-export const bootstrapWorkspaceId = "ws_demo";
 
 /**
  * The signed-in user, from Cloudflare Access. When ACCESS_TEAM_DOMAIN and ACCESS_AUD are set, the Access JWT is

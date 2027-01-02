@@ -128,7 +128,6 @@ describe("the webhook event state machine", () => {
     ]);
     expect(readOnlyQueueAction("outbox.dispatch")).toEqual({ ack: true });
     expect(readOnlyQueueAction("recurrence.run")).toEqual({ ack: true });
-    expect(readOnlyQueueAction("automation.overdue_scan")).toEqual({ ack: true });
     expect(readOnlyQueueAction("github.webhook")).toEqual({ ack: false, retryDelaySeconds: 300 });
     expect(readOnlyQueueAction(undefined)).toEqual({ ack: false, retryDelaySeconds: 300 });
   });

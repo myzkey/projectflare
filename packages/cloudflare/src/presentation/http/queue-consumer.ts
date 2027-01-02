@@ -7,7 +7,6 @@ import { readOnlyQueueAction } from "@projectflare/core/domain/instance";
 import { WebhookEventBusyError } from "@projectflare/core/domain/webhook";
 import { createQueueFailureRepository, instanceStatePorts } from "../../infrastructure/adapters";
 import type { Env, QueuedMessage } from "../../infrastructure/cloudflare/env";
-import { notifyProject } from "../actions";
 import { evaluateQueuedAutomations } from "../jobs/automation-runner";
 import { runRecurrence } from "../jobs/recurrence-runner";
 import { processOutbox } from "../jobs/task-flow";
@@ -73,8 +72,6 @@ function isDeadLetterQueue(queue: string) {
 /** The fields each type needs, checked before it is handled: a message without them fails (and ends in the DLQ). */
 const requiredQueueFields: Record<QueuedMessage["type"], string[]> = {
   "github.webhook": ["eventId", "eventName"],
-  "generic.task.created": ["projectId"],
-  "automation.overdue_scan": ["today"],
   "automation.evaluate": ["projectId", "taskId"],
   "outbox.dispatch": ["id"],
   "recurrence.run": ["recurrenceId", "occurrenceDate"],
@@ -86,7 +83,6 @@ function checkQueueMessage(body: QueuedMessage) {
   if (!fields) return;
   const missing = fields.filter((field) => typeof message[field] !== "string" || !message[field]);
   if (body.type === "automation.evaluate" && typeof body.trigger?.kind !== "string") missing.push("trigger");
-  if (body.type === "automation.overdue_scan" && typeof body.after?.id !== "string") missing.push("after");
   if (missing.length) throw new Error(`invalid ${body.type} message: missing ${missing.join(", ")}`);
 }
 
@@ -104,18 +100,6 @@ async function handleQueueMessage(env: Env, body: QueuedMessage): Promise<void> 
       return processGitHubQueueMessage(env, body);
     case "outbox.dispatch":
       return processOutbox(env, body.id);
-    case "generic.task.created":
-      // No longer sent (a webhook's task is notified as any new task): kept for one release, for messages
-      // still in the queue during the deploy.
-      return notifyProject(env, body.projectId, {
-        title: "Webhook task created",
-        body: `A ${body.source || "generic"} webhook created a task.`,
-        source: "generic_webhook",
-      });
-    case "automation.overdue_scan":
-      // No longer sent (one cron pass is bounded, and the next one goes on with what it left): kept for one
-      // release, for messages still in the queue during the deploy. The next pass reaches those tasks.
-      return;
     case "automation.evaluate":
       // Finished runs and actions are recorded, so a retry only runs what is left.
       return evaluateQueuedAutomations(env, body);
