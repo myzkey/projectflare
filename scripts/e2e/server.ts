@@ -9,7 +9,8 @@
  *      requests a minute.
  *
  * E2E_PORT (default 8788) picks the port, and with it the state directory, so several worktrees, agents or a
- * running `pnpm dev` (8787) do not collide. E2E_SKIP_BUILD=1 reuses dist/ from an earlier build.
+ * running `pnpm dev` (8787) do not collide. E2E_SKIP_BUILD=1 reuses dist/ from an earlier build. E2E_SEED=0 leaves
+ * the demo data out: the database as a new installation has it, from the migrations alone.
  */
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -31,7 +32,7 @@ function run(command: string, args: string[]) {
 if (process.env.E2E_SKIP_BUILD !== "1") run("pnpm", ["build"]);
 rmSync(state, { recursive: true, force: true });
 run("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "projectflare", "--local", `--persist-to=${state}`]);
-run("node", ["scripts/seed/run.ts", `--persist-to=${state}`]);
+if (process.env.E2E_SEED !== "0") run("node", ["scripts/seed/run.ts", `--persist-to=${state}`]);
 
 /** wrangler.toml without its [[ratelimits]] tables (each up to the next table that is not one of its own). */
 function withoutRateLimits(toml: string) {
