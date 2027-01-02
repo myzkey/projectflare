@@ -3,13 +3,18 @@ import {
   requestSystemUpdateUseCase,
   systemUpdateOverviewUseCase,
 } from "@projectflare/core/application/usecases/manage-system-update";
+import {
+  renewVersionReportIdUseCase,
+  setVersionReportChoiceUseCase,
+  versionReportOverviewUseCase,
+} from "@projectflare/core/application/usecases/manage-version-report";
 import { ApplicationError } from "@projectflare/core/domain/errors";
-import { createSystemUpdatePorts } from "../../infrastructure/adapters";
+import { createSystemUpdatePorts, createVersionReportPorts } from "../../infrastructure/adapters";
 import { isManagedMode } from "../../infrastructure/cloudflare/env";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { diagnostics } from "./diagnostics";
 import { json } from "./responses";
-import { readOptionalJsonObject } from "./request-body";
+import { readJsonObject, readOptionalJsonObject } from "./request-body";
 
 function ports({ env }: RouteContext) {
   // The request is kept in the database for the build to read.
@@ -38,4 +43,18 @@ export const systemUpdateRoutes = {
     const body = await readOptionalJsonObject<{ tag?: unknown }>(context.request);
     return json(await requestSystemUpdateUseCase({ tag: body.tag, userId: context.access.user.id }, ports(context)));
   },
+  // The opt-in version report (docs/operations.md, "Version report"): the choice, the id and the exact body.
+  "GET /api/system/version-report": async ({ env }) =>
+    json(await versionReportOverviewUseCase(createVersionReportPorts(env))),
+  "PUT /api/system/version-report": async ({ env, request, access }) => {
+    const body = await readJsonObject<{ enabled?: unknown }>(request);
+    return json(
+      await setVersionReportChoiceUseCase(
+        { enabled: body.enabled, userId: access.user.id },
+        createVersionReportPorts(env),
+      ),
+    );
+  },
+  "POST /api/system/version-report/instance-id": async ({ env, access }) =>
+    json(await renewVersionReportIdUseCase({ userId: access.user.id }, createVersionReportPorts(env))),
 } satisfies RouteHandlers;

@@ -181,3 +181,6 @@ export { createApiTokenUseCasePorts } from "./database/repositories/api-token-re
 
 /** Updating the installation: the request is kept in the database for the build to read. */
 export { createSystemUpdatePorts } from "./cloudflare/system-update/system-update-ports";
+
+/** The opt-in version report: the admin's choice, the id and where it would go. */
+export { createVersionReportPorts } from "./cloudflare/version-report/version-report-ports";

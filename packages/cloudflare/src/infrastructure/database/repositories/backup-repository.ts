@@ -104,6 +104,7 @@ export const excludedTables: Partial<Record<TableName, string>> = {
   system_provisioning: "the new instance is provisioned by its control plane",
   instance_settings: "the new instance's limits and state are its own",
   instance_identity: "the new instance's claim",
+  instance_version_report: "the new instance's own choice and report id: a copy never reports as the old one",
   instance_operation_lock: "the new instance's operations",
   instance_restores: "the new instance's restores",
 };

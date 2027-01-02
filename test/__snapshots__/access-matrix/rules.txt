@@ -110,6 +110,9 @@ PUT /api/system/state                                                           
 GET /api/system/update                                                               installation.manage
 POST /api/system/update/check                                                        installation.manage
 POST /api/system/update                                                              installation.manage
+GET /api/system/version-report                                                       installation.manage
+PUT /api/system/version-report                                                       installation.manage
+POST /api/system/version-report/instance-id                                          installation.manage
 POST /api/workspaces                                                                 workspace.create
 GET /api/workspaces/:workspaceId                                                     workspace.read
 PATCH /api/workspaces/:workspaceId                                                   workspace.update
