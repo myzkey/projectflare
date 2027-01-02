@@ -57,7 +57,7 @@ describe("the webhook event state machine", () => {
     const claimable = webhookEventStatuses.filter(
       (status) => applyWebhookEventTransition(at(status), claimWebhookEvent(now)) !== null,
     );
-    expect(claimable).toEqual(["received", "queued", "failed"]);
+    expect(claimable).toEqual(["queued", "failed"]);
     expect(applyWebhookEventTransition(at("queued"), claimWebhookEvent(now))).toMatchObject({
       status: "processing",
       processedAt: "2026-12-01 10:00:00",
@@ -70,7 +70,7 @@ describe("the webhook event state machine", () => {
   });
 
   it("queues again only an event nobody holds and that has not finished", () => {
-    for (const status of ["queued", "failed", "received"]) {
+    for (const status of ["queued", "failed"]) {
       expect(applyWebhookEventTransition(at(status, { error: "x" }), requeueWebhookEvent())).toMatchObject({
         status: "queued",
         error: null,
@@ -106,7 +106,7 @@ describe("the webhook event state machine", () => {
     expect(webhookDeliveryAction({ repeat: false, event: at("queued") })).toBe("send");
     expect(webhookDeliveryAction({ repeat: true, event: at("processed") })).toBe("ignore");
     expect(webhookDeliveryAction({ repeat: true, event: at("skipped") })).toBe("ignore");
-    for (const status of ["queued", "processing", "failed", "received"]) {
+    for (const status of ["queued", "processing", "failed"]) {
       expect(webhookDeliveryAction({ repeat: true, event: at(status) })).toBe("requeue_and_send");
     }
   });

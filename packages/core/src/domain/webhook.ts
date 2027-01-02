@@ -67,20 +67,16 @@ export const webhookEventRetentionDays = {
 
 /**
  * Where a webhook event (GitHub or generic) stands: queued → processing (a consumer took it) → processed / skipped /
- * failed (with the error). `received` is the status of events kept before migration 0023.
+ * failed (with the error).
  */
-export const webhookEventStatuses = ["received", "queued", "processing", "processed", "skipped", "failed"] as const;
+export const webhookEventStatuses = ["queued", "processing", "processed", "skipped", "failed"] as const;
 export type WebhookEventStatus = (typeof webhookEventStatuses)[number];
 
 /** Finished: a repeat of the same delivery does nothing. */
 export const finishedWebhookStatuses: readonly string[] = ["processed", "skipped"] satisfies WebhookEventStatus[];
 
 /** Not finished and not being handled: a consumer may take it. */
-export const claimableWebhookStatuses: readonly string[] = [
-  "queued",
-  "failed",
-  "received",
-] satisfies WebhookEventStatus[];
+export const claimableWebhookStatuses: readonly string[] = ["queued", "failed"] satisfies WebhookEventStatus[];
 
 export function isFinishedWebhookStatus(status: string | null | undefined): boolean {
   return finishedWebhookStatuses.includes(status ?? "");

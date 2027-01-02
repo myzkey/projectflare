@@ -47,7 +47,7 @@ describe("domain constants and value objects in core", () => {
 
   it("names the webhook event statuses, which are finished and which a consumer may take", () => {
     expect(webhookEventStatuses.filter(isFinishedWebhookStatus)).toEqual(["processed", "skipped"]);
-    expect(webhookEventStatuses.filter(isClaimableWebhookStatus)).toEqual(["received", "queued", "failed"]);
+    expect(webhookEventStatuses.filter(isClaimableWebhookStatus)).toEqual(["queued", "failed"]);
     expect(isFinishedWebhookStatus(undefined)).toBe(false);
     expect(isClaimableWebhookStatus("processing")).toBe(false);
   });
