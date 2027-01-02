@@ -52,3 +52,22 @@ export class App {
     await expect(this.toast.filter({ hasText: text })).toBeVisible();
   }
 }
+
+/** What went wrong while a page was used: console errors, uncaught exceptions and failed API answers. */
+export function watchFailures(page: Page) {
+  const failures: string[] = [];
+  page.on("console", (message) => {
+    // The browser logs every answer of 400 or above: a link to something missing gets a 404 by design, and an answer
+    // of 500 or above is caught below with its path.
+    if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) {
+      failures.push(`console: ${message.text()}`);
+    }
+  });
+  page.on("pageerror", (error) => failures.push(`page: ${error.message}`));
+  page.on("response", (response) => {
+    if (response.url().includes("/api/") && response.status() >= 500) {
+      failures.push(`${response.request().method()} ${new URL(response.url()).pathname} → ${response.status()}`);
+    }
+  });
+  return failures;
+}

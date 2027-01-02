@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
-import type { Locator, Page } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 import { savesFinished } from "./support/app";
 import { expect, test } from "./support/people";
-import { openTask } from "./support/task-detail";
+import { commentCard, openTask } from "./support/task-detail";
 
 /**
  * Reactions to comments and the organization's stamps (#289), end to end: an emoji reaction given and taken back
@@ -20,10 +20,6 @@ const onePixelPng = Buffer.from(
 async function expectLoaded(image: Locator) {
   await expect(image).toBeVisible();
   await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
-}
-
-function commentCard(page: Page, text: string) {
-  return page.getByRole("region", { name: "Activity" }).getByRole("article").filter({ hasText: text });
 }
 
 test("an emoji reaction is given next to someone else's, counted, named and taken back", async ({
