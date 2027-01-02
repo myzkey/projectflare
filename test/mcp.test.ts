@@ -2,7 +2,41 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { forgetInstanceSettings } from "../packages/cloudflare/src/infrastructure/database/repositories/instance-settings-repository";
+import { projectFlareMcpTools } from "../packages/core/src/mcp-api";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+
+/** Every tool and the access it needs: a tool added, removed or given another access shows here. */
+const toolAccess = {
+  "projectflare.ai_activity.publish": "report",
+  "projectflare.projects.list": "read",
+  "projectflare.projects.get": "read",
+  "projectflare.tasks.list": "read",
+  "projectflare.tasks.get": "read",
+  "projectflare.tasks.create": "write",
+  "projectflare.tasks.update": "write",
+  "projectflare.tasks.set_status": "write",
+  "projectflare.tasks.assign": "write",
+  "projectflare.tasks.set_due": "write",
+  "projectflare.comments.list": "read",
+  "projectflare.comments.create": "write",
+  "projectflare.wiki.list": "read",
+  "projectflare.wiki.get": "read",
+  "projectflare.wiki.create": "write",
+  "projectflare.wiki.update": "write",
+  "projectflare.dependencies.list": "read",
+  "projectflare.notifications.send": "write",
+} as const;
+const toolsWith = (...access: string[]) =>
+  Object.entries(toolAccess)
+    .filter(([, needs]) => access.includes(needs))
+    .map(([name]) => name);
+
+describe("the MCP tools", () => {
+  it("are exactly these, each with the access it needs", () => {
+    expect(Object.fromEntries(projectFlareMcpTools.map((tool) => [tool.name, tool.access]))).toEqual(toolAccess);
+    expect(projectFlareMcpTools.map((tool) => tool.name)).toEqual(Object.keys(toolAccess));
+  });
+});
 
 describe.each(testDialects)("on %s", (dialect) => {
   let env: Env;
@@ -49,6 +83,15 @@ describe.each(testDialects)("on %s", (dialect) => {
     if (created.status !== 201) throw new Error(`token not created: ${JSON.stringify(created.body)}`);
     return created.body as { token: string; apiToken: { id: string } };
   }
+
+  /** Everything of prj_b a tool could change, to compare before and after. */
+  const snapshotOfProjectB = async () => ({
+    tasks: await db.all("SELECT * FROM tasks WHERE project_id = 'prj_b' ORDER BY id"),
+    comments: await db.all("SELECT id, body FROM task_comments ORDER BY id"),
+    pages: await db.all("SELECT id, title, body_markdown FROM wiki_pages ORDER BY id"),
+    notifications: await db.get("SELECT COUNT(*) AS n FROM notifications"),
+    sessions: await db.get("SELECT COUNT(*) AS n FROM ai_sessions WHERE project_id = 'prj_b'"),
+  });
 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
@@ -171,6 +214,104 @@ describe.each(testDialects)("on %s", (dialect) => {
       const otherTask = await call(token, "projectflare.tasks.update", { taskId: "tsk_b", title: "Owned" });
       expect(otherTask.body.result.isError).toBe(true);
       expect(await db.get("SELECT title FROM tasks WHERE id = 'tsk_b'")).toEqual({ title: "Secret B" });
+    });
+
+    it("lists to each kind of token exactly the tools it may call", async () => {
+      const listed = async (input: Record<string, unknown>) => {
+        const { token } = await createToken(input);
+        const tools = await mcp(token, { jsonrpc: "2.0", id: 1, method: "tools/list" });
+        return tools.body.result.tools.map((tool: { name: string }) => tool.name);
+      };
+      expect(await listed({ accessLevel: "read" })).toEqual(toolsWith("read"));
+      expect(await listed({ accessLevel: "write" })).toEqual(toolsWith("read", "write"));
+      expect(await listed({ purpose: "ai_activity", projectIds: ["prj_a"] })).toEqual(toolsWith("report"));
+    });
+
+    it("refuses every tool on another project's ids to a token limited to one project", async () => {
+      await db.exec(`
+      INSERT INTO wiki_pages (id, project_id, title, slug, body_markdown) VALUES ('wp_b', 'prj_b', 'Hidden', 'hidden', 'No');
+      INSERT INTO task_comments (id, task_id, author_user_id, body, created_at, updated_at) VALUES
+        ('c_b', 'tsk_b', NULL, 'Hidden comment', '2026-12-01T00:00:01.000Z', '2026-12-01T00:00:01.000Z');
+      INSERT INTO project_ai_activity_settings (project_id, enabled) VALUES ('prj_a', 1), ('prj_b', 1);
+    `);
+      const report = {
+        schemaVersion: 1,
+        projectId: "prj_b",
+        session: {
+          clientSessionId: "s1",
+          tool: "claude_code",
+          state: "active",
+          sequence: 1,
+          startedAt: new Date(Date.now() - 60_000).toISOString(),
+        },
+      };
+      // What each tool is asked, naming only things of prj_b; several for a tool that takes more than one id.
+      const calls: Record<keyof typeof toolAccess, Record<string, unknown>[]> = {
+        "projectflare.ai_activity.publish": [report],
+        "projectflare.projects.list": [],
+        "projectflare.projects.get": [{ projectId: "prj_b" }],
+        "projectflare.tasks.list": [{ projectId: "prj_b" }],
+        "projectflare.tasks.get": [{ taskId: "tsk_b" }],
+        "projectflare.tasks.create": [{ projectId: "prj_b", title: "Owned" }],
+        "projectflare.tasks.update": [{ taskId: "tsk_b", title: "Owned" }],
+        "projectflare.tasks.set_status": [{ taskId: "tsk_b", status: "done" }],
+        "projectflare.tasks.assign": [{ taskId: "tsk_b", assigneeUserId: null }],
+        "projectflare.tasks.set_due": [{ taskId: "tsk_b", dueOn: "2027-01-31" }],
+        "projectflare.comments.list": [{ taskId: "tsk_b" }],
+        "projectflare.comments.create": [{ taskId: "tsk_b", body: "Owned" }],
+        "projectflare.wiki.list": [{ projectId: "prj_b" }],
+        "projectflare.wiki.get": [{ pageId: "wp_b" }],
+        "projectflare.wiki.create": [{ projectId: "prj_b", title: "Owned" }],
+        "projectflare.wiki.update": [{ pageId: "wp_b", title: "Owned" }],
+        "projectflare.dependencies.list": [{ taskId: "tsk_b" }, { projectId: "prj_b" }],
+        "projectflare.notifications.send": [{ projectId: "prj_b", title: "Owned", body: "Owned" }],
+      };
+      expect(Object.keys(calls)).toEqual(projectFlareMcpTools.map((tool) => tool.name));
+
+      const before = await snapshotOfProjectB();
+      const general = await createToken({ accessLevel: "write", projectIds: ["prj_a"] });
+      const recording = await createToken({ purpose: "ai_activity", projectIds: ["prj_a"] });
+      for (const [name, asked] of Object.entries(calls)) {
+        const { token } = toolAccess[name as keyof typeof toolAccess] === "report" ? recording : general;
+        for (const args of asked) {
+          const answer = (await call(token, name, args)).body.result;
+          expect(answer, `${name} ${JSON.stringify(args)}`).toMatchObject({
+            isError: true,
+            structuredContent: { error: { status: 404 } },
+          });
+          // Nothing of the other project comes back in the refusal.
+          expect(JSON.stringify(answer)).not.toMatch(/Secret B|Hidden/);
+        }
+      }
+      // The same report to the project the recording token names is taken: it was refused for the project alone.
+      const reported = await call(recording.token, "projectflare.ai_activity.publish", {
+        ...report,
+        projectId: "prj_a",
+      });
+      expect(reported.body.result.isError).toBe(false);
+      // A thing of the token's project is not hung under one of the other project either.
+      for (const [name, args, code] of [
+        [
+          "projectflare.tasks.create",
+          { projectId: "prj_a", title: "Child", parentTaskId: "tsk_b" },
+          "parent_task_not_found",
+        ],
+        [
+          "projectflare.wiki.create",
+          { projectId: "prj_a", title: "Child", parentPageId: "wp_b" },
+          "wiki_parent_not_found",
+        ],
+      ] as const) {
+        const answer = (await call(general.token, name, args)).body.result;
+        // As for a parent that is not there.
+        expect(answer.structuredContent, name).toEqual({ error: { code, status: 400 } });
+      }
+      expect(await db.get("SELECT COUNT(*) AS n FROM tasks WHERE title = 'Child'")).toEqual({ n: 0 });
+      expect(await db.get("SELECT COUNT(*) AS n FROM wiki_pages WHERE title = 'Child'")).toEqual({ n: 0 });
+      // The one tool that names no id lists only what the token reaches.
+      const projects = await call(general.token, "projectflare.projects.list", { workspaceId: "ws_demo" });
+      expect(projects.body.result.structuredContent.items.map((p: { id: string }) => p.id)).toEqual(["prj_a"]);
+      expect(await snapshotOfProjectB()).toEqual(before);
     });
 
     it("never gives more than the user's own role", async () => {

@@ -2,10 +2,38 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { forgetInstanceSettings } from "../packages/cloudflare/src/infrastructure/database/repositories/instance-settings-repository";
+import { apiRoutes } from "../packages/cloudflare/src/presentation/http/access-control";
 import { cliRoutes, matchCliRoute } from "../packages/cloudflare/src/presentation/http/cli-routes";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
 describe("the /api/cli/ allow-list", () => {
+  it("is exactly these routes, and no other route of the API answers under /api/cli/", () => {
+    // Reachable without Cloudflare Access: a route added to or taken from the list shows here.
+    const allowed = [
+      "GET /api/me",
+      "GET /api/projects",
+      "GET /api/projects/:projectId",
+      "GET /api/projects/:projectId/statuses",
+      "GET /api/projects/:projectId/tasks",
+      "POST /api/projects/:projectId/tasks",
+      "GET /api/tasks/:taskId",
+      "GET /api/workspaces/:workspaceId/tasks/:key",
+      "PATCH /api/tasks/:taskId",
+      "GET /api/tasks/:taskId/comments",
+      "POST /api/tasks/:taskId/comments",
+      "GET /api/projects/:projectId/wiki",
+      "GET /api/projects/:projectId/wiki/search",
+      "GET /api/wiki/:pageId",
+    ];
+    expect([...cliRoutes]).toEqual(allowed);
+    const answered = apiRoutes.filter((route) => {
+      const [method, pattern] = route.split(" ") as [string, string];
+      const path = pattern.replace(/^\/api\//, "/api/cli/").replace(/:(\w+)/g, "some_$1");
+      return matchCliRoute(method, path)?.route === route;
+    });
+    expect(answered.sort()).toEqual([...allowed].sort());
+  });
+
   it("serves only the listed REST routes, under /api/cli/", () => {
     expect(matchCliRoute("GET", "/api/cli/tasks/tsk_a")?.route).toBe("GET /api/tasks/:taskId");
     expect(matchCliRoute("GET", "/api/tasks/tsk_a")).toBeNull();
