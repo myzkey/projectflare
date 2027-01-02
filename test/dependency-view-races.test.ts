@@ -31,6 +31,14 @@ describe.each(testDialects)("dependencies and saved views made at the same time 
     `);
   });
 
+  it("refuses a task that would depend on itself", async () => {
+    expect(await api("POST", "/api/tasks/t_a/dependencies", { dependsOnTaskId: "t_a" })).toEqual({
+      status: 400,
+      body: { error: "task_cannot_depend_on_itself" },
+    });
+    expect(await count("SELECT COUNT(*) AS n FROM task_dependencies")).toBe(0);
+  });
+
   it("never writes both halves of a loop sent at once", async () => {
     const results = await Promise.all([
       api("POST", "/api/tasks/t_a/dependencies", { dependsOnTaskId: "t_b" }),

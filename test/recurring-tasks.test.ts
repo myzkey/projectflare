@@ -126,6 +126,30 @@ describe.each(testDialects)("recurring tasks on %s", (dialect) => {
     ]);
   });
 
+  it("refuses a recurrence that would end before it starts, when made and when changed", async () => {
+    const dates = (startsOn: string, endsOn: string) => ({
+      templateId,
+      rule: { freq: "daily" },
+      timezone: "UTC",
+      startsOn,
+      endsOn,
+    });
+    const refused = { status: 400, body: { error: "recurrence_ends_before_start" } };
+    expect(await api("POST", "/api/projects/prj_r/recurrences", dates("2026-03-10", "2026-03-09"))).toEqual(refused);
+    expect(await db.get("SELECT COUNT(*) AS n FROM task_recurrences")).toEqual({ n: 0 });
+    // Ending on the day it starts is one occurrence, not a mistake.
+    const made = await api("POST", "/api/projects/prj_r/recurrences", dates("2026-03-10", "2026-03-10"));
+    expect(made.status).toBe(201);
+    const path = `/api/projects/prj_r/recurrences/${made.body.id}`;
+    // A change is checked against the date it leaves alone.
+    expect(await api("PATCH", path, { startsOn: "2026-03-11" })).toEqual(refused);
+    expect(await api("PATCH", path, { endsOn: "2026-03-09" })).toEqual(refused);
+    expect(await db.get("SELECT starts_on, ends_on FROM task_recurrences")).toEqual({
+      starts_on: "2026-03-10",
+      ends_on: "2026-03-10",
+    });
+  });
+
   it("refuses invalid rules, templates of other projects, and changes by viewers", async () => {
     expect(
       (await api("POST", "/api/projects/prj_r/recurrences", { templateId, rule: { freq: "hourly" }, timezone: "UTC" }))

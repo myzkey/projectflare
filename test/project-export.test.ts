@@ -117,7 +117,25 @@ describe.each(testDialects)("project export on %s", (dialect) => {
     expect(rest.body.rows.map((row: any) => row.id)).toEqual(["cmt_3", "cmt_4", "cmt_5"]);
     expect(rest.body.next).toBeNull();
     // A comment id alone is not a comments cursor.
-    expect((await api("/api/projects/prj_a/export/rows?kind=comments&after=cmt_1")).status).toBe(400);
+    expect(await api("/api/projects/prj_a/export/rows?kind=comments&after=cmt_1")).toMatchObject({
+      status: 400,
+      body: { error: "invalid_export_cursor" },
+    });
+  });
+
+  it("refuses a kind it does not export, and a cursor that is none, by name", async () => {
+    for (const query of ["", "?kind=", "?kind=users", "?kind=TASKS", "?kind=tasks%20"]) {
+      expect(await api(`/api/projects/prj_a/export/rows${query}`), query).toMatchObject({
+        status: 400,
+        body: { error: "invalid_export_kind" },
+      });
+    }
+    for (const after of ["%5B%5D", "%7B%7D", "%5B1%2C2%5D", "not-json%5B"]) {
+      expect(await api(`/api/projects/prj_a/export/rows?kind=comments&after=${after}`), after).toMatchObject({
+        status: 400,
+        body: { error: "invalid_export_cursor" },
+      });
+    }
   });
 
   it("pages events by id, each once and in the same order as before", async () => {

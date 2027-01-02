@@ -337,6 +337,59 @@ describe("ProjectFlare worker", () => {
     });
   });
 
+  it("refuses a GitHub delivery whose signature is missing, of another kind, or of another body or secret", async () => {
+    const secret = "test-secret";
+    const database = await createTestDatabase("d1");
+    const env = { ...database.env, GITHUB_WEBHOOK_SECRET: secret } as Env;
+    const hmac = async (algorithm: "SHA-256" | "SHA-1", key: string, text: string) => {
+      const imported = await crypto.subtle.importKey(
+        "raw",
+        new TextEncoder().encode(key),
+        { name: "HMAC", hash: algorithm },
+        false,
+        ["sign"],
+      );
+      const digest = await crypto.subtle.sign("HMAC", imported, new TextEncoder().encode(text));
+      return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    };
+    const body = JSON.stringify({ action: "opened", repository: { full_name: "example/projectflare" } });
+    const valid = `sha256=${await hmac("SHA-256", secret, body)}`;
+    const deliver = (headers: Record<string, string>, sent = body) =>
+      worker.fetch(
+        new Request("http://localhost/api/github/webhook", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-github-event": "issues", ...headers },
+          body: sent,
+        }),
+        env,
+      );
+
+    for (const [what, headers, sent] of [
+      ["no signature", {}, body],
+      ["an empty signature", { "x-hub-signature-256": "" }, body],
+      ["the older SHA-1 header alone", { "x-hub-signature": `sha1=${await hmac("SHA-1", secret, body)}` }, body],
+      ["a sha1= signature", { "x-hub-signature-256": `sha1=${await hmac("SHA-1", secret, body)}` }, body],
+      ["the digest without its prefix", { "x-hub-signature-256": valid.slice("sha256=".length) }, body],
+      ["the signature of another body", { "x-hub-signature-256": valid }, `${body} `],
+      [
+        "a signature made with another secret",
+        { "x-hub-signature-256": `sha256=${await hmac("SHA-256", "other", body)}` },
+        body,
+      ],
+      ["a signature cut short", { "x-hub-signature-256": valid.slice(0, -2) }, body],
+      ["a signature in capitals", { "x-hub-signature-256": valid.toUpperCase() }, body],
+      ["a digest in capitals", { "x-hub-signature-256": `sha256=${valid.slice(7).toUpperCase()}` }, body],
+    ] as const) {
+      const response = await deliver(headers, sent);
+      expect(response.status, what).toBe(401);
+      expect(await readJson(response), what).toEqual({ error: "invalid_github_signature" });
+    }
+    // Nothing was kept of any of them; the same body with its own signature is taken.
+    expect(await database.get("SELECT COUNT(*) AS n FROM webhook_events")).toEqual({ n: 0 });
+    expect((await deliver({ "x-hub-signature-256": valid })).status).toBe(202);
+    expect(await database.get("SELECT COUNT(*) AS n FROM webhook_events")).toEqual({ n: 1 });
+  });
+
   it("refuses a signed GitHub delivery whose JSON is not an object", async () => {
     const secret = "test-secret";
     const env = { ...(await createTestDatabase("d1")).env, GITHUB_WEBHOOK_SECRET: secret } as Env;

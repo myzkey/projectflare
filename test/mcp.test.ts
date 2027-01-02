@@ -119,6 +119,35 @@ describe.each(testDialects)("on %s", (dialect) => {
       expect(JSON.stringify(listed.body)).not.toContain(token);
     });
 
+    it("refuses projects that are no list of ids, and an expiry that is no whole number of days within a year", async () => {
+      const create = (input: Record<string, unknown>) =>
+        api("POST", "/api/workspaces/ws_demo/api-tokens", { name: "x", ...input });
+      const tooMany = Array.from({ length: 101 }, (_unused, index) => `prj_${index}`);
+      for (const projectIds of ["prj_a", [], [1], ["prj_a", ""], ["  "], { 0: "prj_a" }, tooMany]) {
+        expect(await create({ projectIds }), JSON.stringify(projectIds).slice(0, 40)).toEqual({
+          status: 400,
+          body: { error: "invalid_token_projects" },
+        });
+      }
+      for (const expiresInDays of [0, -1, 366, 1.5, "30"]) {
+        expect(await create({ expiresInDays }), JSON.stringify(expiresInDays)).toEqual({
+          status: 400,
+          body: { error: "invalid_token_expiry" },
+        });
+      }
+      expect(await db.get("SELECT COUNT(*) AS n FROM api_tokens")).toEqual({ n: 0 });
+      // The bounds themselves are taken: one day and a year; null is the default, for the days and for the projects.
+      for (const input of [
+        { expiresInDays: 1 },
+        { expiresInDays: 365 },
+        { expiresInDays: null },
+        { projectIds: null },
+        { projectIds: ["prj_a"] },
+      ]) {
+        expect((await create(input)).status, JSON.stringify(input)).toBe(201);
+      }
+    });
+
     it("refuses a project the user cannot open and an expiry beyond a year", async () => {
       expect(
         (await api("POST", "/api/workspaces/ws_demo/api-tokens", { name: "x", projectIds: ["prj_zzz"] })).status,

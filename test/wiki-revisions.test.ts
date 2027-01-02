@@ -37,6 +37,19 @@ describe.each(testDialects)("wiki revisions on %s", (dialect) => {
   });
 
   describe("wiki revisions", () => {
+    it("refuses an expected revision that is no revision number, and changes nothing", async () => {
+      const pageId = await createPage();
+      for (const expectedRevision of [0, -1, 1.5, "1", true]) {
+        expect(
+          await api("PATCH", `/api/wiki/${pageId}`, { bodyMarkdown: "changed", expectedRevision }),
+          JSON.stringify(expectedRevision),
+        ).toMatchObject({ status: 400, body: { error: "invalid_expected_revision" } });
+      }
+      const page = await api("GET", `/api/wiki/${pageId}`);
+      expect(page.body.revision).toBe(1);
+      expect(page.body.bodyMarkdown).not.toBe("changed");
+    });
+
     it("numbers revisions and saves an edit based on the current one", async () => {
       const pageId = await createPage();
       const saved = await api("PATCH", `/api/wiki/${pageId}`, { bodyMarkdown: "v2", expectedRevision: 1 });

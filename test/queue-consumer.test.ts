@@ -30,6 +30,7 @@ describe.each(testDialects)("queue consumer on %s", (dialect) => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("retries only the message that failed, records its error, and handles the rest of the batch", async () => {
@@ -100,6 +101,89 @@ describe.each(testDialects)("queue consumer on %s", (dialect) => {
     ]);
     expect(rows.every((row) => row.dead_at)).toBe(true);
     expect(JSON.parse(rows[1].body_json)).toEqual({ type: "github.webhook", eventId: "evt_1" });
+  });
+
+  it("rejects a message without the fields its type needs, naming them", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const broken = [
+      message("m_github", { type: "github.webhook", eventId: "evt_1" }),
+      message("m_github_empty", { type: "github.webhook", eventId: "", eventName: 5 }),
+      message("m_outbox", { type: "outbox.dispatch" }),
+      message("m_recurrence", { type: "recurrence.run", recurrenceId: "rec_1" }),
+      message("m_recurrence_empty", { type: "recurrence.run" }),
+    ];
+    await consume("projectflare-events", broken);
+    for (const failed of broken) {
+      expect(failed.ack, failed.id).not.toHaveBeenCalled();
+      expect(failed.retry, failed.id).toHaveBeenCalledExactlyOnceWith({ delaySeconds: 30 });
+    }
+    const failures = await db.all("SELECT message_id, error FROM queue_failures ORDER BY message_id");
+    expect(failures).toEqual([
+      { message_id: "m_github", error: "invalid github.webhook message: missing eventName" },
+      { message_id: "m_github_empty", error: "invalid github.webhook message: missing eventId, eventName" },
+      { message_id: "m_outbox", error: "invalid outbox.dispatch message: missing id" },
+      { message_id: "m_recurrence", error: "invalid recurrence.run message: missing occurrenceDate" },
+      {
+        message_id: "m_recurrence_empty",
+        error: "invalid recurrence.run message: missing recurrenceId, occurrenceDate",
+      },
+    ]);
+  });
+
+  it("waits twice as long after each try, up to five minutes", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const delays: Record<number, number> = {};
+    for (const attempts of [1, 2, 3, 4, 5, 6, 20]) {
+      const failing = message(`m_${attempts}`, { type: "outbox.dispatch" }, attempts);
+      await consume("projectflare-events", [failing]);
+      delays[attempts] = failing.retry.mock.calls[0]?.[0].delaySeconds;
+    }
+    expect(delays).toEqual({ 1: 30, 2: 60, 3: 120, 4: 240, 5: 300, 6: 300, 20: 300 });
+  });
+
+  it("goes on with the batch when a failure cannot be recorded", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await db.exec("DROP TABLE queue_failures");
+    const broken = message("m_broken", { type: "outbox.dispatch" });
+    const alsoBroken = message("m_also", { type: "recurrence.run" });
+    const fine = message("m_fine", {
+      type: "automation.evaluate",
+      projectId: "prj_a",
+      taskId: "tsk_a",
+      trigger: { kind: "overdue", dueOn: "2026-01-01" },
+    });
+    await consume("projectflare-events", [broken, alsoBroken, fine]);
+    // Each failure is still retried, and the message after them is handled.
+    expect(broken.retry).toHaveBeenCalledExactlyOnceWith({ delaySeconds: 30 });
+    expect(alsoBroken.retry).toHaveBeenCalledExactlyOnceWith({ delaySeconds: 30 });
+    expect(fine.ack).toHaveBeenCalledOnce();
+    expect(fine.retry).not.toHaveBeenCalled();
+    // What could not be recorded is logged: the message's failure and the recording's own.
+    expect(logged.mock.calls.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("retries a dead letter it cannot record, and records the others of the batch", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    // A body that cannot be written as JSON, so recording this one fails.
+    const unwritable = message("m_unwritable", { type: "github.webhook", eventId: "evt_1", size: 1n });
+    const fine = message("m_fine", { type: "github.webhook", eventId: "evt_2" });
+    await consume("projectflare-events-dlq", [unwritable, fine]);
+    expect(unwritable.ack).not.toHaveBeenCalled();
+    expect(unwritable.retry).toHaveBeenCalledExactlyOnceWith();
+    expect(fine.ack).toHaveBeenCalledOnce();
+    expect(fine.retry).not.toHaveBeenCalled();
+    expect(await db.all("SELECT message_id FROM queue_failures")).toEqual([{ message_id: "m_fine" }]);
+    // The log names the dead letter by id and type, never by its body.
+    expect(logged.mock.calls.flat().map(String)).toContain("dead letter m_fine: github.webhook");
+
+    // With the table gone nothing can be recorded: every dead letter stays in the queue.
+    await db.exec("DROP TABLE queue_failures");
+    const kept = [message("m_1", { type: "outbox.dispatch", id: "o1" }), message("m_2", { type: "something.new" })];
+    await consume("projectflare-events-dlq", kept);
+    for (const dead of kept) {
+      expect(dead.ack, dead.id).not.toHaveBeenCalled();
+      expect(dead.retry, dead.id).toHaveBeenCalledOnce();
+    }
   });
 
   it("retries a failed automation run from the runs list, without running its finished actions again", async () => {
