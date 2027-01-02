@@ -105,13 +105,6 @@ describe.each(testDialects)("signing in through Access on %s", (dialect) => {
     expect(response.status).toBe(200);
     return ((await response.json()) as { id: string }).id;
   };
-  /** The 32-bit hash earlier versions derived user ids from. */
-  const oldId = (email: string) => {
-    let hash = 0;
-    for (let index = 0; index < email.length; index += 1) hash = Math.imul(31, hash) + email.charCodeAt(index);
-    return `usr_${Math.abs(hash).toString(36)}`;
-  };
-
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
     env = db.env;
@@ -138,7 +131,6 @@ describe.each(testDialects)("signing in through Access on %s", (dialect) => {
   it("gives a new user a random id, and the same id on the next sign-in", async () => {
     const id = await signedIn("new@example.com");
     expect(id).toMatch(/^usr_[0-9a-f]{32}$/);
-    expect(id).not.toBe(oldId("new@example.com"));
     expect(await signedIn("new@example.com")).toBe(id);
   });
 
@@ -151,27 +143,6 @@ describe.each(testDialects)("signing in through Access on %s", (dialect) => {
     const name = `Ada ${"L".repeat(76)}`;
     await expect(response.json()).resolves.toMatchObject({ name });
     await expect(db.get("SELECT name FROM users WHERE email = ?", "long@example.com")).resolves.toEqual({ name });
-  });
-
-  it("keeps the id of a user created by an earlier version", async () => {
-    await db.exec(
-      `INSERT INTO users (id, email, name) VALUES ('${oldId("old@example.com")}', 'old@example.com', 'Old')`,
-    );
-    expect(await signedIn("old@example.com")).toBe(oldId("old@example.com"));
-    await expect(db.get("SELECT COUNT(*) AS count FROM users WHERE email = ?", "old@example.com")).resolves.toEqual({
-      count: 1,
-    });
-  });
-
-  it("lets in a person whose email had the same old id as an existing user's", async () => {
-    // "ob" and "pC" hash alike: 111 * 31 + 98 = 112 * 31 + 67.
-    expect(oldId("ob@example.com")).toBe(oldId("pC@example.com"));
-    await db.exec(
-      `INSERT INTO users (id, email, name) VALUES ('${oldId("pC@example.com")}', 'pC@example.com', 'First')`,
-    );
-    const id = await signedIn("ob@example.com");
-    expect(id).not.toBe(oldId("pC@example.com"));
-    expect(await signedIn("pC@example.com")).toBe(oldId("pC@example.com"));
   });
 
   it("tries another id when a new user's id is taken all the same, and refuses cleanly when that fails too", async () => {

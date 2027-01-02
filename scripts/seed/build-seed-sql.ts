@@ -11,18 +11,6 @@ import { commentExcerpt, commentRecipients } from "../../packages/core/src/domai
 import { nameKey } from "../../packages/core/src/domain/names.ts";
 import { defaultTaskStatuses } from "../../packages/core/src/domain/task-status.ts";
 
-/**
- * The ids earlier versions of the Worker gave users. Seeded people keep them; signing in finds a user by email, so a
- * signed-in Access email maps to the seeded user whatever its id.
- */
-function stableId(prefix: string, value: string): string {
-  let hash = 0;
-  for (let index = 0; index < value.length; index += 1) {
-    hash = Math.imul(31, hash) + value.charCodeAt(index);
-  }
-  return `${prefix}_${Math.abs(hash).toString(36)}`;
-}
-
 /** Open /invite/<token> locally to try accepting an invitation (sign in as the invited email). */
 export const seedInvitationToken = "pfi_seed_demo_invitation";
 
@@ -42,14 +30,12 @@ export const seedPeople = [
 
 type Email = (typeof seedPeople)[number]["email"];
 
-/** The first migration created these two with fixed ids; keep them so existing tasks stay assigned. */
-const fixedUserIds: Partial<Record<Email, string>> = {
-  "pm@projectflare.local": "usr_pm",
-  "engineer@projectflare.local": "usr_engineer",
-};
-
+/**
+ * A seeded person's id, from the name before the @ (each differs): the same on every run, and for the two people
+ * the first migration created (usr_pm, usr_engineer) the id they have. Signing in finds a user by email.
+ */
 export function userId(email: Email) {
-  return fixedUserIds[email] ?? stableId("usr", email);
+  return `usr_${email.slice(0, email.indexOf("@"))}`;
 }
 
 type ProjectRole = "admin" | "editor" | "viewer";

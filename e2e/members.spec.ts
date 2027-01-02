@@ -8,7 +8,7 @@ type WorkspaceMember = { userId: string; email: string; role: string };
 type Invitation = { id: string; email: string };
 
 /** A member of the demo organization (scripts/seed) who is in no project the tests make. */
-const ito = { userId: "usr_6c67vl", email: "ito@example.com", name: "伊藤 さくら" };
+const ito = { userId: "usr_ito", email: "ito@example.com", name: "伊藤 さくら" };
 
 test("adds a member to a project with a role, changes the role and removes them", async ({
   page,
