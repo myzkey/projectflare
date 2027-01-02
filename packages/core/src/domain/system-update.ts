@@ -71,6 +71,16 @@ export function isReleaseCheckStale(check: ReleaseCheck, now: Date): boolean {
   return now.getTime() - Date.parse(check.releaseCheckedAt) > releaseCheckMaxAgeMs;
 }
 
+/** The scheduled check asks GitHub at most once in this long, counted from the last check of any kind. */
+export const releaseCheckIntervalMs = 24 * 60 * 60 * 1000;
+
+/** Whether the scheduled check should ask now: never asked, or last asked (answered or not) a day ago or more. */
+export function isReleaseCheckDue(check: Pick<ReleaseCheck, "checkedAt"> | null, now: Date): boolean {
+  if (!check) return true;
+  const last = Date.parse(check.checkedAt);
+  return Number.isNaN(last) || now.getTime() - last >= releaseCheckIntervalMs;
+}
+
 /** What runs now, from the variables the deploy script writes. */
 export type RunningVersion = {
   version: string;

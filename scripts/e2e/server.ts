@@ -87,6 +87,9 @@ const worker = spawn(
     // without it, you are still local@example.com.
     "--var",
     "ACCESS_TRUST_HEADERS:true",
+    // The cron's daily check for a release would ask GitHub when a spec runs the cron: no test depends on it.
+    "--var",
+    "UPDATE_CHECK:off",
     ...(e2ePostgres ? ["--var", "DATABASE_DRIVER:postgres"] : []),
     "--ip",
     "127.0.0.1",

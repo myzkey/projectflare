@@ -6,7 +6,8 @@ repository is involved.
 
 ## How It Works
 
-1. **Check.** The Worker asks the GitHub Releases API of `myzkey/projectflare` for the latest release, the commit
+1. **Check.** Once a day on its own, and whenever an admin presses **Check for updates**, the Worker asks the GitHub
+   Releases API of `myzkey/projectflare` for the latest release, the commit
    its tag points to and the release's metadata ([Release Metadata](#release-metadata)), and stores the answer
    (`system_release_checks`). Without a release, the app says there is none; it never offers `main`.
 2. **Request.** An admin of the organization the installation was set up with asks for the update. The Worker checks
@@ -58,11 +59,26 @@ contract (schema, examples, what each field means and how it may change) is in
 
 ### What The Check Reads And Keeps
 
-**Check for updates** makes three requests, all to the official repository on GitHub: the latest release, the commit
+A check makes three requests, all to the official repository on GitHub: the latest release, the commit
 its tag points to, and, when the release has one, its `release-metadata.json` (always from
 `github.com/myzkey/projectflare/releases/download/<tag>/`, whatever address the API names). They carry no
 installation id, no version and no data of the installation. Nothing else is contacted, and no control plane is
 needed: a control plane may serve a cached copy of the same file later, but it never holds release facts of its own.
+
+**When it runs.** An admin's **Check for updates** runs it at once. The Worker also runs it on its own, on the
+hourly cron it already has (`[triggers]` in `wrangler.toml`, `scheduled-work.ts`), when GitHub was last asked 24
+hours ago or longer, or never: at most once a day, so within the hour after a new installation's first deploy and
+then daily. That is why a missing security fix or the end of support is shown without anyone asking first. The
+automatic check is the same code and stores the same row; it differs only in this:
+
+- A check of either kind counts, failed ones too: after an admin's check, or after a failure, the cron waits a day.
+- It writes no audit log entry (an admin's check does), and a failure is only stored with the check.
+- It does not run while `UPDATE_CHECK` is `off` ([Switching The Check Off](#switching-the-check-off)), on a managed
+  instance (its control plane updates it, and **Check for updates** is refused there too), or while the instance is
+  read-only, as all scheduled work.
+- It needs no new setting and no new cron trigger. A copy made by the "Deploy to Cloudflare" button has the hourly
+  trigger in its own `wrangler.toml` since v0.0.1 and has nothing to add; a copy that removed `[triggers]` gets no
+  automatic check (and no other scheduled work) until it puts `crons = ["0 * * * *"]` back.
 
 The metadata is accepted only for the release it is attached to (same repository, tag, version and commit) and is
 stored with the check (`system_release_checks`). What the System tab then knows:
@@ -117,9 +133,11 @@ A managed instance shows none of this: its provider watches its releases and upd
 ### Switching The Check Off
 
 Set the variable `UPDATE_CHECK` to `off` (in the installation's `wrangler.toml` `[vars]`, or in the dashboard under
-**Settings → Variables and Secrets**). The Worker then never asks GitHub: **Check for updates** and **Update now**
+**Settings → Variables and Secrets**). The Worker then never asks GitHub: the daily automatic check makes no
+request and stores nothing, **Check for updates** and **Update now**
 answer `409 update_check_disabled`, and the System tab says the check is off and shows what was stored before, if
-anything. The check is independent of any reporting: ProjectFlare sends no telemetry ([operations.md](operations.md)).
+anything. The check is independent of any reporting: automatic or not, it only reads from GitHub and sends nothing about the
+installation, so ProjectFlare still sends no telemetry ([operations.md](operations.md)).
 
 ### For A Control Plane
 

@@ -76,7 +76,8 @@ in development mode neither: it reports `database: "missing"`, and every request
 
 Nothing here contains task titles, descriptions, comments, wiki text, emails, tokens, secrets or request bodies. No
 telemetry is sent anywhere: the diagnostics report says `"telemetry": "none"`, and there is no setting that turns
-sending on. Platform usage (requests, CPU, D1, R2, Queue) is the control plane's to read from Cloudflare's own
+sending on. The daily check for a new release ([updates.md](./updates.md#what-the-check-reads-and-keeps)) only
+reads from GitHub and carries nothing about the installation. Platform usage (requests, CPU, D1, R2, Queue) is the control plane's to read from Cloudflare's own
 analytics; an instance never holds credentials of the account that runs it.
 
 ### Sharing diagnostics
