@@ -97,7 +97,7 @@ export const excludedTables: Partial<Record<TableName, string>> = {
   automation_overdue_checks:
     "which overdue tasks the cron already sent: sent again once after a restore, the runs keep them once",
   queue_failures: "the old instance's failed deliveries",
-  access_settings: "the old instance's Cloudflare Access application",
+  access_settings: "not read any more: the Access application is named by the Worker's variables",
   system_updates: "the old instance's updates",
   system_deployments: "the old instance's deployments",
   system_release_checks: "the old instance's release checks",

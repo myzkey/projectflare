@@ -12,7 +12,6 @@ installations sign in through Cloudflare Access, and that stays.
 The self-hosted first run does not suit an instance made for a customer we do not know in advance:
 
 - the first person to sign in becomes the owner (or the person named by `INITIAL_OWNER_EMAIL`);
-- without `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD`, the Access application is learned from the first sign-in;
 - users are keyed by email, which an identity provider may let people change.
 
 What must hold in managed mode: no instance answers before its owner is set; the owner is set once, by the control
@@ -97,7 +96,7 @@ any other route, and customers never receive it.
 
 ## Consequences
 
-- Self-hosted installations are unchanged: Access, its learning, `INITIAL_OWNER_EMAIL` and invitations behave as
+- Self-hosted installations are unchanged: Access, `INITIAL_OWNER_EMAIL` and invitations behave as
   before.
 - The authorization (`createRequestAccess`, the route table, MCP's token permissions) is shared: managed mode only
   decides _who_ the user is. One code path binds a verified identity to a user.
