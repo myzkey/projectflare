@@ -143,7 +143,17 @@ pnpm test:e2e e2e/wiki.spec.ts          # one file; add --headed, --debug or --u
 E2E_REUSE_SERVER=1 E2E_PORT=8790 pnpm test:e2e   # a server you already started with E2E_PORT=8790 node scripts/e2e/server.ts
 ```
 
-`E2E_SKIP_BUILD=1` reuses `dist/` from an earlier build. In CI (the End-to-end tests workflow) a failed test is retried once, with a trace; screenshots of failures, the HTML report and the traces are uploaded as the `playwright-report` artifact. Open a trace with `pnpm exec playwright show-trace <trace.zip>`.
+Playwright starts a second server next to the first one, for `e2e/onboarding.spec.ts` (the `fresh` project): an installation nobody has set up yet, on its own port and its own state directory (`.wrangler/e2e-<port>`). It is always started anew, also with `E2E_REUSE_SERVER=1`, so its port must be free.
+
+| Variable             | What it does                                                                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `E2E_PORT`           | The port of the server, and with it the state directory (default `8788`).                                                                                           |
+| `E2E_FRESH_PORT`     | The port of the second server (default `E2E_PORT` + 100: `8888`, or `8890` with `E2E_PORT=8790`). Set it when that port is taken.                                   |
+| `E2E_REUSE_SERVER=1` | Uses a server already listening on `E2E_PORT` instead of starting one.                                                                                              |
+| `E2E_SKIP_BUILD=1`   | Reuses `dist/` from an earlier build.                                                                                                                               |
+| `E2E_SEED=0`         | For `scripts/e2e/server.ts`: leaves the demo data out, so the database is as a new installation has it, from the migrations alone. The second server is started so. |
+
+In CI (the End-to-end tests workflow) a failed test is retried once, with a trace; screenshots of failures, the HTML report and the traces are uploaded as the `playwright-report` artifact. Open a trace with `pnpm exec playwright show-trace <trace.zip>`.
 
 Write a spec as `e2e/<area>.spec.ts` and import `test` and `expect` from `./support/fixtures`, not from `@playwright/test`:
 
