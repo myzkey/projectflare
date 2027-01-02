@@ -66,10 +66,11 @@ missing from `directUpgrade.verifiedFrom` may still update fine; it was not test
 ## Instance ping
 
 The instance ping is the version report of a self-hosted installation: the body of `POST /v1/instances/ping`, sent
-to the maintainer's receiver. It exists so that the maintainer can see which versions are still running. This file
-publishes the contract first; **no released ProjectFlare sends it**. Until a later release adds the sender behind an
-explicit choice of the installation's admin, ProjectFlare sends nothing anywhere and its diagnostics keep saying
-`"telemetry": "none"` ([operations.md](../operations.md)).
+to the maintainer's receiver. It exists so that the maintainer can see which versions are still running. v0.0.5 and
+older send nothing. From the release after it, an installation sends this body about once a day **only after one of
+its admins opted in and only to the address the installation configured** (`VERSION_REPORT_URL`; there is no
+built-in one). It is off by default, and [operations.md](../operations.md#version-report) says what is sent, when,
+what the receiver keeps and how to stop it.
 
 ### Fields
 

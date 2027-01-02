@@ -136,8 +136,10 @@ Set the variable `UPDATE_CHECK` to `off` (in the installation's `wrangler.toml` 
 **Settings → Variables and Secrets**). The Worker then never asks GitHub: the daily automatic check makes no
 request and stores nothing, **Check for updates** and **Update now**
 answer `409 update_check_disabled`, and the System tab says the check is off and shows what was stored before, if
-anything. The check is independent of any reporting: automatic or not, it only reads from GitHub and sends nothing about the
-installation, so ProjectFlare still sends no telemetry ([operations.md](operations.md)).
+anything. The check is independent of any reporting: automatic or not, it only reads from GitHub and sends nothing
+about the installation. The opt-in version report is another thing with a switch of its own (`VERSION_REPORT`, and
+an admin's choice that is off by default): switching one off does not touch the other, and with both off the Worker
+makes no outbound request of its own ([operations.md](operations.md#version-report)).
 
 ### For A Control Plane
 

@@ -2,6 +2,7 @@
 import { purgeAiActivityUseCase } from "@projectflare/core/application/usecases/delete-ai-activity";
 import { instanceWritableUseCase } from "@projectflare/core/application/usecases/manage-instance";
 import { scheduledSystemUpdateCheckUseCase } from "@projectflare/core/application/usecases/manage-system-update";
+import { sendScheduledVersionReportUseCase } from "@projectflare/core/application/usecases/manage-version-report";
 import {
   purgeWebhookEventsUseCase,
   resendUnsentGitHubEventsUseCase,
@@ -9,6 +10,7 @@ import {
 import {
   createAiActivityPublishPorts,
   createSystemUpdatePorts,
+  createVersionReportPorts,
   createWebhookEventRepository,
   instanceStatePorts,
 } from "../../infrastructure/adapters";
@@ -21,7 +23,7 @@ import { gitHubDeliveryPorts } from "./webhook-intake";
 
 /**
  * Undelivered work and cleanup, the recurring tasks that are due, then automation runs whose worker stopped and rules
- * on overdue tasks, and last the daily check for a new official release. Each step is bounded and its failure is only logged, so one step cannot stop the ones after it
+ * on overdue tasks, the daily check for a new official release, and last the opt-in version report. Each step is bounded and its failure is only logged, so one step cannot stop the ones after it
  * (docs/limits.md, "Scheduled work").
  */
 export async function runScheduledWork(scoped: Env): Promise<void> {
@@ -48,4 +50,10 @@ export async function runScheduledWork(scoped: Env): Promise<void> {
       console.error(error),
     );
   }
+  // The opt-in version report, about once a day and only after an admin's yes (docs/operations.md, "Version
+  // report"). The very last step: it may wait a few minutes before it sends, and nothing must wait on it. Its own
+  // failures are stored with it, not thrown; it decides itself that a managed instance never reports.
+  await sendScheduledVersionReportUseCase(createVersionReportPorts(scoped)).catch((error: unknown) =>
+    console.error(error),
+  );
 }

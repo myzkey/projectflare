@@ -64,6 +64,17 @@ export function readReportFacts(
   return { ok: true, facts: { version, build, database, releaseChannel } };
 }
 
+export function versionReportPayload(instanceId: InstanceId, facts: ReportFacts): VersionReportPayload {
+  return {
+    schemaVersion: 1,
+    instanceId,
+    version: facts.version,
+    build: facts.build,
+    database: facts.database,
+    releaseChannel: facts.releaseChannel,
+  };
+}
+
 /**
  * Where the report goes. There is no built-in address: the installation names one (VERSION_REPORT_URL), or nothing
  * can be sent. It must be a plain https address, so that what the screen shows is all of it: no user or password,
@@ -135,7 +146,7 @@ export type VersionReportState = {
 const hour = 60 * 60 * 1000;
 
 /** A report about once in this long. */
-const versionReportIntervalMs = 24 * hour;
+export const versionReportIntervalMs = 24 * hour;
 /** After a report, the next one is never due sooner than this, also when the report is switched off and on. */
 const minimumGapMs = 21 * hour;
 
@@ -153,4 +164,88 @@ export function firstVersionReportAt(now: Date, random: number, lastSentAt: stri
 /** A random number as the port gives it, kept within 0 (included) and 1 (excluded) whatever it gives. */
 function fraction(random: number): number {
   return Number.isFinite(random) ? Math.min(Math.max(random, 0), 0.999_999) : 0;
+}
+
+/** The next report is due a day after the last, give or take this long, so the time of day drifts. */
+const intervalJitterMs = 3 * hour;
+/** The receiver's Retry-After is honoured from this (its own minimum) up to a day. */
+const minimumRetryMs = 60 * 1000;
+/**
+ * The cron runs on the hour, and an attempt ends a few minutes after it. A wait "of an hour" is therefore this much
+ * shorter, so that it is over at the next run rather than a moment after it.
+ */
+const cronSlackMs = 10 * 60 * 1000;
+
+/**
+ * How long the run that sends a report holds it: nobody else sends meanwhile, and if that run dies the report is
+ * due again afterwards. Longer than the run's own wait and timeout, shorter than the cron's hour.
+ */
+export const versionReportClaimMs = 30 * 60 * 1000;
+
+/**
+ * The run that sends waits a random time up to this first: the cron fires on the hour everywhere, and the reports
+ * of all installations due that hour should not arrive in its first second.
+ */
+export const versionReportSpreadMs = 5 * 60 * 1000;
+
+/** How long the receiver gets to answer. */
+export const versionReportTimeoutMs = 5000;
+
+/** What the receiver answered; null when it did not (no connection, or no answer in time). */
+export type VersionReportAnswer = { status: number; retryAfter: string | null } | null;
+
+/**
+ * What an answer means. 2xx (the contract says 204): received. 429: asked to slow down. 5xx: the receiver is not
+ * working now. A redirect is never followed, and like any other 4xx (400, 405, 413 by the contract) it says that
+ * sending the same again is pointless.
+ */
+export function versionReportResult(answer: VersionReportAnswer): VersionReportResult {
+  if (!answer) return "unreachable";
+  if (answer.status >= 200 && answer.status < 300) return "sent";
+  if (answer.status >= 300 && answer.status < 400) return "redirected";
+  if (answer.status === 429) return "rate_limited";
+  if (answer.status >= 500) return "unavailable";
+  return "rejected";
+}
+
+/** Retry-After as milliseconds from now: seconds, or an HTTP date. Null when absent or not understood. */
+function retryAfterMs(value: string | null, now: Date): number | null {
+  const text = value?.trim();
+  if (!text) return null;
+  if (/^\d{1,9}$/.test(text)) return Number(text) * 1000;
+  const date = Date.parse(text);
+  return Number.isNaN(date) ? null : date - now.getTime();
+}
+
+/** 1 hour, then 2, 4, 8, 16 and from there a day, each less the cron's slack. */
+function backoffMs(failures: number): number {
+  return Math.min(hour * 2 ** Math.min(Math.max(failures, 1) - 1, 10), versionReportIntervalMs) - cronSlackMs;
+}
+
+/**
+ * When the next report is due after an attempt, and how many attempts have failed in a row by then.
+ * - Received: in 24 hours, give or take three.
+ * - Refused, or redirected: the same body is not sent again; the next report is the next day's.
+ * - Asked to slow down: after the receiver's Retry-After (at least 60 seconds), which with the hourly cron is one
+ *   more attempt; if that one is told the same, the waits below apply, so never more than one extra try in an hour.
+ * - Not working or not reachable: after 1 hour, then 2, 4, 8, 16, then once a day.
+ */
+export function nextVersionReport(
+  result: VersionReportResult,
+  input: { now: Date; random: number; failures: number; retryAfter: string | null },
+): { nextSendAt: string; failures: number } {
+  const at = (ms: number) => new Date(input.now.getTime() + Math.round(ms)).toISOString();
+  if (result === "sent" || result === "rejected" || result === "redirected") {
+    const jitter = (fraction(input.random) * 2 - 1) * intervalJitterMs;
+    return { nextSendAt: at(versionReportIntervalMs + jitter), failures: 0 };
+  }
+  const failures = Math.max(0, Math.trunc(input.failures)) + 1;
+  if (result === "rate_limited") {
+    const asked = Math.min(
+      Math.max(retryAfterMs(input.retryAfter, input.now) ?? minimumRetryMs, minimumRetryMs),
+      versionReportIntervalMs,
+    );
+    return { nextSendAt: at(failures === 1 ? asked : Math.max(asked, backoffMs(failures - 1))), failures };
+  }
+  return { nextSendAt: at(backoffMs(failures)), failures };
 }

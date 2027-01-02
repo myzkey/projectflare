@@ -66,5 +66,30 @@ export function createVersionReportRepository(env: Env): VersionReportRepository
         .where("instance_id", "is not", null)
         .execute();
     },
+    async claim(seen, until) {
+      const result = await db()
+        .updateTable("instance_version_report")
+        .set({ next_send_at: until })
+        .where("id", "=", rowId)
+        .where("choice", "=", "on")
+        .where("next_send_at", seen === null ? "is" : "=", seen)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) === 1;
+    },
+    async finish(claim, outcome) {
+      await db()
+        .updateTable("instance_version_report")
+        .set({
+          next_send_at: outcome.nextSendAt,
+          last_attempt_at: outcome.attemptAt,
+          last_result: outcome.result,
+          failures: outcome.failures,
+          ...(outcome.result === "sent" ? { last_sent_at: outcome.attemptAt } : {}),
+        })
+        .where("id", "=", rowId)
+        .where("choice", "=", "on")
+        .where("next_send_at", "=", claim)
+        .execute();
+    },
   };
 }

@@ -7,7 +7,8 @@
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { isManagedMode } from "../../infrastructure/cloudflare/env";
 import { managedStatus } from "../../infrastructure/cloudflare/identity/managed-user";
-import { createDiagnosticsRepository } from "../../infrastructure/adapters";
+import { versionReportOverviewUseCase } from "@projectflare/core/application/usecases/manage-version-report";
+import { createDiagnosticsRepository, createVersionReportPorts } from "../../infrastructure/adapters";
 import { createSchemaStatus } from "../../infrastructure/database/schema-status";
 import { readiness } from "./health";
 
@@ -28,7 +29,11 @@ export async function diagnostics(env: Env, now = new Date()) {
     managed: isManagedMode(env) ? await managedStatus(env) : null,
     readiness: ready,
     bindings: { db: schema.dialect !== null, files: Boolean(env.FILES), queue: Boolean(env.PROJECTFLARE_QUEUE) },
-    telemetry: "none",
+    // What really leaves the installation on its own: "version-report" only while an admin's yes stands and a
+    // report can be sent (a destination is set, not forced off), "none" otherwise. The choice itself is not here.
+    telemetry: await versionReportOverviewUseCase(createVersionReportPorts(env))
+      .then((report) => (report.sending ? "version-report" : "none"))
+      .catch(() => "none"),
   };
   if (schema.dialect === null || ready.checks.database !== "ok") {
     return { ...base, migration: null, work: null };

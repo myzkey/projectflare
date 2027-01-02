@@ -3,11 +3,17 @@ import {
   firstVersionReportAt,
   type InstanceId,
   isInstanceId,
+  nextVersionReport,
   parseVersionReportChoice,
   readReportFacts,
   type VersionReportBlock,
   versionReportBlock,
+  versionReportClaimMs,
   type VersionReportPayload,
+  versionReportPayload,
+  versionReportResult,
+  versionReportSpreadMs,
+  versionReportTimeoutMs,
   type VersionReportResult,
   type VersionReportState,
 } from "../../domain/version-report";
@@ -114,6 +120,53 @@ export async function renewVersionReportIdUseCase(
   await ports.reports.replaceInstanceId(newInstanceId(ports), ports.clock.now());
   await audit(ports, input.userId, "system.version_report.renew_id");
   return versionReportOverviewUseCase(ports);
+}
+
+/**
+ * The report the Worker's cron sends on its own, about once a day. Nothing happens, and nothing is read, unless a
+ * destination is set, the report is not forced off and the running Worker can report; nothing is sent unless an
+ * admin said yes. The time the next report is due is stored, and the run that sends takes it first, so that several
+ * crons, isolates or requests never send more than one. A failure is stored with the record and is never an error
+ * of the cron.
+ */
+export async function sendScheduledVersionReportUseCase(
+  ports: VersionReportPorts,
+): Promise<"blocked" | "off" | "not_due" | "scheduled" | "taken" | VersionReportResult> {
+  if (versionReportBlock(setupOf(ports)) !== null || ports.destination.state !== "ok") return "blocked";
+  const facts = readReportFacts(ports.running);
+  if (!facts.ok) return "blocked";
+  const state = await ports.reports.find();
+  if (!state?.enabled || !state.instanceId) return "off";
+
+  const now = new Date(ports.clock.now());
+  const due = state.nextSendAt ? Date.parse(state.nextSendAt) : Number.NaN;
+  if (Number.isNaN(due)) {
+    // On without a time (a row written by hand): the first report gets its random moment like any other.
+    await ports.reports.claim(state.nextSendAt, firstVersionReportAt(now, ports.random(), state.lastSentAt));
+    return "scheduled";
+  }
+  if (now.getTime() < due) return "not_due";
+  const claim = new Date(now.getTime() + versionReportClaimMs).toISOString();
+  if (!(await ports.reports.claim(state.nextSendAt, claim))) return "taken";
+
+  await ports.wait(Math.floor(Math.min(Math.max(ports.random(), 0), 1) * versionReportSpreadMs));
+  // Read again after the wait: a no given meanwhile ends it here, and a new id is the one that is sent.
+  const current = await ports.reports.find();
+  if (!current?.enabled || !current.instanceId || current.nextSendAt !== claim) return "off";
+
+  const answer = await ports
+    .send(ports.destination.url, versionReportPayload(current.instanceId, facts.facts), versionReportTimeoutMs)
+    .catch(() => null);
+  const result = versionReportResult(answer);
+  const attemptAt = ports.clock.now();
+  const next = nextVersionReport(result, {
+    now: new Date(attemptAt),
+    random: ports.random(),
+    failures: current.failures,
+    retryAfter: answer?.retryAfter ?? null,
+  });
+  await ports.reports.finish(claim, { attemptAt, result, ...next });
+  return result;
 }
 
 function audit(ports: VersionReportPorts, userId: string, action: string) {
