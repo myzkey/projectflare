@@ -27,6 +27,7 @@ import {
   parseCreatedD1Id,
   parseCreatedHyperdriveId,
   placeholderD1Id,
+  postgresUrlOf,
   readSettings,
   renderWranglerConfig,
   wranglerInvocation,
@@ -136,11 +137,8 @@ function ensureHyperdrive(create: boolean): string | null {
   return created;
 }
 
-function postgresUrl() {
-  const url = process.env.PROJECTFLARE_POSTGRES_URL?.trim();
-  if (!url) throw new Error("Set PROJECTFLARE_POSTGRES_URL (a build secret) to deploy with PostgreSQL.");
-  return url;
-}
+const postgresUrl = () =>
+  postgresUrlOf(process.env, "Set PROJECTFLARE_POSTGRES_URL (a build secret) to deploy with PostgreSQL.");
 
 function ensureNamed(kind: "r2" | "queues", name: string, create: boolean) {
   const listArgs = kind === "r2" ? ["r2", "bucket", "list"] : ["queues", "list"];

@@ -22,12 +22,11 @@ import {
   verifyBackup,
   withRetries,
 } from "./backup-lib.ts";
+import { redact } from "./instance-lib.ts";
+import { argValue } from "./lib.ts";
 
 const command = process.argv[2];
-const arg = (name: string) => {
-  const index = process.argv.indexOf(`--${name}`);
-  return index > 0 ? (process.argv[index + 1] ?? null) : null;
-};
+const arg = (name: string) => argValue(process.argv, name);
 const secret = process.env.PROJECTFLARE_SECRET_PROVISIONING_SECRET?.trim() ?? "";
 const result: Record<string, unknown> & { stages: Record<string, unknown>[] } = {
   version: 1,
@@ -46,7 +45,7 @@ async function stage<T>(name: string, work: () => Promise<T>): Promise<T> {
     return value;
   } catch (error) {
     entry.status = "failed";
-    entry.error = (error instanceof Error ? error.message : String(error)).split(secret || "\0").join("[redacted]");
+    entry.error = redact(error instanceof Error ? error.message : String(error), { secret });
     throw error;
   } finally {
     entry.finishedAt = new Date().toISOString();
@@ -216,7 +215,7 @@ main()
     result.status = "done";
   })
   .catch((error: unknown) => {
-    log((error instanceof Error ? error.message : String(error)).split(secret || "\0").join("[redacted]"));
+    log(redact(error instanceof Error ? error.message : String(error), { secret }));
   })
   .finally(() => {
     const text = `${JSON.stringify(result, null, 2)}\n`;

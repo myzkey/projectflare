@@ -25,6 +25,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { nameKey } from "../../packages/core/src/domain/names.ts";
 import { defaultTaskStatuses } from "../../packages/core/src/domain/task-status.ts";
 import { userId } from "../seed/build-seed-sql.ts";
+import { option } from "./options.ts";
 
 const workspaceId = "ws_demo";
 const localUserId = userId("local@example.com");
@@ -33,9 +34,6 @@ const appLimits = { tasks: 10_000, wiki: 10_000, dependencies: 5_000 };
 /** Below D1's 100 KB statement limit. */
 const maxStatementBytes = 80_000;
 
-function option(name: string): string | undefined {
-  return process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3);
-}
 function count(name: string, fallback: number): number {
   const value = option(name);
   if (value === undefined) return fallback;

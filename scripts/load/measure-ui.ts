@@ -15,17 +15,13 @@
  */
 import { writeFileSync } from "node:fs";
 import { type Browser, type Locator, type Page, chromium } from "@playwright/test";
+import { requiredOption } from "./options.ts";
 
-function option(name: string, fallback?: string): string {
-  const value = process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
-  if (value === undefined) throw new Error(`--${name} is required`);
-  return value;
-}
-const base = option("base", "http://127.0.0.1:8797");
-const project = option("project");
-const task = option("task", "");
-const runs = Number(option("runs", "3"));
-const out = option("out", "");
+const base = requiredOption("base", "http://127.0.0.1:8797");
+const project = requiredOption("project");
+const task = requiredOption("task", "");
+const runs = Number(requiredOption("runs", "3"));
+const out = requiredOption("out", "");
 if (!/^http:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(base)) throw new Error("--base must be a local server");
 
 type ApiCall = { url: string; status: number; ms: number; bytes: number };
