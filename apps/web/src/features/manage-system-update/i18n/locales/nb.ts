@@ -44,6 +44,55 @@ export default {
   sourcePush: "vanlig bygging",
   requestedAt: "Forespurt {{date}}",
   finishedAt: "avsluttet {{date}}",
+  supportLabel: "Støtte",
+  securityLabel: "Sikkerhet",
+  directLabel: "Direkte oppdatering",
+  unknown: "Ukjent",
+  supportState: {
+    supported: "Støttet",
+    unsupported: "Ikke lenger støttet",
+  },
+  securityState: {
+    none: "Ingen kjente rettelser mangler",
+    affected: "Sikkerhetsrettelser mangler",
+  },
+  directState: {
+    verified: "Testet fra denne versjonen",
+    unverified: "Ikke testet fra denne versjonen",
+  },
+  notice: {
+    securityImportantTitle: "Viktig sikkerhetsoppdatering",
+    securityTitle: "Sikkerhetsoppdatering",
+    securityBody: "Denne versjonen mangler sikkerhetsrettelsene nedenfor. Oppdater til {{tag}}.",
+    securityFix: "{{id}} · {{severity}} · rettet i {{version}}",
+    unsupportedTitle: "Denne versjonen støttes ikke lenger",
+    unsupportedBody:
+      "Versjoner eldre enn {{version}} får ikke lenger rettelser. ProjectFlare fungerer som før; planlegg en oppdatering.",
+    unverifiedTitle: "Direkte oppdatering er ikke testet",
+    unverifiedBody:
+      "Oppdatering fra denne versjonen direkte til {{tag}} er ikke testet. Ta først en sikkerhetskopi av databasen, og følg oppdateringsveiledningen.",
+    unknownTitle: "Støtte, sikkerhet og kompatibilitet er ukjent",
+    unknownReason: {
+      missing: "Den nyeste utgivelsen har ingen offisiell utgivelsesinformasjon.",
+      unavailable: "Den offisielle utgivelsesinformasjonen kunne ikke lastes ned.",
+      rejected: "Den offisielle utgivelsesinformasjonen kunne ikke verifiseres og ble ignorert.",
+      unsupported_schema: "Den offisielle utgivelsesinformasjonen er i et nyere format enn denne versjonen kan lese.",
+      unofficial: "Denne installasjonen kjører ikke en offisiell utgivelse, så tilstanden kan ikke fastslås.",
+    },
+    staleTitle: "Denne informasjonen kan være utdatert",
+    staleBody: "Den ble sist lest fra GitHub {{date}}. Se etter oppdateringer på nytt.",
+    cached: "Viser informasjonen som ble lest fra GitHub {{date}}.",
+    checkOffTitle: "Oppdateringssjekken er slått av",
+    checkOffBody:
+      "Så lenge UPDATE_CHECK er satt til off, spør ikke ProjectFlare GitHub om utgivelser eller sikkerhetsinformasjon og kan ikke oppdatere herfra. Fjern innstillingen for å slå på sjekken igjen.",
+  },
+  severity: {
+    low: "Lav",
+    moderate: "Moderat",
+    high: "Høy",
+    critical: "Kritisk",
+  },
+  updateGuide: "Veiledning for oppdatering og sikkerhetskopiering",
   errors: {
     update_in_progress: "En annen oppdatering pågår.",
     release_not_latest: "Nyeste versjon er endret. Sjekk igjen.",
@@ -55,5 +104,9 @@ export default {
     build_not_started: "Byggingen startet ikke",
     managed_by_control_plane: "Denne instansen oppdateres av leverandøren.",
     build_timed_out: "Byggingen ble ikke ferdig i tide",
+    update_check_disabled: "Oppdateringssjekken er slått av.",
+    github_rate_limited: "GitHub begrenser forespørsler akkurat nå. Prøv igjen senere.",
+    github_unavailable: "GitHub svarte med en feil.",
+    github_unreachable: "Kunne ikke nå GitHub.",
   },
 } satisfies LocaleTranslation<typeof manageSystemUpdateJa, "nb">;

@@ -44,6 +44,55 @@ export default {
   sourcePush: "بناء عادي",
   requestedAt: "طُلب {{date}}",
   finishedAt: "انتهى {{date}}",
+  supportLabel: "الدعم",
+  securityLabel: "الأمان",
+  directLabel: "التحديث المباشر",
+  unknown: "غير معروف",
+  supportState: {
+    supported: "مدعوم",
+    unsupported: "خارج الدعم",
+  },
+  securityState: {
+    none: "لا توجد إصلاحات معروفة ناقصة",
+    affected: "توجد إصلاحات أمنية ناقصة",
+  },
+  directState: {
+    verified: "تم اختباره من هذا الإصدار",
+    unverified: "لم يُختبر من هذا الإصدار",
+  },
+  notice: {
+    securityImportantTitle: "تحديث أمني مهم",
+    securityTitle: "تحديث أمني",
+    securityBody: "ينقص هذا الإصدار الإصلاحات الأمنية أدناه. حدِّث إلى {{tag}}.",
+    securityFix: "{{id}} · {{severity}} · تم الإصلاح في {{version}}",
+    unsupportedTitle: "هذا الإصدار خارج الدعم",
+    unsupportedBody:
+      "الإصدارات الأقدم من {{version}} لم تعد تحصل على إصلاحات. يواصل ProjectFlare العمل كما كان؛ خطِّط للتحديث.",
+    unverifiedTitle: "التحديث المباشر لم يُختبر",
+    unverifiedBody:
+      "لم يُختبر التحديث من هذا الإصدار مباشرةً إلى {{tag}}. انسخ قاعدة البيانات احتياطيًا أولًا واتبع دليل التحديث.",
+    unknownTitle: "حالة الدعم والأمان والتوافق غير معروفة",
+    unknownReason: {
+      missing: "لا يتضمن أحدث إصدار معلومات إصدار رسمية.",
+      unavailable: "تعذّر تنزيل معلومات الإصدار الرسمية.",
+      rejected: "تعذّر التحقق من معلومات الإصدار الرسمية فتم تجاهلها.",
+      unsupported_schema: "معلومات الإصدار الرسمية بتنسيق أحدث مما يستطيع هذا الإصدار قراءته.",
+      unofficial: "لا يعمل هذا التثبيت بإصدار رسمي، لذا لا يمكن تحديد حالته.",
+    },
+    staleTitle: "قد تكون هذه المعلومات قديمة",
+    staleBody: "قُرئت آخر مرة من GitHub في {{date}}. تحقق من التحديثات مرة أخرى.",
+    cached: "تُعرض المعلومات التي قُرئت من GitHub في {{date}}.",
+    checkOffTitle: "التحقق من التحديثات متوقف",
+    checkOffBody:
+      "ما دام UPDATE_CHECK مضبوطًا على off، لا يسأل ProjectFlare ‏GitHub عن الإصدارات أو معلومات الأمان ولا يمكن التحديث من هنا. أزل هذا الإعداد لإعادة تشغيل التحقق.",
+  },
+  severity: {
+    low: "منخفضة",
+    moderate: "متوسطة",
+    high: "عالية",
+    critical: "حرجة",
+  },
+  updateGuide: "دليل التحديث والنسخ الاحتياطي",
   errors: {
     update_in_progress: "يجري تحديث آخر.",
     release_not_latest: "تغيّر أحدث إصدار. تحقق مجددًا.",
@@ -55,5 +104,9 @@ export default {
     build_not_started: "لم يبدأ البناء",
     managed_by_control_plane: "يتولى مزوّد هذه النسخة تحديثها.",
     build_timed_out: "لم ينتهِ البناء في الوقت المحدد",
+    update_check_disabled: "التحقق من التحديثات متوقف.",
+    github_rate_limited: "يقيّد GitHub الطلبات حاليًا. حاول مرة أخرى لاحقًا.",
+    github_unavailable: "ردّ GitHub بخطأ.",
+    github_unreachable: "تعذّر الوصول إلى GitHub.",
   },
 } satisfies LocaleTranslation<typeof manageSystemUpdateJa, "ar">;

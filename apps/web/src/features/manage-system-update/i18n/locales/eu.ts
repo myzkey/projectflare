@@ -45,6 +45,55 @@ export default {
   sourcePush: "ohiko eraikitzea",
   requestedAt: "Eskatua: {{date}}",
   finishedAt: "amaitua: {{date}}",
+  supportLabel: "Euskarria",
+  securityLabel: "Segurtasuna",
+  directLabel: "Eguneratze zuzena",
+  unknown: "Ezezaguna",
+  supportState: {
+    supported: "Euskarriarekin",
+    unsupported: "Euskarririk gabe",
+  },
+  securityState: {
+    none: "Ez da konponketa ezagunik falta",
+    affected: "Segurtasun-konponketak falta dira",
+  },
+  directState: {
+    verified: "Bertsio honetatik probatua",
+    unverified: "Bertsio honetatik probatu gabe",
+  },
+  notice: {
+    securityImportantTitle: "Segurtasun-eguneratze garrantzitsua",
+    securityTitle: "Segurtasun-eguneratzea",
+    securityBody: "Bertsio honek ez ditu beheko segurtasun-konponketak. Eguneratu {{tag}} bertsiora.",
+    securityFix: "{{id}} · {{severity}} · {{version}} bertsioan konpondua",
+    unsupportedTitle: "Bertsio honek ez du euskarririk jada",
+    unsupportedBody:
+      "{{version}} baino zaharragoak diren bertsioek ez dute konponketarik jasotzen jada. ProjectFlare-k lehen bezala funtzionatzen jarraitzen du; antolatu eguneratze bat.",
+    unverifiedTitle: "Eguneratze zuzena probatu gabe dago",
+    unverifiedBody:
+      "Bertsio honetatik zuzenean {{tag}} bertsiora eguneratzea ez da probatu. Egin lehenik datu-basearen babeskopia eta jarraitu eguneratze-gidari.",
+    unknownTitle: "Euskarria, segurtasuna eta bateragarritasuna ezezagunak dira",
+    unknownReason: {
+      missing: "Azken bertsioak ez du bertsio-informazio ofizialik.",
+      unavailable: "Ezin izan da bertsio-informazio ofiziala deskargatu.",
+      rejected: "Ezin izan da bertsio-informazio ofiziala egiaztatu, eta baztertu egin da.",
+      unsupported_schema: "Bertsio-informazio ofizialak bertsio honek irakur dezakeena baino formatu berriagoa du.",
+      unofficial: "Instalazio honek ez du bertsio ofizial bat exekutatzen, eta beraz ezin da haren egoera zehaztu.",
+    },
+    staleTitle: "Baliteke informazio hau zaharkituta egotea",
+    staleBody: "GitHub-etik azkenekoz {{date}} datan irakurri zen. Bilatu eguneratzeak berriro.",
+    cached: "{{date}} datan GitHub-etik irakurritako informazioa erakusten da.",
+    checkOffTitle: "Eguneratzeen egiaztapena desaktibatuta dago",
+    checkOffBody:
+      "UPDATE_CHECK off balioan dagoen bitartean, ProjectFlare-k ez dio GitHub-i bertsioei edo segurtasun-informazioari buruz galdetzen, eta ezin da hemendik eguneratu. Kendu ezarpena egiaztapena berriro aktibatzeko.",
+  },
+  severity: {
+    low: "Baxua",
+    moderate: "Ertaina",
+    high: "Altua",
+    critical: "Kritikoa",
+  },
+  updateGuide: "Eguneratze- eta babeskopia-gida",
   errors: {
     update_in_progress: "Beste eguneratze bat abian da.",
     release_not_latest: "Azken bertsioa aldatu egin da. Egiaztatu berriro.",
@@ -56,5 +105,9 @@ export default {
     build_not_started: "Eraikitzea ez da hasi",
     managed_by_control_plane: "Instantzia hau hornitzaileak eguneratzen du.",
     build_timed_out: "Eraikitzea ez da garaiz amaitu",
+    update_check_disabled: "Eguneratzeen egiaztapena desaktibatuta dago.",
+    github_rate_limited: "GitHub eskaerak mugatzen ari da une honetan. Saiatu berriro geroago.",
+    github_unavailable: "GitHub-ek errore batekin erantzun du.",
+    github_unreachable: "Ezin izan da GitHub-era konektatu.",
   },
 } satisfies LocaleTranslation<typeof manageSystemUpdateJa, "eu">;

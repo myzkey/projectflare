@@ -41,6 +41,55 @@ export const manageSystemUpdateJa = {
   sourcePush: "通常のビルド",
   requestedAt: "依頼 {{date}}",
   finishedAt: "終了 {{date}}",
+  supportLabel: "サポート",
+  securityLabel: "セキュリティ",
+  directLabel: "直接アップデート",
+  unknown: "不明",
+  supportState: {
+    supported: "サポート対象",
+    unsupported: "サポート対象外",
+  },
+  securityState: {
+    none: "未適用の既知の修正はありません",
+    affected: "未適用のセキュリティ修正があります",
+  },
+  directState: {
+    verified: "このバージョンからの更新は検証済みです",
+    unverified: "このバージョンからの更新は未検証です",
+  },
+  notice: {
+    securityImportantTitle: "重要なセキュリティ更新があります",
+    securityTitle: "セキュリティ更新があります",
+    securityBody: "このバージョンには、次のセキュリティ修正が含まれていません。{{tag}} に更新してください。",
+    securityFix: "{{id}} · {{severity}} · {{version}} で修正",
+    unsupportedTitle: "このバージョンはサポート対象外です",
+    unsupportedBody:
+      "{{version}} より古いバージョンには修正が提供されません。ProjectFlare はこれまでどおり使えます。更新を計画してください。",
+    unverifiedTitle: "直接アップデートは未検証です",
+    unverifiedBody:
+      "このバージョンから {{tag}} への直接の更新は検証されていません。先にデータベースをバックアップし、アップデートガイドの手順に従ってください。",
+    unknownTitle: "サポート・セキュリティ・互換性の状態は不明です",
+    unknownReason: {
+      missing: "最新のリリースには公式のリリース情報がありません。",
+      unavailable: "公式のリリース情報をダウンロードできませんでした。",
+      rejected: "公式のリリース情報を検証できなかったため、使用していません。",
+      unsupported_schema: "公式のリリース情報は、このバージョンが読めない新しい形式です。",
+      unofficial: "このインストールは正式リリースで動いていないため、状態を判定できません。",
+    },
+    staleTitle: "この情報は古い可能性があります",
+    staleBody: "GitHub から最後に取得したのは {{date}} です。もう一度更新を確認してください。",
+    cached: "{{date}} に GitHub から取得した情報を表示しています。",
+    checkOffTitle: "更新の確認はオフです",
+    checkOffBody:
+      "UPDATE_CHECK が off の間、ProjectFlare は GitHub にリリースやセキュリティ情報を問い合わせず、ここからのアップデートもできません。確認を再開するには、この設定を削除してください。",
+  },
+  severity: {
+    low: "低",
+    moderate: "中",
+    high: "高",
+    critical: "重大",
+  },
+  updateGuide: "アップデートとバックアップのガイド",
   errors: {
     update_in_progress: "ほかの更新が進行中です。",
     release_not_latest: "最新のリリースが変わりました。もう一度確認してください。",
@@ -52,5 +101,9 @@ export const manageSystemUpdateJa = {
     build_not_started: "ビルドが始まりませんでした",
     managed_by_control_plane: "このインスタンスのアップデートは提供元が行います。",
     build_timed_out: "ビルドが時間内に終わりませんでした",
+    update_check_disabled: "更新の確認はオフになっています。",
+    github_rate_limited: "GitHub がリクエストを制限しています。しばらくしてからもう一度お試しください。",
+    github_unavailable: "GitHub がエラーを返しました。",
+    github_unreachable: "GitHub に接続できませんでした。",
   },
 } as const;

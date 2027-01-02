@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { App } from "@/app/app";
 import { notify, useNotice } from "@/shared/lib";
@@ -22,6 +22,17 @@ describe("System update", () => {
     },
     checked_at: "2026-12-21T00:00:00.000Z",
     check_error: null,
+    check_enabled: true,
+    release_checked_at: "2026-12-21T00:00:00.000Z",
+    check_stale: false,
+    metadata_status: "ok",
+    metadata: {
+      version: "1.2.0",
+      release_notes_url: "https://github.com/myzkey/projectflare/releases/tag/v1.2.0",
+      support: { minimum_version: "1.1.0" },
+      direct_upgrade: { status: "verified", verified_from: ["1.0.0", "1.1.0"], minimum_version: "1.0.0" },
+    },
+    assessment: { version: "1.1.0", support: "supported", security_fixes: [], direct_upgrade: "verified" },
     update_available: true,
     hook_configured: true,
     active: null,
@@ -67,6 +78,207 @@ describe("System update", () => {
     expect(await screen.findByText("Updating to v1.2.0")).toBeTruthy();
     expect(screen.getByText("Waiting for the build to start")).toBeTruthy();
     expect(requestedTag).toBe("v1.2.0");
+    expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
+  });
+
+  const open = async () => {
+    window.history.replaceState(null, "", "/settings?tab=system");
+    render(<App />);
+    await screen.findByText("Current version");
+  };
+  const unknown = { version: "1.1.0", support: "unknown", security_fixes: null, direct_upgrade: "unknown" };
+  const fix = (severity: string, id = "GHSA-aaaa-bbbb-cccc") => ({
+    id,
+    severity,
+    fixed_in: "1.2.0",
+    introduced_in: null,
+    url: `https://github.com/myzkey/projectflare/security/advisories/${id}`,
+  });
+
+  it("shows support, security and the tested direct update of a version that can update, without a warning", async () => {
+    await open();
+    expect(screen.getByText("Supported · ≥ 1.1.0")).toBeTruthy();
+    expect(screen.getByText("No known fix missing")).toBeTruthy();
+    expect(screen.getByText("Tested from this version · 1.0.0, 1.1.0")).toBeTruthy();
+    for (const title of [
+      "Important security update",
+      "This version is out of support",
+      "Direct update not tested",
+      "Support, security and compatibility are unknown",
+      "This information may be out of date",
+      "The update check is off",
+    ]) {
+      expect(screen.queryByText(title)).toBeNull();
+    }
+    // Confirming a tested update carries no extra warning.
+    fireEvent.click(screen.getByRole("button", { name: "Update now" }));
+    expect(await screen.findByRole("button", { name: "Update" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Update and backup guide" })).toBeNull();
+  });
+
+  it("says nothing about a direct update on the latest version", async () => {
+    current = overview({
+      running: { version: "v1.2.0", build: "222222222222", tag: "v1.2.0", commit_sha: "2".repeat(40) },
+      update_available: false,
+      assessment: { version: "1.2.0", support: "supported", security_fixes: [], direct_upgrade: "unverified" },
+    });
+    await open();
+    expect(screen.getByText("You are on the latest version.")).toBeTruthy();
+    expect(screen.getByText("Supported · ≥ 1.1.0")).toBeTruthy();
+    expect(screen.queryByText("Direct update")).toBeNull();
+    expect(screen.queryByText("Direct update not tested")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
+  });
+
+  it("warns about missing security fixes, important ones apart, with a link to each advisory", async () => {
+    current = overview({
+      assessment: {
+        version: "1.1.0",
+        support: "supported",
+        security_fixes: [fix("critical"), fix("low", "GHSA-dddd-eeee-ffff")],
+        direct_upgrade: "verified",
+      },
+    });
+    await open();
+    expect(screen.getByText("Important security update")).toBeTruthy();
+    expect(screen.getByText("Security fixes missing")).toBeTruthy();
+    expect(screen.getByText("This version lacks the security fixes below. Update to v1.2.0.")).toBeTruthy();
+    const advisory = screen.getByRole("link", { name: "GHSA-aaaa-bbbb-cccc · Critical · fixed in 1.2.0" });
+    expect(advisory.getAttribute("href")).toBe(
+      "https://github.com/myzkey/projectflare/security/advisories/GHSA-aaaa-bbbb-cccc",
+    );
+    expect(screen.getByRole("link", { name: "GHSA-dddd-eeee-ffff · Low · fixed in 1.2.0" })).toBeTruthy();
+    cleanup();
+
+    current = overview({
+      assessment: {
+        version: "1.1.0",
+        support: "supported",
+        security_fixes: [fix("moderate")],
+        direct_upgrade: "verified",
+      },
+    });
+    await open();
+    expect(screen.getByText("Security update")).toBeTruthy();
+    expect(screen.queryByText("Important security update")).toBeNull();
+  });
+
+  it("says a version is out of support without stopping it, and that a direct update was not tested", async () => {
+    current = overview({
+      running: { version: "v1.0.5", build: "111111111111", tag: "v1.0.5", commit_sha: "1".repeat(40) },
+      assessment: { version: "1.0.5", support: "unsupported", security_fixes: [], direct_upgrade: "unverified" },
+    });
+    await open();
+    expect(screen.getByText("This version is out of support")).toBeTruthy();
+    expect(
+      screen.getByText(/Versions older than 1\.1\.0 no longer get fixes\. ProjectFlare keeps working/),
+    ).toBeTruthy();
+    expect(screen.getByText("Out of support · ≥ 1.1.0")).toBeTruthy();
+    expect(screen.getByText("Direct update not tested")).toBeTruthy();
+    expect(screen.getByText("Not tested from this version · 1.0.0, 1.1.0")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Update and backup guide" }).getAttribute("href")).toBe(
+      "https://github.com/myzkey/projectflare/blob/main/docs/updates.md#backups-rollback-and-fixing-forward",
+    );
+    // The update stays possible, and says again what was not tested before it starts.
+    fireEvent.click(screen.getByRole("button", { name: "Update now" }));
+    await screen.findByRole("button", { name: "Update" });
+    expect(screen.getAllByText(/straight to v1\.2\.0 was not tested/)).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Update" }));
+    expect(await screen.findByText("Updating to v1.2.0")).toBeTruthy();
+  });
+
+  it.each([
+    ["missing", "The latest release has no official release information."],
+    ["unavailable", "The official release information could not be downloaded."],
+    ["invalid", "The official release information could not be verified and was ignored."],
+    ["mismatch", "The official release information could not be verified and was ignored."],
+    ["not_stable", "The official release information could not be verified and was ignored."],
+    ["unsupported_schema", "The official release information is in a newer format than this version can read."],
+  ])("promises nothing when the release information is %s, and still offers the update", async (status, reason) => {
+    current = overview({ metadata_status: status, metadata: null, assessment: unknown });
+    await open();
+    expect(screen.getByText("Support, security and compatibility are unknown")).toBeTruthy();
+    expect(screen.getByText(reason)).toBeTruthy();
+    // Support, security and direct update: unknown, each.
+    expect(screen.getAllByText("Unknown")).toHaveLength(3);
+    expect(screen.queryByText("Supported")).toBeNull();
+    expect(screen.queryByText("No known fix missing")).toBeNull();
+    expect(screen.queryByText(/Tested from this version/)).toBeNull();
+    expect(screen.getByRole("link", { name: "Update and backup guide" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Update now" }));
+    expect(await screen.findByRole("button", { name: "Update" })).toBeTruthy();
+  });
+
+  it("cannot tell the state of a build that is not an official release", async () => {
+    current = overview({
+      running: { version: "0.0.5+abc", build: "abcabcabcabc", tag: null, commit_sha: null },
+      assessment: { ...unknown, version: null },
+    });
+    await open();
+    expect(
+      screen.getByText("This installation does not run an official release, so its state cannot be determined."),
+    ).toBeTruthy();
+  });
+
+  it("shows what was verified before when GitHub fails, with its age and the reason", async () => {
+    current = overview({
+      checked_at: "2026-12-28T00:00:00.000Z",
+      check_error: "github_rate_limited",
+      check_stale: true,
+    });
+    await open();
+    expect(
+      screen.getByText("Could not check for releases: GitHub is limiting requests right now. Try again later."),
+    ).toBeTruthy();
+    expect(screen.getByText(/^Showing the information read from GitHub on /)).toBeTruthy();
+    expect(screen.getByText("This information may be out of date")).toBeTruthy();
+    expect(screen.getByText("Supported · ≥ 1.1.0")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Check for updates" })).toBeTruthy();
+    cleanup();
+
+    // Never checked, and the check failed: nothing to show but the failure.
+    current = overview({
+      latest: null,
+      check_error: "github_unreachable",
+      release_checked_at: null,
+      update_available: false,
+      metadata_status: null,
+      metadata: null,
+      assessment: unknown,
+    });
+    await open();
+    expect(screen.getByText("Could not check for releases: GitHub could not be reached.")).toBeTruthy();
+    expect(screen.queryByText(/^Showing the information/)).toBeNull();
+    expect(screen.queryByText("Support")).toBeNull();
+  });
+
+  it("says the check is off, and offers neither a check nor an update", async () => {
+    current = overview({ check_enabled: false });
+    await open();
+    expect(screen.getByText("The update check is off")).toBeTruthy();
+    expect(screen.getByText(/While UPDATE_CHECK is set to off/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Check for updates" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
+    // What was read before the check was switched off is still shown.
+    expect(screen.getByText("Supported · ≥ 1.1.0")).toBeTruthy();
+  });
+
+  it("leaves a managed instance to its provider: no warnings and no actions", async () => {
+    current = overview({
+      managed_by: "control_plane",
+      assessment: {
+        version: "1.1.0",
+        support: "unsupported",
+        security_fixes: [fix("critical")],
+        direct_upgrade: "unverified",
+      },
+    });
+    await open();
+    expect(screen.getByText("This instance is managed by its provider, who also updates it.")).toBeTruthy();
+    expect(screen.queryByText("Important security update")).toBeNull();
+    expect(screen.queryByText("This version is out of support")).toBeNull();
+    expect(screen.queryByText("Support")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Check for updates" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
   });
 

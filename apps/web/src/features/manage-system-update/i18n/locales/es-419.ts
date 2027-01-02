@@ -44,6 +44,56 @@ export default {
   sourcePush: "compilación normal",
   requestedAt: "Solicitada el {{date}}",
   finishedAt: "terminada el {{date}}",
+  supportLabel: "Soporte",
+  securityLabel: "Seguridad",
+  directLabel: "Actualización directa",
+  unknown: "Desconocido",
+  supportState: {
+    supported: "Con soporte",
+    unsupported: "Sin soporte",
+  },
+  securityState: {
+    none: "No falta ninguna corrección conocida",
+    affected: "Faltan correcciones de seguridad",
+  },
+  directState: {
+    verified: "Probada desde esta versión",
+    unverified: "No probada desde esta versión",
+  },
+  notice: {
+    securityImportantTitle: "Actualización de seguridad importante",
+    securityTitle: "Actualización de seguridad",
+    securityBody: "A esta versión le faltan las siguientes correcciones de seguridad. Actualiza a {{tag}}.",
+    securityFix: "{{id}} · {{severity}} · corregido en {{version}}",
+    unsupportedTitle: "Esta versión ya no tiene soporte",
+    unsupportedBody:
+      "Las versiones anteriores a {{version}} ya no reciben correcciones. ProjectFlare sigue funcionando como antes; planifica una actualización.",
+    unverifiedTitle: "Actualización directa no probada",
+    unverifiedBody:
+      "No se probó la actualización directa de esta versión a {{tag}}. Primero haz una copia de seguridad de la base de datos y sigue la guía de actualización.",
+    unknownTitle: "Se desconocen el soporte, la seguridad y la compatibilidad",
+    unknownReason: {
+      missing: "La versión más reciente no tiene información oficial de la versión.",
+      unavailable: "No se pudo descargar la información oficial de la versión.",
+      rejected: "No se pudo verificar la información oficial de la versión y se ignoró.",
+      unsupported_schema:
+        "La información oficial de la versión tiene un formato más reciente del que esta versión puede leer.",
+      unofficial: "Esta instalación no ejecuta una versión oficial, por lo que no se puede determinar su estado.",
+    },
+    staleTitle: "Esta información puede estar desactualizada",
+    staleBody: "Se leyó de GitHub por última vez el {{date}}. Vuelve a buscar actualizaciones.",
+    cached: "Se muestra la información leída de GitHub el {{date}}.",
+    checkOffTitle: "La búsqueda de actualizaciones está desactivada",
+    checkOffBody:
+      "Mientras UPDATE_CHECK sea off, ProjectFlare no consulta a GitHub por versiones ni por información de seguridad y no puede actualizarse desde aquí. Quita la configuración para volver a activar la búsqueda.",
+  },
+  severity: {
+    low: "Baja",
+    moderate: "Moderada",
+    high: "Alta",
+    critical: "Crítica",
+  },
+  updateGuide: "Guía de actualización y copia de seguridad",
   errors: {
     update_in_progress: "Hay otra actualización en curso.",
     release_not_latest: "La última versión cambió. Vuelve a comprobar.",
@@ -55,5 +105,9 @@ export default {
     build_not_started: "La compilación no empezó",
     managed_by_control_plane: "Esta instancia la actualiza su proveedor.",
     build_timed_out: "La compilación no terminó a tiempo",
+    update_check_disabled: "La búsqueda de actualizaciones está desactivada.",
+    github_rate_limited: "GitHub está limitando las solicitudes en este momento. Inténtalo más tarde.",
+    github_unavailable: "GitHub respondió con un error.",
+    github_unreachable: "No se pudo conectar con GitHub.",
   },
 } satisfies LocaleTranslation<typeof manageSystemUpdateJa, "es-419">;

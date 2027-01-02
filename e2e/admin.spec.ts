@@ -34,6 +34,62 @@ test("shows an admin the diagnostics before they are copied, with states and cou
   await expect(page.getByRole("button", { name: "Copy diagnostics" })).toBeVisible();
 });
 
+test("warns the admins about a version out of support that lacks a security fix, and blocks nothing", async ({
+  page,
+}) => {
+  // The release facts come from GitHub in production; here the Worker's answer is completed with them.
+  const sha = "2".repeat(40);
+  const advisory = "https://github.com/myzkey/projectflare/security/advisories/GHSA-aaaa-bbbb-cccc";
+  await page.route("**/api/system/update", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        latest: { tag: "v9.9.9", commitSha: sha, name: "v9.9.9", notes: null, url: null, publishedAt: null },
+        checkedAt: new Date().toISOString(),
+        releaseCheckedAt: new Date().toISOString(),
+        checkError: null,
+        checkEnabled: true,
+        checkStale: false,
+        updateAvailable: true,
+        metadataStatus: "ok",
+        metadata: {
+          version: "9.9.9",
+          releaseNotesUrl: "https://github.com/myzkey/projectflare/releases/tag/v9.9.9",
+          support: { minimumVersion: "9.0.0" },
+          directUpgrade: { status: "verified", verifiedFrom: ["9.9.8"], minimumVersion: "9.9.8" },
+        },
+        assessment: {
+          version: "0.0.1",
+          support: "unsupported",
+          securityFixes: [
+            { id: "GHSA-aaaa-bbbb-cccc", severity: "critical", fixedIn: "9.9.9", introducedIn: null, url: advisory },
+          ],
+          directUpgrade: "unverified",
+        },
+      },
+    });
+  });
+  await page.goto("/settings?tab=system");
+  const main = page.getByRole("main");
+  await expect(main.getByText("Important security update")).toBeVisible();
+  await expect(main.getByRole("link", { name: "GHSA-aaaa-bbbb-cccc · Critical · fixed in 9.9.9" })).toHaveAttribute(
+    "href",
+    advisory,
+  );
+  await expect(main.getByText("This version is out of support")).toBeVisible();
+  await expect(main.getByText("Out of support · ≥ 9.0.0")).toBeVisible();
+  await expect(main.getByText("Direct update not tested")).toBeVisible();
+  await expect(main.getByRole("link", { name: "Update and backup guide" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Check for updates" })).toBeEnabled();
+
+  // A warning is not a limit: the rest of the app works as before.
+  await page.goto("/");
+  await expect(page.getByRole("main")).toBeVisible();
+  await expect(page.getByText("Important security update")).toHaveCount(0);
+});
+
 test("a read-only instance refuses changes with a message and still shows everything", async ({
   page,
   request,
