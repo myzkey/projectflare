@@ -145,13 +145,15 @@ E2E_REUSE_SERVER=1 E2E_PORT=8790 pnpm test:e2e   # a server you already started 
 
 Playwright starts a second server next to the first one, for `e2e/onboarding.spec.ts` (the `fresh` project): an installation nobody has set up yet, on its own port and its own state directory (`.wrangler/e2e-<port>`). It is always started anew, also with `E2E_REUSE_SERVER=1`, so its port must be free.
 
-| Variable             | What it does                                                                                                                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `E2E_PORT`           | The port of the server, and with it the state directory (default `8788`).                                                                                           |
-| `E2E_FRESH_PORT`     | The port of the second server (default `E2E_PORT` + 100: `8888`, or `8890` with `E2E_PORT=8790`). Set it when that port is taken.                                   |
-| `E2E_REUSE_SERVER=1` | Uses a server already listening on `E2E_PORT` instead of starting one.                                                                                              |
-| `E2E_SKIP_BUILD=1`   | Reuses `dist/` from an earlier build.                                                                                                                               |
-| `E2E_SEED=0`         | For `scripts/e2e/server.ts`: leaves the demo data out, so the database is as a new installation has it, from the migrations alone. The second server is started so. |
+| Variable                | What it does                                                                                                                                                        |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `E2E_PORT`              | The port of the server, and with it the state directory (default `8788`).                                                                                           |
+| `E2E_FRESH_PORT`        | The port of the second server (default `E2E_PORT` + 100: `8888`, or `8890` with `E2E_PORT=8790`). Set it when that port is taken.                                   |
+| `E2E_REUSE_SERVER=1`    | Uses a server already listening on `E2E_PORT` instead of starting one.                                                                                              |
+| `E2E_SKIP_BUILD=1`      | Reuses `dist/` from an earlier build.                                                                                                                               |
+| `E2E_SEED=0`            | For `scripts/e2e/server.ts`: leaves the demo data out, so the database is as a new installation has it, from the migrations alone. The second server is started so. |
+| `E2E_DATABASE=postgres` | Runs the servers on PostgreSQL instead of local D1 (below).                                                                                                         |
+| `E2E_POSTGRES_URL`      | With `E2E_DATABASE=postgres`: the PostgreSQL server (default `postgres://postgres:postgres@localhost:5432/postgres`). Its user needs `CREATEDB`.                    |
 
 In CI (the End-to-end tests workflow) a failed test is retried once, with a trace; screenshots of failures, the HTML report and the traces are uploaded as the `playwright-report` artifact. Open a trace with `pnpm exec playwright show-trace <trace.zip>`.
 
@@ -183,6 +185,20 @@ test("shows a new task on the board", async ({ page, app, api, project, unique }
 - For a flow between two people, or one that changes something of your own that other tests read (your display name), import `test` from `./support/people` instead: `await people.create()` invites a new member of the demo organization and signs them in. `person.request` is the REST API as them, and `await person.actAs(page)` makes the page theirs. The e2e server trusts the header Access would add (`ACCESS_TRUST_HEADERS`), which is how they sign in.
 - A new page (a route, a settings tab) goes into the lists of `e2e/smoke.spec.ts`, which opens every page on the demo project and on an empty one and fails on a console error, an uncaught exception, an API answer of 500 or above, a toast, or a translation key shown as text.
 - A spec that changes the whole instance (`e2e/admin.spec.ts`: read-only mode, announcements) runs in the `instance` project, after every other spec and one test at a time, and puts back what it changed. `pnpm test:e2e e2e/admin.spec.ts` runs the other specs first; add `--no-deps` to run it alone.
+
+### End-to-end tests on PostgreSQL
+
+With `E2E_DATABASE=postgres` the same specs run against a Worker on PostgreSQL. `scripts/e2e/server.ts` then drops and creates a database of its own on the server at `E2E_POSTGRES_URL`, named after its port as the state directory is (`pf_e2e_<port>`; the URL's own database is only used for that), applies `migrations-postgres/` with the production migrator and loads the demo data (`node scripts/seed/run.ts --postgres`: the seed's rows as on D1, without the sample tasks D1's first migration adds). The Worker starts with `DATABASE_DRIVER=postgres` and a `HYPERDRIVE` binding in place of `DB`, as a PostgreSQL deployment has it; wrangler gives the binding the database's URL (`CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`). `pnpm test:e2e:cli` follows the same variables.
+
+```sh
+docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17
+E2E_DATABASE=postgres pnpm test:e2e
+```
+
+CI runs both: the End-to-end tests workflow has a `playwright` job (D1) and a `playwright-postgres` job (a `postgres:17` service). Two things differ there:
+
+- `e2e/onboarding.spec.ts` is skipped: a new PostgreSQL installation has no sample project (only D1's first migration makes one), so the walk-through has no step that removes it.
+- A spec that changes the database itself (`e2e/support/database.ts`, for time that has passed) runs its statement on the PostgreSQL database instead of through `wrangler d1 execute`. Write such a statement so that both databases take it.
 
 ## Load data and performance checks
 

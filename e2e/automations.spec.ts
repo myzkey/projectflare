@@ -53,15 +53,18 @@ test("a rule made in the UI runs when a task is done and shows in the recent run
   await page.getByRole("combobox", { name: "Status", exact: true }).selectOption("done");
   expect((await saved).ok()).toBe(true);
 
-  // The rule runs after the change (from the queue): the task shows its result once it has.
+  // The rule runs after the change (from the queue), one action after the other: the task shows its result once
+  // both have run (a reload between them shows the first only).
   await expect(async () => {
     await savesFinished(page);
     await page.reload();
     await expect(page.getByRole("combobox", { name: "Assignee", exact: true })).toHaveValue(reviewer.userId, {
       timeout: 2_000,
     });
+    await expect(page.getByRole("combobox", { name: "Priority", exact: true })).toHaveValue("high", {
+      timeout: 2_000,
+    });
   }).toPass({ timeout: 20_000 });
-  await expect(page.getByRole("combobox", { name: "Priority", exact: true })).toHaveValue("high");
 
   await openAutomations(page, project);
   const run = page.getByRole("list", { name: "Recent runs" }).getByRole("listitem").filter({ hasText: ruleName });
