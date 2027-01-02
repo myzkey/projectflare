@@ -6,10 +6,13 @@ import {
   projectQueryKey,
   projectSegment,
   type WebhookEndpointBody,
+  workspaceQueryKey,
+  workspaceSegment,
 } from "@/shared/api";
 
-const repositoryKey = (workspaceId: string | null) => ["workspaces", workspaceId, "github-repositories"] as const;
-const webhookKey = (workspaceId: string | null) => ["workspaces", workspaceId, "github-webhook"] as const;
+const repositoryKey = (workspaceId: string | null) =>
+  workspaceQueryKey(workspaceId, workspaceSegment.githubRepositories);
+const webhookKey = (workspaceId: string | null) => workspaceQueryKey(workspaceId, workspaceSegment.githubWebhook);
 
 /** A list and whether it is still on its way: until it has come, an empty list does not mean there is none. */
 export type LoadedList<T> = { items: T[]; loading: boolean };

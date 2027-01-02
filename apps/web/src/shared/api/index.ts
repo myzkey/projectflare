@@ -9,5 +9,10 @@ export {
   projectSegmentOf,
   projectsKey,
   referencedTasksKey,
+  sessionKey,
+  taskTimelineKey,
+  workspaceKey,
+  workspaceQueryKey,
+  workspaceSegment,
   workspaceTasksKey,
 } from "./query-keys";

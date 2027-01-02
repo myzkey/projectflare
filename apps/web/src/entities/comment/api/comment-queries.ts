@@ -1,9 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, projectQueryKey, projectSegment } from "@/shared/api";
-
-/** The task's timeline (comments and changes together), as entities/task keys it. */
-const timelineKey = (projectId: string | null, taskId: string | null) =>
-  [...projectQueryKey(projectId, projectSegment.taskTimeline), taskId] as const;
+import { api, projectQueryKey, projectSegment, taskTimelineKey } from "@/shared/api";
 
 /** Posts a comment; the task's timeline and the project's notifications are reloaded. */
 export function useCreateComment(taskId: string | null, projectId: string | null) {
@@ -12,7 +8,7 @@ export function useCreateComment(taskId: string | null, projectId: string | null
     mutationFn: (body: string) => api.createComment(taskId ?? "", body),
     onSuccess: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: timelineKey(projectId, taskId) }),
+        queryClient.invalidateQueries({ queryKey: taskTimelineKey(projectId, taskId) }),
         queryClient.invalidateQueries({ queryKey: projectQueryKey(projectId, projectSegment.notifications) }),
       ]),
   });
@@ -24,7 +20,7 @@ export function useUpdateComment(taskId: string | null, projectId: string | null
   return useMutation({
     mutationFn: ({ commentId, body }: { commentId: string; body: string }) =>
       api.updateComment(taskId ?? "", commentId, body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: timelineKey(projectId, taskId) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: taskTimelineKey(projectId, taskId) }),
   });
 }
 
@@ -34,6 +30,6 @@ export function useReactToComment(taskId: string | null, projectId: string | nul
   return useMutation({
     mutationFn: ({ commentId, content, give }: { commentId: string; content: string; give: boolean }) =>
       api.reactToComment(taskId ?? "", commentId, content, give),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: timelineKey(projectId, taskId) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: taskTimelineKey(projectId, taskId) }),
   });
 }

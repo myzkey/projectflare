@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/shared/api";
+import { api, workspaceQueryKey, workspaceSegment } from "@/shared/api";
 
-const tokensKey = (workspaceId: string | null) => ["workspaces", workspaceId, "api-tokens"] as const;
+const tokensKey = (workspaceId: string | null) => workspaceQueryKey(workspaceId, workspaceSegment.apiTokens);
 
 export function useApiTokens(workspaceId: string | null) {
   const query = useQuery({

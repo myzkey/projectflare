@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type CustomEmoji } from "@/shared/api";
+import { api, type CustomEmoji, workspaceQueryKey, workspaceSegment } from "@/shared/api";
 
-const customEmojisKey = (workspaceId: string | null) => ["workspaces", workspaceId, "custom-emojis"] as const;
+const customEmojisKey = (workspaceId: string | null) => workspaceQueryKey(workspaceId, workspaceSegment.customEmojis);
 
 /** The organization's own emoji, by name: kept for a while, since they change seldom. */
 export function useCustomEmojis(workspaceId: string | null) {

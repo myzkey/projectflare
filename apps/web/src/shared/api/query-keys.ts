@@ -47,6 +47,40 @@ export const projectQueryKey = <S extends ProjectSegment>(projectId: string | nu
 export const projectSegmentOf = (queryKey: readonly unknown[]) =>
   queryKey[0] === projectsKey[0] ? queryKey[2] : undefined;
 
+/** A task's comments and changes together; a read adds how many it asked for. */
+export const taskTimelineKey = (projectId: string | null, taskId: string | null) =>
+  [...projectQueryKey(projectId, projectSegment.taskTimeline), taskId] as const;
+
+/**
+ * The keys of what is loaded for an organization: `["workspaces", workspaceId, <segment>, ...]`, the segments in one
+ * table as a project's are. A change to the organization's people invalidates everything under workspaceKey().
+ */
+export const workspaceSegment = {
+  projects: "projects",
+  members: "members",
+  invitations: "invitations",
+  announcements: "announcements",
+  apiTokens: "api-tokens",
+  onboarding: "onboarding",
+  inbox: "inbox",
+  githubRepositories: "github-repositories",
+  githubWebhook: "github-webhook",
+  customEmojis: "custom-emojis",
+  plugins: "plugins",
+} as const;
+
+type WorkspaceSegment = (typeof workspaceSegment)[keyof typeof workspaceSegment];
+
+/** Everything loaded for an organization starts with this key. */
+export const workspaceKey = (workspaceId: string | null) => ["workspaces", workspaceId] as const;
+
+/** One kind of data of an organization. */
+export const workspaceQueryKey = <S extends WorkspaceSegment>(workspaceId: string | null, segment: S) =>
+  [...workspaceKey(workspaceId), segment] as const;
+
+/** The signed-in user and their organization. */
+export const sessionKey = ["session"] as const;
+
 /**
  * Every read of tasks across projects: the lists, the sidebar's figures and the tasks a document's references name.
  * A task change takes the saved task into them and marks them stale (entities/task/api/task-cache.ts).
