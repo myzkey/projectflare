@@ -25,9 +25,9 @@ export function createUserRepository(env: Env): UserRepository {
     },
     async recordSignIn(input) {
       const now = sqlNow();
-      // Found by email: a user created earlier (seed data, older ids) keeps its id and name. The name is set when the
-      // user is created; after that it is theirs to change (Access may not send one). Whatever its case: one stored
-      // before emails were lowercased (or restored from an older backup) is the same user (users_email_lower).
+      // Found by email, whatever its id (seed data, a restored backup). The name is set when the user is created;
+      // after that it is theirs to change (Access may not send one). Whatever the stored email's case: it is the
+      // same user (users_email_lower).
       // Whether they belong to an organization comes with the user, so a member's sign-in is this one query.
       const find = () =>
         db()
