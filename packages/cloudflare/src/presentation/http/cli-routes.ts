@@ -1,5 +1,5 @@
 import { runInstanceCommand } from "@projectflare/core/application/usecases/manage-instance";
-import { ApplicationError } from "@projectflare/core/domain/errors";
+import { ApplicationError, notFound } from "@projectflare/core/domain/errors";
 import { instanceStatePorts } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { type ApiRoute, matchApiRoute } from "./access-control";
@@ -75,7 +75,7 @@ export async function handleCliRequest(
   const { access } = authenticated;
 
   const matched = matchCliRoute(request.method, url.pathname);
-  if (!matched) throw new ApplicationError("not_found", 404);
+  if (!matched) throw notFound();
   const { route } = matched;
   const reads = request.method === "GET";
   const operationId = crypto.randomUUID();

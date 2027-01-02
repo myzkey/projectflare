@@ -1,5 +1,5 @@
 import { type AiActivity, type AiSession, parseAiSessionFilter } from "../../domain/ai-activity";
-import { ApplicationError } from "../../domain/errors";
+import { aiSessionNotFound } from "../../domain/errors";
 import { encodeCursor, newestFirstCursorKey, type SearchPage } from "../../domain/task-query";
 import { listLimit } from "../../domain/values";
 import type { AiActivityRepository } from "../../ports/ai-activity";
@@ -41,7 +41,7 @@ export async function listAiActivitiesUseCase(
   ports: Ports,
 ): Promise<{ session: AiSession; page: SearchPage<AiActivity> }> {
   const session = await ports.aiActivity.getSession(input.sessionId);
-  if (!session || session.projectId !== input.projectId) throw new ApplicationError("ai_session_not_found", 404);
+  if (!session || session.projectId !== input.projectId) throw aiSessionNotFound();
   const limit = pageLimit(input.limit);
   const cursor = newestFirstCursorKey(input.cursor);
   const found = await ports.aiActivity.listActivities(session.id, {

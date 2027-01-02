@@ -1,4 +1,4 @@
-import { ApplicationError } from "../../domain/errors";
+import { webhookEndpointNotFound } from "../../domain/errors";
 import { type PublicWebhookEndpoint, parseWebhookEndpointInput, type WebhookEndpoint } from "../../domain/webhook";
 import type { WebhookEndpointUseCasePorts } from "../../ports/webhook-endpoints";
 
@@ -53,11 +53,11 @@ export async function deleteWebhookEndpointUseCase(
 ): Promise<void> {
   const endpoints = await ports.webhookEndpoints.listByProject(input.projectId);
   if (!endpoints.some((endpoint) => endpoint.id === input.endpointId)) {
-    throw new ApplicationError("webhook_endpoint_not_found", 404);
+    throw webhookEndpointNotFound();
   }
   await ports.webhookEvents.deleteByEndpoint(input.endpointId);
   if (!(await ports.webhookEndpoints.delete(input.projectId, input.endpointId))) {
-    throw new ApplicationError("webhook_endpoint_not_found", 404);
+    throw webhookEndpointNotFound();
   }
 }
 

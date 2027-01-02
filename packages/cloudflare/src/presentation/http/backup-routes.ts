@@ -3,7 +3,7 @@
  * signs in, with the provisioning secret, in managed and self-hosted mode alike; without the secret set, they do not
  * exist.
  */
-import { ApplicationError } from "@projectflare/core/domain/errors";
+import { ApplicationError, notFound } from "@projectflare/core/domain/errors";
 import type { Env } from "../../infrastructure/cloudflare/env";
 import { hasProvisioningSecret } from "../../infrastructure/cloudflare/identity/managed-user";
 import { createBackupRepository, createRestorePorts, instanceStatePorts } from "../../infrastructure/adapters";
@@ -25,7 +25,7 @@ export const isBackupPath = (path: string) =>
 type RestoreBody = { restoreId?: unknown; rows?: unknown; manifest?: unknown };
 
 export async function backupRoute(request: Request, env: Env, url: URL): Promise<Response> {
-  if (!env.PROVISIONING_SECRET?.trim()) throw new ApplicationError("not_found", 404);
+  if (!env.PROVISIONING_SECRET?.trim()) throw notFound();
   if (!(await hasProvisioningSecret(request, env))) {
     await limitRate(request, env, `system:${callerAddress(request)}`);
     throw new ApplicationError("unauthorized", 401);
@@ -46,7 +46,7 @@ export async function backupRoute(request: Request, env: Env, url: URL): Promise
     if (action === "file") {
       const key = url.searchParams.get("key");
       const object = key && env.FILES ? await env.FILES.get(key) : null;
-      if (!object) throw new ApplicationError("not_found", 404);
+      if (!object) throw notFound();
       return new Response(object.body, {
         headers: {
           "content-type": object.httpMetadata?.contentType ?? "application/octet-stream",
@@ -76,5 +76,5 @@ export async function backupRoute(request: Request, env: Env, url: URL): Promise
       if (action === "finish") return json(await finishRestoreUseCase(body.restoreId, ports));
     }
   }
-  throw new ApplicationError("not_found", 404);
+  throw notFound();
 }

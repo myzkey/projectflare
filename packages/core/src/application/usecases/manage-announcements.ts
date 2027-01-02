@@ -1,5 +1,5 @@
 import { announcementLimits } from "../../domain/announcement";
-import { ApplicationError } from "../../domain/errors";
+import { ApplicationError, notFound } from "../../domain/errors";
 import { isNewerRelease, upstreamRepository } from "../../domain/system-update";
 import { parseName, parseOptional, parseText } from "../../domain/values";
 import type { AnnouncementPorts } from "../../ports/announcements";
@@ -41,7 +41,7 @@ const releaseUrl = (tag: string) => `https://github.com/${upstreamRepository}/re
 export async function listAnnouncementsUseCase(actor: Actor, ports: AnnouncementPorts): Promise<AnnouncementList> {
   const repo = ports.announcements;
   const since = await repo.memberSince(actor.workspaceId, actor.userId);
-  if (!since) throw new ApplicationError("not_found", 404);
+  if (!since) throw notFound();
   const [posted, deployed, latest, readIds] = await Promise.all([
     repo.list(actor.workspaceId, listLimit),
     repo.deployedReleases(releaseLimit),

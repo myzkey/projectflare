@@ -1,4 +1,4 @@
-import { ApplicationError } from "../../domain/errors";
+import { notFound } from "../../domain/errors";
 import type { OnboardingPorts } from "../../ports/onboarding";
 
 /** The sample project a fresh D1 installation starts with (migrations/0001_initial.sql). */
@@ -25,7 +25,7 @@ type Actor = { userId: string; workspaceId: string; installationAdmin: boolean }
 
 export async function onboardingStateUseCase(actor: Actor, ports: OnboardingPorts): Promise<OnboardingState> {
   const record = await ports.onboarding.find(actor.workspaceId, actor.userId);
-  if (!record) throw new ApplicationError("not_found", 404);
+  if (!record) throw notFound();
   const [projectIds, members, invitations] = await Promise.all([
     ports.onboarding.projectIds(actor.workspaceId),
     ports.onboarding.memberCount(actor.workspaceId),
@@ -48,7 +48,7 @@ export async function onboardingStateUseCase(actor: Actor, ports: OnboardingPort
 export async function completeOnboardingUseCase(actor: Actor, ports: OnboardingPorts): Promise<OnboardingState> {
   const at = ports.clock.now();
   const record = await ports.onboarding.find(actor.workspaceId, actor.userId);
-  if (!record) throw new ApplicationError("not_found", 404);
+  if (!record) throw notFound();
   if (!record.onboardedAt) {
     await ports.onboarding.markOnboarded(actor.workspaceId, at);
     await audit(ports, actor, "workspace.onboarding.complete", "workspace", actor.workspaceId);

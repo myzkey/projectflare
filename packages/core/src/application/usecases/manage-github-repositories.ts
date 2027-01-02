@@ -1,4 +1,4 @@
-import { ApplicationError } from "../../domain/errors";
+import { ApplicationError, projectNotFound } from "../../domain/errors";
 import { type GitHubRepository, parseGitHubRepositoryRef } from "../../domain/github";
 import { parseId, parseOptional } from "../../domain/values";
 import type { GitHubRepositoryUseCasePorts } from "../../ports/github-repositories";
@@ -50,7 +50,7 @@ export async function createGitHubRepositoryUseCase(
   });
   const projectId = parseOptional(input.projectId, (value) => parseId(value, { field: "projectId" })) ?? null;
   if (projectId && !(await ports.repositories.projectInWorkspace(projectId, input.workspaceId))) {
-    throw new ApplicationError("project_not_found", 404);
+    throw projectNotFound();
   }
   const elsewhere = await ports.repositories.heldElsewhere(input.workspaceId, owner, name);
   // Older versions let two organizations record one repository: the one that already has it may still change its

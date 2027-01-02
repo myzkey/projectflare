@@ -1,6 +1,6 @@
 import { hasProjectRole } from "../../domain/access";
 import { aiActivityCutoff, aiActivityRetention, requireAiSessionDeletable } from "../../domain/ai-activity";
-import { ApplicationError } from "../../domain/errors";
+import { aiSessionNotFound } from "../../domain/errors";
 import type { AiActivityUseCasePorts } from "../../ports/ai-activity";
 import type { Actor } from "./access-policy";
 
@@ -16,7 +16,7 @@ export async function deleteAiSessionUseCase(
   ports: Ports,
 ): Promise<{ deleted: number }> {
   const session = await ports.aiActivity.getSession(input.sessionId);
-  if (!session || session.projectId !== input.projectId) throw new ApplicationError("ai_session_not_found", 404);
+  if (!session || session.projectId !== input.projectId) throw aiSessionNotFound();
   const admin = hasProjectRole(await input.actor.projectRole(input.projectId), "admin");
   requireAiSessionDeletable(session, input.actor.user.id, admin);
   const deleted = await ports.aiActivity.deleteSessions(

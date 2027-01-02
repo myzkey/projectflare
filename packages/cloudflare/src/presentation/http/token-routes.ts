@@ -10,7 +10,7 @@ import {
   createAuditLog,
 } from "../../infrastructure/adapters";
 import type { Env } from "../../infrastructure/cloudflare/env";
-import { ApplicationError } from "@projectflare/core/domain/errors";
+import { notFound } from "@projectflare/core/domain/errors";
 import type { RouteContext, RouteHandlers } from "./api-route";
 import { json } from "./responses";
 import { presentApiToken, presentApiTokens } from "../api-token-presenter";
@@ -20,7 +20,7 @@ import { limitParam } from "./paging";
 
 /** Only with Cloudflare Access, never with a token: a token caller is told the route does not exist. */
 function signedInOnly({ access }: RouteContext) {
-  if (access.token) throw new ApplicationError("not_found", 404);
+  if (access.token) throw notFound();
 }
 
 /** The API tokens' ports. The token use cases refuse token callers themselves. */

@@ -8,7 +8,7 @@ import {
   parseName,
   storedValue,
 } from "../../domain/values";
-import { ApplicationError } from "../../domain/errors";
+import { ApplicationError, projectNotFound } from "../../domain/errors";
 import { isProjectRole, type ProjectRole } from "../../domain/access";
 import {
   isProjectKey,
@@ -275,7 +275,7 @@ export async function updateProjectUseCase(
   const githubRepositoryUrl = repositoryUrlOf(input.githubRepositoryUrl);
   const name = projectNameOf(input.name);
   const existing = await ports.projects.findProject(projectId);
-  if (!existing) throw new ApplicationError("project_not_found", 404);
+  if (!existing) throw projectNotFound();
   // Left out: kept. Given as null or "": cleared. A date that moves keeps the start on or before the due date.
   const dates = {
     start: startsOn === undefined ? existing.startsOn : startsOn || null,
@@ -311,6 +311,6 @@ export async function updateProjectUseCase(
   });
 
   const updated = await ports.projects.findProject(projectId);
-  if (!updated) throw new ApplicationError("project_not_found", 404);
+  if (!updated) throw projectNotFound();
   return updated;
 }
