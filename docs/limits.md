@@ -414,7 +414,9 @@ recurrences or overdue tasks it has, cannot hold up the others. The numbers are 
 
 **Order.** Undelivered outbox and GitHub work, cleanup (AI Activity past keeping included), due recurrences, stalled automation runs, overdue
 tasks, then the check for a new official release, which asks GitHub at most once a day
-([updates.md](./updates.md#what-the-check-reads-and-keeps)). A step that fails is logged and the next one still runs; recurrences come before the two automation steps,
+([updates.md](./updates.md#what-the-check-reads-and-keeps)), and last the opt-in version report, at most one a day
+and only after an admin's yes ([operations.md](./operations.md#version-report)); it may wait up to five minutes
+before it sends, which is why nothing comes after it. A step that fails is logged and the next one still runs; recurrences come before the two automation steps,
 which may wait on webhooks when there is no queue.
 
 **Recurrences** (`recurrenceLimits` in `manage-recurrences.ts`):

@@ -1,6 +1,9 @@
 import type {
   InstanceId,
+  VersionReportAnswer,
   VersionReportDestination,
+  VersionReportPayload,
+  VersionReportResult,
   VersionReportRunning,
   VersionReportState,
 } from "../domain/version-report";
@@ -23,6 +26,20 @@ export type VersionReportRepository = {
   }): Promise<void>;
   /** Replaces the id of a record that has one; does nothing otherwise. */
   replaceInstanceId(instanceId: InstanceId, createdAt: string): Promise<void>;
+  /**
+   * Takes the report that is due for this run: moves its time from `seen` (what this run read; null for none) to
+   * `until`, only while the choice is "on" and the time is still `seen`. False when another run took it first, or
+   * the report was switched off: then this run sends nothing.
+   */
+  claim(seen: string | null, until: string): Promise<boolean>;
+  /**
+   * Records how the attempt ended and when the next is due, only while the record still holds this run's `claim`
+   * (a report switched off meanwhile stays off and unscheduled).
+   */
+  finish(
+    claim: string,
+    outcome: { attemptAt: string; result: VersionReportResult; nextSendAt: string; failures: number },
+  ): Promise<void>;
 };
 
 export type VersionReportPorts = {
@@ -44,4 +61,10 @@ export type VersionReportPorts = {
   };
   /** A random number from 0 (included) to 1 (excluded). */
   random(): number;
+  /**
+   * POSTs the body to the destination and gives the answer's status and Retry-After. It follows no redirect (a 3xx
+   * is the answer), waits at most `timeoutMs`, and throws when there is no answer.
+   */
+  send(url: string, payload: VersionReportPayload, timeoutMs: number): Promise<VersionReportAnswer>;
+  wait(ms: number): Promise<void>;
 };

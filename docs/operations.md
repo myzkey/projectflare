@@ -63,22 +63,25 @@ What a monitor or a control plane can read from an instance, without reading its
 
 ### Endpoints
 
-| Endpoint                      | Who                                                                                                                  | Answers                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/health/live`        | anyone                                                                                                               | `200 {"ok":true}` while the Worker runs. Reads nothing: use it for liveness.                                                                                                                                                                                                                                                                                                                                                                                        |
-| `GET /api/health/ready`       | anyone                                                                                                               | `200` when ready, `503` otherwise, with states only: `database` (`ok`, `missing`, `unreachable`), `schema` (`ok`, `behind`, `ahead`, `unknown`), `bindings` (`ok`, `missing`: a managed instance needs `FILES` and `PROJECTFLARE_QUEUE`), `auth` (`ok`, `not_configured`, `not_provisioned`). `ahead` (a newer release's migrations) still counts as ready: migrations only add.                                                                                    |
-| `GET /api/health`             | anyone                                                                                                               | Unchanged: build, version and latest migration, for `scripts/cloudflare/verify.ts`.                                                                                                                                                                                                                                                                                                                                                                                 |
-| `GET /api/system/diagnostics` | the installation's admins; in managed mode also the control plane with `Authorization: Bearer <PROVISIONING_SECRET>` | Versions (version, build, release, commit, channel), auth mode and managed status, the kind of database (`d1` or `postgresql`), readiness, migration latest/expected, bindings, and counts of background work: outbox pending/retrying and the oldest pending time, automation runs running/stalled/failed in the last day, queue failures retrying/dead, failed webhook events and recurrence runs, audit failures in the last day by action, and the last update. |
+| Endpoint                      | Who                                                                                                                  | Answers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health/live`        | anyone                                                                                                               | `200 {"ok":true}` while the Worker runs. Reads nothing: use it for liveness.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `GET /api/health/ready`       | anyone                                                                                                               | `200` when ready, `503` otherwise, with states only: `database` (`ok`, `missing`, `unreachable`), `schema` (`ok`, `behind`, `ahead`, `unknown`), `bindings` (`ok`, `missing`: a managed instance needs `FILES` and `PROJECTFLARE_QUEUE`), `auth` (`ok`, `not_configured`, `not_provisioned`). `ahead` (a newer release's migrations) still counts as ready: migrations only add.                                                                                                                              |
+| `GET /api/health`             | anyone                                                                                                               | Unchanged: build, version and latest migration, for `scripts/cloudflare/verify.ts`.                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `GET /api/system/diagnostics` | the installation's admins; in managed mode also the control plane with `Authorization: Bearer <PROVISIONING_SECRET>` | Versions (version, build, release, commit, channel), auth mode and managed status, the kind of database (`d1` or `postgresql`), readiness, migration latest/expected, bindings, `telemetry` (`none` or `version-report`), and counts of background work: outbox pending/retrying and the oldest pending time, automation runs running/stalled/failed in the last day, queue failures retrying/dead, failed webhook events and recurrence runs, audit failures in the last day by action, and the last update. |
 
 A managed instance that is not configured or not provisioned is never ready. Without a database no instance is ready,
 in development mode neither: it reports `database: "missing"`, and every request but the health is refused with
 `503 database_required`.
 
-Nothing here contains task titles, descriptions, comments, wiki text, emails, tokens, secrets or request bodies. No
-telemetry is sent anywhere: the diagnostics report says `"telemetry": "none"`, and there is no setting that turns
-sending on. The daily check for a new release ([updates.md](./updates.md#what-the-check-reads-and-keeps)) only
-reads from GitHub and carries nothing about the installation. Platform usage (requests, CPU, D1, R2, Queue) is the control plane's to read from Cloudflare's own
-analytics; an instance never holds credentials of the account that runs it.
+Nothing here contains task titles, descriptions, comments, wiki text, emails, tokens, secrets or request bodies.
+Telemetry is off by default, and the diagnostics report says what really leaves the installation on its own:
+`"telemetry": "none"`, or `"telemetry": "version-report"` only while an admin's yes to the
+[version report](#version-report) stands and a report can be sent (a destination is configured and the report is
+not forced off). The daily check for a new release ([updates.md](./updates.md#what-the-check-reads-and-keeps)) only
+reads from GitHub and carries nothing about the installation. Platform usage (requests, CPU, D1, R2, Queue) is the
+control plane's to read from Cloudflare's own analytics; an instance never holds credentials of the account that
+runs it.
 
 ### Sharing diagnostics
 
@@ -94,6 +97,97 @@ That form also asks for the version (or `unknown`), the database, how the instal
 expected and actual results; it needs no admin rights and no diagnostics. Issues are public: paste no secrets and no
 business data. Someone who is not an admin of the installation is told so in the panel: the endpoint refuses them
 (`403`).
+
+### Version report
+
+Until v0.0.5 this page said that no telemetry is sent anywhere and that no setting turns sending on. That changes
+with the release that follows it, and this section is the whole of the change: **off by default; when an admin of
+the installation opts in and a destination is configured, exactly six fields are sent about once a day; and it can
+be stopped at any time.** Nothing else is sent, before or after.
+
+**Why.** A self-hosted installation runs in its owner's Cloudflare account, so the maintainer cannot see which
+versions are still in use. The report answers only that, for decisions about support, migrations and security
+fixes.
+
+**Off until someone says yes.** A new installation is off, and so is every installation that existed before: the
+migration writes nothing, and no record means off. Only an admin of the installation (an owner or admin of its
+organization) can switch it on, with `PUT /api/system/version-report` and `{ "enabled": true }`; the change is
+written to the audit log (`system.version_report.enable`, `.disable`, `.renew_id`). While it is off nothing is
+sent, nothing is retried and no id exists.
+
+**What is sent.** The body of `POST` to the destination is exactly this, the
+[instance ping](contracts/README.md#instance-ping) contract, and `GET /api/system/version-report` shows the very
+body of this installation before anything is sent:
+
+```json
+{
+  "schemaVersion": 1,
+  "instanceId": "3f2b8c1e-5d47-4a9b-8e6f-0c1d2a3b4c5d",
+  "version": "0.0.6",
+  "build": "3f2a9c1d0e4b",
+  "database": "d1",
+  "releaseChannel": "stable"
+}
+```
+
+- `instanceId` is a random UUID made on the first yes, by the platform's random generator. It is derived from
+  nothing: no user, organization, Cloudflare account, host name or resource id. It is the same on every isolate and
+  after every deploy.
+- `version` and `build` are what the running Worker reports in `/api/health` (a release `v0.0.6` is sent as `0.0.6`;
+  a build between releases, `0.0.6+3f2a9c1d0e4b`, as `0.0.6` with its build id). `database` is `d1` or `postgresql`,
+  never a name or an address. `releaseChannel` is `UPDATE_CHANNEL`.
+- The only header the Worker sets is `content-type`. No diagnostics, counts, names, emails, URLs or free text are
+  sent, and the diagnostics report above is never sent to anyone by the app.
+- A Worker that cannot fill the six fields as the contract wants them does not report at all: no 12-character build
+  id (a deploy that did not go through the deploy script), a pre-release version, or an unknown channel.
+
+**Where.** Only to the address in the variable `VERSION_REPORT_URL`: a plain `https://` address without user,
+password, query or fragment. **There is no built-in address**: until the official receiver's address is published
+and you set it, nothing can be sent, whatever was chosen in the app, and the overview says so
+(`"blockedBy": "no_destination"`). A redirect is never followed, so the body does not go anywhere else.
+
+**When.** About once every 24 hours, on the hourly cron the Worker already has. The first report after a yes is due
+at a random moment of the following 24 hours, each later one 24 hours after the last, give or take three, and the
+run that sends waits up to five more minutes first, so installations do not report at the same time. The time the
+next report is due is stored in the database (`instance_version_report`) and the run that sends takes it first:
+more requests, users, isolates or cron runs never mean more reports. The receiver gets five seconds to answer.
+
+| Answer                       | What happens                                                                               |
+| ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `2xx` (`204`)                | Received. The next report is due a day later.                                              |
+| `400`, `405`, `413`, any 4xx | Refused: the same body is not sent again. The next report is the next day's.               |
+| `3xx`                        | Not followed, and handled like a refusal.                                                  |
+| `429`                        | One more try after `Retry-After` (at least 60 seconds), at the next cron run; then as 503. |
+| `5xx`, no answer, timeout    | Tried again after 1 hour, then 2, 4, 8 and 16 hours, then once a day.                      |
+
+A failure is stored with the record (`lastResult`) and changes nothing else: the app, the API, MCP and the update
+check work the same with the receiver down, unreachable or blocked by a firewall.
+
+**What the receiver keeps.** One row per `instanceId` with these fields and the times it first and last heard from
+it. It reads no IP address and no header, and its request logs are off. A row is deleted 60 days after its last
+report; the receiver's database (Cloudflare D1) can restore deleted rows for up to 30 more days (Time Travel), after
+which they are gone. The reports are self-declared and unverified: they are no register of installations.
+
+**How to stop it.** Any of these, at any time:
+
+- An admin switches it off: `PUT /api/system/version-report` with `{ "enabled": false }`. Nothing more is sent from
+  that moment, a pending retry included.
+- Set the variable `VERSION_REPORT` to `off` (in `wrangler.toml` `[vars]` or in the dashboard). It wins over the
+  choice in the app, and the app cannot switch the report on while it is set.
+- Remove `VERSION_REPORT_URL`.
+
+`UPDATE_CHECK=off` is a separate switch ([updates.md](./updates.md#switching-the-check-off)): either can be off
+without the other, and with `UPDATE_CHECK=off`, `VERSION_REPORT=off` (or no yes) the Worker makes no outbound
+request of its own at all.
+
+**The id.** Switching the report off keeps the id, so that switching it on again is the same installation and not a
+second one. `POST /api/system/version-report/instance-id` replaces it with a new random id; the old id's row at the
+receiver then ends with its 60 days. A backup does not contain the choice or the id, so an installation restored
+from a backup starts off and, after a yes, with an id of its own. A copy of the database itself (a D1 export, a
+PostgreSQL dump) does carry both: after cloning an installation that way, ask for a new id on the copy or switch
+its report off.
+
+**Managed instances** never send this report: their control plane knows them already, through provisioning.
 
 ### Finding a failure
 
