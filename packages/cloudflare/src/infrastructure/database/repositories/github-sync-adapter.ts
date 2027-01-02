@@ -8,7 +8,7 @@ import type {
 } from "@projectflare/core/ports/github-sync";
 import type { Clock } from "@projectflare/core/ports/clock";
 import type { WebhookEventRepository } from "@projectflare/core/ports/webhook-events";
-import { codeUnitOrder, database, sqlTimestamp } from "../database";
+import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { systemClock, uuidIds } from "../../clock";
 import { findProjectIdForGitHubRepository } from "./github-repository";
@@ -39,7 +39,7 @@ export function createGitHubSyncPorts(
       list: (projectId) => createTaskRepository(env).listStatuses(projectId),
     },
     tasks: {
-      listByGitHubIssueUrl: (issueUrl, projectId) => listTasksByGitHubIssueUrl(env, issueUrl, projectId),
+      findLinked: (projectId, issueUrl) => findLinkedTask(env, projectId, issueUrl),
       createFromIssue: createTask,
       update: updateTask,
     },
@@ -153,26 +153,25 @@ function createGitHubIssueLinks(env: Env): GitHubSyncPorts["issueLinks"] {
   };
 }
 
-async function listTasksByGitHubIssueUrl(env: Env, issueUrl: string, projectId: string): Promise<GitHubTaskRecord[]> {
-  if (!issueUrl) return [];
+/** The task of the issue's link in the project: read through `github_issue_links` only. */
+async function findLinkedTask(env: Env, projectId: string, issueUrl: string): Promise<GitHubTaskRecord | null> {
+  if (!issueUrl) return null;
 
-  const rows = await database(env)
-    .db.selectFrom("tasks as t")
-    .innerJoin("projects as p", "p.id", "t.project_id")
-    .innerJoin("projects as source", "source.workspace_id", "p.workspace_id")
+  const row = await database(env)
+    .db.selectFrom("github_issue_links as l")
+    .innerJoin("tasks as t", (join) => join.onRef("t.id", "=", "l.task_id").onRef("t.project_id", "=", "l.project_id"))
     .select(["t.id", "t.project_id", "t.title", "t.description", "t.status"])
-    .where("source.id", "=", projectId)
-    .where("t.github_issue_url", "=", issueUrl)
-    // Oldest first: of two tasks made for one issue before links, the first is the one linked (on every database).
-    .orderBy(codeUnitOrder(database(env).dialect, "t.created_at"))
-    .orderBy(codeUnitOrder(database(env).dialect, "t.id"))
-    .execute();
+    .where("l.project_id", "=", projectId)
+    .where("l.issue_url", "=", issueUrl)
+    .executeTakeFirst();
   // A task as the sync reads it (its status checked when it was written).
-  return rows.map((row) => ({
-    id: row.id,
-    projectId: row.project_id,
-    title: row.title,
-    description: row.description,
-    status: row.status as GitHubTaskRecord["status"],
-  }));
+  return row
+    ? {
+        id: row.id,
+        projectId: row.project_id,
+        title: row.title,
+        description: row.description,
+        status: row.status as GitHubTaskRecord["status"],
+      }
+    : null;
 }
