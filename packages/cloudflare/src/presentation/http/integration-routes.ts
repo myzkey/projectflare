@@ -52,7 +52,7 @@ import {
 } from "../webhook-presenter";
 import type { RequestAccess } from "./access-control";
 import type { RouteHandlers } from "./api-route";
-import { field, readJsonObject } from "./request-body";
+import { readJsonObject } from "./request-body";
 import { json, jsonError } from "./responses";
 import { limitParam, pageParams } from "./paging";
 import { gitHubDeliveryPorts } from "./webhook-intake";
@@ -149,8 +149,8 @@ async function installPlugin(request: Request, env: Env, workspaceId: string) {
   const installed = await installPluginUseCase(
     {
       workspaceId,
-      pluginId: field(body, "pluginId"),
-      approvedCapabilities: field(body, "approvedCapabilities"),
+      pluginId: body.pluginId,
+      approvedCapabilities: body.approvedCapabilities,
       settings: body.settings,
     },
     createPluginPorts(env),
@@ -204,10 +204,10 @@ async function createGitHubRepository(request: Request, env: Env, workspaceId: s
   const created = await createGitHubRepositoryUseCase(
     {
       workspaceId,
-      projectId: field(body, "projectId"),
+      projectId: body.projectId,
       owner: body.owner,
       name: body.name,
-      repositoryUrl: field(body, "repositoryUrl"),
+      repositoryUrl: body.repositoryUrl,
     },
     createGitHubRepositoryUseCasePorts(env),
   );
@@ -226,7 +226,7 @@ async function createWebhookEndpoint(request: Request, env: Env, projectId: stri
       baseUrl: request.url,
       name: body.name,
       source: body.source,
-      defaultPriority: field(body, "defaultPriority"),
+      defaultPriority: body.defaultPriority,
     },
     createWebhookEndpointUseCasePorts(env),
   );
@@ -245,8 +245,8 @@ async function createNotificationChannel(request: Request, env: Env, projectId: 
     {
       projectId,
       name: body.name,
-      channelType: field(body, "channelType"),
-      targetUrl: field(body, "targetUrl"),
+      channelType: body.channelType,
+      targetUrl: body.targetUrl,
     },
     createNotificationUseCasePorts(env),
   );

@@ -97,7 +97,7 @@ describe.each(testDialects)("domain integrity on %s", (dialect) => {
       { title: "Dates", startsOn: "2026-05-02", dueOn: "2026-05-01" },
       { title: "Status", status: "missing" },
       { title: "Assignee", assigneeUserId: "usr_nobody" },
-      { title: "Link", external_url: "javascript:alert(1)" },
+      { title: "Link", externalUrl: "javascript:alert(1)" },
       { title: "x".repeat(501) },
     ];
     for (const body of refused) {

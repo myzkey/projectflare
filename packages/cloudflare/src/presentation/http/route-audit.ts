@@ -13,10 +13,9 @@ export type AuditedWrite = {
   /** The route parameter that names the target; without it, the id in the answer. */
   target?: string;
   /**
-   * Fields of the request's body worth keeping: roles and switches, never names, addresses, URLs or tokens. A pair is
-   * the name recorded and the snake_case spelling the route's handler also accepts (read with `field`, as it is).
+   * Fields of the request's body worth keeping: roles and switches, never names, addresses, URLs or tokens.
    */
-  fields?: (string | [name: string, alias: string])[];
+  fields?: string[];
   /**
    * Everyday work, recorded only when an API token makes it (`/api/cli/`, MCP): the app's own changes of it are in the
    * tasks' and pages' history instead.
@@ -79,7 +78,7 @@ export const auditedWrites: Partial<Record<ApiRoute, AuditedWrite>> = {
   "POST /api/workspaces/:workspaceId/github/repositories": {
     action: "github_repository.link",
     targetType: "github_repository",
-    fields: [["projectId", "project_id"]],
+    fields: ["projectId"],
   },
   "DELETE /api/workspaces/:workspaceId/github/repositories/:repositoryId": {
     action: "github_repository.delete",
@@ -143,7 +142,7 @@ export const auditedWrites: Partial<Record<ApiRoute, AuditedWrite>> = {
   "POST /api/projects/:projectId/notification-channels": {
     action: "notification_channel.create",
     targetType: "notification_channel",
-    fields: [["channelType", "channel_type"]],
+    fields: ["channelType"],
   },
   "DELETE /api/projects/:projectId/notification-channels/:channelId": {
     action: "notification_channel.delete",
@@ -345,14 +344,9 @@ async function jsonOf(message: Request | Response): Promise<Record<string, unkno
 const objectOf = (value: unknown) =>
   value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 
-/**
- * A field as its handler reads it (`field` in request-body.ts): the recorded name when it is sent, else the other
- * spelling; nothing when neither is sent.
- */
-function fieldOf(input: Record<string, unknown>, field: string | [string, string]): [string, unknown][] {
-  const [name, alias] = typeof field === "string" ? [field, null] : field;
-  const sent = Object.hasOwn(input, name) ? name : alias !== null && Object.hasOwn(input, alias) ? alias : null;
-  return sent === null ? [] : [[name, scalar(input[sent])]];
+/** A recorded field of the body; nothing when it is not sent. */
+function fieldOf(input: Record<string, unknown>, name: string): [string, unknown][] {
+  return Object.hasOwn(input, name) ? [[name, scalar(input[name])]] : [];
 }
 
 /** A text value as the audit log keeps it: at most 200 characters; anything else, or an empty text, is null. */

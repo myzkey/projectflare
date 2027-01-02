@@ -50,7 +50,7 @@ describe.each(testDialects)("input validation on %s", (dialect) => {
       [JSON.stringify({ progress: 150 }), 400, "invalid_progress"],
       [JSON.stringify({ dueOn: "tomorrow" }), 400, "invalid_date", { field: "dueOn" }],
       [JSON.stringify({ dueOn: "2026-02-30" }), 400, "invalid_date", { field: "dueOn" }],
-      [JSON.stringify({ starts_on: "2026/01/01" }), 400, "invalid_date", { field: "startsOn" }],
+      [JSON.stringify({ startsOn: "2026/01/01" }), 400, "invalid_date", { field: "startsOn" }],
       [JSON.stringify({ priority: "P0" }), 400, "invalid_priority"],
       [JSON.stringify({ tags: [1, 2] }), 400, "invalid_task_field", { field: "tags" }],
       [JSON.stringify({ categoryName: 5 }), 400, "invalid_task_field"],

@@ -152,10 +152,10 @@ describe.each(testDialects)("the changes of a project's task list, on %s", (dial
       INSERT INTO project_members (project_id, user_id, role) VALUES ('prj_c', 'usr_bob', 'editor');
     `);
     const designed = (
-      await api("POST", "/api/projects/prj_c/tasks", { title: "Designed", category_id: category.body.id })
+      await api("POST", "/api/projects/prj_c/tasks", { title: "Designed", categoryId: category.body.id })
     ).body;
     const planned = (
-      await api("POST", "/api/projects/prj_c/tasks", { title: "Planned", milestone_id: milestone.body.id })
+      await api("POST", "/api/projects/prj_c/tasks", { title: "Planned", milestoneId: milestone.body.id })
     ).body;
     const bobs = (await api("POST", "/api/projects/prj_c/tasks", { title: "Bob's", assigneeUserId: "usr_bob" })).body;
     await api("POST", "/api/projects/prj_c/tasks", { title: "Mine", assigneeUserId: me.id });

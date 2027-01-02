@@ -508,7 +508,7 @@ export const api = {
     requestJson<WikiRevision>(`/api/wiki/${pageId}/revisions/${encodeURIComponent(revisionId)}`),
   restoreWikiRevision: (pageId: string, revisionId: string, expectedRevision: number) =>
     postJson<WikiPage>(`/api/wiki/${pageId}/revisions/${encodeURIComponent(revisionId)}/restore`, {
-      expected_revision: expectedRevision,
+      expectedRevision,
     }),
   wikiAttachments: (pageId: string) => requestJson<Attachment[]>(`/api/wiki/${pageId}/attachments`),
   uploadWikiAttachment: (pageId: string, body: FormData) =>

@@ -32,7 +32,6 @@ import type { Env } from "../infrastructure/cloudflare/env";
 import type { AccessUser } from "../infrastructure/cloudflare/identity/access-user";
 import { commentFlowPorts, taskFlowPorts } from "./jobs/task-flow";
 import type { RequestAccess } from "./http/access-control";
-import { field, hasField } from "./http/request-body";
 import {
   createNotificationUseCasePorts,
   createProjectUseCasePorts,
@@ -64,13 +63,11 @@ export async function createTask(env: Env, projectId: string, input: unknown, co
   return presentTask(await createTaskFrom(env, projectId, input, context));
 }
 
-/** A new task's fields as REST, MCP and the webhooks send them (see `field`: most take snake_case too). */
+/** A new task's fields as REST, MCP and the webhooks send them. */
 type TaskCreateBody = Pick<TaskJson, "title" | "description" | "status" | "priority" | "progress" | "source"> & {
   assigneeUserId?: string | null;
   startsOn?: string | null;
   dueOn?: string | null;
-  /** An older name of `dueOn`, read when that is empty. */
-  dueDate?: string;
   parentTaskId?: string | null;
   categoryId?: string | null;
   categoryName?: string | null;
@@ -83,7 +80,7 @@ type TaskCreateBody = Pick<TaskJson, "title" | "description" | "status" | "prior
   backlogIssueUrl?: string | null;
 };
 
-/** A new task from a request's body (camelCase or snake_case keys). */
+/** A new task from a request's body. */
 export async function createTaskFrom(env: Env, projectId: string, input: unknown, context?: ChangeContext) {
   const body = input as Partial<TaskCreateBody>;
   return createTaskFlowUseCase(
@@ -93,28 +90,28 @@ export async function createTaskFrom(env: Env, projectId: string, input: unknown
       description: body.description,
       status: body.status,
       priority: body.priority,
-      assigneeUserId: field(body, "assigneeUserId"),
-      startsOn: field(body, "startsOn"),
-      dueOn: field(body, "dueOn") || body.dueDate,
+      assigneeUserId: body.assigneeUserId,
+      startsOn: body.startsOn,
+      dueOn: body.dueOn,
       progress: body.progress,
-      parentTaskId: field(body, "parentTaskId"),
-      categoryId: field(body, "categoryId"),
-      categoryName: field(body, "categoryName"),
-      milestoneId: field(body, "milestoneId"),
-      milestoneName: field(body, "milestoneName"),
-      milestoneDueOn: field(body, "milestoneDueOn"),
+      parentTaskId: body.parentTaskId,
+      categoryId: body.categoryId,
+      categoryName: body.categoryName,
+      milestoneId: body.milestoneId,
+      milestoneName: body.milestoneName,
+      milestoneDueOn: body.milestoneDueOn,
       tags: body.tags,
       source: body.source,
-      externalUrl: field(body, "externalUrl"),
-      githubIssueUrl: field(body, "githubIssueUrl"),
-      backlogIssueUrl: field(body, "backlogIssueUrl"),
+      externalUrl: body.externalUrl,
+      githubIssueUrl: body.githubIssueUrl,
+      backlogIssueUrl: body.backlogIssueUrl,
     },
     taskFlowPorts(env),
     context,
   );
 }
 
-/** A task change as REST and MCP send it (see `field`: most take snake_case too). */
+/** A task change as REST and MCP send it. */
 export type TaskUpdateBody = Partial<
   Pick<TaskJson, "title" | "description" | "status" | "priority" | "progress"> & {
     assigneeUserId: string | null;
@@ -122,9 +119,7 @@ export type TaskUpdateBody = Partial<
     dueOn: string | null;
     categoryId: string | null;
     milestoneId: string | null;
-    /** camelCase only. */
     categoryName: string | null;
-    /** camelCase only. */
     milestoneName: string | null;
     parentTaskId: string | null;
     tags: string | string[];
@@ -135,7 +130,7 @@ export type TaskUpdateBody = Partial<
 export async function updateTask(env: Env, taskId: string, input: unknown, context?: ChangeContext) {
   const body = input as TaskUpdateBody;
   // The version the change was made against is checked where it is saved.
-  const request = { ...taskUpdateRequestOf(body), expectedVersion: parseTaskVersion(field(body, "expectedVersion")) };
+  const request = { ...taskUpdateRequestOf(body), expectedVersion: parseTaskVersion(body.expectedVersion) };
   try {
     return presentTask(await updateTaskFlowUseCase(taskId, request, taskFlowPorts(env), context));
   } catch (error) {
@@ -152,18 +147,18 @@ export function taskUpdateRequestOf(body: TaskUpdateBody): TaskUpdateRequest {
     status: body.status,
     priority: body.priority,
     // A date given as null clears it; a date left out keeps it.
-    startsOn: field(body, "startsOn"),
-    dueOn: field(body, "dueOn"),
+    startsOn: body.startsOn,
+    dueOn: body.dueOn,
     progress: body.progress,
   };
   // A key left out keeps the field: only the keys sent are passed on.
-  if (hasField(body, "assigneeUserId")) request.assigneeUserId = field(body, "assigneeUserId");
-  if (hasField(body, "categoryId")) request.categoryId = field(body, "categoryId");
+  if (Object.hasOwn(body, "assigneeUserId")) request.assigneeUserId = body.assigneeUserId;
+  if (Object.hasOwn(body, "categoryId")) request.categoryId = body.categoryId;
   else if (Object.hasOwn(body, "categoryName")) request.categoryName = body.categoryName;
-  if (hasField(body, "milestoneId")) request.milestoneId = field(body, "milestoneId");
+  if (Object.hasOwn(body, "milestoneId")) request.milestoneId = body.milestoneId;
   else if (Object.hasOwn(body, "milestoneName")) request.milestoneName = body.milestoneName;
   if (Object.hasOwn(body, "tags")) request.tags = body.tags;
-  if (hasField(body, "parentTaskId")) request.parentTaskId = field(body, "parentTaskId");
+  if (Object.hasOwn(body, "parentTaskId")) request.parentTaskId = body.parentTaskId;
   return request;
 }
 
@@ -184,7 +179,7 @@ export async function getWikiPage(env: Env, pageId: string) {
   return page ? presentWikiPage(page) : null;
 }
 
-/** A wiki page, or a change of one, as REST and MCP send it (see `field`: all but title and slug take snake_case too). */
+/** A wiki page, or a change of one, as REST and MCP send it. */
 type WikiPageBody = Partial<Pick<WikiPageJson, "title" | "slug">> & {
   bodyMarkdown?: string;
   parentPageId?: string | null;
@@ -199,8 +194,8 @@ export async function createWikiPage(env: Env, user: AccessUser, projectId: stri
       authorUserId: user.id,
       title: body.title,
       slug: body.slug,
-      bodyMarkdown: field(body, "bodyMarkdown"),
-      parentPageId: field(body, "parentPageId"),
+      bodyMarkdown: body.bodyMarkdown,
+      parentPageId: body.parentPageId,
     },
     createWikiUseCasePorts(env),
   );
@@ -215,10 +210,10 @@ export async function updateWikiPage(env: Env, user: AccessUser, pageId: string,
       authorUserId: user.id,
       title: body.title,
       slug: body.slug,
-      bodyMarkdown: field(body, "bodyMarkdown"),
+      bodyMarkdown: body.bodyMarkdown,
       // Left out keeps the page where it is; null or "" puts it at the top.
-      parentPageId: field(body, "parentPageId"),
-      expectedRevision: field(body, "expectedRevision"),
+      parentPageId: body.parentPageId,
+      expectedRevision: body.expectedRevision,
     },
     createWikiUseCasePorts(env),
   );

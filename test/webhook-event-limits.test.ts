@@ -75,7 +75,7 @@ describe.each(testDialects)("what a generic webhook can make the instance keep, 
       status: 400,
       body: { error: "value_too_long", field: "source" },
     });
-    expect(await api("POST", "/api/projects/prj_in/tasks", { title: "t", external_url: url })).toMatchObject({
+    expect(await api("POST", "/api/projects/prj_in/tasks", { title: "t", externalUrl: url })).toMatchObject({
       status: 400,
       body: { error: "value_too_long", field: "externalUrl" },
     });

@@ -45,7 +45,7 @@ describe.each(testDialects)("writes that check against the project's tasks, on %
     `);
   });
 
-  it("takes a new task's category and milestone ids in camelCase as well as snake_case", async () => {
+  it("takes a new task's category and milestone ids", async () => {
     await db.exec(`
       INSERT INTO task_categories (id, project_id, name) VALUES ('cat_w', 'prj_w', 'Cat');
       INSERT INTO task_milestones (id, project_id, name) VALUES ('ms_w', 'prj_w', 'MS');
@@ -57,12 +57,6 @@ describe.each(testDialects)("writes that check against the project's tasks, on %
     });
     expect(camel.status).toBe(201);
     expect([camel.body.categoryId, camel.body.milestoneId]).toEqual(["cat_w", "ms_w"]);
-    const snake = await api("POST", "/api/projects/prj_w/tasks", {
-      title: "Snake",
-      category_id: "cat_w",
-      milestone_id: "ms_w",
-    });
-    expect([snake.body.categoryId, snake.body.milestoneId]).toEqual(["cat_w", "ms_w"]);
   });
 
   it("keeps the tree's rules for a new subtask and a moved task: depth, cycle, project", async () => {

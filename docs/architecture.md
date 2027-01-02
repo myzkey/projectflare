@@ -167,7 +167,7 @@ Task flows (creating, changing and commenting on tasks, and running automations)
 packages/cloudflare/src/presentation/http/task-routes.ts      (REST)
 packages/cloudflare/src/presentation/http/webhook-intake.ts   (webhooks; GitHub events from the queue too)
 packages/cloudflare/src/presentation/mcp/mcp-executor.ts     (MCP)
-  -> packages/cloudflare/src/presentation/actions.ts         (reads a body's fields, camelCase or snake_case, with `field`)
+  -> packages/cloudflare/src/presentation/actions.ts         (reads a body's fields)
     -> packages/core/src/application/usecases/task-flow.ts   (save with history, then ask for the follow-ups)
 packages/core/src/application/usecases/task-follow-ups.ts    (notification, inbox, plugin hook, automations)
   -> packages/core/src/application/usecases/run-automations.ts
