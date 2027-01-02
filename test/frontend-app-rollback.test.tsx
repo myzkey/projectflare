@@ -110,7 +110,7 @@ describe("React app: a change shown at once that the server refuses", () => {
     expect(notices("task_not_found")).toBe(1);
   });
 
-  it("puts the tasks changed together back", async () => {
+  it("puts the tasks changed together back, with one notice", async () => {
     const patch = held();
     const list = listReadOnce();
     setOverrides({
@@ -134,7 +134,11 @@ describe("React app: a change shown at once that the server refuses", () => {
     expect(await within(row()).findByText("In Progress")).toBeTruthy();
     expect(within(row()).queryByText("Todo")).toBeNull();
     expect(await screen.findByText("You don't have permission to do this.")).toBeTruthy();
+    // Said once, and not as a success, when the list has been read again.
+    list.finish();
+    await settle(50);
     expect(screen.queryByText(/^Updated /)).toBeNull();
+    expect(notices("forbidden")).toBe(1);
   });
 
   describe("on My tasks", () => {

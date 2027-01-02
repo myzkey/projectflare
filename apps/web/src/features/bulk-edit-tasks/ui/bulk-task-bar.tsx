@@ -29,7 +29,8 @@ export function BulkTaskBar(props: { projectId: string | null; tasks: Task[]; on
     void updateTasks
       .mutateAsync({ tasks, patch })
       .then(() => notify.success(t("updated", { count: tasks.length })))
-      .catch(notify.error);
+      // A refusal is in the app's toast already (the query client reports it): said here too, it showed twice.
+      .catch(() => {});
   };
 
   return (
