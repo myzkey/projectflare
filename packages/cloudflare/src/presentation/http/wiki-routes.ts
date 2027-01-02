@@ -62,8 +62,11 @@ async function listWikiPageTree(env: Env, projectId: string) {
 }
 
 /** Puts a wiki page under another page of its project, or at the top. */
-async function moveWikiPage(env: Env, pageId: string, input: unknown) {
-  const body = (input ?? {}) as { parentPageId?: string | null; beforePageId?: string | null };
+async function moveWikiPage(
+  env: Env,
+  pageId: string,
+  body: { parentPageId?: string | null; beforePageId?: string | null },
+) {
   return presentWikiPage(
     await moveWikiPageUseCase(
       { pageId, parentPageId: field(body, "parentPageId") ?? null, beforePageId: field(body, "beforePageId") ?? null },
@@ -80,8 +83,13 @@ async function getWikiRevision(env: Env, pageId: string, revisionId: string) {
   return presentWikiRevision(await getWikiRevisionUseCase(pageId, revisionId, createWikiUseCasePorts(env)));
 }
 
-async function restoreWikiRevision(env: Env, user: AccessUser, pageId: string, revisionId: string, input: unknown) {
-  const body = (input ?? {}) as { expectedRevision?: number | null };
+async function restoreWikiRevision(
+  env: Env,
+  user: AccessUser,
+  pageId: string,
+  revisionId: string,
+  body: { expectedRevision?: number | null },
+) {
   return presentWikiPage(
     await restoreWikiRevisionUseCase(
       { pageId, revisionId, authorUserId: user.id, expectedRevision: field(body, "expectedRevision") },

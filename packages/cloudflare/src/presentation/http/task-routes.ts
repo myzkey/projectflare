@@ -206,8 +206,12 @@ export async function projectTaskFigures(request: Request, env: Env, access: Req
  * Applies one change to several tasks of a project: `{ taskIds, patch }`, the patch as for one task
  * (`bulkUpdateTasksUseCase`), with one operation id for all of them.
  */
-async function updateTasks(env: Env, projectId: string, input: unknown, context?: ChangeContext) {
-  const body = (input ?? {}) as { taskIds?: unknown; patch?: unknown };
+async function updateTasks(
+  env: Env,
+  projectId: string,
+  body: { taskIds?: unknown; patch?: unknown },
+  context?: ChangeContext,
+) {
   const patch =
     body.patch && typeof body.patch === "object" && !Array.isArray(body.patch)
       ? taskUpdateRequestOf(body.patch as TaskUpdateBody)
@@ -227,18 +231,22 @@ async function listTaskTimeline(env: Env, taskId: string, limit: string | null) 
 }
 
 /** Changes the text of a comment the user wrote. */
-async function updateTaskComment(env: Env, user: AccessUser, taskId: string, commentId: string, input: unknown) {
-  const body = (input as Partial<TaskCommentJson> | null)?.body;
+async function updateTaskComment(
+  env: Env,
+  user: AccessUser,
+  taskId: string,
+  commentId: string,
+  body: Partial<TaskCommentJson>,
+) {
   return presentTaskComment(
     await updateTaskCommentUseCase(
-      { taskId, commentId, userId: user.id, body },
+      { taskId, commentId, userId: user.id, body: body.body },
       createTaskCollaborationUseCasePorts(env),
     ),
   );
 }
 
-async function createTaskDependency(env: Env, taskId: string, input: unknown) {
-  const body = input as { dependsOnTaskId?: string };
+async function createTaskDependency(env: Env, taskId: string, body: { dependsOnTaskId?: string }) {
   const dependency = await createTaskDependencyUseCase(
     {
       taskId,
