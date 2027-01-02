@@ -5,7 +5,7 @@ import { useState } from "react";
 import { usePermissions } from "@/entities/project";
 import type { SavedView, SavedViewLayout, SavedViewState } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { notify } from "@/shared/lib";
+import { notify, useConfirmPress } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { savedViewsNs } from "../i18n";
 import { useSavedViewMutations, useSavedViews } from "../model/saved-view-queries";
@@ -99,7 +99,8 @@ function ManageViewsDialog(props: {
   const { canEdit } = usePermissions(props.projectId);
   const { update, reorder, remove } = useSavedViewMutations(props.projectId);
   const [editing, setEditing] = useState<SavedView | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
+  // Deleting takes a second press of the row's button.
+  const confirm = useConfirmPress();
   const fail = (failure: unknown) => notify.error(t(viewErrorMessage(failure)));
   const groups = [
     props.views.filter((view) => view.owner_user_id !== null),
@@ -184,22 +185,19 @@ function ManageViewsDialog(props: {
                               </Button>
                               <Button
                                 size="sm"
-                                variant={confirming === view.id ? "danger" : "ghost"}
+                                variant={confirm.armed === view.id ? "danger" : "ghost"}
                                 icon={<Trash2 />}
                                 aria-label={
-                                  confirming === view.id ? t("removeConfirm") : t("remove", { name: view.name })
+                                  confirm.armed === view.id ? t("removeConfirm") : t("remove", { name: view.name })
                                 }
-                                onBlur={() => setConfirming((value) => (value === view.id ? null : value))}
-                                onClick={() => {
-                                  if (confirming !== view.id) return setConfirming(view.id);
-                                  setConfirming(null);
+                                {...confirm.press(view.id, () =>
                                   remove.mutate(view.id, {
                                     onSuccess: () => notify.success(t("removed", { name: view.name })),
                                     onError: fail,
-                                  });
-                                }}
+                                  }),
+                                )}
                               >
-                                {confirming === view.id ? t("removeConfirmButton") : t("removeButton")}
+                                {confirm.armed === view.id ? t("removeConfirmButton") : t("removeButton")}
                               </Button>
                             </>
                           )

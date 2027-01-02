@@ -1,11 +1,10 @@
 import { ControlRow, Form, IconButton, Input, Panel, Stack, Text } from "@projectflare/ui";
 import { Plus, Shapes, Trash2 } from "lucide-react";
-import { useState } from "react";
 import { useCategories, useCategoryMutations } from "@/entities/task";
 import { usePermissions } from "@/entities/project";
 import { knownErrorKey, type TaskCategory } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
-import { notify } from "@/shared/lib";
+import { notify, useConfirmPress } from "@/shared/lib";
 import { manageCategoriesNs } from "../i18n";
 
 const errorKeys = [
@@ -24,8 +23,8 @@ export function CategorySettings({ projectId }: { projectId: string }) {
   const { canEdit } = usePermissions(projectId);
   const { categories, isPending } = useCategories(projectId);
   const { create, update, remove } = useCategoryMutations(projectId);
-  // The category whose delete button was pressed once: a second press deletes it.
-  const [confirming, setConfirming] = useState<string | null>(null);
+  // Deleting takes a second press of the row's button.
+  const confirm = useConfirmPress();
   const fail = (failure: unknown) => notify.error(t(knownErrorKey(errorKeys, failure)));
   // A refused change gives the field its saved value back (the row's key does not change, so it is not remade).
   const save = (category: TaskCategory, patch: { name?: string; color?: string }, restore: () => void) => {
@@ -79,22 +78,17 @@ export function CategorySettings({ projectId }: { projectId: string }) {
                 {canEdit && (
                   <IconButton
                     label={t("remove", { name: category.name })}
-                    title={confirming === category.id ? t("removeConfirm") : t("remove", { name: category.name })}
-                    variant={confirming === category.id ? "danger" : "ghost"}
+                    title={confirm.armed === category.id ? t("removeConfirm") : t("remove", { name: category.name })}
+                    variant={confirm.armed === category.id ? "danger" : "ghost"}
                     icon={<Trash2 />}
-                    onBlur={() => setConfirming((current) => (current === category.id ? null : current))}
-                    onClick={() => {
-                      if (confirming !== category.id) return setConfirming(category.id);
-                      setConfirming(null);
-                      remove.mutate(category.id, { onError: fail });
-                    }}
+                    {...confirm.press(category.id, () => remove.mutate(category.id, { onError: fail }))}
                   />
                 )}
               </ControlRow>
             ))}
           </Stack>
         )}
-        {confirming && (
+        {confirm.armed && (
           <Text size="sm" tone="danger" aria-live="polite">
             {t("removeConfirm")}
           </Text>

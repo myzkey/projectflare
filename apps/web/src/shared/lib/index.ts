@@ -9,3 +9,4 @@ export { isPageShortcut } from "./page-shortcut";
 export { applyOrder, moveId, parseIdList, usePersonalSetting } from "./personal-layout";
 export { createZip, withSafeEntryNames } from "./zip";
 export { loadEmojiCatalog, searchEmojiCatalog } from "./emoji-search";
+export { useConfirmPress } from "./use-confirm-press";

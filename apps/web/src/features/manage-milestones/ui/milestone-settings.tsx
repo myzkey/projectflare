@@ -1,11 +1,10 @@
 import { ControlRow, Form, IconButton, Input, Panel, Stack, Text } from "@projectflare/ui";
 import { Flag, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
 import { useMilestoneMutations, useMilestones } from "@/entities/task";
 import { usePermissions } from "@/entities/project";
 import { knownErrorKey, type Milestone } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
-import { notify } from "@/shared/lib";
+import { notify, useConfirmPress } from "@/shared/lib";
 import { manageMilestonesNs } from "../i18n";
 
 const errorKeys = [
@@ -24,8 +23,8 @@ export function MilestoneSettings({ projectId }: { projectId: string }) {
   const { canEdit } = usePermissions(projectId);
   const { milestones, isPending } = useMilestones(projectId);
   const { create, update, remove } = useMilestoneMutations(projectId);
-  // The milestone whose delete button was pressed once: a second press deletes it.
-  const [confirming, setConfirming] = useState<string | null>(null);
+  // Deleting takes a second press of the row's button.
+  const confirm = useConfirmPress();
   const fail = (failure: unknown) => notify.error(t(knownErrorKey(errorKeys, failure)));
   // A refused change gives the field its saved value back (the row's key does not change, so it is not remade).
   const save = (milestone: Milestone, patch: { name?: string; dueOn?: string | null }, restore: () => void) => {
@@ -82,22 +81,17 @@ export function MilestoneSettings({ projectId }: { projectId: string }) {
                 {canEdit && (
                   <IconButton
                     label={t("remove", { name: milestone.name })}
-                    title={confirming === milestone.id ? t("removeConfirm") : t("remove", { name: milestone.name })}
-                    variant={confirming === milestone.id ? "danger" : "ghost"}
+                    title={confirm.armed === milestone.id ? t("removeConfirm") : t("remove", { name: milestone.name })}
+                    variant={confirm.armed === milestone.id ? "danger" : "ghost"}
                     icon={<Trash2 />}
-                    onBlur={() => setConfirming((current) => (current === milestone.id ? null : current))}
-                    onClick={() => {
-                      if (confirming !== milestone.id) return setConfirming(milestone.id);
-                      setConfirming(null);
-                      remove.mutate(milestone.id, { onError: fail });
-                    }}
+                    {...confirm.press(milestone.id, () => remove.mutate(milestone.id, { onError: fail }))}
                   />
                 )}
               </ControlRow>
             ))}
           </Stack>
         )}
-        {confirming && (
+        {confirm.armed && (
           <Text size="sm" tone="danger" aria-live="polite">
             {t("removeConfirm")}
           </Text>

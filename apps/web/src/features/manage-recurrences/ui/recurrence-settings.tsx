@@ -5,7 +5,7 @@ import { usePermissions } from "@/entities/project";
 import { useRecurrenceMutations, useRecurrenceRuns, useRecurrences, useTaskTemplates } from "@/entities/task";
 import type { Recurrence, RecurrenceRun } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { notify, serverTime } from "@/shared/lib";
+import { notify, useConfirmPress, serverTime } from "@/shared/lib";
 import { manageRecurrencesNs } from "../i18n";
 import { describeRule, formatOccurrence, type RuleStrings } from "../model/rules";
 import { RecurrenceDialog, recurrenceErrorMessage } from "./recurrence-dialog";
@@ -41,7 +41,8 @@ export function RecurrenceSettings({ projectId }: { projectId: string }) {
   const { pause, resume, remove } = useRecurrenceMutations(projectId);
   const [editing, setEditing] = useState<Recurrence | "new" | null>(null);
   const [history, setHistory] = useState<Recurrence | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
+  // Deleting takes a second press of the row's button.
+  const confirm = useConfirmPress();
   const fail = (failure: unknown) => notify.error(t(recurrenceErrorMessage(failure)));
   const name = (recurrence: Recurrence) => recurrence.template_name ?? t("noTemplateName");
   const ruleText = (recurrence: Recurrence) => describeRule(recurrence.rule, t as unknown as RuleStrings, locale);
@@ -129,16 +130,13 @@ export function RecurrenceSettings({ projectId }: { projectId: string }) {
                       size="sm"
                       label={t("remove", { name: name(recurrence) })}
                       title={
-                        confirming === recurrence.id ? t("removeConfirm") : t("remove", { name: name(recurrence) })
+                        confirm.armed === recurrence.id ? t("removeConfirm") : t("remove", { name: name(recurrence) })
                       }
-                      variant={confirming === recurrence.id ? "danger" : "ghost"}
+                      variant={confirm.armed === recurrence.id ? "danger" : "ghost"}
                       icon={<Trash2 />}
-                      onBlur={() => setConfirming((current) => (current === recurrence.id ? null : current))}
-                      onClick={() => {
-                        if (confirming !== recurrence.id) return setConfirming(recurrence.id);
-                        setConfirming(null);
-                        remove.mutate(recurrence.id, { onSuccess: () => notify.success(t("removed")), onError: fail });
-                      }}
+                      {...confirm.press(recurrence.id, () =>
+                        remove.mutate(recurrence.id, { onSuccess: () => notify.success(t("removed")), onError: fail }),
+                      )}
                     />
                   </>
                 )}
@@ -146,7 +144,7 @@ export function RecurrenceSettings({ projectId }: { projectId: string }) {
             ))}
           </Stack>
         )}
-        {confirming && (
+        {confirm.armed && (
           <Text size="sm" tone="danger" aria-live="polite">
             {t("removeConfirm")}
           </Text>
