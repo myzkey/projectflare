@@ -5,7 +5,7 @@ import { usePermissions } from "@/entities/project";
 import { priorities, taskNs, useTaskTemplateMutations, useTaskTemplates } from "@/entities/task";
 import type { TaskTemplate } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
-import { notify } from "@/shared/lib";
+import { notify, useConfirmPress } from "@/shared/lib";
 import { manageTaskTemplatesNs } from "../i18n";
 import { TaskTemplateDialog, templateErrorMessage } from "./task-template-dialog";
 
@@ -20,7 +20,8 @@ export function TaskTemplateSettings({ projectId }: { projectId: string }) {
   const { templates, isPending } = useTaskTemplates(projectId);
   const { reorder, remove } = useTaskTemplateMutations(projectId);
   const [editing, setEditing] = useState<TaskTemplate | "new" | null>(null);
-  const [confirming, setConfirming] = useState<string | null>(null);
+  // Deleting takes a second press of the row's button.
+  const confirm = useConfirmPress();
   const fail = (failure: unknown) => notify.error(t(templateErrorMessage(failure)));
   const moveTo = (templateId: string, place: number) => {
     const ids = templates.map((template) => template.id).filter((id) => id !== templateId);
@@ -96,15 +97,10 @@ export function TaskTemplateSettings({ projectId }: { projectId: string }) {
                     <IconButton
                       size="sm"
                       label={t("remove", { name: template.name })}
-                      title={confirming === template.id ? t("removeConfirm") : t("remove", { name: template.name })}
-                      variant={confirming === template.id ? "danger" : "ghost"}
+                      title={confirm.armed === template.id ? t("removeConfirm") : t("remove", { name: template.name })}
+                      variant={confirm.armed === template.id ? "danger" : "ghost"}
                       icon={<Trash2 />}
-                      onBlur={() => setConfirming((current) => (current === template.id ? null : current))}
-                      onClick={() => {
-                        if (confirming !== template.id) return setConfirming(template.id);
-                        setConfirming(null);
-                        remove.mutate(template.id, { onError: fail });
-                      }}
+                      {...confirm.press(template.id, () => remove.mutate(template.id, { onError: fail }))}
                     />
                   </>
                 )}
@@ -112,7 +108,7 @@ export function TaskTemplateSettings({ projectId }: { projectId: string }) {
             ))}
           </Stack>
         )}
-        {confirming && (
+        {confirm.armed && (
           <Text size="sm" tone="danger" aria-live="polite">
             {t("removeConfirm")}
           </Text>
