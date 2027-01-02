@@ -78,5 +78,8 @@ test("a sender posts to a webhook endpoint and the task shows in the project", a
   await expect(page.getByRole("main")).toContainText("From the monitor");
   await expect(page.getByLabel("Priority")).toHaveValue("urgent");
   await expect(page.getByRole("button", { name: "Due", exact: true })).toContainText("Mar 4");
-  await expect(page.getByRole("region", { name: "Activity" })).toContainText("created the task · Webhook");
+  // No person made it: the activity names the webhook, not an unknown user.
+  const activity = page.getByRole("region", { name: "Activity" });
+  await expect(activity).toContainText("Webhook created the task");
+  await expect(activity).not.toContainText("Unknown user");
 });
