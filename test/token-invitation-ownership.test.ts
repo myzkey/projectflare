@@ -119,17 +119,15 @@ describe.each(testDialects)("whose tokens and invitations are, on %s", (dialect)
       ["a member who is no admin", member],
       ["an admin of another organization who is a member here", guestAdmin],
       ["an admin of another organization", otherAdmin],
-    ])("is neither revoked nor sent again by %s", async (_who, email) => {
+    ])("is neither revoked nor sent again by %s, who is told it does not exist", async (_who, email) => {
       const invitation = await invite();
       const before = await stored(invitation.id);
-      expect(await api("DELETE", `/api/invitations/${invitation.id}`, undefined, email)).toEqual({
-        status: 403,
-        body: { error: "forbidden" },
-      });
-      expect(await api("POST", `/api/invitations/${invitation.id}/resend`, {}, email)).toEqual({
-        status: 403,
-        body: { error: "forbidden" },
-      });
+      const notFound = { status: 404, body: { error: "invitation_not_found" } };
+      expect(await api("DELETE", `/api/invitations/${invitation.id}`, undefined, email)).toEqual(notFound);
+      expect(await api("POST", `/api/invitations/${invitation.id}/resend`, {}, email)).toEqual(notFound);
+      // The same answers as for an invitation that is not there.
+      expect(await api("DELETE", "/api/invitations/inv_missing", undefined, email)).toEqual(notFound);
+      expect(await api("POST", "/api/invitations/inv_missing/resend", {}, email)).toEqual(notFound);
       // Still open, with the link it was sent with.
       expect(await stored(invitation.id)).toEqual(before);
       expect(before?.revoked_at).toBeNull();

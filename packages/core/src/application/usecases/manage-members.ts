@@ -31,6 +31,7 @@ import type {
   ProjectMember,
   WorkspaceMember,
 } from "../../ports/members";
+import type { RequestAccess } from "./access-policy";
 import { limitPolicy } from "./limit-policy";
 
 type Actor = { id: string; name?: string | null };
@@ -236,16 +237,31 @@ export async function inviteMemberUseCase(
   return { status: "invited", invitation: saved, inviteUrl, emailSent };
 }
 
+/** Who sends an invitation again or revokes it: the caller, with the API token of the request when it has one. */
+type InvitationManager = Actor & Pick<RequestAccess, "token">;
+
+/**
+ * The invitation, for an admin of its organization. Its routes name no organization, so the policy lets any
+ * signed-in user ask and the rule is here: administering is never done with a token (as `requireWorkspace` has it),
+ * and anyone else is told the invitation does not exist, whether it does or not.
+ */
+async function manageableInvitation(invitationId: string, actor: InvitationManager, ports: MemberUseCasePorts) {
+  const invitation = await ports.members.findInvitation(invitationId);
+  if (!invitation || actor.token) throw invitationNotFound();
+  if (!isWorkspaceAdmin(await ports.members.findWorkspaceRole(invitation.workspaceId, actor.id))) {
+    throw invitationNotFound();
+  }
+  return invitation;
+}
+
 /** Sends the invitation again with a fresh link (the old one stops working) and a new expiry. */
 export async function resendInvitationUseCase(
   invitationId: string,
-  actor: Actor,
+  actor: InvitationManager,
   context: { baseUrl: string },
   ports: MemberUseCasePorts,
 ): Promise<InvitationResult> {
-  const invitation = await ports.members.findInvitation(invitationId);
-  if (!invitation) throw invitationNotFound();
-  await requireWorkspaceAdmin(invitation.workspaceId, actor, ports);
+  const invitation = await manageableInvitation(invitationId, actor, ports);
   if (invitation.acceptedAt || invitation.revokedAt) throw new ApplicationError("invitation_closed", 409);
 
   const token = ports.tokens.create();
@@ -270,10 +286,12 @@ export async function listInvitationsUseCase(
   return ports.members.listOpenInvitations(workspaceId, ports.clock.now());
 }
 
-export async function revokeInvitationUseCase(invitationId: string, actor: Actor, ports: MemberUseCasePorts) {
-  const invitation = await ports.members.findInvitation(invitationId);
-  if (!invitation) throw invitationNotFound();
-  await requireWorkspaceAdmin(invitation.workspaceId, actor, ports);
+export async function revokeInvitationUseCase(
+  invitationId: string,
+  actor: InvitationManager,
+  ports: MemberUseCasePorts,
+) {
+  await manageableInvitation(invitationId, actor, ports);
   await ports.members.revokeInvitation(invitationId, ports.clock.now());
 }
 
