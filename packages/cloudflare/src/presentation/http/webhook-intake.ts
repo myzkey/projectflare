@@ -27,7 +27,7 @@ import {
   createGitHubWebhookTargetRepository,
   createWebhookEventRepository,
 } from "../../infrastructure/adapters";
-import { systemClock } from "../../infrastructure/clock";
+import { systemClock, uuidIds } from "../../infrastructure/clock";
 import { type Env, isDevelopmentMode } from "../../infrastructure/cloudflare/env";
 import { createTaskFrom, notifyProject, updateTask } from "../actions";
 import { presentTask } from "../task-presenter";
@@ -100,7 +100,7 @@ export async function handleGitHubWebhook(request: Request, env: Env, integratio
 export function gitHubDeliveryPorts(env: Env): GitHubDeliveryPorts {
   const queue = env.PROJECTFLARE_QUEUE;
   return {
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
     projects: createGitHubLinkedProjectRepository(env),
     webhookEvents: createWebhookEventRepository(env),

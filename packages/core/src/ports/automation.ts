@@ -29,6 +29,7 @@ export type AutomationRunRepository = {
   }): Promise<AutomationRun | null>;
   /** Starts the run for (rule, trigger) as attempt 1. Null when the pair already has a run (one write decides). */
   claimRun(input: {
+    id: string;
     ruleId: string;
     projectId: string;
     taskId: string;

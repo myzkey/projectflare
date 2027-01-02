@@ -21,11 +21,11 @@ import {
   wikiTreePageFromRow,
 } from "./wiki-mapper";
 import type { Env } from "../../cloudflare/env";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 
 export function createWikiUseCasePorts(env: Env): WikiUseCasePorts {
   return {
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
     wiki: createWikiRepository(env),
   };

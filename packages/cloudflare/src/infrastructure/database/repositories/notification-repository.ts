@@ -2,7 +2,7 @@ import type { NotificationRepository, NotificationUseCasePorts } from "@projectf
 import { database } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createNotificationDelivery } from "../../cloudflare/notifications/delivery";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 import {
   notificationChannelColumns,
   notificationChannelFromRow,
@@ -16,9 +16,7 @@ import {
 
 export function createNotificationUseCasePorts(env: Env): NotificationUseCasePorts {
   return {
-    ids: {
-      create: () => crypto.randomUUID(),
-    },
+    ids: uuidIds,
     clock: systemClock,
     notifications: createNotificationRepository(env),
     delivery: createNotificationDelivery(),

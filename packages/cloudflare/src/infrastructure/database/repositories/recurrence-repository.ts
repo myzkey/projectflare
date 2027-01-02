@@ -4,7 +4,7 @@ import { codeUnitOrder, database, sqlList } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createMemberRepository } from "./member-repository";
 import { createTaskTemplateRepository } from "./task-template-repository";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 import {
   recurrenceFromRow,
   recurrencePatchToRow,
@@ -19,7 +19,7 @@ export function createRecurrenceUseCasePorts(env: Env): RecurrenceUseCasePorts {
     recurrences: createRecurrenceRepository(env),
     templates: createTaskTemplateRepository(env),
     members: createMemberRepository(env),
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
   };
 }

@@ -18,11 +18,11 @@ import {
 } from "./workspace-mapper";
 import type { Env } from "../../cloudflare/env";
 import { createInvitationMailer } from "../../cloudflare/mail/invitation-mailer";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 
 export function createMemberUseCasePorts(env: Env): MemberUseCasePorts {
   return {
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
     tokens: { create: () => createSecretToken("invitation"), hash: sha256Hex },
     members: createMemberRepository(env),

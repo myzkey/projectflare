@@ -6,7 +6,7 @@ import type {
 import { sql as sqlQuery } from "kysely";
 import { codeUnitOrder, database, sqlIn, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 import { createCustomEmojiRepository } from "./custom-emoji-repository";
 import {
   taskCommentFromRow,
@@ -17,7 +17,7 @@ import {
 
 export function createTaskCollaborationUseCasePorts(env: Env): TaskCollaborationUseCasePorts {
   return {
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
     collaboration: createTaskCollaborationRepository(env),
     customEmojis: createCustomEmojiRepository(env),

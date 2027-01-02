@@ -4,7 +4,8 @@ import type { Clock } from "./clock";
 
 export type GitHubRepositoryStore = {
   listRepositories(workspaceId: string): Promise<GitHubRepository[]>;
-  ensureIntegration(workspaceId: string): Promise<string>;
+  /** The id of the organization's integration, made with `newId` when it has none. */
+  ensureIntegration(workspaceId: string, newId: string): Promise<string>;
   /**
    * Records the repository for the organization, or changes its record, in one atomic write: false (nothing written)
    * when another organization holds it, even if it took it a moment ago. An organization that already has a record

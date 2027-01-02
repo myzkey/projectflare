@@ -49,6 +49,7 @@ export async function installPluginUseCase(
     approvedCapabilities,
     settings,
     enabled: true,
+    now: ports.clock.now(),
   });
 
   await ports.runtime.dispatchHook(descriptor, installed, {

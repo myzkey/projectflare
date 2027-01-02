@@ -4,7 +4,7 @@ import type { GitHubDeliveryPorts } from "@projectflare/core/ports/webhook-event
 import { sql as sqlQuery } from "kysely";
 import { codeUnitOrder, database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 import {
   gitHubRepositoryColumns,
   gitHubRepositoryFromRow,
@@ -14,7 +14,7 @@ import {
 
 export function createGitHubRepositoryUseCasePorts(env: Env): GitHubRepositoryUseCasePorts {
   return {
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
     repositories: createGitHubRepositoryStore(env),
     webhookSecrets: {
@@ -39,7 +39,7 @@ export function createGitHubRepositoryStore(env: Env): GitHubRepositoryStore {
         .execute()) as GitHubRepositoryRow[];
       return rows.map(gitHubRepositoryFromRow);
     },
-    ensureIntegration: async (workspaceId) => {
+    ensureIntegration: async (workspaceId, newId) => {
       const existing = await db()
         .selectFrom("github_integrations")
         .select("id")
@@ -48,9 +48,8 @@ export function createGitHubRepositoryStore(env: Env): GitHubRepositoryStore {
         .executeTakeFirst();
       if (existing) return existing.id;
 
-      const id = crypto.randomUUID();
-      await db().insertInto("github_integrations").values({ id, workspace_id: workspaceId }).execute();
-      return id;
+      await db().insertInto("github_integrations").values({ id: newId, workspace_id: workspaceId }).execute();
+      return newId;
     },
     upsertRepository: async (repository, workspaceId) => {
       const { db, dialect, batch } = database(env);

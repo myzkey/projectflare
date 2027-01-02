@@ -16,7 +16,7 @@ import type {
 import type { Compilable } from "kysely";
 import { database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 
 /** Rows of ai_sessions and ai_activities: the one place that knows their columns. */
 type AiSessionRow = {
@@ -124,7 +124,7 @@ export function createAiActivitySettingsPorts(env: Env): AiActivitySettingsPorts
 
 export function createAiActivityPublishPorts(env: Env): AiActivityPublishPorts {
   return {
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
     aiActivity: createAiActivityRepository(env),
     settings: createAiActivitySettingsRepository(env),

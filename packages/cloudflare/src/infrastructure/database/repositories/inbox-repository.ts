@@ -3,7 +3,7 @@ import type { InboxRepository, InboxUseCasePorts } from "@projectflare/core/port
 import { database, sqlList, sqlRowChunks } from "../database";
 import type { Env } from "../../cloudflare/env";
 import { createMemberRepository } from "./member-repository";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 import {
   inboxNotificationColumns,
   inboxNotificationFromRow,
@@ -13,7 +13,7 @@ import {
 
 export function createInboxUseCasePorts(env: Env): InboxUseCasePorts {
   return {
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
     inbox: createInboxRepository(env),
   };

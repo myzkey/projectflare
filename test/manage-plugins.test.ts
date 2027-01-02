@@ -24,6 +24,7 @@ function createPorts() {
   const installed: InstalledPlugin[] = [];
   const hookEvents: string[] = [];
   const ports: PluginUseCasePorts = {
+    clock: { now: () => "2026-06-12T00:00:00.000Z" },
     catalog: {
       async list() {
         return [descriptor];
@@ -47,8 +48,8 @@ function createPorts() {
           enabled: input.enabled,
           capabilitiesJson: JSON.stringify(input.approvedCapabilities),
           settingsJson: input.settings ? JSON.stringify(input.settings) : null,
-          installedAt: "2026-06-12T00:00:00.000Z",
-          updatedAt: "2026-06-12T00:00:00.000Z",
+          installedAt: input.now,
+          updatedAt: input.now,
         };
         const index = installed.findIndex(
           (candidate) => candidate.workspaceId === plugin.workspaceId && candidate.pluginId === plugin.pluginId,

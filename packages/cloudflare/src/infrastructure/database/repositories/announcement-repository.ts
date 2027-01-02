@@ -141,6 +141,6 @@ export function createAnnouncementPorts(env: Env): AnnouncementPorts {
     runningCommit: env.SOURCE_COMMIT?.trim() || null,
     audit: createAuditLog(env),
     clock: systemClock,
-    ids: { next: () => `ann_${crypto.randomUUID()}` },
+    ids: { create: () => `ann_${crypto.randomUUID()}` },
   };
 }

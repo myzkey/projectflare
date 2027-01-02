@@ -17,7 +17,7 @@ import {
 import type { Env } from "../../infrastructure/cloudflare/env";
 import type { RouteHandlers } from "./api-route";
 import { json } from "./responses";
-import { systemClock } from "../../infrastructure/clock";
+import { systemClock, uuidIds } from "../../infrastructure/clock";
 import { readJsonObject } from "./request-body";
 import { presentProjectReport, presentTaskEvents } from "../task-history-presenter";
 import { presentAutomationRule, presentAutomationRules, presentAutomationRuns } from "../automation-presenter";
@@ -29,7 +29,7 @@ const history = (env: Env) => createTaskHistoryRepository(env);
 const rules = (env: Env) => createAutomationRuleRepository(env);
 
 function automationPorts(env: Env) {
-  return { rules: rules(env), ids: { create: () => crypto.randomUUID() }, clock: systemClock };
+  return { rules: rules(env), ids: uuidIds, clock: systemClock };
 }
 
 /** Task history, flow metrics and automation rules. Authorization is done by the route table before this. */

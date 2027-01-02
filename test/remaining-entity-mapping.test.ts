@@ -473,7 +473,7 @@ describe.each(testDialects)("the remaining aggregates' mappers on %s", (dialect)
 
   it("reads linked GitHub repositories, installed plugins and the audit log's page as entities", async () => {
     const github = createGitHubRepositoryStore(db.env);
-    const integration = await github.ensureIntegration("w1");
+    const integration = await github.ensureIntegration("w1", "gi_1");
     expect(
       await github.upsertRepository(
         {
@@ -510,6 +510,7 @@ describe.each(testDialects)("the remaining aggregates' mappers on %s", (dialect)
       enabled: true,
       approvedCapabilities: ["storage:kv"],
       settings: { mode: "x" },
+      now: "2026-06-12T00:00:00.000Z",
     });
     expect(installed).toMatchObject({
       workspaceId: "w1",
@@ -518,6 +519,9 @@ describe.each(testDialects)("the remaining aggregates' mappers on %s", (dialect)
       enabled: true,
       capabilitiesJson: '["storage:kv"]',
       settingsJson: '{"mode":"x"}',
+      // The time the use case read from its clock, not the repository's own.
+      installedAt: "2026-06-12 00:00:00",
+      updatedAt: "2026-06-12 00:00:00",
     });
     expect((await plugins.setEnabled("w1", "demo", false))?.enabled).toBe(false);
     expect(await db.get("SELECT enabled FROM installed_plugins WHERE plugin_id = 'demo'")).toEqual({ enabled: 0 });

@@ -2,7 +2,7 @@ import type { CustomEmoji } from "@projectflare/core/domain/custom-emoji";
 import type { CustomEmojiRepository, CustomEmojiUseCasePorts } from "@projectflare/core/ports/custom-emojis";
 import { codeUnitOrder, database, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 import { createR2AttachmentStorage } from "./attachment-repository";
 import { createLimitPorts } from "./instance-settings-repository";
 
@@ -35,7 +35,7 @@ function customEmojiFromRow(row: CustomEmojiRow): CustomEmoji {
 
 export function createCustomEmojiUseCasePorts(env: Env): CustomEmojiUseCasePorts {
   return {
-    ids: { create: () => crypto.randomUUID() },
+    ids: uuidIds,
     clock: systemClock,
     emojis: createCustomEmojiRepository(env),
     storage: createR2AttachmentStorage(env),

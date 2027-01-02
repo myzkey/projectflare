@@ -1,5 +1,13 @@
 import { checkDate, checkTextFields } from "../../domain/input-checks";
-import { type HttpUrl, type Name, parseDateRange, parseHttpUrl, parseName, storedValue } from "../../domain/values";
+import {
+  type HttpUrl,
+  isBlank,
+  type Name,
+  parseDateRange,
+  parseHttpUrl,
+  parseName,
+  storedValue,
+} from "../../domain/values";
 import { ApplicationError } from "../../domain/errors";
 import { isProjectRole, type ProjectRole } from "../../domain/access";
 import {
@@ -100,7 +108,7 @@ const projectTextFields = {
 
 /** A project's name as sent: a Name of at most 200 characters; blank (or left out) is null. */
 function projectNameOf(value: unknown): Name | null {
-  if (value === undefined || value === null || (typeof value === "string" && !value.trim())) return null;
+  if (isBlank(value)) return null;
   return parseName(value, { field: "name", max: projectTextFields.name });
 }
 

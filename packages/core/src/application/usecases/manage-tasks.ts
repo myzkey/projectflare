@@ -1,6 +1,7 @@
 import { ApplicationError } from "../../domain/errors";
 import { checkTaskValues, maxTasksPerProject, taskLimitReached } from "../../domain/task-input";
 import {
+  isBlank,
   listLimit,
   maxPosition,
   type Name,
@@ -280,10 +281,7 @@ export async function createTaskStatusUseCase(
   },
   ports: TaskUseCasePorts,
 ): Promise<TaskStatusDefinition> {
-  const name =
-    input.name === undefined || input.name === null || (typeof input.name === "string" && !input.name.trim())
-      ? ("New status" as Name)
-      : parseTaskStatusName(input.name);
+  const name = isBlank(input.name) ? ("New status" as Name) : parseTaskStatusName(input.name);
   const color = sentStatusColor(input.color) ?? defaultTaskStatusColor;
   const isDone = parseTaskStatusFlag(input.isDone, "isDone", false);
   const isArchived = parseTaskStatusFlag(input.isArchived, "isArchived", false);
@@ -324,10 +322,7 @@ export async function updateTaskStatusUseCase(
   ports: TaskUseCasePorts,
 ): Promise<TaskStatusDefinition> {
   // What was sent is checked before anything is read: a wrong type is 400 with its field.
-  const sentName =
-    input.name === undefined || input.name === null || (typeof input.name === "string" && !input.name.trim())
-      ? null
-      : parseTaskStatusName(input.name);
+  const sentName = isBlank(input.name) ? null : parseTaskStatusName(input.name);
   const sentPosition =
     input.position === undefined || input.position === null
       ? null

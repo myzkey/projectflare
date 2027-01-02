@@ -98,9 +98,10 @@ describe.each(testDialects)("names made at the same time on %s", (dialect) => {
     it("gives a task naming a new category or milestone the one made at the same time under another case", async () => {
       const references = createTaskReferencePorts(env);
       const now = "2026-06-01T00:00:00.000Z";
+      const made = () => ({ id: crypto.randomUUID(), now });
       const [first, second] = await Promise.all([
-        references.categoryIdByName("prj_a", "Ops" as Name, now),
-        references.categoryIdByName("prj_a", "ops" as Name, now),
+        references.categoryIdByName("prj_a", "Ops" as Name, made()),
+        references.categoryIdByName("prj_a", "ops" as Name, made()),
       ]);
       expect(first).toBe(second);
       expect(await db.all("SELECT name_key FROM task_categories WHERE project_id = 'prj_a'")).toEqual([
@@ -108,9 +109,14 @@ describe.each(testDialects)("names made at the same time on %s", (dialect) => {
       ]);
 
       // A stale lookup (the use case found no "OPS") still gets the one there is, never a second one or an error.
-      expect(await references.categoryIdByName("prj_a", "OPS" as Name, now)).toBe(first);
-      const milestone = await references.milestoneIdByName("prj_a", "Beta" as Name, "2026-07-01" as CalendarDate, now);
-      expect(await references.milestoneIdByName("prj_a", "beta" as Name, null, now)).toBe(milestone);
+      expect(await references.categoryIdByName("prj_a", "OPS" as Name, made())).toBe(first);
+      const milestone = await references.milestoneIdByName(
+        "prj_a",
+        "Beta" as Name,
+        "2026-07-01" as CalendarDate,
+        made(),
+      );
+      expect(await references.milestoneIdByName("prj_a", "beta" as Name, null, made())).toBe(milestone);
       expect(await db.all("SELECT name, due_on FROM task_milestones WHERE project_id = 'prj_a'")).toEqual([
         { name: "Beta", due_on: "2026-07-01" },
       ]);
@@ -120,7 +126,9 @@ describe.each(testDialects)("names made at the same time on %s", (dialect) => {
       // Migration 0038 leaves name_key NULL for names SQL cannot fold as core does.
       await db.exec("INSERT INTO task_categories (id, project_id, name) VALUES ('cat_old', 'prj_a', 'Été')");
       const references = createTaskReferencePorts(env);
-      expect(await references.categoryIdByName("prj_a", "Été" as Name, "2026-06-01T00:00:00.000Z")).toBe("cat_old");
+      expect(
+        await references.categoryIdByName("prj_a", "Été" as Name, { id: "cat_new", now: "2026-06-01T00:00:00.000Z" }),
+      ).toBe("cat_old");
       // Saving it again writes its key.
       await api("PATCH", "/api/projects/prj_a/categories/cat_old", { color: "#000000" });
       expect(await db.get("SELECT name_key FROM task_categories WHERE id = 'cat_old'")).toEqual({ name_key: "été" });

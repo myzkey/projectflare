@@ -1,6 +1,6 @@
 import type { InstalledPlugin } from "@projectflare/core/domain/plugin";
 import type { PluginRepository } from "@projectflare/core/ports/plugins";
-import { database, sqlNow } from "../database";
+import { database, sqlNow, sqlTimestamp } from "../database";
 import type { Env } from "../../cloudflare/env";
 import {
   installedPluginColumns,
@@ -36,6 +36,7 @@ export function createPluginRepository(env: Env): PluginRepository {
     findInstalled,
 
     async install(input) {
+      const at = sqlTimestamp(input.now);
       const plugin: InstalledPlugin = {
         workspaceId: input.workspaceId,
         pluginId: input.pluginId,
@@ -43,20 +44,21 @@ export function createPluginRepository(env: Env): PluginRepository {
         enabled: input.enabled,
         capabilitiesJson: JSON.stringify(input.approvedCapabilities),
         settingsJson: input.settings ? JSON.stringify(input.settings) : null,
-        installedAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
+        installedAt: input.now,
+        updatedAt: input.now,
       };
 
       await db()
         .insertInto("installed_plugins")
-        .values(installedPluginToRow(plugin))
+        // The use case's clock time, in the columns' own format (they no longer rely on the column default).
+        .values({ ...installedPluginToRow(plugin), installed_at: at, updated_at: at })
         .onConflict((oc) =>
           oc.columns(["workspace_id", "plugin_id"]).doUpdateSet((eb) => ({
             version: eb.ref("excluded.version"),
             enabled: eb.ref("excluded.enabled"),
             capabilities_json: eb.ref("excluded.capabilities_json"),
             settings_json: eb.ref("excluded.settings_json"),
-            updated_at: sqlNow(),
+            updated_at: at,
           })),
         )
         .execute();

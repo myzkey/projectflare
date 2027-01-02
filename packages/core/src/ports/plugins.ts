@@ -6,6 +6,7 @@ import type {
   PluginRouteInvocation,
   PluginRouteResult,
 } from "../domain/plugin";
+import type { Clock } from "./clock";
 
 export type PluginRepository = {
   listInstalled(workspaceId: string): Promise<InstalledPlugin[]>;
@@ -21,6 +22,8 @@ export type PluginRepository = {
     approvedCapabilities: PluginCapability[];
     settings: Record<string, unknown> | null;
     enabled: boolean;
+    /** The use case's clock time: when it was installed, or replaced. */
+    now: string;
   }): Promise<InstalledPlugin>;
   /** The plugin as changed; null when the workspace does not have it installed. */
   setEnabled(workspaceId: string, pluginId: string, enabled: boolean): Promise<InstalledPlugin | null>;
@@ -42,4 +45,5 @@ export type PluginUseCasePorts = {
   };
   plugins: PluginRepository;
   runtime: PluginRuntime;
+  clock: Clock;
 };

@@ -20,16 +20,14 @@ import { openTaskCondition } from "../open-task";
 import { insertWithinProjectLimit } from "../within-limit";
 import { raiseTaskChangeSeq, taskChangeSeq } from "../task-changes";
 import { maxTasksPerProject, taskDescriptionExcerptLength } from "@projectflare/core/domain/task-input";
-import { systemClock } from "../../clock";
+import { systemClock, uuidIds } from "../../clock";
 import { taskEventToRow } from "./task-event-mapper";
 import { taskFromRow, taskPatchToRow, type TaskRow, taskToRow } from "./task-mapper";
 import { taskStatusColumns, taskStatusFromRow, taskStatusPatchToRow, taskStatusToRow } from "./task-status-mapper";
 
 export function createTaskUseCasePorts(env: Env): TaskUseCasePorts {
   return {
-    ids: {
-      create: () => crypto.randomUUID(),
-    },
+    ids: uuidIds,
     clock: systemClock,
     tasks: createTaskRepository(env),
   };
