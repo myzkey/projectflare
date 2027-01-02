@@ -82,7 +82,7 @@ export function matchesCategory(task: Task, category: string) {
 }
 
 /** The categories the tasks are in, by name, for the category filter. */
-export function taskCategories(tasks: Task[]): Array<{ id: string; name: string; color: string | null }> {
+function taskCategories(tasks: Task[]): Array<{ id: string; name: string; color: string | null }> {
   const categories = new Map<string, { id: string; name: string; color: string | null }>();
   for (const task of tasks) {
     if (task.category_id && !categories.has(task.category_id)) {
@@ -97,7 +97,7 @@ export function taskCategories(tasks: Task[]): Array<{ id: string; name: string;
 }
 
 /** The milestones the tasks are in, by due date, for the milestone filter. */
-export function taskMilestones(tasks: Task[]): Array<{ id: string; name: string }> {
+function taskMilestones(tasks: Task[]): Array<{ id: string; name: string }> {
   const milestones = new Map<string, { id: string; name: string; due: string }>();
   for (const task of tasks) {
     if (task.milestone_id && !milestones.has(task.milestone_id)) {
@@ -114,7 +114,7 @@ export function taskMilestones(tasks: Task[]): Array<{ id: string; name: string 
 }
 
 /** The people tasks are assigned to, by name, for the assignee filter. */
-export function taskAssignees(tasks: Task[]): Array<{ id: string; name: string }> {
+function taskAssignees(tasks: Task[]): Array<{ id: string; name: string }> {
   const people = new Map<string, string>();
   for (const task of tasks) {
     if (task.assignee_user_id && !people.has(task.assignee_user_id)) {
@@ -123,3 +123,57 @@ export function taskAssignees(tasks: Task[]): Array<{ id: string; name: string }
   }
   return [...people].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** One choice of a filter: what it is in the link (`value`) and how it reads. `named`: one the tasks name. */
+export type FilterChoice = { value: string; label: string; named?: true };
+
+/**
+ * A filter's choices: the fixed ones, then those the tasks name. A link may choose one that no task here has any
+ * more: it is kept (under its id) so the control shows the truth.
+ */
+function filterChoices(
+  fixed: FilterChoice[],
+  named: Array<{ id: string; name: string }>,
+  value: string,
+): FilterChoice[] {
+  const choices = [...fixed, ...named.map(({ id, name }) => ({ value: id, label: name, named: true as const }))];
+  return choices.some((choice) => choice.value === value) ? choices : [...choices, { value, label: value }];
+}
+
+/** Whose tasks: anyone's, mine, unassigned, or one person's (of those the tasks are assigned to). */
+export function assigneeChoices(tasks: Task[], value: string, labels: { all: string; me: string; none: string }) {
+  return filterChoices(
+    [
+      { value: "all", label: labels.all },
+      { value: "me", label: labels.me },
+      { value: "none", label: labels.none },
+    ],
+    taskAssignees(tasks),
+    value,
+  );
+}
+
+/** All, those with none, or one of `named`; null (the filter is left out) where the tasks name none and none is chosen. */
+function optionalChoices(
+  named: Array<{ id: string; name: string }>,
+  value: string,
+  labels: { all: string; none: string },
+) {
+  if (!named.length && value === "all") return null;
+  return filterChoices(
+    [
+      { value: "all", label: labels.all },
+      { value: "none", label: labels.none },
+    ],
+    named,
+    value,
+  );
+}
+
+/** Which milestone's tasks; null where no task has a milestone, unless a link chose one. */
+export const milestoneChoices = (tasks: Task[], value: string, labels: { all: string; none: string }) =>
+  optionalChoices(taskMilestones(tasks), value, labels);
+
+/** Which category's tasks; null where no task has a category, unless a link chose one. */
+export const categoryChoices = (tasks: Task[], value: string, labels: { all: string; none: string }) =>
+  optionalChoices(taskCategories(tasks), value, labels);

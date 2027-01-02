@@ -5,10 +5,11 @@ import type { Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { filterTasksNs } from "../i18n";
 import {
+  assigneeChoices,
+  categoryChoices,
+  type FilterChoice,
+  milestoneChoices,
   type TaskGrouping,
-  taskAssignees,
-  taskCategories,
-  taskMilestones,
   type TaskSort,
   taskGroupings,
   taskSorts,
@@ -49,17 +50,24 @@ export function TaskStatusFilter(props: {
   );
 }
 
+/** A filter's choices as the options of a select. */
+const options = (choices: FilterChoice[]) =>
+  choices.map((choice) => (
+    <option key={choice.value} value={choice.value}>
+      {choice.label}
+    </option>
+  ));
+
+type ChoiceFilterProps = { tasks: Task[]; value: string; onChange(value: string): void; variant?: FilterVariant };
+
 /** Whose tasks: anyone's, mine, unassigned, or one person's (of those the tasks are assigned to). */
-export function AssigneeFilter(props: {
-  tasks: Task[];
-  value: string;
-  onChange(value: string): void;
-  variant?: FilterVariant;
-}) {
+export function AssigneeFilter(props: ChoiceFilterProps) {
   const { t } = useAppTranslation(filterTasksNs);
-  const people = taskAssignees(props.tasks);
-  // A link may name someone who no longer has tasks here: keep them selectable so the select shows the truth.
-  const known = ["all", "me", "none", ...people.map((person) => person.id)].includes(props.value);
+  const choices = assigneeChoices(props.tasks, props.value, {
+    all: t("assigneeAll"),
+    me: t("assigneeMe"),
+    none: t("assigneeNone"),
+  });
   return (
     <FilterSelect
       variant={props.variant}
@@ -67,15 +75,7 @@ export function AssigneeFilter(props: {
       value={props.value}
       onChange={(event) => props.onChange(event.currentTarget.value)}
     >
-      <option value="all">{t("assigneeAll")}</option>
-      <option value="me">{t("assigneeMe")}</option>
-      <option value="none">{t("assigneeNone")}</option>
-      {people.map((person) => (
-        <option key={person.id} value={person.id}>
-          {person.name}
-        </option>
-      ))}
-      {!known && <option value={props.value}>{props.value}</option>}
+      {options(choices)}
     </FilterSelect>
   );
 }
@@ -84,16 +84,10 @@ export function AssigneeFilter(props: {
  * Which milestone's tasks: all, those in none, or one milestone's (of those the tasks are in). Left out where no
  * task has a milestone, unless a link chose one.
  */
-export function MilestoneFilter(props: {
-  tasks: Task[];
-  value: string;
-  onChange(value: string): void;
-  variant?: FilterVariant;
-}) {
+export function MilestoneFilter(props: ChoiceFilterProps) {
   const { t } = useAppTranslation(filterTasksNs);
-  const milestones = taskMilestones(props.tasks);
-  if (!milestones.length && props.value === "all") return null;
-  const known = ["all", "none", ...milestones.map((milestone) => milestone.id)].includes(props.value);
+  const choices = milestoneChoices(props.tasks, props.value, { all: t("milestoneAll"), none: t("milestoneNone") });
+  if (!choices) return null;
   return (
     <FilterSelect
       variant={props.variant}
@@ -101,14 +95,7 @@ export function MilestoneFilter(props: {
       value={props.value}
       onChange={(event) => props.onChange(event.currentTarget.value)}
     >
-      <option value="all">{t("milestoneAll")}</option>
-      <option value="none">{t("milestoneNone")}</option>
-      {milestones.map((milestone) => (
-        <option key={milestone.id} value={milestone.id}>
-          {milestone.name}
-        </option>
-      ))}
-      {!known && <option value={props.value}>{props.value}</option>}
+      {options(choices)}
     </FilterSelect>
   );
 }
@@ -117,16 +104,10 @@ export function MilestoneFilter(props: {
  * Which category's tasks: all, those in none, or one category's (of those the tasks are in). Left out where no task
  * has a category, unless a link chose one.
  */
-export function CategoryFilter(props: {
-  tasks: Task[];
-  value: string;
-  onChange(value: string): void;
-  variant?: FilterVariant;
-}) {
+export function CategoryFilter(props: ChoiceFilterProps) {
   const { t } = useAppTranslation(filterTasksNs);
-  const categories = taskCategories(props.tasks);
-  if (!categories.length && props.value === "all") return null;
-  const known = ["all", "none", ...categories.map((category) => category.id)].includes(props.value);
+  const choices = categoryChoices(props.tasks, props.value, { all: t("categoryAll"), none: t("categoryNone") });
+  if (!choices) return null;
   return (
     <FilterSelect
       variant={props.variant}
@@ -134,14 +115,7 @@ export function CategoryFilter(props: {
       value={props.value}
       onChange={(event) => props.onChange(event.currentTarget.value)}
     >
-      <option value="all">{t("categoryAll")}</option>
-      <option value="none">{t("categoryNone")}</option>
-      {categories.map((category) => (
-        <option key={category.id} value={category.id}>
-          {category.name}
-        </option>
-      ))}
-      {!known && <option value={props.value}>{props.value}</option>}
+      {options(choices)}
     </FilterSelect>
   );
 }

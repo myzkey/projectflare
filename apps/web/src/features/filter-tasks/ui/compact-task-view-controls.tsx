@@ -6,10 +6,10 @@ import type { Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { filterTasksNs } from "../i18n";
 import {
+  assigneeChoices,
+  categoryChoices,
+  milestoneChoices,
   type TaskGrouping,
-  taskAssignees,
-  taskCategories,
-  taskMilestones,
   type TaskSort,
   taskGroupings,
   taskSorts,
@@ -60,12 +60,16 @@ export function CompactTaskViewControls(props: CompactTaskViewControlsProps) {
     Number(props.assignee !== "all") +
     Number(props.milestone !== "all") +
     Number(props.category !== "all");
-  const categories = taskCategories(props.tasks);
-  const knownCategory = ["all", "none", ...categories.map((category) => category.id)].includes(props.category);
-  const milestones = taskMilestones(props.tasks);
-  const knownMilestone = ["all", "none", ...milestones.map((milestone) => milestone.id)].includes(props.milestone);
-  const people = taskAssignees(props.tasks);
-  const known = ["all", "me", "none", ...people.map((person) => person.id)].includes(props.assignee);
+  const assignees = assigneeChoices(props.tasks, props.assignee, {
+    all: t("assigneeAll"),
+    me: t("assigneeMe"),
+    none: t("assigneeNone"),
+  });
+  const milestones = milestoneChoices(props.tasks, props.milestone, {
+    all: t("milestoneAll"),
+    none: t("milestoneNone"),
+  });
+  const categories = categoryChoices(props.tasks, props.category, { all: t("categoryAll"), none: t("categoryNone") });
   const sortText = t("current", { label: t("sort"), value: t(`sorts.${props.sort}`) });
   const titles: Record<SheetKind, string> = {
     search: props.searchLabel,
@@ -151,47 +155,30 @@ export function CompactTaskViewControls(props: CompactTaskViewControlsProps) {
                 count: props.counts[filter],
                 title: filter === "dueSoon" ? taskT("dueSoonHint", { days: dueSoonDays }) : undefined,
               }))}
-              onChange={(value) => props.onFilterChange(value as TaskFilter)}
+              onChange={props.onFilterChange}
             />
             <ChoiceList
               label={t("assignee")}
               value={props.assignee}
-              options={[
-                { value: "all", label: t("assigneeAll") },
-                { value: "me", label: t("assigneeMe") },
-                { value: "none", label: t("assigneeNone") },
-                ...people.map((person) => ({
-                  value: person.id,
-                  label: person.name,
-                  leading: <Avatar name={person.name} size="sm" />,
-                })),
-                ...(known ? [] : [{ value: props.assignee, label: props.assignee }]),
-              ]}
+              options={assignees.map((choice) => ({
+                ...choice,
+                leading: choice.named && <Avatar name={choice.label} size="sm" />,
+              }))}
               onChange={props.onAssigneeChange}
             />
-            {(milestones.length > 0 || props.milestone !== "all") && (
+            {milestones && (
               <ChoiceList
                 label={t("milestone")}
                 value={props.milestone}
-                options={[
-                  { value: "all", label: t("milestoneAll") },
-                  { value: "none", label: t("milestoneNone") },
-                  ...milestones.map((milestone) => ({ value: milestone.id, label: milestone.name })),
-                  ...(knownMilestone ? [] : [{ value: props.milestone, label: props.milestone }]),
-                ]}
+                options={milestones}
                 onChange={props.onMilestoneChange}
               />
             )}
-            {(categories.length > 0 || props.category !== "all") && (
+            {categories && (
               <ChoiceList
                 label={t("category")}
                 value={props.category}
-                options={[
-                  { value: "all", label: t("categoryAll") },
-                  { value: "none", label: t("categoryNone") },
-                  ...categories.map((category) => ({ value: category.id, label: category.name })),
-                  ...(knownCategory ? [] : [{ value: props.category, label: props.category }]),
-                ]}
+                options={categories}
                 onChange={props.onCategoryChange}
               />
             )}
@@ -202,7 +189,7 @@ export function CompactTaskViewControls(props: CompactTaskViewControlsProps) {
             label={t("sort")}
             value={props.sort}
             options={taskSorts.map((sort) => ({ value: sort, label: t(`sorts.${sort}`) }))}
-            onChange={(value) => props.onSortChange(value as TaskSort)}
+            onChange={props.onSortChange}
           />
         )}
         {open === "group" && props.grouping && (
@@ -210,7 +197,7 @@ export function CompactTaskViewControls(props: CompactTaskViewControlsProps) {
             label={t("group")}
             value={props.grouping}
             options={taskGroupings.map((grouping) => ({ value: grouping, label: t(`groupings.${grouping}`) }))}
-            onChange={(value) => props.onGroupingChange?.(value as TaskGrouping)}
+            onChange={(value) => props.onGroupingChange?.(value)}
           />
         )}
       </Sheet>
