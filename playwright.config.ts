@@ -12,7 +12,7 @@ const freshPort = process.env.E2E_FRESH_PORT ?? String(Number(port) + 100);
 const freshURL = `http://127.0.0.1:${freshPort}`;
 const ci = Boolean(process.env.CI);
 /** Specs that change what every other test sees (e2e/admin.spec.ts turns the instance read-only for a moment). */
-const instanceWide = /admin\.spec\.ts$/;
+const instanceWide = /(admin|recurrence-run)\.spec\.ts$/;
 /**
  * Specs of an installation nobody has set up yet (e2e/onboarding.spec.ts walks the owner through the wizard, which
  * renames the organization and removes the sample project). They get a server and database of their own, which the
