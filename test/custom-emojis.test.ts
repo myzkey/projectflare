@@ -95,6 +95,31 @@ describe.each(testDialects)("custom emoji on %s", (dialect) => {
     `);
   });
 
+  it("takes up to 500 an organization, and refuses the next with 409", async () => {
+    const values = Array.from(
+      { length: 499 },
+      (_unused, index) =>
+        `('emj_${index}', 'ws_demo', 'e${index}', 'ws_demo/custom-emojis/emj_${index}', 'image/png', 64)`,
+    );
+    await db.exec(
+      `INSERT INTO custom_emojis (id, workspace_id, name, object_key, content_type, byte_size) VALUES ${values.join(", ")}`,
+    );
+    // Another organization's do not count.
+    await db.exec(`
+      INSERT INTO workspaces (id, name) VALUES ('ws_full', 'Full');
+      INSERT INTO custom_emojis (id, workspace_id, name, object_key, content_type, byte_size)
+        VALUES ('emj_far', 'ws_full', 'far', 'ws_full/custom-emojis/emj_far', 'image/png', 64);
+    `);
+    expect((await upload("last")).status).toBe(201);
+    expect(await upload("one_more")).toEqual({
+      status: 409,
+      body: { error: "custom_emoji_limit_reached", limit: 500 },
+    });
+    // Also for a name already taken: the limit is what the caller is told.
+    expect((await upload("last")).body.error).toBe("custom_emoji_limit_reached");
+    expect(await db.get("SELECT COUNT(*) AS n FROM custom_emojis WHERE workspace_id = 'ws_demo'")).toEqual({ n: 500 });
+  });
+
   it("lets any member add one, lists them by name, and serves the image to members", async () => {
     const made = await upload(":Ship-It:", png(), "member@example.com");
     expect(made).toMatchObject({

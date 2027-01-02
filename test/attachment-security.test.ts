@@ -147,6 +147,28 @@ describe.each(testDialects)("attachments on %s", (dialect) => {
     `);
   });
 
+  it("refuses an empty file, and an image past 8 MiB, before anything is stored", async () => {
+    const empty = await upload("x.png", "image/png", new Uint8Array(0));
+    expect(empty.status).toBe(400);
+    expect(await empty.json()).toEqual({ error: "attachment_empty" });
+
+    const pngOf = (size: number) => {
+      const bytes = new Uint8Array(size);
+      bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      return bytes;
+    };
+    const large = await upload("x.png", "image/png", pngOf(8 * 1024 * 1024 + 1));
+    expect(large.status).toBe(413);
+    expect(await large.json()).toEqual({ error: "attachment_too_large" });
+    // The limit is the image's: the same bytes said to be a video are refused for what they are, not their size.
+    const asVideo = await upload("x.mp4", "video/mp4", pngOf(8 * 1024 * 1024 + 1));
+    expect(await asVideo.json()).toEqual({ error: "attachment_type_not_allowed" });
+    // At the limit the size is not what is wrong.
+    const atLimit = await upload("x.png", "image/png", pngOf(8 * 1024 * 1024));
+    expect(((await atLimit.json()) as { error?: string }).error).not.toBe("attachment_too_large");
+    expect(await db.all("SELECT id FROM attachments WHERE byte_size > 8388608 OR byte_size = 0")).toEqual([]);
+  });
+
   it.each([
     ["an SVG", "x.svg", "image/svg+xml", text("<svg><script>1</script></svg>")],
     ["HTML named as an image", "x.png", "image/png", text("<html><script>1</script></html>")],

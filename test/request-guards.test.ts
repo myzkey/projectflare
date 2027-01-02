@@ -105,6 +105,83 @@ describe.each(testDialects)("requests on %s", (dialect) => {
     ]);
   });
 
+  it("limits a token's caller by address before the token is looked up", async () => {
+    const created = await send(
+      "POST",
+      "/api/workspaces/ws_demo/api-tokens",
+      { "content-type": "application/json" },
+      JSON.stringify({ name: "cli" }),
+    );
+    const { token } = (await created.json()) as { token: string };
+    const keys: string[] = [];
+    const limited = { limit: async ({ key }: { key: string }) => (keys.push(key), { success: false }) };
+    env = { ...env, RATE_LIMITER: limited } as unknown as Env;
+    const tokenReads = () => db.statements.filter((sql) => /api_tokens/.test(sql)).length;
+    db.statements.length = 0;
+
+    const address = { "cf-connecting-ip": "203.0.113.7" };
+    // A real token, a wrong one and none are answered alike, and none is looked up.
+    const sent: Record<string, string>[] = [
+      { authorization: `Bearer ${token}` },
+      { authorization: "Bearer pft_wrong" },
+      {},
+    ];
+    for (const headers of sent) {
+      const response = await worker.fetch(
+        new Request("https://pf.test/api/cli/me", { headers: { ...address, ...headers } }),
+        env,
+      );
+      expect(response.status).toBe(429);
+      expect(await error(response)).toBe("rate_limited");
+      expect(response.headers.get("retry-after")).toBe("60");
+    }
+    expect(keys).toEqual(Array(3).fill("pf.test:cli:203.0.113.7"));
+    expect(tokenReads()).toBe(0);
+
+    // Within the limit the same request is answered, and only then is the token read.
+    env = { ...env, RATE_LIMITER: { limit: async () => ({ success: true }) } } as unknown as Env;
+    const allowed = await worker.fetch(
+      new Request("https://pf.test/api/cli/me", { headers: { ...address, authorization: `Bearer ${token}` } }),
+      env,
+    );
+    expect(allowed.status).toBe(200);
+    expect(tokenReads()).toBeGreaterThan(0);
+  });
+
+  it("limits guesses at the backup secret by address, and never its holder", async () => {
+    const keys: string[] = [];
+    let success = false;
+    const limiter = { limit: async ({ key }: { key: string }) => (keys.push(key), { success }) };
+    env = { ...env, PROVISIONING_SECRET: "backup-secret", RATE_LIMITER: limiter } as unknown as Env;
+    const backup = (authorization?: string) =>
+      worker.fetch(
+        new Request("https://pf.test/api/system/backup/manifest", {
+          headers: { "cf-connecting-ip": "203.0.113.7", ...(authorization ? { authorization } : {}) },
+        }),
+        env,
+      );
+    db.statements.length = 0;
+
+    // Past the limit a wrong secret, or none, is 429 before anything is read.
+    for (const authorization of ["Bearer wrong", undefined]) {
+      const response = await backup(authorization);
+      expect(response.status).toBe(429);
+      expect(await error(response)).toBe("rate_limited");
+    }
+    expect(db.statements).toEqual([]);
+    // Within it, the guess is told it is wrong, and counted.
+    success = true;
+    const wrong = await backup("Bearer wrong");
+    expect(wrong.status).toBe(401);
+    expect(await error(wrong)).toBe("unauthorized");
+    expect(keys).toEqual(Array(3).fill("pf.test:system:203.0.113.7"));
+
+    // The holder of the secret is not counted, so a long backup is never cut off by the limit.
+    success = false;
+    expect((await backup("Bearer backup-secret")).status).not.toBe(429);
+    expect(keys).toHaveLength(3);
+  });
+
   it("marks every answer as not to be sniffed", async () => {
     for (const path of ["/api/me", "/api/none", "/mcp"]) {
       const response = await send(path === "/mcp" ? "POST" : "GET", path);

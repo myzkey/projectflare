@@ -293,6 +293,32 @@ describe.each(testDialects)("AI activity on %s", (dialect) => {
     expect(await report({ state: "ended", sequence: 4 }, null, {}, ports(racing))).toMatchObject({ applied: true });
   });
 
+  it("gives up with 409 ai_session_busy when other reports keep writing the session first", async () => {
+    await report({ sequence: 1 });
+    let tries = 0;
+    let sequence = 100;
+    // Every time this report is about to write, another one (always newer than the last) gets in first.
+    const crowded: AiActivityRepository = {
+      ...repository,
+      saveReport: async (key, write, activity) => {
+        tries += 1;
+        await report({ sequence: ++sequence });
+        return repository.saveReport(key, write, activity);
+      },
+    };
+    const late = report({ state: "ended", sequence: 1000 }, activityReport(), {}, ports(crowded));
+    await expect(late).rejects.toMatchObject({ code: "ai_session_busy", status: 409 });
+    // Decided five times, never applied: the session is as the others left it.
+    expect(tries).toBe(5);
+    expect(await sessions()).toEqual([expect.objectContaining({ reported_state: "active", last_state_sequence: 105 })]);
+    // The activity sent with it was stored once, on the first try: the client's retry finds it there.
+    expect(await activityCount()).toBe(1);
+    expect(await report({ state: "ended", sequence: 1000 }, activityReport())).toMatchObject({
+      applied: true,
+      activity: "duplicate",
+    });
+  });
+
   it("pages a project's sessions by start, and a session's activities by end", async () => {
     for (const [index, name] of ["s1", "s2", "s3"].entries()) {
       clock = later(index);

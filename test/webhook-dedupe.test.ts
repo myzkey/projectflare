@@ -235,4 +235,36 @@ describe.each(testDialects)("webhook de-duplication and order on %s", (dialect) 
     )) as any;
     expect(event).toEqual({ endpoint_id: endpoint.body.id, status: "processed", task_id: first.body.task.id });
   });
+  it("answers 409 to a generic webhook sent again while the first is still making its task", async () => {
+    const endpoint = await api("POST", "/api/projects/prj_gh/webhook-endpoints", { name: "Alerts" });
+    const send = (title: string) =>
+      api(
+        "POST",
+        `/api/webhooks/generic/${endpoint.body.id}`,
+        { title },
+        { authorization: `Bearer ${endpoint.body.token}`, "idempotency-key": "order-9" },
+      );
+    const first = await send("Order 9");
+    expect(first.status).toBe(202);
+    // As while the first request is still running: its event is kept, no task has been written yet.
+    await db.exec(`
+      DELETE FROM tasks WHERE id = '${first.body.task.id}';
+      UPDATE webhook_events SET status = 'queued', task_id = NULL, processed_at = NULL WHERE external_id = 'order-9';
+    `);
+    const madeTasks = () => db.get("SELECT COUNT(*) AS n FROM tasks WHERE project_id = 'prj_gh'");
+    expect(await send("Order 9")).toEqual({ status: 409, body: { error: "webhook_event_in_progress" } });
+    expect(await send("Order 9")).toEqual({ status: 409, body: { error: "webhook_event_in_progress" } });
+    expect(await madeTasks()).toEqual({ n: 0 });
+    expect(await db.get("SELECT status FROM webhook_events WHERE external_id = 'order-9'")).toEqual({
+      status: "queued",
+    });
+
+    // Once the first attempt has failed, the sender's repeat makes the task.
+    await db.exec("UPDATE webhook_events SET status = 'failed' WHERE external_id = 'order-9'");
+    expect(await send("Order 9")).toMatchObject({
+      status: 202,
+      body: { duplicate: false, task: { title: "Order 9" } },
+    });
+    expect(await madeTasks()).toEqual({ n: 1 });
+  });
 });
