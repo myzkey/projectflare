@@ -145,7 +145,7 @@ Example:
 }
 ```
 
-ProjectFlare reads `title`, `description`, `priority` (`low`, `medium`, `high`, `urgent`), `dueDate` (or `due_on`), `source`, and `externalUrl` (or `external_url`). The whole payload is kept with the webhook event.
+ProjectFlare reads `title`, `description`, `priority` (`low`, `medium`, `high`, `urgent`), `dueDate`, `source`, and `externalUrl`. The whole payload is kept with the webhook event.
 
 ## Non-Goals
 
