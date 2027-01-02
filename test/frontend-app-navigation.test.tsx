@@ -3,7 +3,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
-import { preloadApp, resetApp, stubAppApi, overrides, responses, setOverrides, switchProject } from "./support/app";
+import { preloadApp, resetApp, stubAppApi, responses, setOverrides, switchProject } from "./support/app";
 
 beforeAll(preloadApp, 60_000);
 
@@ -13,10 +13,9 @@ describe("React app: the sidebar, the header and moving between projects", () =>
 
   it("lets each person reorder the projects in the sidebar", async () => {
     const first = (responses["/api/workspaces/ws_demo/projects"] as Record<string, unknown>[])[0];
-    overrides["/api/workspaces/ws_demo/projects"] = [
-      first,
-      { ...first, id: "prj_2", name: "Second Project", slug: "second" },
-    ];
+    setOverrides({
+      "/api/workspaces/ws_demo/projects": [first, { ...first, id: "prj_2", name: "Second Project", slug: "second" }],
+    });
     render(<App />);
 
     const list = await screen.findByRole("navigation", { name: "Projects" });

@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
-import { fixAppDate, preloadApp, resetApp, stubAppApi, overrides, responses, setOverrides } from "./support/app";
+import { fixAppDate, preloadApp, resetApp, stubAppApi, responses, setOverrides } from "./support/app";
 import { settle } from "./support/wait";
 
 beforeAll(preloadApp, 60_000);
@@ -43,18 +43,20 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
 
   it("opens a milestone's tasks from the overview, and filters the list by milestone", async () => {
     const tasks = responses["/api/projects/prj_1/tasks"] as Array<Record<string, unknown>>;
-    overrides["/api/projects/prj_1/tasks"] = [
-      ...tasks,
-      {
-        ...tasks[0],
-        id: "tsk_3",
-        task_key: "MVP-3",
-        title: "Unplanned work",
-        milestone_id: null,
-        milestone_name: null,
-        milestone_due_on: null,
-      },
-    ];
+    setOverrides({
+      "/api/projects/prj_1/tasks": [
+        ...tasks,
+        {
+          ...tasks[0],
+          id: "tsk_3",
+          task_key: "MVP-3",
+          title: "Unplanned work",
+          milestone_id: null,
+          milestone_name: null,
+          milestone_due_on: null,
+        },
+      ],
+    });
     window.history.replaceState(null, "", "/projects/mvp");
     render(<App />);
 
@@ -77,40 +79,37 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
   });
 
   it("pages through long task lists", async () => {
-    const original = responses["/api/projects/prj_1/tasks"];
-    const base = (original as Array<Record<string, unknown>>)[1];
-    responses["/api/projects/prj_1/tasks"] = Array.from({ length: 120 }, (_, index) => ({
-      ...base,
-      id: `tsk_page_${index}`,
-      title: `Paged task ${index + 1}`,
-      parent_task_id: null,
-    }));
-    try {
-      render(<App />);
-      expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
-      fireEvent.click(
-        within(screen.getByRole("navigation", { name: "Project navigation" })).getByRole("button", { name: /Tasks/ }),
-      );
+    const base = (responses["/api/projects/prj_1/tasks"] as Array<Record<string, unknown>>)[1];
+    setOverrides({
+      "/api/projects/prj_1/tasks": Array.from({ length: 120 }, (_, index) => ({
+        ...base,
+        id: `tsk_page_${index}`,
+        title: `Paged task ${index + 1}`,
+        parent_task_id: null,
+      })),
+    });
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "Project navigation" })).getByRole("button", { name: /Tasks/ }),
+    );
 
-      expect(await screen.findByText("1–50 of 120")).toBeTruthy();
-      expect(screen.getByText("Paged task 50")).toBeTruthy();
-      expect(screen.queryByText("Paged task 51")).toBeNull();
+    expect(await screen.findByText("1–50 of 120")).toBeTruthy();
+    expect(screen.getByText("Paged task 50")).toBeTruthy();
+    expect(screen.queryByText("Paged task 51")).toBeNull();
 
-      const pages = screen.getByRole("navigation", { name: "Task pages" });
-      // Another page starts at its top (so does opening the list: only the page change counts here).
-      vi.mocked(window.scrollTo).mockClear();
-      fireEvent.click(within(pages).getByRole("button", { name: "3" }));
-      expect(screen.getByText("101–120 of 120")).toBeTruthy();
-      expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[{ top: 0 }]]);
-      expect(screen.getByText("Paged task 120")).toBeTruthy();
-      expect(within(pages).getByRole("button", { name: "Next page" })).toHaveProperty("disabled", true);
+    const pages = screen.getByRole("navigation", { name: "Task pages" });
+    // Another page starts at its top (so does opening the list: only the page change counts here).
+    vi.mocked(window.scrollTo).mockClear();
+    fireEvent.click(within(pages).getByRole("button", { name: "3" }));
+    expect(screen.getByText("101–120 of 120")).toBeTruthy();
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[{ top: 0 }]]);
+    expect(screen.getByText("Paged task 120")).toBeTruthy();
+    expect(within(pages).getByRole("button", { name: "Next page" })).toHaveProperty("disabled", true);
 
-      fireEvent.change(screen.getByRole("searchbox", { name: "Search tasks" }), { target: { value: "11" } });
-      expect(screen.getByText("1–11 of 11")).toBeTruthy();
-      expect(screen.queryByRole("navigation", { name: "Task pages" })).toBeNull();
-    } finally {
-      responses["/api/projects/prj_1/tasks"] = original;
-    }
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search tasks" }), { target: { value: "11" } });
+    expect(screen.getByText("1–11 of 11")).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Task pages" })).toBeNull();
   });
 
   it("shows scheduled tasks on the Gantt chart", async () => {
@@ -421,18 +420,18 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
       position: 1,
     });
     const posted: unknown[] = [];
+    const newer = view("view_next", "From a newer version", "list", {}, null);
     setOverrides({
       "/api/projects/prj_1/views": [
         view("view_mine", "My product tasks", "list", { filter: "open", category: "cat_product" }, "usr_1"),
         view("view_team", "Team review", "board", { filter: "review" }, null),
-        view("view_next", "From a newer version", "list", {}, null),
+        { ...newer, state: { ...newer.state, version: 2 } },
       ],
       "POST /api/projects/prj_1/views": (init?: RequestInit) => {
         posted.push(JSON.parse(String(init?.body ?? "{}")));
         return view("view_new", "Saved", "list", {}, "usr_1");
       },
     });
-    (overrides["/api/projects/prj_1/views"] as Array<{ state: { version: number } }>)[2]!.state.version = 2;
     window.history.replaceState(null, "", "/projects/mvp/tasks?filter=open&category=cat_product&page=2");
     render(<App />);
 
@@ -472,19 +471,21 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
   it("shows tasks on their due day in the calendar, by month and by week", async () => {
     const tasks = responses["/api/projects/prj_1/tasks"] as Array<Record<string, unknown>>;
     const base = tasks[0]!;
-    overrides["/api/projects/prj_1/tasks"] = [
-      ...tasks,
-      // No due date: stands on its start date.
-      { ...base, id: "tsk_start", key: "MVP-90", title: "Starts only", starts_on: "2026-06-03", due_on: null },
-      ...Array.from({ length: 4 }, (_, index) => ({
-        ...base,
-        id: `tsk_busy_${index}`,
-        key: `MVP-${91 + index}`,
-        title: `Busy ${index + 1}`,
-        starts_on: null,
-        due_on: "2026-06-18",
-      })),
-    ];
+    setOverrides({
+      "/api/projects/prj_1/tasks": [
+        ...tasks,
+        // No due date: stands on its start date.
+        { ...base, id: "tsk_start", key: "MVP-90", title: "Starts only", starts_on: "2026-06-03", due_on: null },
+        ...Array.from({ length: 4 }, (_, index) => ({
+          ...base,
+          id: `tsk_busy_${index}`,
+          key: `MVP-${91 + index}`,
+          title: `Busy ${index + 1}`,
+          starts_on: null,
+          due_on: "2026-06-18",
+        })),
+      ],
+    });
     window.history.replaceState(null, "", "/projects/mvp/calendar?month=2026-06");
     render(<App />);
 

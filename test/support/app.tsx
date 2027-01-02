@@ -22,8 +22,17 @@ import { relativesFrom } from "./task-relatives";
  */
 export const preloadApp = () => Promise.all([preloadPages(), preloadMarkdownEditor(), preloadMarkdownView()]);
 
-/** The mocked API's answers, by path. */
-export const responses: Record<string, unknown> = {
+/** Makes a fixture and everything in it read-only: a test that changed it would change it for the tests after it. */
+function frozen<T>(value: T): T {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const inner of Object.values(value)) frozen(inner);
+  }
+  return value;
+}
+
+/** The mocked API's answers, by path. Read-only: a test answers differently with setOverrides. */
+export const responses: Readonly<Record<string, unknown>> = frozen({
   "/api/me": { id: "usr_1", name: "Local User", email: "local@example.com", group: null },
   "/api/workspaces": [{ id: "ws_demo", name: "Demo Workspace", my_role: "owner" }],
   // An organization already set up, with nothing left to do: no walk-through, list or welcome.
@@ -196,7 +205,7 @@ export const responses: Record<string, unknown> = {
   "/api/tasks/tsk_1/comments": [],
   "/api/tasks/tsk_1/timeline": [],
   "/api/wiki/wiki_1/revisions": [],
-};
+});
 
 /**
  * The moment the page tests run at: a day within the mocked project's period (2026-06-01 to 2026-07-15), after the
@@ -213,8 +222,11 @@ export function fixAppDate() {
   vi.useFakeTimers({ toFake: ["Date"], now: appNow });
 }
 
-/** Per-test replacements for the mocked API responses, by path or by "METHOD path" (a function gets the request). */
-export const overrides: Record<string, unknown> = {};
+/**
+ * Per-test replacements for the mocked API responses, by path or by "METHOD path" (a function gets the request).
+ * Set with setOverrides only, so that resetApp forgets them all.
+ */
+const overrides: Record<string, unknown> = {};
 
 /** Replaces the overrides (a copy: changing them later leaves `next` as it was). */
 export function setOverrides(next: Record<string, unknown>) {
@@ -235,7 +247,7 @@ function ownTask(url: string) {
   return own ? (list.find((task) => task.id === own[1]) ?? null) : null;
 }
 
-export const people = {
+export const people = frozen({
   "/api/workspaces/ws_demo/members": [
     { user_id: "usr_1", email: "local@example.com", name: "Local User", role: "owner", created_at: "2026-06-01" },
     { user_id: "usr_2", email: "dev@example.com", name: "Dev", role: "member", created_at: "2026-06-02" },
@@ -271,7 +283,7 @@ export const people = {
       created_at: "2026-06-02",
     },
   ],
-};
+});
 
 /** Opens a project from the list in the sidebar (in any language). */
 export function switchProject(name: string) {

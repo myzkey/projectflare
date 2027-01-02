@@ -3,7 +3,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
-import { preloadApp, resetApp, stubAppApi, overrides, people, setOverrides } from "./support/app";
+import { preloadApp, resetApp, stubAppApi, people, setOverrides } from "./support/app";
 
 beforeAll(preloadApp, 60_000);
 
@@ -145,9 +145,8 @@ describe("React app: the project overview and its report", () => {
   it("reports a period's progress and copies it as Markdown", async () => {
     // Dates of another year are written with it: the report is read in the year its dates are in (the harness's day).
     const asked: string[] = [];
-    overrides["/api/projects/prj_1/report"] = (init?: RequestInit) => {
-      void init;
-      return {
+    setOverrides({
+      "/api/projects/prj_1/report": () => ({
         from: "",
         to: "",
         created: [
@@ -184,8 +183,8 @@ describe("React app: the project overview and its report", () => {
           },
         ],
         flow: { completed_count: 1, median_lead_time_hours: 24, median_cycle_time_hours: 48, rework_count: 0 },
-      };
-    };
+      }),
+    });
     const fetchMock = vi.mocked(fetch);
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
