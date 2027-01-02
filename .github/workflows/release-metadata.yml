@@ -31,6 +31,8 @@ jobs:
     permissions:
       # To attach the file to the release.
       contents: write
+      # To read the upgrade CI's result of the release's commit.
+      actions: read
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
@@ -64,9 +66,28 @@ jobs:
           fi
           echo "PUBLISHED_AT=$(jq -r '.publishedAt' <<<"$release")" >> "$GITHUB_ENV"
 
-      # The result of the upgrade CI for this commit (issue #406) is put at $UPGRADE_RESULT by the step that fetches
-      # it. Without that file the direct upgrade is published as "unverified"; with one that does not fit the commit,
-      # or that does not prove the support floor, this step fails and nothing is attached.
+      # The result of the upgrade CI for this commit: upgrade-compatibility.json, which the "Direct upgrades" workflow
+      # (upgrade.yml, scripts/upgrade/results.ts) left as an artifact of its run for the push of this commit to main.
+      # A run that failed left one too, with what failed in it. Without a run, or once the artifact is gone (90
+      # days), there is no file and the direct upgrade is published as "unverified".
+      - name: Fetch the upgrade result
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow upgrade.yml --commit "$commit" --event push \
+            --status completed --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$run" ]; then
+            echo "::warning::No finished Direct upgrades run for $commit: the direct upgrade is published as unverified."
+          elif gh run download "$run" --repo "$GITHUB_REPOSITORY" --name upgrade-compatibility --dir "$RUNNER_TEMP/upgrade"; then
+            cp "$RUNNER_TEMP/upgrade/upgrade-compatibility.json" "$RUNNER_TEMP/upgrade-result.json"
+            cat "$RUNNER_TEMP/upgrade-result.json"
+          else
+            echo "::warning::Run $run has no upgrade-compatibility artifact: the direct upgrade is published as unverified."
+          fi
+
+      # With a result that does not fit the commit, or that does not prove the support floor, this step fails and
+      # nothing is attached.
       - name: Generate
         env:
           UPGRADE_RESULT: ${{ runner.temp }}/upgrade-result.json

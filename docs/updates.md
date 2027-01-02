@@ -45,7 +45,8 @@ contract (schema, examples, what each field means and how it may change) is in
   `scripts/release/policy.json` (the support floor and the security fixes, stated by hand), reads it back as an
   installation does, and attaches it. A tag that does not point to the checked-out commit, a version that differs
   from `package.json`, or a file the reader would refuse fails the run, and nothing is attached.
-- **Direct upgrade.** The generator takes the result of the upgrade CI for the commit being released. Only versions
+- **Direct upgrade.** The generator takes the result of the upgrade CI ([Direct Updates](#direct-updates)) for the
+  commit being released: the workflow downloads `upgrade-compatibility.json` from that commit's run on `main`. Only versions
   that passed there on D1 and on PostgreSQL are published as `verified`. Without a result the release says
   `unverified`; with a result for another commit, or a support floor the result does not prove, the run fails. The
   published range never says more than what was tested.
@@ -190,6 +191,68 @@ These rules let an update stop at any point without breaking what runs, and let 
   then ends in the dead-letter queue and in `queue_failures` with its body. A new message type is added one release
   before it is sent, and an old type is still handled one release after it is no longer sent.
 - **The deploy check** accepts a schema newer than the release's and requires the release's own build to answer.
+
+## Direct Updates
+
+An installation of a supported official release updates **straight to the latest release**: no release in between
+is deployed first, and nothing picks or walks through intermediate versions. This rests on the rules above
+(migrations only add, applied migrations are never edited) and is tested, not assumed.
+
+**What is tested.** The workflow `upgrade.yml` ("Direct upgrades") runs on every pull request and every push to
+`main`. For each release of its matrix, on D1 and on PostgreSQL, `scripts/upgrade/check.ts`:
+
+1. takes the release's own migrations, migrator and demo data from its tag;
+2. makes the database that release made: its migrations (applied by `wrangler d1 migrations apply`, or by the
+   release's own `migrate-postgres.ts`), then its demo data: organization, members, projects, tasks, comments,
+   history, wiki pages and revisions, settings;
+3. applies the candidate's migrations the way a deploy does (`wrangler d1 migrations apply`,
+   `scripts/db/migrate-postgres.ts`), then once more: the second run must find nothing to apply;
+4. checks that every table of before is still there with every row it had;
+5. starts the candidate's Worker on that database and checks `GET /api/health/ready` (schema `ok`), that the API
+   returns every organization, member, project, task and wiki page of before (each task and page also one by one,
+   with comments, history and revisions), and that an old task can be changed and commented, and a new task and a
+   new wiki page created.
+
+A failed step fails the pull request. No real data and no credentials are involved. A new installation is the
+End-to-end workflow's subject, not this one's. Run one check locally with
+`pnpm test:upgrade --from=v0.0.5 --database=d1` (`--database=postgres` needs `E2E_POSTGRES_URL`, as the end-to-end
+tests do).
+
+**The matrix** (`scripts/upgrade/matrix.ts`) is the newest official release before the commit, the oldest release
+checked (`scripts/upgrade/matrix.json`), the support floor when `scripts/release/policy.json` states one, and any
+release named in `matrix.json` `also` (for a release where compatibility turns). The oldest release checked is **v0.0.1**: when the check was added, all of
+v0.0.1 to v0.0.5 updated directly on both databases. Releases between the oldest and the newest are not run on every
+commit; a release that is not run is not promised.
+
+**What is not tested.** The check starts from the release's demo data, not from data an installation gathered in
+use. Code that read rows, stored values or queue messages written in forms older than v0.0.5's was removed after
+v0.0.5; an installation that still holds such rows is outside what the check proves. The release's own Worker is not
+run: that the old Worker keeps serving on the new schema during a deploy, or after a rollback, follows from the
+additive migrations and is not exercised here. Neither are a migration that fails half-way or queue messages of
+another version.
+
+**The result.** Each run leaves `upgrade-compatibility.json` as an artifact (`upgrade-compatibility`):
+
+```json
+{
+  "schemaVersion": 1,
+  "target": { "commit": "<the commit checked>", "version": "0.0.6" },
+  "results": [
+    { "from": "v0.0.1", "database": "d1", "status": "passed" },
+    { "from": "v0.0.1", "database": "postgresql", "status": "passed" }
+  ]
+}
+```
+
+The release metadata is made from it ([Release Metadata](#release-metadata)): a release states as verified exactly
+the versions that passed on both databases for its commit. When a check fails, fix the candidate, or raise `oldest`
+in `matrix.json` and say so in the release notes; never widen what a release states beyond what passed. **Do not
+remove a migration or compatibility code because few installations seem to run an old version**: what decides is
+this check and the stated floor.
+
+**Before updating**, and always from a release that is not in `directUpgrade.verifiedFrom`: make sure of a backup
+first ([Backups](#backups-rollback-and-fixing-forward)), update, and if it fails, fix forward or restore as
+described there.
 
 ## Updates From A Control Plane
 

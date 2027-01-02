@@ -10,7 +10,8 @@
  *
  * E2E_PORT (default 8788) picks the port, and with it the state directory, so several worktrees, agents or a
  * running `pnpm dev` (8787) do not collide. E2E_SKIP_BUILD=1 reuses dist/ from an earlier build. E2E_SEED=0 leaves
- * the demo data out: the database as a new installation has it, from the migrations alone.
+ * the demo data out: the database as a new installation has it, from the migrations alone. E2E_PREPARED=1 skips
+ * step 2: the state directory (or the PostgreSQL database) is the caller's, migrated and filled already.
  *
  * E2E_DATABASE=postgres runs the same on PostgreSQL instead of D1 (scripts/e2e/postgres.ts): step 2 drops and creates
  * the database pf_e2e_<port> on the server at E2E_POSTGRES_URL, applies migrations-postgres/ and loads the demo data
@@ -19,7 +20,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { migratePostgres } from "../db/migrate-postgres.ts";
-import { e2ePostgres, recreateE2ePostgres } from "./postgres.ts";
+import { e2ePostgres, e2ePostgresUrl, recreateE2ePostgres } from "./postgres.ts";
 
 const port = process.env.E2E_PORT ?? "8788";
 const state = `.wrangler/e2e-${port}`;
@@ -36,8 +37,12 @@ function run(command: string, args: string[]) {
 }
 
 if (process.env.E2E_SKIP_BUILD !== "1") run("pnpm", ["build"]);
-rmSync(state, { recursive: true, force: true });
-if (e2ePostgres) {
+// E2E_PREPARED=1: the caller made the state or the database itself (scripts/upgrade/check.ts); it is used as it is.
+const prepared = process.env.E2E_PREPARED === "1";
+if (!prepared) rmSync(state, { recursive: true, force: true });
+if (prepared) {
+  if (e2ePostgres) env.CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE = e2ePostgresUrl(port);
+} else if (e2ePostgres) {
   const url = await recreateE2ePostgres(port);
   await migratePostgres(url, () => {});
   // What the seed script loads, and what wrangler gives the Worker as env.HYPERDRIVE.connectionString.

@@ -30,7 +30,9 @@ updater does, and reads only these from it:
    `securityFixes` lists every known fix (`id`, `severity`, `fixedIn`, optional `introducedIn`, `url` on
    `github.com/myzkey/projectflare`), not only this release's; `supportMinimumVersion` is the oldest supported
    version, or `null` while none is stated. A floor is only ever set to a version the upgrade CI proves.
-5. Merge to `main`, then create the GitHub Release `vX.Y.Z` on that commit (not a draft kept for later edits of its
+5. Merge to `main` and wait for the **Direct upgrades** workflow of that commit to be green
+   ([updates.md](./updates.md#direct-updates)): its result is what the release states as verified. A release is not
+   made from a commit whose run failed. Then create the GitHub Release `vX.Y.Z` on that commit (not a draft kept for later edits of its
    assets, not a pre-release). The notes list user-visible changes, new
    migrations (D1 and PostgreSQL), changed contracts or environment variables, and any license change.
    - When `.github/workflows` changed since the last release (`git diff --stat <last tag> -- .github/workflows`), the
