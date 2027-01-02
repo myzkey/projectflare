@@ -5,6 +5,7 @@ import { join, relative } from "node:path";
 import { promisify } from "node:util";
 import { build } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { sourceFiles } from "./support/source-files";
 
 // The CLI package as it ships (docs/cli.md#build): one file that runs with `node` alone, outside the repository, and
 // that holds nothing of the server or the app; and the other way round, nothing of the app imports the CLI.
@@ -12,17 +13,7 @@ const repo = join(import.meta.dirname, "..");
 const cli = join(repo, "packages/cli");
 const { version } = JSON.parse(readFileSync(join(cli, "package.json"), "utf8")) as { version: string };
 const run = promisify(execFile);
-
-function files(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    if (entry.name === "node_modules" || entry.name === "dist") return [];
-    return entry.isDirectory()
-      ? files(join(dir, entry.name))
-      : /\.(ts|tsx|js|mjs)$/.test(entry.name)
-        ? [join(dir, entry.name)]
-        : [];
-  });
-}
+const scripts = /\.(ts|tsx|js|mjs)$/;
 
 function importsOf(text: string): string[] {
   return [...text.matchAll(/(?:^|\n)\s*(?:import|export)[^;]*?from\s+"([^"]+)"|import\(\s*"([^"]+)"/g)].map(
@@ -85,14 +76,14 @@ describe("cli: built bin", () => {
 
 describe("cli: boundaries", () => {
   it("imports only its own modules and Node.js built-ins", () => {
-    const outside = files(join(cli, "src")).flatMap((file) =>
+    const outside = sourceFiles(join(cli, "src"), scripts).flatMap((file) =>
       importsOf(readFileSync(file, "utf8"))
         .filter((target) => !target.startsWith("./") && !target.startsWith("../") && !target.startsWith("node:"))
         .map((target) => `${relative(repo, file)}: ${target}`),
     );
     expect(outside).toEqual([]);
     // And no relative import climbs out of the package.
-    for (const file of files(join(cli, "src"))) {
+    for (const file of sourceFiles(join(cli, "src"), scripts)) {
       for (const target of importsOf(readFileSync(file, "utf8")).filter((t) => t.startsWith("."))) {
         expect(relative(cli, join(file, "..", target)).startsWith("..")).toBe(false);
       }
@@ -100,7 +91,7 @@ describe("cli: boundaries", () => {
   });
 
   it("is not imported by the app, the Worker or another package", () => {
-    const sources = ["apps", "packages"].flatMap((dir) => files(join(repo, dir)));
+    const sources = ["apps", "packages"].flatMap((dir) => sourceFiles(join(repo, dir), scripts));
     expect(sources.length).toBeGreaterThan(100);
     const importers = sources
       .filter((file) => !file.startsWith(`${cli}/`))

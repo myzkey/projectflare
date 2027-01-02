@@ -1,6 +1,5 @@
 /// <reference types="vite/client" />
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   apiErrorKey,
@@ -13,6 +12,7 @@ import {
 } from "@/shared/i18n";
 import { commonJa } from "@/shared/i18n/common/ja";
 import { pseudoOf } from "@/shared/i18n/pseudo";
+import { sourceFiles } from "./support/source-files";
 
 // Load every slice's translations.
 import.meta.glob("../apps/web/src/**/i18n/index.ts", { eager: true });
@@ -166,19 +166,10 @@ describe("API error messages", () => {
 
   // The API client's own codes (packages/admin): a request that reached no server, or an answer without a code.
   it("names only codes the server or the API client answers with", () => {
-    const source = (dir: string): string[] =>
-      readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-        entry.isDirectory()
-          ? source(join(dir, entry.name))
-          : entry.name.endsWith(".ts")
-            ? [readFileSync(join(dir, entry.name), "utf8")]
-            : [],
-      );
-    const server = [
-      ...source("packages/core/src"),
-      ...source("packages/cloudflare/src"),
-      ...source("packages/admin/src"),
-    ].join("\n");
+    const server = ["packages/core/src", "packages/cloudflare/src", "packages/admin/src"]
+      .flatMap((dir) => sourceFiles(dir, /\.ts$/))
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
     const missing = codes.filter((code) => !server.includes(`"${code}"`));
     expect(missing).toEqual([]);
   });

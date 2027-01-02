@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { sourceFiles } from "./support/source-files";
 
 // The app talks to the UI layer only through @projectflare/ui's semantic props.
 // Styling (Tailwind classes, inline styles, class helpers) stays inside packages/ui.
@@ -13,14 +14,6 @@ const forbidden: Array<{ pattern: RegExp; reason: string }> = [
   { pattern: /from\s+["']@projectflare\/ui\/(?!styles\.css)/, reason: "import @projectflare/ui from its entry point" },
   { pattern: /\.css["']/, reason: "stylesheets come from @projectflare/ui/styles.css only" },
 ];
-
-function sourceFiles(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sourceFiles(path);
-    return /\.(ts|tsx)$/.test(name) ? [path] : [];
-  });
-}
 
 describe("UI boundary", () => {
   it("keeps styling out of apps/web", () => {

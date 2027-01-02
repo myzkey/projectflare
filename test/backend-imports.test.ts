@@ -1,17 +1,12 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { sourceFiles } from "./support/source-files";
 
 // The backend's module graph at run time: relative imports and `@projectflare/core/...`, as the sources write them.
 // Type-only imports are left out: they are erased and cannot make a cycle when the Worker loads.
 const repo = join(import.meta.dirname, "..");
 const roots = ["packages/core/src", "packages/cloudflare/src"].map((dir) => join(repo, dir));
-
-function files(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory() ? files(join(dir, entry.name)) : entry.name.endsWith(".ts") ? [join(dir, entry.name)] : [],
-  );
-}
 
 function resolveImport(from: string, target: string): string | null {
   const base = target.startsWith("@projectflare/core/")
@@ -26,7 +21,7 @@ function resolveImport(from: string, target: string): string | null {
   return null;
 }
 
-const sources = roots.flatMap(files);
+const sources = roots.flatMap((root) => sourceFiles(root, /\.ts$/));
 const imports = new Map(
   sources.map((file) => {
     const text = readFileSync(file, "utf8");
@@ -290,7 +285,9 @@ const snakeCaseFieldsAllowed: Record<string, string[]> = {
 
 describe("core's types", () => {
   it("name no field after a column, but those listed with their reason", () => {
-    const coreTypes = ["packages/core/src/domain", "packages/core/src/ports"].flatMap((dir) => files(join(repo, dir)));
+    const coreTypes = ["packages/core/src/domain", "packages/core/src/ports"].flatMap((dir) =>
+      sourceFiles(join(repo, dir), /\.ts$/),
+    );
     const unexpected = coreTypes.flatMap((file) => {
       const allowed = new Set(snakeCaseFieldsAllowed[relative(repo, file)] ?? []);
       return declaredFields(readFileSync(file, "utf8"))
@@ -301,7 +298,9 @@ describe("core's types", () => {
   });
 
   it("keep flags as booleans, not the 0/1 a column keeps them as", () => {
-    const coreTypes = ["packages/core/src/domain", "packages/core/src/ports"].flatMap((dir) => files(join(repo, dir)));
+    const coreTypes = ["packages/core/src/domain", "packages/core/src/ports"].flatMap((dir) =>
+      sourceFiles(join(repo, dir), /\.ts$/),
+    );
     const numberFlags = coreTypes.flatMap((file) =>
       [
         ...readFileSync(file, "utf8").matchAll(

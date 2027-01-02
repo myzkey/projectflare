@@ -1,19 +1,16 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
+import { sourceFiles } from "./support/source-files";
 
 // Feature-Sliced Design: a layer may import only from the layers below it, and another slice
 // only through its public API (its index.ts), or through `@x/<my slice>` between entities.
 const layers = ["app", "pages", "widgets", "features", "entities", "shared"] as const;
 const root = join(import.meta.dirname, "../apps/web/src");
 
-function files(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
-    entry.isDirectory() ? files(join(dir, entry.name)) : /\.tsx?$/.test(entry.name) ? [join(dir, entry.name)] : [],
-  );
-}
-
-const sources = files(root).filter((file) => layers.some((layer) => relative(root, file).startsWith(`${layer}/`)));
+const sources = sourceFiles(root).filter((file) =>
+  layers.some((layer) => relative(root, file).startsWith(`${layer}/`)),
+);
 
 function violations(file: string) {
   const [layer, slice] = relative(root, file).split("/");
@@ -46,7 +43,7 @@ describe("the browser's code and core", () => {
   const browserRoots = ["apps/web/src", "packages/admin/src", "packages/ui/src"].map((dir) =>
     join(import.meta.dirname, "..", dir),
   );
-  const browserFiles = browserRoots.flatMap(files);
+  const browserFiles = browserRoots.flatMap((root) => sourceFiles(root));
 
   it("imports core's domain only", () => {
     const outside = browserFiles.flatMap((file) =>
