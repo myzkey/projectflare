@@ -41,27 +41,14 @@ import type { ProjectRole } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
-import { ProjectSettingsNav, useProjectSettingsTabs } from "@/widgets/project-settings-nav";
+import { ProjectSettingsNav, projectSettingsTabs, useProjectSettingsTabs } from "@/widgets/project-settings-nav";
 import { projectMembersNs } from "../i18n";
 
-const tabs = [
-  "general",
-  "statuses",
-  "milestones",
-  "categories",
-  "templates",
-  "recurrences",
-  "members",
-  "integrations",
-  "plugins",
-  "import",
-  "export",
-] as const;
 /**
  * ?tab=add: the members, with the dialog that adds people open (also where older links to the add tab lead).
  * ?tab=roles: the members, where what each role can do is told now (older links to the roles tab).
  */
-const tabParam = parseAsStringLiteral([...tabs, "add", "roles"] as const);
+const tabParam = parseAsStringLiteral([...projectSettingsTabs, "add", "roles"] as const);
 
 /**
  * The project's settings (/projects/:slug/settings?tab=), opened from the sidebar or its overview: its name, key,

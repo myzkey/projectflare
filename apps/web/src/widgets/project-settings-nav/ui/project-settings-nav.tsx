@@ -4,7 +4,8 @@ import { useAppTranslation } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
 import { projectSettingsNavNs } from "../i18n";
 
-const projectSettingsTabs = [
+/** Every tab of a project's settings, in the order they show. */
+export const projectSettingsTabs = [
   "general",
   "statuses",
   "milestones",
