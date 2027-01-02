@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { App } from "@/app/app";
+import { notify, useNotice } from "@/shared/lib";
 import { preloadApp, reply, resetApp, responses, stubApi } from "./support/app";
 
 // The app's pages, one file each: frontend-app-*.test.tsx. Here, the screens tested with an API of their own.
@@ -124,11 +125,14 @@ describe("Onboarding", () => {
   let role: string;
   let calls: string[];
   let failOnboarding: boolean;
+  /** The changes ("METHOD url") the server refuses for now. */
+  let failing: string[];
 
   beforeEach(() => {
     localStorage.setItem("projectflare.locale", "en");
     role = "owner";
     failOnboarding = false;
+    failing = [];
     calls = [];
     state = {
       onboarded: false,
@@ -140,6 +144,7 @@ describe("Onboarding", () => {
     stubApi((url, init) => {
       const method = init?.method ?? "GET";
       if (method !== "GET") calls.push(`${method} ${url}`);
+      if (failing.includes(`${method} ${url}`)) return reply({ error: "internal_error" }, 500);
       if (url === "/api/workspaces") return reply([{ id: "ws_demo", name: "ProjectFlare Demo", my_role: role }]);
       if (url.startsWith("/api/workspaces/ws_demo/onboarding")) {
         if (failOnboarding) return reply({ error: "internal_error" }, 500);
@@ -217,6 +222,47 @@ describe("Onboarding", () => {
       "POST /api/workspaces/ws_demo/onboarding/complete",
     ]);
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Invite your team" })).toBeNull());
+  });
+
+  it("shows a failed step's message on the page only, not in the app's toast as well", async () => {
+    // One notice is kept at a time, whichever test it came from.
+    notify.clear();
+    const notice = renderHook(() => useNotice());
+    try {
+      render(<App />);
+
+      // The organization's name.
+      failing = ["PATCH /api/workspaces/ws_demo"];
+      expect(await screen.findByRole("heading", { name: "Welcome to ProjectFlare" })).toBeTruthy();
+      fireEvent.change(screen.getByLabelText("Organization name"), { target: { value: "Acme" } });
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      expect(await screen.findByText(/^Could not save: /)).toBeTruthy();
+      expect(notice.result.current).toBeNull();
+      failing = [];
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+      // The sample project.
+      failing = ["DELETE /api/workspaces/ws_demo/sample-project"];
+      expect(await screen.findByRole("heading", { name: "The sample project" })).toBeTruthy();
+      expect(screen.queryByText(/^Could not save: /)).toBeNull();
+      fireEvent.click(screen.getByRole("radio", { name: "Remove it and start empty" }));
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      expect(await screen.findByText(/^Could not save: /)).toBeTruthy();
+      expect(notice.result.current).toBeNull();
+      failing = [];
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+      // The end of the walk-through.
+      failing = ["POST /api/workspaces/ws_demo/onboarding/complete"];
+      expect(await screen.findByRole("heading", { name: "Create your first project" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Skip" }));
+      expect(await screen.findByRole("heading", { name: "Invite your team" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+      expect(await screen.findByText(/^Could not save: /)).toBeTruthy();
+      expect(notice.result.current).toBeNull();
+    } finally {
+      act(() => notify.clear());
+    }
   });
 
   it("keeps what is left on the overview for admins, until hidden", async () => {

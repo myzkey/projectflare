@@ -167,11 +167,15 @@ export function useUpdateProfile() {
   });
 }
 
-/** Renames the organization; the session (which holds it) reloads. */
-export function useUpdateWorkspace(workspaceId: string | null) {
+/**
+ * Renames the organization; the session (which holds it) reloads. A failure shows in the app's toast, unless the
+ * caller shows it itself (`meta`).
+ */
+export function useUpdateWorkspace(workspaceId: string | null, meta?: { handlesError: true }) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: { name: string }) => api.updateWorkspace(workspaceId ?? "", body),
+    meta,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: sessionKey }),
   });
 }
