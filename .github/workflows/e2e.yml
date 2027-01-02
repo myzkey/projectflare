@@ -44,3 +44,43 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  # The same specs and CLI run on PostgreSQL instead of D1 (E2E_DATABASE=postgres, scripts/e2e/postgres.ts): each
+  # e2e server gets a database of its own on the service below, with migrations-postgres/ and the demo data, and the
+  # Worker reaches it through a HYPERDRIVE binding, as in production. The service is the one the Checks workflow's
+  # `postgres` job runs (docs/development.md).
+  playwright-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      E2E_DATABASE: postgres
+      E2E_POSTGRES_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+        timeout-minutes: 15
+      - run: pnpm test:e2e:cli
+        timeout-minutes: 5
+        env:
+          E2E_SKIP_BUILD: "1"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-postgres
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7

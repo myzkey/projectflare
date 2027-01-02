@@ -47,7 +47,7 @@ test("a recurring task that is due is made once by the cron, from its template",
   expect(await tasks()).toEqual([]);
 
   // Its day comes.
-  const occurrence = makeRecurrenceDue(baseURL ?? "", recurrence.id);
+  const occurrence = await makeRecurrenceDue(baseURL ?? "", recurrence.id);
   await cron();
   await expect.poll(async () => (await tasks()).map((task) => task.title)).toEqual([title]);
   expect((await tasks())[0]).toMatchObject({

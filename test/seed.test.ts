@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { buildSeedSql, seedPeople, userId } from "../scripts/seed/build-seed-sql";
+import { createTestPostgres } from "./support/postgres";
 
 const migrations = new URL("../migrations/", import.meta.url);
 
@@ -116,5 +117,62 @@ describe("demo seed", () => {
     expect(
       count(db, "SELECT COUNT(*) AS count FROM tasks") + count(db, "SELECT COUNT(*) AS count FROM task_comments"),
     ).toBe(before);
+  });
+});
+
+// What the end-to-end tests on PostgreSQL load (scripts/seed/run.ts --postgres).
+describe("demo seed on PostgreSQL", () => {
+  it("loads the same rows as on D1, twice without changing anything", async () => {
+    const today = new Date("2026-12-08T00:00:00Z");
+    const d1 = migratedDatabase();
+    d1.exec(buildSeedSql(today));
+    const { pg } = await createTestPostgres();
+    const seed = buildSeedSql(today, "postgres");
+    await pg.exec(seed);
+    await pg.exec(seed);
+
+    const tables = [
+      "users",
+      "workspace_members",
+      "projects",
+      "project_members",
+      "task_statuses",
+      "task_categories",
+      "task_milestones",
+      "task_events",
+      "task_dependencies",
+      "task_comments",
+      "inbox_notifications",
+      "wiki_pages",
+      "wiki_revisions",
+      "notifications",
+      "workspace_invitations",
+    ];
+    for (const table of tables) {
+      const { rows } = await pg.query<{ count: number }>(`SELECT COUNT(*) AS count FROM ${table}`);
+      // The first D1 migration made sample rows of its own; the seed's rows are the same on both.
+      const sample = count(d1, `SELECT COUNT(*) AS count FROM ${table}`) - Number(rows[0]?.count);
+      expect({ table, sample: sample >= 0 && Number(rows[0]?.count) > 0 }).toEqual({ table, sample: true });
+    }
+    // Every seed task and project. (D1's first migration made four tasks before them, so the numbers differ.)
+    const tasks = `SELECT id, project_id, status, progress, completed_at FROM tasks
+      WHERE id NOT IN ('tsk_schema', 'tsk_ui', 'tsk_webhooks', 'tsk_mcp') ORDER BY id`;
+    const rows = (sql: string) =>
+      d1
+        .prepare(sql)
+        .all()
+        .map((row) => ({ ...row }));
+    expect((await pg.query(tasks)).rows).toEqual(rows(tasks));
+    const shared = `SELECT w.name, p.plugin_id, p.version, p.enabled, p.capabilities_json, p.settings_json
+      FROM workspaces w JOIN installed_plugins p ON p.workspace_id = w.id`;
+    expect((await pg.query(shared)).rows).toEqual(rows(shared));
+    const projects = "SELECT id, key, slug FROM projects ORDER BY id";
+    expect((await pg.query(projects)).rows).toEqual(rows(projects));
+    // Numbers run from 1 without gaps, and the counter is at the last one.
+    const unnumbered = await pg.query(
+      `SELECT p.id FROM projects p WHERE p.last_task_number <> (SELECT COUNT(*) FROM tasks t WHERE t.project_id = p.id)
+         OR p.last_task_number <> (SELECT MAX(number) FROM tasks t WHERE t.project_id = p.id)`,
+    );
+    expect(unnumbered.rows).toEqual([]);
   });
 });
