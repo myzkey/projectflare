@@ -38,9 +38,10 @@ export function OnboardingPage() {
   const [invited, setInvited] = useState<string[]>([]);
   const [draftEmail, setDraftEmail] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const updateWorkspace = useUpdateWorkspace(workspaceId);
+  // Each step shows its failure itself (`fail`), so none of them also goes to the app's toast.
+  const updateWorkspace = useUpdateWorkspace(workspaceId, { handlesError: true });
   const updateProfile = useUpdateProfile();
-  const removeSample = useRemoveSampleProject(workspaceId);
+  const removeSample = useRemoveSampleProject(workspaceId, { handlesError: true });
   const createProject = useCreateProject();
   const complete = useCompleteOnboarding(workspaceId);
   const step = steps[index] ?? "organization";
