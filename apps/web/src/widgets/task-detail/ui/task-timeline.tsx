@@ -28,7 +28,18 @@ type Entry =
 
 /** How long after one change the same person's next still counts as the same run (ten minutes). */
 const runGap = 10 * 60 * 1000;
-const actorKey = (event: TaskEvent) => `${event.actor_type}:${event.actor_user_id ?? ""}`;
+
+/**
+ * What made a change that no person made: an automation rule, or the channel of a change with no user behind it
+ * (`actor_type: "system"`: a webhook's delivery, a recurrence). Null for a person's change.
+ */
+export function channelActor(event: TaskEvent): Exclude<TaskEvent["source"], "ui"> | null {
+  if (event.actor_type === "automation") return "automation";
+  return event.actor_type === "system" && event.source !== "ui" ? event.source : null;
+}
+
+// A person's changes go together; so do one channel's (a webhook's are not a recurrence's).
+const actorKey = (event: TaskEvent) => `${event.actor_type}:${event.actor_user_id ?? channelActor(event) ?? ""}`;
 
 /**
  * Oldest first, so the newest sits by the comment box. Comments stay as they are. Changes one person made in a run
@@ -106,10 +117,11 @@ export function TaskTimeline({ task, hideChanges = false }: { task: Task; hideCh
     task: family.titleOf,
     date: (value: string) => formatShortDate(value, locale),
   };
-  const actor = (event: TaskEvent) =>
-    event.actor_type === "automation"
-      ? t("automation")
-      : event.actor_name || userName(event.actor_user_id) || t("someone");
+  const actor = (event: TaskEvent) => {
+    const channel = channelActor(event);
+    if (channel) return channel === "automation" ? t("automation") : t(`source.${channel}`);
+    return event.actor_name || userName(event.actor_user_id) || t("someone");
+  };
   const exact = (at: string) => serverTime(at).toLocaleString(locale);
   // Created: the brand colour; done: green; another status: blue; anything else stays grey.
   const toneOf = (event: TaskEvent) => {
@@ -167,8 +179,9 @@ export function TaskTimeline({ task, hideChanges = false }: { task: Task; hideCh
           }
           const first = entry.events[0] as TaskEvent;
           const Icon = fieldIcon[first.field] ?? Pencil;
-          // An automation's change is said apart: in some languages a person's phrase is not one (Korean's 님이).
-          const byAutomation = first.actor_type === "automation";
+          // A change no person made (an automation's, a webhook's) is said apart: in some languages a person's phrase
+          // is not one (Korean's 님이).
+          const byAutomation = channelActor(first) !== null;
           const changedSummary = (fields: string) =>
             t(byAutomation ? "changedByAutomation" : "changedSummary", { fields });
           const common = {
@@ -177,7 +190,8 @@ export function TaskTimeline({ task, hideChanges = false }: { task: Task; hideCh
             actor: actor(first),
             time: formatDate((entry.events.at(-1) ?? first).occurred_at, locale),
             timeTitle: exact((entry.events.at(-1) ?? first).occurred_at),
-            meta: first.source === "ui" ? undefined : t(`source.${first.source}`),
+            // The channel, unless it is already named as the actor (a webhook's or a recurrence's change).
+            meta: first.source === "ui" || first.actor_type === "system" ? undefined : t(`source.${first.source}`),
           };
           if (first.field === "created")
             return (

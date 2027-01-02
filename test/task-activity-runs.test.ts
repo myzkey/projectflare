@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TaskEvent, TaskTimelineItem } from "../packages/admin/src/types";
-import { entriesOf, netChanges } from "../apps/web/src/widgets/task-detail/ui/task-timeline";
+import { channelActor, entriesOf, netChanges } from "../apps/web/src/widgets/task-detail/ui/task-timeline";
 
 let serial = 0;
 function event(field: string, at: string, extra: Partial<TaskEvent> = {}): TaskEvent {
@@ -72,6 +72,40 @@ describe("activity runs", () => {
     expect(changes.map((change) => [change.field, change.old_value, change.new_value])).toEqual([
       ["due_on", "2027-01-11", "2027-01-15"],
       ["starts_on", null, "2026-12-19"],
+    ]);
+  });
+
+  it("names what made a change no person made, and nothing for a person's", () => {
+    const at = "2026-12-22T01:00:00Z";
+    // A webhook's delivery and a recurrence record no user (actor_type "system").
+    expect(channelActor(event("created", at, { actor_user_id: null, actor_type: "system", source: "webhook" }))).toBe(
+      "webhook",
+    );
+    expect(
+      channelActor(event("created", at, { actor_user_id: null, actor_type: "system", source: "automation" })),
+    ).toBe("automation");
+    expect(
+      channelActor(event("status", at, { actor_user_id: null, actor_type: "automation", source: "automation" })),
+    ).toBe("automation");
+    // A person, whatever the way in, and a person who can no longer be named.
+    expect(channelActor(event("status", at))).toBeNull();
+    expect(channelActor(event("status", at, { actor_type: "token", source: "mcp" }))).toBeNull();
+    expect(channelActor(event("status", at, { actor_user_id: null, source: "api" }))).toBeNull();
+  });
+
+  it("keeps a webhook's changes and a recurrence's apart, and each one's own together", () => {
+    const system = (source: TaskEvent["source"], at: string) =>
+      event("status", at, { actor_user_id: null, actor_type: "system", source });
+    const entries = entriesOf(
+      items(
+        system("webhook", "2026-12-22T01:00:00Z"),
+        system("webhook", "2026-12-22T01:01:00Z"),
+        system("automation", "2026-12-22T01:02:00Z"),
+      ),
+    );
+    expect(entries.map((entry) => (entry.kind === "change" ? entry.events.map((item) => item.source) : null))).toEqual([
+      ["webhook", "webhook"],
+      ["automation"],
     ]);
   });
 });
