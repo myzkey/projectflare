@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { createContext, type CSSProperties, type ReactNode, useContext } from "react";
 import { cn } from "../lib/cn";
 
@@ -324,53 +324,15 @@ export function TableCell(props: {
   );
 }
 
-/** The clickable title of a row, with optional nesting depth and extra content (e.g. tags) below. */
-export function RowTitle(props: {
-  title: string;
-  depth?: number;
-  active?: boolean;
-  onClick(): void;
-  /** For a row with child rows: a button that shows or hides them. */
-  toggle?: { expanded: boolean; count: number; label: string; onToggle(): void };
-  children?: ReactNode;
-}) {
-  const depth = props.depth ?? 0;
+/** The clickable title of a row, with extra content (e.g. tags) below. */
+export function RowTitle(props: { title: string; onClick(): void; children?: ReactNode }) {
   return (
-    <div className="flex min-w-0 items-start gap-1" style={{ paddingInlineStart: depth * 20 }}>
-      {props.toggle ? (
-        <button
-          type="button"
-          aria-expanded={props.toggle.expanded}
-          aria-label={props.toggle.label}
-          title={props.toggle.label}
-          className="-ms-1 inline-flex h-5 shrink-0 cursor-pointer items-center gap-0.5 rounded px-0.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
-          onClick={props.toggle.onToggle}
-        >
-          <ChevronRight
-            aria-hidden
-            className={cn(
-              "size-4 transition-transform rtl:-scale-x-100",
-              props.toggle.expanded && "rotate-90 rtl:rotate-90",
-            )}
-          />
-          <span className="min-w-3 text-xs font-medium tabular-nums">{props.toggle.count}</span>
-        </button>
-      ) : (
-        depth > 0 && (
-          <span
-            aria-hidden
-            className="-mt-2.5 h-[18px] w-2.5 shrink-0 rounded-es-[4px] border-s-[1.5px] border-b-[1.5px] border-fg-subtle/60"
-          />
-        )
-      )}
+    <div className="flex min-w-0 items-start gap-1">
       <button type="button" className="grid min-w-0 flex-1 cursor-pointer gap-1 text-start" onClick={props.onClick}>
         <span
           title={props.title}
-          className={cn(
-            // Phones show up to two lines of the title (docs/design.md, "Responsive").
-            "truncate font-medium text-fg hover:underline hover:underline-offset-2 max-md:line-clamp-2 max-md:text-md max-md:whitespace-normal max-md:[overflow-wrap:anywhere]",
-            props.active && "underline underline-offset-2",
-          )}
+          // Phones show up to two lines of the title (docs/design.md, "Responsive").
+          className="truncate font-medium text-fg hover:underline hover:underline-offset-2 max-md:line-clamp-2 max-md:text-md max-md:whitespace-normal max-md:[overflow-wrap:anywhere]"
         >
           {props.title}
         </span>
