@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
-import { preloadApp, resetApp, stubAppApi, overrides, responses, setOverrides } from "./support/app";
+import { fixAppDate, preloadApp, resetApp, stubAppApi, responses, setOverrides } from "./support/app";
 import { settle } from "./support/wait";
 
 beforeAll(preloadApp, 60_000);
@@ -43,18 +43,20 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
 
   it("opens a milestone's tasks from the overview, and filters the list by milestone", async () => {
     const tasks = responses["/api/projects/prj_1/tasks"] as Array<Record<string, unknown>>;
-    overrides["/api/projects/prj_1/tasks"] = [
-      ...tasks,
-      {
-        ...tasks[0],
-        id: "tsk_3",
-        task_key: "MVP-3",
-        title: "Unplanned work",
-        milestone_id: null,
-        milestone_name: null,
-        milestone_due_on: null,
-      },
-    ];
+    setOverrides({
+      "/api/projects/prj_1/tasks": [
+        ...tasks,
+        {
+          ...tasks[0],
+          id: "tsk_3",
+          task_key: "MVP-3",
+          title: "Unplanned work",
+          milestone_id: null,
+          milestone_name: null,
+          milestone_due_on: null,
+        },
+      ],
+    });
     window.history.replaceState(null, "", "/projects/mvp");
     render(<App />);
 
@@ -77,37 +79,37 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
   });
 
   it("pages through long task lists", async () => {
-    const original = responses["/api/projects/prj_1/tasks"];
-    const base = (original as Array<Record<string, unknown>>)[1];
-    responses["/api/projects/prj_1/tasks"] = Array.from({ length: 120 }, (_, index) => ({
-      ...base,
-      id: `tsk_page_${index}`,
-      title: `Paged task ${index + 1}`,
-      parent_task_id: null,
-    }));
-    try {
-      render(<App />);
-      expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
-      fireEvent.click(
-        within(screen.getByRole("navigation", { name: "Project navigation" })).getByRole("button", { name: /Tasks/ }),
-      );
+    const base = (responses["/api/projects/prj_1/tasks"] as Array<Record<string, unknown>>)[1];
+    setOverrides({
+      "/api/projects/prj_1/tasks": Array.from({ length: 120 }, (_, index) => ({
+        ...base,
+        id: `tsk_page_${index}`,
+        title: `Paged task ${index + 1}`,
+        parent_task_id: null,
+      })),
+    });
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Cloudflare Native MVP" })).toBeTruthy();
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "Project navigation" })).getByRole("button", { name: /Tasks/ }),
+    );
 
-      expect(await screen.findByText("1–50 of 120")).toBeTruthy();
-      expect(screen.getByText("Paged task 50")).toBeTruthy();
-      expect(screen.queryByText("Paged task 51")).toBeNull();
+    expect(await screen.findByText("1–50 of 120")).toBeTruthy();
+    expect(screen.getByText("Paged task 50")).toBeTruthy();
+    expect(screen.queryByText("Paged task 51")).toBeNull();
 
-      const pages = screen.getByRole("navigation", { name: "Task pages" });
-      fireEvent.click(within(pages).getByRole("button", { name: "3" }));
-      expect(screen.getByText("101–120 of 120")).toBeTruthy();
-      expect(screen.getByText("Paged task 120")).toBeTruthy();
-      expect(within(pages).getByRole("button", { name: "Next page" })).toHaveProperty("disabled", true);
+    const pages = screen.getByRole("navigation", { name: "Task pages" });
+    // Another page starts at its top (so does opening the list: only the page change counts here).
+    vi.mocked(window.scrollTo).mockClear();
+    fireEvent.click(within(pages).getByRole("button", { name: "3" }));
+    expect(screen.getByText("101–120 of 120")).toBeTruthy();
+    expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[{ top: 0 }]]);
+    expect(screen.getByText("Paged task 120")).toBeTruthy();
+    expect(within(pages).getByRole("button", { name: "Next page" })).toHaveProperty("disabled", true);
 
-      fireEvent.change(screen.getByRole("searchbox", { name: "Search tasks" }), { target: { value: "11" } });
-      expect(screen.getByText("1–11 of 11")).toBeTruthy();
-      expect(screen.queryByRole("navigation", { name: "Task pages" })).toBeNull();
-    } finally {
-      responses["/api/projects/prj_1/tasks"] = original;
-    }
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search tasks" }), { target: { value: "11" } });
+    expect(screen.getByText("1–11 of 11")).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: "Task pages" })).toBeNull();
   });
 
   it("shows scheduled tasks on the Gantt chart", async () => {
@@ -148,14 +150,33 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
     const bar = within(chart).getByRole("button", { name: /^Design React shell: / });
     fireEvent.keyDown(bar, { key: "ArrowRight" });
 
-    await waitFor(() => {
-      const patch = vi
+    const patches = () =>
+      vi
         .mocked(fetch)
-        .mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PATCH");
-      expect(patch).toBeTruthy();
-      const body = JSON.parse(String((patch?.[1] as RequestInit | undefined)?.body));
-      expect(Object.keys(body)).toEqual(expect.arrayContaining(["startsOn", "dueOn"]));
-    });
+        .mock.calls.filter(([, init]) => init?.method === "PATCH")
+        .map(([url, init]) => [url, JSON.parse(String(init?.body))]);
+    // The task (June 10 to 18) a day later: both ends move, and nothing else is sent.
+    await waitFor(() =>
+      expect(patches()).toEqual([["/api/tasks/tsk_1", { startsOn: "2026-06-11", dueOn: "2026-06-19" }]]),
+    );
+  });
+
+  it("moves only a Gantt bar's end with Shift and an arrow key", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/gantt");
+    render(<App />);
+
+    const chart = await screen.findByRole("figure", { name: "Gantt chart" });
+    const bar = await within(chart).findByRole("button", { name: /^Design React shell: / });
+    fireEvent.keyDown(bar, { key: "ArrowLeft", shiftKey: true });
+    await waitFor(() =>
+      expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+        "/api/tasks/tsk_1",
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({ startsOn: "2026-06-10", dueOn: "2026-06-17" }),
+        }),
+      ),
+    );
   });
 
   it("shows tasks as a board on their own page", async () => {
@@ -263,6 +284,7 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
       await vi.advanceTimersByTimeAsync(1000);
     } finally {
       vi.useRealTimers();
+      fixAppDate();
     }
     cleanup();
 
@@ -417,18 +439,18 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
       position: 1,
     });
     const posted: unknown[] = [];
+    const newer = view("view_next", "From a newer version", "list", {}, null);
     setOverrides({
       "/api/projects/prj_1/views": [
         view("view_mine", "My product tasks", "list", { filter: "open", category: "cat_product" }, "usr_1"),
         view("view_team", "Team review", "board", { filter: "review" }, null),
-        view("view_next", "From a newer version", "list", {}, null),
+        { ...newer, state: { ...newer.state, version: 2 } },
       ],
       "POST /api/projects/prj_1/views": (init?: RequestInit) => {
         posted.push(JSON.parse(String(init?.body ?? "{}")));
         return view("view_new", "Saved", "list", {}, "usr_1");
       },
     });
-    (overrides["/api/projects/prj_1/views"] as Array<{ state: { version: number } }>)[2]!.state.version = 2;
     window.history.replaceState(null, "", "/projects/mvp/tasks?filter=open&category=cat_product&page=2");
     render(<App />);
 
@@ -468,19 +490,21 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
   it("shows tasks on their due day in the calendar, by month and by week", async () => {
     const tasks = responses["/api/projects/prj_1/tasks"] as Array<Record<string, unknown>>;
     const base = tasks[0]!;
-    overrides["/api/projects/prj_1/tasks"] = [
-      ...tasks,
-      // No due date: stands on its start date.
-      { ...base, id: "tsk_start", key: "MVP-90", title: "Starts only", starts_on: "2026-06-03", due_on: null },
-      ...Array.from({ length: 4 }, (_, index) => ({
-        ...base,
-        id: `tsk_busy_${index}`,
-        key: `MVP-${91 + index}`,
-        title: `Busy ${index + 1}`,
-        starts_on: null,
-        due_on: "2026-06-18",
-      })),
-    ];
+    setOverrides({
+      "/api/projects/prj_1/tasks": [
+        ...tasks,
+        // No due date: stands on its start date.
+        { ...base, id: "tsk_start", key: "MVP-90", title: "Starts only", starts_on: "2026-06-03", due_on: null },
+        ...Array.from({ length: 4 }, (_, index) => ({
+          ...base,
+          id: `tsk_busy_${index}`,
+          key: `MVP-${91 + index}`,
+          title: `Busy ${index + 1}`,
+          starts_on: null,
+          due_on: "2026-06-18",
+        })),
+      ],
+    });
     window.history.replaceState(null, "", "/projects/mvp/calendar?month=2026-06");
     render(<App />);
 
@@ -522,9 +546,25 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
     );
     const chart = await screen.findByRole("figure", { name: "Gantt chart" });
     expect(within(chart).getAllByTitle("Design React shell").length).toBeGreaterThan(0);
+    const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+    fireEvent.click(screen.getByRole("button", { name: "Day" }));
+    await waitFor(() => expect(pressed("Day")).toBe("true"));
+    // It opens at the first scheduled task (June 10), a day's column (36 px) in: two of the three days before it
+    // are left of the view.
+    expect(chart.scrollLeft).toBe(36);
+    // Today (the harness's day, June 24) is fourteen columns further along.
     fireEvent.click(screen.getByRole("button", { name: "Go to today" }));
+    await waitFor(() => expect(chart.scrollLeft).toBeGreaterThanOrEqual(36 + 14 * 36));
+
+    // Fit all picks the finest scale whose whole range fits the chart's width (jsdom has none: give it one that
+    // holds the weeks, not the days), and goes back to the first task.
+    Object.defineProperty(chart, "clientWidth", { value: 1200, configurable: true });
     fireEvent.click(screen.getByRole("button", { name: "Fit all" }));
-    expect(screen.getByRole("figure", { name: "Gantt chart" })).toBeTruthy();
+    await waitFor(() => expect(pressed("Week")).toBe("true"));
+    expect(pressed("Day")).toBe("false");
+    // June 10 is nine days after the Monday the weeks start from; two of its 14 px columns stay left of the view.
+    expect(chart.scrollLeft).toBe(9 * 14 - 2 * 14);
+    await waitFor(() => expect(window.location.search).toBe("?scale=week"));
   });
 
   it("hides editing from project viewers", async () => {

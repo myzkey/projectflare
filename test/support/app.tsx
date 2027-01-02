@@ -22,8 +22,17 @@ import { relativesFrom } from "./task-relatives";
  */
 export const preloadApp = () => Promise.all([preloadPages(), preloadMarkdownEditor(), preloadMarkdownView()]);
 
-/** The mocked API's answers, by path. */
-export const responses: Record<string, unknown> = {
+/** Makes a fixture and everything in it read-only: a test that changed it would change it for the tests after it. */
+function frozen<T>(value: T): T {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const inner of Object.values(value)) frozen(inner);
+  }
+  return value;
+}
+
+/** The mocked API's answers, by path. Read-only: a test answers differently with setOverrides. */
+export const responses: Readonly<Record<string, unknown>> = frozen({
   "/api/me": { id: "usr_1", name: "Local User", email: "local@example.com", group: null },
   "/api/workspaces": [{ id: "ws_demo", name: "Demo Workspace", my_role: "owner" }],
   // An organization already set up, with nothing left to do: no walk-through, list or welcome.
@@ -196,10 +205,28 @@ export const responses: Record<string, unknown> = {
   "/api/tasks/tsk_1/comments": [],
   "/api/tasks/tsk_1/timeline": [],
   "/api/wiki/wiki_1/revisions": [],
-};
+});
 
-/** Per-test replacements for the mocked API responses, by path or by "METHOD path" (a function gets the request). */
-export const overrides: Record<string, unknown> = {};
+/**
+ * The moment the page tests run at: a day within the mocked project's period (2026-06-01 to 2026-07-15), after the
+ * mocked task's due date (2026-06-18). What is overdue, due soon or on today's calendar then stays the same whenever
+ * the tests are run.
+ */
+const appNow = new Date(2026, 5, 24, 12);
+
+/**
+ * Sets the clock to `appNow` (only the date: timers run as usual). stubAppApi does it; a test that moved the clock
+ * or its timers itself (vi.useFakeTimers, vi.useRealTimers) calls it to go on at `appNow`.
+ */
+export function fixAppDate() {
+  vi.useFakeTimers({ toFake: ["Date"], now: appNow });
+}
+
+/**
+ * Per-test replacements for the mocked API responses, by path or by "METHOD path" (a function gets the request).
+ * Set with setOverrides only, so that resetApp forgets them all.
+ */
+const overrides: Record<string, unknown> = {};
 
 /** Replaces the overrides (a copy: changing them later leaves `next` as it was). */
 export function setOverrides(next: Record<string, unknown>) {
@@ -220,7 +247,7 @@ function ownTask(url: string) {
   return own ? (list.find((task) => task.id === own[1]) ?? null) : null;
 }
 
-export const people = {
+export const people = frozen({
   "/api/workspaces/ws_demo/members": [
     { user_id: "usr_1", email: "local@example.com", name: "Local User", role: "owner", created_at: "2026-06-01" },
     { user_id: "usr_2", email: "dev@example.com", name: "Dev", role: "member", created_at: "2026-06-02" },
@@ -256,7 +283,7 @@ export const people = {
       created_at: "2026-06-02",
     },
   ],
-};
+});
 
 /** Opens a project from the list in the sidebar (in any language). */
 export function switchProject(name: string) {
@@ -279,8 +306,12 @@ function requestPath(input: RequestInfo | URL) {
 
 type Answer = (url: string, init: RequestInit | undefined) => Response | undefined | Promise<Response | undefined>;
 
-/** Mocks fetch: `answer` replies to what it knows; anything else gets `responses`, or 404. */
+/**
+ * Mocks fetch: `answer` replies to what it knows; anything else gets `responses`, or 404. Also window.scrollTo, which
+ * jsdom does not have (it logs "Not implemented" on every page change): a test reads its calls from the mock.
+ */
 export function stubApi(answer: Answer = () => undefined) {
+  vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -300,6 +331,7 @@ export function stubApi(answer: Answer = () => undefined) {
  * is, which is how a test refuses a request.
  */
 export function stubAppApi() {
+  fixAppDate();
   localStorage.clear();
   localStorage.setItem("projectflare.locale", "en");
   stubApi(async (url, init) => {
@@ -315,10 +347,11 @@ export function stubAppApi() {
   });
 }
 
-/** After each test: unmounts the app, and forgets the overrides, the mocks, the URL and what was stored. */
+/** After each test: unmounts the app, and forgets the overrides, the mocks, the clock, the URL and what was stored. */
 export function resetApp() {
   setOverrides({});
   cleanup();
+  vi.useRealTimers();
   window.history.replaceState(null, "", "/");
   vi.unstubAllGlobals();
   localStorage.clear();
