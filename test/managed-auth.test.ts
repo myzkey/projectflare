@@ -8,8 +8,8 @@ import {
 import { forgetInstanceSettings } from "../packages/cloudflare/src/infrastructure/database/repositories/instance-settings-repository";
 import { signInManaged } from "../packages/cloudflare/src/infrastructure/cloudflare/identity/managed-user";
 import { createTestDatabase, isWrite, type TestDatabase, testDialects } from "./support/databases";
+import { encode, rsaSigner } from "./support/jwt";
 
-const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const issuer = "https://idp.example.com/";
 const jwksUrl = "https://idp.example.com/.well-known/jwks.json";
 const config = { instanceId: "inst_a", issuer, audience: "projectflare", jwksUrl };
@@ -17,17 +17,13 @@ const secret = "provisioning-secret-of-the-control-plane";
 
 /** An identity provider with an RSA key (and optionally an EC key), serving them as a JWKS. */
 async function identityProvider() {
-  const rsa = (await crypto.subtle.generateKey(
-    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
-    true,
-    ["sign", "verify"],
-  )) as CryptoKeyPair;
+  const rsa = await rsaSigner("rsa_1");
   const ec = (await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
     "sign",
     "verify",
   ])) as CryptoKeyPair;
   const keys = [
-    { ...(await crypto.subtle.exportKey("jwk", rsa.publicKey)), kid: "rsa_1", use: "sig" },
+    { ...rsa.jwk, use: "sig" },
     { ...(await crypto.subtle.exportKey("jwk", ec.publicKey)), kid: "ec_1", use: "sig" },
   ];
   const published = { keys: [keys[0]] as unknown[] };
@@ -54,11 +50,12 @@ async function identityProvider() {
     header: Record<string, unknown> = { alg: "RS256", kid: "rsa_1" },
   ) => {
     const unsigned = `${encode(header)}.${encode(payload)}`;
-    const data = new TextEncoder().encode(unsigned);
-    const signature =
-      header.alg === "ES256"
-        ? await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, ec.privateKey, data)
-        : await crypto.subtle.sign("RSASSA-PKCS1-v1_5", rsa.privateKey, data);
+    if (header.alg !== "ES256") return rsa.signParts(unsigned);
+    const signature = await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" },
+      ec.privateKey,
+      new TextEncoder().encode(unsigned),
+    );
     return `${unsigned}.${Buffer.from(signature).toString("base64url")}`;
   };
   return {

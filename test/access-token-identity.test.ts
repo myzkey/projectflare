@@ -11,8 +11,8 @@ import {
 } from "../packages/cloudflare/src/infrastructure/cloudflare/identity/oidc-jwt";
 import { createD1UserRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/user-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { encode, rsaSigner } from "./support/jwt";
 
-const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const raw = (value: string) => Buffer.from(value).toString("base64url");
 const teamDomain = "team.cloudflareaccess.com";
 const accessConfig = { teamDomain, audience: "aud_123" };
@@ -24,23 +24,10 @@ const oidcConfig = {
 };
 
 async function signer(kid: string) {
-  const pair = (await crypto.subtle.generateKey(
-    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
-    true,
-    ["sign", "verify"],
-  )) as CryptoKeyPair;
-  const jwk = { ...(await crypto.subtle.exportKey("jwk", pair.publicKey)), kid };
+  const { jwk, signParts } = await rsaSigner(kid);
   const header = encode({ alg: "RS256", kid });
   /** A token over this payload part, signed with the key. */
-  const sign = async (payloadPart: string) => {
-    const unsigned = `${header}.${payloadPart}`;
-    const signature = await crypto.subtle.sign(
-      "RSASSA-PKCS1-v1_5",
-      pair.privateKey,
-      new TextEncoder().encode(unsigned),
-    );
-    return `${unsigned}.${Buffer.from(signature).toString("base64url")}`;
-  };
+  const sign = (payloadPart: string) => signParts(`${header}.${payloadPart}`);
   const fetcher = (async () => Response.json({ keys: [jwk] })) as unknown as typeof fetch;
   return { header, jwk, sign, fetcher };
 }
