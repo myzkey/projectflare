@@ -23,7 +23,11 @@ export default defineConfig({
   workers: ci ? 2 : undefined,
   forbidOnly: ci,
   retries: ci ? 1 : 0,
-  reporter: ci ? [["list"], ["html", { open: "never" }]] : [["list"]],
+  // A test that passed only on its retry is flaky. On main that fails the run; on a pull request, which may not have
+  // caused it, the run stays green and its summary names the test (the github reporter). The report with the trace
+  // is uploaded either way (.github/workflows/e2e.yml).
+  failOnFlakyTests: process.env.GITHUB_EVENT_NAME === "push",
+  reporter: ci ? [["list"], ["github"], ["html", { open: "never" }]] : [["list"]],
   use: {
     baseURL,
     locale: "en-US",

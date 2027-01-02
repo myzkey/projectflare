@@ -9,8 +9,10 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request replaces its run. Every push to main keeps a run of its own (a group per run), so
+# that the merge that broke something can be told.
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: e2e-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -33,7 +35,8 @@ jobs:
         timeout-minutes: 5
         env:
           E2E_SKIP_BUILD: "1"
-      - if: failure()
+      # Also after a green run: a test that passed only on its retry left its trace there.
+      - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
