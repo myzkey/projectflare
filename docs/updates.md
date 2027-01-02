@@ -160,6 +160,20 @@ stops without changing anything, and the workflow opens the issue "ProjectFlare 
 Use **Sync fork → Update branch** on the fork's page once, which pushes as you; the next runs fast-forward again. A
 copy made by the "Deploy to Cloudflare" button keeps its own `.github/workflows` and is not affected.
 
+Copies and forks keep their own `sync-upstream.yml`: no update replaces it (a copy keeps `.github/workflows`, and
+the token cannot push it to a fork). A fix to the workflow itself therefore reaches an existing installation only
+when its owner replaces the file once by hand: copy `.github/workflows/sync-upstream.yml` from the release (the
+repository's page at the release's tag) over the repository's own and commit it. The fixes after v0.0.5 need this:
+the issue below is opened in the installation's own repository (it failed with "Resource not accessible by
+integration"), and an update that changes `wrangler.toml` can continue after a merge by hand.
+
+A copy made by the "Deploy to Cloudflare" button keeps its own `wrangler.toml`, which holds its resource ids. An
+update that adds lines to the upstream `wrangler.toml` (a new binding, for example) stops without changing anything
+while the copy's file lacks any of them (comments and blank lines aside), and the issue lists the missing lines.
+Add them to the repository's `wrangler.toml`, keeping its ids, and run **Actions → Sync upstream → Run workflow**
+again. Lines are compared exactly, so a line into which you had to put an id of your own stays "missing": run the
+workflow with **wrangler_merged** checked, which skips the check for that run.
+
 ## Moving An Existing Installation
 
 An installation made before this needs the new deploy script in its repository once:
