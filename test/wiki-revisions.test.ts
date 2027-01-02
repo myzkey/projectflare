@@ -227,13 +227,13 @@ describe.each(testDialects)("wiki revisions on %s", (dialect) => {
       const moved = await api("PATCH", `/api/wiki/${page}`, {
         title: "Setup",
         bodyMarkdown: "s",
-        parent_page_id: guide,
+        parentPageId: guide,
         expectedRevision: 1,
       });
       expect(moved.body).toMatchObject({ parentPageId: guide, revision: 1 });
       const top = await api("PATCH", `/api/wiki/${page}`, {
         bodyMarkdown: "s2",
-        parent_page_id: "",
+        parentPageId: "",
         expectedRevision: 1,
       });
       expect(top.body).toMatchObject({ parentPageId: null, revision: 2 });

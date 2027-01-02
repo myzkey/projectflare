@@ -43,7 +43,7 @@ describe.each(testDialects)("task categories on %s", (dialect) => {
     expect(renamed.body).toMatchObject({ name: "Writing", color: "#16a34a" });
 
     // A task picks one by id (or still by name), and loses it when the category is deleted.
-    await api("PATCH", "/api/tasks/tsk_1", { category_id: docs.body.id });
+    await api("PATCH", "/api/tasks/tsk_1", { categoryId: docs.body.id });
     expect(await db.get("SELECT category_id FROM tasks WHERE id = 'tsk_1'")).toEqual({ category_id: docs.body.id });
     expect((await api("DELETE", `/api/projects/prj_a/categories/${build.id}`)).status).toBe(204);
     expect(await db.get("SELECT category_id FROM tasks WHERE id = 'tsk_2'")).toEqual({ category_id: null });

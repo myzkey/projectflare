@@ -65,7 +65,7 @@ describe.each(testDialects)("value objects on the write paths on %s", (dialect) 
       [
         "PATCH",
         "/api/projects/prj_a/tasks",
-        { taskIds: ["tsk_a"], patch: { due_on: "2026-01-01" } },
+        { taskIds: ["tsk_a"], patch: { dueOn: "2026-01-01" } },
         "due_before_start",
       ],
     ]);
@@ -154,9 +154,9 @@ describe.each(testDialects)("value objects on the write paths on %s", (dialect) 
       ["POST", "/api/projects/prj_a/statuses", { name: 123 }, "invalid_field"],
       ["POST", "/api/projects/prj_a/statuses", { name: "s".repeat(61) }, "value_too_long"],
       ["POST", "/api/projects/prj_a/statuses", { name: "Blocked", isDone: "false" }, "invalid_field"],
-      ["POST", "/api/projects/prj_a/statuses", { name: "Blocked", is_archived: "true" }, "invalid_field"],
+      ["POST", "/api/projects/prj_a/statuses", { name: "Blocked", isArchived: "true" }, "invalid_field"],
       ["POST", "/api/projects/prj_a/statuses", { name: "Blocked", isReview: "yes" }, "invalid_field"],
-      ["PATCH", "/api/projects/prj_a/statuses/todo", { is_review: 2 }, "invalid_field"],
+      ["PATCH", "/api/projects/prj_a/statuses/todo", { isReview: 2 }, "invalid_field"],
       ["PATCH", "/api/projects/prj_a/statuses/todo", { position: "abc" }, "invalid_field"],
       ["PATCH", "/api/projects/prj_a/statuses/todo", { position: 1e20 }, "invalid_field"],
       ["PATCH", "/api/projects/prj_a/statuses/todo", { position: 3e9 }, "invalid_field"],
@@ -186,7 +186,7 @@ describe.each(testDialects)("value objects on the write paths on %s", (dialect) 
     const status = await api("POST", "/api/projects/prj_a/statuses", { name: "Shipped", isDone: true });
     expect(status).toMatchObject({ status: 201, body: { isDone: 1 } });
     expect(
-      (await api("PATCH", `/api/projects/prj_a/statuses/${status.body.id}`, { is_done: 0, position: 3 })).status,
+      (await api("PATCH", `/api/projects/prj_a/statuses/${status.body.id}`, { isDone: 0, position: 3 })).status,
     ).toBe(200);
     expect(await one("SELECT is_done, position FROM task_statuses WHERE id = ?", status.body.id)).toEqual({
       is_done: 0,
@@ -273,15 +273,15 @@ describe.each(testDialects)("value objects on the write paths on %s", (dialect) 
 
   it("A7: keeps link fields to http and https", async () => {
     await expectRefused([
-      ["POST", "/api/projects/prj_a/tasks", { title: "N", external_url: "javascript:alert(1)" }, "invalid_url"],
-      ["POST", "/api/projects/prj_a/tasks", { title: "N", github_issue_url: "data:text/html,x" }, "invalid_url"],
-      ["POST", "/api/projects/prj_a/tasks", { title: "N", backlog_issue_url: "file:///etc/passwd" }, "invalid_url"],
+      ["POST", "/api/projects/prj_a/tasks", { title: "N", externalUrl: "javascript:alert(1)" }, "invalid_url"],
+      ["POST", "/api/projects/prj_a/tasks", { title: "N", githubIssueUrl: "data:text/html,x" }, "invalid_url"],
+      ["POST", "/api/projects/prj_a/tasks", { title: "N", backlogIssueUrl: "file:///etc/passwd" }, "invalid_url"],
       ["PATCH", "/api/projects/prj_a", { githubRepositoryUrl: "javascript:alert(1)" }, "invalid_url"],
       ["POST", "/api/workspaces/ws_demo/projects", { name: "P", githubRepositoryUrl: "ftp://x.test" }, "invalid_url"],
     ]);
     const task = await api("POST", "/api/projects/prj_a/tasks", {
       title: "N",
-      external_url: " https://example.com/1 ",
+      externalUrl: " https://example.com/1 ",
     });
     expect(task.status).toBe(201);
     expect(await one("SELECT external_url FROM tasks WHERE id = ?", task.body.id)).toEqual({

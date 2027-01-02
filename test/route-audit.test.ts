@@ -90,25 +90,6 @@ describe.each(testDialects)("the audit log of settings on %s", (dialect) => {
     expect(JSON.stringify(all)).not.toContain(token);
   });
 
-  it("records the fields of a snake_case body as the handler reads them", async () => {
-    const url = "https://hooks.slack.com/services/secret-part";
-    await call(owner, "POST", "/api/projects/p1/notification-channels", { channel_type: "slack", target_url: url });
-    await call(owner, "POST", "/api/workspaces/ws_demo/github/repositories", {
-      project_id: "p1",
-      owner: "octo",
-      name: "repo",
-    });
-    expect(await last("notification_channel.create")).toMatchObject([{ metadata: { channelType: "slack" } }]);
-    expect(await last("github_repository.link")).toMatchObject([{ metadata: { projectId: "p1" } }]);
-    // The camelCase spelling wins, as in the handler.
-    await call(owner, "POST", "/api/projects/p1/notification-channels", {
-      channelType: "webhook",
-      channel_type: "slack",
-      targetUrl: "https://example.com/hook",
-    });
-    expect((await last("notification_channel.create"))[1]).toMatchObject({ metadata: { channelType: "webhook" } });
-  });
-
   it("does not let a stranger write to it, nor records reading", async () => {
     const before = (await entries()).length;
     expect((await call(stranger, "DELETE", `/api/workspaces/ws_demo/members/${memberId}`)).status).toBe(404);

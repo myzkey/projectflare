@@ -18,7 +18,7 @@ import {
   presentWikiTree,
 } from "../wiki-presenter";
 import type { RouteHandlers } from "./api-route";
-import { field, readJsonObject, readOptionalJsonObject } from "./request-body";
+import { readJsonObject, readOptionalJsonObject } from "./request-body";
 import { json } from "./responses";
 
 /** Wiki pages, their tree and their revisions. */
@@ -69,7 +69,7 @@ async function moveWikiPage(
 ) {
   return presentWikiPage(
     await moveWikiPageUseCase(
-      { pageId, parentPageId: field(body, "parentPageId") ?? null, beforePageId: field(body, "beforePageId") ?? null },
+      { pageId, parentPageId: body.parentPageId ?? null, beforePageId: body.beforePageId ?? null },
       createWikiUseCasePorts(env),
     ),
   );
@@ -92,7 +92,7 @@ async function restoreWikiRevision(
 ) {
   return presentWikiPage(
     await restoreWikiRevisionUseCase(
-      { pageId, revisionId, authorUserId: user.id, expectedRevision: field(body, "expectedRevision") },
+      { pageId, revisionId, authorUserId: user.id, expectedRevision: body.expectedRevision },
       createWikiUseCasePorts(env),
     ),
   );

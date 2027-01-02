@@ -56,7 +56,7 @@ import {
 } from "../task-presenter";
 import type { RequestAccess } from "./access-control";
 import type { RouteHandlers } from "./api-route";
-import { field, readJsonObject } from "./request-body";
+import { readJsonObject } from "./request-body";
 import { json } from "./responses";
 
 /** Tasks, their relatives, dependencies, comments and timeline, and the task lists across an organization. */
@@ -250,7 +250,7 @@ async function createTaskDependency(env: Env, taskId: string, body: { dependsOnT
   const dependency = await createTaskDependencyUseCase(
     {
       taskId,
-      dependsOnTaskId: field(body, "dependsOnTaskId"),
+      dependsOnTaskId: body.dependsOnTaskId,
     },
     createTaskCollaborationUseCasePorts(env),
   );

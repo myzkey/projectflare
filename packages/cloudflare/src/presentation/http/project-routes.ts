@@ -72,7 +72,7 @@ import { presentTaskStatus, presentTaskStatuses } from "../task-presenter";
 import { presentUserWorkspaces, presentWorkspace } from "../workspace-presenter";
 import type { RequestAccess } from "./access-control";
 import type { RouteHandlers } from "./api-route";
-import { field, readJsonObject } from "./request-body";
+import { readJsonObject } from "./request-body";
 import { json } from "./responses";
 import { limitParam } from "./paging";
 
@@ -218,9 +218,9 @@ async function createProject(request: Request, env: Env, user: AccessUser, works
       members: body.members,
       description: body.description,
       status: body.status,
-      startsOn: field(body, "startsOn"),
-      dueOn: field(body, "dueOn"),
-      githubRepositoryUrl: field(body, "githubRepositoryUrl"),
+      startsOn: body.startsOn,
+      dueOn: body.dueOn,
+      githubRepositoryUrl: body.githubRepositoryUrl,
     },
     createProjectUseCasePorts(env),
   );
@@ -246,9 +246,9 @@ async function updateProject(request: Request, env: Env, projectId: string) {
       description: body.description,
       status: body.status,
       // null clears a date, so a key that is there counts even when null.
-      startsOn: field(body, "startsOn"),
-      dueOn: field(body, "dueOn"),
-      githubRepositoryUrl: field(body, "githubRepositoryUrl"),
+      startsOn: body.startsOn,
+      dueOn: body.dueOn,
+      githubRepositoryUrl: body.githubRepositoryUrl,
     },
     createProjectUseCasePorts(env),
   );
@@ -274,9 +274,9 @@ async function createTaskStatus(request: Request, env: Env, projectId: string) {
       projectId,
       name: body.name,
       color: body.color,
-      isDone: statusFlag(field(body, "isDone")),
-      isArchived: statusFlag(field(body, "isArchived")),
-      isReview: statusFlag(field(body, "isReview")),
+      isDone: statusFlag(body.isDone),
+      isArchived: statusFlag(body.isArchived),
+      isReview: statusFlag(body.isReview),
     },
     createTaskUseCasePorts(env),
   );
@@ -292,9 +292,9 @@ async function updateTaskStatus(request: Request, env: Env, projectId: string, s
       name: body.name,
       color: body.color,
       position: body.position,
-      isDone: statusFlag(field(body, "isDone")),
-      isArchived: statusFlag(field(body, "isArchived")),
-      isReview: statusFlag(field(body, "isReview")),
+      isDone: statusFlag(body.isDone),
+      isArchived: statusFlag(body.isArchived),
+      isReview: statusFlag(body.isReview),
     },
     createTaskUseCasePorts(env),
   );
@@ -310,17 +310,14 @@ type MilestoneBody = { name?: unknown; dueOn?: unknown };
 
 async function createMilestone(env: Env, projectId: string, body: MilestoneBody) {
   return presentMilestone(
-    await createMilestoneUseCase(
-      { projectId, name: body.name, dueOn: field(body, "dueOn") },
-      createMilestoneUseCasePorts(env),
-    ),
+    await createMilestoneUseCase({ projectId, name: body.name, dueOn: body.dueOn }, createMilestoneUseCasePorts(env)),
   );
 }
 
 async function updateMilestone(env: Env, projectId: string, milestoneId: string, body: MilestoneBody) {
   return presentMilestone(
     await updateMilestoneUseCase(
-      { projectId, milestoneId, name: body.name, dueOn: field(body, "dueOn") },
+      { projectId, milestoneId, name: body.name, dueOn: body.dueOn },
       createMilestoneUseCasePorts(env),
     ),
   );
@@ -370,7 +367,7 @@ function templateInput(body: TaskTemplateInput): TaskTemplateInput {
     title: body.title,
     description: body.description,
     priority: body.priority,
-    categoryId: field(body, "categoryId"),
+    categoryId: body.categoryId,
     tags: body.tags,
   };
 }

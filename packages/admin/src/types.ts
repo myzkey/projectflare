@@ -510,8 +510,7 @@ export type TaskTemplate = {
 };
 
 /**
- * What a write sends (camelCase: the server reads these names; docs/api-cli.md lists which also take snake_case). A
- * field left out keeps its value, null clears it.
+ * What a write sends (camelCase: the server reads these names). A field left out keeps its value, null clears it.
  */
 export type ProjectBody = {
   name?: string;

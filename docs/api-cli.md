@@ -59,25 +59,6 @@ Everything else under `/api/cli/` is `404 not_found`, whatever the token: member
 - Comments come newest first: `?limit=` (default 20) and `?before=<createdAt>&beforeId=<id>` of the last one for the next page.
 - `PATCH /tasks/:taskId` takes `expectedVersion` like the app; a change made against an older version is `409 task_version_conflict` with the task as it is now.
 
-## Field Names
-
-A request's fields are camelCase. The fields below also take their snake_case spelling (`dueOn` or `due_on`), for older scripts and the webhooks; every other field takes its camelCase name only. A field is sent when the body has its key, even as `null` (which clears it on a change); when both spellings are sent, the camelCase one is read. The server reads them with `field` (`packages/cloudflare/src/presentation/http/request-body.ts`), the same way for `/api`, `/api/cli/` and MCP.
-
-| Request                                                | Fields that also take snake_case                                                                                                                                                                                                                 |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| create a task                                          | `assigneeUserId`, `startsOn`, `dueOn` (also the older `dueDate`, read when `dueOn` is empty), `parentTaskId`, `categoryId`, `categoryName`, `milestoneId`, `milestoneName`, `milestoneDueOn`, `externalUrl`, `githubIssueUrl`, `backlogIssueUrl` |
-| change a task, or several (`patch`)                    | `assigneeUserId`, `startsOn`, `dueOn`, `parentTaskId`, `categoryId`, `milestoneId`, `expectedVersion` (`categoryName` and `milestoneName` are camelCase only)                                                                                    |
-| add a dependency                                       | `dependsOnTaskId`                                                                                                                                                                                                                                |
-| create or change a wiki page                           | `bodyMarkdown`, `parentPageId`, `expectedRevision`                                                                                                                                                                                               |
-| move a wiki page; restore a revision                   | `parentPageId`, `beforePageId`; `expectedRevision`                                                                                                                                                                                               |
-| create or change a project                             | `startsOn`, `dueOn`, `githubRepositoryUrl`                                                                                                                                                                                                       |
-| create or change a status                              | `isDone`, `isArchived`, `isReview`                                                                                                                                                                                                               |
-| create or change a milestone                           | `dueOn`                                                                                                                                                                                                                                          |
-| link a GitHub repository                               | `projectId`, `repositoryUrl`                                                                                                                                                                                                                     |
-| webhook endpoint; notification channel; plugin install | `defaultPriority`; `channelType`, `targetUrl`; `pluginId`, `approvedCapabilities`                                                                                                                                                                |
-
-Until this version, creating a task read `assigneeUserId` in camelCase only and `external_url`, `github_issue_url`, `backlog_issue_url` in snake_case only; changing a task read `assigneeUserId`, and the wiki read `expectedRevision`, `parentPageId` and `beforePageId` (moving a page), in camelCase only. Each now takes both spellings. Where a task's creation got both spellings of `startsOn`, `parentTaskId`, `categoryId` or `milestoneId`, it read the snake_case one; it now reads the camelCase one.
-
 ## Limits, Read-Only, Managed Mode
 
 - Rate limit: per calling address (as `/mcp`), before the token is looked up, so guessing tokens is limited too.
