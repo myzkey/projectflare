@@ -36,8 +36,9 @@ describe.skipIf(!postgresServer)("PostgreSQL through Hyperdrive's path, on a rea
           .executeTakeFirstOrThrow()
       ).count;
     });
-    // COUNT(*) is a bigint, which node-postgres gives as text unless told otherwise.
-    expect(counted).toBe(1);
+    // COUNT(*) is a bigint, which node-postgres gives as text unless told otherwise. (The one who signed in and the
+    // sample project's two.)
+    expect(counted).toBe(3);
 
     // Every connection the requests opened is gone (the test's own is the one asking).
     const others = async () =>
