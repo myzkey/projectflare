@@ -90,6 +90,18 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * The key of a failure's message among a namespace's `errors`: the failure's code when `codes` lists it (the codes
+ * the namespace has words for), "failed" for anything else.
+ */
+export function knownErrorKey<const Code extends string>(
+  codes: readonly Code[],
+  failure: unknown,
+): `errors.${Code | "failed"}` {
+  const code = failure instanceof ApiError ? failure.code : null;
+  return `errors.${codes.find((known) => known === code) ?? "failed"}`;
+}
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return (await requestWithHeaders<T>(path, init)).body;
 }

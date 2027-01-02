@@ -3,7 +3,7 @@ import { Plus, Shapes, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useCategories, useCategoryMutations } from "@/entities/task";
 import { usePermissions } from "@/entities/project";
-import { ApiError, type TaskCategory } from "@/shared/api";
+import { knownErrorKey, type TaskCategory } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { manageCategoriesNs } from "../i18n";
@@ -14,12 +14,6 @@ const errorKeys = [
   "category_name_taken",
   "category_color_invalid",
 ] as const;
-
-/** The key of a failed category change's message (a known error code, or "failed"). */
-function categoryErrorMessage(failure: unknown): `errors.${(typeof errorKeys)[number] | "failed"}` {
-  const code = failure instanceof ApiError ? failure.code : "";
-  return `errors.${(errorKeys as readonly string[]).includes(code) ? (code as (typeof errorKeys)[number]) : "failed"}`;
-}
 
 /**
  * The project's task categories: their names and colours, changed in place (saved when a field is left), with how
@@ -32,7 +26,7 @@ export function CategorySettings({ projectId }: { projectId: string }) {
   const { create, update, remove } = useCategoryMutations(projectId);
   // The category whose delete button was pressed once: a second press deletes it.
   const [confirming, setConfirming] = useState<string | null>(null);
-  const fail = (failure: unknown) => notify.error(t(categoryErrorMessage(failure)));
+  const fail = (failure: unknown) => notify.error(t(knownErrorKey(errorKeys, failure)));
   // A refused change gives the field its saved value back (the row's key does not change, so it is not remade).
   const save = (category: TaskCategory, patch: { name?: string; color?: string }, restore: () => void) => {
     if (patch.name !== undefined && patch.name.trim() === category.name) return;

@@ -18,22 +18,28 @@ export function useSavedViews(projectId: string | null) {
 /** Saving, changing, ordering and removing views; each reloads the list. */
 export function useSavedViewMutations(projectId: string | null) {
   const queryClient = useQueryClient();
+  // The view dialog and menu say what went wrong in their own words.
+  const handled = { handlesError: true };
   const refresh = () => queryClient.invalidateQueries({ queryKey: savedViewsKey(projectId) });
   const id = projectId ?? "";
   return {
     create: useMutation({
+      meta: handled,
       mutationFn: (body: Parameters<typeof api.createSavedView>[1]) => api.createSavedView(id, body),
       onSuccess: refresh,
     }),
     update: useMutation({
+      meta: handled,
       mutationFn: ({ viewId, ...body }: SavedViewBody & { viewId: string }) => api.updateSavedView(id, viewId, body),
       onSettled: refresh,
     }),
     reorder: useMutation({
+      meta: handled,
       mutationFn: ({ shared, ids }: { shared: boolean; ids: string[] }) => api.reorderSavedViews(id, shared, ids),
       onSettled: refresh,
     }),
     remove: useMutation({
+      meta: handled,
       mutationFn: (viewId: string) => api.deleteSavedView(id, viewId),
       onSuccess: refresh,
     }),

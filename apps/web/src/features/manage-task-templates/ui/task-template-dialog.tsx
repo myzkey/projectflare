@@ -2,7 +2,7 @@ import { taskTemplateLimits } from "@projectflare/core/domain/task-template";
 import { taskTagLimits } from "@projectflare/core/domain/task";
 import { Button, Dialog, Field, FieldRow, Form, Inline, Input, MarkdownEditor, Select } from "@projectflare/ui";
 import { priorities, taskNs, useCategories, useTaskTemplateMutations } from "@/entities/task";
-import { ApiError, type TaskTemplate, type TaskTemplateBody } from "@/shared/api";
+import { knownErrorKey, type TaskTemplate, type TaskTemplateBody } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { manageTaskTemplatesNs } from "../i18n";
@@ -16,10 +16,7 @@ const errorKeys = [
   "category_not_found",
 ] as const;
 
-export function templateErrorMessage(failure: unknown): `errors.${(typeof errorKeys)[number] | "failed"}` {
-  const code = failure instanceof ApiError ? failure.code : "";
-  return `errors.${(errorKeys as readonly string[]).includes(code) ? (code as (typeof errorKeys)[number]) : "failed"}`;
-}
+export const templateErrorMessage = (failure: unknown) => knownErrorKey(errorKeys, failure);
 
 /** The tags field ("a, b"): room for a template's 20 full-length tags with their separators. */
 const tagsInputMaxLength = taskTemplateLimits.tags * (taskTagLimits.length + 2);

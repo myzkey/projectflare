@@ -6,6 +6,8 @@ export function useCreateTaskStatus(projectId: string | null) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (body: TaskStatusBody & { name: string }) => api.createTaskStatus(projectId ?? "", body),
+    // The status settings say what went wrong in their own words.
+    meta: { handlesError: true },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: projectKey(projectId) }),
   });
 }
@@ -19,6 +21,7 @@ export function useUpdateTaskStatus(projectId: string | null) {
   return useMutation({
     mutationFn: ({ status, patch }: { status: TaskStatusDefinition; patch: Partial<TaskStatusDefinition> }) =>
       api.updateTaskStatus(projectId ?? "", status.id, taskStatusBodyOf(patch)),
+    meta: { handlesError: true },
     onSuccess: () => {
       forgetTaskListCursor(queryClient, projectId);
       return queryClient.invalidateQueries({ queryKey: projectKey(projectId) });

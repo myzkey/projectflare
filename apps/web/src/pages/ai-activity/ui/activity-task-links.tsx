@@ -67,12 +67,7 @@ export function ActivityTaskLinks({ projectId, activity }: { projectId: string; 
                   icon={<X />}
                   label={t("unlinkTask", { task: name(task) })}
                   disabled={link.isPending}
-                  onClick={() =>
-                    link.mutate(
-                      { activityId: activity.id, taskId: task.id, unlink: true },
-                      { onError: (error) => notify.error(error) },
-                    )
-                  }
+                  onClick={() => link.mutate({ activityId: activity.id, taskId: task.id, unlink: true })}
                 />
               )}
             </Inline>
@@ -138,7 +133,6 @@ function LinkTaskDialog(props: { projectId: string; activity: AiActivity; linked
                             notify.success(t("linked"));
                             props.onClose();
                           },
-                          onError: (error) => notify.error(error),
                         },
                       )
                     }
@@ -191,7 +185,6 @@ function CreateTaskDialog(props: { projectId: string; activity: AiActivity; onCl
                   () => notify.error(t("taskCreatedNotLinked")),
                 );
               },
-              onError: (error) => notify.error(error),
             },
           );
         }}

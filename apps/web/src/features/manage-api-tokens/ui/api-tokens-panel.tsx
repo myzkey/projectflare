@@ -136,7 +136,6 @@ function CreateTokenForm({
               setName("");
               onCreated(result.token);
             },
-            onError: (error) => notify.error(error),
           },
         );
       }}
@@ -282,7 +281,6 @@ function TokenList({ workspaceId, tokens }: { workspaceId: string | null; tokens
                     if (!window.confirm(t("revokeConfirm", { name: token.name }))) return;
                     revoke.mutate(token.id, {
                       onSuccess: () => notify.success(t("revokedMessage")),
-                      onError: (error) => notify.error(error),
                     });
                   }}
                 >

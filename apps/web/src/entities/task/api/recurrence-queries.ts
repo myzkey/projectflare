@@ -47,27 +47,34 @@ export function useTaskRecurrence(taskId: string | null, source: string | null |
 /** Adding, changing, pausing, resuming and removing recurrences; each reloads the list. */
 export function useRecurrenceMutations(projectId: string) {
   const queryClient = useQueryClient();
+  // The recurrence dialog and settings say what went wrong in their own words.
+  const handled = { handlesError: true };
   const refresh = () => queryClient.invalidateQueries({ queryKey: recurrencesKey(projectId) });
   return {
     create: useMutation({
+      meta: handled,
       mutationFn: (body: RecurrenceBody & { template_id: string; rule: RecurrenceRule; timezone: string }) =>
         api.createRecurrence(projectId, body),
       onSuccess: refresh,
     }),
     update: useMutation({
+      meta: handled,
       mutationFn: ({ recurrenceId, ...body }: RecurrenceBody & { recurrenceId: string }) =>
         api.updateRecurrence(projectId, recurrenceId, body),
       onSettled: refresh,
     }),
     pause: useMutation({
+      meta: handled,
       mutationFn: (recurrenceId: string) => api.pauseRecurrence(projectId, recurrenceId),
       onSettled: refresh,
     }),
     resume: useMutation({
+      meta: handled,
       mutationFn: (recurrenceId: string) => api.resumeRecurrence(projectId, recurrenceId),
       onSettled: refresh,
     }),
     remove: useMutation({
+      meta: handled,
       mutationFn: (recurrenceId: string) => api.deleteRecurrence(projectId, recurrenceId),
       onSuccess: refresh,
     }),

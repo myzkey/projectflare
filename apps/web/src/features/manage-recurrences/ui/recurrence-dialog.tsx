@@ -16,7 +16,7 @@ import {
 import { useMemo, useState } from "react";
 import { AssigneeOptions } from "@/entities/member";
 import { useMilestones, useRecurrenceMutations, useTaskTemplates } from "@/entities/task";
-import { ApiError, type Recurrence, type RecurrenceRule } from "@/shared/api";
+import { knownErrorKey, type Recurrence, type RecurrenceRule } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { manageRecurrencesNs } from "../i18n";
@@ -48,10 +48,7 @@ const errorKeys = [
   "milestone_not_found",
 ] as const;
 
-export function recurrenceErrorMessage(failure: unknown): `errors.${(typeof errorKeys)[number] | "failed"}` {
-  const code = failure instanceof ApiError ? failure.code : "";
-  return `errors.${(errorKeys as readonly string[]).includes(code) ? (code as (typeof errorKeys)[number]) : "failed"}`;
-}
+export const recurrenceErrorMessage = (failure: unknown) => knownErrorKey(errorKeys, failure);
 
 const todayIn = (timezone: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(

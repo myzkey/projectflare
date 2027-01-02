@@ -18,23 +18,29 @@ export function useTaskTemplates(projectId: string | null) {
 /** Adding, changing, ordering and removing templates; each reloads the list. */
 export function useTaskTemplateMutations(projectId: string | null) {
   const queryClient = useQueryClient();
+  // The template dialog and settings say what went wrong in their own words.
+  const handled = { handlesError: true };
   const refresh = () => queryClient.invalidateQueries({ queryKey: taskTemplatesKey(projectId) });
   const id = projectId ?? "";
   return {
     create: useMutation({
+      meta: handled,
       mutationFn: (body: TaskTemplateBody & { name: string }) => api.createTaskTemplate(id, body),
       onSuccess: refresh,
     }),
     update: useMutation({
+      meta: handled,
       mutationFn: ({ templateId, ...body }: TaskTemplateBody & { templateId: string }) =>
         api.updateTaskTemplate(id, templateId, body),
       onSettled: refresh,
     }),
     reorder: useMutation({
+      meta: handled,
       mutationFn: (ids: string[]) => api.reorderTaskTemplates(id, ids),
       onSettled: refresh,
     }),
     remove: useMutation({
+      meta: handled,
       mutationFn: (templateId: string) => api.deleteTaskTemplate(id, templateId),
       onSuccess: refresh,
     }),
