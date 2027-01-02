@@ -118,26 +118,6 @@ describe("React app: project, personal and organization settings", () => {
     expect(screen.queryByRole("form", { name: "Project settings" })).toBeNull();
   });
 
-  it("sends an old link to the project's members to the members tab of its settings", async () => {
-    window.history.replaceState(null, "", "/projects/mvp/members");
-    render(<App />);
-
-    await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/settings"));
-    expect(window.location.search).toBe("?tab=members");
-    expect((await screen.findByRole("button", { name: "Members" })).getAttribute("aria-current")).toBe("true");
-  });
-
-  it("sends an old link to the project's integrations to that tab of its settings, keeping the section", async () => {
-    window.history.replaceState(null, "", "/projects/mvp/integrations?section=notifications");
-    render(<App />);
-
-    await waitFor(() => expect(window.location.pathname).toBe("/projects/mvp/settings"));
-    const search = new URLSearchParams(window.location.search);
-    expect(search.get("tab")).toBe("integrations");
-    expect(search.get("section")).toBe("notifications");
-    expect(await screen.findByPlaceholderText("Slack Incoming Webhook URL")).toBeTruthy();
-  });
-
   it("releases a linked repository after a confirmation, and shows the organization's webhook secret once", async () => {
     let webhook: Record<string, unknown> = { id: null, path: null, url: null, configured: false, created_at: null };
     const made = {

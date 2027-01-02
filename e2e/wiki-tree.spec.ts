@@ -63,7 +63,7 @@ test("adds child pages under a page from the page list", async ({ page, api, uni
   await toggle.click();
   await expect(pageList(page).getByRole("button", { name: first, exact: true })).toHaveCount(0);
   await expect(pageList(page).getByRole("button", { name: second, exact: true })).toHaveCount(0);
-  const pages = await api.get<WikiPageJson[]>(`/api/projects/${project.id}/wiki?fields=summary`);
+  const pages = await api.get<WikiPageJson[]>(`/api/projects/${project.id}/wiki`);
   const children = pages.filter((item) => item.parentPageId === parent.id).map((item) => item.title);
   expect(children.sort()).toEqual([first, second].sort());
 });

@@ -95,7 +95,7 @@ describe("automation and flow metrics UI", () => {
   afterEach(resetApp);
 
   it("lists rules in words and creates one", async () => {
-    openApp("/projects/p/integrations?section=automations");
+    openApp("/projects/p/settings?tab=integrations&section=automations");
     const rules = await screen.findByRole("list", { name: "オートメーション" });
     const row = within(rules).getByRole("listitem", { name: "完了したら担当を外す" });
     await waitFor(() => expect(row.textContent).toContain("ステータスが「完了」になったとき"));

@@ -147,7 +147,7 @@ const refusals: Refusal[] = [
   },
   {
     name: "an automation switched off",
-    path: "/projects/mvp/integrations?section=automations",
+    path: "/projects/mvp/settings?tab=integrations&section=automations",
     api: { "/api/projects/prj_1/automations": [rule], "/api/projects/prj_1/automation-runs": [] },
     request: "PATCH /api/projects/prj_1/automations/rule_1",
     error: { code: "automation_rule_not_found", status: 404 },
@@ -160,7 +160,7 @@ const refusals: Refusal[] = [
   },
   {
     name: "an automation over the project's limit",
-    path: "/projects/mvp/integrations?section=automations",
+    path: "/projects/mvp/settings?tab=integrations&section=automations",
     api: { "/api/projects/prj_1/automations": [rule], "/api/projects/prj_1/automation-runs": [] },
     request: "PATCH /api/projects/prj_1/automations/rule_1",
     error: { code: "automation_limit_reached", status: 409, limit: "enabledRules", max: 50 },

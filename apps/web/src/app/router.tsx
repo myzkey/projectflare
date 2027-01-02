@@ -49,9 +49,6 @@ const headerActions: Partial<Record<View, HeaderAction>> = {
  * Picks the page from the path. "/" and unknown projects go to the project opened last (or the first), keeping the
  * page; "/projects" lists them all.
  */
-/** Old addresses of what are now tabs of a project's settings. */
-const settingsTabViews = new Set<string>(["members", "integrations", "plugins"]);
-
 export function AppRouter() {
   const { t } = useAppTranslation(commonNs);
   const route = useRoute();
@@ -65,7 +62,7 @@ export function AppRouter() {
   usePrefetchPages();
   // The settings' integrations and plugins tabs load with the settings, not when they are first opened: the tab
   // shows at once.
-  const inSettings = route.view === "projectSettings" || settingsTabViews.has(route.view);
+  const inSettings = route.view === "projectSettings";
   useEffect(() => {
     if (!inSettings) return;
     void IntegrationsPage.preload().catch(() => {});
@@ -83,18 +80,8 @@ export function AppRouter() {
     route.view === "newProject" ||
     route.view === "projects";
 
-  // The project's members, integrations and plugins are tabs of its settings now: an old link opens them there,
-  // keeping what else it asked for (an integration's ?section=).
   useEffect(() => {
-    if (!settingsTabViews.has(route.view) || !known) return;
-    const search = new URLSearchParams(window.location.search);
-    search.set("tab", route.view);
-    navigate({ ...route, view: "projectSettings" }, { replace: true, search: `?${search}` });
-  }, [route, known]);
-
-  useEffect(() => {
-    // An old link to a settings tab is moved to the settings by the effect above.
-    if (isPending || projectless || !fallback || (settingsTabViews.has(route.view) && known)) return;
+    if (isPending || projectless || !fallback) return;
     // A page may have moved on in this same commit (its effects run before these: a viewer sent from a task's form
     // to the task), so the path is read again: `route` may already be the one it left.
     const current = parseRoute(window.location.pathname);

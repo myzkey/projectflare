@@ -492,8 +492,7 @@ export const api = {
   uploadTaskAttachment: (taskId: string, body: FormData) =>
     postForm<Attachment>(`/api/tasks/${taskId}/attachments`, body),
   /** The pages as the tree lists them (id, parent, title, revision): the rest of a page comes with `wikiPage`. */
-  wikiPageSummaries: (projectId: string) =>
-    requestJson<WikiPageSummary[]>(`/api/projects/${projectId}/wiki?fields=summary`),
+  wikiPageSummaries: (projectId: string) => requestJson<WikiPageSummary[]>(`/api/projects/${projectId}/wiki`),
   wikiPage: (pageId: string) => requestJson<WikiPage>(`/api/wiki/${pageId}`),
   saveWikiPage: (projectId: string, pageId: string | null, body: WikiPageBody) =>
     pageId

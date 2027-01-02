@@ -34,7 +34,6 @@ import { SidebarProjects } from "./sidebar-projects";
 
 /** Task pages that belong under "Tasks" in the navigation. */
 const taskViews = new Set<string>(["task", "newTask", "editTask"]);
-const projectSettingsViews = new Set<string>(["members", "integrations", "plugins"]);
 
 /** The primary button at the end of the page header. Each page picks its own; most have none. */
 export type HeaderAction = "newTask";
@@ -96,11 +95,7 @@ export function AppLayout({ headerAction, children }: { headerAction?: HeaderAct
   const unread = useUnreadNotificationCount(workspaceId) + useAnnouncements(workspaceId).unreadCount;
   // The organization settings are not about the project: they sit at the bottom, next to the signed-in person.
   const projectViews = navigationViews.filter((view) => view !== "settings");
-  const isActive = (view: NavigationView) =>
-    route.view === view ||
-    (taskViews.has(route.view) && view === "tasks") ||
-    // Integrations and plugins are tabs of the project's settings.
-    (projectSettingsViews.has(route.view) && view === "projectSettings");
+  const isActive = (view: NavigationView) => route.view === view || (taskViews.has(route.view) && view === "tasks");
   // Pages outside a project (organization, personal settings, a new project, the pages across projects): no
   // project is current, and its header and tabs are not shown.
   const organizationPage = route.view === "settings" || route.view === "member";

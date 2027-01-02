@@ -190,8 +190,8 @@ packages/core/src/ports/task-flow.ts, packages/core/src/ports/outbox.ts
 Lists and searches read what they show:
 
 - `GET /api/projects/:id/wiki` lists the pages with only what the tree, its filter, the breadcrumbs and the
-  editor's parent picker use: `id`, `parentPageId`, `title`, and `revision` (which a restore sends back)
-  (`?fields=summary`, which the web app sends, gives the same). `WikiRepository.listPageTree` reads them from
+  editor's parent picker use: `id`, `parentPageId`, `title`, and `revision` (which a restore sends back).
+  `WikiRepository.listPageTree` reads them from
   `wiki_pages_tree_idx`, an index in the list's order that holds those columns. The open page, with its slug and
   body, is read with `GET /api/wiki/:id`. No repository method lists pages with their bodies; the filter in the
   tree matches titles, and searching bodies is the MCP search (`WikiRepository.searchPages`).
