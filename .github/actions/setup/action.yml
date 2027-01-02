@@ -1,0 +1,14 @@
+# What every job needs after its checkout: pnpm (the version of package.json's packageManager), the Node.js of
+# package.json, and the dependencies exactly as the lockfile has them, with pnpm's store cached by the lockfile.
+name: Set up pnpm, Node.js and the dependencies
+description: Installs pnpm, the Node.js version of package.json and the lockfile's dependencies. Check out first.
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      with:
+        node-version-file: package.json
+        cache: pnpm
+    - run: pnpm install --frozen-lockfile
+      shell: bash
