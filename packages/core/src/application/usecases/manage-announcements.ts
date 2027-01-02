@@ -1,6 +1,7 @@
 import { announcementLimits } from "../../domain/announcement";
 import { ApplicationError } from "../../domain/errors";
 import { isNewerRelease, upstreamRepository } from "../../domain/system-update";
+import { parseName, parseOptional, parseText } from "../../domain/values";
 import type { AnnouncementPorts } from "../../ports/announcements";
 
 /**
@@ -124,10 +125,20 @@ export async function createAnnouncementUseCase(
   input: { title?: unknown; body?: unknown },
   ports: AnnouncementPorts,
 ): Promise<AnnouncementList> {
-  const title = typeof input.title === "string" ? input.title.trim() : "";
-  const body = typeof input.body === "string" ? input.body.trim() : "";
-  if (!title || title.length > announcementLimits.title) throw new ApplicationError("invalid_title", 400);
-  if (body.length > announcementLimits.body) throw new ApplicationError("invalid_body", 400);
+  const title = parseName(input.title, {
+    field: "title",
+    max: announcementLimits.title,
+    codes: { type: "invalid_title", required: "invalid_title", tooLong: "invalid_title", invalid: "invalid_title" },
+  });
+  // No body is an empty one; its length is counted once trimmed.
+  const body =
+    parseOptional(input.body, (value) =>
+      parseText(typeof value === "string" ? value.trim() : value, {
+        field: "body",
+        max: announcementLimits.body,
+        codes: { type: "invalid_body", tooLong: "invalid_body", invalid: "invalid_body" },
+      }),
+    ) ?? "";
   const id = ports.ids.next();
   const createdAt = ports.clock.now();
   await ports.announcements.create({

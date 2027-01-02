@@ -15,6 +15,7 @@ import {
   templateDeletedPauseReason,
 } from "../../domain/recurrence";
 import { isOpenTaskIn, taskTagLimits } from "../../domain/task";
+import { parseBoolean, parseId, parseInteger, parseOptional } from "../../domain/values";
 import type { ChangeContext } from "../../domain/task-history";
 import type { RecurrenceFields, RecurrenceRunPorts, RecurrenceUseCasePorts } from "../../ports/recurrences";
 import type { RecurrenceQueueMessage } from "../../ports/queue";
@@ -297,11 +298,6 @@ async function templateOf(projectId: string, templateId: string, ports: Recurren
   return (await ports.templates.list(projectId)).find((template) => template.id === templateId) ?? null;
 }
 
-function checkBoolean(value: unknown, code: string): boolean {
-  if (typeof value !== "boolean") throw new ApplicationError(code, 400);
-  return value;
-}
-
 async function checkFields(
   projectId: string,
   input: RecurrenceInput,
@@ -311,8 +307,10 @@ async function checkFields(
   const given = (key: keyof RecurrenceInput) => input[key] !== undefined || !current;
   let templateId = current?.templateId ?? null;
   if (given("templateId")) {
-    templateId = typeof input.templateId === "string" && input.templateId ? input.templateId : null;
-    if (!templateId) throw new ApplicationError("recurrence_template_required", 400);
+    templateId = parseId(input.templateId, {
+      field: "templateId",
+      codes: { type: "recurrence_template_required", required: "recurrence_template_required" },
+    });
     if (!(await templateOf(projectId, templateId, ports))) throw new ApplicationError("template_not_found", 400);
   }
   const timezone = given("timezone") ? checkTimeZone(input.timezone) : (current?.timezone as string);
@@ -328,20 +326,22 @@ async function checkFields(
   if (endsOn && endsOn < startsOn) throw new ApplicationError("recurrence_ends_before_start", 400);
   let dueOffsetDays = current?.dueOffsetDays ?? 0;
   if (input.dueOffsetDays !== undefined) {
-    const value = input.dueOffsetDays;
-    if (!Number.isInteger(value) || (value as number) < 0 || (value as number) > recurrenceDueOffsetMaxDays) {
-      throw new ApplicationError("recurrence_due_offset_invalid", 400);
-    }
-    dueOffsetDays = value as number;
+    dueOffsetDays = parseInteger(input.dueOffsetDays, {
+      field: "dueOffsetDays",
+      min: 0,
+      max: recurrenceDueOffsetMaxDays,
+      code: "recurrence_due_offset_invalid",
+    });
   }
   let assigneeUserId = current?.assigneeUserId ?? null;
   if (input.assigneeUserId !== undefined) {
-    const id = typeof input.assigneeUserId === "string" && input.assigneeUserId ? input.assigneeUserId : null;
+    // null or "" clears it; anything but an id is refused, never read as "no assignee".
+    const id = parseOptional(input.assigneeUserId, (value) => parseId(value, { field: "assigneeUserId" })) ?? null;
     assigneeUserId = await assignableUserIdUseCase(projectId, id, { members: ports.members });
   }
   let milestoneId = current?.milestoneId ?? null;
   if (input.milestoneId !== undefined) {
-    milestoneId = typeof input.milestoneId === "string" && input.milestoneId ? input.milestoneId : null;
+    milestoneId = parseOptional(input.milestoneId, (value) => parseId(value, { field: "milestoneId" })) ?? null;
     if (milestoneId && !(await ports.recurrences.milestoneExists(projectId, milestoneId))) {
       throw new ApplicationError("milestone_not_found", 400);
     }
@@ -357,11 +357,14 @@ async function checkFields(
     dueOffsetDays: dueOffsetDays,
     startOnOccurrence:
       input.startOnOccurrence !== undefined
-        ? checkBoolean(input.startOnOccurrence, "recurrence_start_on_occurrence_invalid")
+        ? parseBoolean(input.startOnOccurrence, {
+            field: "startOnOccurrence",
+            code: "recurrence_start_on_occurrence_invalid",
+          })
         : (current?.startOnOccurrence ?? true),
     skipIfOpen:
       input.skipIfOpen !== undefined
-        ? checkBoolean(input.skipIfOpen, "recurrence_skip_if_open_invalid")
+        ? parseBoolean(input.skipIfOpen, { field: "skipIfOpen", code: "recurrence_skip_if_open_invalid" })
         : (current?.skipIfOpen ?? false),
     nextRunAt: current?.nextRunAt ?? null,
   };

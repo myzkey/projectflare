@@ -68,6 +68,28 @@ describe.each(testDialects)("task templates on %s", (dialect) => {
     expect(other).toMatchObject({ status: 400, body: { error: "category_not_found" } });
   });
 
+  it("refuses a category that is not an id, and keeps the template's category", async () => {
+    const made = await api("POST", "/api/projects/prj_a/task-templates", { name: "Bug", categoryId: "cat_bug" });
+    expect(made.body.categoryId).toBe("cat_bug");
+    for (const categoryId of [5, true, ["cat_bug"], { id: "cat_bug" }]) {
+      expect(
+        await api("PATCH", `/api/projects/prj_a/task-templates/${made.body.id}`, { categoryId }),
+        JSON.stringify(categoryId),
+      ).toMatchObject({ status: 400, body: { error: "invalid_field", field: "categoryId" } });
+      expect(await api("POST", "/api/projects/prj_a/task-templates", { name: "Y", categoryId })).toMatchObject({
+        status: 400,
+        body: { error: "invalid_field", field: "categoryId" },
+      });
+    }
+    expect(await db.get("SELECT category_id FROM task_templates WHERE id = ?", made.body.id)).toEqual({
+      category_id: "cat_bug",
+    });
+    // null and "" still take it out of its category.
+    expect(
+      (await api("PATCH", `/api/projects/prj_a/task-templates/${made.body.id}`, { categoryId: "" })).body.categoryId,
+    ).toBeNull();
+  });
+
   it("refuses a tag longer than a task's tag", async () => {
     const tag = "t".repeat(50);
     const tooLong = await api("POST", "/api/projects/prj_a/task-templates", { name: "X", tags: `a, ${tag}x` });
