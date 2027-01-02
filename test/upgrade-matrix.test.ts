@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { verifiedUpgradeSources } from "../packages/core/src/domain/release-metadata";
+import { buildReleaseMetadata, verifiedUpgradeSources } from "../packages/core/src/domain/release-metadata";
+import { readPolicy } from "../scripts/release/metadata";
 import { upgradeMatrix } from "../scripts/upgrade/matrix";
 import { joinResults } from "../scripts/upgrade/results";
 
@@ -65,5 +66,37 @@ describe("the oldest release checked", () => {
   it("is the same in docs/updates.md as in the matrix", () => {
     const { oldest } = JSON.parse(readFileSync("scripts/upgrade/matrix.json", "utf8")) as { oldest: string };
     expect(readFileSync("docs/updates.md", "utf8")).toContain(`The oldest release checked is **${oldest}**`);
+  });
+
+  it("is the support floor, which the matrix's result proves to the release metadata generator", () => {
+    const { oldest, also } = JSON.parse(readFileSync("scripts/upgrade/matrix.json", "utf8")) as {
+      oldest: string;
+      also: string[];
+    };
+    const policy = readPolicy(JSON.parse(readFileSync("scripts/release/policy.json", "utf8")));
+    expect(policy.supportMinimumVersion).toBe("0.0.5");
+    expect(oldest).toBe(`v${policy.supportMinimumVersion}`);
+
+    // The next release: every tag so far is before it, and the matrix is only the supported ones.
+    const commit = "a".repeat(40);
+    const matrix = upgradeMatrix(["v0.0.1", "v0.0.2", "v0.0.3", "v0.0.4", "v0.0.5"], [oldest, ...also, oldest]);
+    expect(matrix).toEqual(["v0.0.5"]);
+    const release = { tag: "v0.0.6", commit, packageVersion: "0.0.6", publishedAt: "2027-02-01T09:00:00Z", policy };
+    const result = (status: string) => ({
+      schemaVersion: 1,
+      target: { commit },
+      results: matrix.flatMap((from) => [
+        { from, database: "d1", status: "passed" },
+        { from, database: "postgresql", status },
+      ]),
+    });
+    expect(buildReleaseMetadata({ ...release, upgradeResult: result("passed") })).toMatchObject({
+      support: { minimumVersion: "0.0.5" },
+      directUpgrade: { status: "verified", verifiedFrom: ["0.0.5"], minimumVersion: "0.0.5" },
+    });
+    // A floor that did not pass on every database is never published.
+    expect(() => buildReleaseMetadata({ ...release, upgradeResult: result("failed") })).toThrow(
+      /support floor 0\.0\.5/,
+    );
   });
 });

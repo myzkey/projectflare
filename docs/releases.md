@@ -29,7 +29,9 @@ updater does, and reads only these from it:
 4. When a security fix ships, or the supported range changes, update `scripts/release/policy.json`:
    `securityFixes` lists every known fix (`id`, `severity`, `fixedIn`, optional `introducedIn`, `url` on
    `github.com/myzkey/projectflare`), not only this release's; `supportMinimumVersion` is the oldest supported
-   version, or `null` while none is stated. A floor is only ever set to a version the upgrade CI proves.
+   version, written without `v` (now `"0.0.5"`; `null` states none). A floor is only ever set to a version the
+   upgrade CI proves: keep `oldest` in `scripts/upgrade/matrix.json` at the same release (`"v0.0.5"`), so that only
+   supported releases are checked and the floor is always one of them.
 5. Merge to `main` and wait for the **Direct upgrades** workflow of that commit to be green
    ([updates.md](./updates.md#direct-updates)): its result is what the release states as verified. A release is not
    made from a commit whose run failed. Then create the GitHub Release `vX.Y.Z` on that commit (not a draft kept for later edits of its
