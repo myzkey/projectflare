@@ -9,12 +9,14 @@ import {
   ItemRow,
   Panel,
   Select,
+  StaticField,
   Text,
 } from "@projectflare/ui";
-import { RadioTower, Trash2 } from "lucide-react";
+import { Copy, RadioTower, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { useCreateWebhookEndpoint, useDeleteWebhookEndpoint, useWebhookEndpoints } from "@/entities/integration";
 import { priorities, taskNs } from "@/entities/task";
-import { useAppTranslation } from "@/shared/i18n";
+import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { integrationsNs } from "../i18n";
 import { LoadingRows, submit } from "./section-parts";
@@ -23,9 +25,12 @@ import { LoadingRows, submit } from "./section-parts";
 export function WebhooksSection({ projectId }: { projectId: string }) {
   const { t } = useAppTranslation(integrationsNs);
   const { t: taskT } = useAppTranslation(taskNs);
+  const { t: commonT } = useAppTranslation(commonNs);
   const { items: endpoints, loading: endpointsLoading } = useWebhookEndpoints(projectId);
   const createEndpoint = useCreateWebhookEndpoint(projectId);
   const deleteEndpoint = useDeleteWebhookEndpoint(projectId);
+  // The token of the endpoint just made. The server gives it once, so it stays here until it is dismissed.
+  const [created, setCreated] = useState<{ name: string; token: string } | null>(null);
   const loadingRows = <LoadingRows />;
 
   return (
@@ -44,12 +49,7 @@ export function WebhooksSection({ projectId }: { projectId: string }) {
             {
               onSuccess: (endpoint) => {
                 options.onSuccess();
-                notify.success(
-                  t("newToken", {
-                    token: endpoint.token ?? t("hidden"),
-                    endpoint: endpoint.endpoint_url ?? `/api/webhooks/generic/${endpoint.id}`,
-                  }),
-                );
+                setCreated(endpoint.token ? { name: endpoint.name, token: endpoint.token } : null);
               },
             },
           ),
@@ -74,6 +74,34 @@ export function WebhooksSection({ projectId }: { projectId: string }) {
           {t("createEndpoint")}
         </Button>
       </Form>
+      {created && (
+        <StaticField
+          label={t("newToken", { name: created.name })}
+          value={created.token}
+          mono={true}
+          hint={t("tokenOnce")}
+          action={
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Copy />}
+                onClick={() =>
+                  void navigator.clipboard
+                    ?.writeText(created.token)
+                    .then(() => notify.success(t("copied")))
+                    .catch(notify.error)
+                }
+              >
+                {t("copy")}
+              </Button>
+              <Button variant="secondary" size="sm" onClick={() => setCreated(null)}>
+                {commonT("dismiss")}
+              </Button>
+            </>
+          }
+        />
+      )}
       {endpointsLoading ? (
         loadingRows
       ) : endpoints.length ? (
