@@ -80,6 +80,16 @@ export type Env = {
   DEPLOY_HOOK_URL?: string;
   /** "stable" or "edge": the update channel this installation follows. */
   UPDATE_CHANNEL?: string;
+  /**
+   * Where the opt-in version report is sent (docs/operations.md, "Version report"): a plain https address. There is
+   * no default: without it nothing can be sent, whatever an admin chose.
+   */
+  VERSION_REPORT_URL?: string;
+  /**
+   * "off" forces the version report off and wins over the admin's choice in the app. Anything else, or nothing,
+   * leaves the choice to the app, where it is off until an admin says yes. Separate from UPDATE_CHECK.
+   */
+  VERSION_REPORT?: string;
   /** Cloudflare Email Service binding for invitation emails (optional). */
   EMAIL?: { send(message: EmailSendMessage): Promise<{ messageId: string }> };
   /** Sender address on a domain onboarded to Email Service, e.g. invites@example.com. */
@@ -150,4 +160,9 @@ export function managedAuthConfig(env: Env): ManagedAuthConfig | null {
 /** The check for official releases is on unless the installation set UPDATE_CHECK to off. */
 export function isUpdateCheckEnabled(env: Pick<Env, "UPDATE_CHECK">): boolean {
   return !["off", "false", "0"].includes(env.UPDATE_CHECK?.trim().toLowerCase() ?? "");
+}
+
+/** The installation forced the version report off (VERSION_REPORT=off): the app's setting cannot switch it on. */
+export function isVersionReportForcedOff(env: Pick<Env, "VERSION_REPORT">): boolean {
+  return ["off", "false", "0"].includes(env.VERSION_REPORT?.trim().toLowerCase() ?? "");
 }

@@ -265,6 +265,19 @@ export type InstanceSettingsTable = {
   updated_at: Generated<string>;
 };
 
+export type InstanceVersionReportTable = {
+  id: string;
+  choice: string;
+  decided_at: string;
+  instance_id: string | null;
+  instance_id_created_at: string | null;
+  next_send_at: string | null;
+  last_attempt_at: string | null;
+  last_result: string | null;
+  last_sent_at: string | null;
+  failures: Generated<number>;
+};
+
 export type NotificationChannelsTable = {
   id: string;
   project_id: string;
@@ -715,6 +728,7 @@ export type Database = {
   instance_operation_lock: InstanceOperationLockTable;
   instance_restores: InstanceRestoresTable;
   instance_settings: InstanceSettingsTable;
+  instance_version_report: InstanceVersionReportTable;
   notification_channels: NotificationChannelsTable;
   notifications: NotificationsTable;
   outbox_messages: OutboxMessagesTable;
@@ -928,6 +942,18 @@ export const tableColumns = {
   instance_operation_lock: ["id", "operation_id", "command", "started_at", "expires_at"],
   instance_restores: ["id", "status", "manifest_json", "started_at", "finished_at"],
   instance_settings: ["id", "limits_json", "state", "state_reason", "updated_at"],
+  instance_version_report: [
+    "id",
+    "choice",
+    "decided_at",
+    "instance_id",
+    "instance_id_created_at",
+    "next_send_at",
+    "last_attempt_at",
+    "last_result",
+    "last_sent_at",
+    "failures",
+  ],
   notification_channels: [
     "id",
     "project_id",
@@ -1196,6 +1222,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0055_release_metadata.sql",
-  postgres: "0048_release_metadata.sql",
+  sqlite: "0056_version_report.sql",
+  postgres: "0049_version_report.sql",
 } as const;
