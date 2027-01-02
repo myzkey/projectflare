@@ -3,34 +3,20 @@ import {
   clearAccessKeyCache,
   verifyAccessJwt,
 } from "../packages/cloudflare/src/infrastructure/cloudflare/identity/access-jwt";
+import { encode, rsaSigner } from "./support/jwt";
 
 const config = { teamDomain: "team.cloudflareaccess.com", audience: "aud_123" };
 const now = Date.UTC(2026, 11, 1);
 
-const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
-
 async function setup() {
-  const pair = (await crypto.subtle.generateKey(
-    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
-    true,
-    ["sign", "verify"],
-  )) as CryptoKeyPair;
-  const jwk = { ...(await crypto.subtle.exportKey("jwk", pair.publicKey)), kid: "key_1" };
+  const { jwk, sign: signWith } = await rsaSigner("key_1");
   let fetches = 0;
   const fetcher = (async (url: string) => {
     fetches += 1;
     expect(url).toBe("https://team.cloudflareaccess.com/cdn-cgi/access/certs");
     return Response.json({ keys: [jwk] });
   }) as unknown as typeof fetch;
-  const sign = async (claims: Record<string, unknown>, kid = "key_1") => {
-    const unsigned = `${encode({ alg: "RS256", kid })}.${encode(claims)}`;
-    const signature = await crypto.subtle.sign(
-      "RSASSA-PKCS1-v1_5",
-      pair.privateKey,
-      new TextEncoder().encode(unsigned),
-    );
-    return `${unsigned}.${Buffer.from(signature).toString("base64url")}`;
-  };
+  const sign = (claims: Record<string, unknown>, kid = "key_1") => signWith(claims, { alg: "RS256", kid });
   return { sign, fetcher, fetches: () => fetches };
 }
 

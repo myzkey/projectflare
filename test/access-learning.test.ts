@@ -3,33 +3,19 @@ import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { clearAccessKeyCache } from "../packages/cloudflare/src/infrastructure/cloudflare/identity/access-jwt";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
-
-const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+import { encode, rsaSigner } from "./support/jwt";
 
 /** An Access team with its own signing key, serving it at /cdn-cgi/access/certs. */
 async function accessTeam(teamDomain: string, audience: string) {
-  const pair = (await crypto.subtle.generateKey(
-    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
-    true,
-    ["sign", "verify"],
-  )) as CryptoKeyPair;
-  const kid = `key_${teamDomain}`;
-  const jwk = { ...(await crypto.subtle.exportKey("jwk", pair.publicKey)), kid };
-  const token = async (email: string, claims: Record<string, unknown> = {}) => {
-    const unsigned = `${encode({ alg: "RS256", kid })}.${encode({
+  const { jwk, sign } = await rsaSigner(`key_${teamDomain}`);
+  const token = (email: string, claims: Record<string, unknown> = {}) =>
+    sign({
       aud: [audience],
       iss: `https://${teamDomain}`,
       exp: Math.floor(Date.now() / 1000) + 600,
       email,
       ...claims,
-    })}`;
-    const signature = await crypto.subtle.sign(
-      "RSASSA-PKCS1-v1_5",
-      pair.privateKey,
-      new TextEncoder().encode(unsigned),
-    );
-    return `${unsigned}.${Buffer.from(signature).toString("base64url")}`;
-  };
+    });
   return { teamDomain, audience, jwk, token };
 }
 
