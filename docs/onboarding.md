@@ -10,8 +10,8 @@ On a fresh installation the first person to sign in becomes the owner of its org
 1. **The language, the organization and you.** The language comes first (for this browser, as in Personal settings);
    then the organization's name (the starting names "ProjectFlare Demo" and "ProjectFlare"
    are not offered as one) and their own display name.
-2. **The sample project** (D1 installations only, which start with "Cloudflare Native MVP"): keep it to try things
-   out, or remove it with its tasks, wiki pages and files and start empty.
+2. **The sample project** (a new installation starts with "Cloudflare Native MVP", on D1 and on PostgreSQL): keep it
+   to try things out, or remove it with its tasks, wiki pages and files and start empty.
 3. **A first project.** A name is enough; it can be skipped.
 4. **Invitations.** The usual invitation form; it can be skipped.
 
@@ -45,6 +45,10 @@ does not come back on another device.
 `migrations/0014_onboarding.sql` (and `migrations-postgres/0006_onboarding.sql`) only add columns. An organization
 that already has members is marked as set up, and its members as welcomed, so nobody already using an installation
 gets the walk-through or the welcome; the Getting started list still shows its admins what is left.
+
+`migrations-postgres/0047_sample_project.sql` gives a new PostgreSQL installation the sample project, the starting
+name "ProjectFlare Demo" and the sample plugin, as D1's migrations do. It adds them only where nobody has joined the
+organization yet and there is no sample project: a PostgreSQL installation already in use is left as it is.
 
 ## API
 

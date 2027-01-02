@@ -1181,5 +1181,5 @@ export const tableColumns = {
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
   sqlite: "0054_ai_activity_task_links.sql",
-  postgres: "0046_ai_activity_task_links.sql",
+  postgres: "0047_sample_project.sql",
 } as const;

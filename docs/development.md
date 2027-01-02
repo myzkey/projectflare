@@ -188,16 +188,15 @@ test("shows a new task on the board", async ({ page, app, api, project, unique }
 
 ### End-to-end tests on PostgreSQL
 
-With `E2E_DATABASE=postgres` the same specs run against a Worker on PostgreSQL. `scripts/e2e/server.ts` then drops and creates a database of its own on the server at `E2E_POSTGRES_URL`, named after its port as the state directory is (`pf_e2e_<port>`; the URL's own database is only used for that), applies `migrations-postgres/` with the production migrator and loads the demo data (`node scripts/seed/run.ts --postgres`: the seed's rows as on D1, without the sample tasks D1's first migration adds). The Worker starts with `DATABASE_DRIVER=postgres` and a `HYPERDRIVE` binding in place of `DB`, as a PostgreSQL deployment has it; wrangler gives the binding the database's URL (`CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`). `pnpm test:e2e:cli` follows the same variables.
+With `E2E_DATABASE=postgres` the same specs run against a Worker on PostgreSQL. `scripts/e2e/server.ts` then drops and creates a database of its own on the server at `E2E_POSTGRES_URL`, named after its port as the state directory is (`pf_e2e_<port>`; the URL's own database is only used for that), applies `migrations-postgres/` with the production migrator and loads the demo data (`node scripts/seed/run.ts --postgres`: the same rows as on D1). The Worker starts with `DATABASE_DRIVER=postgres` and a `HYPERDRIVE` binding in place of `DB`, as a PostgreSQL deployment has it; wrangler gives the binding the database's URL (`CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`). `pnpm test:e2e:cli` follows the same variables.
 
 ```sh
 docker run --rm -d -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17
 E2E_DATABASE=postgres pnpm test:e2e
 ```
 
-CI runs both: the End-to-end tests workflow has a `playwright` job (D1) and a `playwright-postgres` job (a `postgres:17` service). Two things differ there:
+CI runs both: the End-to-end tests workflow has a `playwright` job (D1) and a `playwright-postgres` job (a `postgres:17` service). One thing differs there:
 
-- `e2e/onboarding.spec.ts` is skipped: a new PostgreSQL installation has no sample project (only D1's first migration makes one), so the walk-through has no step that removes it.
 - A spec that changes the database itself (`e2e/support/database.ts`, for time that has passed) runs its statement on the PostgreSQL database instead of through `wrangler d1 execute`. Write such a statement so that both databases take it.
 
 ## Load data and performance checks

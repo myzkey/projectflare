@@ -51,8 +51,8 @@ describe.each(testDialects)("onboarding API on %s", (dialect) => {
       welcomed: false,
       steps: { project: false, invite: false, updates: true },
     });
-    // Only the D1 schema comes with the sample project.
-    expect(fresh.sampleProjectId).toBe(dialect === "d1" ? "prj_launch" : null);
+    // Both databases start with the sample project.
+    expect(fresh.sampleProjectId).toBe("prj_launch");
 
     const done = await state(await owner("POST", "/onboarding/complete"));
     expect(done).toMatchObject({ onboarded: true, welcomed: true, checklistDismissed: false });
@@ -83,7 +83,7 @@ describe.each(testDialects)("onboarding API on %s", (dialect) => {
     expect((await call("stranger@example.com", "GET", "/api/workspaces/ws_demo/onboarding")).status).toBe(404);
   });
 
-  it.runIf(dialect === "d1")("removes the sample project with everything in it, and nothing else", async () => {
+  it("removes the sample project with everything in it, and nothing else", async () => {
     await seedProjects(db, { id: "prj_mine", name: "Mine", slug: "mine", key: "MINE" });
     expect(await rows("SELECT id FROM tasks WHERE project_id = 'prj_launch'")).not.toHaveLength(0);
 
