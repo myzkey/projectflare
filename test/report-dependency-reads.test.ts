@@ -14,6 +14,7 @@ import { createD1TaskHistoryRepository } from "../packages/cloudflare/src/infras
 import { createD1TaskRepository } from "../packages/cloudflare/src/infrastructure/database/repositories/task-repository";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { signIn } from "./support/api";
+import { observedD1 } from "./support/reads";
 
 /**
  * The report as it was worked out before it read only the tasks it can name: from the project's whole list of tasks
@@ -42,42 +43,14 @@ const dueBefore = (report: ProjectReport, day: string): ProjectReport => ({
 /** A D1 binding that counts the rows (and their JSON bytes) the database hands back, and the statements. */
 function countingD1(inner: D1Database) {
   const counts = { rows: 0, bytes: 0, statements: 0 };
-  const take = (rows: unknown[]) => {
-    counts.rows += rows.length;
-    counts.bytes += rows.reduce<number>((sum, row) => sum + JSON.stringify(row).length, 0);
-  };
-  const wrap = (stmt: any): any => ({
-    inner: stmt,
-    bind: (...values: unknown[]) => wrap(stmt.bind(...values)),
-    first: async (...args: unknown[]) => {
-      counts.statements++;
-      const row = await stmt.first(...args);
-      if (row !== null) take([row]);
-      return row;
-    },
-    all: async () => {
-      counts.statements++;
-      const result = await stmt.all();
-      take(result.results);
-      return result;
-    },
-    run: () => {
-      counts.statements++;
-      return stmt.run();
-    },
-    raw: async () => {
-      counts.statements++;
-      const rows = await stmt.raw();
-      take(rows);
-      return rows;
+  const db = observedD1(inner, {
+    statement: () => void counts.statements++,
+    rows: (rows) => {
+      counts.rows += rows.length;
+      counts.bytes += rows.reduce<number>((sum, row) => sum + JSON.stringify(row).length, 0);
     },
   });
-  const db = {
-    prepare: (sql: string) => wrap(inner.prepare(sql)),
-    batch: (statements: any[]) => inner.batch(statements.map((stmt) => stmt.inner)),
-    exec: (sql: string) => inner.exec(sql),
-  };
-  return { counts, db: db as unknown as D1Database };
+  return { counts, db };
 }
 
 /** Deterministic numbers in [0, 1). */

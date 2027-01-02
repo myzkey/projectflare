@@ -19,23 +19,59 @@ export async function postgresRowsRead(db: TestDatabase): Promise<number> {
   return Number(row?.rows ?? 0);
 }
 
-/** A D1 binding that keeps each statement it is given, with its values, in `statements`. */
-export function recordingD1(inner: D1Database) {
-  const statements: { sql: string; values: unknown[] }[] = [];
+/** What `observedD1` tells of the statements a binding is given. */
+interface D1Observer {
+  /** A statement run on its own (first, all, run or raw), with the values bound to it. */
+  statement?: (sql: string, values: unknown[]) => void;
+  /** The rows a statement handed back (none for `run`). */
+  rows?: (rows: unknown[]) => void;
+  /** A batch, with the number of its statements. */
+  batch?: (statements: number) => void;
+}
+
+/** A D1 binding that works as `inner` does and tells `observer` what it was asked. */
+export function observedD1(inner: D1Database, observer: D1Observer): D1Database {
   const wrap = (stmt: any, sql: string, values: unknown[] = []): any => ({
     inner: stmt,
     bind: (...next: unknown[]) => wrap(stmt.bind(...next), sql, next),
-    first: (...args: unknown[]) => (statements.push({ sql, values }), stmt.first(...args)),
-    all: () => (statements.push({ sql, values }), stmt.all()),
-    run: () => (statements.push({ sql, values }), stmt.run()),
-    raw: () => (statements.push({ sql, values }), stmt.raw()),
+    first: async (...args: unknown[]) => {
+      observer.statement?.(sql, values);
+      const row = await stmt.first(...args);
+      if (row !== null) observer.rows?.([row]);
+      return row;
+    },
+    all: async () => {
+      observer.statement?.(sql, values);
+      const result = await stmt.all();
+      observer.rows?.(result.results);
+      return result;
+    },
+    run: () => {
+      observer.statement?.(sql, values);
+      return stmt.run();
+    },
+    raw: async () => {
+      observer.statement?.(sql, values);
+      const rows = await stmt.raw();
+      observer.rows?.(rows);
+      return rows;
+    },
   });
   const db = {
     prepare: (sql: string) => wrap(inner.prepare(sql), sql),
-    batch: (list: any[]) => inner.batch(list.map((stmt) => stmt.inner)),
+    batch: (statements: any[]) => {
+      observer.batch?.(statements.length);
+      return inner.batch(statements.map((stmt) => stmt.inner));
+    },
     exec: (sql: string) => inner.exec(sql),
   };
-  return { statements, db: db as unknown as D1Database };
+  return db as unknown as D1Database;
+}
+
+/** A D1 binding that keeps each statement it is given, with its values, in `statements`. */
+export function recordingD1(inner: D1Database) {
+  const statements: { sql: string; values: unknown[] }[] = [];
+  return { statements, db: observedD1(inner, { statement: (sql, values) => statements.push({ sql, values }) }) };
 }
 
 /** SQLite's plan of a statement, one step a line ("SEARCH t USING INDEX ..."). */
@@ -48,30 +84,5 @@ export async function explainOnD1(db: TestDatabase, statement: { sql: string; va
 /** A D1 binding that counts the rows the database hands back, whatever the statement. */
 export function rowCountingD1(inner: D1Database) {
   const counts = { rows: 0 };
-  const wrap = (stmt: any): any => ({
-    inner: stmt,
-    bind: (...values: unknown[]) => wrap(stmt.bind(...values)),
-    first: async (...args: unknown[]) => {
-      const row = await stmt.first(...args);
-      if (row !== null) counts.rows++;
-      return row;
-    },
-    all: async () => {
-      const result = await stmt.all();
-      counts.rows += result.results.length;
-      return result;
-    },
-    run: () => stmt.run(),
-    raw: async () => {
-      const rows = await stmt.raw();
-      counts.rows += rows.length;
-      return rows;
-    },
-  });
-  const db = {
-    prepare: (sql: string) => wrap(inner.prepare(sql)),
-    batch: (statements: any[]) => inner.batch(statements.map((stmt) => stmt.inner)),
-    exec: (sql: string) => inner.exec(sql),
-  };
-  return { counts, db: db as unknown as D1Database };
+  return { counts, db: observedD1(inner, { rows: (rows) => (counts.rows += rows.length) }) };
 }

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
+import { observedD1 } from "./support/reads";
 
 /**
  * A D1 binding that counts what reaches the database: `calls` is one per round trip (a statement run on its own, or
@@ -9,31 +10,17 @@ import { createTestDatabase, type TestDatabase, testDialects } from "./support/d
  */
 function countingD1(inner: D1Database) {
   const counts = { calls: 0, statements: 0 };
-  const counted =
-    <A extends unknown[], R>(run: (...args: A) => R) =>
-    (...args: A) => {
+  const db = observedD1(inner, {
+    statement: () => {
       counts.calls++;
       counts.statements++;
-      return run(...args);
-    };
-  const wrap = (stmt: any): any => ({
-    inner: stmt,
-    bind: (...values: unknown[]) => wrap(stmt.bind(...values)),
-    first: counted((...args: unknown[]) => stmt.first(...args)),
-    all: counted(() => stmt.all()),
-    run: counted(() => stmt.run()),
-    raw: counted(() => stmt.raw()),
-  });
-  const db = {
-    prepare: (sql: string) => wrap(inner.prepare(sql)),
-    batch: (statements: any[]) => {
-      counts.calls++;
-      counts.statements += statements.length;
-      return inner.batch(statements.map((stmt) => stmt.inner));
     },
-    exec: (sql: string) => inner.exec(sql),
-  };
-  return { counts, db: db as unknown as D1Database };
+    batch: (statements) => {
+      counts.calls++;
+      counts.statements += statements;
+    },
+  });
+  return { counts, db };
 }
 
 describe.each(testDialects)("bulk task update on %s", (dialect) => {
