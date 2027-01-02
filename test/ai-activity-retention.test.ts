@@ -113,7 +113,8 @@ describe.each(testDialects)("AI Activity deletion, retention and export on %s", 
 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
-    env = db.env;
+    // The cron's daily check for a release (scheduled-work.ts) is not this file's subject: GitHub is never asked.
+    env = { ...db.env, UPDATE_CHECK: "off" };
     if ((await get("/api/me")).status !== 200) throw new Error("sign-in failed");
     await db.exec(`
       INSERT INTO projects (id, workspace_id, name, slug) VALUES ('prj_a', 'ws_demo', 'A', 'a'), ('prj_b', 'ws_demo', 'B', 'b');

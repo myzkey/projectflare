@@ -8,6 +8,7 @@ import {
 } from "../../domain/release-metadata";
 import {
   isCommitSha,
+  isReleaseCheckDue,
   isReleaseCheckStale,
   isNewerRelease,
   isReleaseTag,
@@ -137,6 +138,26 @@ export async function checkForSystemUpdateUseCase(
   });
   await audit(ports, userId, "system.update.check", null, "success", { latest: release?.tag ?? null });
   return systemUpdateOverviewUseCase(ports);
+}
+
+/**
+ * The check the Worker's cron makes on its own, so that a missing security fix or the end of support is shown
+ * without an admin asking first. It is the same check, stored the same way, at most once a day: a check of either
+ * kind, failed ones too, counts. Switched off (UPDATE_CHECK=off), nothing is asked and nothing is stored. A failure
+ * is kept with the check, as always, and is not an error of the cron.
+ */
+export async function scheduledSystemUpdateCheckUseCase(
+  ports: SystemUpdatePorts,
+): Promise<"disabled" | "not_due" | "checked" | "failed"> {
+  if (!ports.checkEnabled) return "disabled";
+  if (!isReleaseCheckDue(await ports.updates.latestCheck(), new Date(ports.clock.now()))) return "not_due";
+  try {
+    await fetchRelease(ports);
+    return "checked";
+  } catch (error) {
+    if (error instanceof ApplicationError && error.code === "release_check_failed") return "failed";
+    throw error;
+  }
 }
 
 /**

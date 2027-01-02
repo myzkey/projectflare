@@ -412,8 +412,9 @@ The hourly cron (`scheduled()` in `worker.ts`, its steps in `scheduled-work.ts`)
 project of the instance at once, so each of its steps is bounded and projects take turns: one project, however many
 recurrences or overdue tasks it has, cannot hold up the others. The numbers are fixed, not settings.
 
-**Order.** Undelivered outbox and GitHub work, cleanup (AI Activity past keeping included), due recurrences, stalled automation runs, then overdue
-tasks. A step that fails is logged and the next one still runs; recurrences come before the two automation steps,
+**Order.** Undelivered outbox and GitHub work, cleanup (AI Activity past keeping included), due recurrences, stalled automation runs, overdue
+tasks, then the check for a new official release, which asks GitHub at most once a day
+([updates.md](./updates.md#what-the-check-reads-and-keeps)). A step that fails is logged and the next one still runs; recurrences come before the two automation steps,
 which may wait on webhooks when there is no queue.
 
 **Recurrences** (`recurrenceLimits` in `manage-recurrences.ts`):

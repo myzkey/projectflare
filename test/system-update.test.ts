@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { isNewerRelease, staleUpdateError } from "../packages/core/src/domain/system-update";
+import { isNewerRelease, isReleaseCheckDue, staleUpdateError } from "../packages/core/src/domain/system-update";
 import worker from "../packages/cloudflare/src";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
+import { runScheduledWork } from "../packages/cloudflare/src/presentation/http/scheduled-work";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { signIn } from "./support/api";
 
@@ -55,6 +56,17 @@ describe("staleUpdateError", () => {
     const building = { ...base, status: "building" as const, started_at: at(5).toISOString() };
     expect(staleUpdateError(building, at(60))).toBeNull();
     expect(staleUpdateError(building, at(66))).toBe("build_timed_out");
+  });
+});
+
+describe("isReleaseCheckDue", () => {
+  it("is true when GitHub was never asked, and a day after it was last asked", () => {
+    const now = new Date("2027-01-02T10:00:00.000Z");
+    expect(isReleaseCheckDue(null, now)).toBe(true);
+    expect(isReleaseCheckDue({ checkedAt: "2027-01-02T09:00:00.000Z" }, now)).toBe(false);
+    expect(isReleaseCheckDue({ checkedAt: "2027-01-01T10:00:00.001Z" }, now)).toBe(false);
+    expect(isReleaseCheckDue({ checkedAt: "2027-01-01T10:00:00.000Z" }, now)).toBe(true);
+    expect(isReleaseCheckDue({ checkedAt: "not a time" }, now)).toBe(true);
   });
 });
 
@@ -457,6 +469,133 @@ describe.each(testDialects)("system update API on %s", (dialect) => {
     });
     expect(requests).toEqual([]);
     expect(hookCalls).toBe(0);
+  });
+
+  const hoursAgo = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+  const checkedAt = (hours: number) => db.exec(`UPDATE system_release_checks SET checked_at = '${hoursAgo(hours)}'`);
+  const githubUrls = [
+    "https://api.github.com/repos/myzkey/projectflare/releases/latest",
+    "https://api.github.com/repos/myzkey/projectflare/commits/v1.2.0",
+    "https://github.com/myzkey/projectflare/releases/download/v1.2.0/release-metadata.json",
+  ];
+
+  it("checks on the cron without being asked, at most once a day, and stores what an admin's check stores", async () => {
+    metadata = official({
+      securityFixes: [
+        {
+          id: "GHSA-aaaa-bbbb-cccc",
+          severity: "high",
+          fixedIn: "1.2.0",
+          url: "https://github.com/myzkey/projectflare/security/advisories/GHSA-aaaa-bbbb-cccc",
+        },
+      ],
+    });
+    await runScheduledWork(env);
+    // The same three requests as the admin's check, with nothing about the installation.
+    expect(requests.map((request) => request.url)).toEqual(githubUrls);
+    for (const request of requests) {
+      expect(request.body).toBeNull();
+      expect([...request.headers.keys()].sort().join()).toMatch(/^(accept,)?user-agent$/);
+      const sent = `${request.url} ${[...request.headers.values()].join(" ")}`;
+      for (const secret of ["v1.1.0", shaOld, shaOld.slice(0, 12), "pf.test", "owner@example.com"]) {
+        expect(sent).not.toContain(secret);
+      }
+    }
+    // The warning is there before any admin pressed anything.
+    const overview = await json(await owner("GET", "/api/system/update"));
+    expect(overview).toMatchObject({
+      latest: { tag: "v1.2.0", commitSha: shaNew },
+      checkError: null,
+      metadataStatus: "ok",
+      updateAvailable: true,
+      assessment: { securityFixes: [{ id: "GHSA-aaaa-bbbb-cccc" }] },
+    });
+    expect(overview.releaseCheckedAt).toBe(overview.checkedAt);
+
+    // The hourly cron runs again: nothing is asked until a day has passed.
+    requests = [];
+    await runScheduledWork(env);
+    await checkedAt(23);
+    await runScheduledWork(env);
+    expect(requests).toEqual([]);
+    await checkedAt(25);
+    await runScheduledWork(env);
+    expect(requests.map((request) => request.url)).toEqual(githubUrls);
+    await runScheduledWork(env);
+    expect(requests).toHaveLength(3);
+
+    // An admin's own check counts too: the cron does not ask again the same day.
+    await checkedAt(25);
+    await owner("POST", "/api/system/update/check");
+    requests = [];
+    await runScheduledWork(env);
+    expect(requests).toEqual([]);
+    // Only the admin's check is an audited action.
+    expect(await db.all("SELECT action FROM audit_logs WHERE target_type = 'system_update'")).toEqual([
+      { action: "system.update.check" },
+    ]);
+  });
+
+  it("asks nothing on the cron when the check is switched off, or on a managed instance", async () => {
+    await runScheduledWork({ ...env, UPDATE_CHECK: "off" } as Env);
+    await runScheduledWork({ ...env, AUTH_MODE: "managed", MANAGED_INSTANCE_ID: "inst_a" } as Env);
+    expect(requests).toEqual([]);
+    expect(await db.all("SELECT id FROM system_release_checks")).toEqual([]);
+
+    // Also when a day has passed since a check made before it was switched off; what was stored stays.
+    await owner("POST", "/api/system/update/check");
+    await checkedAt(48);
+    requests = [];
+    await runScheduledWork({ ...env, UPDATE_CHECK: "off" } as Env);
+    await runScheduledWork({ ...env, AUTH_MODE: "managed", MANAGED_INSTANCE_ID: "inst_a" } as Env);
+    expect(requests).toEqual([]);
+    await expect(json(await owner("GET", "/api/system/update"))).resolves.toMatchObject({
+      latest: { tag: "v1.2.0" },
+      checkedAt: (await db.all<{ checked_at: string }>("SELECT checked_at FROM system_release_checks"))[0]?.checked_at,
+    });
+  });
+
+  it("keeps the last good answer when the cron's check fails, and waits a day before asking again", async () => {
+    metadata = official();
+    await runScheduledWork(env);
+    const first = await json(await owner("GET", "/api/system/update"));
+    for (const [status, code] of [
+      [403, "github_rate_limited"],
+      [500, "github_unavailable"],
+      [0, "github_unreachable"],
+    ] as const) {
+      github = status;
+      await checkedAt(25);
+      requests = [];
+      // The failure is stored with the check; the cron itself does not fail.
+      await expect(runScheduledWork(env)).resolves.toBeUndefined();
+      expect(requests).toHaveLength(1);
+      const overview = await json(await owner("GET", "/api/system/update"));
+      expect(overview).toMatchObject({
+        checkError: code,
+        latest: { tag: "v1.2.0" },
+        metadataStatus: "ok",
+        metadata: { version: "1.2.0" },
+        releaseCheckedAt: first.releaseCheckedAt,
+      });
+      // A failed check is not tried again every hour.
+      await runScheduledWork(env);
+      expect(requests).toHaveLength(1);
+    }
+    github = 200;
+    await checkedAt(25);
+    await runScheduledWork(env);
+    await expect(json(await owner("GET", "/api/system/update"))).resolves.toMatchObject({ checkError: null });
+  });
+
+  it("stores the failure of a first check on the cron, with no release", async () => {
+    github = 0;
+    await runScheduledWork(env);
+    await expect(json(await owner("GET", "/api/system/update"))).resolves.toMatchObject({
+      checkError: "github_unreachable",
+      latest: null,
+      releaseCheckedAt: null,
+    });
   });
 
   it("is for the installation's admins only", async () => {
