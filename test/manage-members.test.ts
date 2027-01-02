@@ -20,6 +20,7 @@ import {
   type ProjectRole,
   type WorkspaceRole,
   workspaceRoleChangeError,
+  canChangeWorkspaceRole,
 } from "../packages/core/src/domain/access";
 import type { Invitation, MemberUseCasePorts } from "../packages/core/src/ports/members";
 import { noLimits } from "./support/limits";
@@ -203,6 +204,19 @@ describe("access rules", () => {
     expect(
       workspaceRoleChangeError({ actorRole: "admin", currentRole: "member", nextRole: null, ownerCount: 1 }),
     ).toBeNull();
+  });
+
+  it("offers a role to change only to whoever may change it", () => {
+    expect(canChangeWorkspaceRole("owner", "owner")).toBe(true);
+    expect(canChangeWorkspaceRole("admin", "owner")).toBe(false);
+    expect(canChangeWorkspaceRole("admin", "admin")).toBe(true);
+    expect(canChangeWorkspaceRole("admin", "member")).toBe(true);
+    expect(canChangeWorkspaceRole("member", "member")).toBe(false);
+    expect(canChangeWorkspaceRole(null, "member")).toBe(false);
+    // An admin may not unmake an owner either.
+    expect(
+      workspaceRoleChangeError({ actorRole: "admin", currentRole: "owner", nextRole: "member", ownerCount: 2 }),
+    ).toBe("owner_required");
   });
 });
 

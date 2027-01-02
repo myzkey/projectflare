@@ -73,6 +73,14 @@ export function hasProjectRole(role: ProjectRole | null | undefined, required: P
 }
 
 /**
+ * Whether someone with `actorRole` may give or take away `role` in the organization: its admins change roles, and
+ * only owners make or unmake owners.
+ */
+export function canChangeWorkspaceRole(actorRole: WorkspaceRole | null, role: WorkspaceRole | null): boolean {
+  return isWorkspaceAdmin(actorRole) && (role !== "owner" || actorRole === "owner");
+}
+
+/**
  * Why an organization role change is not allowed, or null when it is.
  * Only owners make or unmake owners, and an organization always keeps at least one owner.
  */
@@ -83,7 +91,10 @@ export function workspaceRoleChangeError(input: {
   ownerCount: number;
 }): string | null {
   if (!isWorkspaceAdmin(input.actorRole)) return "forbidden";
-  if ((input.currentRole === "owner" || input.nextRole === "owner") && input.actorRole !== "owner") {
+  if (
+    !canChangeWorkspaceRole(input.actorRole, input.currentRole) ||
+    !canChangeWorkspaceRole(input.actorRole, input.nextRole)
+  ) {
     return "owner_required";
   }
   if (input.currentRole === "owner" && input.nextRole !== "owner" && input.ownerCount <= 1) return "last_owner";

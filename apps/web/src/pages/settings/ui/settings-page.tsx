@@ -1,3 +1,4 @@
+import { canChangeWorkspaceRole } from "@projectflare/core/domain/access";
 import {
   Badge,
   Button,
@@ -115,9 +116,9 @@ function WorkspaceMembers({ workspaceId }: { workspaceId: string | null }) {
   const { members } = useWorkspaceMembers(workspaceId);
   const changeRole = useChangeWorkspaceRole(workspaceId);
   const remove = useRemoveWorkspaceMember(workspaceId);
-  // Only owners make or unmake owners; the server checks it too.
-  const canEdit = (role: WorkspaceRole) => isWorkspaceAdmin && (role !== "owner" || workspaceRole === "owner");
-  const choices = workspaceRoles.filter((role) => role !== "owner" || workspaceRole === "owner");
+  // Only owners make or unmake owners (core's rule, which the server checks too).
+  const canEdit = (role: WorkspaceRole) => canChangeWorkspaceRole(workspaceRole, role);
+  const choices = workspaceRoles.filter(canEdit);
   // ?invite= opens the invite form at once; ?invite=<project id> with that project chosen (from a project's page).
   const [invite, setInvite] = useQueryState("invite", parseAsString);
 

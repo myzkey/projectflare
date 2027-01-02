@@ -18,7 +18,7 @@ export { useStatusLabel } from "./model/status-label";
 export { countTasks, type DueState, dueSoonDays, type TaskFilter, taskFilters } from "./model/task-filters";
 export { describeTaskEvent } from "./model/task-event";
 export { type DueGroup, dueGroupOf, dueThisWeek, groupTasksByDue, groupTasksByProject } from "./model/due-groups";
-export { isOpenTask } from "./model/open-task";
+export { isOpenTask, taskStatusFlagsOf } from "./model/open-task";
 export { priorities } from "./model/task-priorities";
 export { statusChange } from "./model/status-change";
 export {
