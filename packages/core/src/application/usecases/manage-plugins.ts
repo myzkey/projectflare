@@ -86,7 +86,7 @@ export async function setPluginEnabledUseCase(
   const existing = await ports.plugins.findInstalled(workspaceId, pluginId);
   if (!existing) throw new ApplicationError("plugin_not_installed", 404);
 
-  const installed = await ports.plugins.setEnabled(workspaceId, pluginId, enabled);
+  const installed = await ports.plugins.setEnabled(workspaceId, pluginId, enabled, ports.clock.now());
   // Removed meanwhile (a restore, another request).
   if (!installed) throw new ApplicationError("plugin_not_installed", 404);
   await ports.runtime.dispatchHook(descriptor, installed, {

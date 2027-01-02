@@ -523,8 +523,15 @@ describe.each(testDialects)("the remaining aggregates' mappers on %s", (dialect)
       installedAt: "2026-06-12 00:00:00",
       updatedAt: "2026-06-12 00:00:00",
     });
-    expect((await plugins.setEnabled("w1", "demo", false))?.enabled).toBe(false);
-    expect(await db.get("SELECT enabled FROM installed_plugins WHERE plugin_id = 'demo'")).toEqual({ enabled: 0 });
+    // Disabling stores the use case's clock time too, and leaves when it was installed.
+    expect(await plugins.setEnabled("w1", "demo", false, "2026-06-13T08:30:00.000Z")).toMatchObject({
+      enabled: false,
+      installedAt: "2026-06-12 00:00:00",
+      updatedAt: "2026-06-13 08:30:00",
+    });
+    expect(
+      await db.get("SELECT enabled, installed_at, updated_at FROM installed_plugins WHERE plugin_id = 'demo'"),
+    ).toEqual({ enabled: 0, installed_at: "2026-06-12 00:00:00", updated_at: "2026-06-13 08:30:00" });
 
     await createAuditLog(db.env, { now: () => now }).record({
       workspaceId: "w1",
