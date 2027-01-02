@@ -117,13 +117,13 @@
   },
   {
     "code": "hardcoded-ui",
-    "file": "apps/web/src/widgets/task-detail/ui/task-detail.tsx",
+    "file": "apps/web/src/widgets/task-detail/ui/task-steps.tsx",
     "value": "${…} (K)",
     "reason": "Translated task navigation label followed by the literal shortcut key K."
   },
   {
     "code": "hardcoded-ui",
-    "file": "apps/web/src/widgets/task-detail/ui/task-detail.tsx",
+    "file": "apps/web/src/widgets/task-detail/ui/task-steps.tsx",
     "value": "${…} (J)",
     "reason": "Translated task navigation label followed by the literal shortcut key J."
   },
