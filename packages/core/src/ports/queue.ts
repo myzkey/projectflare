@@ -1,5 +1,4 @@
 import type { AutomationTriggerInput } from "../domain/automation";
-import type { GitHubWebhookPayload } from "../domain/github";
 
 export type GitHubQueueMessage = {
   type: "github.webhook";
@@ -12,8 +11,6 @@ export type GitHubQueueMessage = {
   projectId?: string | null;
   /** Sent to an organization's own webhook URL: only that organization's repositories match. */
   workspaceId?: string | null;
-  /** Only in messages sent before payloads stayed in webhook_events (a queue message holds at most 128 KB). */
-  payload?: GitHubWebhookPayload;
 };
 
 /** Evaluate a project's automation rules for the events of one change (or an overdue task). */

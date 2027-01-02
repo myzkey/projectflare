@@ -48,7 +48,6 @@ export type GitHubDeliveryInput = {
   repositoryFullName: string | null;
   /** The body as GitHub signed it: kept with the event, and read back by the consumer. */
   rawBody: string;
-  payload: GitHubWebhookPayload;
 };
 
 /**
@@ -89,8 +88,6 @@ export async function receiveGitHubDeliveryUseCase(input: GitHubDeliveryInput, p
         action: input.action,
         repositoryFullName: input.repositoryFullName,
         ...(input.workspaceId ? { workspaceId: input.workspaceId } : {}),
-        // Without storage there is nowhere to read it back from.
-        ...(received.event ? {} : { payload: input.payload }),
       },
       ports,
     );
@@ -114,8 +111,7 @@ async function sendGitHubEvent(message: GitHubQueueMessage, ports: GitHubDeliver
   }
   try {
     await ports.queue.send(message);
-  } catch (error) {
-    if (message.payload) throw error;
+  } catch {
     await ports.webhookEvents.transition(message.eventId, queueSendFailedWebhookEvent(ports.clock.now()));
   }
 }
@@ -133,10 +129,10 @@ export async function processGitHubEventUseCase(
   const events = ports.webhookEvents;
   const event = await events.find(message.eventId);
   if (event && isFinishedWebhookStatus(event.status)) return;
-  // Messages sent before payloads stayed with the event carry theirs.
-  const payload = message.payload ?? (event ? (JSON.parse(event.payloadJson) as GitHubWebhookPayload) : null);
-  if (!payload) return;
-  if (event && !(await events.transition(message.eventId, claimWebhookEvent(ports.clock.now())))) {
+  // The payload stays with the event: one that is gone (its project was deleted) has nothing to process.
+  if (!event) return;
+  const payload = JSON.parse(event.payloadJson) as GitHubWebhookPayload;
+  if (!(await events.transition(message.eventId, claimWebhookEvent(ports.clock.now())))) {
     const now = await events.find(message.eventId);
     if (!now || isFinishedWebhookStatus(now.status)) return;
     throw new WebhookEventBusyError(message.eventId);

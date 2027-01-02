@@ -156,7 +156,6 @@ const delivery = (deliveryId: string | null = "d-1") => ({
   workspaceId: null,
   repositoryFullName: "acme/app",
   rawBody: '{"action":"opened"}',
-  payload: { action: "opened" },
 });
 
 describe("receiveGitHubDeliveryUseCase", () => {
@@ -211,18 +210,6 @@ describe("receiveGitHubDeliveryUseCase", () => {
     expect(await receiveGitHubDeliveryUseCase(delivery(), ports)).toMatchObject({ duplicate: false });
     expect(events.get("id_1")).toMatchObject({ status: "failed", error: "queue_send_failed" });
   });
-
-  it("sends the payload with the message when nothing is kept, and then a refused send fails the request", async () => {
-    const { ports, sent } = deliveryPorts();
-    ports.webhookEvents.insertOnce = vi.fn(async () => ({ event: null, repeat: false }));
-    const received = await receiveGitHubDeliveryUseCase(delivery(), ports);
-    expect(received.eventId).toBe("id_2");
-    expect(sent[0]).toMatchObject({ eventId: "id_2", payload: { action: "opened" } });
-    ports.queue!.send = vi.fn(async () => {
-      throw new Error("queue down");
-    });
-    await expect(receiveGitHubDeliveryUseCase(delivery(), ports)).rejects.toThrow("queue down");
-  });
 });
 
 describe("processGitHubEventUseCase", () => {
@@ -267,12 +254,10 @@ describe("processGitHubEventUseCase", () => {
     expect(events.get("evt_1")).toMatchObject({ status: "failed", error: "database busy" });
   });
 
-  it("does nothing for an event that is gone, unless the message carries its payload", async () => {
+  it("does nothing for an event that is gone", async () => {
     const { ports } = syncPorts([]);
     await processGitHubEventUseCase(message("gone"), ports);
     expect(ports.projects.findIdByRepositoryFullName).not.toHaveBeenCalled();
-    await processGitHubEventUseCase({ ...message("gone"), payload: { action: "opened" } }, ports);
-    expect(ports.projects.findIdByRepositoryFullName).toHaveBeenCalledOnce();
   });
 });
 

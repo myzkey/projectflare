@@ -52,13 +52,7 @@ export async function createGitHubRepositoryUseCase(
   if (projectId && !(await ports.repositories.projectInWorkspace(projectId, input.workspaceId))) {
     throw projectNotFound();
   }
-  const elsewhere = await ports.repositories.heldElsewhere(input.workspaceId, owner, name);
-  // Older versions let two organizations record one repository: the one that already has it may still change its
-  // own record, but not link it to a project while the other links it to one of its own.
-  if (
-    (elsewhere === "linked" && projectId) ||
-    (elsewhere && !(await ports.repositories.recordedHere(input.workspaceId, owner, name)))
-  ) {
+  if (await ports.repositories.heldElsewhere(input.workspaceId, owner, name)) {
     throw new ApplicationError("github_repository_linked_elsewhere", 409);
   }
 
