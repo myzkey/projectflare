@@ -1,1 +1,1 @@
-export { ProjectSettingsNav, useProjectSettingsTabs } from "./ui/project-settings-nav";
+export { ProjectSettingsNav, projectSettingsTabs, useProjectSettingsTabs } from "./ui/project-settings-nav";
