@@ -80,9 +80,18 @@ test("refuses a due date before the start date, then saves both dates", async ({
   await openTask(page, app, project, task);
   await openEditForm(page, task.title);
 
+  // Next year, whenever this runs: a date of another year is shown with its year.
+  const year = new Date().getFullYear() + 1;
+  const shown = (day: number) =>
+    new Date(year, 2, day).toLocaleDateString("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
   const due = page.getByLabel("Due", { exact: true });
-  await page.getByLabel("Start", { exact: true }).fill("2027-03-10");
-  await due.fill("2027-03-05");
+  await page.getByLabel("Start", { exact: true }).fill(`${year}-03-10`);
+  await due.fill(`${year}-03-05`);
   await expect(page.getByText("The due date must be on or after the start date.")).toBeVisible();
   await expect(due).toHaveAttribute("aria-invalid", "true");
   // The form is not sent: it stays open and the task keeps no dates.
@@ -91,15 +100,15 @@ test("refuses a due date before the start date, then saves both dates", async ({
   const unchanged = await api.get<{ startsOn: string | null; dueOn: string | null }>(`/api/tasks/${task.id}`);
   expect(unchanged).toMatchObject({ startsOn: null, dueOn: null });
 
-  await due.fill("2027-03-20");
+  await due.fill(`${year}-03-20`);
   await expect(page.getByText("The due date must be on or after the start date.")).toBeHidden();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("heading", { name: task.title, exact: true })).toBeVisible();
   const details = page.getByRole("region", { name: "Details" });
-  await expect(details.getByRole("button", { name: "Start" })).toHaveText("Wed, Mar 10, 2027");
-  await expect(details.getByRole("button", { name: "Due" })).toHaveText("Sat, Mar 20, 2027");
+  await expect(details.getByRole("button", { name: "Start" })).toHaveText(shown(10));
+  await expect(details.getByRole("button", { name: "Due" })).toHaveText(shown(20));
   const saved = await api.get<{ startsOn: string | null; dueOn: string | null }>(`/api/tasks/${task.id}`);
-  expect(saved).toMatchObject({ startsOn: "2027-03-10", dueOn: "2027-03-20" });
+  expect(saved).toMatchObject({ startsOn: `${year}-03-10`, dueOn: `${year}-03-20` });
 });
 
 test("sets the assignee, category, milestone and tags, and the activity shows the changes", async ({
