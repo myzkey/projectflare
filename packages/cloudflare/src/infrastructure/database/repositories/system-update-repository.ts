@@ -1,7 +1,17 @@
+import { isReleaseMetadataStatus, parseReleaseMetadata } from "@projectflare/core/domain/release-metadata";
 import type { SystemUpdateStatus } from "@projectflare/core/domain/system-update";
 import type { SystemUpdateRepository } from "@projectflare/core/ports/system-update";
 import type { Env } from "../../cloudflare/env";
 import { database } from "../database";
+
+/** The metadata stored with a release, validated again for that release: a row is never trusted as it is. */
+function storedMetadata(text: string, release: { tag: string; commitSha: string }) {
+  try {
+    return parseReleaseMetadata(JSON.parse(text), release).metadata;
+  } catch {
+    return null;
+  }
+}
 
 /** system_updates, system_deployments and system_release_checks (migrations/0013_system_updates.sql). */
 export function createSystemUpdateRepository(env: Env): SystemUpdateRepository {
@@ -35,20 +45,28 @@ export function createSystemUpdateRepository(env: Env): SystemUpdateRepository {
         .where("id", "=", "default")
         .executeTakeFirst();
       if (!row) return null;
+      const release =
+        row.tag && row.commit_sha
+          ? {
+              tag: row.tag,
+              commitSha: row.commit_sha,
+              name: row.name,
+              notes: row.notes,
+              url: row.url,
+              publishedAt: row.published_at,
+            }
+          : null;
+      const metadata = release && row.metadata ? storedMetadata(row.metadata, release) : null;
+      const status = isReleaseMetadataStatus(row.metadata_status) ? row.metadata_status : null;
       return {
         checkedAt: row.checked_at,
         error: row.error,
-        release:
-          row.tag && row.commit_sha
-            ? {
-                tag: row.tag,
-                commitSha: row.commit_sha,
-                name: row.name,
-                notes: row.notes,
-                url: row.url,
-                publishedAt: row.published_at,
-              }
-            : null,
+        release,
+        // A row written before release_checked_at existed holds GitHub's answer of checked_at, unless it failed.
+        releaseCheckedAt: row.release_checked_at ?? (row.error ? null : row.checked_at),
+        // "ok" is only said with the document it stands for.
+        metadataStatus: status === "ok" && !metadata ? "invalid" : release ? status : null,
+        metadata: status === "ok" ? metadata : null,
       };
     },
     async saveCheck(check) {
@@ -61,6 +79,9 @@ export function createSystemUpdateRepository(env: Env): SystemUpdateRepository {
         url: check.release?.url ?? null,
         published_at: check.release?.publishedAt ?? null,
         error: check.error,
+        release_checked_at: check.releaseCheckedAt,
+        metadata_status: check.metadataStatus,
+        metadata: check.metadata ? JSON.stringify(check.metadata) : null,
       };
       await db()
         .insertInto("system_release_checks")

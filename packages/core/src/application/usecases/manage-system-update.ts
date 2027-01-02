@@ -1,6 +1,8 @@
 import { ApplicationError } from "../../domain/errors";
+import { type ReleaseMetadata, type ReleaseMetadataStatus, readReleaseMetadata } from "../../domain/release-metadata";
 import {
   isCommitSha,
+  isReleaseCheckStale,
   isNewerRelease,
   isReleaseTag,
   type Release,
@@ -16,6 +18,16 @@ export type SystemUpdateOverview = {
   latest: Release | null;
   checkedAt: string | null;
   checkError: string | null;
+  /** False when the installation switched the check off: nothing is fetched, and updating from the app is off too. */
+  checkEnabled: boolean;
+  /** When `latest` and `metadata` were read from GitHub. Older than `checkedAt` after a check that failed. */
+  releaseCheckedAt: string | null;
+  /** True when GitHub last answered more than seven days ago. */
+  checkStale: boolean;
+  /** Null without a release, and until the first check by a version that reads release metadata. */
+  metadataStatus: ReleaseMetadataStatus | null;
+  /** The official metadata of `latest`, only when valid for its tag and commit. */
+  metadata: ReleaseMetadata | null;
   updateAvailable: boolean;
   /** False until the DEPLOY_HOOK_URL secret is set: updating is not possible then. */
   hookConfigured: boolean;
@@ -54,6 +66,11 @@ export async function systemUpdateOverviewUseCase(ports: SystemUpdatePorts): Pro
     latest,
     checkedAt: check?.checkedAt ?? null,
     checkError: check?.error ?? null,
+    checkEnabled: ports.checkEnabled,
+    releaseCheckedAt: check?.releaseCheckedAt ?? null,
+    checkStale: check ? isReleaseCheckStale(check, new Date(ports.clock.now())) : false,
+    metadataStatus: check?.metadataStatus ?? null,
+    metadata: check?.metadata ?? null,
     updateAvailable: latest ? isNewerRelease(latest, ports.running) : false,
     hookConfigured: ports.triggerBuild !== null,
     active,
@@ -62,18 +79,41 @@ export async function systemUpdateOverviewUseCase(ports: SystemUpdatePorts): Pro
   };
 }
 
+/**
+ * Asks GitHub for the latest release and its metadata and stores the answer. The metadata is validated for that
+ * release here; anything but a valid document is stored as its status alone. A check that fails keeps what the last
+ * successful one stored.
+ */
 async function fetchRelease(ports: SystemUpdatePorts): Promise<Release | null> {
+  if (!ports.checkEnabled) throw new ApplicationError("update_check_disabled", 409);
   const checkedAt = ports.clock.now();
   try {
-    const release = await ports.latestRelease();
+    const latest = await ports.latestRelease();
+    const release = latest?.release ?? null;
     if (release && (!isReleaseTag(release.tag) || !isCommitSha(release.commitSha))) {
       throw new Error(`unexpected release ${release.tag}`);
     }
-    await ports.updates.saveCheck({ checkedAt, release, error: null });
+    const read = latest ? readReleaseMetadata(latest.metadata, latest.release) : null;
+    await ports.updates.saveCheck({
+      checkedAt,
+      release,
+      releaseCheckedAt: checkedAt,
+      metadataStatus: read?.status ?? null,
+      metadata: read?.metadata ?? null,
+      error: null,
+    });
     return release;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await ports.updates.saveCheck({ checkedAt, release: null, error: message.slice(0, 500) });
+    const previous = await ports.updates.latestCheck();
+    await ports.updates.saveCheck({
+      checkedAt,
+      release: previous?.release ?? null,
+      releaseCheckedAt: previous?.releaseCheckedAt ?? null,
+      metadataStatus: previous?.metadataStatus ?? null,
+      metadata: previous?.metadata ?? null,
+      error: message.slice(0, 500),
+    });
     throw new ApplicationError("release_check_failed", 502, { message });
   }
 }

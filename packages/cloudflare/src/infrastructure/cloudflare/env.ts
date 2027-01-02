@@ -69,6 +69,11 @@ export type Env = {
   /** The full commit deployed (set by the deploy script). */
   SOURCE_COMMIT?: string;
   /**
+   * "off" stops the Worker from asking GitHub for the latest official release and its metadata (docs/updates.md).
+   * Updating from the app needs that answer, so it is off too. Anything else, or nothing, leaves the check on.
+   */
+  UPDATE_CHECK?: string;
+  /**
    * The Workers Builds deploy hook of this Worker (a secret): POSTing it starts a build, which carries out an update
    * asked for in the app. Without it, updating from the app is not possible.
    */
@@ -140,4 +145,9 @@ export function managedAuthConfig(env: Env): ManagedAuthConfig | null {
   const jwksUrl = httpsUrl(env.OIDC_JWKS_URL);
   if (!instanceId || !issuer || !audience || !jwksUrl || !env.PROVISIONING_SECRET?.trim()) return null;
   return { instanceId, issuer, audience, jwksUrl };
+}
+
+/** The check for official releases is on unless the installation set UPDATE_CHECK to off. */
+export function isUpdateCheckEnabled(env: Pick<Env, "UPDATE_CHECK">): boolean {
+  return !["off", "false", "0"].includes(env.UPDATE_CHECK?.trim().toLowerCase() ?? "");
 }

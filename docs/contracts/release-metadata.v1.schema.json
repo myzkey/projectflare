@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/myzkey/projectflare/blob/main/docs/contracts/release-metadata.v1.schema.json",
+  "title": "ProjectFlare release metadata, schema version 1",
+  "description": "The file release-metadata.json attached to an official GitHub Release of myzkey/projectflare. See docs/contracts/README.md for what each field means and how the contract may change.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "repository",
+    "tag",
+    "version",
+    "commit",
+    "build",
+    "channel",
+    "publishedAt",
+    "releaseNotesUrl",
+    "support",
+    "directUpgrade",
+    "securityFixes"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "repository": { "const": "myzkey/projectflare" },
+    "tag": { "type": "string", "pattern": "^v\\d+\\.\\d+\\.\\d+$", "maxLength": 33 },
+    "version": { "$ref": "#/$defs/version" },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "build": { "type": "string", "pattern": "^[0-9a-f]{12}$" },
+    "channel": { "const": "stable" },
+    "publishedAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "releaseNotesUrl": { "$ref": "#/$defs/upstreamUrl" },
+    "support": {
+      "type": "object",
+      "required": ["minimumVersion"],
+      "properties": {
+        "minimumVersion": { "anyOf": [{ "$ref": "#/$defs/version" }, { "type": "null" }] }
+      }
+    },
+    "directUpgrade": {
+      "type": "object",
+      "required": ["status", "verifiedFrom", "minimumVersion"],
+      "properties": {
+        "status": { "enum": ["verified", "unverified"] },
+        "verifiedFrom": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/version" },
+          "uniqueItems": true,
+          "maxItems": 200
+        },
+        "minimumVersion": { "anyOf": [{ "$ref": "#/$defs/version" }, { "type": "null" }] }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "status": { "const": "verified" },
+            "verifiedFrom": { "minItems": 1 },
+            "minimumVersion": { "$ref": "#/$defs/version" }
+          }
+        },
+        {
+          "properties": {
+            "status": { "const": "unverified" },
+            "verifiedFrom": { "maxItems": 0 },
+            "minimumVersion": { "type": "null" }
+          }
+        }
+      ]
+    },
+    "securityFixes": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "required": ["id", "severity", "fixedIn", "url"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" },
+          "severity": { "enum": ["low", "moderate", "high", "critical"] },
+          "fixedIn": { "$ref": "#/$defs/version" },
+          "introducedIn": { "anyOf": [{ "$ref": "#/$defs/version" }, { "type": "null" }] },
+          "url": { "$ref": "#/$defs/upstreamUrl" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "maxLength": 32 },
+    "upstreamUrl": {
+      "type": "string",
+      "pattern": "^https://github\\.com/myzkey/projectflare/[\\x21-\\x7e]+$",
+      "maxLength": 300
+    }
+  }
+}

@@ -1,0 +1,87 @@
+# Writes the official release metadata (docs/contracts/README.md) of a release that was just published and attaches it
+# to that release as release-metadata.json. Only in the upstream repository: forks and copies publish no official
+# releases. Actions are pinned to a commit: a tag can be moved.
+name: Release metadata
+
+on:
+  release:
+    types: [published]
+  # To run again for a release whose run failed before the file was attached. A release that already has the file is
+  # left as it is.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The release tag (vX.Y.Z)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-metadata-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  metadata:
+    # Pre-releases get no metadata: the contract describes stable releases only.
+    if: github.repository == 'myzkey/projectflare' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # To attach the file to the release.
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      # The release's own commit: the metadata is made by, and from, the code it describes.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: package.json
+
+      # Published releases are never changed afterwards: one that has the file keeps it, and one from before the
+      # metadata existed (v0.0.1 to v0.0.5) stays without.
+      - name: Check the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          release=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,publishedAt,assets)
+          if [ "$(jq -r '.isDraft or .isPrerelease' <<<"$release")" != "false" ]; then
+            echo "::error::$TAG is a draft or a pre-release: it gets no metadata."
+            exit 1
+          fi
+          if jq -e '.assets[] | select(.name == "release-metadata.json")' <<<"$release" >/dev/null; then
+            echo "::error::$TAG already has release-metadata.json. A published file is never replaced."
+            exit 1
+          fi
+          if [ ! -f scripts/release/metadata.ts ]; then
+            echo "::error::$TAG was released before release metadata existed and stays without it."
+            exit 1
+          fi
+          echo "PUBLISHED_AT=$(jq -r '.publishedAt' <<<"$release")" >> "$GITHUB_ENV"
+
+      # The result of the upgrade CI for this commit (issue #406) is put at $UPGRADE_RESULT by the step that fetches
+      # it. Without that file the direct upgrade is published as "unverified"; with one that does not fit the commit,
+      # or that does not prove the support floor, this step fails and nothing is attached.
+      - name: Generate
+        env:
+          UPGRADE_RESULT: ${{ runner.temp }}/upgrade-result.json
+        run: |
+          set -- generate --tag "$TAG" --published-at "$PUBLISHED_AT" --out "$RUNNER_TEMP/release-metadata.json"
+          if [ -f "$UPGRADE_RESULT" ]; then set -- "$@" --upgrade-result "$UPGRADE_RESULT"; fi
+          node scripts/release/metadata.ts "$@"
+          cat "$RUNNER_TEMP/release-metadata.json"
+
+      # Read back as an installation reads it: valid for this tag and this commit, or the release stays without.
+      - name: Validate
+        run: node scripts/release/metadata.ts validate --tag "$TAG" --file "$RUNNER_TEMP/release-metadata.json"
+
+      # No --clobber: an upload never replaces a file.
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP/release-metadata.json" --repo "$GITHUB_REPOSITORY"

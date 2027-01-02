@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "repository": "myzkey/projectflare",
+  "tag": "v0.1.2",
+  "version": "0.1.2",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "build": "0123456789ab",
+  "channel": "stable",
+  "publishedAt": "2027-02-01T09:00:00Z",
+  "releaseNotesUrl": "https://github.com/myzkey/projectflare/releases/tag/v0.1.2",
+  "support": {
+    "minimumVersion": "0.1.0"
+  },
+  "directUpgrade": {
+    "status": "verified",
+    "verifiedFrom": ["0.1.0", "0.1.1"],
+    "minimumVersion": "0.1.0"
+  },
+  "securityFixes": [
+    {
+      "id": "GHSA-xxxx-xxxx-xxxx",
+      "severity": "high",
+      "fixedIn": "0.1.1",
+      "introducedIn": "0.0.8",
+      "url": "https://github.com/myzkey/projectflare/security/advisories/GHSA-xxxx-xxxx-xxxx"
+    }
+  ]
+}

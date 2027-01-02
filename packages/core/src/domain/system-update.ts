@@ -4,8 +4,9 @@
  * repository at the recorded commit and deploys it.
  */
 
-/** The only repository releases and source code are taken from. */
-export const upstreamRepository = "myzkey/projectflare";
+import type { ReleaseMetadata, ReleaseMetadataStatus } from "./release-metadata";
+
+export { upstreamRepository } from "./release-metadata";
 
 export type SystemUpdateStatus = "requested" | "building" | "deployed" | "failed";
 
@@ -45,11 +46,30 @@ export type Release = {
 };
 
 export type ReleaseCheck = {
+  /** When GitHub was last asked, whether it answered or not. */
   checkedAt: string;
-  /** Null when the repository has no release yet, or the check failed. */
+  /**
+   * The latest release GitHub last answered with; null when the repository had none. A check that fails keeps the
+   * answer of the last one that worked (with `error` set), so that what was verified then can still be shown.
+   */
   release: Release | null;
+  /** When `release` and its metadata were read from GitHub; null when GitHub never answered. */
+  releaseCheckedAt: string | null;
+  /** Null without a release, and for a check made before release metadata existed. */
+  metadataStatus: ReleaseMetadataStatus | null;
+  /** The release's official metadata, only when it was valid for that release. */
+  metadata: ReleaseMetadata | null;
+  /** Why the last check failed: github_rate_limited, github_unavailable, github_unreachable, or a message. */
   error: string | null;
 };
+
+/** After this long without an answer from GitHub, what is stored is shown as out of date. */
+export const releaseCheckMaxAgeMs = 7 * 24 * 60 * 60 * 1000;
+
+export function isReleaseCheckStale(check: ReleaseCheck, now: Date): boolean {
+  if (!check.releaseCheckedAt) return false;
+  return now.getTime() - Date.parse(check.releaseCheckedAt) > releaseCheckMaxAgeMs;
+}
 
 /** What runs now, from the variables the deploy script writes. */
 export type RunningVersion = {

@@ -408,6 +408,9 @@ export type SystemReleaseChecksTable = {
   url: string | null;
   published_at: string | null;
   error: string | null;
+  release_checked_at: string | null;
+  metadata_status: string | null;
+  metadata: string | null;
 };
 
 export type SystemUpdatesTable = {
@@ -998,7 +1001,20 @@ export const tableColumns = {
   ],
   system_deployments: ["id", "tag", "commit_sha", "version_id", "source", "update_id", "build_uuid", "deployed_at"],
   system_provisioning: ["id", "instance_id", "owner_issuer", "owner_subject", "owner_user_id", "provisioned_at"],
-  system_release_checks: ["id", "checked_at", "tag", "commit_sha", "name", "notes", "url", "published_at", "error"],
+  system_release_checks: [
+    "id",
+    "checked_at",
+    "tag",
+    "commit_sha",
+    "name",
+    "notes",
+    "url",
+    "published_at",
+    "error",
+    "release_checked_at",
+    "metadata_status",
+    "metadata",
+  ],
   system_updates: [
     "id",
     "tag",
@@ -1180,6 +1196,6 @@ export const tableColumns = {
 
 /** The newest migration of migrations/ (D1, SQLite) and migrations-postgres/ when this file was generated. */
 export const expectedMigrations = {
-  sqlite: "0054_ai_activity_task_links.sql",
-  postgres: "0047_sample_project.sql",
+  sqlite: "0055_release_metadata.sql",
+  postgres: "0048_release_metadata.sql",
 } as const;

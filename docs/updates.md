@@ -6,9 +6,9 @@ repository is involved.
 
 ## How It Works
 
-1. **Check.** The Worker asks the GitHub Releases API of `myzkey/projectflare` for the latest release and the
-   commit its tag points to, and stores the answer (`system_release_checks`). Without a release, the app says there
-   is none; it never offers `main`.
+1. **Check.** The Worker asks the GitHub Releases API of `myzkey/projectflare` for the latest release, the commit
+   its tag points to and the release's metadata ([Release Metadata](#release-metadata)), and stores the answer
+   (`system_release_checks`). Without a release, the app says there is none; it never offers `main`.
 2. **Request.** An admin of the organization the installation was set up with asks for the update. The Worker checks
    with GitHub again that the tag is still the latest release and still points to the same commit, records the
    request with that tag and commit (`system_updates`, status `requested`) and writes an audit log entry. A unique
@@ -32,6 +32,71 @@ release's script does everything else. An old copy (the deploy button never upda
 working: the hand-over (`PROJECTFLARE_DELEGATED`, `PROJECTFLARE_SITE_CONFIG`, `PROJECTFLARE_RELEASE_TAG`,
 `PROJECTFLARE_SOURCE_COMMIT`, `PROJECTFLARE_RESULT_FILE`, see `scripts/cloudflare/release.ts`) is a contract between
 versions and must stay compatible.
+
+## Release Metadata
+
+Each official release carries a file `release-metadata.json` among its assets: the one source of what the release
+supports, which versions were proven to update to it directly, and which versions known security fixes concern. Its
+contract (schema, examples, what each field means and how it may change) is in
+[contracts/README.md](./contracts/README.md).
+
+- **Where it comes from.** The workflow `release-metadata.yml` runs when a release is published, checks the
+  release's own commit out, writes the file from the tag, that commit, `package.json` and
+  `scripts/release/policy.json` (the support floor and the security fixes, stated by hand), reads it back as an
+  installation does, and attaches it. A tag that does not point to the checked-out commit, a version that differs
+  from `package.json`, or a file the reader would refuse fails the run, and nothing is attached.
+- **Direct upgrade.** The generator takes the result of the upgrade CI for the commit being released. Only versions
+  that passed there on D1 and on PostgreSQL are published as `verified`. Without a result the release says
+  `unverified`; with a result for another commit, or a support floor the result does not prove, the run fails. The
+  published range never says more than what was tested.
+- **Never rewritten.** A release that has the file keeps it; the workflow refuses to replace it. Releases from before
+  the file existed (v0.0.1 to v0.0.5) stay without one.
+- **Support and direct upgrade are two things.** A version below `support.minimumVersion` gets no more fixes; it is
+  not blocked and not declared unsafe. A version missing from `directUpgrade.verifiedFrom` was not tested; back up
+  first ([Backups](#backups-rollback-and-fixing-forward)) and update as usual.
+
+### What The Check Reads And Keeps
+
+**Check for updates** makes three requests, all to the official repository on GitHub: the latest release, the commit
+its tag points to, and, when the release has one, its `release-metadata.json` (always from
+`github.com/myzkey/projectflare/releases/download/<tag>/`, whatever address the API names). They carry no
+installation id, no version and no data of the installation. Nothing else is contacted, and no control plane is
+needed: a control plane may serve a cached copy of the same file later, but it never holds release facts of its own.
+
+The metadata is accepted only for the release it is attached to (same repository, tag, version and commit) and is
+stored with the check (`system_release_checks`). What the System tab then knows:
+
+| State                | When                                                                                 | What is shown                     |
+| -------------------- | ------------------------------------------------------------------------------------ | --------------------------------- |
+| `ok`                 | The file is valid for the latest release.                                            | Support, security, direct upgrade |
+| `missing`            | The release has no file (v0.0.5 and older, or the workflow has not attached it yet). | Unknown                           |
+| `unavailable`        | The file is attached but could not be downloaded.                                    | Unknown                           |
+| `invalid`            | Not JSON, larger than 64 KB, or not what the contract says.                          | Unknown                           |
+| `unsupported_schema` | A schema version this installation does not read yet.                                | Unknown                           |
+| `mismatch`           | Written for another repository, tag, version or commit.                              | Unknown                           |
+| `not_stable`         | Written for a channel other than `stable`.                                           | Unknown                           |
+
+"Unknown" means exactly that: no support state, no security state and no upgrade promise are derived. The update
+itself does not depend on the metadata: the tag and commit are checked with GitHub as before, so **Update now** works
+for a release without the file too.
+
+When GitHub does not answer (`github_rate_limited`, `github_unavailable`, `github_unreachable`), the answer of the
+last check that worked stays, with the time it was read, and the failure is shown next to it. An answer older than
+seven days is marked as out of date. An update is never started from a stored answer: GitHub is asked again at that
+moment, and without its answer no update from the app is possible.
+
+### Switching The Check Off
+
+Set the variable `UPDATE_CHECK` to `off` (in the installation's `wrangler.toml` `[vars]`, or in the dashboard under
+**Settings → Variables and Secrets**). The Worker then never asks GitHub: **Check for updates** and **Update now**
+answer `409 update_check_disabled`, and the System tab says the check is off and shows what was stored before, if
+anything. The check is independent of any reporting: ProjectFlare sends no telemetry ([operations.md](operations.md)).
+
+### For A Control Plane
+
+A control plane that wants the release facts reads the same file from the official release and may cache it. Its CI
+pins an official tag of this repository, takes the schema from `docs/contracts/` at that tag and validates against
+it; it keeps no copy of the schema and no release data of its own.
 
 ## What A Build Deploys
 

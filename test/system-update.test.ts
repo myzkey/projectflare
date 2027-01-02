@@ -64,6 +64,26 @@ describe.each(testDialects)("system update API on %s", (dialect) => {
   let release: { tag_name: string; sha: string } | null;
   let hookCalls: number;
   let hookStatus: number;
+  /** The release's metadata asset: undefined for none, null for one that cannot be downloaded, a string as it is. */
+  let metadata: unknown;
+  /** What GitHub's API answers with: 200, another status, or 0 for no answer at all. */
+  let github: number;
+  let requests: Array<{ url: string; headers: Headers; body: unknown }>;
+  const official = (change: Record<string, unknown> = {}) => ({
+    schemaVersion: 1,
+    repository: "myzkey/projectflare",
+    tag: "v1.2.0",
+    version: "1.2.0",
+    commit: shaNew,
+    build: shaNew.slice(0, 12),
+    channel: "stable",
+    publishedAt: "2027-01-01T00:00:00Z",
+    releaseNotesUrl: "https://github.com/myzkey/projectflare/releases/tag/v1.2.0",
+    support: { minimumVersion: "1.1.0" },
+    directUpgrade: { status: "verified", verifiedFrom: ["1.1.0"], minimumVersion: "1.1.0" },
+    securityFixes: [],
+    ...change,
+  });
 
   const call = (email: string, method: string, path: string, body?: unknown) =>
     worker.fetch(
@@ -81,15 +101,42 @@ describe.each(testDialects)("system update API on %s", (dialect) => {
     release = { tag_name: "v1.2.0", sha: shaNew };
     hookCalls = 0;
     hookStatus = 200;
+    metadata = undefined;
+    github = 200;
+    requests = [];
     vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
       const url = String(input instanceof Request ? input.url : input);
+      requests.push({ url, headers: new Headers(init?.headers), body: init?.body ?? null });
       if (url === "https://api.github.com/repos/myzkey/projectflare/releases/latest") {
+        if (github === 0) throw new TypeError("network down");
+        if (github !== 200) {
+          return new Response("{}", {
+            status: github,
+            headers: { "x-ratelimit-remaining": github === 403 ? "0" : "9" },
+          });
+        }
         return release
-          ? Response.json({ tag_name: release.tag_name, name: "Release", body: "Notes", html_url: "https://gh/r" })
+          ? Response.json({
+              tag_name: release.tag_name,
+              name: "Release",
+              body: "Notes",
+              html_url: "https://gh/r",
+              // The address GitHub names is not the one that is read.
+              assets:
+                metadata === undefined
+                  ? []
+                  : [{ name: "release-metadata.json", size: 10, browser_download_url: "https://evil.example/m.json" }],
+            })
           : new Response("{}", { status: 404 });
       }
       if (url.startsWith("https://api.github.com/repos/myzkey/projectflare/commits/")) {
         return new Response(release?.sha ?? "", { status: release ? 200 : 404 });
+      }
+      if (
+        url === `https://github.com/myzkey/projectflare/releases/download/${release?.tag_name}/release-metadata.json`
+      ) {
+        if (metadata === null) return new Response("gone", { status: 500 });
+        return new Response(typeof metadata === "string" ? metadata : JSON.stringify(metadata));
       }
       if (url === hook && init?.method === "POST") {
         hookCalls += 1;
@@ -220,6 +267,141 @@ describe.each(testDialects)("system update API on %s", (dialect) => {
     await expect(json(await owner("POST", "/api/system/update", { tag: "v1.2.0" }))).resolves.toMatchObject({
       error: "deploy_hook_not_configured",
     });
+  });
+
+  it("reads the official metadata of the latest release and keeps it with the check", async () => {
+    metadata = official();
+    const checked = await json(await owner("POST", "/api/system/update/check"));
+    expect(checked).toMatchObject({
+      latest: { tag: "v1.2.0" },
+      metadataStatus: "ok",
+      metadata: { version: "1.2.0", support: { minimumVersion: "1.1.0" }, directUpgrade: { status: "verified" } },
+      checkEnabled: true,
+      checkStale: false,
+    });
+    expect(checked.releaseCheckedAt).toBe(checked.checkedAt);
+    // Stored: the next look needs no request.
+    requests = [];
+    await expect(json(await owner("GET", "/api/system/update"))).resolves.toMatchObject({
+      metadataStatus: "ok",
+      metadata: { commit: shaNew },
+    });
+    expect(requests).toEqual([]);
+  });
+
+  it("asks only the official repository, and sends nothing about the installation", async () => {
+    metadata = official();
+    await owner("POST", "/api/system/update/check");
+    expect(requests.map((request) => request.url)).toEqual([
+      "https://api.github.com/repos/myzkey/projectflare/releases/latest",
+      "https://api.github.com/repos/myzkey/projectflare/commits/v1.2.0",
+      "https://github.com/myzkey/projectflare/releases/download/v1.2.0/release-metadata.json",
+    ]);
+    for (const request of requests) {
+      expect(request.body).toBeNull();
+      expect([...request.headers.keys()].sort().join()).toMatch(/^(accept,)?user-agent$/);
+      const sent = `${request.url} ${[...request.headers.values()].join(" ")}`;
+      for (const secret of ["v1.1.0", shaOld, shaOld.slice(0, 12), "pf.test", "owner@example.com"]) {
+        expect(sent).not.toContain(secret);
+      }
+    }
+  });
+
+  it("treats a release without usable metadata as unknown, and still updates to it", async () => {
+    const statusFor = async (value: unknown) => {
+      metadata = value;
+      const checked = await json(await owner("POST", "/api/system/update/check"));
+      expect(checked).toMatchObject({
+        latest: { tag: "v1.2.0" },
+        updateAvailable: true,
+        metadata: null,
+        checkError: null,
+      });
+      return checked.metadataStatus;
+    };
+    // v0.0.1 to v0.0.5 have no metadata asset.
+    expect(await statusFor(undefined)).toBe("missing");
+    expect(await statusFor(null)).toBe("unavailable");
+    expect(await statusFor("{ not json")).toBe("invalid");
+    expect(await statusFor("x".repeat(70_000))).toBe("invalid");
+    expect(await statusFor(official({ support: "yes" }))).toBe("invalid");
+    expect(await statusFor(official({ schemaVersion: 2 }))).toBe("unsupported_schema");
+    expect(await statusFor(official({ commit: shaOld, build: shaOld.slice(0, 12) }))).toBe("mismatch");
+    expect(await statusFor(official({ tag: "v1.1.0", version: "1.1.0" }))).toBe("mismatch");
+    expect(await statusFor(official({ channel: "beta" }))).toBe("not_stable");
+    expect((await owner("POST", "/api/system/update", { tag: "v1.2.0" })).status).toBe(200);
+  });
+
+  it("keeps what was verified when GitHub fails, with its age and why", async () => {
+    metadata = official();
+    const first = await json(await owner("POST", "/api/system/update/check"));
+    for (const [status, code] of [
+      [403, "github_rate_limited"],
+      [429, "github_rate_limited"],
+      [500, "github_unavailable"],
+      [0, "github_unreachable"],
+    ] as const) {
+      github = status;
+      const failed = await owner("POST", "/api/system/update/check");
+      expect(failed.status).toBe(502);
+      await expect(json(failed)).resolves.toMatchObject({ error: "release_check_failed" });
+      const overview = await json(await owner("GET", "/api/system/update"));
+      expect(overview).toMatchObject({
+        checkError: code,
+        latest: { tag: "v1.2.0" },
+        metadataStatus: "ok",
+        metadata: { version: "1.2.0" },
+        releaseCheckedAt: first.releaseCheckedAt,
+      });
+    }
+    // An update is never started from the stored answer: GitHub is asked again.
+    expect((await owner("POST", "/api/system/update", { tag: "v1.2.0" })).status).toBe(502);
+    expect(hookCalls).toBe(0);
+
+    await db.exec("UPDATE system_release_checks SET release_checked_at = '2000-01-01T00:00:00.000Z'");
+    await expect(json(await owner("GET", "/api/system/update"))).resolves.toMatchObject({ checkStale: true });
+    github = 200;
+    await expect(json(await owner("POST", "/api/system/update/check"))).resolves.toMatchObject({
+      checkStale: false,
+      checkError: null,
+    });
+  });
+
+  it("never trusts a stored row as it is", async () => {
+    metadata = official();
+    await owner("POST", "/api/system/update/check");
+    await db.exec(`UPDATE system_release_checks SET commit_sha = '${shaOld}'`);
+    await expect(json(await owner("GET", "/api/system/update"))).resolves.toMatchObject({
+      metadataStatus: "invalid",
+      metadata: null,
+    });
+    // A row from before the metadata columns: the release is known, its metadata was never looked at.
+    await db.exec(
+      "UPDATE system_release_checks SET metadata = NULL, metadata_status = NULL, release_checked_at = NULL",
+    );
+    const old = await json(await owner("GET", "/api/system/update"));
+    expect(old).toMatchObject({ latest: { tag: "v1.2.0" }, metadataStatus: null, metadata: null });
+    expect(old.releaseCheckedAt).toBe(old.checkedAt);
+  });
+
+  it("asks GitHub for nothing when the check is switched off", async () => {
+    metadata = official();
+    await owner("POST", "/api/system/update/check");
+    requests = [];
+    env = { ...env, UPDATE_CHECK: "off" } as Env;
+    const check = await owner("POST", "/api/system/update/check");
+    expect(check.status).toBe(409);
+    await expect(json(check)).resolves.toMatchObject({ error: "update_check_disabled" });
+    await expect(json(await owner("POST", "/api/system/update", { tag: "v1.2.0" }))).resolves.toMatchObject({
+      error: "update_check_disabled",
+    });
+    // What was stored before stays readable.
+    await expect(json(await owner("GET", "/api/system/update"))).resolves.toMatchObject({
+      checkEnabled: false,
+      latest: { tag: "v1.2.0" },
+    });
+    expect(requests).toEqual([]);
+    expect(hookCalls).toBe(0);
   });
 
   it("is for the installation's admins only", async () => {

@@ -26,7 +26,12 @@ updater does, and reads only these from it:
 1. Update `version` in the root `package.json`.
 2. Regenerate the third-party notices: `pnpm licenses:notices` (`pnpm licenses:check` only checks them).
 3. Run `pnpm check` and `pnpm build`.
-4. Merge to `main`, then create the GitHub Release `vX.Y.Z` on that commit. The notes list user-visible changes, new
+4. When a security fix ships, or the supported range changes, update `scripts/release/policy.json`:
+   `securityFixes` lists every known fix (`id`, `severity`, `fixedIn`, optional `introducedIn`, `url` on
+   `github.com/myzkey/projectflare`), not only this release's; `supportMinimumVersion` is the oldest supported
+   version, or `null` while none is stated. A floor is only ever set to a version the upgrade CI proves.
+5. Merge to `main`, then create the GitHub Release `vX.Y.Z` on that commit (not a draft kept for later edits of its
+   assets, not a pre-release). The notes list user-visible changes, new
    migrations (D1 and PostgreSQL), changed contracts or environment variables, and any license change.
    - When `.github/workflows` changed since the last release (`git diff --stat <last tag> -- .github/workflows`), the
      notes also say that a fork kept up to date by `sync-upstream.yml` stops on this update, because the workflow
@@ -39,3 +44,9 @@ updater does, and reads only these from it:
      this update until its owner adds the new lines to the copy's own `wrangler.toml` and runs the workflow again,
      with **wrangler_merged** where a line holds an id of their own
      ([updates.md](./updates.md#forks-and-workflow-changes)). List the added lines in the notes.
+6. Publishing starts the workflow **Release metadata**, which attaches `release-metadata.json`
+   ([updates.md](./updates.md#release-metadata), [contracts](./contracts/README.md)). Check that the run passed and
+   the release has the file. Until then, and for good if the run fails, installations see the release without
+   metadata: they can update, and are told that support and compatibility are unknown. A failed run is fixed by a
+   new release, or run again by hand (**Actions → Release metadata → Run workflow**) when the cause was outside
+   the release. The file of a published release is never replaced, and older releases are not given one.
