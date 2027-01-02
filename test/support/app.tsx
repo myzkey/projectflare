@@ -294,8 +294,12 @@ function requestPath(input: RequestInfo | URL) {
 
 type Answer = (url: string, init: RequestInit | undefined) => Response | undefined | Promise<Response | undefined>;
 
-/** Mocks fetch: `answer` replies to what it knows; anything else gets `responses`, or 404. */
+/**
+ * Mocks fetch: `answer` replies to what it knows; anything else gets `responses`, or 404. Also window.scrollTo, which
+ * jsdom does not have (it logs "Not implemented" on every page change): a test reads its calls from the mock.
+ */
 export function stubApi(answer: Answer = () => undefined) {
+  vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

@@ -97,8 +97,11 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
       expect(screen.queryByText("Paged task 51")).toBeNull();
 
       const pages = screen.getByRole("navigation", { name: "Task pages" });
+      // Another page starts at its top (so does opening the list: only the page change counts here).
+      vi.mocked(window.scrollTo).mockClear();
       fireEvent.click(within(pages).getByRole("button", { name: "3" }));
       expect(screen.getByText("101–120 of 120")).toBeTruthy();
+      expect(vi.mocked(window.scrollTo).mock.calls).toEqual([[{ top: 0 }]]);
       expect(screen.getByText("Paged task 120")).toBeTruthy();
       expect(within(pages).getByRole("button", { name: "Next page" })).toHaveProperty("disabled", true);
 
