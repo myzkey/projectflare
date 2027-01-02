@@ -24,7 +24,7 @@ import { useState } from "react";
 import { useProjects, useSession } from "@/entities/project";
 import type { ApiToken } from "@/shared/api";
 import { commonNs, useAppTranslation, useLocale } from "@/shared/i18n";
-import { formatDate, notify, serverTime } from "@/shared/lib";
+import { formatDate, notify, serverTime, useCopyText } from "@/shared/lib";
 import { useApiTokens, useCreateApiToken, useRevokeApiToken } from "../api/api-token-queries";
 import { manageApiTokensNs } from "../i18n";
 
@@ -73,6 +73,7 @@ export function ApiTokensPanel() {
 /** The MCP endpoint as text to copy, not a field to edit. */
 function Endpoint({ url }: { url: string }) {
   const { t } = useAppTranslation(manageApiTokensNs);
+  const copyText = useCopyText();
   return (
     <StaticField
       label={t("endpoint")}
@@ -84,7 +85,7 @@ function Endpoint({ url }: { url: string }) {
           size="sm"
           icon={<Copy />}
           aria-label={`${t("copy")}: ${t("endpoint")}`}
-          onClick={() => void navigator.clipboard?.writeText(url).then(() => notify.success(t("copied")))}
+          onClick={() => copyText(url, t("copied"))}
         >
           {t("copy")}
         </Button>
@@ -214,6 +215,7 @@ function CreateTokenForm({
 
 function CreatedToken({ token, endpoint, onDone }: { token: string; endpoint: string; onDone(): void }) {
   const { t } = useAppTranslation(manageApiTokensNs);
+  const copyText = useCopyText();
   const config = JSON.stringify(
     { mcpServers: { projectflare: { type: "http", url: endpoint, headers: { Authorization: `Bearer ${token}` } } } },
     null,
@@ -228,10 +230,7 @@ function CreatedToken({ token, endpoint, onDone }: { token: string; endpoint: st
       <Input readOnly={true} aria-label={t("createdTitle")} value={token} />
       <CodeBlock label={t("configLabel")}>{config}</CodeBlock>
       <Inline gap="sm">
-        <Button
-          variant="secondary"
-          onClick={() => void navigator.clipboard?.writeText(token).then(() => notify.success(t("copied")))}
-        >
+        <Button variant="secondary" onClick={() => copyText(token, t("copied"))}>
           {t("copy")}
         </Button>
         <Button onClick={onDone}>{t("done")}</Button>

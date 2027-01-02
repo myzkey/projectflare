@@ -2,6 +2,7 @@ import { Button, insertMarkdownSnippet, MediaCard } from "@projectflare/ui";
 import { Copy, Plus } from "lucide-react";
 import type { Attachment } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
+import { useCopyText } from "@/shared/lib";
 import { attachmentNs } from "../i18n";
 
 export function AttachmentCard(props: {
@@ -12,6 +13,7 @@ export function AttachmentCard(props: {
   insertTarget?: string;
 }) {
   const { t } = useAppTranslation(attachmentNs);
+  const copyText = useCopyText();
   const target = props.insertTarget;
   const attachment = props.attachment;
 
@@ -30,7 +32,7 @@ export function AttachmentCard(props: {
                 variant="secondary"
                 icon={<Copy />}
                 title={attachment.markdown}
-                onClick={() => void navigator.clipboard?.writeText(attachment.markdown)}
+                onClick={() => copyText(attachment.markdown, t("markdownCopied"))}
               >
                 {t("copyMarkdown")}
               </Button>

@@ -48,7 +48,7 @@ import {
 } from "@/features/project-report";
 import type { ReportTask } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
-import { formatLongDate, notify, serverTime } from "@/shared/lib";
+import { formatLongDate, serverTime, useCopyText } from "@/shared/lib";
 import { flowMetricsNs, formatDuration } from "@/widgets/flow-metrics";
 
 /**
@@ -58,6 +58,7 @@ import { flowMetricsNs, formatDuration } from "@/widgets/flow-metrics";
  */
 export function ReportPage({ projectId }: { projectId: string | null }) {
   const { t, locale } = useAppTranslation(projectReportNs);
+  const copyText = useCopyText();
   const { t: flowT } = useAppTranslation(flowMetricsNs);
   const project = useCurrentProject();
   const statuses = useTaskStatuses(projectId);
@@ -122,14 +123,7 @@ export function ReportPage({ projectId }: { projectId: string | null }) {
   };
   const markdown = report ? reportMarkdown(report, split, text) : "";
   const fileName = `${project?.slug ?? "project"}-report-${dayKey(period.start)}_${dayKey(lastDay(period))}.md`;
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(markdown);
-      notify.success(t("copied"));
-    } catch {
-      notify.error(t("copyFailed"));
-    }
-  };
+  const copy = () => copyText(markdown, t("copied"), t("copyFailed"));
   const download = () => {
     const url = URL.createObjectURL(new Blob([markdown], { type: "text/markdown;charset=utf-8" }));
     const link = document.createElement("a");

@@ -9,6 +9,7 @@ export default {
   copyImage: "複製圖片",
   imageCopied: "已複製圖片",
   imageCopyFailed: "無法複製圖片",
+  copyFailed: "無法複製",
   loadExternalImage: "載入外部圖片",
   externalImageNotLoaded: "未載入外部圖片",
   loading: "正在載入 ProjectFlare",

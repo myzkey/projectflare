@@ -9,4 +9,5 @@ export default {
   attach: "Adjuntar imagen o vídeo",
   dropToComment: "Suelta para adjuntar a un comentario",
   copyMarkdown: "Copiar Markdown",
+  markdownCopied: "Se ha copiado el Markdown",
 } satisfies LocaleTranslation<typeof attachmentJa, "es-ES">;

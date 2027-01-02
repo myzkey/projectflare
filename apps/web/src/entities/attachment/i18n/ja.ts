@@ -6,4 +6,5 @@ export const attachmentJa = {
   attach: "画像・動画を添付",
   dropToComment: "ドロップしてコメントに添付",
   copyMarkdown: "Markdown をコピー",
+  markdownCopied: "Markdown をコピーしました",
 } as const;

@@ -9,4 +9,5 @@ export default {
   attach: "แนบรูปภาพหรือวิดีโอ",
   dropToComment: "วางเพื่อแนบกับความคิดเห็น",
   copyMarkdown: "คัดลอก Markdown",
+  markdownCopied: "คัดลอก Markdown แล้ว",
 } satisfies LocaleTranslation<typeof attachmentJa, "th">;

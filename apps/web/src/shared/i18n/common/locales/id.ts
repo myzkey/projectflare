@@ -9,6 +9,7 @@ export default {
   copyImage: "Salin gambar",
   imageCopied: "Gambar disalin",
   imageCopyFailed: "Gambar tidak dapat disalin",
+  copyFailed: "Tidak dapat menyalin",
   loadExternalImage: "Muat gambar eksternal",
   externalImageNotLoaded: "Gambar eksternal tidak dimuat",
   loading: "Memuat ProjectFlare",

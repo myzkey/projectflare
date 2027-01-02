@@ -34,7 +34,7 @@ import { CustomEmojiSettings } from "@/features/manage-custom-emojis";
 import { SystemUpdatePanel } from "@/features/manage-system-update";
 import type { WorkspaceRole } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
-import { formatDate, notify } from "@/shared/lib";
+import { formatDate, notify, useCopyText } from "@/shared/lib";
 import { navigate } from "@/shared/routing";
 import { settingsNs } from "../i18n";
 
@@ -205,6 +205,7 @@ function WorkspaceMembers({ workspaceId }: { workspaceId: string | null }) {
 
 function Invitations({ workspaceId }: { workspaceId: string | null }) {
   const { t, locale } = useAppTranslation(settingsNs);
+  const copyText = useCopyText();
   const { t: memberT } = useAppTranslation(memberNs);
   const invitations = useInvitations(workspaceId);
   const resend = useResendInvitation(workspaceId);
@@ -243,8 +244,7 @@ function Invitations({ workspaceId }: { workspaceId: string | null }) {
                       resend.mutate(invitation.id, {
                         onSuccess: (result) => {
                           if (result.email_sent || !result.invite_url) return notify.success(t("resent"));
-                          void navigator.clipboard?.writeText(result.invite_url);
-                          notify.success(t("resentLink"));
+                          copyText(result.invite_url, t("resentLink"));
                         },
                       })
                     }

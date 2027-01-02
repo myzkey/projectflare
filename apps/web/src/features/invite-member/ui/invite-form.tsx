@@ -5,7 +5,7 @@ import { invitableRoles, memberNs, projectRoles, useInvite, useMemberErrorMessag
 import { useProjects } from "@/entities/project";
 import type { InvitationResult, ProjectRole, WorkspaceRole } from "@/shared/api";
 import { commonNs, type Locale, useAppTranslation } from "@/shared/i18n";
-import { formatDate, notify } from "@/shared/lib";
+import { formatDate, useCopyText } from "@/shared/lib";
 import { inviteMemberNs } from "../i18n";
 
 /** Where the setup guide says how to let people through Cloudflare Access (an invitation alone does not). */
@@ -126,6 +126,7 @@ export function InviteForm(props: {
 
 function InviteResult({ result, locale }: { result: InvitationResult & { email: string }; locale: Locale }) {
   const { t } = useAppTranslation(inviteMemberNs);
+  const copyText = useCopyText();
   if (result.status === "added") {
     return (
       <Toast tone="success" live={true}>
@@ -153,7 +154,7 @@ function InviteResult({ result, locale }: { result: InvitationResult & { email: 
         layout="row"
         onSubmit={(event) => {
           event.preventDefault();
-          void navigator.clipboard?.writeText(url).then(() => notify.success(t("copied")));
+          copyText(url, t("copied"));
         }}
       >
         <Input readOnly={true} value={url} aria-label={t("link")} onFocus={(event) => event.currentTarget.select()} />

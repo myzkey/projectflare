@@ -9,4 +9,5 @@ export default {
   attach: "Bild oder Video anhängen",
   dropToComment: "Ablegen, um an einen Kommentar anzuhängen",
   copyMarkdown: "Markdown kopieren",
+  markdownCopied: "Markdown kopiert",
 } satisfies LocaleTranslation<typeof attachmentJa, "de">;
