@@ -9,7 +9,10 @@ beforeAll(preloadApp, 60_000);
 
 describe("React app: the project overview and its report", () => {
   beforeEach(() => stubAppApi());
-  afterEach(resetApp);
+  afterEach(() => {
+    vi.useRealTimers();
+    resetApp();
+  });
 
   it("renders the project dashboard from API data", async () => {
     setOverrides(people);
@@ -143,6 +146,8 @@ describe("React app: the project overview and its report", () => {
   });
 
   it("reports a period's progress and copies it as Markdown", async () => {
+    // Dates of another year are written with it: the report is read in the year its dates are in.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 5, 24, 12) });
     const asked: string[] = [];
     overrides["/api/projects/prj_1/report"] = (init?: RequestInit) => {
       void init;
