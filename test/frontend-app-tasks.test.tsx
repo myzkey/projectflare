@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/app/app";
 import { preloadApp, resetApp, stubAppApi, overrides, responses, setOverrides } from "./support/app";
+import { settle } from "./support/wait";
 
 beforeAll(preloadApp, 60_000);
 
@@ -255,9 +256,14 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
 
     // Once the statuses are in, the form has what it starts with.
     await waitFor(() => expect(screen.getByRole("combobox", { name: "Status" })).toHaveProperty("value", "todo"));
-    fireEvent.input(screen.getByRole("textbox", { name: "Task title" }), { target: { value: "Half-written task" } });
-    // The draft is written a moment after the last change.
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    // The draft is written a moment after the last change: the moment passes on a clock the test moves.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.input(screen.getByRole("textbox", { name: "Task title" }), { target: { value: "Half-written task" } });
+      await vi.advanceTimersByTimeAsync(1000);
+    } finally {
+      vi.useRealTimers();
+    }
     cleanup();
 
     window.history.replaceState(null, "", "/projects/mvp/tasks/new");
@@ -275,7 +281,7 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
     window.history.replaceState(null, "", "/projects/mvp/tasks/new");
     render(<App />);
     expect(await screen.findByRole("textbox", { name: "Task title" })).toHaveProperty("value", "");
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await settle(50);
     expect(screen.queryByRole("button", { name: "Restore input" })).toBeNull();
   });
 

@@ -9,6 +9,7 @@ import { useTasks, useUpdateTask } from "@/entities/task/api/task-queries";
 import { isOpenTask } from "@/entities/task/model/open-task";
 import { createTaskJoiner, type TaskReferences } from "@/entities/task/model/task-references";
 import type { Milestone, ProjectMember, Task, TaskCategory, TaskStatusDefinition } from "@/shared/api";
+import { settle } from "./support/wait";
 
 const status = (id: string, name: string, position: number, isDone = 0): TaskStatusDefinition => ({
   id,
@@ -193,7 +194,7 @@ describe("useTasks", () => {
     const { result } = renderHook(() => ({ ...useTasks("prj_1"), update: useUpdateTask("prj_1") }), { wrapper });
 
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThanOrEqual(5));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await settle();
     // The list has come, the statuses not: nothing is drawn without its status colour.
     expect(result.current.tasks).toEqual([]);
     expect(result.current.isPending).toBe(true);

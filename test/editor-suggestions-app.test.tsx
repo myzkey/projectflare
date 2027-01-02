@@ -15,6 +15,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { App } from "@/app/app";
 import { preloadApp, people, resetApp, responses, setOverrides, stubAppApi } from "./support/app";
 import { editorText, lexicalEditorOf, typeInEditor } from "./support/editor";
+import { settle } from "./support/wait";
 
 beforeAll(preloadApp, 60_000);
 
@@ -50,8 +51,6 @@ function workspaceTaskReads() {
     .mock.calls.map(([url]) => String(url))
     .filter((url) => url.startsWith("/api/workspaces/ws_demo/tasks?assignee=any"));
 }
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function openCommentBox() {
   window.history.replaceState(null, "", "/projects/mvp/tasks?task=tsk_1");
@@ -111,11 +110,11 @@ describe("suggestions while writing", () => {
 
     // Where findTaskReferences takes no reference, nothing is offered.
     typeInEditor(editor, " abc#");
-    await pause(20);
+    await settle();
     expect(screen.queryByRole("listbox", { name: "Tasks" })).toBeNull();
 
-    // All from the project's list: nothing was asked for.
-    await pause(300);
+    // All from the project's list: nothing was asked for, also once the pause before a search has passed.
+    await settle(300);
     expect(workspaceTaskReads()).toEqual([]);
   });
 
@@ -127,12 +126,12 @@ describe("suggestions while writing", () => {
     typeInEditor(editor, "WEB-");
     expect(await screen.findByText("Searching…")).toBeTruthy();
     typeInEditor(editor, " ");
-    await pause(350);
+    await settle(350);
     expect(workspaceTaskReads()).toEqual([]);
 
     // A key of no project the reader can see offers nothing.
     typeInEditor(editor, "SEC-");
-    await pause(20);
+    await settle();
     expect(screen.queryByRole("listbox", { name: "Tasks" })).toBeNull();
     typeInEditor(editor, " ");
 
@@ -178,7 +177,7 @@ describe("suggestions while writing", () => {
 
     // Not after a Latin letter (an email), as findMentions.
     typeInEditor(editor, "mail me at me@");
-    await pause(20);
+    await settle();
     expect(screen.queryByRole("listbox", { name: "People" })).toBeNull();
   });
 
@@ -203,7 +202,7 @@ describe("suggestions while writing", () => {
     fireEvent.keyDown(root, { key: "Enter" });
     await waitFor(() => expect(editorText(editor)).toBe("Blocked by #12 "));
     typeInEditor(editor, "@");
-    await pause(20);
+    await settle();
     expect(screen.queryByRole("listbox")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
@@ -224,7 +223,7 @@ describe("suggestions while writing", () => {
 
     // A colon alone (or after a word) offers nothing.
     typeInEditor(editor, "Note: ");
-    await pause(20);
+    await settle();
     expect(screen.queryByRole("listbox", { name: "Emoji" })).toBeNull();
 
     typeInEditor(editor, ":ship");
