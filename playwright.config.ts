@@ -4,12 +4,21 @@ import { defineConfig, devices } from "@playwright/test";
  * The end-to-end tests run against `wrangler dev` on a fresh local database of their own (scripts/e2e/server.ts).
  *   E2E_PORT            the port (default 8788; `pnpm dev` uses 8787)
  *   E2E_REUSE_SERVER=1  use a server already listening on that port instead of starting one
+ *   E2E_FRESH_PORT      the port of the second server (default E2E_PORT + 100), see `fresh` below
  */
 const port = process.env.E2E_PORT ?? "8788";
 const baseURL = `http://127.0.0.1:${port}`;
+const freshPort = process.env.E2E_FRESH_PORT ?? String(Number(port) + 100);
+const freshURL = `http://127.0.0.1:${freshPort}`;
 const ci = Boolean(process.env.CI);
 /** Specs that change what every other test sees (e2e/admin.spec.ts turns the instance read-only for a moment). */
 const instanceWide = /admin\.spec\.ts$/;
+/**
+ * Specs of an installation nobody has set up yet (e2e/onboarding.spec.ts walks the owner through the wizard, which
+ * renames the organization and removes the sample project). They get a server and database of their own, which the
+ * global setup leaves alone, and are not tried again: the walk-through can be done once.
+ */
+const fresh = /onboarding\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -36,18 +45,31 @@ export default defineConfig({
     // "Copy link" and similar write to the clipboard.
     permissions: ["clipboard-read", "clipboard-write"],
   },
-  webServer: {
-    command: "node scripts/e2e/server.ts",
-    url: `${baseURL}/api/health/live`,
-    reuseExistingServer: process.env.E2E_REUSE_SERVER === "1",
-    timeout: 180_000,
-    stdout: "ignore",
-    stderr: "pipe",
-  },
+  // Started one after the other, so the second one reuses the app the first one built.
+  webServer: [
+    {
+      command: "node scripts/e2e/server.ts",
+      url: `${baseURL}/api/health/live`,
+      reuseExistingServer: process.env.E2E_REUSE_SERVER === "1",
+      timeout: 180_000,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
+    {
+      command: "node scripts/e2e/server.ts",
+      env: { E2E_PORT: freshPort, E2E_SKIP_BUILD: "1", E2E_SEED: "0" },
+      url: `${freshURL}/api/health/live`,
+      // Never an earlier one: it would already be set up.
+      reuseExistingServer: false,
+      timeout: 180_000,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
+  ],
   projects: [
     {
       name: "chromium",
-      testIgnore: instanceWide,
+      testIgnore: [instanceWide, fresh],
       use: { ...devices["Desktop Chrome"] },
     },
     {
@@ -58,6 +80,13 @@ export default defineConfig({
       dependencies: ["chromium"],
       workers: 1,
       use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "fresh",
+      testMatch: fresh,
+      retries: 0,
+      workers: 1,
+      use: { ...devices["Desktop Chrome"], baseURL: freshURL },
     },
   ],
 });
