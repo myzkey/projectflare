@@ -18,6 +18,8 @@ export function useCheckSystemUpdate() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => api.checkSystemUpdate(),
+    // The panel says what went wrong in its own words.
+    meta: { handlesError: true },
     onSuccess: (overview) => queryClient.setQueryData(systemUpdateKey, overview),
     // A failed check is recorded too: show it.
     onError: () => queryClient.invalidateQueries({ queryKey: systemUpdateKey }),
@@ -28,6 +30,7 @@ export function useRequestSystemUpdate() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (tag: string) => api.requestSystemUpdate(tag),
+    meta: { handlesError: true },
     onSuccess: (overview) => queryClient.setQueryData(systemUpdateKey, overview),
     onError: () => queryClient.invalidateQueries({ queryKey: systemUpdateKey }),
   });

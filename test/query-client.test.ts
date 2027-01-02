@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { ApiError, knownErrorKey } from "@/shared/api";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "../apps/web/src/shared/api/query-client";
+import { notify } from "../apps/web/src/shared/lib/notify";
 
 /** Whether leaving the page now would be asked about. */
 function leavingAsks(page: EventTarget) {
@@ -66,5 +68,50 @@ describe("leaving the page while a change is being saved", () => {
     second.resolve();
     await secondDone;
     expect(leavingAsks(page)).toBe(false);
+  });
+});
+
+describe("a failed change", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const fail = (meta?: { handlesError: true }) => {
+    const queryClient = createQueryClient(new EventTarget());
+    const failure = new ApiError("category_name_taken", 409, "/api/x");
+    const onError = vi.fn();
+    const done = queryClient
+      .getMutationCache()
+      .build(queryClient, { mutationFn: () => Promise.reject(failure), meta, onError })
+      .execute(undefined)
+      .catch(() => {});
+    return { done, failure, onError };
+  };
+
+  it("is told in the app's toast", async () => {
+    const report = vi.spyOn(notify, "error").mockImplementation(() => {});
+    const { done, failure } = fail();
+    await done;
+    expect(report.mock.calls).toEqual([[failure]]);
+  });
+
+  it("is left to the caller that says it in its own words: one notice, not two", async () => {
+    const report = vi.spyOn(notify, "error").mockImplementation(() => {});
+    const { done, failure, onError } = fail({ handlesError: true });
+    await done;
+    expect(report).not.toHaveBeenCalled();
+    expect(onError.mock.calls[0]?.[0]).toBe(failure);
+  });
+});
+
+describe("the message key of a failure", () => {
+  const codes = ["category_name_taken", "category_color_invalid"] as const;
+
+  it("is its code when the namespace has words for it", () => {
+    expect(knownErrorKey(codes, new ApiError("category_name_taken", 409, "/api/x"))).toBe("errors.category_name_taken");
+  });
+
+  it('is "failed" for another code, or for what is not an API error', () => {
+    expect(knownErrorKey(codes, new ApiError("forbidden", 403, "/api/x"))).toBe("errors.failed");
+    expect(knownErrorKey(codes, new Error("category_name_taken"))).toBe("errors.failed");
+    expect(knownErrorKey(codes, undefined)).toBe("errors.failed");
   });
 });

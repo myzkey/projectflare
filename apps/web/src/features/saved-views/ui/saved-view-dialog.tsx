@@ -2,7 +2,7 @@ import { savedViewNameMaxLength } from "@projectflare/core/domain/saved-view";
 import { Button, CheckboxField, Dialog, Field, Form, Inline, Input, Stack, Text } from "@projectflare/ui";
 import { useState } from "react";
 import { usePermissions } from "@/entities/project";
-import { ApiError, type SavedView, type SavedViewLayout, type SavedViewState } from "@/shared/api";
+import { knownErrorKey, type SavedView, type SavedViewLayout, type SavedViewState } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { savedViewsNs } from "../i18n";
@@ -16,10 +16,7 @@ const errorKeys = [
   "view_not_found",
 ] as const;
 
-export function viewErrorMessage(failure: unknown): `errors.${(typeof errorKeys)[number] | "failed"}` {
-  const code = failure instanceof ApiError ? failure.code : "";
-  return `errors.${(errorKeys as readonly string[]).includes(code) ? (code as (typeof errorKeys)[number]) : "failed"}`;
-}
+export const viewErrorMessage = (failure: unknown) => knownErrorKey(errorKeys, failure);
 
 /**
  * A view's name and whether the project shares it: a new one of the current query (`state`), or `view` to rename

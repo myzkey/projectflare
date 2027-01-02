@@ -26,10 +26,12 @@ export function useAnnouncements(workspaceId: string | null) {
 function useListMutation<T>(
   workspaceId: string | null,
   run: (workspaceId: string, input: T) => Promise<AnnouncementList>,
+  meta?: { handlesError: true },
 ) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: T) => run(workspaceId ?? "", input),
+    meta,
     onSuccess: (list) => queryClient.setQueryData(announcementsKey(workspaceId), list),
   });
 }
@@ -38,8 +40,11 @@ function useListMutation<T>(
 export const useMarkAnnouncementsRead = (workspaceId: string | null) =>
   useListMutation(workspaceId, (id, itemIds: string[] | undefined) => api.markAnnouncementsRead(id, itemIds));
 
+/** The form shows a failure next to its fields. */
 export const useCreateAnnouncement = (workspaceId: string | null) =>
-  useListMutation(workspaceId, (id, body: { title: string; body: string }) => api.createAnnouncement(id, body));
+  useListMutation(workspaceId, (id, body: { title: string; body: string }) => api.createAnnouncement(id, body), {
+    handlesError: true,
+  });
 
 export const useDeleteAnnouncement = (workspaceId: string | null) =>
   useListMutation(workspaceId, (id, announcementId: string) => api.deleteAnnouncement(id, announcementId));

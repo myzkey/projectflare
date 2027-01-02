@@ -6,7 +6,6 @@ import { taskNs, useSaveTask, useTaskStatuses, useUpdateTask } from "@/entities/
 import { doneToggle, isDoneStatus } from "@/features/change-task-status";
 import type { Task } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
-import { notify } from "@/shared/lib";
 import { taskDetailNs } from "../i18n";
 import type { TaskFamily } from "../model/use-task-family";
 import { TaskRow } from "./task-row";
@@ -55,10 +54,8 @@ export function TaskSubtasks(props: {
         values: { title: value, parentTaskId: task.id, ...(firstOpen ? { status: firstOpen.id } : {}) },
       },
       {
-        onError: (error) => {
-          setTitle(value);
-          notify.error(error);
-        },
+        // The app's toast says why; the title comes back to be sent again.
+        onError: () => setTitle(value),
       },
     );
   };

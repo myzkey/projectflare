@@ -3,7 +3,7 @@ import { Flag, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useMilestoneMutations, useMilestones } from "@/entities/task";
 import { usePermissions } from "@/entities/project";
-import { ApiError, type Milestone } from "@/shared/api";
+import { knownErrorKey, type Milestone } from "@/shared/api";
 import { useAppTranslation } from "@/shared/i18n";
 import { notify } from "@/shared/lib";
 import { manageMilestonesNs } from "../i18n";
@@ -26,12 +26,7 @@ export function MilestoneSettings({ projectId }: { projectId: string }) {
   const { create, update, remove } = useMilestoneMutations(projectId);
   // The milestone whose delete button was pressed once: a second press deletes it.
   const [confirming, setConfirming] = useState<string | null>(null);
-  const fail = (failure: unknown) => {
-    const code = failure instanceof ApiError ? failure.code : "";
-    notify.error(
-      t(`errors.${(errorKeys as readonly string[]).includes(code) ? (code as (typeof errorKeys)[number]) : "failed"}`),
-    );
-  };
+  const fail = (failure: unknown) => notify.error(t(knownErrorKey(errorKeys, failure)));
   // A refused change gives the field its saved value back (the row's key does not change, so it is not remade).
   const save = (milestone: Milestone, patch: { name?: string; dueOn?: string | null }, restore: () => void) => {
     if (patch.name !== undefined && patch.name.trim() === milestone.name) return;

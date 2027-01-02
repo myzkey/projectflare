@@ -92,7 +92,6 @@ export function QuickCreateTask(props: { open: boolean; onClose(): void; project
                   setTitle("");
                   if (!keepOpen) close();
                 },
-                onError: notify.error,
               },
             );
           }}

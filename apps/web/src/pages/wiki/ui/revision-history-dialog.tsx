@@ -96,7 +96,6 @@ export function RevisionHistoryDialog(props: {
                                 },
                                 {
                                   onSuccess: () => notify.success(t("restored")),
-                                  onError: (error) => notify.error(error),
                                 },
                               );
                             }}

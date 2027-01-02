@@ -113,7 +113,6 @@ function SharingPanel({ projectId, enabled }: { projectId: string; enabled: bool
             onChange={(next) =>
               update.mutate(next, {
                 onSuccess: () => notify.success(next ? t("sharingOnMessage") : t("sharingOffMessage")),
-                onError: (error) => notify.error(error),
               })
             }
           />
@@ -190,7 +189,6 @@ function DeleteButton({ projectId, target }: { projectId: string; target: { sess
         if (!window.confirm(confirm)) return;
         remove.mutate(target, {
           onSuccess: (result) => notify.success(t("deleted", { count: result.deleted })),
-          onError: (error) => notify.error(error),
         });
       }}
     >

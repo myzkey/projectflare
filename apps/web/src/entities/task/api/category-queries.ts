@@ -16,19 +16,24 @@ export function useCategories(projectId: string | null) {
  */
 export function useCategoryMutations(projectId: string | null) {
   const queryClient = useQueryClient();
+  // The category settings say what went wrong in their own words.
+  const handled = { handlesError: true };
   const refresh = () => queryClient.invalidateQueries({ queryKey: projectKey(projectId) });
   const id = projectId ?? "";
   return {
     create: useMutation({
+      meta: handled,
       mutationFn: (body: { name: string; color?: string }) => api.createCategory(id, body),
       onSuccess: refresh,
     }),
     update: useMutation({
+      meta: handled,
       mutationFn: ({ categoryId, ...body }: { categoryId: string; name?: string; color?: string }) =>
         api.updateCategory(id, categoryId, body),
       onSettled: refresh,
     }),
     remove: useMutation({
+      meta: handled,
       mutationFn: (categoryId: string) => api.deleteCategory(id, categoryId),
       onSuccess: refresh,
     }),

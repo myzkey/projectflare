@@ -59,6 +59,8 @@ export function useSaveWikiPage(projectId: string | null) {
   return useMutation({
     mutationFn: ({ pageId, body }: { pageId: string | null; body: WikiPageBody }) =>
       api.saveWikiPage(projectId ?? "", pageId, body),
+    // The page's form shows a conflict as a comparison, and says anything else itself.
+    meta: { handlesError: true },
     onSuccess: (page) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: wikiKey(projectId) }),
