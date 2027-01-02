@@ -16,6 +16,28 @@ async function setInstanceState(request: APIRequestContext, state: "read_only" |
  */
 test.describe.configure({ mode: "serial" });
 
+test("keeps the version report off and says that nothing can be sent without a destination", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/settings?tab=system");
+  await expect(page.getByRole("heading", { name: "Version report" })).toBeVisible();
+  // Nobody chose, and this installation has no destination: off, and no yes can be given.
+  await expect(page.getByText("Nobody has chosen yet, so it is off. Nothing is sent.")).toBeVisible();
+  await expect(page.getByText("No destination is configured (the VERSION_REPORT_URL variable)")).toBeVisible();
+  await expect(page.getByRole("switch", { name: "Send the version report" })).toBeDisabled();
+  // What would be sent, how often, how long it is kept and how to stop are shown all the same.
+  await expect(page.getByText("About once every 24 hours")).toBeVisible();
+  await expect(page.getByText("Deleted 60 days after the last report.")).toBeVisible();
+  await expect(page.getByText("Turn it off here at any time")).toBeVisible();
+  // The server refuses the yes as well, and the diagnostics keep saying that nothing leaves.
+  const refused = await request.put("/api/system/version-report", { data: { enabled: true } });
+  expect(refused.status()).toBe(409);
+  expect(await refused.json()).toMatchObject({ error: "version_report_unavailable", blockedBy: "no_destination" });
+  const diagnostics = await request.get("/api/system/diagnostics");
+  expect(await diagnostics.json()).toMatchObject({ telemetry: "none" });
+});
+
 test("shows the running version in the organization's System tab", async ({ page }) => {
   await page.goto("/settings?tab=system");
   await expect(page.getByRole("heading", { name: "System update" })).toBeVisible();

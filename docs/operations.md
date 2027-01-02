@@ -111,13 +111,20 @@ fixes.
 
 **Off until someone says yes.** A new installation is off, and so is every installation that existed before: the
 migration writes nothing, and no record means off. Only an admin of the installation (an owner or admin of its
-organization) can switch it on, with `PUT /api/system/version-report` and `{ "enabled": true }`; the change is
-written to the audit log (`system.version_report.enable`, `.disable`, `.renew_id`). While it is off nothing is
-sent, nothing is retried and no id exists.
+organization) can switch it on, in **Settings → System → Version report**, which has a switch of its own, apart from
+the update check. Before the switch is used the panel shows what is sent (the very body of this installation), the
+destination, how often, how long the receiver keeps it and how to stop. On a new installation the first owner is
+asked the same in the walk-through ([onboarding.md](./onboarding.md)), with "Do not send" selected; going on without
+choosing leaves it off. A yes is taken only while a report can really be sent, so that what is agreed to is what was
+shown: without a destination, with the report forced off, or on a Worker that cannot report, the switch stays off
+(`409 version_report_unavailable`) and the walk-through does not ask. A no is always taken. Each change is written
+to the audit log (`system.version_report.enable`, `.disable`, `.renew_id`). While the report is off nothing is sent,
+nothing is retried, and before the first yes no id exists. The same is available as `GET` and `PUT
+/api/system/version-report` (`{ "enabled": true | false }`).
 
 **What is sent.** The body of `POST` to the destination is exactly this, the
-[instance ping](contracts/README.md#instance-ping) contract, and `GET /api/system/version-report` shows the very
-body of this installation before anything is sent:
+[instance ping](contracts/README.md#instance-ping) contract, and the panel shows the very body of this installation
+before anything is sent:
 
 ```json
 {
@@ -170,8 +177,8 @@ which they are gone. The reports are self-declared and unverified: they are no r
 
 **How to stop it.** Any of these, at any time:
 
-- An admin switches it off: `PUT /api/system/version-report` with `{ "enabled": false }`. Nothing more is sent from
-  that moment, a pending retry included.
+- An admin switches it off in **Settings → System → Version report**. Nothing more is sent from that moment, a
+  pending retry included.
 - Set the variable `VERSION_REPORT` to `off` (in `wrangler.toml` `[vars]` or in the dashboard). It wins over the
   choice in the app, and the app cannot switch the report on while it is set.
 - Remove `VERSION_REPORT_URL`.
@@ -181,8 +188,8 @@ without the other, and with `UPDATE_CHECK=off`, `VERSION_REPORT=off` (or no yes)
 request of its own at all.
 
 **The id.** Switching the report off keeps the id, so that switching it on again is the same installation and not a
-second one. `POST /api/system/version-report/instance-id` replaces it with a new random id; the old id's row at the
-receiver then ends with its 60 days. A backup does not contain the choice or the id, so an installation restored
+second one. **Make a new id** in the panel (`POST /api/system/version-report/instance-id`) replaces it with a new
+random id; the old id's row at the receiver then ends with its 60 days. A backup does not contain the choice or the id, so an installation restored
 from a backup starts off and, after a yes, with an id of its own. A copy of the database itself (a D1 export, a
 PostgreSQL dump) does carry both: after cloning an installation that way, ask for a new id on the copy or switch
 its report off.

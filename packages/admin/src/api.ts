@@ -33,6 +33,7 @@ import type {
   ProjectRole,
   ProjectTaskFigures,
   SystemUpdateOverview,
+  VersionReportOverview,
   ReferencedTask,
   Task,
   TaskComment,
@@ -644,6 +645,25 @@ export const api = {
     (await requestWithHeaders<unknown>("/api/system/diagnostics", undefined, "asSent")).body,
   checkSystemUpdate: () => postJson<SystemUpdateOverview>("/api/system/update/check", {}),
   requestSystemUpdate: (tag: string) => postJson<SystemUpdateOverview>("/api/system/update", { tag }),
+  /** The opt-in version report (the installation's admins), with the API's own keys: its body is shown as sent. */
+  versionReport: async () =>
+    (await requestWithHeaders<VersionReportOverview>("/api/system/version-report", undefined, "asSent")).body,
+  setVersionReport: async (enabled: boolean) =>
+    (
+      await requestWithHeaders<VersionReportOverview>(
+        "/api/system/version-report",
+        { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled }) },
+        "asSent",
+      )
+    ).body,
+  renewVersionReportId: async () =>
+    (
+      await requestWithHeaders<VersionReportOverview>(
+        "/api/system/version-report/instance-id",
+        { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+        "asSent",
+      )
+    ).body,
   /** A plugin's own route: its body is the plugin's, not typed here. */
   invokePluginRoute: (workspaceId: string, pluginId: string, routeName: string, body: unknown) =>
     postJson<unknown>(

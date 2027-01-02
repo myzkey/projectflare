@@ -33,6 +33,7 @@ import { usePermissions, useSession, useUpdateWorkspace } from "@/entities/proje
 import { InviteButton } from "@/features/invite-member";
 import { CustomEmojiSettings } from "@/features/manage-custom-emojis";
 import { SystemUpdatePanel } from "@/features/manage-system-update";
+import { VersionReportPanel } from "@/features/manage-version-report";
 import { DiagnosticsPanel } from "@/features/share-diagnostics";
 import type { WorkspaceRole } from "@/shared/api";
 import { commonNs, useAppTranslation } from "@/shared/i18n";
@@ -76,6 +77,7 @@ export function SettingsPage() {
       {tab === "system" && isWorkspaceAdmin && (
         <>
           <SystemUpdatePanel />
+          <VersionReportPanel />
           <DiagnosticsPanel />
         </>
       )}

@@ -84,6 +84,7 @@ function newInstanceId(ports: VersionReportPorts): InstanceId {
  * Records an admin's yes or no. The first yes makes the id and sets when the first report is due; a no ends
  * reporting at once (nothing more is sent or retried) and keeps the id, so that a later yes is the same
  * installation, not a second one. Saying the same again changes nothing. Both are audited, without the id.
+ * A yes is taken only while a report can be sent (409 `version_report_unavailable` otherwise); a no always.
  */
 export async function setVersionReportChoiceUseCase(
   input: { enabled: unknown; userId: string },
@@ -95,6 +96,9 @@ export async function setVersionReportChoiceUseCase(
   if (state?.enabled === enabled && (!enabled || (state.instanceId && state.nextSendAt))) {
     return overviewOf(state, ports);
   }
+  // A yes is to what the screen shows: this destination and this body. Without them there is nothing to agree to.
+  const blockedBy = versionReportBlock(setupOf(ports));
+  if (enabled && blockedBy !== null) throw new ApplicationError("version_report_unavailable", 409, { blockedBy });
   const now = ports.clock.now();
   await ports.reports.saveChoice({
     enabled,

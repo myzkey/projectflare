@@ -4,6 +4,12 @@ import { Brand, Button, ChoiceList, Field, FocusScreen, Form, Inline, Input, Sel
 import { useState } from "react";
 import { useCreateProject, useProjects, useSession, useUpdateProfile, useUpdateWorkspace } from "@/entities/project";
 import { InviteForm } from "@/features/invite-member";
+import {
+  manageVersionReportNs,
+  useSetVersionReport,
+  useVersionReport,
+  VersionReportFacts,
+} from "@/features/manage-version-report";
 import { useCompleteOnboarding, useOnboarding, useRemoveSampleProject } from "@/features/onboarding";
 import { isLocale, localeNames, selectableLocales, useAppTranslation, useErrorText, useLocale } from "@/shared/i18n";
 import { navigate } from "@/shared/routing";
@@ -12,12 +18,15 @@ import { onboardingPageNs } from "../i18n";
 /** The names a fresh installation's organization starts with (migrations/0001_initial.sql, migrations-postgres). */
 const startingNames = new Set(["ProjectFlare Demo", "ProjectFlare"]);
 
-type Step = "organization" | "sample" | "project" | "invite";
+type Step = "organization" | "sample" | "project" | "report" | "invite";
 
 /**
  * The first owner's walk-through of a fresh installation, before anything else: the organization's name and their
- * own, what to do with the sample project, a first project and invitations. Each step but the first can be skipped;
- * the "getting started" list on the overview keeps what is left.
+ * own, what to do with the sample project, a first project, whether to send the version report, and invitations.
+ * Each step but the first can be skipped; the "getting started" list on the overview keeps what is left.
+ *
+ * The version report is asked about only where a yes can be given: a destination is configured, nothing forces the
+ * report off, and nobody chose yet. It is off unless the owner picks "send" and goes on; skipping leaves it unchosen.
  */
 export function OnboardingPage() {
   const { t } = useAppTranslation(onboardingPageNs);
@@ -29,9 +38,19 @@ export function OnboardingPage() {
   const { projects } = useProjects();
   const sample = projects.find((project) => project.id === onboarding?.sample_project_id) ?? null;
   // The sample step is decided once, so removing the sample does not renumber the steps.
-  const [steps] = useState<Step[]>(() =>
+  const [baseSteps] = useState<Step[]>(() =>
     sample ? ["organization", "sample", "project", "invite"] : ["organization", "project", "invite"],
   );
+  const { t: tReport } = useAppTranslation(manageVersionReportNs);
+  const { report } = useVersionReport();
+  const setVersionReport = useSetVersionReport();
+  // Decided once as well, when the answer arrives (during the first step): choosing does not remove the step.
+  const [reportOffered, setReportOffered] = useState(false);
+  if (!reportOffered && report && report.choice === null && report.blockedBy === null) setReportOffered(true);
+  const [sendReport, setSendReport] = useState(false);
+  const steps = reportOffered
+    ? baseSteps.flatMap((name): Step[] => (name === "invite" ? ["report", name] : [name]))
+    : baseSteps;
   const [index, setIndex] = useState(0);
   const [keepSample, setKeepSample] = useState(true);
   const [createdProjectId, setCreatedProjectId] = useState<string | null>(null);
@@ -50,6 +69,7 @@ export function OnboardingPage() {
     updateProfile.isPending ||
     removeSample.isPending ||
     createProject.isPending ||
+    setVersionReport.isPending ||
     complete.isPending;
 
   const fail = (failure: unknown) => setError(t("failed", { message: failureText(failure) }));
@@ -220,6 +240,30 @@ export function OnboardingPage() {
             ? navigation({ label: t("next"), onClick: next })
             : navigation({ label: t("next"), submit: true }, true)}
         </Form>
+      </FocusScreen>
+    );
+  }
+
+  if (step === "report" && report) {
+    return (
+      <FocusScreen brand={brand} title={tReport("onboardingTitle")} progress={progress} wide={true}>
+        <Text tone="muted">{tReport("onboardingHelp")}</Text>
+        <VersionReportFacts report={report} />
+        {/* Off is the choice that is already made: "send" has to be picked. */}
+        <ChoiceList
+          label={tReport("choiceLabel")}
+          value={sendReport ? "send" : "off"}
+          options={[
+            { value: "off", label: tReport("choiceKeepOff") },
+            { value: "send", label: tReport("choiceSend") },
+          ]}
+          onChange={(value) => setSendReport(value === "send")}
+        />
+        {errorText}
+        {navigation(
+          { label: t("next"), onClick: () => setVersionReport.mutate(sendReport, { onSuccess: next, onError: fail }) },
+          true,
+        )}
       </FocusScreen>
     );
   }
