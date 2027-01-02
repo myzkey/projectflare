@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -11,10 +11,9 @@ import {
 } from "../packages/cli/src/adapters/secret-stores.ts";
 import { resolveConnection } from "../packages/cli/src/application/connection.ts";
 import { CliError } from "../packages/cli/src/application/errors.ts";
-import type { ApiClientFactory, CliPorts, SecretStore, StorageKind } from "../packages/cli/src/application/ports.ts";
+import type { ApiClientFactory, SecretStore, StorageKind } from "../packages/cli/src/application/ports.ts";
 import { parseOrigin } from "../packages/cli/src/application/values.ts";
-import type { Envelope } from "../packages/cli/src/presentation/output.ts";
-import { run } from "../packages/cli/src/presentation/run.ts";
+import { cliPorts, envelopeOf, fakeKeychain, removeAndExpectNoToken, runCli } from "./support/cli";
 
 // Connection profiles and credentials (docs/cli.md#profiles): the real configuration files in a temporary directory,
 // a fake OS credential store. Every test also checks that no token reached stdout, stderr, the JSON or a file other
@@ -41,37 +40,13 @@ beforeEach(() => {
   printed = [];
 });
 
-/** Every file under the temporary directory, but the token file of `--insecure-storage file` when `allowed`. */
-function filesOf(dir: string): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name);
-    return entry.isDirectory() ? filesOf(path) : [path];
-  });
-}
-
 afterEach(() => {
+  // The token file of `--insecure-storage file` is where a token may be.
   const credentials = join(configDir, "credentials.json");
-  const leaks = [
-    ...filesOf(root)
-      .filter((path) => path !== credentials)
-      .filter((path) => tokens.some((token) => readFileSync(path, "utf8").includes(token))),
-    ...printed.filter((text) => tokens.some((token) => text.includes(token))).map(() => "the output"),
-  ];
-  rmSync(root, { recursive: true, force: true });
-  // Named without the token, so the failure itself does not print it.
-  if (leaks.length) throw new Error(`A token was found in ${leaks.join(", ")}.`);
+  removeAndExpectNoToken({ root, tokens, printed, allowed: (path) => path === credentials });
 });
 
 const posix = process.platform !== "win32";
-
-function fakeKeychain(): SecretStore {
-  return {
-    kind: "keychain",
-    get: async (account) => keychain.get(account),
-    set: async (account, secret) => void keychain.set(account, secret),
-    delete: async (account) => keychain.delete(account),
-  };
-}
 
 interface Options {
   env?: Record<string, string>;
@@ -81,35 +56,30 @@ interface Options {
 }
 
 function ports(options: Options = {}) {
-  const out: string[] = [];
-  const err: string[] = [];
   const prompts: { question: string; hidden: boolean }[] = [];
   const answers = [...(options.answers ?? [])];
   const terminal = options.answers !== undefined;
   const file = fileSecretStore(join(configDir, "credentials.json"), process.platform);
-  const stores: Record<StorageKind, SecretStore> = { keychain: fakeKeychain(), libsecret: fakeKeychain(), file };
-  const value: CliPorts = {
-    io: {
-      stdout: (text) => out.push(text),
-      stderr: (text) => err.push(text),
-      stdinIsTTY: terminal,
-      stdoutIsTTY: terminal,
-    },
-    runtime: { cliVersion: "1.0.0", nodeVersion: "v26.14.0", platform: "linux", arch: "x64", env: options.env ?? {} },
-    input: {
-      readStdin: async () => options.stdin ?? "",
-      prompt: async (question, { hidden }) => {
-        prompts.push({ question, hidden });
-        return answers.shift() ?? "";
-      },
+  const stores: Record<StorageKind, SecretStore> = {
+    keychain: fakeKeychain(keychain),
+    libsecret: fakeKeychain(keychain),
+    file,
+  };
+  const io = cliPorts({
+    terminal: { stdin: terminal, stdout: terminal },
+    env: options.env,
+    stdin: options.stdin,
+    prompt: async (question, { hidden }) => {
+      prompts.push({ question, hidden });
+      return answers.shift() ?? "";
     },
     config: nodeConfigFiles({ configDir, cwd: repo }),
     secrets: { system: async () => (osStore ? stores.keychain : undefined), of: (kind) => stores[kind] },
-  };
-  return { value, out, err, prompts };
+  });
+  return { ...io, prompts };
 }
 
-// The server's answer to `login`'s check (GET /api/cli/me); test/cli-commands.test.ts runs it against the Worker.
+// The server's answer to `login`'s check (GET /api/cli/me); test/cli-login-status.test.ts runs it against the Worker.
 const me = {
   id: "usr_1",
   email: "me@example.com",
@@ -126,25 +96,17 @@ const fakeServer: ApiClientFactory = () => ({
 
 async function cli(argv: string[], options: Options = {}) {
   const io = ports(options);
-  const code = await run(argv, {
-    ports: io.value,
-    signal: new AbortController().signal,
-    createApiClient: fakeServer,
-  });
-  const stdout = io.out.join("");
-  const stderr = io.err.join("");
-  printed.push(stdout, stderr);
-  return { code, stdout, stderr, prompts: io.prompts };
+  const result = await runCli(argv, io, { createApiClient: fakeServer });
+  printed.push(result.stdout, result.stderr);
+  return { ...result, prompts: io.prompts };
 }
 
 async function json(argv: string[], options: Options = {}) {
-  const result = await cli([...argv, "--json"], options);
-  expect(result.stderr).toBe("");
-  return { code: result.code, envelope: JSON.parse(result.stdout) as Envelope };
+  return envelopeOf(await cli([...argv, "--json"], options));
 }
 
 async function connect(request: { profile?: string; project?: string } = {}, options: Options = {}) {
-  return resolveConnection(ports(options).value, { ...request, signal: new AbortController().signal });
+  return resolveConnection(ports(options).ports, { ...request, signal: new AbortController().signal });
 }
 
 async function connectError(request: { profile?: string; project?: string } = {}, options: Options = {}) {

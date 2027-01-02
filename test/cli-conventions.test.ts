@@ -1,12 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CliError } from "../packages/cli/src/application/errors.ts";
-import type { CliPorts } from "../packages/cli/src/application/ports.ts";
 import { redact } from "../packages/cli/src/application/redact.ts";
 import { listenForInterrupt } from "../packages/cli/src/adapters/node-process.ts";
 import type { Command, CommandContext } from "../packages/cli/src/presentation/command.ts";
 import { commands as registered } from "../packages/cli/src/presentation/commands.ts";
 import type { Envelope } from "../packages/cli/src/presentation/output.ts";
-import { run } from "../packages/cli/src/presentation/run.ts";
+import { cliPorts, runCli } from "./support/cli";
 
 // The conventions every command gets from `run` (docs/cli.md): stdout for results, stderr for diagnostics, one JSON
 // envelope with --json, the exit code table, strict arguments, Ctrl-C, and no secrets in what is printed.
@@ -15,31 +14,6 @@ interface Terminal {
   stdin?: boolean;
   stdout?: boolean;
   env?: Record<string, string>;
-}
-
-function ports({ stdin = true, stdout = true, env = {} }: Terminal = {}) {
-  const out: string[] = [];
-  const err: string[] = [];
-  const value: CliPorts = {
-    io: { stdout: (text) => out.push(text), stderr: (text) => err.push(text), stdinIsTTY: stdin, stdoutIsTTY: stdout },
-    runtime: { cliVersion: "1.2.3", nodeVersion: "v26.14.0", platform: "linux", arch: "x64", env },
-    // The conventions need no configuration or credentials (test/cli-profiles.test.ts covers those).
-    input: { readStdin: async () => "", prompt: async () => "" },
-    config: {
-      userConfigPath: "/nonexistent/config.json",
-      readUserConfig: async () => undefined,
-      writeUserConfig: async () => {},
-      readRepoConfig: async () => undefined,
-      writeRepoConfig: async () => "/nonexistent/.projectflare.json",
-    },
-    secrets: {
-      system: async () => undefined,
-      of: () => {
-        throw new Error("no credential store in these tests");
-      },
-    },
-  };
-  return { value, stdout: () => out.join(""), stderr: () => err.join("") };
 }
 
 const seen: CommandContext[] = [];
@@ -69,13 +43,13 @@ async function invoke(
   argv: string[],
   options: { commands?: Command[]; terminal?: Terminal; signal?: AbortSignal } = {},
 ) {
-  const io = ports(options.terminal);
-  const code = await run(argv, {
-    ports: io.value,
-    signal: options.signal ?? new AbortController().signal,
+  // The conventions need no configuration or credentials (test/cli-profiles.test.ts covers those).
+  const { stdin = true, stdout = true, env } = options.terminal ?? {};
+  const io = cliPorts({ terminal: { stdin, stdout }, env, runtime: { cliVersion: "1.2.3" } });
+  return runCli(argv, io, {
     commands: options.commands ?? testCommands,
+    ...(options.signal ? { signal: options.signal } : {}),
   });
-  return { code, stdout: io.stdout(), stderr: io.stderr() };
 }
 
 function envelope(stdout: string): Envelope {

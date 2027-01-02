@@ -2,7 +2,7 @@
  * `projectflare activity` (#96, docs/ai-activity-client.md): what is taken from Claude Code's hooks, the client's
  * record, and the commands end to end against the Worker on both databases, through the real files and Remote MCP.
  */
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -17,9 +17,9 @@ import {
   emptyState,
   flushPending,
 } from "../packages/cli/src/application/activity-state.ts";
-import type { ActivityTransport, CliPorts, SecretStore } from "../packages/cli/src/application/ports.ts";
+import type { ActivityTransport } from "../packages/cli/src/application/ports.ts";
 import type { Envelope } from "../packages/cli/src/presentation/output.ts";
-import { run } from "../packages/cli/src/presentation/run.ts";
+import { cliPorts, fakeKeychain, removeAndExpectNoToken, runCli } from "./support/cli";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 
 const sessionId = "a378b5fe-0000-4000-8000-000000000001";
@@ -219,12 +219,6 @@ describe.each(testDialects)("projectflare activity against the Worker on %s", (d
     return { status: response.status, body: (await response.json().catch(() => null)) as any };
   }
 
-  const keychainStore: SecretStore = {
-    kind: "keychain",
-    get: async (account) => keychain.get(account),
-    set: async (account, secret) => void keychain.set(account, secret),
-    delete: async (account) => keychain.delete(account),
-  };
   const transport = (): ActivityTransport => {
     const real = mcpActivityTransport({
       userAgent: "test",
@@ -237,26 +231,17 @@ describe.each(testDialects)("projectflare activity against the Worker on %s", (d
   };
 
   async function cli(argv: string[], stdin = "") {
-    const out: string[] = [];
-    const err: string[] = [];
-    const ports: CliPorts = {
-      io: { stdout: (text) => out.push(text), stderr: (text) => err.push(text), stdinIsTTY: false, stdoutIsTTY: false },
-      runtime: { cliVersion: "1.0.0", nodeVersion: "v26", platform: "linux", arch: "x64", env: {} },
-      input: { readStdin: async () => stdin, prompt: async () => "" },
-      config: {
-        userConfigPath: join(root, "config.json"),
-        readUserConfig: async () => undefined,
-        writeUserConfig: async () => {},
-        readRepoConfig: async () => undefined,
-        writeRepoConfig: async () => join(root, ".projectflare.json"),
-      },
-      secrets: { system: async () => keychainStore, of: () => keychainStore },
+    const store = fakeKeychain(keychain);
+    const io = cliPorts({
+      stdin,
+      runtime: { nodeVersion: "v26" },
+      configDir: root,
+      secrets: { system: async () => store, of: () => store },
       activity: { files: nodeActivityFiles(root), transport: transport(), now: () => clock },
-    };
-    const code = await run(argv, { ports, signal: new AbortController().signal });
-    printed.push(...out, ...err);
-    const text = out.join("");
-    return { code, text, err: err.join(""), json: argv.includes("--json") ? (JSON.parse(text) as Envelope) : null };
+    });
+    const { code, stdout: text, stderr: err } = await runCli(argv, io);
+    printed.push(...io.out, ...io.err);
+    return { code, text, err, json: argv.includes("--json") ? (JSON.parse(text) as Envelope) : null };
   }
   const event = (name: string, extra: Record<string, unknown> = {}) =>
     cli(["activity", "hook"], JSON.stringify(hook(name, extra)));
@@ -289,15 +274,12 @@ describe.each(testDialects)("projectflare activity against the Worker on %s", (d
   });
 
   afterEach(() => {
-    const files = readdirSync(root).filter((name) => !name.endsWith(".lock"));
-    const leaks = [
-      ...files.filter((name) =>
-        [recording, general].some((token) => readFileSync(join(root, name), "utf8").includes(token)),
-      ),
-      ...printed.filter((text) => [recording, general].some((token) => text.includes(token))).map(() => "the output"),
-    ];
-    rmSync(root, { recursive: true, force: true });
-    if (leaks.length) throw new Error(`A token was found in ${leaks.join(", ")}.`);
+    removeAndExpectNoToken({
+      root,
+      tokens: [recording, general],
+      printed,
+      allowed: (path) => path.endsWith(".lock"),
+    });
   });
 
   const sessions = () =>
