@@ -253,10 +253,45 @@ describe.each(testDialects)("/api/cli/ on %s", (dialect) => {
       { "CF-Access-Authenticated-User-Email": "viewer@example.com" },
     );
     expect((await cli(token, "GET", "/projects")).body.map((project: { id: string }) => project.id)).toEqual(["prj_a"]);
-    expect(await cli(token, "POST", "/projects/prj_a/tasks", { title: "x" })).toMatchObject({
-      status: 403,
-      body: { error: "forbidden" },
+    const stored = async () => ({
+      tasks: await db.all("SELECT id, title FROM tasks ORDER BY id"),
+      comments: await db.get("SELECT COUNT(*) AS n FROM task_comments"),
     });
+    const before = await stored();
+    // A viewer reads their project through every route that reads, and no more with a write token than without.
+    for (const path of [
+      "/projects/prj_a",
+      "/projects/prj_a/statuses",
+      "/projects/prj_a/tasks",
+      "/tasks/tsk_a",
+      "/workspaces/ws_demo/tasks/PA-1",
+      "/tasks/tsk_a/comments",
+      "/projects/prj_a/wiki",
+      "/projects/prj_a/wiki/search?q=guide",
+      "/wiki/wp_a",
+    ]) {
+      expect((await cli(token, "GET", path)).status, path).toBe(200);
+    }
+    // Every route that writes is refused, as it is to the viewer in the app.
+    const writes = [
+      ["POST /api/projects/:projectId/tasks", "/projects/prj_a/tasks", { title: "x" }],
+      ["PATCH /api/tasks/:taskId", "/tasks/tsk_a", { title: "x" }],
+      ["POST /api/tasks/:taskId/comments", "/tasks/tsk_a/comments", { body: "x" }],
+    ] as const;
+    expect(writes.map(([route]) => route).sort()).toEqual(
+      cliRoutes.filter((route) => !route.startsWith("GET ")).sort(),
+    );
+    const viewer = { "CF-Access-Authenticated-User-Email": "viewer@example.com" };
+    const refused = { status: 403, body: { error: "forbidden" } };
+    for (const [route, path, body] of writes) {
+      const method = route.split(" ")[0] as string;
+      expect(await cli(token, method, path, body), route).toMatchObject(refused);
+      expect(await api(method, `/api${path}`, body, viewer), `${route} in the app`).toMatchObject(refused);
+    }
+    // A project the viewer is not in stays out of sight, whatever the token.
+    expect((await cli(token, "GET", "/projects/prj_b/tasks")).status).toBe(404);
+    expect((await cli(token, "PATCH", "/tasks/tsk_b", { title: "x" })).status).toBe(404);
+    expect(await stored()).toEqual(before);
   });
 
   it("creates and changes tasks and comments as the token's user, and audits each write", async () => {

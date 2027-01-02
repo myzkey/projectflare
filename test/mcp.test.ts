@@ -356,8 +356,42 @@ describe.each(testDialects)("on %s", (dialect) => {
         { name: "v", accessLevel: "write" },
         viewer,
       );
-      const result = await call(created.body.token, "projectflare.tasks.create", { projectId: "prj_a", title: "x" });
-      expect(result.body.result.structuredContent.error).toMatchObject({ code: "forbidden", status: 403 });
+      const token = created.body.token as string;
+      await db.exec(
+        "INSERT INTO wiki_pages (id, project_id, title, slug, body_markdown) VALUES ('wp_a', 'prj_a', 'Guide', 'guide', 'Hello')",
+      );
+      // A viewer's write token lists the write tools, but every one of them is refused, as the app refuses a viewer.
+      const writes: Record<string, Record<string, unknown>> = {
+        "projectflare.tasks.create": { projectId: "prj_a", title: "x" },
+        "projectflare.tasks.update": { taskId: "tsk_a", title: "x" },
+        "projectflare.tasks.set_status": { taskId: "tsk_a", status: "done" },
+        "projectflare.tasks.assign": { taskId: "tsk_a", assigneeUserId: "usr_v" },
+        "projectflare.tasks.set_due": { taskId: "tsk_a", dueOn: "2027-01-31" },
+        "projectflare.comments.create": { taskId: "tsk_a", body: "x" },
+        "projectflare.wiki.create": { projectId: "prj_a", title: "x" },
+        "projectflare.wiki.update": { pageId: "wp_a", title: "x" },
+        "projectflare.notifications.send": { projectId: "prj_a", title: "x", body: "x" },
+      };
+      expect(Object.keys(writes)).toEqual(toolsWith("write"));
+      const stored = async () => ({
+        tasks: await db.all("SELECT * FROM tasks ORDER BY id"),
+        pages: await db.all("SELECT id, title FROM wiki_pages ORDER BY id"),
+        comments: await db.get("SELECT COUNT(*) AS n FROM task_comments"),
+        notifications: await db.get("SELECT COUNT(*) AS n FROM notifications"),
+      });
+      const before = await stored();
+      for (const [name, args] of Object.entries(writes)) {
+        const result = await call(token, name, args);
+        expect(result.body.result.structuredContent.error, name).toEqual({ code: "forbidden", status: 403 });
+      }
+      expect(await stored()).toEqual(before);
+      // What the viewer may read, the token reads; a project they are not in stays out of sight.
+      const read = await call(token, "projectflare.tasks.get", { taskId: "tsk_a" });
+      expect(read.body.result.isError).toBe(false);
+      const projects = await call(token, "projectflare.projects.list", {});
+      expect(projects.body.result.structuredContent.items.map((p: { id: string }) => p.id)).toEqual(["prj_a"]);
+      const hidden = await call(token, "projectflare.tasks.update", { taskId: "tsk_b", title: "x" });
+      expect(hidden.body.result.structuredContent.error).toMatchObject({ status: 404 });
     });
 
     it("creates, searches and changes tasks through the same use cases as the REST API, and audits writes", async () => {

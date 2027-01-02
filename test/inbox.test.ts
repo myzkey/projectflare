@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../packages/cloudflare/src/infrastructure/cloudflare/env";
 import { createTestDatabase, type TestDatabase, testDialects } from "./support/databases";
 import { callApi, signIn } from "./support/api";
@@ -13,6 +13,19 @@ describe.each(testDialects)("inbox on %s", (dialect) => {
   const inbox = async (email: string, query = "") => (await api(email, `/api/workspaces/ws_demo/inbox${query}`)).body;
   const comment = (email: string, taskId: string, body: string) =>
     api(email, `/api/tasks/${taskId}/comments`, { method: "POST", body: { body } });
+
+  /**
+   * The clock the Worker reads, set by the test and moved on by hand: notifications made one after the other get
+   * different times, so their order is the order they were made in (ids of the same instant are random).
+   */
+  let now = 0;
+  const startClock = () => {
+    now = Date.parse("2026-12-08T09:00:00.000Z");
+    vi.useFakeTimers({ now, toFake: ["Date"] });
+  };
+  const aMinuteLater = () => vi.setSystemTime((now += 60_000));
+
+  afterEach(() => void vi.useRealTimers());
 
   beforeEach(async () => {
     db = await createTestDatabase(dialect);
@@ -71,6 +84,7 @@ describe.each(testDialects)("inbox on %s", (dialect) => {
   });
 
   it("notifies mentions and the assignee of a comment, once each, never the author or outsiders", async () => {
+    startClock();
     // Mentions Mia (by name), QA (not in the project) and Dev (the assignee, by email name).
     expect((await comment("owner@example.com", "tsk_i", "@Mia Chen and @dev, see @品質 太郎's note")).status).toBe(201);
     // Dev comments on their own task, mentioning themselves: nothing for Dev; nothing for Mia without a mention.
@@ -93,7 +107,7 @@ describe.each(testDialects)("inbox on %s", (dialect) => {
     expect((await inbox("owner@example.com")).items).toEqual([]);
 
     // A comment without mentions notifies the assignee.
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    aMinuteLater();
     await comment("mia@example.com", "tsk_i", "Looks good");
     expect((await inbox("dev@example.com")).items.map((item: { kind: string }) => item.kind)).toEqual([
       "commented",
@@ -102,10 +116,10 @@ describe.each(testDialects)("inbox on %s", (dialect) => {
   });
 
   it("pages newest first, counts unread and marks read, only one's own", async () => {
-    // Apart in time, so their order is creation order (ids of the same instant are random).
+    startClock();
     for (const n of [1, 2, 3]) {
       await comment("mia@example.com", "tsk_i", `Note ${n}`);
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      aMinuteLater();
     }
     const first = await inbox("dev@example.com", "?limit=2");
     expect(first.items.map((item: { excerpt: string }) => item.excerpt)).toEqual(["Note 3", "Note 2"]);
