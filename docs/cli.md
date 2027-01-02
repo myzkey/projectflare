@@ -730,7 +730,7 @@ Later commands (#224) follow `project list` (`presentation/project-commands.ts`)
    and Ctrl-C come from `run`.
 4. **A write** (POST, PATCH) is sent once, never retried; pass the server's `expectedVersion` where it has one, and
    prompt only when `context.interactive`.
-5. **Test** it through `run` against the Worker (`test/cli-commands.test.ts`: `createApiClient` over `worker.fetch`,
+5. **Test** it through `run` against the Worker (`test/cli-login-status.test.ts` and its neighbours, on `test/support/cli-worker.ts`: `createApiClient` over `worker.fetch`,
    D1 and PostgreSQL, real tokens), including what the server refuses, and check no token is printed. Add it to the
    end-to-end run when it is part of everyday use. Document it under [Commands](#commands).
 
@@ -739,7 +739,7 @@ Later commands (#224) follow `project list` (`presentation/project-commands.ts`)
 | What                                                                                                                                                           | Where                                                         | Runs                         |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------- |
 | Conventions, profiles, the HTTP client, the built bin                                                                                                          | `test/cli-{conventions,profiles,http-client,package}.test.ts` | `check` job (`pnpm test`)    |
-| The commands against the Worker (D1, PostgreSQL), read-only, expired, revoked and viewer tokens                                                                | `test/cli-commands.test.ts`                                   | `check` and `postgres` jobs  |
+| The commands against the Worker (D1, PostgreSQL), read-only, expired, revoked and viewer tokens                                                                | `test/cli-{login-status,task,comment-wiki}.test.ts`           | `check` and `postgres` jobs  |
 | Pack, install the tarball offline into a fresh prefix, run, uninstall                                                                                          | `pnpm test:cli:pack` (`scripts/cli/pack-smoke.ts`)            | `cli` job of static-analysis |
 | The built CLI against `wrangler dev` (login, status --check, project list, task list, view, create and update, comments, a scoped and a revoked token, logout) | `pnpm test:e2e:cli` (`scripts/e2e/cli.ts`)                    | `playwright` job of e2e      |
 
