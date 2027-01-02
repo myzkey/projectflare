@@ -31,5 +31,11 @@ export const commentNotFound = notFoundError("comment_not_found");
 export const automationRuleNotFound = notFoundError("automation_rule_not_found");
 export const aiSessionNotFound = notFoundError("ai_session_not_found");
 
+/**
+ * 400: a task a request body names (the ids of a bulk change) is missing, or not the project's. The code of
+ * `taskNotFound`, whose 404 is for the task the URL names.
+ */
+export const namedTaskNotFound = () => new ApplicationError("task_not_found", 400);
+
 /** 400: the parent a task body names is not in the project, the same status as any other id a body refers to. */
 export const parentTaskNotFound = () => new ApplicationError("parent_task_not_found", 400);
