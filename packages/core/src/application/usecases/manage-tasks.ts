@@ -1,4 +1,4 @@
-import { ApplicationError, projectNotFound, taskNotFound } from "../../domain/errors";
+import { ApplicationError, namedTaskNotFound, projectNotFound, taskNotFound } from "../../domain/errors";
 import { checkTaskValues, maxTasksPerProject, taskLimitReached } from "../../domain/task-input";
 import {
   isBlank,
@@ -724,12 +724,15 @@ export async function updateTasksWithHistoryUseCase(
   }
 }
 
-/** The tasks with these ids, in that order: 404 task_not_found when one is missing or not the project's. */
+/**
+ * The tasks with these ids, which a request body gives, in that order: 400 task_not_found when one is missing or
+ * not the project's (the same answer for both, so the ids of other projects cannot be told apart).
+ */
 export async function projectTasksByIds(projectId: string, taskIds: string[], tasks: BulkTaskRepository) {
   const found = new Map((await tasks.findByIds(taskIds)).map((task) => [task.id, task]));
   return taskIds.map((id) => {
     const task = found.get(id);
-    if (!task || task.projectId !== projectId) throw taskNotFound();
+    if (!task || task.projectId !== projectId) throw namedTaskNotFound();
     return task;
   });
 }

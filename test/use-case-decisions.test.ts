@@ -95,10 +95,10 @@ describe("bulk task update", () => {
     const { ports: value } = ports({ tsk_1: "prj_a", tsk_3: "prj_b" });
     await expect(
       bulkUpdateTasksUseCase({ projectId: "prj_a", taskIds: ["tsk_1", "tsk_3", "tsk_x"], patch: {} }, value),
-    ).rejects.toMatchObject({ code: "task_not_found", status: 404 });
+    ).rejects.toMatchObject({ code: "task_not_found", status: 400 });
     await expect(
       bulkUpdateTasksUseCase({ projectId: "prj_a", taskIds: ["tsk_1", "tsk_x"], patch: {} }, value),
-    ).rejects.toMatchObject({ code: "task_not_found", status: 404 });
+    ).rejects.toMatchObject({ code: "task_not_found", status: 400 });
   });
 
   it("refuses no tasks, too many tasks and a missing change", async () => {

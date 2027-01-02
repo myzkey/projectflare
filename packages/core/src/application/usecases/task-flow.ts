@@ -126,7 +126,7 @@ export const bulkTaskLimit = 100;
 
 /**
  * Applies one change to several tasks of a project. The ids are the distinct non-empty strings given (1 to
- * `bulkTaskLimit`); every task must belong to the project (404 task_not_found otherwise: the caller's role was
+ * `bulkTaskLimit`); every task must belong to the project (400 task_not_found otherwise: the caller's role was
  * checked in this project only) before any is changed. Each task gets every rule of a change of its own, in the
  * order given, but the tasks are read and checked together and written together: all or nothing, a task that fails
  * its checks changes none (`updateTasksWithHistoryUseCase`). One version cannot be every task's: an

@@ -176,9 +176,12 @@ describe.each(testDialects)("bulk task update on %s", (dialect) => {
 
   it("changes nothing when a task belongs to another project, or does not exist", async () => {
     const result = await patch("prj_a", { taskIds: ["tsk_1", "tsk_3"], patch: { status: "doing" } });
-    expect(result.status).toBe(404);
-    expect(result.body.error).toBe("task_not_found");
-    expect((await patch("prj_a", { taskIds: ["tsk_1", "tsk_missing"], patch: { status: "doing" } })).status).toBe(404);
+    // The ids come in the body: 400, as any other id a body refers to (404 is for what the URL names).
+    expect(result).toMatchObject({ status: 400, body: { error: "task_not_found" } });
+    expect(await patch("prj_a", { taskIds: ["tsk_1", "tsk_missing"], patch: { status: "doing" } })).toMatchObject({
+      status: 400,
+      body: { error: "task_not_found" },
+    });
     expect(await statuses()).toMatchObject({ tsk_1: "todo", tsk_3: "todo" });
     expect(await db.all("SELECT id FROM task_events")).toEqual([]);
   });
