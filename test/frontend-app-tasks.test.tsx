@@ -150,14 +150,33 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
     const bar = within(chart).getByRole("button", { name: /^Design React shell: / });
     fireEvent.keyDown(bar, { key: "ArrowRight" });
 
-    await waitFor(() => {
-      const patch = vi
+    const patches = () =>
+      vi
         .mocked(fetch)
-        .mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PATCH");
-      expect(patch).toBeTruthy();
-      const body = JSON.parse(String((patch?.[1] as RequestInit | undefined)?.body));
-      expect(Object.keys(body)).toEqual(expect.arrayContaining(["startsOn", "dueOn"]));
-    });
+        .mock.calls.filter(([, init]) => init?.method === "PATCH")
+        .map(([url, init]) => [url, JSON.parse(String(init?.body))]);
+    // The task (June 10 to 18) a day later: both ends move, and nothing else is sent.
+    await waitFor(() =>
+      expect(patches()).toEqual([["/api/tasks/tsk_1", { startsOn: "2026-06-11", dueOn: "2026-06-19" }]]),
+    );
+  });
+
+  it("moves only a Gantt bar's end with Shift and an arrow key", async () => {
+    window.history.replaceState(null, "", "/projects/mvp/gantt");
+    render(<App />);
+
+    const chart = await screen.findByRole("figure", { name: "Gantt chart" });
+    const bar = await within(chart).findByRole("button", { name: /^Design React shell: / });
+    fireEvent.keyDown(bar, { key: "ArrowLeft", shiftKey: true });
+    await waitFor(() =>
+      expect(vi.mocked(fetch)).toHaveBeenCalledWith(
+        "/api/tasks/tsk_1",
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({ startsOn: "2026-06-10", dueOn: "2026-06-17" }),
+        }),
+      ),
+    );
   });
 
   it("shows tasks as a board on their own page", async () => {
@@ -527,9 +546,25 @@ describe("React app: tasks: list, board, Gantt, calendar, forms, views, import a
     );
     const chart = await screen.findByRole("figure", { name: "Gantt chart" });
     expect(within(chart).getAllByTitle("Design React shell").length).toBeGreaterThan(0);
+    const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
+    fireEvent.click(screen.getByRole("button", { name: "Day" }));
+    await waitFor(() => expect(pressed("Day")).toBe("true"));
+    // It opens at the first scheduled task (June 10), a day's column (36 px) in: two of the three days before it
+    // are left of the view.
+    expect(chart.scrollLeft).toBe(36);
+    // Today (the harness's day, June 24) is fourteen columns further along.
     fireEvent.click(screen.getByRole("button", { name: "Go to today" }));
+    await waitFor(() => expect(chart.scrollLeft).toBeGreaterThanOrEqual(36 + 14 * 36));
+
+    // Fit all picks the finest scale whose whole range fits the chart's width (jsdom has none: give it one that
+    // holds the weeks, not the days), and goes back to the first task.
+    Object.defineProperty(chart, "clientWidth", { value: 1200, configurable: true });
     fireEvent.click(screen.getByRole("button", { name: "Fit all" }));
-    expect(screen.getByRole("figure", { name: "Gantt chart" })).toBeTruthy();
+    await waitFor(() => expect(pressed("Week")).toBe("true"));
+    expect(pressed("Day")).toBe("false");
+    // June 10 is nine days after the Monday the weeks start from; two of its 14 px columns stay left of the view.
+    expect(chart.scrollLeft).toBe(9 * 14 - 2 * 14);
+    await waitFor(() => expect(window.location.search).toBe("?scale=week"));
   });
 
   it("hides editing from project viewers", async () => {
